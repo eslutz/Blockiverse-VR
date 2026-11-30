@@ -8,7 +8,7 @@ The final reports and preview are `TestResults/Unity/Rollout/FinalEditMode.xml`,
 
 The final local development APK is `TestResults/Unity/Rollout/Blockiverse-integrated.apk`, SHA-256 `f00116bf1c6487d87793eb0886783fac1c5e0fced200d9e943ed426e980b24c4`. Android SDK tools verified its v2 signature, debuggable flag, package ID `dev.ericslutz.blockiversevr` and ARM64 architecture. ZIP integrity, the Addressables catalog and all 49 equipped-tool bundles passed inspection. No SDK sample avatar archives appeared in the final ZIP directory.
 
-For a clean rebuild with the project's fallback presets disabled, place the existing `.blockiverse-no-sample-presets` marker in `Assets/Oculus/Avatar2_SampleAssets/SampleAssets/SampleAssets/` in the isolated build checkout before starting Unity. The Meta SDK checks this directory during editor startup and can otherwise generate example archives before the build callback runs. The final build log is `IntegratedAndroidNoSamples.log`.
+To reproduce this gate, run `scripts/unity/build-development-apk.sh`. The command prepares the preset directory before Unity starts and verifies the signed package against the canonical tool registry. The historical integration build log is `IntegratedAndroidNoSamples.log`. See the [Android build instructions](README.md#apkquest-gate).
 
 ## Coverage
 
@@ -74,3 +74,7 @@ Android SDK Build Tools 36.0.0 verified the APK v2 signature and reported the de
 On this editor the repository PlayMode suite passed all 148 cases. The EditMode suite had 1,713 passes, the same five baseline failures listed above, and one graphics-only skip. The local results are `UpgradePlayFinal.xml` and `UpgradeEditFinal.xml`.
 
 The Windows build at `99cfceb` completed Android Addressables packing. Unity then stopped when Windows Application Control blocked the pinned editor's `PlayerBuildProgramLibrary.dll` with error `0x800711C7`. This attempt produced no APK. The repository's Quest CI workflow supports an independent Linux build using the same editor and `BlockiverseBuildSmoke.BuildDevelopmentAndroid`.
+
+### Clean-checkout APK verification
+
+The one-command development build passed from a fresh checkout of `f1fca7f` with Unity 6000.6.11f1. The resulting `Blockiverse-repeatable.apk` has SHA-256 `7663de4e748fc5270869d5cbf138fc5daae2419e5e870529a0dbd72c172d247e`. A second build with both Quest sample avatar archives present in the checkout also passed. Both APKs passed Android v2 signature verification, contained all 49 canonical equipped-tool bundles, and excluded the sample archives. The graphics-enabled EditMode suite passed all 1,723 tests and PlayMode passed all 148. The reports are `TestResults/Unity/Rollout/ApkGateEditMode.xml` and `ApkGatePlayMode.xml`. Physical Quest validation remains deferred.
