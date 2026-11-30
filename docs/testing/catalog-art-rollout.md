@@ -1,5 +1,15 @@
 # Catalog art rollout validation
 
+## Final integration on Unity 6000.6.11f1
+
+After the editor upgrade (`b36dbe9`) and texture-settings and save-path fixes (`cc34f18`), **all 1,719 EditMode tests and all 148 PlayMode tests passed**, with zero skipped. EditMode ran with graphics enabled and rendered a fresh pilot preview. The 20 offline art tests passed, and local provenance reconciliation verified all 229 catalog entries against staging. Physical Quest validation remains deferred.
+
+The final reports and preview are `TestResults/Unity/Rollout/FinalEditMode.xml`, `FinalPlayMode.xml` and `IntegratedPilotPreview.png` in the same directory. Earlier baseline failures and build attempts below are retained as historical evidence.
+
+The final local development APK is `TestResults/Unity/Rollout/Blockiverse-integrated.apk`, SHA-256 `f00116bf1c6487d87793eb0886783fac1c5e0fced200d9e943ed426e980b24c4`. Android SDK tools verified its v2 signature, debuggable flag, package ID `dev.ericslutz.blockiversevr` and ARM64 architecture. ZIP integrity, the Addressables catalog and all 49 equipped-tool bundles passed inspection. No SDK sample avatar archives appeared in the final ZIP directory.
+
+For a clean rebuild with the project's fallback presets disabled, place the existing `.blockiverse-no-sample-presets` marker in `Assets/Oculus/Avatar2_SampleAssets/SampleAssets/SampleAssets/` in the isolated build checkout before starting Unity. The Meta SDK checks this directory during editor startup and can otherwise generate example archives before the build callback runs. The final build log is `IntegratedAndroidNoSamples.log`.
+
 ## Coverage
 
 The November 30, 2026 rollout covers 229 category and ID pairs. The same tool has a separate equipped model and inventory icon. The canonical IDs and existing inventory sprite GUIDs remain stable. The [manifest](../art-direction/rollout-catalog.json) identifies each production file, its source or local recipe, any approval receipt, and the output hash. See the [production workflow](../art-direction/ai-asset-pipeline.md#reproducing-the-production-assets) for regeneration.
