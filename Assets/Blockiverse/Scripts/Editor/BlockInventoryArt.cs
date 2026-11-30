@@ -103,6 +103,10 @@ namespace Blockiverse.Editor
             }
             Draw(mesh.Triangles);
             Draw(mesh.CutoutTriangles);
+            // Frame the visible plant, including early growth stages with blank space above
+            // them in the atlas. Its in-world scale remains part of the terrain tile.
+            if (mesh == foliage)
+                pixels = FrameCutout(pixels);
             var output = new Color32[Size * Size];
             for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
@@ -121,6 +125,25 @@ namespace Blockiverse.Editor
                 return texture.EncodeToPNG();
             }
             finally { UnityEngine.Object.DestroyImmediate(texture); }
+        }
+
+        static Color32[] FrameCutout(Color32[] source)
+        {
+            var occupied = Enumerable.Range(0, source.Length).Where(i => source[i].a > 0).ToArray();
+            if (occupied.Length == 0) throw new InvalidDataException("Block rendered with an empty silhouette.");
+            int left = occupied.Min(i => i % Resolution), right = occupied.Max(i => i % Resolution);
+            int bottom = occupied.Min(i => i / Resolution), top = occupied.Max(i => i / Resolution);
+            float scale = Resolution * .88f / Mathf.Max(right-left+1, top-bottom+1);
+            var result = new Color32[source.Length];
+            for (int y = 0; y < Resolution; y++)
+            for (int x = 0; x < Resolution; x++)
+            {
+                int sx = Mathf.RoundToInt((x-(Resolution-1)*.5f)/scale + (right+left)*.5f);
+                int sy = Mathf.RoundToInt((y-(Resolution-1)*.5f)/scale + (top+bottom)*.5f);
+                if (sx >= left && sx <= right && sy >= bottom && sy <= top)
+                    result[y*Resolution+x] = source[sy*Resolution+sx];
+            }
+            return result;
         }
     }
 }
