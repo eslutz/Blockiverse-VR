@@ -792,8 +792,9 @@ function ProcessCrateTransfer(clientId, itemId, count, direction): SurvivalComma
 
 The owning client sends its selected hotbar slot and tracked hand when either changes.
 The host resolves the visible tool from that player's current inventory and replicates
-the canonical item ID and hand on the avatar. Joining peers receive the current
-selection. Clients attach the locally shipped mesh at the hand grip and clear it on
+the canonical item ID and hand on the avatar. The dedicated server filters spawn
+snapshots and reliable updates per recipient. A peer that finishes its identity
+challenge receives the current selection then. Clients attach the locally shipped mesh at the hand grip and clear it on
 tool loss, stale tracking, or departure. The dedicated server needs only the state.
 
 The Avatar SDK manager is a scene-authored, asset-configured object (bootstrapper-owned,

@@ -36,6 +36,15 @@ namespace Blockiverse.Tests.PlayMode
             var hands = input.GetComponentsInChildren<BlockiverseControllerAnchor>(true);
             Transform left = hands.Single(hand => hand.Role == BlockiverseControllerRole.Left).transform;
             Transform right = hands.Single(hand => hand.Role == BlockiverseControllerRole.Right).transform;
+            var leftDriver = left.GetComponent<TrackedPoseDriver>();
+            var rightDriver = right.GetComponent<TrackedPoseDriver>();
+            InputActionProperty originalLeftTracking = leftDriver.trackingStateInput;
+            InputActionProperty originalRightTracking = rightDriver.trackingStateInput;
+            // The shared Boot asset can retain controls resolved by an earlier InputSystem.
+            // Clone its authored bindings into this fixture's input runtime. The real pose
+            // drivers, tracking-state check, tool-hand selection and asset loader still run.
+            using InputAction leftTracking = originalLeftTracking.action.Clone();
+            using InputAction rightTracking = originalRightTracking.action.Clone();
             BlockiverseControllerRole originalHand = settings.DominantHand;
             bool persist = persistence != null && persistence.enabled;
             int originalSlot = sync.SelectedHotbarSlotIndex;
@@ -51,6 +60,12 @@ namespace Blockiverse.Tests.PlayMode
             {
                 if (persistence != null)
                     persistence.enabled = false;
+                leftDriver.trackingStateInput = new InputActionProperty(leftTracking);
+                rightDriver.trackingStateInput = new InputActionProperty(rightTracking);
+                Assert.That(leftTracking.controls, Does.Contain(leftDevice.trackingState),
+                    "The authored left-hand tracking binding did not resolve against the fixture controller.");
+                Assert.That(rightTracking.controls, Does.Contain(rightDevice.trackingState),
+                    "The authored right-hand tracking binding did not resolve against the fixture controller.");
                 Press(leftDevice.isTracked);
                 Press(rightDevice.isTracked);
                 InputSystem.Update();
@@ -86,6 +101,8 @@ namespace Blockiverse.Tests.PlayMode
             }
             finally
             {
+                leftDriver.trackingStateInput = originalLeftTracking;
+                rightDriver.trackingStateInput = originalRightTracking;
                 for (int i = 0; i < saved.Length; i++)
                     inventory.SetSlot(i, saved[i]);
                 sync.SetSelectedHotbarSlot(originalSlot);
