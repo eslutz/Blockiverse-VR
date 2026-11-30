@@ -149,6 +149,149 @@ namespace Blockiverse.Tests.Networking.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator EquippedToolReplicatesFromTheHostInventoryThroughLateJoinAndDespawn()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var observer = CreateClientSession(host);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            observer.Configure(config);
+            var hostSurvival = host.GetComponent<MultiplayerSurvivalSync>();
+            var guestSurvival = guest.GetComponent<MultiplayerSurvivalSync>();
+
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                                       guestSurvival.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                                       hostSurvival.TryGetPlayerIdForClient(guest.LocalClientId, out _),
+                "Guest inventory did not synchronize.");
+
+            ulong guestId = guest.LocalClientId;
+            Inventory authority = hostSurvival.GetInventory(guestId);
+            authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            // Deliberately give the guest a different item. Only its slot and hand may reach the host.
+            guestSurvival.LocalInventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
+            guestSurvival.SetSelectedHotbarSlot(2);
+            guestSurvival.SetLocalToolHand(left: true, tracked: true);
+
+            var onHost = GetPlayerObject(host.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => onHost.EquippedToolId == "flint_pickaxe" && onHost.EquippedToolIsLeft,
+                "Host did not resolve the guest's requested slot against its own inventory.");
+
+            Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => observer.NetworkManager.IsConnectedClient &&
+                                       observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                           o => o.IsPlayerObject && o.OwnerClientId == guestId),
+                "Observer did not receive the existing guest's avatar.");
+            var remote = GetPlayerObject(observer.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+                "Late joiner did not see the already equipped tool.", 15f);
+            Assert.That(remote.EquippedToolIsLeft, Is.True);
+            Transform grip = remote.transform.Find("Equipped Tool Grip");
+            Assert.That(IsClose(grip.position, remote.LeftHandAnchor.position), Is.True);
+            Assert.That(grip.GetChild(0).localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(grip.GetChild(0).localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(grip.GetChild(0).localScale, Is.EqualTo(Vector3.one));
+            var ownerRig = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            Assert.That(ownerRig.transform.Find("Equipped Tool Grip"), Is.Null,
+                "The owner's spawned mirror must not duplicate its first-person tool.");
+
+            authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
+            guestSurvival.SetSelectedHotbarSlot(4);
+            guestSurvival.SetLocalToolHand(left: false, tracked: true);
+            yield return WaitFor(() => !remote.EquippedToolIsLeft && grip.Find("flint_spade") != null,
+                "Slot/hand switch was not presented.");
+            Assert.That(IsClose(grip.position, remote.RightHandAnchor.position), Is.True);
+            Assert.That(grip.childCount, Is.EqualTo(1));
+
+            authority.ClearSlot(4); // The same mutation made when the last durability point is used.
+            yield return WaitFor(() => remote.EquippedToolId == null && grip.childCount == 0,
+                "A broken or removed tool remained equipped.");
+            guestSurvival.SetSelectedHotbarSlot(2);
+            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Re-selection failed.");
+            guestSurvival.SetLocalToolHand(left: true, tracked: false);
+            yield return WaitFor(() => grip.childCount == 0, "Tracking loss left a floating tool.");
+            guestSurvival.SetLocalToolHand(left: true, tracked: true);
+            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Tracking recovery failed.");
+
+            ownerRig.enabled = false;
+            yield return WaitFor(() => remote.IsPoseStale && grip.childCount == 0, "A stale pose left a floating tool.");
+            ownerRig.enabled = true;
+            yield return WaitFor(() => !remote.IsPoseStale && grip.Find("flint_pickaxe") != null,
+                "Fresh poses did not restore the equipped tool.");
+
+            guest.StopSession();
+            yield return WaitFor(() => remote == null && grip == null && !guest.NetworkManager.IsListening,
+                "The departing guest left its equipped object behind.");
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient && guest.LocalClientId != guestId,
+                "Guest did not reconnect with a new connection id.");
+            ulong rejoinedId = guest.LocalClientId;
+            yield return WaitFor(() => observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                     o => o.IsPlayerObject && o.OwnerClientId == rejoinedId),
+                "Observer did not receive the reconnected player's avatar.");
+            var rejoined = GetPlayerObject(observer.NetworkManager, rejoinedId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => rejoined.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+                "The reconnected guest did not re-publish its selection against the restored host inventory.");
+        }
+
+        [UnityTest]
+        public IEnumerator DedicatedServerReplicatesEquippedToolsWithoutRequestingClientPresentation()
+        {
+            yield return LoadMultiplayerTestScene();
+            var server = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var player = CreateClientSession(server);
+            var observer = CreateClientSession(server);
+            var config = CreateTestNetworkConfig(NextPort());
+            server.Configure(config);
+            player.Configure(config);
+            observer.Configure(config);
+            var local = player.GetComponent<MultiplayerSurvivalSync>();
+            var authority = server.GetComponent<MultiplayerSurvivalSync>();
+            bool serverRequestedVisual = false;
+            void CheckPresentationRequest(BlockiverseNetworkAvatarRig rig)
+            {
+                if (rig.NetworkManager == server.NetworkManager)
+                    serverRequestedVisual = true;
+            }
+
+            BlockiverseNetworkAvatarRig.RemoteClientRigSpawned += CheckPresentationRequest;
+            try
+            {
+                Assert.That(server.StartServer(), Is.True);
+                Assert.That(server.NetworkManager.IsClient, Is.False);
+                Assert.That(player.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => player.NetworkManager.IsConnectedClient &&
+                                           local.Diagnostics.ReceivedInventorySnapshotCount > 0,
+                    "Player did not connect to the server-only session.");
+                ulong playerId = player.LocalClientId;
+                authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
+                local.SetSelectedHotbarSlot(1);
+                local.SetLocalToolHand(left: false, tracked: true);
+                var serverRig = GetPlayerObject(server.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
+                yield return WaitFor(() => serverRig.EquippedToolId == "flint_axe", "Server did not accept the selection.");
+
+                Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => observer.NetworkManager.IsConnectedClient &&
+                                           observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                               o => o.IsPlayerObject && o.OwnerClientId == playerId),
+                    "Observer did not receive the player avatar.");
+                var remote = GetPlayerObject(observer.NetworkManager, playerId);
+                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_axe") != null,
+                    "The observer did not render the dedicated server's equipped state.", 15f);
+                Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
+                Assert.That(serverRig.transform.Find("Equipped Tool Grip"), Is.Null);
+            }
+            finally
+            {
+                BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= CheckPresentationRequest;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FallbackAvatarPoseSyncsBetweenOwnersAndRemoteCopies()
         {
             yield return LoadMultiplayerTestScene();

@@ -529,6 +529,30 @@ namespace Blockiverse.Networking
 
         public void SetSelectedHotbarSlot(int slotIndex) => SelectedHotbarSlotIndex = slotIndex;
 
+        public bool LocalToolHandIsLeft { get; private set; }
+        public bool LocalToolHandTracked { get; private set; }
+
+        public void SetLocalToolHand(bool left, bool tracked)
+        {
+            LocalToolHandIsLeft = left;
+            LocalToolHandTracked = tracked;
+        }
+
+        public string LocalEquippedToolId => ResolveEquippedToolId(ResolveLocalClientId(), selectedHotbarSlotIndex);
+
+        public string ResolveEquippedToolId(ulong clientId, int slot)
+        {
+            Inventory inventory = GetInventory(clientId);
+            if (slot < 0 || slot >= inventory.HotbarSlotCount)
+                return null;
+
+            ItemStack stack = inventory.GetSlot(slot);
+            return !stack.IsEmpty &&
+                   (itemRegistry ?? ItemRegistry.Default).TryGet(stack.ItemId, out ItemDefinition definition) &&
+                   definition.Kind == ItemKind.Tool
+                ? definition.CanonicalId : null;
+        }
+
         readonly SurvivalCreativeModeSwitch modeSwitch = new();
         public PlayerModeState CurrentMode => modeSwitch.CurrentMode;
         public bool CanUseCreativeMode => worldManager != null &&

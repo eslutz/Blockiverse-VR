@@ -1,0 +1,268 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Equipped Tools
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Equipped Tools
+  m_GUID: 318495e6938e3ac4bbe3e507f3d75b64
+  m_SerializeEntries:
+  - m_GUID: 03cbde067e94dd34da138891b266b080
+    m_Address: equipped/bronze_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0b6661c0cefcd7f4a913d64053c95aed
+    m_Address: equipped/ironroot_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0bfe3bfa7abe9e246927c41be2786cfa
+    m_Address: equipped/starforged_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0c0f87f51f763a5439222f93fd27da1a
+    m_Address: equipped/reedwood_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0d5700b5b121ca446a11d56ce232f146
+    m_Address: equipped/ironroot_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 11428451ce8290048a45b497c81c5abd
+    m_Address: equipped/flint_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1643b82733cf052428a9c4ab71747e0e
+    m_Address: equipped/flint_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 273229b04943d384fba73090bb0a16ac
+    m_Address: equipped/deepsteel_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 275d8a5c1db14c440965fb2ef6593012
+    m_Address: equipped/starforged_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2a52c68af82d3e5408122117038d782c
+    m_Address: equipped/rosycopper_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e0531a41f32a3b42b5cfc69bc70bae7
+    m_Address: equipped/flint_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2f7bec07e7879894ab085c7ff7a7bc58
+    m_Address: equipped/ironroot_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 323d166fb61d10e4e9111a9c32c3d408
+    m_Address: equipped/bronze_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 34497444ffd3d1b41abbaf8569b916b7
+    m_Address: equipped/ironroot_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 386ad5bdb3ff4434bba94983551dd08c
+    m_Address: equipped/rosycopper_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3870cfe7c556267419e4d6b258b201af
+    m_Address: equipped/starforged_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3c18e0e51b5edce4284d6599b21f9f5a
+    m_Address: equipped/deepsteel_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 43057b6990c42dd45b0de3dc4d0bccb8
+    m_Address: equipped/deepsteel_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5de05bfc062faef4896c6e1f6bdb4ffe
+    m_Address: equipped/reedwood_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5ea8c7192b316fa44b8474007c8ef12d
+    m_Address: equipped/bronze_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 63b4b8fba41ad6342a9a7a4edc71075d
+    m_Address: equipped/deepsteel_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 713b04cfa8157444e9c42c377d945035
+    m_Address: equipped/rosycopper_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 749ccfdc2985dc4419014dd5b7497a05
+    m_Address: equipped/rosycopper_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7533e08d5a9558e4c84029857e7d6c4b
+    m_Address: equipped/deepsteel_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 757ce614d4b4e4a4887b043ed9869cbd
+    m_Address: equipped/flint_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7bbbfc51033b0c94e865bd9551bcd718
+    m_Address: equipped/deepsteel_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 80c4e685cfd156041b56ad9f71eb3af9
+    m_Address: equipped/reedwood_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 811a0bd7a5f05f84bb5fd181a6147342
+    m_Address: equipped/starforged_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 82070a0e722c54249bdd3e39f133c7c3
+    m_Address: equipped/flint_knife
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 85de474e37c80824283bd7cfaff5a76a
+    m_Address: equipped/starforged_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 87b7616411356674095048e5ed5422dc
+    m_Address: equipped/rosycopper_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 901f24fcfb81fa141be76327a3d45c6f
+    m_Address: equipped/flint_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 96452e3418c25c94fb4a354aff772472
+    m_Address: equipped/ironroot_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9cd8fe01df92e1342935e1159720f764
+    m_Address: equipped/starforged_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9d0524858ad5d824a9e2934a0a909101
+    m_Address: equipped/bronze_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a228abf8c85890b4f9dc1418ae2b72b3
+    m_Address: equipped/reedwood_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b8643e26554e7e44390a1bbc26434f28
+    m_Address: equipped/deepsteel_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c2eaadc138bdfb34a8a44f21ef97c078
+    m_Address: equipped/bronze_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cc3457af98cdbf54db104075838302f5
+    m_Address: equipped/flint_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ccfaea6fb0f63f344a5f1e2ab9fdd627
+    m_Address: equipped/rosycopper_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cf87ae17843905148937d8ec51d6c431
+    m_Address: equipped/bronze_tiller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e1d40e3e2c2860245ad23c225d157e7d
+    m_Address: equipped/reedwood_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e529caee33987f944a6e4d62744aebbd
+    m_Address: equipped/reedwood_mallet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: efa911e4a3967264e9ea82553d4cfbb6
+    m_Address: equipped/ironroot_pickaxe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f44242c25018ee9468f5dc45e652f8b0
+    m_Address: equipped/rosycopper_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f5ed671c368eeaa4b915074ffbc8f4bb
+    m_Address: equipped/bronze_sickle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f7a24cd24c8f35e4b9f6def0ff1336fd
+    m_Address: equipped/reedwood_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f8bd3faca973ceb44a1cc91b6192cfe3
+    m_Address: equipped/starforged_axe
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fd3eb7ce96d192f4aa70bb9f5608e169
+    m_Address: equipped/ironroot_spade
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: dd0f453d50516474191c5117dc5be109, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 182084a0d7d43d741a42228dbf31affe, type: 2}
+    - {fileID: 11400000, guid: c6158ff75ff328946a08754b856bceb5, type: 2}

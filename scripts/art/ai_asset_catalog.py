@@ -222,12 +222,18 @@ def icon_entry(root: Path, item: dict, blocks: dict, rig_guids: dict, art_origin
             "approach": strategy, "description": f"A single readable inventory icon for {item['name']}. {strategy}"}
 
 
-def tool_entry(item: dict) -> dict:
+def tool_entry(root: Path, item: dict, addresses: set[str]) -> dict:
     strategy = "Create concept artwork and a paintable material study, then build a low-poly equipped mesh."
     silhouette = TOOL_SILHOUETTES.get(item["tool_class"], f"A readable {item['tool_class']} silhouette.")
-    # The game currently equips ItemStacks for harvesting and placement without a model lookup.
-    return {**item, "category": "tools", "profile": "concept", "target": None, "status": "missing", "missing": True,
-            "missing_art": ["equipped mesh and runtime binding"], "selectable": True, "references": [],
+    key = item["id"]
+    folder = Path("Assets/Blockiverse/Art/Models/Equipped") / "".join(s.capitalize() for s in key.split("_"))
+    required = [folder / (key + suffix) for suffix in (".obj", ".mat", "_albedo.png", ".prefab")]
+    missing = [p.as_posix() for p in required if not (root / p).is_file()]
+    if key not in addresses:
+        missing.append("equipped/" + key)
+    return {**item, "category": "tools", "profile": "concept", "target": None,
+            "equipped_prefab": required[-1].as_posix(), "status": "missing" if missing else "existing",
+            "missing": bool(missing), "missing_art": missing, "selectable": True, "references": [],
             "approach": strategy,
             "description": f"{item['name']}, tier {item['tool_tier']} {item['tool_class']}. {silhouette} "
                            "Show the full working head, handle and unobstructed hand grip with practical proportions."}
@@ -245,7 +251,7 @@ def environment_entries(root: Path, blocks: dict, texture_set_ids: tuple[str, ..
         raise ValueError("Could not read the runtime atlas mappings or texture sets")
     set_paths = [TEXTURE_SETS / name for name in texture_set_ids]
     strategies = {
-        "Cross": "An alpha-cut texture on two fixed crossed planes in the existing chunk mesh.",
+        "Cross": "An alpha-cut texture on three fixed crossed planes in the existing chunk mesh.",
         "Decal": "An opaque ground decal using the existing single-quad chunk mesh.",
         "CutoutCube": "The existing cutout voxel canopy and light-transmission contract.",
         "Cube": "Keep the existing block art. Evaluate a small low-poly ground prop for added volume.",
@@ -301,7 +307,9 @@ def build_catalog(root: Path) -> dict:
         elif item_id in procedural_icons:
             art_origin = "procedural_baseline"
         icons.append(icon_entry(root, item, blocks_by_id, rig_guids, art_origin, generator["read_rgba_png"]))
-    tools = [tool_entry(item) for item in items if item["item_kind"] == "Tool"]
+    group = root / "Assets/AddressableAssetsData/AssetGroups/Equipped Tools.asset"
+    addresses = set(re.findall(r"(?m)^\s*m_Address: equipped/(\w+)$", group.read_text())) if group.is_file() else set()
+    tools = [tool_entry(root, item, addresses) for item in items if item["item_kind"] == "Tool"]
     environment = environment_entries(root, blocks, generator["BLOCK_TEXTURE_SET_IDS"])
     return {
         "schema_version": 1,

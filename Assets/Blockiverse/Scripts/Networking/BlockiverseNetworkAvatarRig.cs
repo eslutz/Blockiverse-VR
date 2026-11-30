@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -92,6 +93,34 @@ namespace Blockiverse.Networking
         float nextPoseSendTime;
         float nextTrackingFallbackSearchTime;
 
+        internal struct EquippedTool : INetworkSerializable, IEquatable<EquippedTool>
+        {
+            public FixedString64Bytes Id;
+            public bool Left;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Id);
+                serializer.SerializeValue(ref Left);
+            }
+
+            public bool Equals(EquippedTool other) => Id.Equals(other.Id) && Left == other.Left;
+        }
+
+        readonly NetworkVariable<EquippedTool> equippedTool = new();
+        MultiplayerSurvivalSync survivalSync;
+        BlockiverseServerAuthGate authGate;
+        int requestedToolSlot = -1;
+        bool requestedToolLeft;
+        int lastSentToolSlot = int.MinValue;
+        bool lastSentToolLeft;
+
+        public static event Action<BlockiverseNetworkAvatarRig> RemoteClientRigSpawned;
+        public event Action RigDespawned;
+        public string EquippedToolId { get; private set; }
+        public bool EquippedToolIsLeft => equippedTool.Value.Left;
+        public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale;
+
         public bool FallbackProxyEnabled => fallbackProxyEnabled;
         public bool FirstPersonFallbackVisualsEnabled => firstPersonFallbackVisualsEnabled;
         public bool FirstPersonFallbackVisualsSuppressed => firstPersonFallbackVisualsSuppressed;
@@ -130,6 +159,14 @@ namespace Blockiverse.Networking
 
         public override void OnNetworkSpawn()
         {
+            survivalSync = NetworkManager.GetComponent<MultiplayerSurvivalSync>();
+            authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
+            requestedToolSlot = -1;
+            lastSentToolSlot = int.MinValue;
+            if (IsServer)
+                equippedTool.Value = default;
+            equippedTool.OnValueChanged += OnEquippedToolChanged;
+            OnEquippedToolChanged(default, equippedTool.Value);
             EnsureFallbackProxy();
             RefreshAvatarMode();
             ApplyFallbackPalette();
@@ -142,7 +179,63 @@ namespace Blockiverse.Networking
             {
                 LastRemotePoseTime = Time.unscaledTime;
                 ApplySmoothedRemotePose(snap: true);
+                if (IsClient)
+                    RemoteClientRigSpawned?.Invoke(this);
             }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            RigDespawned?.Invoke();
+            equippedTool.OnValueChanged -= OnEquippedToolChanged;
+            EquippedToolId = null;
+            hasRemotePose = false;
+            IsPoseStale = false;
+            IsStreamStale = false;
+            lastAppliedPoseSequence = 0;
+            targetRemotePose = smoothedRemotePose = AvatarPose.Default;
+        }
+
+        void OnEquippedToolChanged(EquippedTool previous, EquippedTool current)
+        {
+            EquippedToolId = current.Id.Length == 0 ? null : current.Id.ToString();
+        }
+
+        // Selection changes reliably, independently of the unreliable 30 Hz pose stream.
+        // The owner sends only a slot and hand. Re-read the host's stack even when the slot
+        // stays selected: wear, transfers and reconnect restores can all replace its contents.
+        void UpdateEquippedTool()
+        {
+            if (survivalSync == null)
+                return;
+
+            if (IsOwner && IsClient)
+            {
+                int slot = survivalSync.LocalToolHandTracked ? survivalSync.SelectedHotbarSlotIndex : -1;
+                bool left = slot >= 0 && survivalSync.LocalToolHandIsLeft;
+                if (slot != lastSentToolSlot || left != lastSentToolLeft)
+                {
+                    lastSentToolSlot = slot;
+                    lastSentToolLeft = left;
+                    SubmitToolSlotRpc(slot, left);
+                }
+            }
+
+            if (!IsServer)
+                return;
+
+            string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
+                ? survivalSync.ResolveEquippedToolId(OwnerClientId, requestedToolSlot) : null;
+            bool showLeft = id != null && requestedToolLeft;
+            if (id != EquippedToolId || showLeft != EquippedToolIsLeft)
+                equippedTool.Value = new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft };
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitToolSlotRpc(int slot, bool left)
+        {
+            requestedToolSlot = slot;
+            requestedToolLeft = left;
         }
 
         void LateUpdate()
@@ -155,6 +248,8 @@ namespace Blockiverse.Networking
             }
 
             bool isOwner = IsOwner && !IsSpawnedForTest;
+            if (IsSpawned)
+                UpdateEquippedTool();
             if (isOwner)
             {
                 ApplyTrackingSources();

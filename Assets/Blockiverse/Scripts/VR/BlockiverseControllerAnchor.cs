@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.XR;
 using Blockiverse.Core;
@@ -32,12 +33,24 @@ namespace Blockiverse.VR
 
                 InputAction trackingStateAction = poseDriver.trackingStateInput.action;
 
-                if (trackingStateAction == null)
+                if (trackingStateAction == null || !trackingStateAction.enabled)
                     return false;
 
-                var trackingState = (InputTrackingState)trackingStateAction.ReadValue<int>();
                 const InputTrackingState requiredTracking = InputTrackingState.Position | InputTrackingState.Rotation;
-                return (trackingState & requiredTracking) == requiredTracking;
+                if (trackingStateAction.type != InputActionType.PassThrough)
+                    return ((InputTrackingState)trackingStateAction.ReadValue<int>() & requiredTracking) == requiredTracking;
+
+                // The generated rig uses pass-through actions. They return to Waiting as soon
+                // as the callback returns, so action.ReadValue() in LateUpdate always reads 0.
+                // The bound control retains its hand's actual tracking state between events.
+                var controls = trackingStateAction.controls;
+                for (int i = 0; i < controls.Count; i++)
+                {
+                    if (controls[i] is IntegerControl state && state.device.enabled &&
+                        ((InputTrackingState)state.ReadValue() & requiredTracking) == requiredTracking)
+                        return true;
+                }
+                return false;
             }
         }
 
