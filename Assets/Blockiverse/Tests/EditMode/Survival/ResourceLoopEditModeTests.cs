@@ -78,13 +78,13 @@ namespace Blockiverse.Tests.Survival.EditMode
             // wrong tool class mines slower than the correct tool, and meeting the tier
             // requirement mines faster than being below tier.
             Assert.That(log.HandMineTicks, Is.GreaterThan(0));
-            Assert.That(log.GetMineTicks(HarvestToolKind.Feller, toolTier: 1), Is.LessThan(log.HandMineTicks));
-            Assert.That(log.GetMineTicks(HarvestToolKind.Delver, toolTier: 1),
-                Is.GreaterThan(log.GetMineTicks(HarvestToolKind.Feller, toolTier: 1)));
-            Assert.That(stripped.GetMineTicks(HarvestToolKind.Feller, toolTier: 1), Is.LessThan(stripped.HandMineTicks));
-            Assert.That(rosycopper.GetMineTicks(HarvestToolKind.Delver, toolTier: 2),
-                Is.LessThan(rosycopper.GetMineTicks(HarvestToolKind.Delver, toolTier: 1)));
-            Assert.That(rosycopper.GetMineTicks(HarvestToolKind.Delver, toolTier: 2), Is.LessThan(rosycopper.HandMineTicks));
+            Assert.That(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1), Is.LessThan(log.HandMineTicks));
+            Assert.That(log.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 1),
+                Is.GreaterThan(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1)));
+            Assert.That(stripped.GetMineTicks(HarvestToolKind.Axe, toolTier: 1), Is.LessThan(stripped.HandMineTicks));
+            Assert.That(rosycopper.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 2),
+                Is.LessThan(rosycopper.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 1)));
+            Assert.That(rosycopper.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 2), Is.LessThan(rosycopper.HandMineTicks));
             Assert.That(buildTable.GetMineTicks(HarvestToolKind.Mallet, toolTier: 1), Is.LessThan(buildTable.HandMineTicks));
             Assert.That(locker.GetMineTicks(HarvestToolKind.Mallet, toolTier: 5), Is.LessThan(locker.HandMineTicks));
         }
@@ -94,12 +94,12 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 2, hotbarSlotCount: 1);
-            ItemStack feller = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(5);
-            inventory.SetSlot(0, feller);
+            ItemStack axe = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(5);
+            inventory.SetSlot(0, axe);
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.BranchwoodLog);
             var service = CreateService(itemRegistry);
 
-            BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, feller, equippedSlotIndex: 0);
+            BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, axe, equippedSlotIndex: 0);
 
             Assert.That(result.Succeeded, Is.True);
             Assert.That(inventory.GetSlot(0).Durability, Is.EqualTo(4));
@@ -110,12 +110,12 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 2, hotbarSlotCount: 1);
-            ItemStack feller = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(1);
-            inventory.SetSlot(0, feller);
+            ItemStack axe = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(1);
+            inventory.SetSlot(0, axe);
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.BranchwoodLog);
             var service = CreateService(itemRegistry);
 
-            BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, feller, equippedSlotIndex: 0);
+            BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, axe, equippedSlotIndex: 0);
 
             Assert.That(result.Succeeded, Is.True);
             Assert.That(inventory.GetSlot(0).IsEmpty, Is.True);
@@ -126,20 +126,20 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 2, hotbarSlotCount: 1);
-            ItemStack feller = new ItemStack(ItemId.ReedwoodFeller, 1); // Durability = 0 (no tracking)
-            inventory.SetSlot(0, feller);
+            ItemStack axe = new ItemStack(ItemId.ReedwoodAxe, 1); // Durability = 0 (no tracking)
+            inventory.SetSlot(0, axe);
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.BranchwoodLog);
             var service = CreateService(itemRegistry);
 
-            service.TryHarvest(world, inventory, HarvestPosition, feller, equippedSlotIndex: 0);
+            service.TryHarvest(world, inventory, HarvestPosition, axe, equippedSlotIndex: 0);
 
-            Assert.That(inventory.GetSlot(0), Is.EqualTo(feller)); // unchanged
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(axe)); // unchanged
         }
 
         [Test]
         public void HarvestTierMinResourceBreaksSlowlyButDropsNothingWithWrongToolOrInsufficientTier()
         {
-            // RosycopperBloom: EffectiveTool=Delver, HarvestTierMin=2
+            // RosycopperBloom: EffectiveTool=Pickaxe, HarvestTierMin=2
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 2, hotbarSlotCount: 1);
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.RosycopperBloom);
@@ -151,16 +151,16 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(handResult.Drops, Is.Empty);
             Assert.That(handResult.WorkRequired, Is.GreaterThan(0));
 
-            // Tier-1 delver — right tool, insufficient tier
-            ItemStack tier1Delver = new ItemStack(ItemId.ReedwoodDelver, 1).WithDurability(20);
-            BlockHarvestResult tier1Result = service.TryPreviewHarvest(world, inventory, HarvestPosition, tier1Delver);
+            // Tier-1 pickaxe — right tool, insufficient tier
+            ItemStack tier1Pickaxe = new ItemStack(ItemId.ReedwoodPickaxe, 1).WithDurability(20);
+            BlockHarvestResult tier1Result = service.TryPreviewHarvest(world, inventory, HarvestPosition, tier1Pickaxe);
             Assert.That(tier1Result.Succeeded, Is.True);
             Assert.That(tier1Result.Drops, Is.Empty);
             Assert.That(tier1Result.WorkRequired, Is.GreaterThan(0));
 
-            // Tier-2 delver — right tool, meets tier
-            ItemStack tier2Delver = new ItemStack(ItemId.FlintDelver, 1).WithDurability(35);
-            BlockHarvestResult tier2Result = service.TryPreviewHarvest(world, inventory, HarvestPosition, tier2Delver);
+            // Tier-2 pickaxe — right tool, meets tier
+            ItemStack tier2Pickaxe = new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(35);
+            BlockHarvestResult tier2Result = service.TryPreviewHarvest(world, inventory, HarvestPosition, tier2Pickaxe);
             Assert.That(tier2Result.Succeeded, Is.True);
             Assert.That(tier2Result.Drops, Is.Not.Empty);
         }
@@ -202,8 +202,8 @@ namespace Blockiverse.Tests.Survival.EditMode
         public void ToolSpeedScalesWithMaterialTierAndClass()
         {
             // Higher material tier mines faster (§7.1).
-            Assert.That(MiningFormula.ToolSpeed(HarvestToolKind.Delver, 2),
-                Is.GreaterThan(MiningFormula.ToolSpeed(HarvestToolKind.Delver, 1)));
+            Assert.That(MiningFormula.ToolSpeed(HarvestToolKind.Pickaxe, 2),
+                Is.GreaterThan(MiningFormula.ToolSpeed(HarvestToolKind.Pickaxe, 1)));
             // Sickle has a higher class multiplier than Mallet at the same tier (§7.2).
             Assert.That(MiningFormula.ToolSpeed(HarvestToolKind.Sickle, 2),
                 Is.GreaterThan(MiningFormula.ToolSpeed(HarvestToolKind.Mallet, 2)));
@@ -219,14 +219,14 @@ namespace Blockiverse.Tests.Survival.EditMode
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.RustcoreOre);
             var service = CreateService(itemRegistry);
 
-            // Tier-2 Flint Delver can slowly break iron (Rustcore is Delver/3), but gets no ore.
-            ItemStack flint = itemRegistry.CreateItemStack(ItemId.FlintDelver);
+            // Tier-2 Flint Pickaxe can slowly break iron (Rustcore is Pickaxe/3), but gets no ore.
+            ItemStack flint = itemRegistry.CreateItemStack(ItemId.FlintPickaxe);
             BlockHarvestResult flintPreview = service.TryPreviewHarvest(world, inventory, HarvestPosition, flint);
             Assert.That(flintPreview.Succeeded, Is.True);
             Assert.That(flintPreview.Drops, Is.Empty);
 
-            // Tier-3 Rosycopper Delver (from the new tool ladder) can break and collect ore.
-            ItemStack rosycopper = itemRegistry.CreateItemStack(new ItemId("rosycopper_delver"));
+            // Tier-3 Rosycopper Pickaxe (from the new tool ladder) can break and collect ore.
+            ItemStack rosycopper = itemRegistry.CreateItemStack(new ItemId("rosycopper_pickaxe"));
             BlockHarvestResult rosycopperPreview = service.TryPreviewHarvest(world, inventory, HarvestPosition, rosycopper);
             Assert.That(rosycopperPreview.Succeeded, Is.True);
             Assert.That(rosycopperPreview.Drops, Is.Not.Empty);
@@ -239,7 +239,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             var inventory = new Inventory(itemRegistry, slotCount: 4, hotbarSlotCount: 1);
             VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.RustcoreOre);
             var service = CreateService(itemRegistry);
-            ItemStack flint = itemRegistry.CreateItemStack(ItemId.FlintDelver);
+            ItemStack flint = itemRegistry.CreateItemStack(ItemId.FlintPickaxe);
 
             BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, flint);
 
@@ -255,16 +255,16 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
 
             // Durability = material base × class multiplier (§7.1/§7.2).
-            Assert.That(itemRegistry.Get(new ItemId("rosycopper_delver")).MaxDurability, Is.EqualTo(160));
+            Assert.That(itemRegistry.Get(new ItemId("rosycopper_pickaxe")).MaxDurability, Is.EqualTo(160));
             Assert.That(itemRegistry.Get(new ItemId("rosycopper_sickle")).MaxDurability, Is.EqualTo(112)); // 160 × 0.70
             Assert.That(itemRegistry.Get(new ItemId("starforged_mallet")).MaxDurability, Is.EqualTo(2160)); // 1800 × 1.20
 
             // Tiers ascend Rosycopper(3) → Starforged(7).
-            Assert.That(itemRegistry.Get(new ItemId("rosycopper_delver")).ToolTier, Is.EqualTo(3));
-            Assert.That(itemRegistry.Get(new ItemId("bronze_delver")).ToolTier, Is.EqualTo(4));
-            Assert.That(itemRegistry.Get(new ItemId("ironroot_delver")).ToolTier, Is.EqualTo(5));
-            Assert.That(itemRegistry.Get(new ItemId("deepsteel_delver")).ToolTier, Is.EqualTo(6));
-            Assert.That(itemRegistry.Get(new ItemId("starforged_delver")).ToolTier, Is.EqualTo(7));
+            Assert.That(itemRegistry.Get(new ItemId("rosycopper_pickaxe")).ToolTier, Is.EqualTo(3));
+            Assert.That(itemRegistry.Get(new ItemId("bronze_pickaxe")).ToolTier, Is.EqualTo(4));
+            Assert.That(itemRegistry.Get(new ItemId("ironroot_pickaxe")).ToolTier, Is.EqualTo(5));
+            Assert.That(itemRegistry.Get(new ItemId("deepsteel_pickaxe")).ToolTier, Is.EqualTo(6));
+            Assert.That(itemRegistry.Get(new ItemId("starforged_pickaxe")).ToolTier, Is.EqualTo(7));
         }
 
         // ── M6-F: Drop table + special tool actions ──────────────────────────
@@ -450,7 +450,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
-        public void CarverOnResinKnotCanDropMoreThanOne()
+        public void KnifeOnResinKnotCanDropMoreThanOne()
         {
             ItemRegistry ir = ItemRegistry.CreateDefault();
 
@@ -463,19 +463,19 @@ namespace Blockiverse.Tests.Survival.EditMode
                     rngSeed: seed);
                 var inventory = new Inventory(ir, slotCount: 10, hotbarSlotCount: 1);
                 var world = CreateSingleBlockWorld(BlockRegistry.ResinKnot);
-                ItemStack carver = new ItemStack(ItemId.ReedwoodCarver, 1);
+                ItemStack knife = new ItemStack(ItemId.ReedwoodKnife, 1);
 
-                BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, carver);
+                BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, knife);
                 if (result.Succeeded && result.Drop.Count == 2) { sawTwo = true; break; }
             }
 
-            Assert.That(sawTwo, Is.True, "Carver on ResinKnot must be able to yield 2 drops.");
+            Assert.That(sawTwo, Is.True, "Knife on ResinKnot must be able to yield 2 drops.");
         }
 
         [Test]
-        public void NonCarverOnResinKnotDropsExactlyOne()
+        public void NonKnifeOnResinKnotDropsExactlyOne()
         {
-            // Without Carver, fixed Drop (1 resin_knot) is returned even though a table is present.
+            // Without Knife, fixed Drop (1 resin_knot) is returned even though a table is present.
             ItemRegistry ir = ItemRegistry.CreateDefault();
             var service = new ResourceHarvestService(
                 BlockRegistry.CreateDefault(), ir,
@@ -488,7 +488,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             BlockHarvestResult result = service.TryHarvest(world, inventory, HarvestPosition, ItemStack.Empty);
             Assert.That(result.Succeeded, Is.True);
             Assert.That(result.Drop.Count, Is.EqualTo(1),
-                "Without Carver, ResinKnot must drop exactly 1.");
+                "Without Knife, ResinKnot must drop exactly 1.");
         }
 
         [Test]
@@ -518,7 +518,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             var service = new ResourceHarvestService(
                 BlockRegistry.CreateDefault(), ir, BlockHarvestRuleSet.CreateDefault(ir), rngSeed: 7);
 
-            // Hand on ResinKnot (a Carver block) → fixed base drop of 1, regardless of the table.
+            // Hand on ResinKnot (a Knife block) → fixed base drop of 1, regardless of the table.
             for (int i = 0; i < 20; i++)
             {
                 ItemStack drop = service.RollHarvestDrop(BlockRegistry.ResinKnot, HarvestToolKind.Hand);
@@ -534,7 +534,7 @@ namespace Blockiverse.Tests.Survival.EditMode
                 BlockRegistry.CreateDefault(), ir, BlockHarvestRuleSet.CreateDefault(ir), rngSeed: 3);
 
             // BranchwoodLog has no drop table → always the base 1× log.
-            ItemStack drop = service.RollHarvestDrop(BlockRegistry.BranchwoodLog, HarvestToolKind.Feller);
+            ItemStack drop = service.RollHarvestDrop(BlockRegistry.BranchwoodLog, HarvestToolKind.Axe);
             Assert.That(drop, Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 1)));
         }
 

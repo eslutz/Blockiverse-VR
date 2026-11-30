@@ -24,12 +24,12 @@ namespace Blockiverse.Survival
         // Canonical tool classes with their durability multipliers (§7.2).
         static readonly (HarvestToolKind kind, string idSuffix, string nameSuffix, float durabilityMultiplier)[] ToolClasses =
         {
-            (HarvestToolKind.Delver, "delver", "Delver", 1.00f),
+            (HarvestToolKind.Pickaxe, "pickaxe", "Pickaxe", 1.00f),
             (HarvestToolKind.Spade,  "spade",  "Spade",  0.80f),
-            (HarvestToolKind.Feller, "feller", "Feller", 0.90f),
+            (HarvestToolKind.Axe, "axe", "Axe", 0.90f),
             (HarvestToolKind.Sickle, "sickle", "Sickle", 0.70f),
             (HarvestToolKind.Mallet, "mallet", "Mallet", 1.20f),
-            (HarvestToolKind.Carver, "carver", "Carver", 0.60f),
+            (HarvestToolKind.Knife, "knife", "Knife", 0.60f),
             (HarvestToolKind.Tiller, "tiller", "Tiller", 0.80f),
         };
 
@@ -139,21 +139,21 @@ namespace Blockiverse.Survival
             registry.Register(new ItemDefinition(ItemId.StarforgedCore, "Starforged Core",  ItemKind.Resource, CrystalStackSize));
 
             // ── Tier-1 (Reedwood) tools — base 48, scaled by class multiplier ─
-            registry.Register(new ItemDefinition(ItemId.ReedwoodDelver, "Reedwood Delver", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Delver, toolTier: 1, maxDurability: 48));
+            registry.Register(new ItemDefinition(ItemId.ReedwoodPickaxe, "Reedwood Pickaxe", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Pickaxe, toolTier: 1, maxDurability: 48));
             registry.Register(new ItemDefinition(ItemId.ReedwoodSpade,  "Reedwood Spade",  ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Spade,  toolTier: 1, maxDurability: 38));
-            registry.Register(new ItemDefinition(ItemId.ReedwoodFeller, "Reedwood Feller", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Feller, toolTier: 1, maxDurability: 43));
+            registry.Register(new ItemDefinition(ItemId.ReedwoodAxe, "Reedwood Axe", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Axe, toolTier: 1, maxDurability: 43));
             registry.Register(new ItemDefinition(ItemId.ReedwoodSickle, "Reedwood Sickle", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Sickle, toolTier: 1, maxDurability: 34));
             registry.Register(new ItemDefinition(ItemId.ReedwoodMallet, "Reedwood Mallet", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Mallet, toolTier: 1, maxDurability: 58));
-            registry.Register(new ItemDefinition(ItemId.ReedwoodCarver, "Reedwood Carver", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Carver, toolTier: 1, maxDurability: 29));
+            registry.Register(new ItemDefinition(ItemId.ReedwoodKnife, "Reedwood Knife", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Knife, toolTier: 1, maxDurability: 29));
             registry.Register(new ItemDefinition(ItemId.ReedwoodTiller, "Reedwood Tiller", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Tiller, toolTier: 1, maxDurability: 38));
 
             // ── Tier-2 (Flint) tools — base 90, scaled by class multiplier ────
-            registry.Register(new ItemDefinition(ItemId.FlintDelver, "Flint Delver", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Delver, toolTier: 2, maxDurability: 90));
+            registry.Register(new ItemDefinition(ItemId.FlintPickaxe, "Flint Pickaxe", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Pickaxe, toolTier: 2, maxDurability: 90));
             registry.Register(new ItemDefinition(ItemId.FlintSpade,  "Flint Spade",  ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Spade,  toolTier: 2, maxDurability: 72));
-            registry.Register(new ItemDefinition(ItemId.FlintFeller, "Flint Feller", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Feller, toolTier: 2, maxDurability: 81));
+            registry.Register(new ItemDefinition(ItemId.FlintAxe, "Flint Axe", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Axe, toolTier: 2, maxDurability: 81));
             registry.Register(new ItemDefinition(ItemId.FlintSickle, "Flint Sickle", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Sickle, toolTier: 2, maxDurability: 63));
             registry.Register(new ItemDefinition(ItemId.FlintMallet, "Flint Mallet", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Mallet, toolTier: 2, maxDurability: 108));
-            registry.Register(new ItemDefinition(ItemId.FlintCarver, "Flint Carver", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Carver, toolTier: 2, maxDurability: 54));
+            registry.Register(new ItemDefinition(ItemId.FlintKnife, "Flint Knife", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Knife, toolTier: 2, maxDurability: 54));
             registry.Register(new ItemDefinition(ItemId.FlintTiller, "Flint Tiller", ItemKind.Tool, ToolStackSize, toolClass: HarvestToolKind.Tiller, toolTier: 2, maxDurability: 72));
 
             // ── Tier-3..7 metal tools (§7.1/§7.2): durability = material base × class multiplier ─

@@ -88,12 +88,12 @@ namespace Blockiverse.Tests.Survival.EditMode
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
             // Wood/flint tools at the Build Table, instant.
-            CraftingRecipe reedwoodDelver = recipeBook.GetByOutput(ItemId.ReedwoodDelver);
-            Assert.That(reedwoodDelver.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
-            Assert.That(reedwoodDelver.TimeTicks, Is.EqualTo(0));
+            CraftingRecipe reedwoodPickaxe = recipeBook.GetByOutput(ItemId.ReedwoodPickaxe);
+            Assert.That(reedwoodPickaxe.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
+            Assert.That(reedwoodPickaxe.TimeTicks, Is.EqualTo(0));
             CollectionAssert.AreEquivalent(
                 new[] { new ItemStack(ItemId.WorkPlank, 3), new ItemStack(ItemId.StoutPole, 2) },
-                reedwoodDelver.Ingredients.ToArray());
+                reedwoodPickaxe.Ingredients.ToArray());
 
             CraftingRecipe reedwoodSickle = recipeBook.GetByOutput(ItemId.ReedwoodSickle);
             Assert.That(reedwoodSickle.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
@@ -107,11 +107,11 @@ namespace Blockiverse.Tests.Survival.EditMode
                 new[] { new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.StoutPole, 2) },
                 reedwoodMallet.Ingredients.ToArray());
 
-            CraftingRecipe reedwoodCarver = recipeBook.GetByOutput(ItemId.ReedwoodCarver);
-            Assert.That(reedwoodCarver.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
+            CraftingRecipe reedwoodKnife = recipeBook.GetByOutput(ItemId.ReedwoodKnife);
+            Assert.That(reedwoodKnife.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
             CollectionAssert.AreEquivalent(
                 new[] { new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1) },
-                reedwoodCarver.Ingredients.ToArray());
+                reedwoodKnife.Ingredients.ToArray());
 
             CraftingRecipe reedwoodTiller = recipeBook.GetByOutput(ItemId.ReedwoodTiller);
             Assert.That(reedwoodTiller.RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
@@ -138,11 +138,11 @@ namespace Blockiverse.Tests.Survival.EditMode
                 flintTiller.Ingredients.ToArray());
 
             // Metal tools at the Bellows Forge, from bars.
-            CraftingRecipe rosycopperDelver = recipeBook.GetByOutput(new ItemId("rosycopper_delver"));
-            Assert.That(rosycopperDelver.RequiredStation, Is.EqualTo(CraftingStation.BellowsForge));
+            CraftingRecipe rosycopperPickaxe = recipeBook.GetByOutput(new ItemId("rosycopper_pickaxe"));
+            Assert.That(rosycopperPickaxe.RequiredStation, Is.EqualTo(CraftingStation.BellowsForge));
             CollectionAssert.AreEquivalent(
                 new[] { new ItemStack(ItemId.RosycopperBar, 3), new ItemStack(ItemId.StoutPole, 2) },
-                rosycopperDelver.Ingredients.ToArray());
+                rosycopperPickaxe.Ingredients.ToArray());
 
             // Starforged tools share one recipe shape across all seven classes.
             CraftingRecipe starforgedMallet = recipeBook.GetByOutput(new ItemId("starforged_mallet"));
@@ -180,14 +180,14 @@ namespace Blockiverse.Tests.Survival.EditMode
             inventory.SetSlot(0, new ItemStack(ItemId.WorkPlank, 3));
             inventory.SetSlot(1, new ItemStack(ItemId.StoutPole, 2));
 
-            CraftingRecipe recipe = recipeBook.GetByOutput(ItemId.ReedwoodDelver);
+            CraftingRecipe recipe = recipeBook.GetByOutput(ItemId.ReedwoodPickaxe);
             CraftingResult result = CraftingService.TryCraft(inventory, recipe, CraftingStation.BuildTable);
 
             Assert.That(result.Succeeded, Is.True);
             Assert.That(result.FailureReason, Is.EqualTo(CraftingFailureReason.None));
             Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.Zero);
             Assert.That(inventory.CountOf(ItemId.StoutPole), Is.Zero);
-            Assert.That(inventory.CountOf(ItemId.ReedwoodDelver), Is.EqualTo(1));
+            Assert.That(inventory.CountOf(ItemId.ReedwoodPickaxe), Is.EqualTo(1));
         }
 
         [Test]
@@ -199,7 +199,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             inventory.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1));
             inventory.SetSlot(1, new ItemStack(ItemId.StoutPole, 2));
 
-            CraftingRecipe recipe = recipeBook.GetByOutput(ItemId.ReedwoodDelver); // needs work_plank ×3
+            CraftingRecipe recipe = recipeBook.GetByOutput(ItemId.ReedwoodPickaxe); // needs work_plank ×3
             CraftingResult result = CraftingService.TryCraft(inventory, recipe, CraftingStation.BuildTable);
 
             Assert.That(result.Succeeded, Is.False);
@@ -207,7 +207,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(result.FailedItemId, Is.EqualTo(ItemId.WorkPlank));
             Assert.That(inventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.WorkPlank, 1)));
             Assert.That(inventory.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.StoutPole, 2)));
-            Assert.That(inventory.CountOf(ItemId.ReedwoodDelver), Is.Zero);
+            Assert.That(inventory.CountOf(ItemId.ReedwoodPickaxe), Is.Zero);
         }
 
         [Test]
@@ -238,8 +238,8 @@ namespace Blockiverse.Tests.Survival.EditMode
 
             Assert.That(recipeBook.GetByOutput(ItemId.Campfire).RequiredStation, Is.EqualTo(CraftingStation.None));
             Assert.That(recipeBook.GetByOutput(ItemId.Campfire).TimeTicks, Is.EqualTo(0));
-            Assert.That(recipeBook.GetByOutput(ItemId.FlintDelver).RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
-            Assert.That(recipeBook.GetByOutput(ItemId.FlintDelver).TimeTicks, Is.EqualTo(0));
+            Assert.That(recipeBook.GetByOutput(ItemId.FlintPickaxe).RequiredStation, Is.EqualTo(CraftingStation.BuildTable));
+            Assert.That(recipeBook.GetByOutput(ItemId.FlintPickaxe).TimeTicks, Is.EqualTo(0));
             Assert.That(recipeBook.GetByOutput(ItemId.BronzeBar).TimeTicks, Is.GreaterThan(0));
         }
 

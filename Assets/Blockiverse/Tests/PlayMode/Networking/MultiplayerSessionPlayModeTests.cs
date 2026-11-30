@@ -2234,7 +2234,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             hostCommandTime += 100.0d;
 
-            // Embercoal Seam requires a tier-2 Delver (Flint); a tier-1 Reedwood tool cannot mine
+            // Embercoal Seam requires a tier-2 Pickaxe (Flint); a tier-1 Reedwood tool cannot mine
             // ores per the survival ruleset (§3, §7.1). Harvest validation is server-authoritative:
             // the host reads the equipped tool from its own copy of the client's inventory at the
             // supplied slot, so the client's claimed stack is ignored. Seed the host-authoritative
@@ -2242,7 +2242,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ulong firstClientId = firstClientChunkSync.CurrentBoundary.LocalClientId;
             const int coalToolSlotIndex = 9;
             hostSurvivalSync.GetInventory(firstClientId).SetSlot(
-                coalToolSlotIndex, new ItemStack(ItemId.FlintDelver, 1).WithDurability(35));
+                coalToolSlotIndex, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(35));
 
             SurvivalCommandResult coalHarvest = firstClientSurvivalSync.TrySubmitHarvest(
                 coalstonePosition,
@@ -2404,7 +2404,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator NetworkedFellerStripLogConvertsBranchwoodAuthoritatively()
+        public IEnumerator NetworkedAxeStripLogConvertsBranchwoodAuthoritatively()
         {
             yield return LoadMultiplayerTestScene();
 
@@ -2446,15 +2446,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSurvivalSync.Diagnostics.ReceivedInventorySnapshotCount > 0,
                 "Client did not receive host-owned survival and world snapshots.");
 
-            // Seed the host-authoritative copy of the client's inventory with a Feller in a slot.
+            // Seed the host-authoritative copy of the client's inventory with an Axe in a slot.
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
-            const int fellerSlotIndex = 0;
-            hostSurvivalSync.GetInventory(clientId).SetSlot(fellerSlotIndex, new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(10));
+            const int axeSlotIndex = 0;
+            hostSurvivalSync.GetInventory(clientId).SetSlot(axeSlotIndex, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(10));
 
             SurvivalCommandResult strip = clientSurvivalSync.TrySubmitStripLog(
                 logPosition,
                 out bool stripSentToHost,
-                fellerSlotIndex);
+                axeSlotIndex);
 
             Assert.That(stripSentToHost, Is.True);
             Assert.That(strip.CommandKind, Is.EqualTo(SurvivalCommandKind.StripLog));
@@ -2462,8 +2462,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(
                 () => hostWorldManager.World.GetBlock(logPosition) == BlockRegistry.SmoothBranchwood &&
                       clientWorldManager.World.GetBlock(logPosition) == BlockRegistry.SmoothBranchwood &&
-                      hostSurvivalSync.GetInventory(clientId).GetSlot(fellerSlotIndex).Durability == 9,
-                "Feller strip-log did not convert the log to smooth_branchwood and spend durability.");
+                      hostSurvivalSync.GetInventory(clientId).GetSlot(axeSlotIndex).Durability == 9,
+                "Axe strip-log did not convert the log to smooth_branchwood and spend durability.");
 
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedStripLogCount, Is.EqualTo(1));
             Assert.That(clientSurvivalSync.PendingCommandRequestCount, Is.Zero);
@@ -2674,7 +2674,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Inventory clientInventoryOnHost = hostSurvivalSync.GetInventory(clientId);
             clientInventoryOnHost.SetSlot(0, new ItemStack(ItemId.ReedwoodTiller, 1).WithDurability(10));
             clientInventoryOnHost.SetSlot(1, new ItemStack(ItemId.MeadowSeed, 2));
-            clientInventoryOnHost.SetSlot(2, new ItemStack(ItemId.FlintDelver, 1).WithDurability(30));
+            clientInventoryOnHost.SetSlot(2, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(30));
             clientInventoryOnHost.SetSlot(3, new ItemStack(ItemId.FlintyShingle, 2));
             clientInventoryOnHost.SetSlot(4, new ItemStack(ItemId.EmptyBucket, 1));
 
@@ -2740,7 +2740,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Mathf.Clamp(Mathf.FloorToInt(avatarPosition.z), 0, hostBounds.Depth - 1));
             hostWorldManager.World.SetBlock(benchPosition, BlockRegistry.MendBench);
 
-            // Repair: +25% of the Flint Delver's 90 max (23), consuming one flinty_shingle (§10.7).
+            // Repair: +25% of the Flint Pickaxe's 90 max (23), consuming one flinty_shingle (§10.7).
             clientSurvivalSync.TrySubmitRepair(out bool repairSent, toolSlotIndex: 2);
             Assert.That(repairSent, Is.True);
             yield return WaitFor(
@@ -3167,7 +3167,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             GameObject syncObject = new("No Mend Bench Survival Sync");
             CreativeWorldManager worldManager = null;
             GameObject cameraObject = null;
-            ItemStack wornTool = new ItemStack(ItemId.FlintDelver, 1).WithDurability(5);
+            ItemStack wornTool = new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(5);
 
             try
             {
@@ -3248,7 +3248,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             GameObject syncObject = new("Durable Shared Crate Survival Sync");
             MultiplayerSurvivalSync survivalSync = syncObject.AddComponent<MultiplayerSurvivalSync>();
             survivalSync.Configure(null, null, null);
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3256,7 +3256,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 hostInventory.SetSlot(0, wornTool);
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitCrateDeposit(
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool depositSentToHost);
 
@@ -3265,12 +3265,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(deposit.Item, Is.EqualTo(wornTool));
                 Assert.That(hostInventory.GetSlot(0).IsEmpty, Is.True);
 
-                int crateSlot = FindSlotWith(survivalSync.SharedCrateInventory, ItemId.ReedwoodFeller);
+                int crateSlot = FindSlotWith(survivalSync.SharedCrateInventory, ItemId.ReedwoodAxe);
                 Assert.That(crateSlot, Is.GreaterThanOrEqualTo(0));
                 Assert.That(survivalSync.SharedCrateInventory.GetSlot(crateSlot), Is.EqualTo(wornTool));
 
                 SurvivalCommandResult withdraw = survivalSync.TrySubmitCrateWithdraw(
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool withdrawSentToHost);
 
@@ -3291,7 +3291,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             GameObject syncObject = new("Durable Station Survival Sync");
             CreativeWorldManager worldManager = null;
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3311,7 +3311,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitStationDepositInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool requestSentToHost);
 
@@ -3336,7 +3336,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             GameObject syncObject = new("Withdraw Station Survival Sync");
             CreativeWorldManager worldManager = null;
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3357,7 +3357,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 Assert.That(survivalSync.TrySubmitStationDepositInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out _).Accepted, Is.True);
                 Assert.That(survivalSync.TrySubmitStationDepositFuel(
@@ -3368,7 +3368,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 SurvivalCommandResult inputWithdraw = survivalSync.TrySubmitStationWithdrawInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool inputRequestSentToHost);
                 SurvivalCommandResult fuelWithdraw = survivalSync.TrySubmitStationWithdrawFuel(

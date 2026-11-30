@@ -1039,8 +1039,8 @@ Vegetation harvest should remain simple and tool-aware.
 |---|---|
 | Hand harvest small plants | Allowed for tier 0 plants but drops are normal only for non-fiber plants |
 | Sickle harvest | Best tool for all small plants; rolls plant drops twice and keeps better result |
-| Feller harvest trees | Required for efficient Branchwood Log harvesting |
-| Carver harvest Resin Knot | Required for full Resin Knot drops |
+| Axe harvest trees | Required for efficient Branchwood Log harvesting |
+| Knife harvest Resin Knot | Required for full Resin Knot drops |
 | Burning vegetation | May produce Charred Log or destroy small plants without drops |
 
 Sickle bonus:
@@ -1060,7 +1060,7 @@ breaking one `branchwood_log` breaks only that block;
 Optional advanced rule:
 
 ```ts
-if Feller tier >= 3 and player holds harvest action on base log:
+if Axe tier >= 3 and player holds harvest action on base log:
     perform connected-tree harvest up to maxLogsByToolTier;
 ```
 

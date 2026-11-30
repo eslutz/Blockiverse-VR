@@ -186,7 +186,7 @@ namespace Blockiverse.Survival
             if (!result.Succeeded)
                 return result;
 
-            // Apply variable drop table when the rule has one (Sickle double-roll, Carver full yield).
+            // Apply variable drop table when the rule has one (Sickle double-roll, Knife full yield).
             if (result.Drops.Count > 0 &&
                 harvestRules.TryGet(result.BlockId, out BlockHarvestRule rule) &&
                 rule.Table != null)
@@ -245,7 +245,7 @@ namespace Blockiverse.Survival
         }
 
         // Rolls the final drop for an already-validated harvest, applying the rule's drop table
-        // (Sickle double-roll / Carver full yield) when present, else the fixed base drop. Used by the
+        // (Sickle double-roll / Knife full yield) when present, else the fixed base drop. Used by the
         // authoritative survival harvest path so tool-action bonuses apply there too — not only in the
         // local TryHarvest helper. Capacity for the maximum was already checked during preview.
         public ItemStack RollHarvestDrop(BlockId blockId, HarvestToolKind usedTool)
@@ -423,7 +423,7 @@ namespace Blockiverse.Survival
                 int c2 = r2.Length > 0 ? r2[0].Count : 0;
                 return NormalizeRolledDrops(rule, c1 >= c2 ? r1 : r2);
             }
-            if (usedTool == HarvestToolKind.Carver && rule.EffectiveTool == HarvestToolKind.Carver)
+            if (usedTool == HarvestToolKind.Knife && rule.EffectiveTool == HarvestToolKind.Knife)
             {
                 // Full yield: single table roll.
                 ItemStack[] drops = rule.Table.Roll(ref rngState);

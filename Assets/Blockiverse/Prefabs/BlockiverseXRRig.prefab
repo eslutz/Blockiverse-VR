@@ -3788,9 +3788,9 @@ MonoBehaviour:
   - brightsalt
   - brine_bucket
   - bronze_bar
-  - bronze_carver
-  - bronze_delver
-  - bronze_feller
+  - bronze_knife
+  - bronze_pickaxe
+  - bronze_axe
   - bronze_mallet
   - bronze_sickle
   - bronze_spade
@@ -3809,9 +3809,9 @@ MonoBehaviour:
   - deep_locker
   - deepmantle
   - deepsteel_bar
-  - deepsteel_carver
-  - deepsteel_delver
-  - deepsteel_feller
+  - deepsteel_knife
+  - deepsteel_pickaxe
+  - deepsteel_axe
   - deepsteel_mallet
   - deepsteel_sickle
   - deepsteel_spade
@@ -3826,9 +3826,9 @@ MonoBehaviour:
   - fired_brick
   - fired_brick_block
   - flatbread
-  - flint_carver
-  - flint_delver
-  - flint_feller
+  - flint_knife
+  - flint_pickaxe
+  - flint_axe
   - flint_mallet
   - flint_sickle
   - flint_spade
@@ -3842,9 +3842,9 @@ MonoBehaviour:
   - grain_bundle
   - graystone
   - ironroot_bar
-  - ironroot_carver
-  - ironroot_delver
-  - ironroot_feller
+  - ironroot_knife
+  - ironroot_pickaxe
+  - ironroot_axe
   - ironroot_mallet
   - ironroot_sickle
   - ironroot_spade
@@ -3871,9 +3871,9 @@ MonoBehaviour:
   - reed_basket
   - reed_cutting
   - reed_fiber
-  - reedwood_carver
-  - reedwood_delver
-  - reedwood_feller
+  - reedwood_knife
+  - reedwood_pickaxe
+  - reedwood_axe
   - reedwood_mallet
   - reedwood_sickle
   - reedwood_spade
@@ -3882,9 +3882,9 @@ MonoBehaviour:
   - river_silt
   - rootsoil
   - rosycopper_bar
-  - rosycopper_carver
-  - rosycopper_delver
-  - rosycopper_feller
+  - rosycopper_knife
+  - rosycopper_pickaxe
+  - rosycopper_axe
   - rosycopper_mallet
   - rosycopper_sickle
   - rosycopper_spade
@@ -3898,10 +3898,10 @@ MonoBehaviour:
   - snowpack
   - spark_flare
   - spark_niter
-  - starforged_carver
+  - starforged_knife
   - starforged_core
-  - starforged_delver
-  - starforged_feller
+  - starforged_pickaxe
+  - starforged_axe
   - starforged_mallet
   - starforged_sickle
   - starforged_spade

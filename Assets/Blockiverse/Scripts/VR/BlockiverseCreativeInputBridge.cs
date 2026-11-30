@@ -123,7 +123,7 @@ namespace Blockiverse.VR
             {
                 if (UseTargetsTheBlockItself)
                 {
-                    // A tool that acts ON the block — stripping a log with a Feller, tilling soil.
+                    // A tool that acts ON the block — stripping a log with an Axe, tilling soil.
                     // Highlighting the empty cell NEXT to it would point at the wrong place
                     // entirely, which is the trap in reusing a placement preview for every "use".
                     interactionController.UpdatePreviewAtTarget(target);
@@ -529,7 +529,7 @@ namespace Blockiverse.VR
                 return;
 
             // Survival mode: use the held item authoritatively — place the held block into the adjacent
-            // cell, or (Feller held on a branchwood_log) strip the log into smooth_branchwood. The sync
+            // cell, or (Axe held on a branchwood_log) strip the log into smooth_branchwood. The sync
             // decides based on the held item. Creative mode: free placement of the selected catalog block.
             if (SurvivalInteractionActive)
             {

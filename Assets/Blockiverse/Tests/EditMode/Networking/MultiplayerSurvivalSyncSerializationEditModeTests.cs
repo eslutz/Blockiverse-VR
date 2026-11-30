@@ -377,7 +377,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 MultiplayerSurvivalSync sync = syncObject.AddComponent<MultiplayerSurvivalSync>();
                 sync.Configure(null, null, null);
                 int backpackSlot = sync.LocalInventory.HotbarSlotCount;
-                ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(1);
+                ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(1);
                 sync.LocalInventory.SetSlot(backpackSlot, wornTool);
                 sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1));
 

@@ -49,7 +49,7 @@ class GeneratedArtAssetTests(unittest.TestCase):
 
         self.assertGreaterEqual(len(item_names), 55)
         self.assertIn("fired_brick", item_names)
-        self.assertIn("reedwood_delver", item_names)
+        self.assertIn("reedwood_pickaxe", item_names)
         self.assertIn("field_bandage", item_names)
         self.assertIn("bedroll", item_names)
         self.assertIn("berry_cluster", item_names)

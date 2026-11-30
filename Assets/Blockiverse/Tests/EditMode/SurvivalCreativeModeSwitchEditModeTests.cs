@@ -57,11 +57,11 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void SurvivalInventorySnapshotPreservedOnSwitchToCreative()
         {
-            inventory.Add(new ItemStack(ItemId.ReedwoodDelver, 1));
+            inventory.Add(new ItemStack(ItemId.ReedwoodPickaxe, 1));
 
             modeSwitch.SwitchToCreative(inventory);
 
-            Assert.That(inventory.CountOf(ItemId.ReedwoodDelver), Is.EqualTo(0),
+            Assert.That(inventory.CountOf(ItemId.ReedwoodPickaxe), Is.EqualTo(0),
                 "Creative inventory should be empty after switch.");
             Assert.That(modeSwitch.HasSurvivalSnapshot, Is.True);
         }
@@ -69,18 +69,18 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void SurvivalInventoryRestoredOnSwitchBack()
         {
-            inventory.Add(new ItemStack(ItemId.ReedwoodDelver, 1));
+            inventory.Add(new ItemStack(ItemId.ReedwoodPickaxe, 1));
 
             modeSwitch.SwitchToCreative(inventory);
 
-            inventory.Add(new ItemStack(ItemId.FlintDelver, 1));
-            Assert.That(inventory.CountOf(ItemId.FlintDelver), Is.EqualTo(1));
+            inventory.Add(new ItemStack(ItemId.FlintPickaxe, 1));
+            Assert.That(inventory.CountOf(ItemId.FlintPickaxe), Is.EqualTo(1));
 
             modeSwitch.SwitchToSurvival(inventory);
 
-            Assert.That(inventory.CountOf(ItemId.ReedwoodDelver), Is.EqualTo(1),
+            Assert.That(inventory.CountOf(ItemId.ReedwoodPickaxe), Is.EqualTo(1),
                 "Survival item should be restored.");
-            Assert.That(inventory.CountOf(ItemId.FlintDelver), Is.EqualTo(0),
+            Assert.That(inventory.CountOf(ItemId.FlintPickaxe), Is.EqualTo(0),
                 "Creative item should be stripped on switch-back.");
         }
 
@@ -101,11 +101,11 @@ namespace Blockiverse.Tests.EditMode
         public void SwitchToSurvivalWithNoSnapshotClearsInventory()
         {
             modeSwitch.SwitchToCreative(inventory);
-            inventory.Add(new ItemStack(ItemId.FlintFeller, 1));
+            inventory.Add(new ItemStack(ItemId.FlintAxe, 1));
 
             modeSwitch.SwitchToSurvival(inventory);
 
-            Assert.That(inventory.CountOf(ItemId.FlintFeller), Is.EqualTo(0));
+            Assert.That(inventory.CountOf(ItemId.FlintAxe), Is.EqualTo(0));
         }
 
         [Test]

@@ -134,7 +134,7 @@ namespace Blockiverse.Tests.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 3, hotbarSlotCount: 2);
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 12));
-            inventory.SetSlot(2, new ItemStack(ItemId.ReedwoodDelver, 1));
+            inventory.SetSlot(2, new ItemStack(ItemId.ReedwoodPickaxe, 1));
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
 
             controller.Bind(inventory, itemRegistry, targetSelectedHotbarSlotIndex: 1);
@@ -143,7 +143,7 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo(StackText(itemRegistry, ItemId.BranchwoodLog, 12)));
             Assert.That(root.Q<Label>("bv-slot-2-label").text, Is.EqualTo(UiText.Get("ui.common.empty")));
             Assert.That(root.Q<Label>("bv-slot-3-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.ReedwoodDelver, 1)));
+                Is.EqualTo(StackText(itemRegistry, ItemId.ReedwoodPickaxe, 1)));
 
             // Literal English pins the copy contract, not just internal consistency — a
             // do-nothing controller (or a broken table) cannot pass both assertions.
