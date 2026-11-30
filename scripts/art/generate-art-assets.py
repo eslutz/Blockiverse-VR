@@ -1182,6 +1182,7 @@ def approved_item_icons(canonical_ids=None, *, check_files=True):
 
 
 def write_assets():
+    from environment_tiles import is_override
     reviewed_icons = approved_item_icons()
     for folder in [
         "Assets/Blockiverse/Art/Textures",
@@ -1202,6 +1203,8 @@ def write_assets():
         tile = make_block_tile(block)
         write_png(f"{BLOCK_SOURCE_DIR}/{name}.png", tile)
         write_texture_meta(f"{BLOCK_SOURCE_DIR}/{name}.png", sprite=False, max_size=TILE_PIXELS)
+        if is_override(ROOT, name):
+            continue
         write_png(f"{BLOCK_TEXTURE_SET_ROOT}/enhanced/Source/{name}.png", tile)
         write_texture_meta(f"{BLOCK_TEXTURE_SET_ROOT}/enhanced/Source/{name}.png", sprite=False, max_size=TILE_PIXELS)
 
