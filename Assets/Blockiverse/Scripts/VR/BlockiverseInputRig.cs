@@ -498,6 +498,8 @@ namespace Blockiverse.VR
             // LocomotionMediator initializes its transformer during Awake; repair once more after
             // all Awake calls so GravityProvider and JumpProvider see a complete mediator.
             RepairRuntimeTracking();
+            if (!TryGetComponent<BlockiverseEquippedToolPresenter>(out _))
+                gameObject.AddComponent<BlockiverseEquippedToolPresenter>();
         }
 
         void OnEnable()

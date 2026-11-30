@@ -9,6 +9,8 @@
         "Blockiverse.Survival.Health",
         "Blockiverse.WorldRuntime",
         "Blockiverse.Voxel",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
         "Unity.InputSystem",
         "UnityEngine.UI",
         "Unity.TextMeshPro",

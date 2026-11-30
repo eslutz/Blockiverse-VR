@@ -2,6 +2,7 @@
   "name": "Blockiverse.Networking",
   "rootNamespace": "Blockiverse.Networking",
   "references": [
+    "Unity.Collections",
     "Unity.Netcode.Runtime",
     "Unity.Networking.Transport",
     "Blockiverse.Core",

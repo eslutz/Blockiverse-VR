@@ -481,7 +481,7 @@ Stable string IDs for canonical content
 Numeric runtime IDs generated from registry snapshots
 Block categories: air, terrain, stone, resource_node, plant, crafted, fluid
 Item categories: terrain block, resource, tool, food, utility, station, container, fluid container
-Tool classes: HAND, DELVER, SPADE, FELLER, SICKLE, MALLET, CARVER, TILLER
+Tool classes: HAND, PICKAXE, SPADE, AXE, SICKLE, MALLET, KNIFE, TILLER
 Harvest tiers 0-7
 Canonical stack sizes
 Canonical block hardness and drop rules

@@ -529,6 +529,30 @@ namespace Blockiverse.Networking
 
         public void SetSelectedHotbarSlot(int slotIndex) => SelectedHotbarSlotIndex = slotIndex;
 
+        public bool LocalToolHandIsLeft { get; private set; }
+        public bool LocalToolHandTracked { get; private set; }
+
+        public void SetLocalToolHand(bool left, bool tracked)
+        {
+            LocalToolHandIsLeft = left;
+            LocalToolHandTracked = tracked;
+        }
+
+        public string LocalEquippedToolId => ResolveEquippedToolId(ResolveLocalClientId(), selectedHotbarSlotIndex);
+
+        public string ResolveEquippedToolId(ulong clientId, int slot)
+        {
+            Inventory inventory = GetInventory(clientId);
+            if (slot < 0 || slot >= inventory.HotbarSlotCount)
+                return null;
+
+            ItemStack stack = inventory.GetSlot(slot);
+            return !stack.IsEmpty &&
+                   (itemRegistry ?? ItemRegistry.Default).TryGet(stack.ItemId, out ItemDefinition definition) &&
+                   definition.Kind == ItemKind.Tool
+                ? definition.CanonicalId : null;
+        }
+
         readonly SurvivalCreativeModeSwitch modeSwitch = new();
         public PlayerModeState CurrentMode => modeSwitch.CurrentMode;
         public bool CanUseCreativeMode => worldManager != null &&
@@ -717,7 +741,7 @@ namespace Blockiverse.Networking
         }
 
         /// <summary>Whether the equipped item places a block, as opposed to acting on the block it
-        /// is aimed at (a Feller stripping a log, a Tiller working soil).
+        /// is aimed at (an Axe stripping a log, a Tiller working soil).
         ///
         /// Exposed as a bool because Blockiverse.VR references Survival.Health but not Survival, so
         /// the input bridge cannot look an ItemDefinition up for itself. It drives which cell the
@@ -1125,7 +1149,7 @@ namespace Blockiverse.Networking
 
             if (!held.IsEmpty && itemRegistry.TryGet(held.ItemId, out ItemDefinition def))
             {
-                if (def.ToolClass == HarvestToolKind.Feller)
+                if (def.ToolClass == HarvestToolKind.Axe)
                     return TrySubmitStripLog(targetBlock, out requestSentToHost, SelectedHotbarSlotIndex);
 
                 if (def.ToolClass == HarvestToolKind.Tiller)
@@ -2180,11 +2204,11 @@ namespace Blockiverse.Networking
             Inventory inventory = GetInventory(clientId);
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
-            bool heldIsFeller = !held.IsEmpty &&
+            bool heldIsAxe = !held.IsEmpty &&
                 itemRegistry.TryGet(held.ItemId, out ItemDefinition def) &&
-                def.ToolClass == HarvestToolKind.Feller;
+                def.ToolClass == HarvestToolKind.Axe;
 
-            if (!heldIsFeller || ResolveWorld().GetBlock(position) != BlockRegistry.BranchwoodLog)
+            if (!heldIsAxe || ResolveWorld().GetBlock(position) != BlockRegistry.BranchwoodLog)
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.StripLog,

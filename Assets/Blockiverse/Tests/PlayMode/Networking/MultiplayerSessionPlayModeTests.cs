@@ -149,6 +149,174 @@ namespace Blockiverse.Tests.Networking.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator EquippedToolReplicatesFromTheHostInventoryThroughLateJoinAndDespawn()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var observer = CreateClientSession(host);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            observer.Configure(config);
+            var hostSurvival = host.GetComponent<MultiplayerSurvivalSync>();
+            var guestSurvival = guest.GetComponent<MultiplayerSurvivalSync>();
+
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                                       guestSurvival.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                                       hostSurvival.TryGetPlayerIdForClient(guest.LocalClientId, out _),
+                "Guest inventory did not synchronize.");
+
+            ulong guestId = guest.LocalClientId;
+            Inventory authority = hostSurvival.GetInventory(guestId);
+            authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            // Deliberately give the guest a different item. Only its slot and hand may reach the host.
+            guestSurvival.LocalInventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
+            guestSurvival.SetSelectedHotbarSlot(2);
+            guestSurvival.SetLocalToolHand(left: true, tracked: true);
+
+            var onHost = GetPlayerObject(host.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => onHost.EquippedToolId == "flint_pickaxe" && onHost.EquippedToolIsLeft,
+                "Host did not resolve the guest's requested slot against its own inventory.");
+
+            Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => observer.NetworkManager.IsConnectedClient &&
+                                       observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                           o => o.IsPlayerObject && o.OwnerClientId == guestId),
+                "Observer did not receive the existing guest's avatar.");
+            var remote = GetPlayerObject(observer.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+                "Late joiner did not see the already equipped tool.", 15f);
+            Assert.That(remote.EquippedToolIsLeft, Is.True);
+            Transform grip = remote.transform.Find("Equipped Tool Grip");
+            Assert.That(IsClose(grip.position, remote.LeftHandAnchor.position), Is.True);
+            Assert.That(grip.GetChild(0).localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(grip.GetChild(0).localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(grip.GetChild(0).localScale, Is.EqualTo(Vector3.one));
+            var ownerRig = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            Assert.That(ownerRig.transform.Find("Equipped Tool Grip"), Is.Null,
+                "The owner's spawned mirror must not duplicate its first-person tool.");
+
+            authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
+            guestSurvival.SetSelectedHotbarSlot(4);
+            guestSurvival.SetLocalToolHand(left: false, tracked: true);
+            yield return WaitFor(() => !remote.EquippedToolIsLeft && grip.Find("flint_spade") != null,
+                "Slot/hand switch was not presented.");
+            Assert.That(IsClose(grip.position, remote.RightHandAnchor.position), Is.True);
+            Assert.That(grip.childCount, Is.EqualTo(1));
+
+            authority.ClearSlot(4); // The same mutation made when the last durability point is used.
+            yield return WaitFor(() => remote.EquippedToolId == null && grip.childCount == 0,
+                "A broken or removed tool remained equipped.");
+            guestSurvival.SetSelectedHotbarSlot(2);
+            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Re-selection failed.");
+            guestSurvival.SetLocalToolHand(left: true, tracked: false);
+            yield return WaitFor(() => grip.childCount == 0, "Tracking loss left a floating tool.");
+            guestSurvival.SetLocalToolHand(left: true, tracked: true);
+            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Tracking recovery failed.");
+
+            ownerRig.enabled = false;
+            yield return WaitFor(() => remote.IsPoseStale && grip.childCount == 0, "A stale pose left a floating tool.");
+            ownerRig.enabled = true;
+            yield return WaitFor(() => !remote.IsPoseStale && grip.Find("flint_pickaxe") != null,
+                "Fresh poses did not restore the equipped tool.");
+
+            guest.StopSession();
+            yield return WaitFor(() => remote == null && grip == null && !guest.NetworkManager.IsListening,
+                "The departing guest left its equipped object behind.");
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient && guest.LocalClientId != guestId,
+                "Guest did not reconnect with a new connection id.");
+            ulong rejoinedId = guest.LocalClientId;
+            yield return WaitFor(() => observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                     o => o.IsPlayerObject && o.OwnerClientId == rejoinedId),
+                "Observer did not receive the reconnected player's avatar.");
+            var rejoined = GetPlayerObject(observer.NetworkManager, rejoinedId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => rejoined.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
+                "The reconnected guest did not re-publish its selection against the restored host inventory.");
+        }
+
+        [UnityTest]
+        public IEnumerator DedicatedServerReplicatesEquippedToolsWithoutRequestingClientPresentation()
+        {
+            yield return LoadMultiplayerTestScene();
+            var server = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var player = CreateClientSession(server);
+            var observer = CreateClientSession(server);
+            var config = CreateTestNetworkConfig(NextPort());
+            server.Configure(config);
+            player.Configure(config);
+            observer.Configure(config);
+            var local = player.GetComponent<MultiplayerSurvivalSync>();
+            var authority = server.GetComponent<MultiplayerSurvivalSync>();
+            if (!server.TryGetComponent(out BlockiverseServerAuthGate gate))
+                gate = server.gameObject.AddComponent<BlockiverseServerAuthGate>();
+            if (!observer.TryGetComponent<BlockiverseServerAuthGate>(out _))
+                observer.gameObject.AddComponent<BlockiverseServerAuthGate>();
+            var proofSource = new PendingEquipmentObserverProof();
+            var originalProofSource = BlockiverseServerAuthGate.IdentityProofSource;
+            bool serverRequestedVisual = false;
+            void CheckPresentationRequest(BlockiverseNetworkAvatarRig rig)
+            {
+                if (rig.NetworkManager == server.NetworkManager)
+                    serverRequestedVisual = true;
+            }
+
+            BlockiverseNetworkAvatarRig.RemoteClientRigSpawned += CheckPresentationRequest;
+            try
+            {
+                yield return null; // Let the gate subscribe before the first connection.
+                Assert.That(server.StartServer(), Is.True);
+                Assert.That(server.NetworkManager.IsClient, Is.False);
+                Assert.That(player.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => player.NetworkManager.IsConnectedClient &&
+                                           local.Diagnostics.ReceivedInventorySnapshotCount > 0,
+                    "Player did not connect to the server-only session.");
+                ulong playerId = player.LocalClientId;
+                authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
+                local.SetSelectedHotbarSlot(1);
+                local.SetLocalToolHand(left: false, tracked: true);
+                var serverRig = GetPlayerObject(server.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
+                yield return WaitFor(() => serverRig.EquippedToolId == "flint_axe", "Server did not accept the selection.");
+
+                BlockiverseServerAuthGate.IdentityProofSource = proofSource;
+                gate.ConfigureIdentityRequirement(true, (id, nonce, completed) => completed(true));
+                Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => observer.NetworkManager.IsConnectedClient && proofSource.Complete != null &&
+                                           observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
+                                               o => o.IsPlayerObject && o.OwnerClientId == playerId),
+                    "Observer did not receive the player avatar.");
+                var remote = GetPlayerObject(observer.NetworkManager, playerId);
+                var observerRig = remote.GetComponent<BlockiverseNetworkAvatarRig>();
+                Assert.That(gate.IsClientAuthorized(observer.LocalClientId), Is.False);
+                Assert.That(observerRig.EquippedToolId, Is.Null, "The spawn snapshot disclosed inventory before authorization.");
+                authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
+                var playerRig = GetPlayerObject(player.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
+                yield return WaitFor(() => playerRig.EquippedToolId == "flint_spade",
+                    "An authorized client did not receive the equipment change.");
+                Assert.That(observerRig.EquippedToolId, Is.Null, "A change disclosed inventory before authorization.");
+                proofSource.Complete(42, "fixture-proof");
+                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_spade") != null,
+                    "The observer did not render the dedicated server's equipped state.", 15f);
+                Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
+                Assert.That(serverRig.transform.Find("Equipped Tool Grip"), Is.Null);
+            }
+            finally
+            {
+                BlockiverseServerAuthGate.IdentityProofSource = originalProofSource;
+                BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= CheckPresentationRequest;
+            }
+        }
+
+        sealed class PendingEquipmentObserverProof : IBlockiverseIdentityProofSource
+        {
+            public Action<ulong, string> Complete { get; private set; }
+            public void RequestProof(Action<ulong, string> completed) => Complete = completed;
+        }
+
+        [UnityTest]
         public IEnumerator FallbackAvatarPoseSyncsBetweenOwnersAndRemoteCopies()
         {
             yield return LoadMultiplayerTestScene();
@@ -358,7 +526,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clientSession.UnityTransport.MaxConnectAttempts = 1;
             LanAddressField(clientMenu).value = BlockiverseNetworkConfig.DefaultAddress;
 
-            LogAssert.Expect(LogType.Error, "Failed to connect to server.");
+            LogAssert.Expect(LogType.Error, new Regex(@"^Failed to connect to server\. Possible reasons:"));
             clientMenu.JoinLanSession();
             yield return WaitFor(
                 () => clientSession.CurrentState == BlockiverseConnectionState.Disconnected &&
@@ -2234,7 +2402,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             hostCommandTime += 100.0d;
 
-            // Embercoal Seam requires a tier-2 Delver (Flint); a tier-1 Reedwood tool cannot mine
+            // Embercoal Seam requires a tier-2 Pickaxe (Flint); a tier-1 Reedwood tool cannot mine
             // ores per the survival ruleset (§3, §7.1). Harvest validation is server-authoritative:
             // the host reads the equipped tool from its own copy of the client's inventory at the
             // supplied slot, so the client's claimed stack is ignored. Seed the host-authoritative
@@ -2242,7 +2410,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ulong firstClientId = firstClientChunkSync.CurrentBoundary.LocalClientId;
             const int coalToolSlotIndex = 9;
             hostSurvivalSync.GetInventory(firstClientId).SetSlot(
-                coalToolSlotIndex, new ItemStack(ItemId.FlintDelver, 1).WithDurability(35));
+                coalToolSlotIndex, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(35));
 
             SurvivalCommandResult coalHarvest = firstClientSurvivalSync.TrySubmitHarvest(
                 coalstonePosition,
@@ -2404,7 +2572,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator NetworkedFellerStripLogConvertsBranchwoodAuthoritatively()
+        public IEnumerator NetworkedAxeStripLogConvertsBranchwoodAuthoritatively()
         {
             yield return LoadMultiplayerTestScene();
 
@@ -2446,15 +2614,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSurvivalSync.Diagnostics.ReceivedInventorySnapshotCount > 0,
                 "Client did not receive host-owned survival and world snapshots.");
 
-            // Seed the host-authoritative copy of the client's inventory with a Feller in a slot.
+            // Seed the host-authoritative copy of the client's inventory with an Axe in a slot.
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
-            const int fellerSlotIndex = 0;
-            hostSurvivalSync.GetInventory(clientId).SetSlot(fellerSlotIndex, new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(10));
+            const int axeSlotIndex = 0;
+            hostSurvivalSync.GetInventory(clientId).SetSlot(axeSlotIndex, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(10));
 
             SurvivalCommandResult strip = clientSurvivalSync.TrySubmitStripLog(
                 logPosition,
                 out bool stripSentToHost,
-                fellerSlotIndex);
+                axeSlotIndex);
 
             Assert.That(stripSentToHost, Is.True);
             Assert.That(strip.CommandKind, Is.EqualTo(SurvivalCommandKind.StripLog));
@@ -2462,8 +2630,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(
                 () => hostWorldManager.World.GetBlock(logPosition) == BlockRegistry.SmoothBranchwood &&
                       clientWorldManager.World.GetBlock(logPosition) == BlockRegistry.SmoothBranchwood &&
-                      hostSurvivalSync.GetInventory(clientId).GetSlot(fellerSlotIndex).Durability == 9,
-                "Feller strip-log did not convert the log to smooth_branchwood and spend durability.");
+                      hostSurvivalSync.GetInventory(clientId).GetSlot(axeSlotIndex).Durability == 9,
+                "Axe strip-log did not convert the log to smooth_branchwood and spend durability.");
 
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedStripLogCount, Is.EqualTo(1));
             Assert.That(clientSurvivalSync.PendingCommandRequestCount, Is.Zero);
@@ -2674,7 +2842,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Inventory clientInventoryOnHost = hostSurvivalSync.GetInventory(clientId);
             clientInventoryOnHost.SetSlot(0, new ItemStack(ItemId.ReedwoodTiller, 1).WithDurability(10));
             clientInventoryOnHost.SetSlot(1, new ItemStack(ItemId.MeadowSeed, 2));
-            clientInventoryOnHost.SetSlot(2, new ItemStack(ItemId.FlintDelver, 1).WithDurability(30));
+            clientInventoryOnHost.SetSlot(2, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(30));
             clientInventoryOnHost.SetSlot(3, new ItemStack(ItemId.FlintyShingle, 2));
             clientInventoryOnHost.SetSlot(4, new ItemStack(ItemId.EmptyBucket, 1));
 
@@ -2740,7 +2908,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Mathf.Clamp(Mathf.FloorToInt(avatarPosition.z), 0, hostBounds.Depth - 1));
             hostWorldManager.World.SetBlock(benchPosition, BlockRegistry.MendBench);
 
-            // Repair: +25% of the Flint Delver's 90 max (23), consuming one flinty_shingle (§10.7).
+            // Repair: +25% of the Flint Pickaxe's 90 max (23), consuming one flinty_shingle (§10.7).
             clientSurvivalSync.TrySubmitRepair(out bool repairSent, toolSlotIndex: 2);
             Assert.That(repairSent, Is.True);
             yield return WaitFor(
@@ -3167,7 +3335,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             GameObject syncObject = new("No Mend Bench Survival Sync");
             CreativeWorldManager worldManager = null;
             GameObject cameraObject = null;
-            ItemStack wornTool = new ItemStack(ItemId.FlintDelver, 1).WithDurability(5);
+            ItemStack wornTool = new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(5);
 
             try
             {
@@ -3248,7 +3416,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             GameObject syncObject = new("Durable Shared Crate Survival Sync");
             MultiplayerSurvivalSync survivalSync = syncObject.AddComponent<MultiplayerSurvivalSync>();
             survivalSync.Configure(null, null, null);
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3256,7 +3424,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 hostInventory.SetSlot(0, wornTool);
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitCrateDeposit(
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool depositSentToHost);
 
@@ -3265,12 +3433,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(deposit.Item, Is.EqualTo(wornTool));
                 Assert.That(hostInventory.GetSlot(0).IsEmpty, Is.True);
 
-                int crateSlot = FindSlotWith(survivalSync.SharedCrateInventory, ItemId.ReedwoodFeller);
+                int crateSlot = FindSlotWith(survivalSync.SharedCrateInventory, ItemId.ReedwoodAxe);
                 Assert.That(crateSlot, Is.GreaterThanOrEqualTo(0));
                 Assert.That(survivalSync.SharedCrateInventory.GetSlot(crateSlot), Is.EqualTo(wornTool));
 
                 SurvivalCommandResult withdraw = survivalSync.TrySubmitCrateWithdraw(
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool withdrawSentToHost);
 
@@ -3291,7 +3459,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             GameObject syncObject = new("Durable Station Survival Sync");
             CreativeWorldManager worldManager = null;
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3311,7 +3479,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitStationDepositInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool requestSentToHost);
 
@@ -3336,7 +3504,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             GameObject syncObject = new("Withdraw Station Survival Sync");
             CreativeWorldManager worldManager = null;
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             try
             {
@@ -3357,7 +3525,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 Assert.That(survivalSync.TrySubmitStationDepositInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out _).Accepted, Is.True);
                 Assert.That(survivalSync.TrySubmitStationDepositFuel(
@@ -3368,7 +3536,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 SurvivalCommandResult inputWithdraw = survivalSync.TrySubmitStationWithdrawInput(
                     stationPosition,
-                    ItemId.ReedwoodFeller,
+                    ItemId.ReedwoodAxe,
                     1,
                     out bool inputRequestSentToHost);
                 SurvivalCommandResult fuelWithdraw = survivalSync.TrySubmitStationWithdrawFuel(

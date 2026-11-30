@@ -98,6 +98,16 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void PeerWithoutEquippedToolReplicationIsRefused()
+        {
+            BlockiverseNetworkSession session = CreateSession();
+            session.Configure(BlockiverseNetworkConfig.Default.WithJoinCode("quest-room"));
+            byte[] oldPayload = ResignedPayloadWithField(session, 1, "2", "quest-room");
+            Assert.That(session.ValidateConnectionRequest(oldPayload, 0, out BlockiverseJoinRejectionReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.ProtocolMismatch));
+        }
+
+        [Test]
         public void OlderProtocolPayloadIsRejectedAsProtocolMismatch()
         {
             BlockiverseNetworkSession session = CreateSession();

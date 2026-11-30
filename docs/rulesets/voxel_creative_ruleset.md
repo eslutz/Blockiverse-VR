@@ -562,12 +562,12 @@ Tools are optional but useful for testing and specialized actions.
 
 | Tool Class | Creative Use |
 |---|---|
-| Delver | Break stone/ore instantly; optional area mining brush |
+| Pickaxe | Break stone/ore instantly; optional area mining brush |
 | Spade | Break soil/sand/snow instantly; optional terrain smoothing brush |
-| Feller | Break logs instantly; optional tree-removal brush |
+| Axe | Break logs instantly; optional tree-removal brush |
 | Sickle | Harvest plants instantly; optional regrow/test action |
 | Mallet | Move crafted blocks and containers; copy block metadata |
-| Carver | Test resin/plant/drop interactions |
+| Knife | Test resin/plant/drop interactions |
 | Tiller | Convert soil and test crop rules without durability cost |
 
 Creative tool rules:

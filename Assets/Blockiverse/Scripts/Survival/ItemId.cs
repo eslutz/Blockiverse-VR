@@ -11,7 +11,26 @@ namespace Blockiverse.Survival
             if (string.IsNullOrWhiteSpace(canonicalId))
                 throw new ArgumentException("Item canonical IDs must be non-empty.", nameof(canonicalId));
 
-            value = canonicalId;
+            value = MigrateToolId(canonicalId);
+        }
+
+        static string MigrateToolId(string id)
+        {
+            int separator = id.IndexOf('_');
+            if (separator < 0)
+                return id;
+
+            string tier = id.Substring(0, separator);
+            if (tier is not ("reedwood" or "flint" or "rosycopper" or "bronze" or "ironroot" or "deepsteel" or "starforged"))
+                return id;
+
+            return id.Substring(separator + 1) switch
+            {
+                "carver" => tier + "_knife",
+                "delver" => tier + "_pickaxe",
+                "feller" => tier + "_axe",
+                _ => id
+            };
         }
 
         public string Value => value ?? string.Empty;
@@ -120,21 +139,21 @@ namespace Blockiverse.Survival
         public static readonly ItemId StarforgedCore       = new("starforged_core");
 
         // ── Tier-1 (Reedwood) tools ──────────────────────────────────────────
-        public static readonly ItemId ReedwoodDelver       = new("reedwood_delver");
+        public static readonly ItemId ReedwoodPickaxe       = new("reedwood_pickaxe");
         public static readonly ItemId ReedwoodSpade        = new("reedwood_spade");
-        public static readonly ItemId ReedwoodFeller       = new("reedwood_feller");
+        public static readonly ItemId ReedwoodAxe       = new("reedwood_axe");
         public static readonly ItemId ReedwoodSickle       = new("reedwood_sickle");
         public static readonly ItemId ReedwoodMallet       = new("reedwood_mallet");
-        public static readonly ItemId ReedwoodCarver       = new("reedwood_carver");
+        public static readonly ItemId ReedwoodKnife       = new("reedwood_knife");
         public static readonly ItemId ReedwoodTiller       = new("reedwood_tiller");
 
         // ── Tier-2 (Flint) tools ─────────────────────────────────────────────
-        public static readonly ItemId FlintDelver          = new("flint_delver");
+        public static readonly ItemId FlintPickaxe          = new("flint_pickaxe");
         public static readonly ItemId FlintSpade           = new("flint_spade");
-        public static readonly ItemId FlintFeller          = new("flint_feller");
+        public static readonly ItemId FlintAxe          = new("flint_axe");
         public static readonly ItemId FlintSickle          = new("flint_sickle");
         public static readonly ItemId FlintMallet          = new("flint_mallet");
-        public static readonly ItemId FlintCarver          = new("flint_carver");
+        public static readonly ItemId FlintKnife          = new("flint_knife");
         public static readonly ItemId FlintTiller          = new("flint_tiller");
 
         // ── Consumables ───────────────────────────────────────────────────────

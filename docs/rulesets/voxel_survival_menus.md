@@ -467,10 +467,10 @@ uniquify clashing names (" (2)", " (3)", …); deleting opens the shared confirm
 |                                                            |
 |                                                            |
 | Target: Rosycopper Bloom                                   |
-| Tool: Knapped Flint Delver    Mine Time: 2.0s              |
+| Tool: Knapped Flint Pickaxe    Mine Time: 2.0s              |
 |                                                            |
 | Health: ████████░░  Stamina: ██████░░░░  Heat: OK          |
-| [1]Delver [2]Spade [3]Feller [4]Glowwick [5]Food [6]...    |
+| [1]Pickaxe [2]Spade [3]Axe [4]Glowwick [5]Food [6]...    |
 +------------------------------------------------------------+
 ```
 
@@ -554,7 +554,7 @@ uniquify clashing names (" (2)", " (3)", …); deleting opens the shared confirm
 | [      ] [      ] [      ] [      ] [      ] [      ]              |
 |                                                                    |
 | Hotbar                                                             |
-| [1 Delver] [2 Spade] [3 Feller] [4 Glowwick] [5 Food] ...          |
+| [1 Pickaxe] [2 Spade] [3 Axe] [4 Glowwick] [5 Food] ...          |
 +-----------------------------+--------------------------------------+
 | Quick Craft                 | Details                              |
 | > Work Plank x6             | Branchwood Log                       |
@@ -603,8 +603,8 @@ if sourceArea === "container":
 
 ```txt
 +------------------------------------------+
-| Knapped Flint Delver                     |
-| Tool Class: Delver                       |
+| Knapped Flint Pickaxe                     |
+| Tool Class: Pickaxe                       |
 | Tier: 2 - Flint                          |
 | Durability: 64 / 90                      |
 | Speed: 1.5                               |
@@ -806,7 +806,7 @@ its own HUD cost and no action id of its own, which is what marked it as a lefto
 | [      ] [      ] [      ]     | [      ] [      ] [      ]        |
 +--------------------------------+-----------------------------------+
 | Hotbar                                                             |
-| [1 Delver] [2 Spade] [3 Feller] [4 Glowwick] [5 Food] ...          |
+| [1 Pickaxe] [2 Spade] [3 Axe] [4 Glowwick] [5 Food] ...          |
 +--------------------------------------------------------------------+
 | [ Sort Crate ] [ Quick Stack ] [ Take All ] [ Rename ] [ Close ]   |
 +--------------------------------------------------------------------+
@@ -1004,7 +1004,7 @@ selectedRecipe = matchingRecipes[0] ?? null;
 +------------------------------------------------------------+
 | Mend Bench                                       [X Close] |
 +------------------------------------------------------------+
-| Tool Slot      [ Knapped Flint Delver 64/90 ]              |
+| Tool Slot      [ Knapped Flint Pickaxe 64/90 ]              |
 | Material Slot  [ Flint Shard x1             ]              |
 |                                                            |
 | Repair Preview:                                            |

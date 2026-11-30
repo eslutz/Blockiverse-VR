@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+import json
 import math
 import os
 import struct
 import zlib
+from pathlib import Path
 
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -208,19 +210,19 @@ ITEMS = [
     ("trail_ration", (116, 83, 48), (228, 176, 94), "kit"),
     ("raw_umbralite", (37, 32, 59), (117, 81, 181), "shard"),
     ("staropal_shard", (45, 42, 70), (227, 196, 255), "shard"),
-    ("reedwood_delver", (113, 76, 48), (195, 217, 210), "pick"),
+    ("reedwood_pickaxe", (113, 76, 48), (195, 217, 210), "pick"),
     ("reedwood_spade", (113, 76, 48), (195, 217, 210), "spade"),
-    ("reedwood_feller", (113, 76, 48), (195, 217, 210), "axe"),
+    ("reedwood_axe", (113, 76, 48), (195, 217, 210), "axe"),
     ("reedwood_sickle", (113, 76, 48), (195, 217, 210), "sickle"),
     ("reedwood_mallet", (113, 76, 48), (195, 217, 210), "mallet"),
-    ("reedwood_carver", (113, 76, 48), (195, 217, 210), "carver"),
+    ("reedwood_knife", (113, 76, 48), (195, 217, 210), "knife"),
     ("reedwood_tiller", (113, 76, 48), (195, 217, 210), "tiller"),
-    ("flint_delver", (70, 75, 80), (220, 221, 204), "pick"),
+    ("flint_pickaxe", (70, 75, 80), (220, 221, 204), "pick"),
     ("flint_spade", (70, 75, 80), (220, 221, 204), "spade"),
-    ("flint_feller", (70, 75, 80), (220, 221, 204), "axe"),
+    ("flint_axe", (70, 75, 80), (220, 221, 204), "axe"),
     ("flint_sickle", (70, 75, 80), (220, 221, 204), "sickle"),
     ("flint_mallet", (70, 75, 80), (220, 221, 204), "mallet"),
-    ("flint_carver", (70, 75, 80), (220, 221, 204), "carver"),
+    ("flint_knife", (70, 75, 80), (220, 221, 204), "knife"),
     ("flint_tiller", (70, 75, 80), (220, 221, 204), "tiller"),
     ("field_bandage", (216, 205, 178), (236, 84, 91), "bandage"),
 ]
@@ -251,6 +253,28 @@ VFX_SPRITES = [
 
 
 META_GUIDS = {
+    # Preserve Unity sprite references across the tool filename migration.
+    f"{ITEM_DIR}/bronze_axe.png": "a823859f9a7745f3b1f57f6720cbcafb",
+    f"{ITEM_DIR}/bronze_knife.png": "281c16a2471e4fd8becfa90a56054662",
+    f"{ITEM_DIR}/bronze_pickaxe.png": "856ba162adf3462ab2618fa71871bca7",
+    f"{ITEM_DIR}/deepsteel_axe.png": "f25ec7bb987e43079c600ebbecbb059b",
+    f"{ITEM_DIR}/deepsteel_knife.png": "3558b3e9517a4d7a91f5651e9c8151fc",
+    f"{ITEM_DIR}/deepsteel_pickaxe.png": "09838f43e81940b9acd047eb1a0d41b7",
+    f"{ITEM_DIR}/flint_axe.png": "e0140a15e0140a15e0140a15e0140a15",
+    f"{ITEM_DIR}/flint_knife.png": "f14e70c4f14e70c4f14e70c4f14e70c4",
+    f"{ITEM_DIR}/flint_pickaxe.png": "274f19a8274f19a8274f19a8274f19a8",
+    f"{ITEM_DIR}/ironroot_axe.png": "4c29b42c88f24eb1888a5f73179f35a0",
+    f"{ITEM_DIR}/ironroot_knife.png": "bb5c6093681f4b31899d4433a2681cda",
+    f"{ITEM_DIR}/ironroot_pickaxe.png": "7dfa7e284ce84290a92b2f60d632ae97",
+    f"{ITEM_DIR}/reedwood_axe.png": "b0c1ceafb0c1ceafb0c1ceafb0c1ceaf",
+    f"{ITEM_DIR}/reedwood_knife.png": "a19bb47ea19bb47ea19bb47ea19bb47e",
+    f"{ITEM_DIR}/reedwood_pickaxe.png": "779add12779add12779add12779add12",
+    f"{ITEM_DIR}/rosycopper_axe.png": "2c9a863147f64cf59e922c4c7e247a55",
+    f"{ITEM_DIR}/rosycopper_knife.png": "7532a2917b1740e3bf6a45254a41d638",
+    f"{ITEM_DIR}/rosycopper_pickaxe.png": "e10214b5dbbe4b8db003fa760b16075f",
+    f"{ITEM_DIR}/starforged_axe.png": "618e5b80bd054d338f22a185967d6b72",
+    f"{ITEM_DIR}/starforged_knife.png": "412aeea4f4d2415e918fbe7a03a2d063",
+    f"{ITEM_DIR}/starforged_pickaxe.png": "721cb92907ee4f2aaa2955b76b369f74",
     "Assets/Blockiverse/Art/Textures/Blocks": "f6658262dc8e4ddfb830252033f0a3c4",
     BLOCK_SOURCE_DIR: "5a7112ded78d4dcdb752cab899a42bd0",
     BLOCK_TEXTURE_SET_ROOT: "cc62f93e8c5d405b90b1a18f9bd0667e",
@@ -719,7 +743,7 @@ def make_item_icon(item):
                     color = accent
                 elif abs(dx) < 4 and 26 < y < 55:
                     color = base
-            elif shape == "carver":
+            elif shape == "knife":
                 if abs(dx + dy * 0.25) < 4 and 12 < y < 49:
                     color = accent
                 elif 35 <= x <= 42 and 37 <= y <= 55:
@@ -837,7 +861,7 @@ def paeth(a, b, c):
 
 def read_rgba_png(relative_path):
     path = os.path.join(ROOT, relative_path)
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError(f"Not a PNG: {relative_path}")
 
@@ -924,8 +948,8 @@ def guid_for(path):
     return META_GUIDS[path][:32]
 
 
-def write_folder_meta(relative_path):
-    path = os.path.join(ROOT, f"{relative_path}.meta")
+def write_folder_meta(relative_path, *, output_root=None):
+    path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
     if os.path.exists(path):
         return
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -950,8 +974,10 @@ def write_texture_meta(
     aniso=1,
     android_texture_compression=0,
     preserve_alpha_coverage=False,
+    *,
+    output_root=None,
 ):
-    path = os.path.join(ROOT, f"{relative_path}.meta")
+    path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
     texture_type = 8 if sprite else 0
     sprite_mode = 1 if sprite else 0
     # Colour dilation. Unity only bleeds the nearest opaque RGB into fully-transparent texels when
@@ -1130,7 +1156,34 @@ def write_texture_set_atlas(set_id):
     )
 
 
+def approved_item_icons(canonical_ids=None, *, check_files=True):
+    manifest = Path(ROOT) / "scripts/art/approved-item-icons.json"
+    if not manifest.exists():
+        return frozenset()
+
+    approved = json.loads(manifest.read_text(encoding="utf-8"))
+    if canonical_ids is None:
+        from ai_asset_catalog import read_blocks, read_items
+
+        source_root = Path(__file__).resolve().parents[2]
+        canonical_ids = {item["id"] for item in read_items(source_root, read_blocks(source_root))}
+    if not isinstance(approved, list) or any(
+        not isinstance(item_id, str) or item_id not in canonical_ids for item_id in approved
+    ):
+        raise ValueError(f"{manifest.name} must list canonical item IDs")
+    if len(approved) != len(set(approved)):
+        raise ValueError(f"{manifest.name} contains duplicate item IDs")
+    if check_files:
+        for item_id in approved:
+            icon = Path(ROOT) / ITEM_DIR / f"{item_id}.png"
+            if not icon.is_file() or not icon.with_suffix(".png.meta").is_file():
+                raise ValueError(f"Reviewed item icon {item_id} requires its PNG and Unity metadata")
+    return frozenset(approved)
+
+
 def write_assets():
+    from environment_tiles import is_override
+    reviewed_icons = approved_item_icons()
     for folder in [
         "Assets/Blockiverse/Art/Textures",
         "Assets/Blockiverse/Art/Textures/Blocks",
@@ -1150,6 +1203,8 @@ def write_assets():
         tile = make_block_tile(block)
         write_png(f"{BLOCK_SOURCE_DIR}/{name}.png", tile)
         write_texture_meta(f"{BLOCK_SOURCE_DIR}/{name}.png", sprite=False, max_size=TILE_PIXELS)
+        if is_override(ROOT, name):
+            continue
         write_png(f"{BLOCK_TEXTURE_SET_ROOT}/enhanced/Source/{name}.png", tile)
         write_texture_meta(f"{BLOCK_TEXTURE_SET_ROOT}/enhanced/Source/{name}.png", sprite=False, max_size=TILE_PIXELS)
 
@@ -1166,6 +1221,8 @@ def write_assets():
 
     for item in ITEMS:
         name = item[0]
+        if name in reviewed_icons:
+            continue
         write_png(f"{ITEM_DIR}/{name}.png", make_item_icon(item))
         write_texture_meta(f"{ITEM_DIR}/{name}.png", sprite=True, max_size=64)
 
@@ -1181,4 +1238,12 @@ def write_assets():
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:2] == ["ai"]:
+        from ai_asset_pipeline import main
+
+        sys.exit(main(sys.argv[2:]))
+    if len(sys.argv) != 1:
+        sys.exit("Usage: generate-art-assets.py [ai ...]")
     write_assets()

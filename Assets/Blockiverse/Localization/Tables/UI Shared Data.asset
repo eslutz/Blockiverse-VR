@@ -1585,6 +1585,71 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5195086375790575617
+  - m_Id: 1030000000000000
+    m_Key: ui.status.textures.pack_missing
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575700
+  - m_Id: 1030000000000001
+    m_Key: ui.status.textures.pack_invalid
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575701
+  - m_Id: 1030000000000002
+    m_Key: ui.status.textures.applied
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575702
+  - m_Id: 1030000000000003
+    m_Key: ui.generated.textures.title
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575703
+  - m_Id: 1030000000000004
+    m_Key: ui.generated.textures.built_in
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575704
+  - m_Id: 1030000000000005
+    m_Key: ui.generated.textures.installed_packs
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575705
+  - m_Id: 1030000000000006
+    m_Key: ui.generated.textures.no_packs
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575706
+  - m_Id: 1030000000000007
+    m_Key: ui.generated.textures.refresh
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575707
+  - m_Id: 1030000000000008
+    m_Key: ui.generated.textures.select
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575708
+  - m_Id: 1030000000000009
+    m_Key: ui.generated.textures.selected
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575709
+  - m_Id: 1030000000000010
+    m_Key: ui.generated.textures.pack_byline
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575710
+  - m_Id: 1030000000000011
+    m_Key: ui.generated.textures.close
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575711
+  - m_Id: 1030000000000012
+    m_Key: ui.action.settings.textures
+    m_Metadata:
+      m_Items:
+      - rid: 5195086375790575712
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -2943,3 +3008,55 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: New World world-size value label for the 512x512 bounded world.
+    - rid: 5195086375790575700
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Shown when a saved texture pack cannot be found. {0} is the pack identifier and {1} is the fallback texture choice. Keep both placeholders."
+    - rid: 5195086375790575701
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Shown when a texture pack fails validation. {0} is the rejected pack identifier and {1} is the fallback texture choice. Keep both placeholders."
+    - rid: 5195086375790575702
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Brief confirmation that the selected texture pack is active."
+    - rid: 5195086375790575703
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Title of the settings screen for changing world textures."
+    - rid: 5195086375790575704
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Heading above the texture sets supplied with the game."
+    - rid: 5195086375790575705
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Heading above texture packs installed by the player."
+    - rid: 5195086375790575706
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Empty state when the player has installed no additional texture packs."
+    - rid: 5195086375790575707
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Button that rescans the texture pack directory."
+    - rid: 5195086375790575708
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Button action for choosing a texture set."
+    - rid: 5195086375790575709
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "State label for the currently active texture set."
+    - rid: 5195086375790575710
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Credit line for a texture pack. {0} stands for the author name."
+    - rid: 5195086375790575711
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Button that closes the texture settings panel."
+    - rid: 5195086375790575712
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Settings menu button that opens texture selection."

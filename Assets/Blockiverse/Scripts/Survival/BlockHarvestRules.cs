@@ -7,12 +7,12 @@ namespace Blockiverse.Survival
     public enum HarvestToolKind
     {
         Hand,
-        Delver,
+        Pickaxe,
         Spade,
-        Feller,
+        Axe,
         Sickle,
         Mallet,
-        Carver,
+        Knife,
         Tiller
     }
 
@@ -87,9 +87,9 @@ namespace Blockiverse.Survival
                     new DropTableEntry(ItemId.LooseLoam, 1, 1),
                     new DropTableEntry(ItemId.MeadowSeed, 1, 1, chance: 0.15f)));
             rules.RegisterForBlock(BlockRegistry.LooseLoam,          HarvestToolKind.Spade);
-            rules.RegisterForBlock(BlockRegistry.Graystone,          HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.BranchwoodLog,      HarvestToolKind.Feller);
-            rules.RegisterForBlock(BlockRegistry.SmoothBranchwood,   HarvestToolKind.Feller);
+            rules.RegisterForBlock(BlockRegistry.Graystone,          HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.BranchwoodLog,      HarvestToolKind.Axe);
+            rules.RegisterForBlock(BlockRegistry.SmoothBranchwood,   HarvestToolKind.Axe);
             rules.RegisterForBlock(
                 BlockRegistry.Leafmoss,
                 new ItemStack(ItemId.Leafmoss, 1),
@@ -97,10 +97,10 @@ namespace Blockiverse.Survival
                 new DropTable(
                     new DropTableEntry(ItemId.Leafmoss, 1, 1),
                     new DropTableEntry(ItemId.MeadowSeed, 1, 1, chance: 0.2f)));
-            rules.RegisterForBlock(BlockRegistry.LumenQuartzCluster, HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.EmbercoalSeam,      HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.RosycopperBloom,    HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.RustcoreOre,        HarvestToolKind.Delver);
+            rules.RegisterForBlock(BlockRegistry.LumenQuartzCluster, HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.EmbercoalSeam,      HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.RosycopperBloom,    HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.RustcoreOre,        HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.BuildTable,         HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.Glowwick,           HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.LumenLamp,          HarvestToolKind.Hand);
@@ -134,11 +134,11 @@ namespace Blockiverse.Survival
                 new DropTable(new DropTableEntry(ItemId.ClayLump, 1, 1, chance: 0.2f)));
             rules.RegisterForBlock(BlockRegistry.PaleSand,           HarvestToolKind.Spade);
             rules.RegisterForBlock(BlockRegistry.ShingleGravel,      HarvestToolKind.Spade);
-            rules.RegisterForBlock(BlockRegistry.DarkSlate,          HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.WarmGranite,        HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.WhiteLimestone,     HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.BlackBasalt,        HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.Deepmantle,         HarvestToolKind.Delver);
+            rules.RegisterForBlock(BlockRegistry.DarkSlate,          HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.WarmGranite,        HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.WhiteLimestone,     HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.BlackBasalt,        HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.Deepmantle,         HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.Snowpack,           HarvestToolKind.Spade);
             rules.RegisterForBlock(BlockRegistry.Frostglass,         HarvestToolKind.Spade);
             // Tended soil digs back up as loam (drop alias in ItemRegistry).
@@ -171,7 +171,7 @@ namespace Blockiverse.Survival
                 new DropTable(new DropTableEntry(ItemId.Leafmoss, 1, 1, chance: 0.4f)));
             rules.RegisterForBlock(BlockRegistry.FallenLeaves, new ItemStack(ItemId.Leafmoss, 1), HarvestToolKind.Sickle,
                 new DropTable(new DropTableEntry(ItemId.Leafmoss, 1, 1, chance: 0.5f)));
-            rules.RegisterForBlock(BlockRegistry.CharredLog,         HarvestToolKind.Feller);
+            rules.RegisterForBlock(BlockRegistry.CharredLog,         HarvestToolKind.Axe);
             rules.RegisterForBlock(BlockRegistry.SnowBlock,          HarvestToolKind.Spade);
             rules.RegisterForBlock(BlockRegistry.Sapling,            HarvestToolKind.Sickle);
             rules.RegisterForBlock(BlockRegistry.Sapling_S1,         HarvestToolKind.Sickle);
@@ -186,7 +186,7 @@ namespace Blockiverse.Survival
             rules.RegisterForBlock(BlockRegistry.Reedgrass_S3, HarvestToolKind.Sickle, reedFiberTable);
 
             // ── Additional canonical crafted blocks ──────────────────────────
-            rules.RegisterForBlock(BlockRegistry.WorkPlank,          HarvestToolKind.Feller);
+            rules.RegisterForBlock(BlockRegistry.WorkPlank,          HarvestToolKind.Axe);
             rules.RegisterForBlock(BlockRegistry.CutstoneBlock,      HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.FiredBrickBlock,    HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ClearpaneGlass,     HarvestToolKind.Mallet);
@@ -202,13 +202,13 @@ namespace Blockiverse.Survival
             // ── Additional canonical resource nodes ──────────────────────────
             rules.RegisterForBlock(BlockRegistry.SurfacePebbles,     HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.FlintyShingle,      HarvestToolKind.Spade);
-            rules.RegisterForBlock(BlockRegistry.PaletinThread,      HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.SunmetalFleck,      HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.NiterstonePocket,   HarvestToolKind.Delver);
+            rules.RegisterForBlock(BlockRegistry.PaletinThread,      HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.SunmetalFleck,      HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.NiterstonePocket,   HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.BrightsaltCrust,    HarvestToolKind.Spade);
             rules.RegisterForBlock(BlockRegistry.ShellgritBed,       HarvestToolKind.Spade);
-            // ResinKnot: Carver gives full yield (1–2); without Carver, only 1 drops (fixed Drop).
-            rules.RegisterForBlock(BlockRegistry.ResinKnot, HarvestToolKind.Carver,
+            // ResinKnot: Knife gives full yield (1–2); without Knife, only 1 drops (fixed Drop).
+            rules.RegisterForBlock(BlockRegistry.ResinKnot, HarvestToolKind.Knife,
                 new DropTable(new DropTableEntry(ItemId.ResinKnot, 1, 2)));
             rules.RegisterForBlock(
                 BlockRegistry.Berrybush,
@@ -241,8 +241,8 @@ namespace Blockiverse.Survival
                 new DropTable(
                     new DropTableEntry(ItemId.GrainBundle, 1, 3),
                     new DropTableEntry(ItemId.MeadowSeed, 1, 1)));
-            rules.RegisterForBlock(BlockRegistry.UmbraliteNode,      HarvestToolKind.Delver);
-            rules.RegisterForBlock(BlockRegistry.StaropalGeode,      HarvestToolKind.Delver);
+            rules.RegisterForBlock(BlockRegistry.UmbraliteNode,      HarvestToolKind.Pickaxe);
+            rules.RegisterForBlock(BlockRegistry.StaropalGeode,      HarvestToolKind.Pickaxe);
 
             return rules;
         }

@@ -62,7 +62,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         public void StationDepositsPreserveStackDurability()
         {
             var station = new SmeltingStationModel(CraftingStation.ClayKiln, inputSlotCount: 1);
-            ItemStack wornTool = new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7);
+            ItemStack wornTool = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7);
 
             bool deposited = station.TryDepositInput(wornTool);
 
@@ -92,8 +92,8 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry registry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(registry, slotCount: 4, hotbarSlotCount: 1);
-            // Flint Delver: max 90, damaged to 30; matching material is flinty_shingle (tier 2).
-            inventory.SetSlot(0, new ItemStack(ItemId.FlintDelver, 1).WithDurability(30));
+            // Flint Pickaxe: max 90, damaged to 30; matching material is flinty_shingle (tier 2).
+            inventory.SetSlot(0, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(30));
             inventory.SetSlot(1, new ItemStack(ItemId.FlintyShingle, 2));
 
             RepairResult result = MendBenchRepair.TryRepair(registry, inventory, 0, CraftingStation.MendBench);
@@ -110,7 +110,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry registry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(registry, slotCount: 4, hotbarSlotCount: 1);
-            inventory.SetSlot(0, new ItemStack(ItemId.FlintDelver, 1).WithDurability(80));
+            inventory.SetSlot(0, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(80));
             inventory.SetSlot(1, new ItemStack(ItemId.FlintyShingle, 1));
 
             RepairResult result = MendBenchRepair.TryRepair(registry, inventory, 0, CraftingStation.MendBench);
@@ -124,7 +124,7 @@ namespace Blockiverse.Tests.Survival.EditMode
         {
             ItemRegistry registry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(registry, slotCount: 4, hotbarSlotCount: 1);
-            inventory.SetSlot(0, new ItemStack(ItemId.FlintDelver, 1).WithDurability(30));
+            inventory.SetSlot(0, new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(30));
 
             // Wrong station.
             Assert.That(MendBenchRepair.TryRepair(registry, inventory, 0, CraftingStation.BuildTable).FailureReason,
@@ -133,7 +133,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(MendBenchRepair.TryRepair(registry, inventory, 0, CraftingStation.MendBench).FailureReason,
                 Is.EqualTo(RepairFailureReason.MissingRepairMaterial));
             // Undamaged tool.
-            inventory.SetSlot(0, registry.CreateItemStack(ItemId.FlintDelver));
+            inventory.SetSlot(0, registry.CreateItemStack(ItemId.FlintPickaxe));
             inventory.SetSlot(1, new ItemStack(ItemId.FlintyShingle, 1));
             Assert.That(MendBenchRepair.TryRepair(registry, inventory, 0, CraftingStation.MendBench).FailureReason,
                 Is.EqualTo(RepairFailureReason.AlreadyFullDurability));

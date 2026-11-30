@@ -28,6 +28,7 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 - Keep PR descriptions useful: scope, linked issue or source doc, validation commands, manual validation, risk notes, and known follow-ups.
 - Do not merge a PR, close a PR-backed issue, or move it to Done until Eric has approved the work or explicitly asked for completion.
 - Before adding or changing GitHub Actions, packages, SDKs, CLIs, Unity packages, build images, or other third-party dependencies, verify the current stable version from official upstream sources. Prefer latest stable majors unless the repo has a documented compatibility constraint.
+- Maintain the newest supported stable Unity editor, packages, SDKs and build dependencies as the development target. Treat recorded editor versions and lockfiles as reproducible snapshots. Advance them with local scripts and CI when newer stable versions ship. Validate upgrades in an isolated checkout with EditMode, PlayMode and the Android smoke build. Document any temporary hold with its concrete incompatibility and the condition for retrying the upgrade.
 - Update documentation when behavior, workflow, architecture, project policy, release process, store submission, or user-visible scope changes.
 
 ### Memory And Handoff Policy
@@ -349,7 +350,7 @@ Kill by PID after identifying the specific process, not by pattern.
 
 ## Commands
 
-Unity 6000.5.8f1 (Apple Silicon path is the default; override with `UNITY_EDITOR`).
+Use the editor recorded in `ProjectSettings/ProjectVersion.txt` (Apple Silicon path is the default; override with `UNITY_EDITOR`).
 
 ```sh
 # Required validation — runs EditMode then PlayMode, NUnit XML to TestResults/Unity/

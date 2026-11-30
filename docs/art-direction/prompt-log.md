@@ -2,6 +2,20 @@
 
 Record generated asset provenance here.
 
+## 2026-11-30 — Full environment, tool and inventory rollout
+
+Eric approved the staged catalog for integration. Its 173 source images include the four pilot candidates. The generation recipes and local approval receipts record prompts, visual references and exclusions. The [production manifest](rollout-catalog.json) maps each of the 229 category and ID pairs to its source, Unity destination and output hash. One equipped tool supplies both a held model and its inventory render.
+
+The Enhanced atlas uses 27 approved cutouts and 12 locally drawn entries. The 49 equipped prefabs use procedural geometry and approved surface samples. The inventory uses 48 approved standalone images, 49 renders from the equipped models, and 44 renders from the game's block geometry. The 56 previously unstaged entries were produced locally without additional API calls. See the [validation report](../testing/catalog-art-rollout.md) for the review evidence.
+
+## 2026-11-30 — Frost Fern, Raw Rosycopper, and Flint Pickaxe pilot
+
+- Reviewer: Eric Slutz approved the pilot and subsequent Unity import.
+- Frost Fern: the GPT-Image-2.6 Flare reference edit `6785cf49601d705612e844a565a840b19c1486d83211bbebee34b6ecb7d9f242` used the existing Frost Fern source tile as its palette reference. The prepared 128 × 128 cutout is under `Assets/Blockiverse/Art/Textures/Environment/`.
+- Raw Rosycopper: the GPT-Image-2.6 Flare reference edit `f3fdff98a323290af9cdd186f54251c52fe683b5f5f771d6603edfb23476a594` used the existing ore tile and inventory sprite. The 64 × 64 replacement retains the existing Unity sprite GUID.
+- Flint Pickaxe: the 364-triangle procedural model uses the approved working-head texture from GPT-Image-2.6 Flare job `85446fd7d8a4b228df65439d1c7bd74d2894cc577c640a0760d306a710e3e13b`. The icon is rendered from that mesh and atlas, and retains the existing sprite GUID. The concept remains a visual reference.
+- Prompts and exclusions are recorded in [the pilot recipe](../../scripts/art/ai-art-direction.json) and the local candidate receipts. See [pilot validation](ai-asset-pipeline.md#pilot-validation) for the Unity checks and remaining Quest test.
+
 Each generated asset entry should include:
 
 - Asset path

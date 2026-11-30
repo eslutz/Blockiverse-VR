@@ -18,12 +18,12 @@ namespace Blockiverse.Survival
         // Tool-class speed multiplier (§7.2).
         public static float ClassSpeedMultiplier(HarvestToolKind toolClass) => toolClass switch
         {
-            HarvestToolKind.Delver => 1.00f,
+            HarvestToolKind.Pickaxe => 1.00f,
             HarvestToolKind.Spade  => 1.25f,
-            HarvestToolKind.Feller => 1.10f,
+            HarvestToolKind.Axe => 1.10f,
             HarvestToolKind.Sickle => 1.60f,
             HarvestToolKind.Mallet => 0.85f,
-            HarvestToolKind.Carver => 0.60f,
+            HarvestToolKind.Knife => 0.60f,
             HarvestToolKind.Tiller => 0.70f,
             _                      => 1.00f, // Hand
         };

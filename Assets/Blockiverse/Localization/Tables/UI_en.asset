@@ -1315,6 +1315,58 @@ MonoBehaviour:
     m_Localized: X-Large (512x512)
     m_Metadata:
       m_Items: []
+  - m_Id: 1030000000000000
+    m_Localized: Texture pack {0} is missing. Using {1}.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000001
+    m_Localized: Texture pack {0} is invalid. Using {1}.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000002
+    m_Localized: Texture pack applied.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000003
+    m_Localized: Textures
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000004
+    m_Localized: Built-in
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000005
+    m_Localized: Installed packs
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000006
+    m_Localized: No texture packs installed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000007
+    m_Localized: Refresh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000008
+    m_Localized: Select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000009
+    m_Localized: Selected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000010
+    m_Localized: By {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000011
+    m_Localized: Close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1030000000000012
+    m_Localized: Textures
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

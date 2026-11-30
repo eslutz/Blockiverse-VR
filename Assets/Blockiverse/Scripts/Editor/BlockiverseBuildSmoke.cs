@@ -57,6 +57,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android development build and install failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
+                AndroidApkValidation.Verify(outputPath);
             }
         }
 
@@ -93,6 +94,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android development build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
+                AndroidApkValidation.Verify(outputPath);
             }
         }
 
@@ -129,6 +131,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android release build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
+                AndroidApkValidation.Verify(outputPath);
             }
         }
 
@@ -244,7 +247,7 @@ namespace Blockiverse.Editor
             return new DisposableAction(() => CleanupOptionalMetaAvatarSamplePresetMarker(markerPath));
         }
 
-        static bool ProjectEnablesMetaAvatarFallbackPresets()
+        internal static bool ProjectEnablesMetaAvatarFallbackPresets()
         {
             foreach (string assetPath in EnumerateUnityTextAssets("Assets/Blockiverse"))
             {

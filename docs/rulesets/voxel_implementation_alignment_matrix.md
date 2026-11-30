@@ -62,8 +62,8 @@ sky_shelf
 
 | Legacy / Temporary Item | Canonical Item or Tool | Notes |
 |---|---|---|
-| `Chipper` | Feller/Carver family | Use Feller behavior for wood and leaves; Carver behavior for cutting/resin workflows. |
-| `Pick` | Delver family | Use Delver for stone, ores, and crystals. |
+| `Chipper` | Axe/Knife family | Use Axe behavior for wood and leaves; Knife behavior for cutting/resin workflows. |
+| `Pick` | Pickaxe family | Use Pickaxe for stone, ores, and crystals. |
 | `Mallet` | Mallet | Direct conceptual match. |
 | `Recovery Wrap` | `field_bandage` | Healing/utility item. |
 | `Coalstone` item | `embercoal` or `embercoal_seam` drop result | Convert held resources to `embercoal`; placed block nodes to `embercoal_seam`. |

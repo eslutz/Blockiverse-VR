@@ -43,7 +43,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             AssertBlockMapsToItem(registry, BlockRegistry.UmbraliteNode,      ItemId.RawUmbralite);
             AssertBlockMapsToItem(registry, BlockRegistry.StaropalGeode,      ItemId.StaropalShard);
 
-            Assert.That(registry.Get(ItemId.ReedwoodDelver).DisplayKey, Is.EqualTo("item.reedwood_delver.name"));
+            Assert.That(registry.Get(ItemId.ReedwoodPickaxe).DisplayKey, Is.EqualTo("item.reedwood_pickaxe.name"));
         }
 
         [Test]
@@ -105,9 +105,9 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(registry.Get(ItemId.StorageCrate).MaxStackSize,   Is.EqualTo(ItemRegistry.StorageContainerStackSize));
             Assert.That(registry.Get(ItemId.DeepLocker).MaxStackSize,     Is.EqualTo(ItemRegistry.StorageContainerStackSize));
             Assert.That(registry.Get(ItemId.Bedroll).MaxStackSize,        Is.EqualTo(ItemRegistry.BlockStackSize));
-            Assert.That(registry.Get(ItemId.ReedwoodFeller).MaxStackSize, Is.EqualTo(ItemRegistry.ToolStackSize));
+            Assert.That(registry.Get(ItemId.ReedwoodAxe).MaxStackSize, Is.EqualTo(ItemRegistry.ToolStackSize));
             Assert.That(registry.Get(ItemId.ReedwoodMallet).MaxStackSize, Is.EqualTo(ItemRegistry.ToolStackSize));
-            Assert.That(registry.Get(ItemId.ReedwoodDelver).MaxStackSize, Is.EqualTo(ItemRegistry.ToolStackSize));
+            Assert.That(registry.Get(ItemId.ReedwoodPickaxe).MaxStackSize, Is.EqualTo(ItemRegistry.ToolStackSize));
             Assert.That(registry.Get(ItemId.FieldBandage).MaxStackSize,   Is.EqualTo(ItemRegistry.FieldBandageStackSize));
             Assert.That(registry.Get(ItemId.RawMorsel).Kind,              Is.EqualTo(ItemKind.Resource));
             Assert.That(registry.Get(ItemId.BerryMash).Kind,              Is.EqualTo(ItemKind.Consumable));
@@ -243,7 +243,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => new Inventory(ItemRegistry.CreateDefault(), Inventory.MaxSlotCount + 1, hotbarSlotCount: 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => inventory.Remove(ItemId.BranchwoodLog, 0));
             Assert.Throws<KeyNotFoundException>(() => inventory.Add(new ItemStack(new ItemId("unknown_item_test_999"), 1)));
-            Assert.Throws<InvalidOperationException>(() => inventory.SetSlot(0, new ItemStack(ItemId.ReedwoodDelver, 2)));
+            Assert.Throws<InvalidOperationException>(() => inventory.SetSlot(0, new ItemStack(ItemId.ReedwoodPickaxe, 2)));
         }
 
         static void AssertBlockMapsToItem(ItemRegistry registry, BlockId blockId, ItemId itemId)

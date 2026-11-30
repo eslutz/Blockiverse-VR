@@ -282,8 +282,11 @@ def write_folder_metas() -> None:
 
 
 def prepare_enhanced_set(names: list[str]) -> None:
+    from environment_tiles import is_override
     source_dir = TEXTURE_SET_ROOT / "enhanced" / "Source"
     for name in names:
+        if is_override(PROJECT_ROOT, name):
+            continue
         source = CURRENT_SOURCE_DIR / f"{name}.png"
         destination = source_dir / f"{name}.png"
         if not source.exists():

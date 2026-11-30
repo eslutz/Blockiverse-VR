@@ -8,6 +8,7 @@
     "Blockiverse.Voxel",
     "Blockiverse.WorldGen",
     "Blockiverse.Persistence",
+    "Blockiverse.Survival",
     "Blockiverse.UI",
     "Blockiverse.VR",
     "Blockiverse.Networking",

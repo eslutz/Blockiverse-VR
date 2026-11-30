@@ -505,6 +505,10 @@ worktrees/
 coverage/
 TestResults/
 
+# Local AI art candidates, reviews, approvals, and spend ledger.
+/.blockiverse-art/
+!/Assets/Blockiverse/Art/Models/Equipped/**/*.obj
+
 # Ad-hoc Unity test logs written outside TestResults/. `TempTestResults.txt` and
 # `editmode_test_results.txt` were both committed and had to be removed later;
 # the directory rule above never covered them because they were written to the

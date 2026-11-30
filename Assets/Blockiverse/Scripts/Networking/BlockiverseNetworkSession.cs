@@ -19,9 +19,8 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Bumped to 2 when the payload gained the §5 compatibility fields (game version, world
-        // save schema, registry hashes). A version-1 peer is refused with ProtocolMismatch.
-        public const int ApprovalPayloadProtocolVersion = 2;
+        // Version 3 adds the equipped-tool selection RPC and state on the network player.
+        public const int ApprovalPayloadProtocolVersion = 3;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

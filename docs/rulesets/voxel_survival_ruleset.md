@@ -42,8 +42,8 @@ Use this table only for save migration, test fixture migration, or code refactor
 | `Workbench` | `build_table` | Station migration. |
 | `Torchbud` | `glowwick` | Early light-source migration. |
 | `Storage Crate` | `storage_crate` | Container migration. |
-| `Chipper` | `feller` or `carver` family | Use `feller` for wood/leaf harvesting; use `carver` for cutting/resin behavior. |
-| `Pick` | `delver` family | Stone and ore harvesting. |
+| `Chipper` | `axe` or `knife` family | Use `axe` for wood/leaf harvesting; use `knife` for cutting/resin behavior. |
+| `Pick` | `pickaxe` family | Stone and ore harvesting. |
 | `Mallet` | `mallet` | Preserve as canonical tool class. |
 | `Recovery Wrap` | `field_bandage` | Healing/utility item migration. |
 
@@ -56,7 +56,7 @@ survival_terrain world preset
 canonical chunk size 16
 canonical block registry loader
 branchwood / flint / rosycopper / bronze / ironroot / deepsteel / starforged material path
-Delver, Spade, Feller, Sickle, Mallet, Carver, and Tiller tool classes
+Pickaxe, Spade, Axe, Sickle, Mallet, Knife, and Tiller tool classes
 Build Table, Clay Kiln, Bellows Forge, Campfire, and Storage Crate stations
 host-authoritative block mutation commands
 save/version metadata from voxel_save_versioning_schema.md
@@ -84,12 +84,12 @@ save/version metadata from voxel_save_versioning_schema.md
 | Tool Class | Game Name | Primary Use |
 |---|---|---|
 | `HAND` | Bare Hand | Very soft blocks and gathering |
-| `DELVER` | Delver | Stone, ores, crystals |
+| `PICKAXE` | Pickaxe | Stone, ores, crystals |
 | `SPADE` | Spade | Soil, sand, clay, snow |
-| `FELLER` | Feller | Logs, planks, woody blocks |
+| `AXE` | Axe | Logs, planks, woody blocks |
 | `SICKLE` | Sickle | Plants, fiber, crops |
 | `MALLET` | Mallet | Crafted stone/brick blocks, salvage |
-| `CARVER` | Carver | Cutting, food prep, hide, vines |
+| `KNIFE` | Knife | Cutting, food prep, hide, vines |
 | `TILLER` | Tiller | Farming soil preparation |
 
 ### 1.3 Suggested Block Schema
@@ -164,12 +164,12 @@ Blocks stack to `99` unless otherwise noted.
 |---|---|---|---:|---|---|
 | Air | `air` | Empty space. Not collectible. | — | — | None |
 | Worldroot | `worldroot` | Unbreakable bottom crust. Prevents falling out of the world. | ∞ | — | None |
-| Deepmantle | `deepmantle` | Dense lower-world stone. Hosts rare ores. | 6.0 | Delver / 5 | `deepmantle_rubble ×1` |
-| Graystone | `graystone` | Common underground stone. Main building stone. | 2.0 | Delver / 1 | `stone_rubble ×1` |
-| Dark Slate | `dark_slate` | Layered dark stone. More common underground. | 2.4 | Delver / 1 | `slate_rubble ×1` |
-| Warm Granite | `warm_granite` | Tough speckled stone. Common in highlands. | 2.8 | Delver / 2 | `granite_rubble ×1` |
-| White Limestone | `white_limestone` | Pale stone found near caves and coastlines. | 2.0 | Delver / 1 | `limestone_rubble ×1` |
-| Black Basalt | `black_basalt` | Hard volcanic stone near emberflow pockets. | 3.8 | Delver / 3 | `basalt_rubble ×1` |
+| Deepmantle | `deepmantle` | Dense lower-world stone. Hosts rare ores. | 6.0 | Pickaxe / 5 | `deepmantle_rubble ×1` |
+| Graystone | `graystone` | Common underground stone. Main building stone. | 2.0 | Pickaxe / 1 | `stone_rubble ×1` |
+| Dark Slate | `dark_slate` | Layered dark stone. More common underground. | 2.4 | Pickaxe / 1 | `slate_rubble ×1` |
+| Warm Granite | `warm_granite` | Tough speckled stone. Common in highlands. | 2.8 | Pickaxe / 2 | `granite_rubble ×1` |
+| White Limestone | `white_limestone` | Pale stone found near caves and coastlines. | 2.0 | Pickaxe / 1 | `limestone_rubble ×1` |
+| Black Basalt | `black_basalt` | Hard volcanic stone near emberflow pockets. | 3.8 | Pickaxe / 3 | `basalt_rubble ×1` |
 | Meadow Turf | `meadow_turf` | Grassy surface soil. Can spread to nearby loose loam in light. | 0.7 | Spade / 0 | `loose_loam ×1`, 15% `meadow_seed ×1` |
 | Dry Turf | `dry_turf` | Dry grass surface block for warm biomes. | 0.7 | Spade / 0 | `loose_loam ×1`, 10% `drygrass_seed ×1` |
 | Snowcap Turf | `snowcap_turf` | Frozen grassy soil. Surface block in cold regions. | 0.8 | Spade / 0 | `loose_loam ×1`, 25% `snow_clump ×1` |
@@ -180,15 +180,15 @@ Blocks stack to `99` unless otherwise noted.
 | Pale Sand | `pale_sand` | Loose sand from beaches and dunes. | 0.4 | Spade / 0 | `pale_sand ×1` |
 | Shingle Gravel | `shingle_gravel` | Loose gravel. Early source of flint. | 0.6 | Spade / 0 | `shingle_gravel ×1`, 25% `flint_shard ×1` |
 | Snowpack | `snowpack` | Soft snow layer. Can be compressed into snow blocks. | 0.2 | Spade / 0 | `snow_clump ×1–3` |
-| Frostglass | `frostglass` | Blue natural ice. Slippery and translucent. | 0.5 | Delver / 1 | 40% `frost_shard ×1` |
-| Branchwood Log | `branchwood_log` | Common tree trunk. Core early crafting material. | 1.6 | Feller / 0 | `branchwood_log ×1` |
+| Frostglass | `frostglass` | Blue natural ice. Slippery and translucent. | 0.5 | Pickaxe / 1 | 40% `frost_shard ×1` |
+| Branchwood Log | `branchwood_log` | Common tree trunk. Core early crafting material. | 1.6 | Axe / 0 | `branchwood_log ×1` |
 | Leafmoss | `leafmoss` | Soft leafy canopy block. | 0.2 | Sickle / 0 | `leafmoss ×1`, 20% `meadow_seed ×1` |
 | Thornbrush | `thornbrush` | Hazardous shrub. Damages entities walking through it. | 0.3 | Sickle / 0 | `reed_fiber ×1`, 25% `resin_blob ×1` |
 | Reedgrass | `reedgrass` | Tall wetland plant. Source of fiber. | 0.1 | Sickle / 0 | `reed_fiber ×1–3` |
 | Freshwater | `freshwater` | Drinkable fluid. Flows up to 8 blocks horizontally. | — | Bucket | `freshwater_bucket` |
 | Brine | `brine` | Salty water. Can be boiled into brightsalt. | — | Bucket | `brine_bucket` |
 | Emberflow | `emberflow` | Hot damaging fluid. Flows slowly. Creates basalt when cooled. | — | Special | None |
-| Work Plank | `work_plank` | Basic crafted wood block. | 1.2 | Feller / 0 | `work_plank ×1` |
+| Work Plank | `work_plank` | Basic crafted wood block. | 1.2 | Axe / 0 | `work_plank ×1` |
 | Cutstone Block | `cutstone_block` | Refined stone building block. | 2.8 | Mallet / 1 | `cutstone_block ×1` |
 | Fired Brick | `fired_brick_block` | Strong clay brick block. | 2.6 | Mallet / 1 | `fired_brick_block ×1` |
 | Clearpane Glass | `clearpane_glass` | Transparent glass block. Fragile. | 0.4 | Mallet / 1 | 50% `glass_shard ×1–2` |
@@ -198,26 +198,26 @@ Blocks stack to `99` unless otherwise noted.
 
 ## 3. Resource Nodes and Raw Resources
 
-Resource nodes are blocks placed during generation. Most require a `Delver`.
+Resource nodes are blocks placed during generation. Most require a `Pickaxe`.
 
 | Node Name | ID | Resource Dropped | Description / Use | Hardness | Tool / Tier | Drop Amount |
 |---|---|---|---|---:|---|---|
 | Surface Pebbles | `surface_pebbles` | `stone_pebble` | Loose stones for first tools and campfires. | 0.2 | Hand / 0 | 1–2 |
 | Flinty Shingle | `flinty_shingle` | `flint_shard` | Sharp stone used for early tools. | 0.6 | Spade / 0 | 1–2 |
-| Embercoal Seam | `embercoal_seam` | `embercoal` | Fuel for torches, kilns, and forges. | 2.5 | Delver / 2 | 1–3 |
-| Rosycopper Bloom | `rosycopper_bloom` | `raw_rosycopper` | Copper-bearing ore. First metal tier. | 3.0 | Delver / 2 | 1–3 |
-| Paletin Thread | `paletin_thread` | `raw_paletin` | Tin-like ore used with copper to make bronze. | 3.0 | Delver / 2 | 1–2 |
-| Rustcore Ore | `rustcore_ore` | `raw_rustcore` | Iron-bearing ore. Midgame tool material. | 3.8 | Delver / 3 | 1–2 |
-| Sunmetal Fleck | `sunmetal_fleck` | `raw_sunmetal` | Rare decorative and electrical-conductive metal. | 4.8 | Delver / 4 | 1 |
-| Lumen Quartz Cluster | `lumen_quartz_cluster` | `lumen_crystal` | Glowing crystal for lamps and advanced crafting. | 3.5 | Delver / 3 | 1–3 |
-| Niterstone Pocket | `niterstone_pocket` | `spark_niter` | Powder ingredient for flares and blasting charges. | 2.4 | Delver / 2 | 2–5 |
+| Embercoal Seam | `embercoal_seam` | `embercoal` | Fuel for torches, kilns, and forges. | 2.5 | Pickaxe / 2 | 1–3 |
+| Rosycopper Bloom | `rosycopper_bloom` | `raw_rosycopper` | Copper-bearing ore. First metal tier. | 3.0 | Pickaxe / 2 | 1–3 |
+| Paletin Thread | `paletin_thread` | `raw_paletin` | Tin-like ore used with copper to make bronze. | 3.0 | Pickaxe / 2 | 1–2 |
+| Rustcore Ore | `rustcore_ore` | `raw_rustcore` | Iron-bearing ore. Midgame tool material. | 3.8 | Pickaxe / 3 | 1–2 |
+| Sunmetal Fleck | `sunmetal_fleck` | `raw_sunmetal` | Rare decorative and electrical-conductive metal. | 4.8 | Pickaxe / 4 | 1 |
+| Lumen Quartz Cluster | `lumen_quartz_cluster` | `lumen_crystal` | Glowing crystal for lamps and advanced crafting. | 3.5 | Pickaxe / 3 | 1–3 |
+| Niterstone Pocket | `niterstone_pocket` | `spark_niter` | Powder ingredient for flares and blasting charges. | 2.4 | Pickaxe / 2 | 2–5 |
 | Brightsalt Crust | `brightsalt_crust` | `brightsalt` | Salt deposit for food preservation and recipes. | 0.5 | Spade / 0 | 2–5 |
 | Shellgrit Bed | `shellgrit_bed` | `shellgrit` | Crushed shell mineral for glass, lime, and fertilizer. | 0.6 | Spade / 0 | 2–4 |
-| Resin Knot | `resin_knot` | `resin_blob` | Sticky tree resin for torches, glue, and bandages. | 0.4 | Carver / 0 | 1–2 |
+| Resin Knot | `resin_knot` | `resin_blob` | Sticky tree resin for torches, glue, and bandages. | 0.4 | Knife / 0 | 1–2 |
 | Berrybush | `berrybush` | `berry_cluster` | Early food source. Regrows after 2 game days. | 0.2 | Hand / 0 | 1–3 |
 | Grain Stalk | `grain_stalk` | `grain_bundle` | Farm crop used for rations. | 0.2 | Sickle / 0 | 1–2 |
-| Umbralite Node | `umbralite_node` | `raw_umbralite` | Deep ore used to make Deepsteel. | 6.5 | Delver / 5 | 1 |
-| Staropal Geode | `staropal_geode` | `staropal_shard` | Very rare endgame crystal. | 8.0 | Delver / 6 | 1 |
+| Umbralite Node | `umbralite_node` | `raw_umbralite` | Deep ore used to make Deepsteel. | 6.5 | Pickaxe / 5 | 1 |
+| Staropal Geode | `staropal_geode` | `staropal_shard` | Very rare endgame crystal. | 8.0 | Pickaxe / 6 | 1 |
 
 ---
 
@@ -590,12 +590,12 @@ tool.tier = material.tier;
 
 | Tool Name | Class | Speed Multiplier | Durability Multiplier | Main Uses |
 |---|---|---:|---:|---|
-| Delver | `DELVER` | 1.00 | 1.00 | Stone, ore, crystal |
+| Pickaxe | `PICKAXE` | 1.00 | 1.00 | Stone, ore, crystal |
 | Spade | `SPADE` | 1.25 | 0.80 | Soil, sand, clay, snow |
-| Feller | `FELLER` | 1.10 | 0.90 | Logs, planks, woody blocks |
+| Axe | `AXE` | 1.10 | 0.90 | Logs, planks, woody blocks |
 | Sickle | `SICKLE` | 1.60 | 0.70 | Plants, fiber, crops |
 | Mallet | `MALLET` | 0.85 | 1.20 | Crafted blocks, salvage |
-| Carver | `CARVER` | 0.60 | 0.60 | Food prep, resin, hide, vines |
+| Knife | `KNIFE` | 0.60 | 0.60 | Food prep, resin, hide, vines |
 | Tiller | `TILLER` | 0.70 | 0.80 | Farming and soil conversion |
 
 ### 7.3 Tool Naming
@@ -610,12 +610,12 @@ Examples:
 
 | Item Name | ID | Class | Tier |
 |---|---|---|---:|
-| Knapped Flint Delver | `flint_delver` | Delver | 2 |
+| Knapped Flint Pickaxe | `flint_pickaxe` | Pickaxe | 2 |
 | Rosycopper Spade | `rosycopper_spade` | Spade | 3 |
-| Bronze Feller | `bronze_feller` | Feller | 4 |
+| Bronze Axe | `bronze_axe` | Axe | 4 |
 | Ironroot Mallet | `ironroot_mallet` | Mallet | 5 |
 | Deepsteel Sickle | `deepsteel_sickle` | Sickle | 6 |
-| Starforged Delver | `starforged_delver` | Delver | 7 |
+| Starforged Pickaxe | `starforged_pickaxe` | Pickaxe | 7 |
 
 ### 7.4 Special Tool Actions
 
@@ -624,9 +624,9 @@ Examples:
 | Tiller | Create Tended Soil | Use on `loose_loam`, `rootsoil`, or `river_silt`; requires freshwater within 4 blocks or consumes 1 `clean_water_flask` (the emptied `water_flask` returns) |
 | Sickle | Efficient harvesting | Plant drops roll twice and keep the better result |
 | Mallet | Salvage crafted blocks | Crafted blocks drop themselves instead of rubble |
-| Feller | Strip log | Optional alternate action turns `branchwood_log` into `smooth_branchwood` |
-| Carver | Collect resin | Required for full `resin_knot` drops |
-| Delver | Mine ore | Required for all mineral resource nodes |
+| Axe | Strip log | Optional alternate action turns `branchwood_log` into `smooth_branchwood` |
+| Knife | Collect resin | Required for full `resin_knot` drops |
+| Pickaxe | Mine ore | Required for all mineral resource nodes |
 
 ---
 
@@ -670,7 +670,7 @@ Kiln consumes fuel normally. Forge consumes fuel at `2×` speed.
 | `glowwick ×4` | Handcraft | `stout_pole ×1`, `embercoal ×1`, `fiber_cord ×1` | Placeable light |
 | `campfire ×1` | Handcraft | `stone_pebble ×4`, `stout_pole ×3`, `resin_blob ×1` | Cooking and light |
 | `reed_basket ×1` | Handcraft | `reed_fiber ×8`, `fiber_cord ×2` | Portable 8-slot container |
-| `flint_carver ×1` | Handcraft | `flint_shard ×1`, `stout_pole ×1`, `fiber_cord ×1` | Early cutting tool |
+| `flint_knife ×1` | Handcraft | `flint_shard ×1`, `stout_pole ×1`, `fiber_cord ×1` | Early cutting tool |
 
 ### 9.2 Build Table Recipes
 
@@ -722,19 +722,19 @@ For tool recipes, substitute the head material based on tier.
 
 | Tool | Ingredients | Station |
 |---|---|---|
-| Reedwood Delver | `work_plank ×3`, `stout_pole ×2` | Build Table |
+| Reedwood Pickaxe | `work_plank ×3`, `stout_pole ×2` | Build Table |
 | Reedwood Spade | `work_plank ×1`, `stout_pole ×2` | Build Table |
-| Reedwood Feller | `work_plank ×3`, `stout_pole ×2` | Build Table |
-| Flint Delver | `flint_shard ×3`, `stout_pole ×2`, `fiber_cord ×1` | Build Table |
+| Reedwood Axe | `work_plank ×3`, `stout_pole ×2` | Build Table |
+| Flint Pickaxe | `flint_shard ×3`, `stout_pole ×2`, `fiber_cord ×1` | Build Table |
 | Flint Spade | `flint_shard ×1`, `stout_pole ×2`, `fiber_cord ×1` | Build Table |
-| Flint Feller | `flint_shard ×3`, `stout_pole ×2`, `fiber_cord ×1` | Build Table |
-| Metal Delver | `<bar> ×3`, `stout_pole ×2` | Bellows Forge |
+| Flint Axe | `flint_shard ×3`, `stout_pole ×2`, `fiber_cord ×1` | Build Table |
+| Metal Pickaxe | `<bar> ×3`, `stout_pole ×2` | Bellows Forge |
 | Metal Spade | `<bar> ×1`, `stout_pole ×2` | Bellows Forge |
-| Metal Feller | `<bar> ×3`, `stout_pole ×2` | Bellows Forge |
+| Metal Axe | `<bar> ×3`, `stout_pole ×2` | Bellows Forge |
 | Metal Sickle | `<bar> ×2`, `stout_pole ×1`, `fiber_cord ×1` | Bellows Forge |
 | Metal Mallet | `<bar> ×4`, `stout_pole ×2` | Bellows Forge |
 | Metal Tiller | `<bar> ×2`, `stout_pole ×2` | Bellows Forge |
-| Metal Carver | `<bar> ×1`, `stout_pole ×1`, `fiber_cord ×1` | Bellows Forge |
+| Metal Knife | `<bar> ×1`, `stout_pole ×1`, `fiber_cord ×1` | Bellows Forge |
 | Starforged Tool | `starforged_core ×1`, `deepsteel_bar ×2`, `stout_pole ×2` | Bellows Forge |
 
 Valid `<bar>` values:
@@ -813,7 +813,7 @@ Examples:
 | Item A | Item B | Can Stack? |
 |---|---|---|
 | `loose_loam ×20` | `loose_loam ×40` | Yes |
-| `flint_delver` at 90 durability | `flint_delver` at 30 durability | No |
+| `flint_pickaxe` at 90 durability | `flint_pickaxe` at 30 durability | No |
 | Empty bucket | Empty bucket | Yes, up to stack limit |
 | Freshwater bucket | Brine bucket | No |
 | Empty crate | Empty crate | Yes |
@@ -1011,7 +1011,7 @@ A simple intended progression:
   "name": "Rosycopper Bloom",
   "category": "resource_node",
   "hardness": 3.0,
-  "preferredTool": "DELVER",
+  "preferredTool": "PICKAXE",
   "minTier": 2,
   "stackMax": 99,
   "tags": ["stone", "ore", "metal_ore"],
@@ -1038,10 +1038,10 @@ A simple intended progression:
 
 ```json
 {
-  "id": "bronze_delver",
-  "name": "Bronze Delver",
+  "id": "bronze_pickaxe",
+  "name": "Bronze Pickaxe",
   "category": "tool",
-  "toolClass": "DELVER",
+  "toolClass": "PICKAXE",
   "tier": 4,
   "speed": 3.0,
   "maxDurability": 300,
@@ -1107,11 +1107,11 @@ Starforged
 And these canonical tool classes:
 
 ```txt
-Delver
+Pickaxe
 Spade
-Feller
+Axe
 Sickle
 Mallet
-Carver
+Knife
 Tiller
 ```

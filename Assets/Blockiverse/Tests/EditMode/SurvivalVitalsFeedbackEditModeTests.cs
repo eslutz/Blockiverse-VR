@@ -397,7 +397,7 @@ namespace Blockiverse.Tests.EditMode
             MultiplayerSurvivalSync survivalSync = syncObject.AddComponent<MultiplayerSurvivalSync>();
             survivalSync.Configure(null, authority, worldManager, itemRegistry, CraftingRecipeBook.CreateDefault(itemRegistry));
             survivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
-            survivalSync.LocalInventory.SetSlot(1, new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(12));
+            survivalSync.LocalInventory.SetSlot(1, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12));
 
             var dropPosition = new BlockPosition(2, 2, 2);
             SurvivalCommandResult result = survivalSync.TrySubmitDeathDrop(dropPosition, out bool requestSentToHost);
@@ -409,7 +409,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(survivalSync.LocalInventory.GetSlot(1).IsEmpty, Is.True);
             Assert.That(worldManager.ContainerStore.TryGet(dropPosition, out Inventory deathCache), Is.True);
             Assert.That(deathCache.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 3)));
-            Assert.That(deathCache.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(12)));
+            Assert.That(deathCache.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12)));
         }
 
         SurvivalVitalsRuntime CreateVitalsRuntime()

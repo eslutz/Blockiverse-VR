@@ -29,6 +29,7 @@
     "Unity.XR.OpenXR.Editor",
     "Unity.Localization",
     "Unity.ResourceManager",
+    "Unity.Addressables.Editor",
     "Unity.Localization.Editor"
   ],
   "includePlatforms": [

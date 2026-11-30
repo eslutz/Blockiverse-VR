@@ -309,7 +309,7 @@ namespace Blockiverse.Voxel
         public static readonly BlockId Reedgrass_S2         = new(67);
         public static readonly BlockId Reedgrass_S3         = new(68);
 
-        // ── Crafted/decorative blocks needed by M6-F containers and feller strip-log output ─
+        // ── Crafted/decorative blocks needed by M6-F containers and axe strip-log output ─
         public static readonly BlockId SmoothBranchwood     = new(69);
         public static readonly BlockId ReedBasket           = new(70);
         public static readonly BlockId ToolRack             = new(71);

@@ -8,7 +8,8 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/6000.5.8f1/Unity.app/Contents/MacOS/Unity}"
+EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
+UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity}"
 RESULTS_DIR="${UNITY_TEST_RESULTS_DIR:-$PROJECT_ROOT/TestResults/Unity}"
 TEST_PLATFORM="all"
 TEST_FILTER=""
@@ -113,7 +114,7 @@ fi
 if [ ! -x "$UNITY_EDITOR" ]; then
   {
     echo "Unity editor not found or not executable: $UNITY_EDITOR"
-    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity 6000.5.8f1 with Android Build Support."
+    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity $EDITOR_VERSION with Android Build Support."
     echo "Set UNITY_EDITOR to the Unity executable path if it is installed elsewhere."
   } >&2
   exit 127

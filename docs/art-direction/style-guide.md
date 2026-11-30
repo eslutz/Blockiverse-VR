@@ -90,7 +90,7 @@ Block textures:
 
 Item and UI textures:
 
-- Item icons are transparent 16x16 PNG sprites.
+- New item icons are transparent 64x64 PNG sprites and are reviewed at the nominal 48 px hotbar and crafting size. Existing icons include both 16x16 and 64x64 sources.
 - UI sprites are transparent PNG sprites sized for their immediate use: hotbar frame, selected slot, health pip, inventory panel, crafting panel, settings panel, feedback toast, and multiplayer status badge.
 - VFX sprites are transparent 32x32 PNG sprites for pooled particles and transient feedback.
 - Do not embed text in icon or UI sprites.
@@ -114,3 +114,5 @@ Do not use Minecraft textures, screenshots, sounds, music, logos, fonts, mob nam
 This extends to the texture pack format: it is keyed on Blockiverse's own canonical texture names, reads no other game's pack layout, and names no other game anywhere in the shipped app or its store metadata. A player may install art they hold the rights to; the game never ships, hosts, or transmits it. See [ADR 0012 §1](../adr/0012-user-supplied-texture-packs.md).
 
 Do not prompt image or audio tools for protected Minecraft-specific assets.
+
+See the [development-time AI asset workflow](ai-asset-pipeline.md) for shared image prompts, the catalog, candidate review, and Unity staging.

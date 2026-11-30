@@ -665,6 +665,8 @@ type ItemMetadata = {
 
 ### 12.2 Inventory slot
 
+Tool IDs from the earlier naming scheme are accepted when loading inventories, containers, and crafting station state. The next save writes the canonical Knife, Pickaxe, and Axe IDs.
+
 ```ts
 type InventorySlot = {
   slotIndex: number;
@@ -1193,7 +1195,7 @@ Optimize to generated-delta storage later.
         "slotIndex": 0,
         "locked": false,
         "stack": {
-          "itemId": "flint_delver",
+          "itemId": "flint_pickaxe",
           "count": 1,
           "metadata": {
             "durability": { "current": 74, "max": 90, "repairCount": 0 }
@@ -1213,7 +1215,7 @@ Optimize to generated-delta storage later.
     "slots": []
   },
   "recipeState": {
-    "knownRecipeIds": ["craft_work_plank", "craft_stout_pole", "craft_flint_delver"],
+    "knownRecipeIds": ["craft_work_plank", "craft_stout_pole", "craft_flint_pickaxe"],
     "pinnedRecipeIds": []
   }
 }

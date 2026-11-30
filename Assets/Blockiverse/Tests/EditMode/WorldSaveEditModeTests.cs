@@ -15,6 +15,23 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class WorldSaveEditModeTests
     {
+        [TestCase("reedwood_carver", "reedwood_knife")]
+        [TestCase("flint_delver", "flint_pickaxe")]
+        [TestCase("starforged_feller", "starforged_axe")]
+        public void LegacySavedToolIdsRestoreWithCanonicalNames(string legacyId, string canonicalId)
+        {
+            var saved = new SavedPlayerInventory
+            {
+                SlotCount = 9,
+                HotbarSlotCount = 9,
+                Slots = new[] { new SavedInventorySlot { SlotIndex = 0, CanonicalId = legacyId, Count = 1, Durability = 7 } }
+            };
+
+            var restored = WorldSaveService.CreateInventoryFromData(saved);
+            Assert.That(restored.GetSlot(0).ItemId.Value, Is.EqualTo(canonicalId));
+            Assert.That(restored.GetSlot(0).Durability, Is.EqualTo(7));
+        }
+
         [Test]
         public void SaveThenLoadReproducesMetadataAndChangedBlockDeltas()
         {
@@ -764,7 +781,7 @@ namespace Blockiverse.Tests.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 12));
-            inventory.SetSlot(5, new ItemStack(ItemId.ReedwoodDelver, 1));
+            inventory.SetSlot(5, new ItemStack(ItemId.ReedwoodPickaxe, 1));
             inventory.SetSlot(8, new ItemStack(ItemId.FieldBandage, 2));
 
             try
@@ -785,7 +802,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(loadedInventory.SlotCount, Is.EqualTo(Inventory.DefaultSlotCount));
                 Assert.That(loadedInventory.HotbarSlotCount, Is.EqualTo(Inventory.DefaultHotbarSlotCount));
                 Assert.That(loadedInventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 12)));
-                Assert.That(loadedInventory.GetSlot(5), Is.EqualTo(new ItemStack(ItemId.ReedwoodDelver, 1)));
+                Assert.That(loadedInventory.GetSlot(5), Is.EqualTo(new ItemStack(ItemId.ReedwoodPickaxe, 1)));
                 Assert.That(loadedInventory.GetSlot(8), Is.EqualTo(new ItemStack(ItemId.FieldBandage, 2)));
             }
             finally
@@ -802,7 +819,7 @@ namespace Blockiverse.Tests.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var hostInventory = new Inventory(itemRegistry);
             var remoteInventory = new Inventory(itemRegistry);
-            hostInventory.SetSlot(5, new ItemStack(ItemId.ReedwoodDelver, 1));
+            hostInventory.SetSlot(5, new ItemStack(ItemId.ReedwoodPickaxe, 1));
             remoteInventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
 
             try
@@ -823,7 +840,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(result.Success, Is.True, result.Error);
                 Assert.That(File.Exists(Path.Combine(path, "players", "mp_client_guid.json")), Is.True);
                 Assert.That(result.Data.PlayerInventory.SelectedHotbarSlotIndex, Is.EqualTo(5));
-                Assert.That(result.CreateInventory(itemRegistry).GetSlot(5), Is.EqualTo(new ItemStack(ItemId.ReedwoodDelver, 1)));
+                Assert.That(result.CreateInventory(itemRegistry).GetSlot(5), Is.EqualTo(new ItemStack(ItemId.ReedwoodPickaxe, 1)));
                 Assert.That(result.Data.MultiplayerPlayerInventories, Has.Length.EqualTo(1));
                 Assert.That(result.Data.MultiplayerPlayerInventories[0].PlayerId, Is.EqualTo("client_guid"));
 
@@ -1086,7 +1103,7 @@ namespace Blockiverse.Tests.EditMode
                     SelectedHotbarSlotIndex = 0,
                     Slots = new[]
                     {
-                        new SavedInventorySlot { SlotIndex = 0, CanonicalId = ItemId.ReedwoodDelver.Value, Count = 2 }
+                        new SavedInventorySlot { SlotIndex = 0, CanonicalId = ItemId.ReedwoodPickaxe.Value, Count = 2 }
                     }
                 };
                 File.WriteAllText(
@@ -1277,7 +1294,7 @@ namespace Blockiverse.Tests.EditMode
                 // A tool stack above its max stack size must fail snapshot validation on load.
                 WritePlayerSaveWithSurvivalSnapshot(path, new[]
                 {
-                    new SavedInventorySlot { SlotIndex = 0, CanonicalId = ItemId.ReedwoodDelver.Value, Count = 2 }
+                    new SavedInventorySlot { SlotIndex = 0, CanonicalId = ItemId.ReedwoodPickaxe.Value, Count = 2 }
                 });
 
                 WorldLoadResult result = new WorldSaveService().Load(path);
@@ -1407,7 +1424,7 @@ namespace Blockiverse.Tests.EditMode
                     Slots = new[]
                     {
                         new SavedContainerSlot { CanonicalId = "reed_fiber", Count = 6 },
-                        new SavedContainerSlot { CanonicalId = "reedwood_feller", Count = 1, Durability = 7 },
+                        new SavedContainerSlot { CanonicalId = "reedwood_axe", Count = 1, Durability = 7 },
                     }
                 },
                 new SavedContainer { X = 5, Y = 6, Z = 7, Slots = System.Array.Empty<SavedContainerSlot>() },
@@ -1429,7 +1446,7 @@ namespace Blockiverse.Tests.EditMode
                 SavedContainer full = result.Data.Containers.First(c => c.X == 2 && c.Y == 3 && c.Z == 4);
                 Assert.That(full.Slots.Length, Is.EqualTo(2));
                 Assert.That(full.Slots.First(s => s.CanonicalId == "reed_fiber").Count, Is.EqualTo(6));
-                Assert.That(full.Slots.First(s => s.CanonicalId == "reedwood_feller").Durability, Is.EqualTo(7));
+                Assert.That(full.Slots.First(s => s.CanonicalId == "reedwood_axe").Durability, Is.EqualTo(7));
 
                 SavedContainer emptied = result.Data.Containers.First(c => c.X == 5);
                 Assert.That(emptied.Slots, Is.Empty, "An emptied container persists as a zero-slot entry.");
@@ -1448,7 +1465,7 @@ namespace Blockiverse.Tests.EditMode
             var emptyPosition = new BlockPosition(1, 2, 3);
             var filledPosition = new BlockPosition(4, 5, 6);
             store.GetOrCreate(emptyPosition);
-            store.GetOrCreate(filledPosition).SetSlot(0, new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(11));
+            store.GetOrCreate(filledPosition).SetSlot(0, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(11));
 
             SavedContainer[] saved = WorldSaveContainerMapper.BuildSavedContainers(store).ToArray();
 
@@ -1456,7 +1473,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(saved.First(c => c.X == emptyPosition.X && c.Y == emptyPosition.Y && c.Z == emptyPosition.Z).Slots, Is.Empty);
             SavedContainer filled = saved.First(c => c.X == filledPosition.X && c.Y == filledPosition.Y && c.Z == filledPosition.Z);
             Assert.That(filled.Slots, Has.Length.EqualTo(1));
-            Assert.That(filled.Slots[0].CanonicalId, Is.EqualTo(ItemId.ReedwoodFeller.Value));
+            Assert.That(filled.Slots[0].CanonicalId, Is.EqualTo(ItemId.ReedwoodAxe.Value));
             Assert.That(filled.Slots[0].Count, Is.EqualTo(1));
             Assert.That(filled.Slots[0].Durability, Is.EqualTo(11));
         }
@@ -1473,7 +1490,7 @@ namespace Blockiverse.Tests.EditMode
                     Z = 4,
                     Slots = new[]
                     {
-                        new SavedContainerSlot { CanonicalId = "reedwood_feller", Count = 1, Durability = 9 },
+                        new SavedContainerSlot { CanonicalId = "reedwood_axe", Count = 1, Durability = 9 },
                         new SavedContainerSlot { CanonicalId = string.Empty, Count = 1 },
                         new SavedContainerSlot { CanonicalId = "stout_pole", Count = 0 },
                     }
@@ -1488,7 +1505,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(entry.Position, Is.EqualTo(new BlockPosition(2, 3, 4)));
             var items = entry.Items.ToArray();
             Assert.That(items, Has.Length.EqualTo(1));
-            Assert.That(items[0].ItemId, Is.EqualTo("reedwood_feller"));
+            Assert.That(items[0].ItemId, Is.EqualTo("reedwood_axe"));
             Assert.That(items[0].Count, Is.EqualTo(1));
             Assert.That(items[0].Durability, Is.EqualTo(9));
             Assert.That(invalidSlots, Is.EqualTo(2));
@@ -1503,9 +1520,9 @@ namespace Blockiverse.Tests.EditMode
                 new MultiplayerSurvivalSync.StationPersistentState(
                     position,
                     CraftingStation.ClayKiln,
-                    new[] { new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7) },
+                    new[] { new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7) },
                     new ItemStack(ItemId.ReedwoodMallet, 1).WithDurability(8),
-                    new ItemStack(ItemId.FlintDelver, 1).WithDurability(9),
+                    new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(9),
                     ItemId.FiredBrick,
                     progressTicks: 12)
             };
@@ -1517,9 +1534,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(saved[0].Fuel.Durability, Is.EqualTo(8));
             Assert.That(saved[0].Output.Durability, Is.EqualTo(9));
             Assert.That(restored, Has.Count.EqualTo(1));
-            Assert.That(restored[0].Inputs[0], Is.EqualTo(new ItemStack(ItemId.ReedwoodFeller, 1).WithDurability(7)));
+            Assert.That(restored[0].Inputs[0], Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(7)));
             Assert.That(restored[0].Fuel, Is.EqualTo(new ItemStack(ItemId.ReedwoodMallet, 1).WithDurability(8)));
-            Assert.That(restored[0].Output, Is.EqualTo(new ItemStack(ItemId.FlintDelver, 1).WithDurability(9)));
+            Assert.That(restored[0].Output, Is.EqualTo(new ItemStack(ItemId.FlintPickaxe, 1).WithDurability(9)));
         }
 
         [Test]

@@ -349,7 +349,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` (currently 2). |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` (currently 3, including equipped-tool state). |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
 | `blockRegistryHash` / `itemRegistryHash` / `recipeRegistryHash` | `WorldSaveService.Compute*RegistryHash`, the same hashes the save manifest stores. |
@@ -789,6 +789,13 @@ function ProcessCrateTransfer(clientId, itemId, count, direction): SurvivalComma
 | Avatar SDK unavailable (editor, load failure) | Use Blockiverse fallback proxy avatar. |
 | Child account or child-restricted Meta profile path | Use Blockiverse fallback proxy avatar; do not request Meta profile/avatar lookup from Blockiverse code unless current Meta policy review explicitly permits it. A child device also never publishes a Meta user id and never fetches peers' profile avatars (its platform token chain never runs). |
 | NPC/mob | Original Blockiverse voxel character; never Meta Horizon avatar. |
+
+The owning client sends its selected hotbar slot and tracked hand when either changes.
+The host resolves the visible tool from that player's current inventory and replicates
+the canonical item ID and hand on the avatar. The dedicated server filters spawn
+snapshots and reliable updates per recipient. A peer that finishes its identity
+challenge receives the current selection then. Clients attach the locally shipped mesh at the hand grip and clear it on
+tool loss, stale tracking, or departure. The dedicated server needs only the state.
 
 The Avatar SDK manager is a scene-authored, asset-configured object (bootstrapper-owned,
 inactive until Quest runtime activates it): its serialized references to the Style-2 shader

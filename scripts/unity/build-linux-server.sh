@@ -10,14 +10,15 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/6000.5.8f1/Unity.app/Contents/MacOS/Unity}"
+EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
+UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity}"
 OUTPUT_PATH="${1:-${UNITY_LINUX_SERVER_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/LinuxServer/BlockiverseServer}}"
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
 
 if [ ! -x "$UNITY_EDITOR" ]; then
   {
     echo "Unity editor not found or not executable: $UNITY_EDITOR"
-    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity 6000.5.8f1 with the"
+    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity $EDITOR_VERSION with the"
     echo "Linux Dedicated Server Build Support module (module id: linux-server)."
     echo "Set UNITY_EDITOR to the Unity executable path if it is installed elsewhere."
   } >&2
@@ -31,7 +32,7 @@ if [ ! -d "$playback_engines/LinuxStandaloneSupport" ]; then
     echo "Linux Dedicated Server Build Support is not installed for this editor."
     echo "Install it with:"
     echo "  \"/Applications/Unity Hub.app/Contents/MacOS/Unity Hub\" -- --headless install-modules \\"
-    echo "    --version 6000.5.8f1 --module linux-server --childModules"
+    echo "    --version $EDITOR_VERSION --module linux-server --childModules"
   } >&2
   exit 69
 fi

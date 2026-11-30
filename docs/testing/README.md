@@ -339,6 +339,10 @@ scripts/unity/run-local-validation.sh /tmp/blockiverse-vr-development.apk
 
 ### APK/Quest Gate
 
+From a fresh checkout with Git LFS assets present and the project's Unity editor and Android modules installed, run `scripts/unity/build-development-apk.sh` (use Git Bash on Windows). The default APK and adjacent build log are in `Builds/Android/`. You can pass a different output path or set `UNITY_EDITOR` for a custom installation.
+
+The command prepares the Meta SDK preset directory before launching Unity. The Android build removes the SDK's two generated Quest sample copies from build staging while retaining imported source archives. It stops if the SDK's destination was occupied before staging began. Success requires a valid Android SDK signature, the ARM64 Unity player, the Addressables catalog and exactly one nonempty bundle for each canonical equipped-tool ID. An unexpected preset archive anywhere in the APK fails verification.
+
 Add this tier when the change affects VR comfort, Android or Quest behavior, headset-only behavior, networking on devices, release signing, store submission, or Quest performance:
 
 ```sh
@@ -445,10 +449,10 @@ a bug is found in tested code, the useful question is not only "what was wrong" 
 
 Local Unity validation requires globally installed tools on the developer machine:
 
-- Unity Hub installed globally, preferably with Homebrew, and Unity Editor `6000.5.8f1`.
+- Unity Hub installed globally, preferably with Homebrew, and Unity Editor `6000.6.11f1`.
 - Android Build Support, Android SDK/NDK Tools, and OpenJDK installed through Unity Hub for that Editor version.
 - A Unity Personal or higher license accepted in Unity Hub before running batchmode commands.
-- `UNITY_EDITOR` set when the executable is not at `/Applications/Unity/Hub/Editor/6000.5.8f1/Unity.app/Contents/MacOS/Unity`.
+- `UNITY_EDITOR` set when the executable is not at `/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity`.
 
 Release-signed builds are intentionally not produced by local scripts. Use `.github/workflows/quest-alpha.yml` to build and upload release-signed APKs from `main` or a trusted manual ref so signing material stays centralized in GitHub Actions secrets.
 

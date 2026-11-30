@@ -44,7 +44,7 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.Embercoal, 1), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.Campfire, 1), CraftingStation.None,
                 new ItemStack(ItemId.SurfacePebbles, 4), new ItemStack(ItemId.StoutPole, 3), new ItemStack(ItemId.ResinKnot, 1)));
-            book.Register(new CraftingRecipe(itemRegistry.CreateItemStack(ItemId.FlintCarver), CraftingStation.None,
+            book.Register(new CraftingRecipe(itemRegistry.CreateItemStack(ItemId.FlintKnife), CraftingStation.None,
                 new ItemStack(ItemId.FlintyShingle, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.BuildTable, 1), CraftingStation.None,
                 new ItemStack(ItemId.WorkPlank, 8), new ItemStack(ItemId.FiberCord, 2)));
@@ -149,16 +149,16 @@ namespace Blockiverse.Survival
         static void RegisterToolRecipes(CraftingRecipeBook book, ItemRegistry itemRegistry)
         {
             // Reedwood (work_plank head) and Flint (flinty_shingle head): early field tools.
-            book.RegisterTool("reedwood_delver", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 3), new ItemStack(ItemId.StoutPole, 2));
+            book.RegisterTool("reedwood_pickaxe", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 3), new ItemStack(ItemId.StoutPole, 2));
             book.RegisterTool("reedwood_spade",  CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.StoutPole, 2));
-            book.RegisterTool("reedwood_feller", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 3), new ItemStack(ItemId.StoutPole, 2));
+            book.RegisterTool("reedwood_axe", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 3), new ItemStack(ItemId.StoutPole, 2));
             book.RegisterTool("reedwood_sickle", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1));
             book.RegisterTool("reedwood_mallet", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.StoutPole, 2));
-            book.RegisterTool("reedwood_carver", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1));
+            book.RegisterTool("reedwood_knife", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1));
             book.RegisterTool("reedwood_tiller", CraftingStation.BuildTable, new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.StoutPole, 2));
-            book.RegisterTool("flint_delver", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 3), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
+            book.RegisterTool("flint_pickaxe", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 3), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
             book.RegisterTool("flint_spade",  CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 1), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
-            book.RegisterTool("flint_feller", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 3), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
+            book.RegisterTool("flint_axe", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 3), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
             book.RegisterTool("flint_sickle", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 2), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1));
             book.RegisterTool("flint_mallet", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 4), new ItemStack(ItemId.StoutPole, 2));
             book.RegisterTool("flint_tiller", CraftingStation.BuildTable, new ItemStack(ItemId.FlintyShingle, 2), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1));
@@ -193,18 +193,18 @@ namespace Blockiverse.Survival
         // Per §9.5: bar count and non-bar extras for each tool class.
         static readonly (string toolClass, ItemStack[] extras, int barCount)[] MetalToolClassParts =
         {
-            ("delver", new[] { new ItemStack(ItemId.StoutPole, 2) }, 3),
+            ("pickaxe", new[] { new ItemStack(ItemId.StoutPole, 2) }, 3),
             ("spade",  new[] { new ItemStack(ItemId.StoutPole, 2) }, 1),
-            ("feller", new[] { new ItemStack(ItemId.StoutPole, 2) }, 3),
+            ("axe", new[] { new ItemStack(ItemId.StoutPole, 2) }, 3),
             ("sickle", new[] { new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1) }, 2),
             ("mallet", new[] { new ItemStack(ItemId.StoutPole, 2) }, 4),
             ("tiller", new[] { new ItemStack(ItemId.StoutPole, 2) }, 2),
-            ("carver", new[] { new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1) }, 1),
+            ("knife", new[] { new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1) }, 1),
         };
 
         static readonly string[] ToolClassSuffixes =
         {
-            "delver", "spade", "feller", "sickle", "mallet", "tiller", "carver",
+            "pickaxe", "spade", "axe", "sickle", "mallet", "tiller", "knife",
         };
 
         static class DefaultRecipeBook

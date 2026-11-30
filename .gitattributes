@@ -5,6 +5,8 @@
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.apk filter=lfs diff=lfs merge=lfs -text
+Assets/Blockiverse/Art/Models/Equipped/**/*.obj text eol=lf
+Assets/Blockiverse/Art/Models/Equipped/**/*.mtl text eol=lf
 
 *.cs text eol=lf
 *.asmdef text eol=lf
