@@ -1,5 +1,7 @@
 # Blockiverse VR Project Memory
 
+- 2026-11-30 catalog art rollout. Enhanced uses 39 refreshed environment entries, all 141 inventory sprites resolve, and 49 equipped models attach to tracked local or replicated remote hands. Multiplayer protocol is 3. Staged approvals remain under ignored `.blockiverse-art/`. See the [validation report](docs/testing/catalog-art-rollout.md) for Unity, simulator, Android and deferred headset gates. The [art workflow](docs/art-direction/ai-asset-pipeline.md) explains offline reproduction.
+
 ## Purpose
 
 This file is the concise handoff for future agent work in the Blockiverse VR project. Use it to avoid rediscovering current project state, local tooling decisions, validation expectations, and known external gates.

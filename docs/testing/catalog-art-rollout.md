@@ -1,0 +1,55 @@
+# Catalog art rollout validation
+
+## Coverage
+
+The November 30, 2026 rollout covers 229 category and ID pairs. The same tool has a separate equipped model and inventory icon. The canonical IDs and existing inventory sprite GUIDs remain stable. The [manifest](../art-direction/rollout-catalog.json) identifies each production file, its source or local recipe, any approval receipt, and the output hash. See the [production workflow](../art-direction/ai-asset-pipeline.md#reproducing-the-production-assets) for regeneration.
+
+| Category | Assets shipped in the Unity project | Checks |
+| --- | --- | --- |
+| Enhanced environment | 27 approved cutouts, eight cubes, three decals, one canopy cutout | 39 registry entries use 41 padded atlas slots, including two log ends. All other atlas pixels match the pre-rollout image. The existing mesher, collision and biome placement supply the shapes and positions. |
+| Inventory | 48 standalone sprites, 49 equipped-model renders, 44 block-geometry renders | All 141 resolve through the rig. Unity reproduced the 44 block renders. Transparent 64 px sprites were also reviewed at 48 px. |
+| Equipped tools | 49 grip-centered prefabs across seven families and seven tiers | Each local address has one textured mesh and one material. The Android content build emitted 49 individually packed tool bundles. |
+
+## Unity and multiplayer
+
+Unity version was 6000.5.8f1. The art suite runs offline with `python -m unittest discover -s scripts/art -p 'test*.py'`. All 20 tests passed. With private staging available, `python scripts/art/reconcile_catalog.py` also verified the 229 entries against the approved source files.
+
+Use `scripts/unity/run-tests.sh --platform EditMode` and `scripts/unity/run-tests.sh --platform PlayMode` for the repository suites. Enable graphics and select the installed Meta XR Simulator runtime for PlayMode. The rollout fixtures exercise canonical inventory lookups, deterministic block renders, grip pivots, material assignments, slot changes, controller tracking, authoritative inventory, observer authorization and dedicated-server behavior.
+
+Five existing EditMode failures reproduced in an isolated checkout of the pilot revision `e8ed027`, before the environment, inventory and networking rollout. Four concern localization or menu declarations. The fifth uses a Unix-style path in the save-path test on Windows. The five reproduction cases and their assertion messages are in `Before.xml`.
+
+## Stereo review
+
+Meta XR Simulator 207.1 ran a focused Quest 3 session at a 72 Hz target. Both-eye images cover Flint Pickaxe, Deepsteel Axe, Starforged Mallet, Bronze Knife, Rosycopper Sickle, Reedwood Spade and Ironroot Tiller. Dark tool heads retained an outline against dark terrain, with less internal detail than the lighter finishes. The knife has little screen area edge-on. The live hotbar, inventory and crafting panels displayed production sprites. In a loopback host/guest session the pickaxe had a measured zero positional offset from each replicated grip.
+
+The foliage fixture used the same 8 × 8 patch of Frost Fern, Wildflower Cluster and Meadow Tuft, mesh, camera pose and material for both captures. Only the atlas changed. The view includes near and far rows. Each run discarded 30 warm-up frames and sampled 180 Editor frames.
+
+| Metric | Before | Enhanced |
+| --- | ---: | ---: |
+| Median draw calls | 255 | 255 |
+| Draw-call range | 255–258 | 255–258 |
+| Median frame interval | 13.82 ms | 13.90 ms |
+| 95th-percentile frame interval | 15.56 ms | 14.78 ms |
+
+These timings measure the desktop simulator. On-device GPU time, stereo readability, comfort, sustained performance and thermal behavior remain deferred for a physical Quest session.
+
+### Evidence and reproduction
+
+The run writes evidence under `TestResults/Unity/Rollout/`. Per repository policy the PNGs, CSVs, XML and build logs stay outside version control.
+
+| Local evidence | Contents |
+| --- | --- |
+| `SimulatorReview.jpg`, `Inventory48.png` | Simulator review montage and all inventory sprites at hotbar size |
+| `<tool-id>-left.png`, `<tool-id>-right.png` | Seven tool families captured from both eyes |
+| `RemoteLeftHand-*.png`, `RemoteRightHand-*.png` | Networked guest's pickaxe viewed from the host |
+| `hotbar-*.png`, `inventory-*.png`, `crafting-*.png` | Live UI panels |
+| `FoliageBaseline-*.png`, `FoliageEnhanced-*.png`, `*Frames.csv` | Identical camera pose and geometry, with raw frame samples |
+| `Before.xml`, `Android.log` | Isolated EditMode failure reproduction and Windows Android build log |
+
+To repeat the visual review, open Boot in a fresh offline Play session with simulated head and controller tracking active. Use the editor-only `CatalogSimulatorReview.Select(id, left)` to equip through the normal inventory and tracked-hand presenter. Use `Panels("inventory")`, `Panels("crafting")` or `Panels("hotbar")` to populate the live panels. Capture each eye through Meta XR Simulator. The remote check requires a connected guest with the item in its authoritative inventory.
+
+For the foliage comparison, import the pre-refresh Enhanced atlas from revision `e8ed027` as the temporary editor asset `Assets/CatalogReviewBaseline.png` with a unique GUID and the same import settings as Enhanced. Keep the simulated head fixed, run `CatalogSimulatorReview.Foliage(true)`, wait for the baseline CSV, then run `Foliage(false)` and wait for the Enhanced CSV. Remove the temporary baseline after the session.
+
+## Android smoke build
+
+The Windows build at `99cfceb` completed Android Addressables packing. Unity then stopped when Windows Application Control blocked the pinned editor's `PlayerBuildProgramLibrary.dll` with error `0x800711C7`. This attempt produced no APK. The repository's Quest CI workflow supports an independent Linux build using the same editor and `BlockiverseBuildSmoke.BuildDevelopmentAndroid`.

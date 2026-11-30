@@ -7,8 +7,8 @@ Run the AI commands through the existing art generator. They use Python and Pill
 | Category | Current coverage | Production approach |
 | --- | --- | --- |
 | Environment | 39 registered environment entries with existing art | Use the chunk mesher's crossed alpha-cutout geometry for upright grass, flowers, reeds, shrubs, and ferns. A single facing sprite looks flat from the side in stereo. Preserve existing cubes and decals. Evaluate small opaque low-poly meshes for mushroom clusters, fallen branches, and rounded rocks where depth is visible. Batch repeated elements and measure alpha overdraw. |
-| Equipped tools | 49 canonical tool IDs have no equipped mesh and presentation binding | Generate a design reference and material samples. Model a UV-mapped working head and grip in meters. Start with one mesh and one material, use shape and material color to differentiate categories and tiers, and render inventory art from the same mesh. |
-| Inventory | 141 registered items have sprites wired in the XR rig. 71 have procedural baselines and seven current sprites lack transparent pixels. | Use existing block-face textures for block renders, the equipped mesh for tool renders, and generated or edited isolated art for resources and crafted items that lack suitable geometry. Prepare at 64 px and review at the nominal 48 px hotbar and crafting size. |
+| Equipped tools | 49 canonical tool IDs have grip-centered prefabs in the local Equipped Tools Addressables group | Generate a design reference and material samples. Model a UV-mapped working head and grip in meters. Start with one mesh and one material, use shape and material color to differentiate categories and tiers, and render inventory art from the same mesh. |
+| Inventory | 141 registered items have transparent 64 px sprites bound in the XR rig, including 44 block renders, 49 tool renders and 48 standalone sprites. | Use existing block-face textures for block renders, the equipped mesh for tool renders, and generated or edited isolated art for resources and crafted items that lack suitable geometry. Prepare at 64 px and review at the nominal 48 px hotbar and crafting size. |
 
 The manifest reports the item and block IDs, art paths, sprite bindings, source dimensions and alpha coverage, vegetation placement, and proposed approaches. It distinguishes current Survival biome scatter from intended habitats. Frost Fern currently scatters in Tundra, for example, and Hanging Reed has an existing Creative asset with zero Survival scatter entries. Mushroom, branch and rock variants are proposals awaiting placement decisions. See the [biome and vegetation ruleset](../rulesets/voxel_biome_vegetation_ruleset.md), [survival ruleset](../rulesets/voxel_survival_ruleset.md), and [Quest rendering policy](../adr/0006-quest-openxr-rendering-and-asset-policy.md).
 
@@ -49,9 +49,35 @@ The CLI retries short rate-limit responses up to the configured count. It keeps 
 
 ## Review and Unity integration
 
+The approved catalog now ships as ordinary Unity assets. The [rollout manifest](rollout-catalog.json)
+records each canonical ID, source or recipe, applicable local approval receipt, Unity destination
+and SHA-256. Paths beginning with an approval profile are relative to `.blockiverse-art/approved`.
+The [validation report](../testing/catalog-art-rollout.md) records test results and capture locations.
+
+### Reproducing the production assets
+
+- Run `python scripts/art/reconcile_catalog.py` with the private staging directory present to verify
+  the source chain. The default is read-only. `--import-approved environment|icons|tools` restores
+  missing staged files and stops if a production file differs. Review deliberate replacements by ID
+  and retain existing sprite metadata. Use `--manifest PATH` to write a fresh comparison.
+- Run `python scripts/art/environment_tiles.py` with the project image tools to rebuild the 41
+  Enhanced tiles and padded atlas from the committed cutouts and local recipes. The two log end
+  faces account for the difference between 41 tiles and 39 environment entries.
+- In Unity, **Blockiverse → Art → Render block inventory icons** renders the 44 geometry sprites
+  from the chunk mesher and its actual face UVs. A fixed orthographic camera, CPU depth buffer
+  and lighting setup reproduce their PNGs. The protected sprite list covers all 141 IDs.
+- **Blockiverse → Art → Rebuild equipped tool prefabs** uses each staged OBJ and atlas to build
+  its grip-centered prefab. The local Equipped Tools group packs each prefab separately. The
+  Android Addressables build produces one local bundle per tool with ASTC-compressed textures.
+- With a clean checkout, run the offline art suite and Unity catalog tests. They use the recorded
+  hashes and canonical bindings. Access to the raw candidates is only required to recheck their
+  original receipts. All rollout operations above run without OpenAI credentials.
+
+### Reviewing new candidates
+
 1. Review the checked transparency preview and the small-size thumbnail on the contact sheet. Use distinct sheet names as candidates are added. Choose by full job ID from the preview output. For tools, compare the working-head shape, grip clearance, and material color with the staged mesh. For plants, check the root baseline, clean alpha, and absence of fine isolated pixels.
 2. Run `python scripts/art/generate-art-assets.py ai approve FULL_JOB_ID --reviewer "Reviewer Name"` after human selection. For images with a Unity destination this stages a PNG, metadata, and a receipt with source and output hashes. A concept approval stages a visual reference and receipt. New cutouts use 128 px with mipmaps and alpha coverage preservation. Item icons use 64 px with transparent framing. Square opaque tool samples prepare at 128 px. The approval command never writes to Unity's live Assets directory.
-3. For the Flint Pickaxe, run `python scripts/art/equipped_tool_prototype.py --flint-surface PATH_TO_APPROVED_SAMPLE --output .blockiverse-art/flint_pickaxe_reviewed`. The optional sample fills the flint swatch in the 512 px UV atlas. Export includes an OBJ, MTL, albedo, a render reference, and the 64 px icon from the same geometry. The 364-triangle model uses one material, a grip-centered origin, and meter-scale dimensions of approximately 0.41 × 0.55 × 0.08 m. Test a URP material, verify normals and axes after Unity import, and bind the dominant-hand transform at the grip. The prototype currently has no runtime equipment binding.
+3. For the Flint Pickaxe, run `python scripts/art/equipped_tool_prototype.py --flint-surface PATH_TO_APPROVED_SAMPLE --output .blockiverse-art/flint_pickaxe_reviewed`. The optional sample fills the flint swatch in the 512 px UV atlas. Export includes an OBJ, MTL, albedo, a render reference, and the 64 px icon from the same geometry. The 364-triangle model uses one material, a grip-centered origin, and meter-scale dimensions of approximately 0.41 × 0.55 × 0.08 m. Test a URP material, verify normals and axes after Unity import, and bind the dominant-hand transform at the grip. The production prefab uses the active tracked controller or the replicated remote grip.
 4. Import candidates in a scratch Unity project or an isolated review scene. For the fern, compare the standalone cutout on crossed planes against the current atlas foliage. A production environment change needs a rendering and placement decision and must preserve canonical IDs, terrain art, and atlas geometry. For the item icon, inspect the existing sprite GUID and importer metadata first. If an existing icon is approved for replacement, promote it manually with the same GUID and add its canonical ID to the JSON array in `scripts/art/approved-item-icons.json` in the same change. The legacy generator protects listed icons. Copy only approved Unity files to their intended locations and add the durable design provenance and reviewer decision to the [prompt log](prompt-log.md).
 5. Run the project's [Unity validation commands](../testing/README.md). On Quest, compare the fern at near and far distances in both eyes, including dense terrain. Check tool scale, orientation, handedness, hand overlap, and similarity to its icon. Check the ore icon in the hotbar, inventory and crafting panels. Capture a comparable baseline and candidate frame profile for dense foliage. Follow the [Quest performance runbook](../testing/performance/README.md).
 
@@ -61,7 +87,7 @@ For other equipped tools, pass `--item-id CANONICAL_TOOL_ID` and the staged work
 
 ### Pilot validation
 
-On November 30, 2026, the approved Raw Rosycopper and Flint Pickaxe sprites were imported at their canonical item paths with their original Unity GUIDs. The Frost Fern cutout and Flint Pickaxe model were imported as standalone review assets. Terrain still selects the atlas fern. The grip test uses a posed controller stand-in to check tool dimensions before runtime hand integration.
+On November 30, 2026, the approved Raw Rosycopper and Flint Pickaxe sprites were imported at their canonical item paths with their original Unity GUIDs. The Frost Fern cutout and Flint Pickaxe model were imported as standalone review assets. At the pilot stage, terrain still selected the earlier atlas fern. The grip test used a posed controller stand-in. The rollout now includes the approved fern in Enhanced terrain and binds the pickaxe to the tracked grip.
 
 Run the `Blockiverse.Tests.EditMode.PilotArtImportEditModeTests` fixture with Unity 6000.5.8f1. Use a graphics-enabled editor for the preview case. The five cases verify the rig's inventory sprite bindings, Android texture settings, the 364-triangle model and its meter-scale grip, and a rendered comparison in `TestResults/Unity/PilotArtUnityPreview.png`. The preview shows the atlas source fern, the approved cutout on three crossing planes, and the textured Flint Pickaxe. Inspect the dark pickaxe head against the in-game background on Quest.
 

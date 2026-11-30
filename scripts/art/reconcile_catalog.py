@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 
@@ -40,11 +41,13 @@ def reconcile():
             concept, = (STAGE / "concept" / key).glob("*/approval.json")
             reference = json.loads(concept.read_text())
             verify(concept.with_name("reference.png"), provenance["concept_sha256"])
+            verify(concept.with_name("reference.png"), reference["sha256"])
             verify(candidates[reference["job"] + ".png"], reference["sha256"])
             surface = STAGE / "tool_albedo" / key / "approval.json"
             sample = json.loads(surface.read_text())
             verify(candidates[sample["source_name"]], sample["source_sha256"])
             verify(surface.parent / sample["asset_path"], provenance["surface_sha256"])
+            verify(surface.parent / sample["asset_path"], sample["asset_sha256"])
             verify(folder / (key + ".obj"), provenance["mesh_sha256"])
             verify(folder / (key + "_albedo.png"), provenance["atlas_sha256"])
             row.update(source=folder.relative_to(STAGE).as_posix(), receipts=[
@@ -54,11 +57,14 @@ def reconcile():
                 filename = key + suffix
                 copies.append((category, folder / filename, ROOT / model_folder(key) / filename))
         elif category == "environment" and asset["render_shape"] != "Cross":
-            row.update(source=asset["art_source"], recipe="local environment tile")
-        elif category == "icons" and asset["item_kind"] != "Tool" and not (STAGE / "inventory_icon" / key).exists():
-            if not asset["block_id"]:
-                raise ValueError(f"No approved sprite or geometry: {key}")
-            row.update(source=asset["block_id"], recipe="block geometry render")
+            row.update(source="scripts/art/environment_tiles.py", parameters=f"scripts/art/generate-art-assets.py#BLOCKS/{key}",
+                       recipe="local environment tile")
+        elif category == "icons" and asset["render_from_block"]:
+            if (STAGE / "inventory_icon" / key).exists():
+                raise ValueError(f"Conflicting standalone approval for block render: {key}")
+            row.update(source="Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs", block=asset["block_id"],
+                       texture="Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+                       recipe="block geometry render")
         else:
             profile = "environment_cutout" if category == "environment" else "inventory_icon"
             group = "equipped_model_icons/inventory_icon" if asset.get("item_kind") == "Tool" else profile
@@ -81,6 +87,8 @@ def reconcile():
                        candidate_sha256=data["source_sha256"], staged_sha256=data["asset_sha256"])
         if category == "icons":
             row["destination"] = asset["target"]
+            meta = (ROOT / asset["target"]).with_suffix(".png.meta").read_text()
+            row["sprite_guid"] = re.search(r"(?m)^guid: ([0-9a-f]{32})$", meta)[1]
             if not asset["rig_sprite_bound"]:
                 raise ValueError(f"Original inventory GUID binding missing: {key}")
         elif category == "environment":
@@ -95,16 +103,25 @@ if __name__ == "__main__":
     parser.add_argument("--manifest", type=Path)
     args = parser.parse_args()
     rows, copies = reconcile()
-    for category, source, destination in copies:
-        if category == args.import_approved:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            if not destination.exists() or digest(destination) != digest(source):
-                shutil.copyfile(source, destination)
+    selected = [(source, dest) for category, source, dest in copies if category == args.import_approved]
+    for source, dest in selected:
+        if dest.exists() and digest(dest) != digest(source):
+            raise SystemExit(f"Existing production file differs. Review the replacement individually: {dest}")
+    for source, dest in selected:
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest)
     if args.manifest:
         for row in rows:
             destination = ROOT / row["destination"]
             row["validation"] = "file verified" if destination.exists() else "awaiting import"
             if destination.exists():
-                row["output_sha256"] = digest(destination)
+                # Text assets have LF in Git and may have CRLF in a Windows checkout.
+                data = destination.read_bytes()
+                if destination.suffix == ".prefab":
+                    data = data.replace(b"\r\n", b"\n")
+                row["output_sha256"] = hashlib.sha256(data).hexdigest()
+                if row["category"] == "icons" and row.get("receipt"):
+                    verify(destination, row["staged_sha256"])
         args.manifest.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"Reconciled {len(rows)} catalog entries and checked the approved source files.")

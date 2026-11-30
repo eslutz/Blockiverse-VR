@@ -1,0 +1,3042 @@
+[
+  {
+    "category": "environment",
+    "id": "berrybush",
+    "source": "environment_cutout/berrybush/Assets/Blockiverse/Art/Textures/Environment/berrybush.png",
+    "receipt": "environment_cutout/berrybush/approval.json",
+    "candidate_sha256": "fed8e1f11789f939b4a4ed180b0bc04bc93ab669d3f21c03c29d72da06c81ec0",
+    "staged_sha256": "6b7b306aaecb6ec8845ba5b7ffdf72890c606d3603297ab01bb8a189a0a6debc",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush.png",
+    "validation": "file verified",
+    "output_sha256": "b9b0af2fa2c1fd6aab1c2e1361f5ca163699db5b6e6846dc9e5a4e854a93ac76"
+  },
+  {
+    "category": "environment",
+    "id": "berrybush_s1",
+    "source": "environment_cutout/berrybush_s1/Assets/Blockiverse/Art/Textures/Environment/berrybush_s1.png",
+    "receipt": "environment_cutout/berrybush_s1/approval.json",
+    "candidate_sha256": "aed3290d140cdf28c85897dd51afb1fccbf8c54fb01dddda32ed91c621bbb25f",
+    "staged_sha256": "ddd88d7a835c1def75753916665cc578bdffe1e49913d0b23583ed1f06b6ba62",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush_s1.png",
+    "validation": "file verified",
+    "output_sha256": "a3721623c27137be6f8394c8c6ea9b7dad9269ac774a7a40f36df3661b39984b"
+  },
+  {
+    "category": "environment",
+    "id": "berrybush_s2",
+    "source": "environment_cutout/berrybush_s2/Assets/Blockiverse/Art/Textures/Environment/berrybush_s2.png",
+    "receipt": "environment_cutout/berrybush_s2/approval.json",
+    "candidate_sha256": "96b4e9a5a486e6cd41dfb4c8f19014b09b3f3271b8ec904b091644377a460a9a",
+    "staged_sha256": "b8cfb7fe02fa8990c810273275cdd0210f137587abbcd13104b59d052a1d0474",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush_s2.png",
+    "validation": "file verified",
+    "output_sha256": "717740233fea33170a3686b78e85087ab86e8bac9178da32aef6fdb610146fe5"
+  },
+  {
+    "category": "environment",
+    "id": "berrybush_s3",
+    "source": "environment_cutout/berrybush_s3/Assets/Blockiverse/Art/Textures/Environment/berrybush_s3.png",
+    "receipt": "environment_cutout/berrybush_s3/approval.json",
+    "candidate_sha256": "2cdc1aa5adc4b755bf0123482cebe716b3363e9b466ed332226a2380e16d46b7",
+    "staged_sha256": "4a21113ddfd065765612183d2af85e1f06bea72f4d681212b467c152cfd8c45d",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush_s3.png",
+    "validation": "file verified",
+    "output_sha256": "b079a2bd0c94e18c0bdc0c0a549d4a492e2ffb065a67cd7e12a7268aa6ce34f3"
+  },
+  {
+    "category": "environment",
+    "id": "berrybush_s4",
+    "source": "environment_cutout/berrybush_s4/Assets/Blockiverse/Art/Textures/Environment/berrybush_s4.png",
+    "receipt": "environment_cutout/berrybush_s4/approval.json",
+    "candidate_sha256": "077a98d305296cf64918c69aa1c216441f36a098dca303b7db63160f40c428e7",
+    "staged_sha256": "f0a0d8b3d4ebf5f198705edd2282c58fdadbc23cc1ea3be1a7ef836861bee445",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush_s4.png",
+    "validation": "file verified",
+    "output_sha256": "71a6c0ee7b378d4822c0748a8a9b9dc1faedb28c8779b7dfd26593655c317592"
+  },
+  {
+    "category": "environment",
+    "id": "berrybush_s5",
+    "source": "environment_cutout/berrybush_s5/Assets/Blockiverse/Art/Textures/Environment/berrybush_s5.png",
+    "receipt": "environment_cutout/berrybush_s5/approval.json",
+    "candidate_sha256": "ab3ed0a8c93ad66969ea70ceb112935bd88d30722edd62f4502859840ca126e0",
+    "staged_sha256": "d04aa1fc2ee0c62d359c309d420a8c73c3d9b82bd11b0c54947cf25b7aeb0051",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/berrybush_s5.png",
+    "validation": "file verified",
+    "output_sha256": "fb60c85a5f55927973817bd8d21f9146748bb52de5597acd2891002b44edc387"
+  },
+  {
+    "category": "environment",
+    "id": "branchwood_log",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/branchwood_log",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/branchwood_log.png",
+    "validation": "file verified",
+    "output_sha256": "e6cb420be567db2551917d73f7b58cd89f959c115e0a0a307bb54b3eeb929cd8"
+  },
+  {
+    "category": "environment",
+    "id": "brightsalt_crust",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/brightsalt_crust",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/brightsalt_crust.png",
+    "validation": "file verified",
+    "output_sha256": "623a5940d7ba3a91933475d47056abc77dd41a715a34a3bea52b682f83a04814"
+  },
+  {
+    "category": "environment",
+    "id": "charred_log",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/charred_log",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/charred_log.png",
+    "validation": "file verified",
+    "output_sha256": "2f5b2f0c8689ceec7472bf9bd237f159ec7b0021fd45a446eb5a3d6469f5786c"
+  },
+  {
+    "category": "environment",
+    "id": "drygrass_tuft",
+    "source": "environment_cutout/drygrass_tuft/Assets/Blockiverse/Art/Textures/Environment/drygrass_tuft.png",
+    "receipt": "environment_cutout/drygrass_tuft/approval.json",
+    "candidate_sha256": "c90ff77452a95ad940cde6e48846311a0e51b69a1576ed5e85689da84af34a0e",
+    "staged_sha256": "1de3cba42276296b7e517862ac4ad6e98441ced89c578c8a669ac4bf127bf859",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/drygrass_tuft.png",
+    "validation": "file verified",
+    "output_sha256": "9fb7a84ade95e0fc5656481d9cce355d5f3dc1c17c83fa28d209b263054dcccd"
+  },
+  {
+    "category": "environment",
+    "id": "dune_sage",
+    "source": "environment_cutout/dune_sage/Assets/Blockiverse/Art/Textures/Environment/dune_sage.png",
+    "receipt": "environment_cutout/dune_sage/approval.json",
+    "candidate_sha256": "55198990af12187e44eae6a5b15f0e29614a35b85101d57cb872a4415da3709a",
+    "staged_sha256": "0dcdac5e2b6036e655b9284468363a1c51b8aac326fd036cc8b8bb3e509478f8",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/dune_sage.png",
+    "validation": "file verified",
+    "output_sha256": "378cc9fa6323d016ebab2832d297db1649e0d2b0805c7dc730bd318115fedd0c"
+  },
+  {
+    "category": "environment",
+    "id": "fallen_leaves",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/fallen_leaves",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/fallen_leaves.png",
+    "validation": "file verified",
+    "output_sha256": "2b68f3de245d5c7aa0a9ce7b48691323746d5a46dd5953e9eb33ddcb74b0cffc"
+  },
+  {
+    "category": "environment",
+    "id": "flinty_shingle",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/flinty_shingle",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/flinty_shingle.png",
+    "validation": "file verified",
+    "output_sha256": "799c3851dd91fa362cf15cd653a14b7af3751acb6d85b49383da2c21bef9f855"
+  },
+  {
+    "category": "environment",
+    "id": "frost_fern",
+    "source": "environment_cutout/frost_fern/Assets/Blockiverse/Art/Textures/Environment/frost_fern.png",
+    "receipt": "environment_cutout/frost_fern/approval.json",
+    "candidate_sha256": "9001d825a19f0fcfaad1e89bb2c476e07946fc0f5313c6b620842bea1ac461b1",
+    "staged_sha256": "72fd16ffeec444b44f2b59892bf9dede506051d713376b668529946d91c9ded8",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/frost_fern.png",
+    "validation": "file verified",
+    "output_sha256": "61621449eb5a05eacf727be93a4197b4ac7e0598ee91338bfad7cbd94c33f469"
+  },
+  {
+    "category": "environment",
+    "id": "grain_stalk",
+    "source": "environment_cutout/grain_stalk/Assets/Blockiverse/Art/Textures/Environment/grain_stalk.png",
+    "receipt": "environment_cutout/grain_stalk/approval.json",
+    "candidate_sha256": "c3c917567c7bd1f8e5bd504d9a9b4465336e124f05ff63ba395e2517354f07e5",
+    "staged_sha256": "4cf74d50b545c9e8b2799242732a22bfcc9750001781a0a7469974b474f981af",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/grain_stalk.png",
+    "validation": "file verified",
+    "output_sha256": "9d53b34c16b5f08d089d82e9ef3147619f9a941386ce103017ad10d91590e0fe"
+  },
+  {
+    "category": "environment",
+    "id": "grain_stalk_s1",
+    "source": "environment_cutout/grain_stalk_s1/Assets/Blockiverse/Art/Textures/Environment/grain_stalk_s1.png",
+    "receipt": "environment_cutout/grain_stalk_s1/approval.json",
+    "candidate_sha256": "a9af51ad53c3ca9bb35eb402cf02373b9588fbf550043eef36f03120b50bb68d",
+    "staged_sha256": "dc8f7860c4253ee112be36892a48a0649276712973a2bf8b77e49c75ab9a0cbd",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/grain_stalk_s1.png",
+    "validation": "file verified",
+    "output_sha256": "61773b68cba3c84acd61ef31bcc84c9656d6046fc7554fc73333588f3f3e68bb"
+  },
+  {
+    "category": "environment",
+    "id": "grain_stalk_s2",
+    "source": "environment_cutout/grain_stalk_s2/Assets/Blockiverse/Art/Textures/Environment/grain_stalk_s2.png",
+    "receipt": "environment_cutout/grain_stalk_s2/approval.json",
+    "candidate_sha256": "787c96f1e6a0c2324a1c0edffd609591833456514a03258c98e42099e6471c60",
+    "staged_sha256": "a4e300a6f64291f77fd6c922f7adcf338658c65ca465072ae8af763bbf222ab6",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/grain_stalk_s2.png",
+    "validation": "file verified",
+    "output_sha256": "143c74a41850e9a9dbd7550ba40559dae2c2cddc4f452b92e9ed64b907911b6d"
+  },
+  {
+    "category": "environment",
+    "id": "grain_stalk_s3",
+    "source": "environment_cutout/grain_stalk_s3/Assets/Blockiverse/Art/Textures/Environment/grain_stalk_s3.png",
+    "receipt": "environment_cutout/grain_stalk_s3/approval.json",
+    "candidate_sha256": "60870a94519154c511fbaf13acc6802e19fa1fc60695e95e3f61fecd767dcec7",
+    "staged_sha256": "0557f11647041c49d9677673568cc0354b59ed178d13f757be1e9cdf6291ec46",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/grain_stalk_s3.png",
+    "validation": "file verified",
+    "output_sha256": "503c4cbe9cefa42892a47cb021f724c717a53b5d861d6b00d312d25b63b2ecb6"
+  },
+  {
+    "category": "environment",
+    "id": "grain_stalk_s4",
+    "source": "environment_cutout/grain_stalk_s4/Assets/Blockiverse/Art/Textures/Environment/grain_stalk_s4.png",
+    "receipt": "environment_cutout/grain_stalk_s4/approval.json",
+    "candidate_sha256": "b56b5b2a8244c4efc6969078f6f2c898c5cd4dda32b22544dbba6f10e4cbb42b",
+    "staged_sha256": "468516d98b5a71cf4c51cdcd0d85a9e7ceaf7ec0f54904b238133b5e4cbc8e84",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/grain_stalk_s4.png",
+    "validation": "file verified",
+    "output_sha256": "3ca6ee0209e22673c8bf5a8bc6cf3a6a98acdbacd00e7ca063f4c19d9a2245ba"
+  },
+  {
+    "category": "environment",
+    "id": "hanging_reed",
+    "source": "environment_cutout/hanging_reed/Assets/Blockiverse/Art/Textures/Environment/hanging_reed.png",
+    "receipt": "environment_cutout/hanging_reed/approval.json",
+    "candidate_sha256": "9276629c31a727974b8261acd6ea4074a15d616358acf2af6a36415f91fa6519",
+    "staged_sha256": "bb6328c5e11c271d4fce4c3370ad16e5bbb6305a68dc23815b1f83b7059f999f",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/hanging_reed.png",
+    "validation": "file verified",
+    "output_sha256": "5c779947d88bcfa4375df31b05da8635a10b570756bc8650a6018c33e701216c"
+  },
+  {
+    "category": "environment",
+    "id": "leafmoss",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/leafmoss",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/leafmoss.png",
+    "validation": "file verified",
+    "output_sha256": "002278c2d9894b136621585df45606c94aa2ad37c23b66cc166bf6a1c1e50d03"
+  },
+  {
+    "category": "environment",
+    "id": "meadow_tuft",
+    "source": "environment_cutout/meadow_tuft/Assets/Blockiverse/Art/Textures/Environment/meadow_tuft.png",
+    "receipt": "environment_cutout/meadow_tuft/approval.json",
+    "candidate_sha256": "c3dfe7dd355fe350f55639d26d48315293f5c247ce8517147413bad822e6ad5d",
+    "staged_sha256": "7c555416e7e796ddc035db4b35a79556a1e586bce1c41e71e2b9633d15a2f3cf",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/meadow_tuft.png",
+    "validation": "file verified",
+    "output_sha256": "5b26d3d511fb86cc40d51acd04b1b03e22983ca3763131a6726006acfa82befd"
+  },
+  {
+    "category": "environment",
+    "id": "moss_carpet",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/moss_carpet",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/moss_carpet.png",
+    "validation": "file verified",
+    "output_sha256": "8a7d8f1531fe3d7d3b74ced78a600e017b328b9b8850761c2d40e51f917f06fc"
+  },
+  {
+    "category": "environment",
+    "id": "reedgrass",
+    "source": "environment_cutout/reedgrass/Assets/Blockiverse/Art/Textures/Environment/reedgrass.png",
+    "receipt": "environment_cutout/reedgrass/approval.json",
+    "candidate_sha256": "04b4c1ec473a9ab1c01f4245c1ebca9d54ed5ad3a470fc6aa7acf7abaeb937a3",
+    "staged_sha256": "15ad1969ca8a0fa2e7da1999cc3b1c0eaa0ed37dd093434373e4240aaefc34b7",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/reedgrass.png",
+    "validation": "file verified",
+    "output_sha256": "87774c69ab9d569ac0f9951f377d9ff6fd4990da25ee63feb5f881d73c70d7a7"
+  },
+  {
+    "category": "environment",
+    "id": "reedgrass_s1",
+    "source": "environment_cutout/reedgrass_s1/Assets/Blockiverse/Art/Textures/Environment/reedgrass_s1.png",
+    "receipt": "environment_cutout/reedgrass_s1/approval.json",
+    "candidate_sha256": "c6680b44c5cc96580048c614d45a6bfdbdf276590d44f16ca1f228a93aad5d42",
+    "staged_sha256": "36160573fd9f6a70c43de19fec8f6b0a5a84716da8bb8002c8bac494ebb835f9",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/reedgrass_s1.png",
+    "validation": "file verified",
+    "output_sha256": "ea3b05e54b5729dcfdfad41ed5d4fb2efaf143dce0c068bdc197014984979883"
+  },
+  {
+    "category": "environment",
+    "id": "reedgrass_s2",
+    "source": "environment_cutout/reedgrass_s2/Assets/Blockiverse/Art/Textures/Environment/reedgrass_s2.png",
+    "receipt": "environment_cutout/reedgrass_s2/approval.json",
+    "candidate_sha256": "82016cb88b9d7eabc7668ea1be0fa235bf6771cd04fc46dc19fdfadae8a086e8",
+    "staged_sha256": "c71b66688afd1df63aa936a18839d5f7009265a58b2cf56e4e7dfdf5c48cb5b7",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/reedgrass_s2.png",
+    "validation": "file verified",
+    "output_sha256": "d53328a1ce3ce8791e1b1e4b36f5406305cb8929088c9025c83740ae1564a240"
+  },
+  {
+    "category": "environment",
+    "id": "reedgrass_s3",
+    "source": "environment_cutout/reedgrass_s3/Assets/Blockiverse/Art/Textures/Environment/reedgrass_s3.png",
+    "receipt": "environment_cutout/reedgrass_s3/approval.json",
+    "candidate_sha256": "1e7d5ea0f70bde9f23fadafba1b2b6bb0a4cfe57e26e8cadb784dec9244750e0",
+    "staged_sha256": "3c00f39f8cb315efe792e6a632a0a8b5106dcb84cbd77b62aa8143dcffb8779e",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/reedgrass_s3.png",
+    "validation": "file verified",
+    "output_sha256": "b31b969792fcc55c0f1517e12cdbc6ee4cd1134e39ac38594c2d4924d9a857a7"
+  },
+  {
+    "category": "environment",
+    "id": "resin_knot",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/resin_knot",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/resin_knot.png",
+    "validation": "file verified",
+    "output_sha256": "df15df942f573cdb70fac527e00bdd0c4f154b0e9776546043ad996ff7fb7581"
+  },
+  {
+    "category": "environment",
+    "id": "salt_reed",
+    "source": "environment_cutout/salt_reed/Assets/Blockiverse/Art/Textures/Environment/salt_reed.png",
+    "receipt": "environment_cutout/salt_reed/approval.json",
+    "candidate_sha256": "1fbee61bc6c9f7ebd72cc852838b2135e4092c9ac010599cba1ada14056e369d",
+    "staged_sha256": "18ee124c4a62159046fdaeea7697a69400317c895489a5d682425ec641b9d84c",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/salt_reed.png",
+    "validation": "file verified",
+    "output_sha256": "60f4da066b97ddced439e2ec2ab359a51bc827e07710bd2ee0e7e70fb3edab09"
+  },
+  {
+    "category": "environment",
+    "id": "sapling",
+    "source": "environment_cutout/sapling/Assets/Blockiverse/Art/Textures/Environment/sapling.png",
+    "receipt": "environment_cutout/sapling/approval.json",
+    "candidate_sha256": "cca1242b9d65a7717b904569508bae329e84507a9f07b41e3d5dcdcc56c04a10",
+    "staged_sha256": "743b9c60517cad31b9d83ba097829432ca62b453cd32af8a7e21e27c5141786c",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/sapling.png",
+    "validation": "file verified",
+    "output_sha256": "8bd4a702f33de931fc36960f09b50efc001b514b84ff3e1d0124abcfcdee83b7"
+  },
+  {
+    "category": "environment",
+    "id": "sapling_s1",
+    "source": "environment_cutout/sapling_s1/Assets/Blockiverse/Art/Textures/Environment/sapling_s1.png",
+    "receipt": "environment_cutout/sapling_s1/approval.json",
+    "candidate_sha256": "642e682eaf402f3a5f55967e1ddbd1a2da399e8f94afa8c100e48be22460f793",
+    "staged_sha256": "f96ba58221d1f2e68e3b128c5f61fb2ca9826d7839c0d213b1dd371956182fd3",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/sapling_s1.png",
+    "validation": "file verified",
+    "output_sha256": "62f46d9bea9b92b86a647aba208b8e6b3bb51607eda61bd6e6818a7e314a0ccd"
+  },
+  {
+    "category": "environment",
+    "id": "sapling_s2",
+    "source": "environment_cutout/sapling_s2/Assets/Blockiverse/Art/Textures/Environment/sapling_s2.png",
+    "receipt": "environment_cutout/sapling_s2/approval.json",
+    "candidate_sha256": "e0554845f9276b0fa8e7e40d722c0366a691eacef569ff376463de652bb5dbac",
+    "staged_sha256": "239141345a7f3cf31df144b98cb2fd11c6b025772f956bcc53a67a4b99ce8d32",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/sapling_s2.png",
+    "validation": "file verified",
+    "output_sha256": "6cf7f4bd376d54898847c8fbde9b05383c41f0eee44698f268aa6edf6118de84"
+  },
+  {
+    "category": "environment",
+    "id": "shellgrit_bed",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/shellgrit_bed",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/shellgrit_bed.png",
+    "validation": "file verified",
+    "output_sha256": "a99ff66347bf09e615eb539f8ced4166e7c63735073656d6541b26476b9a39c0"
+  },
+  {
+    "category": "environment",
+    "id": "smooth_branchwood",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/smooth_branchwood",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/smooth_branchwood.png",
+    "validation": "file verified",
+    "output_sha256": "2f6eea741683e79984be70317685fde7e9f22b440678e0d7908c9fc09efc4d24"
+  },
+  {
+    "category": "environment",
+    "id": "snow_lichen",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/snow_lichen",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/snow_lichen.png",
+    "validation": "file verified",
+    "output_sha256": "ca8ee0d6b28539c66ac70cc53561bbfb03c56429e3747da4c4d98a85d4b6be04"
+  },
+  {
+    "category": "environment",
+    "id": "surface_pebbles",
+    "source": "scripts/art/environment_tiles.py",
+    "parameters": "scripts/art/generate-art-assets.py#BLOCKS/surface_pebbles",
+    "recipe": "local environment tile",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/surface_pebbles.png",
+    "validation": "file verified",
+    "output_sha256": "15bfe5fb8bdb550cb148490f584cda87e18c267abd7960fa3262747afc263eae"
+  },
+  {
+    "category": "environment",
+    "id": "thornbrush",
+    "source": "environment_cutout/thornbrush/Assets/Blockiverse/Art/Textures/Environment/thornbrush.png",
+    "receipt": "environment_cutout/thornbrush/approval.json",
+    "candidate_sha256": "f27a4a9becf3f819e3cbc0bec061d17899fc399aa7c9626394052b3bc297163e",
+    "staged_sha256": "62ff33fd42a6b6e1633e791154ed7919276d880ac23c86022862cd4b86840326",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/thornbrush.png",
+    "validation": "file verified",
+    "output_sha256": "41ab38854d073a6b5a4b99012a24494c641d8fc3bdf742b62f28fc6d9fd46be7"
+  },
+  {
+    "category": "environment",
+    "id": "wildflower_cluster",
+    "source": "environment_cutout/wildflower_cluster/Assets/Blockiverse/Art/Textures/Environment/wildflower_cluster.png",
+    "receipt": "environment_cutout/wildflower_cluster/approval.json",
+    "candidate_sha256": "31cfca144b860979bfea0ad11f8727a4fde7efbe97c544e63e1b967bf66759ff",
+    "staged_sha256": "4f4bb9ba22ecf56678d7987e88ccf81ae760f408c29eb07ec1da6f627ad5d1b0",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/wildflower_cluster.png",
+    "validation": "file verified",
+    "output_sha256": "f9f00e52664353f94f9000db4a3f5651e71f9e23ced6deebbcd625e7c7a13649"
+  },
+  {
+    "category": "environment",
+    "id": "windroot_shrub",
+    "source": "environment_cutout/windroot_shrub/Assets/Blockiverse/Art/Textures/Environment/windroot_shrub.png",
+    "receipt": "environment_cutout/windroot_shrub/approval.json",
+    "candidate_sha256": "c71005115165f832e539e012188e872a636910c97dc224fa199d622c717c1c71",
+    "staged_sha256": "53adbb4ebbd1d8073ed1f981c485c6903ee0f0fd880bf9b18cb5032a767018ad",
+    "destination": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/Source/windroot_shrub.png",
+    "validation": "file verified",
+    "output_sha256": "106761ba59bfed443166ef4a07d5d18400c7b08d6508664e959a0ddcc7821bb3"
+  },
+  {
+    "category": "icons",
+    "id": "bedroll",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "bedroll",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bedroll.png",
+    "sprite_guid": "d5d6e747d5d6e747d5d6e747d5d6e747",
+    "validation": "file verified",
+    "output_sha256": "b9e8c8e815ca2ab644372c652259c8831af1325fb9c9e39f1e0a8af40d6bb995"
+  },
+  {
+    "category": "icons",
+    "id": "bellows_forge",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "bellows_forge",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bellows_forge.png",
+    "sprite_guid": "d4b8ee48d4b8ee48d4b8ee48d4b8ee48",
+    "validation": "file verified",
+    "output_sha256": "bbc1e9f6ed81d82cb3a426a28618a172e087790c69c07f6c290f74aeec069997"
+  },
+  {
+    "category": "icons",
+    "id": "berry_cluster",
+    "source": "inventory_icon/berry_cluster/Assets/Blockiverse/Art/Textures/Items/berry_cluster.png",
+    "receipt": "inventory_icon/berry_cluster/approval.json",
+    "candidate_sha256": "c980d15e4d1d04c09f90b4386703146be82e5cbda110338f6559cc4e392fc313",
+    "staged_sha256": "c4f9146a2fe4f1965b973575c5e7462f7eee45f11dd1e6669c0a1d64cf02230f",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/berry_cluster.png",
+    "sprite_guid": "b5ecac1cb5ecac1cb5ecac1cb5ecac1c",
+    "validation": "file verified",
+    "output_sha256": "c4f9146a2fe4f1965b973575c5e7462f7eee45f11dd1e6669c0a1d64cf02230f"
+  },
+  {
+    "category": "icons",
+    "id": "berry_mash",
+    "source": "inventory_icon/berry_mash/Assets/Blockiverse/Art/Textures/Items/berry_mash.png",
+    "receipt": "inventory_icon/berry_mash/approval.json",
+    "candidate_sha256": "9852aa127a5d3905a6131e9023bd513e29ce37760f5b04c760a25a3f001122e3",
+    "staged_sha256": "8c0857f87d3ea8c1c03db15e7507706fc87807e2d666946f3191d02b3a428732",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/berry_mash.png",
+    "sprite_guid": "c74a5ad9c74a5ad9c74a5ad9c74a5ad9",
+    "validation": "file verified",
+    "output_sha256": "8c0857f87d3ea8c1c03db15e7507706fc87807e2d666946f3191d02b3a428732"
+  },
+  {
+    "category": "icons",
+    "id": "berry_seed",
+    "source": "inventory_icon/berry_seed/Assets/Blockiverse/Art/Textures/Items/berry_seed.png",
+    "receipt": "inventory_icon/berry_seed/approval.json",
+    "candidate_sha256": "ffc5bc0dc7988f1a5d46c7694cb8b216504c8cc5d2a9b9ce870f4aa1a0d2ff4f",
+    "staged_sha256": "77c480f587404a8fcac858e5f63b9add4aeab3a5504a6ca923843a36373a0920",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/berry_seed.png",
+    "sprite_guid": "531a77a490ea44bb8db9c0de98fba1f6",
+    "validation": "file verified",
+    "output_sha256": "77c480f587404a8fcac858e5f63b9add4aeab3a5504a6ca923843a36373a0920"
+  },
+  {
+    "category": "icons",
+    "id": "black_basalt",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "black_basalt",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/black_basalt.png",
+    "sprite_guid": "06d85d0e06d85d0e06d85d0e06d85d0e",
+    "validation": "file verified",
+    "output_sha256": "5848b3a200ddce50104297dadbef67efdfa3b485a3af61e86963cd4c6cfdfef2"
+  },
+  {
+    "category": "icons",
+    "id": "branchwood_log",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "branchwood_log",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/branchwood_log.png",
+    "sprite_guid": "7b022cf37b022cf37b022cf37b022cf3",
+    "validation": "file verified",
+    "output_sha256": "e201041fa62bbfb78cd097dcafc74eae1c474a1212bcc460dd6bd2f99cc615b6"
+  },
+  {
+    "category": "icons",
+    "id": "brightsalt",
+    "source": "inventory_icon/brightsalt/Assets/Blockiverse/Art/Textures/Items/brightsalt.png",
+    "receipt": "inventory_icon/brightsalt/approval.json",
+    "candidate_sha256": "1baf15bb8af3c2074e9ab469cb9806761834168bf9c1c129c2f52c732636efc6",
+    "staged_sha256": "7ff137bbd175401e99abd35d713be4617934b59d0bd66a4809a1fa05abc2e1c0",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brightsalt.png",
+    "sprite_guid": "5a7cc45c5a7cc45c5a7cc45c5a7cc45c",
+    "validation": "file verified",
+    "output_sha256": "7ff137bbd175401e99abd35d713be4617934b59d0bd66a4809a1fa05abc2e1c0"
+  },
+  {
+    "category": "icons",
+    "id": "brine_bucket",
+    "source": "inventory_icon/brine_bucket/Assets/Blockiverse/Art/Textures/Items/brine_bucket.png",
+    "receipt": "inventory_icon/brine_bucket/approval.json",
+    "candidate_sha256": "fc9a878c62008ffabf8af6ad86b22c65574e51fd824690d0a07c2106a1821c4f",
+    "staged_sha256": "c5e41252b7b88a131b76ed9f7d00d106ac4c0fa19babf6527a76debe5b98be1f",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brine_bucket.png",
+    "sprite_guid": "69b6cced2f5d4e4db69863ad8c1af834",
+    "validation": "file verified",
+    "output_sha256": "c5e41252b7b88a131b76ed9f7d00d106ac4c0fa19babf6527a76debe5b98be1f"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_axe",
+    "source": "equipped_model_icons/inventory_icon/bronze_axe/Assets/Blockiverse/Art/Textures/Items/bronze_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_axe/approval.json",
+    "candidate_sha256": "a6a263f819b27ff2f23b77928b90b459684973a3692d229f3c9ec912b9b496c0",
+    "staged_sha256": "3d051f78b0274ff27d65120bc3855d7c601be8032b32fb594defef9626129ee8",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_axe.png",
+    "sprite_guid": "a823859f9a7745f3b1f57f6720cbcafb",
+    "validation": "file verified",
+    "output_sha256": "3d051f78b0274ff27d65120bc3855d7c601be8032b32fb594defef9626129ee8"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_bar",
+    "source": "inventory_icon/bronze_bar/Assets/Blockiverse/Art/Textures/Items/bronze_bar.png",
+    "receipt": "inventory_icon/bronze_bar/approval.json",
+    "candidate_sha256": "7ce7297e89f507137dae5bbf95733c5dc531bc47aa072d23801b948679c0fc85",
+    "staged_sha256": "79afd3b19191e566fc77e8fd7e647a1f3ede4b58a00f2ef695d84499fd73dd1f",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_bar.png",
+    "sprite_guid": "430af2a385cf460ca2906d6d01d1f818",
+    "validation": "file verified",
+    "output_sha256": "79afd3b19191e566fc77e8fd7e647a1f3ede4b58a00f2ef695d84499fd73dd1f"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_knife",
+    "source": "equipped_model_icons/inventory_icon/bronze_knife/Assets/Blockiverse/Art/Textures/Items/bronze_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_knife/approval.json",
+    "candidate_sha256": "4ef1dfb63e23ce88833c7ae320005134d2c9293273114716c4a0b4727edfda42",
+    "staged_sha256": "cf8e2840948dab554035c0d0de3267860cc77d48d34097685b658d6a9bad3df6",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_knife.png",
+    "sprite_guid": "281c16a2471e4fd8becfa90a56054662",
+    "validation": "file verified",
+    "output_sha256": "cf8e2840948dab554035c0d0de3267860cc77d48d34097685b658d6a9bad3df6"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_mallet",
+    "source": "equipped_model_icons/inventory_icon/bronze_mallet/Assets/Blockiverse/Art/Textures/Items/bronze_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_mallet/approval.json",
+    "candidate_sha256": "af8776316bfbbdbc2fab57e9b24371f058f5b7ba32177fb3684e8ec83e36570a",
+    "staged_sha256": "a11ad186dcfded25bf8e2596db340ceb93299d078f5660cd9848277638ff44b5",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_mallet.png",
+    "sprite_guid": "7cbbcc28c9f0476592e5888425a99e41",
+    "validation": "file verified",
+    "output_sha256": "a11ad186dcfded25bf8e2596db340ceb93299d078f5660cd9848277638ff44b5"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/bronze_pickaxe/Assets/Blockiverse/Art/Textures/Items/bronze_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_pickaxe/approval.json",
+    "candidate_sha256": "ee19dacc6b0dba0977d2f3997127d0f04779ce8219e2002fbb27f7b55b718e91",
+    "staged_sha256": "079ea4a3bfa1a07b3c35628f11efab133f662274c58294d7e23fc35d0249d364",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_pickaxe.png",
+    "sprite_guid": "856ba162adf3462ab2618fa71871bca7",
+    "validation": "file verified",
+    "output_sha256": "079ea4a3bfa1a07b3c35628f11efab133f662274c58294d7e23fc35d0249d364"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_sickle",
+    "source": "equipped_model_icons/inventory_icon/bronze_sickle/Assets/Blockiverse/Art/Textures/Items/bronze_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_sickle/approval.json",
+    "candidate_sha256": "492e51d198fc8b0557d1470b0d9cbb9e4e1be4cf439fc1c7572fe74867608e89",
+    "staged_sha256": "80e6f11da3b02c74eefda6cfd1b8019aecb26c8e8fb9d6f5e83273f62c30dcdc",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_sickle.png",
+    "sprite_guid": "1ae120eb3dd1483eb4607d92f436d082",
+    "validation": "file verified",
+    "output_sha256": "80e6f11da3b02c74eefda6cfd1b8019aecb26c8e8fb9d6f5e83273f62c30dcdc"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_spade",
+    "source": "equipped_model_icons/inventory_icon/bronze_spade/Assets/Blockiverse/Art/Textures/Items/bronze_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_spade/approval.json",
+    "candidate_sha256": "6d4ff2b08580027bdde32c04dd4e204bff2289a628d5b1d9a54530518af4e885",
+    "staged_sha256": "75023970c3d9134606eb7770819e0c3b00438c6d35d0d2cb3dbae28c55b42d2d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_spade.png",
+    "sprite_guid": "a623443e1cf5460f88ab0635e86b4e73",
+    "validation": "file verified",
+    "output_sha256": "75023970c3d9134606eb7770819e0c3b00438c6d35d0d2cb3dbae28c55b42d2d"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_tiller",
+    "source": "equipped_model_icons/inventory_icon/bronze_tiller/Assets/Blockiverse/Art/Textures/Items/bronze_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/bronze_tiller/approval.json",
+    "candidate_sha256": "d5ce6c843fd547db4a7d42a436b9fe5c0feddf13bd4bb7dcc11ae2664fc1f3f5",
+    "staged_sha256": "4ce284e8200c19cff056d1e646eb515cfe71ea4be57a50edcbd9b08085c24724",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_tiller.png",
+    "sprite_guid": "6ff2e81927d84c8a843a2e4b0a43f226",
+    "validation": "file verified",
+    "output_sha256": "4ce284e8200c19cff056d1e646eb515cfe71ea4be57a50edcbd9b08085c24724"
+  },
+  {
+    "category": "icons",
+    "id": "build_table",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "build_table",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/build_table.png",
+    "sprite_guid": "d2fbacdbd2fbacdbd2fbacdbd2fbacdb",
+    "validation": "file verified",
+    "output_sha256": "6fc8ef86c80c0c41dbaa693efa87e842667b166b76d2c4b1edb79882c4104ca5"
+  },
+  {
+    "category": "icons",
+    "id": "campfire",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "campfire",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/campfire.png",
+    "sprite_guid": "a706569ea706569ea706569ea706569e",
+    "validation": "file verified",
+    "output_sha256": "e15737ce80a288696e3046f4976b92ecbdfa6cee3226074a46cc762724b3f7af"
+  },
+  {
+    "category": "icons",
+    "id": "charred_log",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "charred_log",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/charred_log.png",
+    "sprite_guid": "ac1c935fac1c935fac1c935fac1c935f",
+    "validation": "file verified",
+    "output_sha256": "d869d65ac73d88937f234aa20ba62fb397f8b5a1a353c1cc41ad0889639ffa0e"
+  },
+  {
+    "category": "icons",
+    "id": "clay_kiln",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "clay_kiln",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/clay_kiln.png",
+    "sprite_guid": "485ee663485ee663485ee663485ee663",
+    "validation": "file verified",
+    "output_sha256": "79d9baf020630184874a6cea08caabbc29eee23fa255da14f92417d165da7c7d"
+  },
+  {
+    "category": "icons",
+    "id": "clay_lump",
+    "source": "inventory_icon/clay_lump/Assets/Blockiverse/Art/Textures/Items/clay_lump.png",
+    "receipt": "inventory_icon/clay_lump/approval.json",
+    "candidate_sha256": "cae227a21dc00c4a2742241fa36e3450a4a4ffa4272e781dd61f6827aef66183",
+    "staged_sha256": "b981fa6f4e017a828cc7b5d3d82a46cc09d55ca5bdb670d796db53067d9ae31b",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/clay_lump.png",
+    "sprite_guid": "ce2f642785944be998462f41a521b75a",
+    "validation": "file verified",
+    "output_sha256": "b981fa6f4e017a828cc7b5d3d82a46cc09d55ca5bdb670d796db53067d9ae31b"
+  },
+  {
+    "category": "icons",
+    "id": "claybed",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "claybed",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/claybed.png",
+    "sprite_guid": "8918319d8918319d8918319d8918319d",
+    "validation": "file verified",
+    "output_sha256": "eebac4f20303ddd5c57635073ac64d80b6e38d1693522d3a105f88c0ef51cf02"
+  },
+  {
+    "category": "icons",
+    "id": "clean_water_flask",
+    "source": "inventory_icon/clean_water_flask/Assets/Blockiverse/Art/Textures/Items/clean_water_flask.png",
+    "receipt": "inventory_icon/clean_water_flask/approval.json",
+    "candidate_sha256": "2f1da0e8e54566d2736e128e52f32cd967faed4b5847b5a59a5020fda01fb3e0",
+    "staged_sha256": "9d7f8982c1b40c79cffdd56d557c5dc6a9ac49ca184c6cdb548f8e3aea6918a2",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/clean_water_flask.png",
+    "sprite_guid": "c7cd9751ba96457c823d10a521985db6",
+    "validation": "file verified",
+    "output_sha256": "9d7f8982c1b40c79cffdd56d557c5dc6a9ac49ca184c6cdb548f8e3aea6918a2"
+  },
+  {
+    "category": "icons",
+    "id": "clearpane_glass",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "clearpane_glass",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/clearpane_glass.png",
+    "sprite_guid": "1ca659dc1ca659dc1ca659dc1ca659dc",
+    "validation": "file verified",
+    "output_sha256": "5e876d96ae5f9af4f2693165a1f1451c18ab4711b043998838039f52a62ff421"
+  },
+  {
+    "category": "icons",
+    "id": "cooked_morsel",
+    "source": "inventory_icon/cooked_morsel/Assets/Blockiverse/Art/Textures/Items/cooked_morsel.png",
+    "receipt": "inventory_icon/cooked_morsel/approval.json",
+    "candidate_sha256": "939d82c22e32dd1a88ab4680cb01cd42cffff456815f16ba344c621db5afaad3",
+    "staged_sha256": "1bd2a04f83d331f32c55f135c1ed17af2f6b84106cbae52609fa0a936b5c7be0",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cooked_morsel.png",
+    "sprite_guid": "dff613cedff613cedff613cedff613ce",
+    "validation": "file verified",
+    "output_sha256": "1bd2a04f83d331f32c55f135c1ed17af2f6b84106cbae52609fa0a936b5c7be0"
+  },
+  {
+    "category": "icons",
+    "id": "cutstone_block",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "cutstone_block",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cutstone_block.png",
+    "sprite_guid": "0eb36f440eb36f440eb36f440eb36f44",
+    "validation": "file verified",
+    "output_sha256": "38a3dc7e2e799abaea568c3c1c9af54730e4152689ad6895784c89821dd90b71"
+  },
+  {
+    "category": "icons",
+    "id": "dark_slate",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "dark_slate",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/dark_slate.png",
+    "sprite_guid": "25337700253377002533770025337700",
+    "validation": "file verified",
+    "output_sha256": "4c79b8b0d44e4a3267b3001744c6efde9c706b6fded309c7f32fdc69b8735bfa"
+  },
+  {
+    "category": "icons",
+    "id": "deep_locker",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "deep_locker",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deep_locker.png",
+    "sprite_guid": "9c9bfa7c272344a6a6952d7265e1a92c",
+    "validation": "file verified",
+    "output_sha256": "19c909758eaeb90bd170f89b5c22c163046e8b45f8f7bdc730b32df2af727f84"
+  },
+  {
+    "category": "icons",
+    "id": "deepmantle",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "deepmantle",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepmantle.png",
+    "sprite_guid": "2fd82a724f56149a28bfc765e7140e68",
+    "validation": "file verified",
+    "output_sha256": "6366d3ba9587fa13e683fc8e38390474e85f297cccba8208b0979fa534002407"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_axe",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_axe/Assets/Blockiverse/Art/Textures/Items/deepsteel_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_axe/approval.json",
+    "candidate_sha256": "bf17467ff2f2cad955888552757784db052064557dc3dfbabba07d67c4b76c93",
+    "staged_sha256": "a7860978a14399db06bbf918f4bff6f7718632040e09761e8221c328bb533383",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_axe.png",
+    "sprite_guid": "f25ec7bb987e43079c600ebbecbb059b",
+    "validation": "file verified",
+    "output_sha256": "a7860978a14399db06bbf918f4bff6f7718632040e09761e8221c328bb533383"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_bar",
+    "source": "inventory_icon/deepsteel_bar/Assets/Blockiverse/Art/Textures/Items/deepsteel_bar.png",
+    "receipt": "inventory_icon/deepsteel_bar/approval.json",
+    "candidate_sha256": "59f7e0750a1edbbbd761f21b142183c67009bf27ace027f66e46d5900c5ecf40",
+    "staged_sha256": "d928cac2b853001d21dbdb60f236f1a4aa731ec635dc6b40250d36829697c78a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_bar.png",
+    "sprite_guid": "3389869d69f646f28097bdbc8fe4ee27",
+    "validation": "file verified",
+    "output_sha256": "d928cac2b853001d21dbdb60f236f1a4aa731ec635dc6b40250d36829697c78a"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_knife",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_knife/Assets/Blockiverse/Art/Textures/Items/deepsteel_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_knife/approval.json",
+    "candidate_sha256": "b43c401c5f9100dbc7aeb2d950f02e578a62a804f943023a4fe55deeb6f585fa",
+    "staged_sha256": "a0258c716b6efb134c75ac53dca47c724fd1bae140549cbd09a07cfc9dd61742",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_knife.png",
+    "sprite_guid": "3558b3e9517a4d7a91f5651e9c8151fc",
+    "validation": "file verified",
+    "output_sha256": "a0258c716b6efb134c75ac53dca47c724fd1bae140549cbd09a07cfc9dd61742"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_mallet",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_mallet/Assets/Blockiverse/Art/Textures/Items/deepsteel_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_mallet/approval.json",
+    "candidate_sha256": "1c2ac495524bdc15db6503cfabd7bbe919bff979f342736ebf3c7adb4f803d9c",
+    "staged_sha256": "e9675777ba95218aeb95732b99bc3b5e135d0cbcfa3a32ac4979f086272d99f7",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_mallet.png",
+    "sprite_guid": "f412fc156f37458eb03b155a5055163e",
+    "validation": "file verified",
+    "output_sha256": "e9675777ba95218aeb95732b99bc3b5e135d0cbcfa3a32ac4979f086272d99f7"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_pickaxe/Assets/Blockiverse/Art/Textures/Items/deepsteel_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_pickaxe/approval.json",
+    "candidate_sha256": "673f1db8d6a6c9b9b95d03a6a8cd0bdc4bce80586d405f2f407f0ba30aec5a2e",
+    "staged_sha256": "d862d1524daa70f29fcd6dfe10200c33659dce4d4049974145c15186efc12032",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_pickaxe.png",
+    "sprite_guid": "09838f43e81940b9acd047eb1a0d41b7",
+    "validation": "file verified",
+    "output_sha256": "d862d1524daa70f29fcd6dfe10200c33659dce4d4049974145c15186efc12032"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_sickle",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_sickle/Assets/Blockiverse/Art/Textures/Items/deepsteel_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_sickle/approval.json",
+    "candidate_sha256": "f2bbab0143c64621b6ac6c96f71b6cca122054adaaff183d13ee2d9a2af88989",
+    "staged_sha256": "753fdfc6b717094263998780520bdc2f411d3dd5b45ba6ace7a1be7f3d15a280",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_sickle.png",
+    "sprite_guid": "37cce61e7acf46c689eace60013fd0f2",
+    "validation": "file verified",
+    "output_sha256": "753fdfc6b717094263998780520bdc2f411d3dd5b45ba6ace7a1be7f3d15a280"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_spade",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_spade/Assets/Blockiverse/Art/Textures/Items/deepsteel_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_spade/approval.json",
+    "candidate_sha256": "278bbe528a0402fd6bef2d6dcb362fb83a8e81e0683edd3ed42e886697cacb2a",
+    "staged_sha256": "31a2104b8a14319277ad87c2c018891392cefd7fe4da543dcf185cbbd226bb9b",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_spade.png",
+    "sprite_guid": "7d9e775f4c094793a7b3ec8c4b638491",
+    "validation": "file verified",
+    "output_sha256": "31a2104b8a14319277ad87c2c018891392cefd7fe4da543dcf185cbbd226bb9b"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_tiller",
+    "source": "equipped_model_icons/inventory_icon/deepsteel_tiller/Assets/Blockiverse/Art/Textures/Items/deepsteel_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/deepsteel_tiller/approval.json",
+    "candidate_sha256": "600c74d1d6ab69d705db8c303c2f999d25d9550bd243894bef358a3c534cb989",
+    "staged_sha256": "d722d4b5621b3398ffc701f365316581bf874c570e275eed54fedcaf194101a6",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_tiller.png",
+    "sprite_guid": "317a5b3a348a42069bfb2b4705d2e244",
+    "validation": "file verified",
+    "output_sha256": "d722d4b5621b3398ffc701f365316581bf874c570e275eed54fedcaf194101a6"
+  },
+  {
+    "category": "icons",
+    "id": "dry_turf",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "dry_turf",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/dry_turf.png",
+    "sprite_guid": "4ec7cb074ec7cb074ec7cb074ec7cb07",
+    "validation": "file verified",
+    "output_sha256": "be887fb575da4d85138ef8046b1b2f062c0a80e4b11725bd489471a89417651c"
+  },
+  {
+    "category": "icons",
+    "id": "drygrass_seed",
+    "source": "inventory_icon/drygrass_seed/Assets/Blockiverse/Art/Textures/Items/drygrass_seed.png",
+    "receipt": "inventory_icon/drygrass_seed/approval.json",
+    "candidate_sha256": "e25ec38ae239941aa2709f0809d67178a8930a61155e846af2ecef7a7ba3b40f",
+    "staged_sha256": "2443efabd58f970b1c4d1f1f3b67d23093ac904377e84115772cf93386d4f4eb",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/drygrass_seed.png",
+    "sprite_guid": "bb2b6854ade040da8e43be34bd1a7201",
+    "validation": "file verified",
+    "output_sha256": "2443efabd58f970b1c4d1f1f3b67d23093ac904377e84115772cf93386d4f4eb"
+  },
+  {
+    "category": "icons",
+    "id": "embercoal",
+    "source": "inventory_icon/embercoal/Assets/Blockiverse/Art/Textures/Items/embercoal.png",
+    "receipt": "inventory_icon/embercoal/approval.json",
+    "candidate_sha256": "d3451b360424b7c71b62f3ad0a75beb7794cf80761c8999fa07580e52fa5fe20",
+    "staged_sha256": "a12b8fc50c85b1d108b47b7a0bbe5d4c3079ec6e0b97b98d63939f60a46a286c",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/embercoal.png",
+    "sprite_guid": "d2bb7973d2bb7973d2bb7973d2bb7973",
+    "validation": "file verified",
+    "output_sha256": "a12b8fc50c85b1d108b47b7a0bbe5d4c3079ec6e0b97b98d63939f60a46a286c"
+  },
+  {
+    "category": "icons",
+    "id": "embercoal_block",
+    "source": "inventory_icon/embercoal_block/Assets/Blockiverse/Art/Textures/Items/embercoal_block.png",
+    "receipt": "inventory_icon/embercoal_block/approval.json",
+    "candidate_sha256": "06cf8b82d7415a9b9d96adb89987e446e5559c2e8e758104e771ff9f36905e6f",
+    "staged_sha256": "4059fb651234f5ce75bd94e63081dbfebffc78ea662f2fe00109d77d5994f6f8",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/embercoal_block.png",
+    "sprite_guid": "66b746359f8c4876b246196a21fb4f7d",
+    "validation": "file verified",
+    "output_sha256": "4059fb651234f5ce75bd94e63081dbfebffc78ea662f2fe00109d77d5994f6f8"
+  },
+  {
+    "category": "icons",
+    "id": "empty_bucket",
+    "source": "inventory_icon/empty_bucket/Assets/Blockiverse/Art/Textures/Items/empty_bucket.png",
+    "receipt": "inventory_icon/empty_bucket/approval.json",
+    "candidate_sha256": "d343c40508df8b23df63eb4eba378ce884b4558859fd1c6c9fc6d59b4c53ba48",
+    "staged_sha256": "d7ac6c6923af9895950b6a3ad29f1a0597bdfac566fc940ebbf4c4e301ed3e31",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/empty_bucket.png",
+    "sprite_guid": "71efa65931094ee1be80e88749b5dd94",
+    "validation": "file verified",
+    "output_sha256": "d7ac6c6923af9895950b6a3ad29f1a0597bdfac566fc940ebbf4c4e301ed3e31"
+  },
+  {
+    "category": "icons",
+    "id": "fiber_cord",
+    "source": "inventory_icon/fiber_cord/Assets/Blockiverse/Art/Textures/Items/fiber_cord.png",
+    "receipt": "inventory_icon/fiber_cord/approval.json",
+    "candidate_sha256": "8f69fc78102419d544025b2f0c3959cfffd691514c478b4dda50a8bd6b2bc068",
+    "staged_sha256": "ada8be92df716504889aab25865929c8fefede1ae179bc0e9a9b2f90252c7208",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/fiber_cord.png",
+    "sprite_guid": "f23f39cfe40f4ae8a0a8e55d8771b0b1",
+    "validation": "file verified",
+    "output_sha256": "ada8be92df716504889aab25865929c8fefede1ae179bc0e9a9b2f90252c7208"
+  },
+  {
+    "category": "icons",
+    "id": "field_bandage",
+    "source": "inventory_icon/field_bandage/Assets/Blockiverse/Art/Textures/Items/field_bandage.png",
+    "receipt": "inventory_icon/field_bandage/approval.json",
+    "candidate_sha256": "16d4f15398f9bee966d028b0eeabf595463126de804c201361faebdc64b8f8dd",
+    "staged_sha256": "d99722d47414258b46394ce1e0a8d97a8b96cab485d7228d6177378cc5405250",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/field_bandage.png",
+    "sprite_guid": "26d28e1826d28e1826d28e1826d28e18",
+    "validation": "file verified",
+    "output_sha256": "d99722d47414258b46394ce1e0a8d97a8b96cab485d7228d6177378cc5405250"
+  },
+  {
+    "category": "icons",
+    "id": "fired_brick",
+    "source": "inventory_icon/fired_brick/Assets/Blockiverse/Art/Textures/Items/fired_brick.png",
+    "receipt": "inventory_icon/fired_brick/approval.json",
+    "candidate_sha256": "7ec4bff4cfbec5df59192a210dc868d19abe0e6b4875bb0461569e27e1d013e4",
+    "staged_sha256": "d2d97c23c941e7182b46d453977f384ca859a30c885a7d84d8ced8aa9aab8228",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/fired_brick.png",
+    "sprite_guid": "bb28126cbb28126cbb28126cbb28126c",
+    "validation": "file verified",
+    "output_sha256": "d2d97c23c941e7182b46d453977f384ca859a30c885a7d84d8ced8aa9aab8228"
+  },
+  {
+    "category": "icons",
+    "id": "fired_brick_block",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "fired_brick_block",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/fired_brick_block.png",
+    "sprite_guid": "1c27c12d4779458c8a1de2a50c69579a",
+    "validation": "file verified",
+    "output_sha256": "1974ae150e693cae1b1d028febf5c6558bf86c110f6eb3e240ddd130232538ed"
+  },
+  {
+    "category": "icons",
+    "id": "flatbread",
+    "source": "inventory_icon/flatbread/Assets/Blockiverse/Art/Textures/Items/flatbread.png",
+    "receipt": "inventory_icon/flatbread/approval.json",
+    "candidate_sha256": "c270991e278aef1e83defc2a99c0d13ad1d9a94cad329141365f1e09095c57de",
+    "staged_sha256": "318bc9efdcbe4364b7a6495293ec191582e19698e5ef8be8b0cfb39dca2accb5",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flatbread.png",
+    "sprite_guid": "2d8bb24e2d8bb24e2d8bb24e2d8bb24e",
+    "validation": "file verified",
+    "output_sha256": "318bc9efdcbe4364b7a6495293ec191582e19698e5ef8be8b0cfb39dca2accb5"
+  },
+  {
+    "category": "icons",
+    "id": "flint_axe",
+    "source": "equipped_model_icons/inventory_icon/flint_axe/Assets/Blockiverse/Art/Textures/Items/flint_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_axe/approval.json",
+    "candidate_sha256": "65595de78424726c08d8f77ecb06b79de7466659849d4bde6e487d5231be32aa",
+    "staged_sha256": "fa2985c998ad864ffa4b55628ef225844ae3423ccccba7ada7ab204f71ffae38",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_axe.png",
+    "sprite_guid": "e0140a15e0140a15e0140a15e0140a15",
+    "validation": "file verified",
+    "output_sha256": "fa2985c998ad864ffa4b55628ef225844ae3423ccccba7ada7ab204f71ffae38"
+  },
+  {
+    "category": "icons",
+    "id": "flint_knife",
+    "source": "equipped_model_icons/inventory_icon/flint_knife/Assets/Blockiverse/Art/Textures/Items/flint_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_knife/approval.json",
+    "candidate_sha256": "e8f7c1423fe586de475c83beac0e21546081e7bd6e55309c58d907c7f3d383b2",
+    "staged_sha256": "3f427090ba35fe9d48b2982049cb98ed676d70f3ff9dea01f98b8df9873c30c3",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_knife.png",
+    "sprite_guid": "f14e70c4f14e70c4f14e70c4f14e70c4",
+    "validation": "file verified",
+    "output_sha256": "3f427090ba35fe9d48b2982049cb98ed676d70f3ff9dea01f98b8df9873c30c3"
+  },
+  {
+    "category": "icons",
+    "id": "flint_mallet",
+    "source": "equipped_model_icons/inventory_icon/flint_mallet/Assets/Blockiverse/Art/Textures/Items/flint_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_mallet/approval.json",
+    "candidate_sha256": "2e82c23e721e98884323299ff4bae9ccb7f409f9ff9095efbbbfdd6eaa48bd28",
+    "staged_sha256": "2f8b8d8f4f06c031a7fbda8e0950101a0badf45f9d8e4c15916b3d0f9f737e2a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_mallet.png",
+    "sprite_guid": "ca58554eca58554eca58554eca58554e",
+    "validation": "file verified",
+    "output_sha256": "2f8b8d8f4f06c031a7fbda8e0950101a0badf45f9d8e4c15916b3d0f9f737e2a"
+  },
+  {
+    "category": "icons",
+    "id": "flint_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/flint_pickaxe/Assets/Blockiverse/Art/Textures/Items/flint_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_pickaxe/approval.json",
+    "candidate_sha256": "ff5ca196c15361a14c58af61d08c54647635cb2b2662bbc78274d5b7b83534c2",
+    "staged_sha256": "727ae27dc9141079fb0b0d2efeb0f6bd5c4fa407111b3fbc93ee724dd7e20d3c",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_pickaxe.png",
+    "sprite_guid": "274f19a8274f19a8274f19a8274f19a8",
+    "validation": "file verified",
+    "output_sha256": "727ae27dc9141079fb0b0d2efeb0f6bd5c4fa407111b3fbc93ee724dd7e20d3c"
+  },
+  {
+    "category": "icons",
+    "id": "flint_sickle",
+    "source": "equipped_model_icons/inventory_icon/flint_sickle/Assets/Blockiverse/Art/Textures/Items/flint_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_sickle/approval.json",
+    "candidate_sha256": "788307192743520a19a665f1d0ddda9aa288fe55ba3a8151266a749169909bf3",
+    "staged_sha256": "e46906c01bd580fcb47b8b162c30377f4b9eca193e756c4f7b17261dd3de8c4d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_sickle.png",
+    "sprite_guid": "2eef85d52eef85d52eef85d52eef85d5",
+    "validation": "file verified",
+    "output_sha256": "e46906c01bd580fcb47b8b162c30377f4b9eca193e756c4f7b17261dd3de8c4d"
+  },
+  {
+    "category": "icons",
+    "id": "flint_spade",
+    "source": "equipped_model_icons/inventory_icon/flint_spade/Assets/Blockiverse/Art/Textures/Items/flint_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_spade/approval.json",
+    "candidate_sha256": "9ff8fb8b0bc15b2db16021ecf821caf90b83013153dd12519bd76a12f4c03960",
+    "staged_sha256": "5f7a1da9cd1e2a1d89de00cf6adca2604ce369633f826fa24bfdc10b379e5738",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_spade.png",
+    "sprite_guid": "db65944cdb65944cdb65944cdb65944c",
+    "validation": "file verified",
+    "output_sha256": "5f7a1da9cd1e2a1d89de00cf6adca2604ce369633f826fa24bfdc10b379e5738"
+  },
+  {
+    "category": "icons",
+    "id": "flint_tiller",
+    "source": "equipped_model_icons/inventory_icon/flint_tiller/Assets/Blockiverse/Art/Textures/Items/flint_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/flint_tiller/approval.json",
+    "candidate_sha256": "726314efcc2da0c20521a05bdc369d9374a0fbc095e363d4bea583afac2c704a",
+    "staged_sha256": "9fb3a2fff2c47863273309105413648e38bd793060893fc0285d97232710601f",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flint_tiller.png",
+    "sprite_guid": "257ba8d4257ba8d4257ba8d4257ba8d4",
+    "validation": "file verified",
+    "output_sha256": "9fb3a2fff2c47863273309105413648e38bd793060893fc0285d97232710601f"
+  },
+  {
+    "category": "icons",
+    "id": "flinty_shingle",
+    "source": "inventory_icon/flinty_shingle/Assets/Blockiverse/Art/Textures/Items/flinty_shingle.png",
+    "receipt": "inventory_icon/flinty_shingle/approval.json",
+    "candidate_sha256": "ed59fc324233b72a11cc8cc9f4dfdaa8b3e8e481ade5d5c61caa003df53ac5e5",
+    "staged_sha256": "d83cbd1500f7c70ae62f2c2aac69a9470041379dc6cf00d861e12062489a809d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/flinty_shingle.png",
+    "sprite_guid": "2154cd512154cd512154cd512154cd51",
+    "validation": "file verified",
+    "output_sha256": "d83cbd1500f7c70ae62f2c2aac69a9470041379dc6cf00d861e12062489a809d"
+  },
+  {
+    "category": "icons",
+    "id": "freshwater_bucket",
+    "source": "inventory_icon/freshwater_bucket/Assets/Blockiverse/Art/Textures/Items/freshwater_bucket.png",
+    "receipt": "inventory_icon/freshwater_bucket/approval.json",
+    "candidate_sha256": "cf6b55d70b859a537300abae9a426b67f224d016cdeb0e07785db790949a3ea4",
+    "staged_sha256": "b12e8cdfdb5bed23eacfd2d8d93fbc82f04573f939ba502a935e140f714c447d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/freshwater_bucket.png",
+    "sprite_guid": "a804b809fa544d8e9218893a2c000bd7",
+    "validation": "file verified",
+    "output_sha256": "b12e8cdfdb5bed23eacfd2d8d93fbc82f04573f939ba502a935e140f714c447d"
+  },
+  {
+    "category": "icons",
+    "id": "frost_shard",
+    "source": "inventory_icon/frost_shard/Assets/Blockiverse/Art/Textures/Items/frost_shard.png",
+    "receipt": "inventory_icon/frost_shard/approval.json",
+    "candidate_sha256": "75062d29f791a2ba40af1ac15aa11aa0a0cbefd28ae947457efc014aab94cd9c",
+    "staged_sha256": "eff40be502d95fea6d3bb22b03b5ce890301856dab6671c3202d4cfeee943443",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/frost_shard.png",
+    "sprite_guid": "03af2cc703af2cc703af2cc703af2cc7",
+    "validation": "file verified",
+    "output_sha256": "eff40be502d95fea6d3bb22b03b5ce890301856dab6671c3202d4cfeee943443"
+  },
+  {
+    "category": "icons",
+    "id": "frostglass",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "frostglass",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/frostglass.png",
+    "sprite_guid": "f0a1a3430e063435a9a5bfb84d795f4d",
+    "validation": "file verified",
+    "output_sha256": "ba2afb85ac89488e83dbbc2ddf1a1928e32e21817d39c435ee0a104564c6719a"
+  },
+  {
+    "category": "icons",
+    "id": "glass_shard",
+    "source": "inventory_icon/glass_shard/Assets/Blockiverse/Art/Textures/Items/glass_shard.png",
+    "receipt": "inventory_icon/glass_shard/approval.json",
+    "candidate_sha256": "986fa3c7fb5aceeabf6c8fad88afecfcf82df9868abafaf69746690d533ae911",
+    "staged_sha256": "0c14f38cc53cbe2fce886b880cef287d2761035a0bb4e8d4667e9bd6ce2df677",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/glass_shard.png",
+    "sprite_guid": "6cf4ad448b674e29970a243544000748",
+    "validation": "file verified",
+    "output_sha256": "0c14f38cc53cbe2fce886b880cef287d2761035a0bb4e8d4667e9bd6ce2df677"
+  },
+  {
+    "category": "icons",
+    "id": "glowwick",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "glowwick",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/glowwick.png",
+    "sprite_guid": "c8abc3f8c8abc3f8c8abc3f8c8abc3f8",
+    "validation": "file verified",
+    "output_sha256": "3861bf1eb844c9774b5b39df828ec37114319b8f15f2d756484bd438a9fb47d4"
+  },
+  {
+    "category": "icons",
+    "id": "grain_bundle",
+    "source": "inventory_icon/grain_bundle/Assets/Blockiverse/Art/Textures/Items/grain_bundle.png",
+    "receipt": "inventory_icon/grain_bundle/approval.json",
+    "candidate_sha256": "8bb0db8ab8ba57bcab1e31951fcf04b6c6933e8ebfd007cc103de0a423f8658a",
+    "staged_sha256": "d4cbd4829ac6ccef3b494fe26c41bb6ce8dc51a910feb375346eea9eaa79e89e",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/grain_bundle.png",
+    "sprite_guid": "6e46b0066e46b0066e46b0066e46b006",
+    "validation": "file verified",
+    "output_sha256": "d4cbd4829ac6ccef3b494fe26c41bb6ce8dc51a910feb375346eea9eaa79e89e"
+  },
+  {
+    "category": "icons",
+    "id": "graystone",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "graystone",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/graystone.png",
+    "sprite_guid": "f5584507f5584507f5584507f5584507",
+    "validation": "file verified",
+    "output_sha256": "9e538d8d58fd6bc9de52961545f9f933781d4666c8aed389daacd78ac9ef8352"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_axe",
+    "source": "equipped_model_icons/inventory_icon/ironroot_axe/Assets/Blockiverse/Art/Textures/Items/ironroot_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_axe/approval.json",
+    "candidate_sha256": "4d4056b33978fa871cb81209572e2d2c8373d6a3c84672c10aa1aa6f9f385ab6",
+    "staged_sha256": "b9d6a6d0cd16d5f0f6cfb9164c21cbe9375e5cd639f7f18732c8b0365218bebd",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_axe.png",
+    "sprite_guid": "4c29b42c88f24eb1888a5f73179f35a0",
+    "validation": "file verified",
+    "output_sha256": "b9d6a6d0cd16d5f0f6cfb9164c21cbe9375e5cd639f7f18732c8b0365218bebd"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_bar",
+    "source": "inventory_icon/ironroot_bar/Assets/Blockiverse/Art/Textures/Items/ironroot_bar.png",
+    "receipt": "inventory_icon/ironroot_bar/approval.json",
+    "candidate_sha256": "4dfc2960fb4f42443536a870ce79572a3015919af5b16d867c7030f937d92355",
+    "staged_sha256": "c8ad6f249fd73a42b2966db91202576f294311d732302fa07191a21249f8ed46",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_bar.png",
+    "sprite_guid": "ac7f44ad7a634a489944fdc9e33fe920",
+    "validation": "file verified",
+    "output_sha256": "c8ad6f249fd73a42b2966db91202576f294311d732302fa07191a21249f8ed46"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_knife",
+    "source": "equipped_model_icons/inventory_icon/ironroot_knife/Assets/Blockiverse/Art/Textures/Items/ironroot_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_knife/approval.json",
+    "candidate_sha256": "861727a80f680f5f84193434f496b826dd259821dbc50fa75bcff79d81ae4c5c",
+    "staged_sha256": "d13c037d772d44d7710a831bcfb4c4067230a74429c4bb5ea16701f6fca960d0",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_knife.png",
+    "sprite_guid": "bb5c6093681f4b31899d4433a2681cda",
+    "validation": "file verified",
+    "output_sha256": "d13c037d772d44d7710a831bcfb4c4067230a74429c4bb5ea16701f6fca960d0"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_mallet",
+    "source": "equipped_model_icons/inventory_icon/ironroot_mallet/Assets/Blockiverse/Art/Textures/Items/ironroot_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_mallet/approval.json",
+    "candidate_sha256": "f1d72d187092f3b3c49c6f39ce2715847416a3faa9d6c32dc9239329456b1c22",
+    "staged_sha256": "7ec035931f28b383972346bc1fc0d314e3651d456a0cec38dd6e9e9c82664bce",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_mallet.png",
+    "sprite_guid": "7eaa2cb753284da3b5c4aaa12b4d9378",
+    "validation": "file verified",
+    "output_sha256": "7ec035931f28b383972346bc1fc0d314e3651d456a0cec38dd6e9e9c82664bce"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/ironroot_pickaxe/Assets/Blockiverse/Art/Textures/Items/ironroot_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_pickaxe/approval.json",
+    "candidate_sha256": "06fa96a52347aa4569b0d5536d5adf8760fa7fae92f02a8228fbb2dff0d61d09",
+    "staged_sha256": "2171d9fa52243d75c3c803a6a35dd74b14fd9fd15c7e909c2e077980f13e5800",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_pickaxe.png",
+    "sprite_guid": "7dfa7e284ce84290a92b2f60d632ae97",
+    "validation": "file verified",
+    "output_sha256": "2171d9fa52243d75c3c803a6a35dd74b14fd9fd15c7e909c2e077980f13e5800"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_sickle",
+    "source": "equipped_model_icons/inventory_icon/ironroot_sickle/Assets/Blockiverse/Art/Textures/Items/ironroot_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_sickle/approval.json",
+    "candidate_sha256": "461ae681cab3341fbdfcf307b01eceafe4dab8c0acd6b760f2cf0421bef74793",
+    "staged_sha256": "d1787a2152c13ce3e0063d5609eb7f843bb7682a589ecb92ea2d89b430b65910",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_sickle.png",
+    "sprite_guid": "d8fc356d400842288ec0b5c49ae7d96a",
+    "validation": "file verified",
+    "output_sha256": "d1787a2152c13ce3e0063d5609eb7f843bb7682a589ecb92ea2d89b430b65910"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_spade",
+    "source": "equipped_model_icons/inventory_icon/ironroot_spade/Assets/Blockiverse/Art/Textures/Items/ironroot_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_spade/approval.json",
+    "candidate_sha256": "e9f6853f0330724aa1424f3c2e4b34ddb638bd6bde19b36eecb006b951f2a2fb",
+    "staged_sha256": "a3dd5149adb224f41ceb74fc3a69029d82a6c293c8ac15fe862b4dd1c04c5672",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_spade.png",
+    "sprite_guid": "b651a50a97524b049abcb068d4644650",
+    "validation": "file verified",
+    "output_sha256": "a3dd5149adb224f41ceb74fc3a69029d82a6c293c8ac15fe862b4dd1c04c5672"
+  },
+  {
+    "category": "icons",
+    "id": "ironroot_tiller",
+    "source": "equipped_model_icons/inventory_icon/ironroot_tiller/Assets/Blockiverse/Art/Textures/Items/ironroot_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/ironroot_tiller/approval.json",
+    "candidate_sha256": "4121d1edb635563caef5a3f5b352ea5d8886651d47fa278af96ccdfa7bd6e63e",
+    "staged_sha256": "111d18925acb1633a8439b784b9d3680c4bcc58a7498356058ffa6f1ecd396d2",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ironroot_tiller.png",
+    "sprite_guid": "67c1622830ac4867ac083222d6815d02",
+    "validation": "file verified",
+    "output_sha256": "111d18925acb1633a8439b784b9d3680c4bcc58a7498356058ffa6f1ecd396d2"
+  },
+  {
+    "category": "icons",
+    "id": "leafmoss",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "leafmoss",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/leafmoss.png",
+    "sprite_guid": "baebf9f3baebf9f3baebf9f3baebf9f3",
+    "validation": "file verified",
+    "output_sha256": "be0a40e7d984e675a2d7254aae6c85b2ebdb53831d2eff39130669f6cd196e4d"
+  },
+  {
+    "category": "icons",
+    "id": "loose_loam",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "loose_loam",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/loose_loam.png",
+    "sprite_guid": "424e6ce8424e6ce8424e6ce8424e6ce8",
+    "validation": "file verified",
+    "output_sha256": "d09546cc6c989da3bb8177b5ee6ed3c3bab6b75c062b2d00bade945c3b940c8d"
+  },
+  {
+    "category": "icons",
+    "id": "lumen_crystal",
+    "source": "inventory_icon/lumen_crystal/Assets/Blockiverse/Art/Textures/Items/lumen_crystal.png",
+    "receipt": "inventory_icon/lumen_crystal/approval.json",
+    "candidate_sha256": "73b41d39c0d44c2b1fc29c9b33393b1b2897d528433e3e307462813c65375404",
+    "staged_sha256": "c8a684fe41e899d45a5603647eadb269df46115c1f342256d113fe8122dda0f9",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lumen_crystal.png",
+    "sprite_guid": "531c2952531c2952531c2952531c2952",
+    "validation": "file verified",
+    "output_sha256": "c8a684fe41e899d45a5603647eadb269df46115c1f342256d113fe8122dda0f9"
+  },
+  {
+    "category": "icons",
+    "id": "lumen_dust",
+    "source": "inventory_icon/lumen_dust/Assets/Blockiverse/Art/Textures/Items/lumen_dust.png",
+    "receipt": "inventory_icon/lumen_dust/approval.json",
+    "candidate_sha256": "794bcbf7172f9d21bb5796bfefd53d14c959f7614f82fc06eecde996a9aa8dc8",
+    "staged_sha256": "cdc92ccd011eaca27b0d594e570ee4b615da6af77f881f97034af31311d5653d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lumen_dust.png",
+    "sprite_guid": "1646b8e90dd74ca09c85938baea8decf",
+    "validation": "file verified",
+    "output_sha256": "cdc92ccd011eaca27b0d594e570ee4b615da6af77f881f97034af31311d5653d"
+  },
+  {
+    "category": "icons",
+    "id": "lumen_lamp",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "lumen_lamp",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lumen_lamp.png",
+    "sprite_guid": "3932875d73c94fdebcd1068178d0c204",
+    "validation": "file verified",
+    "output_sha256": "57c3266268cdabdaabd3505614108aae24a87e62d034b243d9d5148fc8955449"
+  },
+  {
+    "category": "icons",
+    "id": "meadow_seed",
+    "source": "inventory_icon/meadow_seed/Assets/Blockiverse/Art/Textures/Items/meadow_seed.png",
+    "receipt": "inventory_icon/meadow_seed/approval.json",
+    "candidate_sha256": "e07de5bad50ff851ea38c093970b3e869f806e1481f972c2a9907bbf143c7839",
+    "staged_sha256": "a8024d8a964feaf9245d6968d34bc6c52c8a13a2d47ed390f6f1ede021b2366a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/meadow_seed.png",
+    "sprite_guid": "80e97be440344f5ea47352b35b3421ed",
+    "validation": "file verified",
+    "output_sha256": "a8024d8a964feaf9245d6968d34bc6c52c8a13a2d47ed390f6f1ede021b2366a"
+  },
+  {
+    "category": "icons",
+    "id": "meadow_turf",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "meadow_turf",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/meadow_turf.png",
+    "sprite_guid": "2b9faa932b9faa932b9faa932b9faa93",
+    "validation": "file verified",
+    "output_sha256": "a6d454312809ca99928ef30faeed619526884ae613caee6c6e117631804b203a"
+  },
+  {
+    "category": "icons",
+    "id": "mend_bench",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "mend_bench",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/mend_bench.png",
+    "sprite_guid": "65c97d0f65c97d0f65c97d0f65c97d0f",
+    "validation": "file verified",
+    "output_sha256": "5967161a99db3089f3476862010568013e8a493861939c943ea3864c942dfe44"
+  },
+  {
+    "category": "icons",
+    "id": "mirror_pane",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "mirror_pane",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/mirror_pane.png",
+    "sprite_guid": "29c47ce529c47ce529c47ce529c47ce5",
+    "validation": "file verified",
+    "output_sha256": "de6b0a34070c5cb4667ee4140fed1040d460e604fe3d54de79725c52a490bcc4"
+  },
+  {
+    "category": "icons",
+    "id": "pale_sand",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "pale_sand",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pale_sand.png",
+    "sprite_guid": "b2f3dcabb2f3dcabb2f3dcabb2f3dcab",
+    "validation": "file verified",
+    "output_sha256": "3f830e127f21ea6faa1d34ce50e833f765a1cdd1b15febd448cbef8cdfef7269"
+  },
+  {
+    "category": "icons",
+    "id": "paletin_bar",
+    "source": "inventory_icon/paletin_bar/Assets/Blockiverse/Art/Textures/Items/paletin_bar.png",
+    "receipt": "inventory_icon/paletin_bar/approval.json",
+    "candidate_sha256": "a1baef663963eee2a4f1a30d406c1163df7a0d1c3b3238811e38693f562f696c",
+    "staged_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/paletin_bar.png",
+    "sprite_guid": "f26a2db602584444973e29f5406e5784",
+    "validation": "file verified",
+    "output_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732"
+  },
+  {
+    "category": "icons",
+    "id": "pantry_jar",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "pantry_jar",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pantry_jar.png",
+    "sprite_guid": "1b10add6caa3454d9c5a17b5cc5c279b",
+    "validation": "file verified",
+    "output_sha256": "5263406bbc6cbdff43f5e5f1d07299359877932e812928cea82b2952ae6c3982"
+  },
+  {
+    "category": "icons",
+    "id": "prep_board",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "prep_board",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/prep_board.png",
+    "sprite_guid": "78bad2e378bad2e378bad2e378bad2e3",
+    "validation": "file verified",
+    "output_sha256": "8373a6bc95e8b142a07e5ce20f7e7bb0f95f123b272686e71ad90c2c4b761f67"
+  },
+  {
+    "category": "icons",
+    "id": "raw_morsel",
+    "source": "inventory_icon/raw_morsel/Assets/Blockiverse/Art/Textures/Items/raw_morsel.png",
+    "receipt": "inventory_icon/raw_morsel/approval.json",
+    "candidate_sha256": "34ff978420990cbf82ccb8518cc2d536d5baba24df4625e1cedc385e8ecd3398",
+    "staged_sha256": "64f6d71d009c2c1626d379d7012e0febf5880bd24a4fa9663ce303fd290af129",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_morsel.png",
+    "sprite_guid": "c14bb185c14bb185c14bb185c14bb185",
+    "validation": "file verified",
+    "output_sha256": "64f6d71d009c2c1626d379d7012e0febf5880bd24a4fa9663ce303fd290af129"
+  },
+  {
+    "category": "icons",
+    "id": "raw_paletin",
+    "source": "inventory_icon/raw_paletin/Assets/Blockiverse/Art/Textures/Items/raw_paletin.png",
+    "receipt": "inventory_icon/raw_paletin/approval.json",
+    "candidate_sha256": "c189b42df6874adca01abc324ebcd951a62145309d83939c626e75c114b522b9",
+    "staged_sha256": "9007c56f1864b648d103c688e5b40ec19781fa2368f4a1d45929218caedfe94c",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_paletin.png",
+    "sprite_guid": "1c852c7a1c852c7a1c852c7a1c852c7a",
+    "validation": "file verified",
+    "output_sha256": "9007c56f1864b648d103c688e5b40ec19781fa2368f4a1d45929218caedfe94c"
+  },
+  {
+    "category": "icons",
+    "id": "raw_rosycopper",
+    "source": "inventory_icon/raw_rosycopper/Assets/Blockiverse/Art/Textures/Items/raw_rosycopper.png",
+    "receipt": "inventory_icon/raw_rosycopper/approval.json",
+    "candidate_sha256": "1de7456c2be17b6c1ea9ed3c40dba199bcaf7b382c5129a9fad376188a852bd7",
+    "staged_sha256": "2649513497d9283af7dbbca2261527a1c2e9d31cd164076807200381d5ca0269",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_rosycopper.png",
+    "sprite_guid": "03d1b26303d1b26303d1b26303d1b263",
+    "validation": "file verified",
+    "output_sha256": "2649513497d9283af7dbbca2261527a1c2e9d31cd164076807200381d5ca0269"
+  },
+  {
+    "category": "icons",
+    "id": "raw_rustcore",
+    "source": "inventory_icon/raw_rustcore/Assets/Blockiverse/Art/Textures/Items/raw_rustcore.png",
+    "receipt": "inventory_icon/raw_rustcore/approval.json",
+    "candidate_sha256": "6bf98e2e6beb8f32975b0609176ae46d4f10b7ae08d615183882a85cf7ffe94a",
+    "staged_sha256": "deb953a742be43ac7c5dbbfaedddcb64fef9e9da0ccde8219792808c7d1c3add",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_rustcore.png",
+    "sprite_guid": "8c2348eb8c2348eb8c2348eb8c2348eb",
+    "validation": "file verified",
+    "output_sha256": "deb953a742be43ac7c5dbbfaedddcb64fef9e9da0ccde8219792808c7d1c3add"
+  },
+  {
+    "category": "icons",
+    "id": "raw_sunmetal",
+    "source": "inventory_icon/raw_sunmetal/Assets/Blockiverse/Art/Textures/Items/raw_sunmetal.png",
+    "receipt": "inventory_icon/raw_sunmetal/approval.json",
+    "candidate_sha256": "8c858cf9af20449b6e5ac81c18e32854100d06d7ed97784fc50631fe11d8d17b",
+    "staged_sha256": "f5c39af0fb8e421b81a52c46ab16a84c60650c2b34982c016fd03d75670fe25b",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_sunmetal.png",
+    "sprite_guid": "ee512901ee512901ee512901ee512901",
+    "validation": "file verified",
+    "output_sha256": "f5c39af0fb8e421b81a52c46ab16a84c60650c2b34982c016fd03d75670fe25b"
+  },
+  {
+    "category": "icons",
+    "id": "raw_umbralite",
+    "source": "inventory_icon/raw_umbralite/Assets/Blockiverse/Art/Textures/Items/raw_umbralite.png",
+    "receipt": "inventory_icon/raw_umbralite/approval.json",
+    "candidate_sha256": "47bd58d06dc515c4d807a6e005c7e1391452f8474864b69de60e324ff78dfb12",
+    "staged_sha256": "ea076136b28f0869c9b9af0e7dbb01db45ef1dc3f2fcb00474915311eaab9ec1",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/raw_umbralite.png",
+    "sprite_guid": "ed20e74ded20e74ded20e74ded20e74d",
+    "validation": "file verified",
+    "output_sha256": "ea076136b28f0869c9b9af0e7dbb01db45ef1dc3f2fcb00474915311eaab9ec1"
+  },
+  {
+    "category": "icons",
+    "id": "reed_basket",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "reed_basket",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reed_basket.png",
+    "sprite_guid": "c04d3d7242b048b38c749d69ea8126fe",
+    "validation": "file verified",
+    "output_sha256": "00be1f804ac07fbdcafeebec0dea52d1e90ba26e86c81271d474a0d01c8b16f3"
+  },
+  {
+    "category": "icons",
+    "id": "reed_cutting",
+    "source": "inventory_icon/reed_cutting/Assets/Blockiverse/Art/Textures/Items/reed_cutting.png",
+    "receipt": "inventory_icon/reed_cutting/approval.json",
+    "candidate_sha256": "27f65a1932d9252fc154b651ea3085bc739726e54a4db0162c118bc11ae3915e",
+    "staged_sha256": "4a00ee990c637702cff03537b55bc9d364e011f8066273ad7190d7274feb5c9a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reed_cutting.png",
+    "sprite_guid": "c42b7b52ff1d428683b525613a0c2f8b",
+    "validation": "file verified",
+    "output_sha256": "4a00ee990c637702cff03537b55bc9d364e011f8066273ad7190d7274feb5c9a"
+  },
+  {
+    "category": "icons",
+    "id": "reed_fiber",
+    "source": "inventory_icon/reed_fiber/Assets/Blockiverse/Art/Textures/Items/reed_fiber.png",
+    "receipt": "inventory_icon/reed_fiber/approval.json",
+    "candidate_sha256": "2cd96a7fd2609b98bd038f1f1713a7b15715322b1935afd656bbd5a01859b747",
+    "staged_sha256": "024e06cef9fe5d4120ac5f1c62b05da6dbf16d1e02922f94b13d022c5eadf89d",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reed_fiber.png",
+    "sprite_guid": "15971392159713921597139215971392",
+    "validation": "file verified",
+    "output_sha256": "024e06cef9fe5d4120ac5f1c62b05da6dbf16d1e02922f94b13d022c5eadf89d"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_axe",
+    "source": "equipped_model_icons/inventory_icon/reedwood_axe/Assets/Blockiverse/Art/Textures/Items/reedwood_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_axe/approval.json",
+    "candidate_sha256": "c5784d37025f84c6cb7deaa0418132555269da5162a65c31e8afe03570dd7ce0",
+    "staged_sha256": "557e775eba1c572f42d3b45be4ffbd8e2852ba850dce015170c48c2fab9abba6",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_axe.png",
+    "sprite_guid": "b0c1ceafb0c1ceafb0c1ceafb0c1ceaf",
+    "validation": "file verified",
+    "output_sha256": "557e775eba1c572f42d3b45be4ffbd8e2852ba850dce015170c48c2fab9abba6"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_knife",
+    "source": "equipped_model_icons/inventory_icon/reedwood_knife/Assets/Blockiverse/Art/Textures/Items/reedwood_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_knife/approval.json",
+    "candidate_sha256": "e9cca89f2d768c2daf007564b7d42d4402d45f33166864bb3e3f0d041a7d1222",
+    "staged_sha256": "7b4343b1fa156374dc5e03f848b335618f7d92a189cd8f28899a897dfd00def5",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_knife.png",
+    "sprite_guid": "a19bb47ea19bb47ea19bb47ea19bb47e",
+    "validation": "file verified",
+    "output_sha256": "7b4343b1fa156374dc5e03f848b335618f7d92a189cd8f28899a897dfd00def5"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_mallet",
+    "source": "equipped_model_icons/inventory_icon/reedwood_mallet/Assets/Blockiverse/Art/Textures/Items/reedwood_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_mallet/approval.json",
+    "candidate_sha256": "0f3fd655db8897e6f78f1529fcc1e68202daecd13aa3ffa24ee9da36785774c7",
+    "staged_sha256": "71464e8843afe1b14d79327b92d2b5b89724c4cb5a94974d65f206245eb74b38",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_mallet.png",
+    "sprite_guid": "9a8d91f49a8d91f49a8d91f49a8d91f4",
+    "validation": "file verified",
+    "output_sha256": "71464e8843afe1b14d79327b92d2b5b89724c4cb5a94974d65f206245eb74b38"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/reedwood_pickaxe/Assets/Blockiverse/Art/Textures/Items/reedwood_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_pickaxe/approval.json",
+    "candidate_sha256": "6351291f6b939fe7f042b9f84d39711ee37e02ff61d0cb1e5a052f86093b0fae",
+    "staged_sha256": "2823a9f5421e3f768aa6b5f91e8c581f1dfee9e8b03dc110686dcdc1dfbd30f6",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_pickaxe.png",
+    "sprite_guid": "779add12779add12779add12779add12",
+    "validation": "file verified",
+    "output_sha256": "2823a9f5421e3f768aa6b5f91e8c581f1dfee9e8b03dc110686dcdc1dfbd30f6"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_sickle",
+    "source": "equipped_model_icons/inventory_icon/reedwood_sickle/Assets/Blockiverse/Art/Textures/Items/reedwood_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_sickle/approval.json",
+    "candidate_sha256": "7fb997f20a44f37dba9d74c3d38123a647e2dbba4ce4fda61d9715cf2e5c3058",
+    "staged_sha256": "2e66ebd55041d97ac15fe2d95d8300dd4879780433e8888dc055cebfb0dc40e7",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_sickle.png",
+    "sprite_guid": "7e3a416f7e3a416f7e3a416f7e3a416f",
+    "validation": "file verified",
+    "output_sha256": "2e66ebd55041d97ac15fe2d95d8300dd4879780433e8888dc055cebfb0dc40e7"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_spade",
+    "source": "equipped_model_icons/inventory_icon/reedwood_spade/Assets/Blockiverse/Art/Textures/Items/reedwood_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_spade/approval.json",
+    "candidate_sha256": "cb9bc7fd0ad1f2e44370b1f287946447df17a18e853ad2c7c4b99d7dc2640b95",
+    "staged_sha256": "08866085efb0926920245edbce3f356fb4b0e9fc6fdc27181fa2ce8d72ceb03e",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_spade.png",
+    "sprite_guid": "0bd0123c0bd0123c0bd0123c0bd0123c",
+    "validation": "file verified",
+    "output_sha256": "08866085efb0926920245edbce3f356fb4b0e9fc6fdc27181fa2ce8d72ceb03e"
+  },
+  {
+    "category": "icons",
+    "id": "reedwood_tiller",
+    "source": "equipped_model_icons/inventory_icon/reedwood_tiller/Assets/Blockiverse/Art/Textures/Items/reedwood_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/reedwood_tiller/approval.json",
+    "candidate_sha256": "777d00dd68d6bf033bb6d5e6f2ea799b63595cd3aa1903d04387306b45a04e0e",
+    "staged_sha256": "82664d9193947828fbfcdd58c2bf6b0f293a2d330ee80f316c4cd4659d281ff8",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_tiller.png",
+    "sprite_guid": "75ae6c6e75ae6c6e75ae6c6e75ae6c6e",
+    "validation": "file verified",
+    "output_sha256": "82664d9193947828fbfcdd58c2bf6b0f293a2d330ee80f316c4cd4659d281ff8"
+  },
+  {
+    "category": "icons",
+    "id": "resin_knot",
+    "source": "inventory_icon/resin_knot/Assets/Blockiverse/Art/Textures/Items/resin_knot.png",
+    "receipt": "inventory_icon/resin_knot/approval.json",
+    "candidate_sha256": "a4bbc7f790fa4e87e16777d143bb752060504c7e06a1571bd7a94119eb37fe59",
+    "staged_sha256": "c1397fa576f98f175eded35760c39aa0c13640ba32f3058f9e9096113fe09b60",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/resin_knot.png",
+    "sprite_guid": "93db32c993db32c993db32c993db32c9",
+    "validation": "file verified",
+    "output_sha256": "c1397fa576f98f175eded35760c39aa0c13640ba32f3058f9e9096113fe09b60"
+  },
+  {
+    "category": "icons",
+    "id": "river_silt",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "river_silt",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/river_silt.png",
+    "sprite_guid": "4a27693d4a27693d4a27693d4a27693d",
+    "validation": "file verified",
+    "output_sha256": "436bc35c949f4b9f3de7fa2217d63b69c40764a730aed04f27a6424fbef0eda0"
+  },
+  {
+    "category": "icons",
+    "id": "rootsoil",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "rootsoil",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rootsoil.png",
+    "sprite_guid": "085ec766085ec766085ec766085ec766",
+    "validation": "file verified",
+    "output_sha256": "350cf7435b510bea6b523d42762163dbcd7a2436c5c38b299c6d1e1a2fa522db"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_axe",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_axe/Assets/Blockiverse/Art/Textures/Items/rosycopper_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_axe/approval.json",
+    "candidate_sha256": "0fba0a3915b07d92b9dd561cfd40cf72bf15ff7a0a6da0fc6717e6f3a7d6cfcc",
+    "staged_sha256": "238ad10744221f5e88d505af29d8aca21f197110c2b8b1504c44ef046c9e4d77",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_axe.png",
+    "sprite_guid": "2c9a863147f64cf59e922c4c7e247a55",
+    "validation": "file verified",
+    "output_sha256": "238ad10744221f5e88d505af29d8aca21f197110c2b8b1504c44ef046c9e4d77"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_bar",
+    "source": "inventory_icon/rosycopper_bar/Assets/Blockiverse/Art/Textures/Items/rosycopper_bar.png",
+    "receipt": "inventory_icon/rosycopper_bar/approval.json",
+    "candidate_sha256": "1208a74d2ab48bcfa677d23bc77ceefd65b18ddae24da9707bc4921d046bd66c",
+    "staged_sha256": "f758bd2410ff936e2027538a22a6824b8c927a86fe74b05f45831cbb8c4c7445",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_bar.png",
+    "sprite_guid": "0c4c7567a6e44eb99a99540cd18126bb",
+    "validation": "file verified",
+    "output_sha256": "f758bd2410ff936e2027538a22a6824b8c927a86fe74b05f45831cbb8c4c7445"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_knife",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_knife/Assets/Blockiverse/Art/Textures/Items/rosycopper_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_knife/approval.json",
+    "candidate_sha256": "f908b9d8e3e4d6c80cfa160423b76452366263bd016523e03c1d94e84020c016",
+    "staged_sha256": "29a6b80a1630d5436e454df793704d6c0c64ad2ed518eb138b183f5ab4beaf3e",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_knife.png",
+    "sprite_guid": "7532a2917b1740e3bf6a45254a41d638",
+    "validation": "file verified",
+    "output_sha256": "29a6b80a1630d5436e454df793704d6c0c64ad2ed518eb138b183f5ab4beaf3e"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_mallet",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_mallet/Assets/Blockiverse/Art/Textures/Items/rosycopper_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_mallet/approval.json",
+    "candidate_sha256": "3701b236794561a2fe0ae8ee1d21620a18e0d0ad2ca95f96b9af590968f011c1",
+    "staged_sha256": "3b6b47173c2949a8a4d737e363a12b6a2108a0484cbe86282638c0246e144adb",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_mallet.png",
+    "sprite_guid": "9e2476a2bc8e4986901de87bf65ea4c2",
+    "validation": "file verified",
+    "output_sha256": "3b6b47173c2949a8a4d737e363a12b6a2108a0484cbe86282638c0246e144adb"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_pickaxe/Assets/Blockiverse/Art/Textures/Items/rosycopper_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_pickaxe/approval.json",
+    "candidate_sha256": "cd05420139de5253fe16fb08ddc419e6aa78aa9a35c4c1364adbac761f81b401",
+    "staged_sha256": "91e40da5a23dd8c1aa9365dadae76c8c3f156a83334f73a677f9fe8c34e55907",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_pickaxe.png",
+    "sprite_guid": "e10214b5dbbe4b8db003fa760b16075f",
+    "validation": "file verified",
+    "output_sha256": "91e40da5a23dd8c1aa9365dadae76c8c3f156a83334f73a677f9fe8c34e55907"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_sickle",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_sickle/Assets/Blockiverse/Art/Textures/Items/rosycopper_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_sickle/approval.json",
+    "candidate_sha256": "20a18484aa10386927e128acd44196459d48767f632856424053e1f396804aa6",
+    "staged_sha256": "de33bd125aa716ef35a7168ee73c3112c93e20a5651641d5b1e8416139aa12c5",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_sickle.png",
+    "sprite_guid": "5561f6adda9b4a379ce0927db33cfbe0",
+    "validation": "file verified",
+    "output_sha256": "de33bd125aa716ef35a7168ee73c3112c93e20a5651641d5b1e8416139aa12c5"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_spade",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_spade/Assets/Blockiverse/Art/Textures/Items/rosycopper_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_spade/approval.json",
+    "candidate_sha256": "fc68c327f39361091f1def951317efbf234c1300a79db8928e2afdaa286cdfad",
+    "staged_sha256": "7d1da83dfffc5ab93b1a8582a9343eb4e78825065b699866d1009df355b75b7a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_spade.png",
+    "sprite_guid": "1b9bfd5f8a2e47debada947bcbb7feb6",
+    "validation": "file verified",
+    "output_sha256": "7d1da83dfffc5ab93b1a8582a9343eb4e78825065b699866d1009df355b75b7a"
+  },
+  {
+    "category": "icons",
+    "id": "rosycopper_tiller",
+    "source": "equipped_model_icons/inventory_icon/rosycopper_tiller/Assets/Blockiverse/Art/Textures/Items/rosycopper_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/rosycopper_tiller/approval.json",
+    "candidate_sha256": "01a84c975108b0b4b55256e1a0e50003be8674459fcac23b81971bc8b929a387",
+    "staged_sha256": "009a03e4e0a774ca019379ea9e611b40605401a09873ddeb32719812cf359b33",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rosycopper_tiller.png",
+    "sprite_guid": "9f5d8e46e83345c7b87558c72b312027",
+    "validation": "file verified",
+    "output_sha256": "009a03e4e0a774ca019379ea9e611b40605401a09873ddeb32719812cf359b33"
+  },
+  {
+    "category": "icons",
+    "id": "sapling",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "sapling",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/sapling.png",
+    "sprite_guid": "18225efdad1d4fa0b346c60e1605312d",
+    "validation": "file verified",
+    "output_sha256": "6a935bbcd223485e396d15e7cf73861ae944cde4a00300eab97fbe562b615e02"
+  },
+  {
+    "category": "icons",
+    "id": "shellgrit",
+    "source": "inventory_icon/shellgrit/Assets/Blockiverse/Art/Textures/Items/shellgrit.png",
+    "receipt": "inventory_icon/shellgrit/approval.json",
+    "candidate_sha256": "57e68bf7acfcc60bedf2f1a9b012dd31dec2ec37cc899e5c93f33d00d44ef3cc",
+    "staged_sha256": "9234f5958d9631930669216d22c8388462c6243fbc341ef2422a7847187ae1f0",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/shellgrit.png",
+    "sprite_guid": "d1567d14d1567d14d1567d14d1567d14",
+    "validation": "file verified",
+    "output_sha256": "9234f5958d9631930669216d22c8388462c6243fbc341ef2422a7847187ae1f0"
+  },
+  {
+    "category": "icons",
+    "id": "shingle_gravel",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "shingle_gravel",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/shingle_gravel.png",
+    "sprite_guid": "b46e2924b46e2924b46e2924b46e2924",
+    "validation": "file verified",
+    "output_sha256": "419c1bcb0eb6146d43991803445e99cf77c4d0204d9bb09a9c62cf11ce69ee4f"
+  },
+  {
+    "category": "icons",
+    "id": "smooth_branchwood",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "smooth_branchwood",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/smooth_branchwood.png",
+    "sprite_guid": "984957284d4941ed84ca2ced94b3b99b",
+    "validation": "file verified",
+    "output_sha256": "6c3d17378f16b88a18b16f4bf09deacbf447ef14bc6e1c5e1031e215f3f385f5"
+  },
+  {
+    "category": "icons",
+    "id": "snow_block",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "snow_block",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/snow_block.png",
+    "sprite_guid": "7d002faa7d002faa7d002faa7d002faa",
+    "validation": "file verified",
+    "output_sha256": "643cde33fae30a346e4272968b94f1c4a11ca5ccdbdb1cedb2f56fcce03dbddb"
+  },
+  {
+    "category": "icons",
+    "id": "snowcap_turf",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "snowcap_turf",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/snowcap_turf.png",
+    "sprite_guid": "5a2490e05a2490e05a2490e05a2490e0",
+    "validation": "file verified",
+    "output_sha256": "66197c8c8c95f11617b888a02c143ba5e58bf4ea7fe997ba52106555872a772b"
+  },
+  {
+    "category": "icons",
+    "id": "snowpack",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "snowpack",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/snowpack.png",
+    "sprite_guid": "b6610b6700d34400990b2178ae26ada7",
+    "validation": "file verified",
+    "output_sha256": "29b238cd4e9cdf282cbeda6c543ba528012853e51a18e11dd50c0987794524a3"
+  },
+  {
+    "category": "icons",
+    "id": "spark_flare",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "spark_flare",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/spark_flare.png",
+    "sprite_guid": "78f22c43f3424ce8881016e116317cc5",
+    "validation": "file verified",
+    "output_sha256": "219af08479aeaf72567417610003d69658b6c75633509df01c4e364c4c547590"
+  },
+  {
+    "category": "icons",
+    "id": "spark_niter",
+    "source": "inventory_icon/spark_niter/Assets/Blockiverse/Art/Textures/Items/spark_niter.png",
+    "receipt": "inventory_icon/spark_niter/approval.json",
+    "candidate_sha256": "8c00b21f7df2a690e648a120387d1fa3d4e6f0b71005707774aa8e5a1dc61938",
+    "staged_sha256": "0ae7dfdf8d2f21feddc8e3f3dabf6d1ac8425de85d564bcae2711bfe5cd58df7",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/spark_niter.png",
+    "sprite_guid": "9cd9ffac9cd9ffac9cd9ffac9cd9ffac",
+    "validation": "file verified",
+    "output_sha256": "0ae7dfdf8d2f21feddc8e3f3dabf6d1ac8425de85d564bcae2711bfe5cd58df7"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_axe",
+    "source": "equipped_model_icons/inventory_icon/starforged_axe/Assets/Blockiverse/Art/Textures/Items/starforged_axe.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_axe/approval.json",
+    "candidate_sha256": "7cfe53e3a4f6f510d8a8007677bf2754899dddddb380e67abecac797e34b7f84",
+    "staged_sha256": "76b66e1aee13d9070fbe99ed969ee641135a67dbee277f2a5af011a2b4627dbb",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_axe.png",
+    "sprite_guid": "618e5b80bd054d338f22a185967d6b72",
+    "validation": "file verified",
+    "output_sha256": "76b66e1aee13d9070fbe99ed969ee641135a67dbee277f2a5af011a2b4627dbb"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_core",
+    "source": "inventory_icon/starforged_core/Assets/Blockiverse/Art/Textures/Items/starforged_core.png",
+    "receipt": "inventory_icon/starforged_core/approval.json",
+    "candidate_sha256": "74ea2efd31c0c853b092bc1cb63e48f56ad0a452e1f8073a6cd0ce4d3ffe09b8",
+    "staged_sha256": "ec6bb21a49ff56b43dfa2816638908a8019dc5ee457981110b65dd2f0063201e",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_core.png",
+    "sprite_guid": "2f32a4dfd836447f9f9252b3f398a1eb",
+    "validation": "file verified",
+    "output_sha256": "ec6bb21a49ff56b43dfa2816638908a8019dc5ee457981110b65dd2f0063201e"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_knife",
+    "source": "equipped_model_icons/inventory_icon/starforged_knife/Assets/Blockiverse/Art/Textures/Items/starforged_knife.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_knife/approval.json",
+    "candidate_sha256": "bfa64f0e014b0e2c6a0e81e0f920af2cb7d8d7396f2bb853d3a4d12256d8c283",
+    "staged_sha256": "89115abe94c25951e93738b42c23fd6624154097d9717b07dee0dc62a02cc471",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_knife.png",
+    "sprite_guid": "412aeea4f4d2415e918fbe7a03a2d063",
+    "validation": "file verified",
+    "output_sha256": "89115abe94c25951e93738b42c23fd6624154097d9717b07dee0dc62a02cc471"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_mallet",
+    "source": "equipped_model_icons/inventory_icon/starforged_mallet/Assets/Blockiverse/Art/Textures/Items/starforged_mallet.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_mallet/approval.json",
+    "candidate_sha256": "e4ce77f125205ed7d281d77412e50d9b722bc7dd4a5340bff063413f49d9a4a9",
+    "staged_sha256": "bc57f4f803d67e8b1b5af807d52fd1f0a53bbb3feb037d63d2fd975c58cd9054",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_mallet.png",
+    "sprite_guid": "5b69948409334f72acaf140d5a61de7f",
+    "validation": "file verified",
+    "output_sha256": "bc57f4f803d67e8b1b5af807d52fd1f0a53bbb3feb037d63d2fd975c58cd9054"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_pickaxe",
+    "source": "equipped_model_icons/inventory_icon/starforged_pickaxe/Assets/Blockiverse/Art/Textures/Items/starforged_pickaxe.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_pickaxe/approval.json",
+    "candidate_sha256": "8c5c33201626519e1227950fa05213499f8bb26e45713300f50eb376dd53ef7c",
+    "staged_sha256": "485a4e0f7d83ded176fd66cd102ba2521ffd435387e54adf0514e16ec258478c",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_pickaxe.png",
+    "sprite_guid": "721cb92907ee4f2aaa2955b76b369f74",
+    "validation": "file verified",
+    "output_sha256": "485a4e0f7d83ded176fd66cd102ba2521ffd435387e54adf0514e16ec258478c"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_sickle",
+    "source": "equipped_model_icons/inventory_icon/starforged_sickle/Assets/Blockiverse/Art/Textures/Items/starforged_sickle.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_sickle/approval.json",
+    "candidate_sha256": "ca4be64d948e99c3a89c6910fca4f03a16b17d668a21c821924aacc91fec4182",
+    "staged_sha256": "5e111a7f82d9fbd8e482f1a0a2d02fa1d1c92428245b83546a96864ab9eea763",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_sickle.png",
+    "sprite_guid": "48e10d047087441da651cf06485e0d7b",
+    "validation": "file verified",
+    "output_sha256": "5e111a7f82d9fbd8e482f1a0a2d02fa1d1c92428245b83546a96864ab9eea763"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_spade",
+    "source": "equipped_model_icons/inventory_icon/starforged_spade/Assets/Blockiverse/Art/Textures/Items/starforged_spade.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_spade/approval.json",
+    "candidate_sha256": "f4be4eb2b8459fe509d352e99e8954a88e4494fc3c32a3fd69e1cc4c64250b88",
+    "staged_sha256": "86025d806d2a03153f1c9433264f632b15a63fa96a16b7482f638e09aab925fc",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_spade.png",
+    "sprite_guid": "be4cb941de154bdd8f56e39816c7370d",
+    "validation": "file verified",
+    "output_sha256": "86025d806d2a03153f1c9433264f632b15a63fa96a16b7482f638e09aab925fc"
+  },
+  {
+    "category": "icons",
+    "id": "starforged_tiller",
+    "source": "equipped_model_icons/inventory_icon/starforged_tiller/Assets/Blockiverse/Art/Textures/Items/starforged_tiller.png",
+    "receipt": "equipped_model_icons/inventory_icon/starforged_tiller/approval.json",
+    "candidate_sha256": "28571d5c3d74ecfbf59dcaf2ac9b32d1a38587dbc96ddd295009f438837f1d0c",
+    "staged_sha256": "dbd2fe72c37a0dae5662256578bff58c25a566ba42b9f353ec7c416ce9032b4f",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/starforged_tiller.png",
+    "sprite_guid": "8dfad39758054d8eacb8d14e5eb71aca",
+    "validation": "file verified",
+    "output_sha256": "dbd2fe72c37a0dae5662256578bff58c25a566ba42b9f353ec7c416ce9032b4f"
+  },
+  {
+    "category": "icons",
+    "id": "staropal_shard",
+    "source": "inventory_icon/staropal_shard/Assets/Blockiverse/Art/Textures/Items/staropal_shard.png",
+    "receipt": "inventory_icon/staropal_shard/approval.json",
+    "candidate_sha256": "3fdeaf375e49451f50f6764e67542e7806dc2b50c7d0c4534824c021843857b5",
+    "staged_sha256": "437872da72b0f9835dc400f98794cd9d1c5d63b858622eb60422f86a62319f01",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/staropal_shard.png",
+    "sprite_guid": "1403709f1403709f1403709f1403709f",
+    "validation": "file verified",
+    "output_sha256": "437872da72b0f9835dc400f98794cd9d1c5d63b858622eb60422f86a62319f01"
+  },
+  {
+    "category": "icons",
+    "id": "stone_rubble",
+    "source": "inventory_icon/stone_rubble/Assets/Blockiverse/Art/Textures/Items/stone_rubble.png",
+    "receipt": "inventory_icon/stone_rubble/approval.json",
+    "candidate_sha256": "fb8595d4fd93c55ac718dc84d04bc0f0608bd962d54b459f79e0c677bedfbb6f",
+    "staged_sha256": "8423882e942ec3adad846584ba0f4fde9173e3c992a84b3037a34bea9cd2ef4a",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/stone_rubble.png",
+    "sprite_guid": "0a68630884ed49ec8d8aa16a7aa6ef6e",
+    "validation": "file verified",
+    "output_sha256": "8423882e942ec3adad846584ba0f4fde9173e3c992a84b3037a34bea9cd2ef4a"
+  },
+  {
+    "category": "icons",
+    "id": "storage_crate",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "storage_crate",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/storage_crate.png",
+    "sprite_guid": "7eb468fb7eb468fb7eb468fb7eb468fb",
+    "validation": "file verified",
+    "output_sha256": "afd659ebc7014685ba98ff8eae2ff991e0f44d3bc6f8d978f49a15c055437a00"
+  },
+  {
+    "category": "icons",
+    "id": "stout_pole",
+    "source": "inventory_icon/stout_pole/Assets/Blockiverse/Art/Textures/Items/stout_pole.png",
+    "receipt": "inventory_icon/stout_pole/approval.json",
+    "candidate_sha256": "cc8b5a3bb54c6cd58c0798a18bfea78117678fc81ed2999259bcdfbb4f05624b",
+    "staged_sha256": "ba865c7493d120df90c0cb970d9a2c423cbc87684e18c46e94aeed4be6752b14",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/stout_pole.png",
+    "sprite_guid": "eb4f7be7b6424a61820c3c740cc4d0de",
+    "validation": "file verified",
+    "output_sha256": "ba865c7493d120df90c0cb970d9a2c423cbc87684e18c46e94aeed4be6752b14"
+  },
+  {
+    "category": "icons",
+    "id": "sunmetal_bar",
+    "source": "inventory_icon/sunmetal_bar/Assets/Blockiverse/Art/Textures/Items/sunmetal_bar.png",
+    "receipt": "inventory_icon/sunmetal_bar/approval.json",
+    "candidate_sha256": "b9c27953cc17f6e67f23b643f992470de958169046297a390a2b6e8fdc9f96ef",
+    "staged_sha256": "0c0542ee3dd6488ac861f24fa887d1a6c89979354b5609ea7eca558b8b65c75b",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/sunmetal_bar.png",
+    "sprite_guid": "a957908e13184430b715e97574a22b13",
+    "validation": "file verified",
+    "output_sha256": "0c0542ee3dd6488ac861f24fa887d1a6c89979354b5609ea7eca558b8b65c75b"
+  },
+  {
+    "category": "icons",
+    "id": "surface_pebbles",
+    "source": "inventory_icon/surface_pebbles/Assets/Blockiverse/Art/Textures/Items/surface_pebbles.png",
+    "receipt": "inventory_icon/surface_pebbles/approval.json",
+    "candidate_sha256": "20ecb7fd85adefa0417517ae25bb6c23004e7cf4816cf6b4d7375899e27b22b1",
+    "staged_sha256": "d7b883d448b5616d1c58ff37c6e01a6124bc399f3f7bdc18bc45cbc7a5a6f7a5",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/surface_pebbles.png",
+    "sprite_guid": "58b26a5f58b26a5f58b26a5f58b26a5f",
+    "validation": "file verified",
+    "output_sha256": "d7b883d448b5616d1c58ff37c6e01a6124bc399f3f7bdc18bc45cbc7a5a6f7a5"
+  },
+  {
+    "category": "icons",
+    "id": "thornbrush",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "thornbrush",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/thornbrush.png",
+    "sprite_guid": "a0a78721a0a78721a0a78721a0a78721",
+    "validation": "file verified",
+    "output_sha256": "90302f9d0bddf06712dbcbb75a6bf36c0bede6be8da600db2f44415d3f67a3d7"
+  },
+  {
+    "category": "icons",
+    "id": "tool_rack",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "tool_rack",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/tool_rack.png",
+    "sprite_guid": "a52816749abe4064bdedeb30fd013bae",
+    "validation": "file verified",
+    "output_sha256": "202d56cb2bc3972c8f4eebe3cafded9db0a575c709bc3e23bcaede8ad07964bb"
+  },
+  {
+    "category": "icons",
+    "id": "trail_ration",
+    "source": "inventory_icon/trail_ration/Assets/Blockiverse/Art/Textures/Items/trail_ration.png",
+    "receipt": "inventory_icon/trail_ration/approval.json",
+    "candidate_sha256": "94e48a6d57a4dab6bac33e8f0f6baac82be9fe3e8d277acf76752c6f0c942e8e",
+    "staged_sha256": "8b92e9a1911a15fbbbf083ef5bf041cb16241dd63e85b854643a74cf5bc30d3e",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/trail_ration.png",
+    "sprite_guid": "e6f839fce6f839fce6f839fce6f839fc",
+    "validation": "file verified",
+    "output_sha256": "8b92e9a1911a15fbbbf083ef5bf041cb16241dd63e85b854643a74cf5bc30d3e"
+  },
+  {
+    "category": "icons",
+    "id": "warm_granite",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "warm_granite",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/warm_granite.png",
+    "sprite_guid": "42e1ab1e42e1ab1e42e1ab1e42e1ab1e",
+    "validation": "file verified",
+    "output_sha256": "eb808bd0e298fc7c173d64ebae414f69a773496c0b555fd737147d58bfb334eb"
+  },
+  {
+    "category": "icons",
+    "id": "water_flask",
+    "source": "inventory_icon/water_flask/Assets/Blockiverse/Art/Textures/Items/water_flask.png",
+    "receipt": "inventory_icon/water_flask/approval.json",
+    "candidate_sha256": "402dec01423f0fcdae1f5f91d7d4f16200d2e1d66dbffb21a2d26ae6396adbe9",
+    "staged_sha256": "b96a1bd7d004ee067eb477688851c791b321d4a7ff6886e7c4d1678d3383216b",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/water_flask.png",
+    "sprite_guid": "06c6eec2eb634d6383ced7fa56da8b9a",
+    "validation": "file verified",
+    "output_sha256": "b96a1bd7d004ee067eb477688851c791b321d4a7ff6886e7c4d1678d3383216b"
+  },
+  {
+    "category": "icons",
+    "id": "white_limestone",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "white_limestone",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/white_limestone.png",
+    "sprite_guid": "08d2240c08d2240c08d2240c08d2240c",
+    "validation": "file verified",
+    "output_sha256": "fa31355a8be3d0ea879b0e1b5070ccea2a033e2834cb4254cfb0347d40621ba7"
+  },
+  {
+    "category": "icons",
+    "id": "work_plank",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "work_plank",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/work_plank.png",
+    "sprite_guid": "e1f6c15ee1f6c15ee1f6c15ee1f6c15e",
+    "validation": "file verified",
+    "output_sha256": "6c2a4c44042b0068f377cbb95972cd194de70942f5003ff27d7e51fd391e8289"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_axe",
+    "source": "equipped_models/bronze_axe",
+    "receipts": [
+      "concept/bronze_axe/3579f1ac074ebb841f3e20bac64c60ed76b1d1ad05da9044ba620a97d8f5f7d7/approval.json",
+      "tool_albedo/bronze_axe/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "057dbbf69701c5ec3a4b5bdd843e255b0df43596929b73e303fa8bc5750be224",
+      "concept_sha256": "c65638dc10c4bb9352e2ddb80f4dd882d1a8f3dd4905f023c8633e88e8c73a33",
+      "atlas_sha256": "3a37b2cf1876ce141f78f0bd2a2e1e6d488ebcba4acd6cebe4c68043dea726c9",
+      "surface_sha256": "2e0e83ebe8fae9cf50d7ab7d263aad59a03f676cb279c94f22a4dd2698a05928"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeAxe/bronze_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "0003731bdfbf1ff4430b55f61c1d3fc45f4070804a2d5eb54d7982d38ae66595"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_knife",
+    "source": "equipped_models/bronze_knife",
+    "receipts": [
+      "concept/bronze_knife/84a388c7eec4c433d845403829c2c6e8c271e0109971ea0fa3c0f5a16dff803e/approval.json",
+      "tool_albedo/bronze_knife/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "38b04b61ffa1932ef7116983632c153b895c81ee6f8668369ba8dc254d395b53",
+      "concept_sha256": "376a7d7a0465a2a00100d1397495be0e5612822467698bc764cee033bc206c24",
+      "atlas_sha256": "a37232171605cf55aa81255350bd7a0e98a399031506291e37f0e74bac45f079",
+      "surface_sha256": "7f186bbdeb16317e37eb59a0e6d7a7b31a7b6f6d8b76a2382b3506f4f5844a2d"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeKnife/bronze_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "9476795cc59060bc708c96dd7c50bf0909ce50df1b7959d46b0c615e7f8874b5"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_mallet",
+    "source": "equipped_models/bronze_mallet",
+    "receipts": [
+      "concept/bronze_mallet/ebdd2d3b8e45f03aa249071b2e8b809891a64f1625eaa70555e74e4b00a9e77b/approval.json",
+      "tool_albedo/bronze_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "229c4902a293fd5af71550837e6e0f8f64a83f34371820edad646a5b0536bf39",
+      "concept_sha256": "0871bc26b12bb389564937c1d650d081ca9e29c308a1c11f0665dbbd721e03a2",
+      "atlas_sha256": "1b2fa14bebdae58c6f10822eaa3bd6ecef7731b4574426f272f4a02965374538",
+      "surface_sha256": "fbd9e46960fea68370bccdc2d6447ac0ef49668caa4c11573434683bfd7a1220"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeMallet/bronze_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "ad9581a4169f7b184d374ac88fff9b88e12595f42e0f1b2df09dcc5e1f101a9a"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_pickaxe",
+    "source": "equipped_models/bronze_pickaxe",
+    "receipts": [
+      "concept/bronze_pickaxe/8890869d4cc4d1d0d4b62a1b1bff39ab7bb713f30ca3260d62583b20e5a8cf82/approval.json",
+      "tool_albedo/bronze_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "6a91477cc5607d0962d909037fc216613143a89d4858b38589e1ba8d9fc6992b",
+      "concept_sha256": "d62d22afe3b17b811c62bb838a3106c775e8aad9f15637028171fe756c1ea02c",
+      "atlas_sha256": "eda121fafce3efa49f55ca5911c06ef24306501e19b5745030505dc867b1a444",
+      "surface_sha256": "533b06ced1fe16e1f37e7e657b51ff360121b9ea908f9ba7d92c0ee8884aa528"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzePickaxe/bronze_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "c71b10ae6656709be0687bc42dda27a05d2ecee09633abae84ee81556bbca6e2"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_sickle",
+    "source": "equipped_models/bronze_sickle",
+    "receipts": [
+      "concept/bronze_sickle/9a75f394b68b31a197f6f99c3f89437cc9be12870d6c28bd90af76ce36985fe3/approval.json",
+      "tool_albedo/bronze_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "ba2fca751fcca0ac352b91827c6dc11fd06bff31154ce0c505a960e66ce60609",
+      "concept_sha256": "2f2ae46cc145a2393ef8069fdb40a4e96b4ff848e55aafd06cf370753de17f87",
+      "atlas_sha256": "cae16cb15e4d62b46557eb2b9440962e3d1b166ff92f1c9bd161b2f21f51d480",
+      "surface_sha256": "6b1918a271df8f08b6abbe5a8b47e8c96cebe7a7d77decd12666da53e74955e1"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeSickle/bronze_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "64d80ff4131776f96588ab362c399aefe6d1d8301d34be3fc574fd1276a83560"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_spade",
+    "source": "equipped_models/bronze_spade",
+    "receipts": [
+      "concept/bronze_spade/bcaafc01d639528510336313bb89e5032580e8a61bc0cd6ccac90861e03cb1a6/approval.json",
+      "tool_albedo/bronze_spade/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "03f5d1494ca09e65e64c558f12c407968eb57ac93f3dda5d33f4fdc59ece0d1c",
+      "concept_sha256": "8f3d419832f5f942725ee70dc5476b611e0e5167a7f18d5e5472f6368b03710a",
+      "atlas_sha256": "cee4ca0eed70a5a2c013daedd0eca5a7ea4ae066db75f7072a63898440facd88",
+      "surface_sha256": "b6a33f62e76fe0266685ee4feed1fff54851c9ca244a9864545f01fc39c9dd2d"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeSpade/bronze_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "b0202c41f5e4da86237d267b297940b5ea8e1ab1f82222297ada748085e1137d"
+  },
+  {
+    "category": "tools",
+    "id": "bronze_tiller",
+    "source": "equipped_models/bronze_tiller",
+    "receipts": [
+      "concept/bronze_tiller/58a0adf71ed24d7d893a0189cf257ff2c9ae0601edd10c4e97b38b62ed331273/approval.json",
+      "tool_albedo/bronze_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/bronze_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "5cd2180edf6d79ae7808b85444e552b84db145de041d2d53264eb3e7f3306c9d",
+      "concept_sha256": "9305221caa4d739a425fd63e0714ff2a40300232e1dbd3d2a140cd8b6d41d9fa",
+      "atlas_sha256": "998ec7b28bb14e00bdb14c52b5a41bcea5bc5785b57af1f760b2f85c15a5f6fd",
+      "surface_sha256": "5ba6ac7cea3dad61d8a928a6a476082d942c1d42baea0f9f8d908b38d8a572ef"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/BronzeTiller/bronze_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "4c574818e7625b1cad9295eaa4a996081c9065069d995a04c1689cdd4e4e6830"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_axe",
+    "source": "equipped_models/deepsteel_axe",
+    "receipts": [
+      "concept/deepsteel_axe/794422be80bb8f59914a087cdf7a7ef5588e7d9a3b33b034c7b7c16ad6ce5c37/approval.json",
+      "tool_albedo/deepsteel_axe/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "9140050b393c7312efa8abd3a518afd114071c8bf83aa72d0793a5a78f939b7e",
+      "concept_sha256": "8b141bd211916d6634272488b37c2dd7bbdf5cb4a32d8965b2fd76f5f0ce8d6f",
+      "atlas_sha256": "af9f22c0705e97372c2bb6fb94892722137b88b5348f7ddd86c4fda41c0e4598",
+      "surface_sha256": "4056e719c34af87a521eb69275fdb238c2964313d1292a0b1fb534e3b1859fda"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelAxe/deepsteel_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "6db2ff2413bbd70840764bc0ce086d071e64166fcdc9319813a189baa26500c2"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_knife",
+    "source": "equipped_models/deepsteel_knife",
+    "receipts": [
+      "concept/deepsteel_knife/a53b9ed37e1bf00f2aedb020f13607074040bf4d1ee135555811d0a55c247dfc/approval.json",
+      "tool_albedo/deepsteel_knife/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "ed51cf28f08cf7dca5f888377dc7afa41b252c9ff4e022759e463001c221a9b3",
+      "concept_sha256": "d01125d87aef02a5bb6492a8fc6b395b184e276ca157ebd07594f438ed673bd1",
+      "atlas_sha256": "db10c3318f3fec6b982729dd2ffc47446df6a07ae425c792979dd7487d898a63",
+      "surface_sha256": "9e5b29f00a46cfa0dd2ec750b2e07e9e3e68246e575623c487f5c45cfaadd978"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelKnife/deepsteel_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "4cf677f9e35ded0bc8bfee917921c543841e17105006342477a68bdc0e78b6a4"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_mallet",
+    "source": "equipped_models/deepsteel_mallet",
+    "receipts": [
+      "concept/deepsteel_mallet/24063ed1af64e5c0b5e05187bbd34cdb9e2346c8a5b1fc949cbe87f4971f4e04/approval.json",
+      "tool_albedo/deepsteel_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "e8a54687256348b473dd8a5d48c6d5c8afbc008c4f84762b01abaa0e5320cfa5",
+      "concept_sha256": "f332761cc2bccc4e19ad55109f6cd443bb2bf5b4120116a925b42291cd2d229f",
+      "atlas_sha256": "248bd582b9220eaa869939dcf1f5e49be673ffb7e490f0b367d334726308ceee",
+      "surface_sha256": "17d9b81de086e0c0ece0780192e77c3b8163c5a3238616ff3b002d7f3ab656ab"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelMallet/deepsteel_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "c90e1666dda5da47fa725b70051f1e8ae58d149ff72e2b319bd669fdfe2f9d50"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_pickaxe",
+    "source": "equipped_models/deepsteel_pickaxe",
+    "receipts": [
+      "concept/deepsteel_pickaxe/314108442b88075a092325e57ef4e0f9c0a38b1d2681f4a1803f3ca1477fb756/approval.json",
+      "tool_albedo/deepsteel_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "b471d2209d92738a847c10ec97a1c89a814f564f6d75f7adb7995cd62259e2d8",
+      "concept_sha256": "c9723072f92bbcffa33b537ea2558c50a8d11464e6ad88fba2dff4ced396b7d9",
+      "atlas_sha256": "fde4017f825b845d150c747a5a2c55fc1c56acc2b8cfa56ce17fd78992c82846",
+      "surface_sha256": "990a7ccafa7b1eb1ea9c3ef2c8e14df9bc5ecc12630db582c8efcdf2eed418ad"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelPickaxe/deepsteel_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "2ae6ba1312ad6f0186b57a41b846ae09c1b98d860d6cbb929be3d8455ef0a71b"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_sickle",
+    "source": "equipped_models/deepsteel_sickle",
+    "receipts": [
+      "concept/deepsteel_sickle/acc04f938205bd4502c0c27291e53b64f62123795e819b83927e86a4c634617a/approval.json",
+      "tool_albedo/deepsteel_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "1bb41271671d42cc099907274b6fe2a31629eea93d55244dbae6b28f8ab15b13",
+      "concept_sha256": "280efde944f41e697102249214705d4d1cc637fc8c54376ac38411b48db7f247",
+      "atlas_sha256": "d9a68a2ccb9077e14c1cbd067111191af0888abf13657711f619ce2215affd39",
+      "surface_sha256": "a57994d3a373a8eba0d005032a7e6bd1edfe083f40261dce3634e7f4316c71da"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelSickle/deepsteel_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "909638767587e7329c3a3fd5966a6e7b231b42f73993e5ccb15d83cd5d1de613"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_spade",
+    "source": "equipped_models/deepsteel_spade",
+    "receipts": [
+      "concept/deepsteel_spade/a477c11f7fa08404d255f231b24cd4402755fbdd014590a0da28f49ff966b824/approval.json",
+      "tool_albedo/deepsteel_spade/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "44de066db3baf4404e9b12f75964034bbd2afed507c9b461e35e0bc1bcf5b550",
+      "concept_sha256": "01bb6f2cbd75bddfe680c110c553e4266ce53dfd918319ffbbaeea666141e120",
+      "atlas_sha256": "cffabdcb7e7c074acce0e4be64a6ab6270654249a297a14c3e14e54102f798da",
+      "surface_sha256": "9ef9255124e28fff57b11cd08955ba31cd992395ce0f6601684f3650d70d7257"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelSpade/deepsteel_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "6a1b0ad4b931d3d93b388a7341c2d0b84d7ba0c35cb27f1edcccf9d6e224675c"
+  },
+  {
+    "category": "tools",
+    "id": "deepsteel_tiller",
+    "source": "equipped_models/deepsteel_tiller",
+    "receipts": [
+      "concept/deepsteel_tiller/65eea540d881b3432779f3a4426d233abe9ea10d755b8e2f80b24b69ef56d78e/approval.json",
+      "tool_albedo/deepsteel_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/deepsteel_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "666165d1c8ea2db8956106b13cd9612b949578f97b9f03c9280002b8d2ed81b9",
+      "concept_sha256": "87019fd774316aa8573ef7d35ae897e64487160e5f47d0082942d43fedd6a8cd",
+      "atlas_sha256": "10fb0fd74446bc768a853f3785bd1258719d0e1d3819201c9047106213cc6e6c",
+      "surface_sha256": "40a60bb997214accb2f30944364c3ad85a79d01c3cc5cf9471d98d9050fde30b"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/DeepsteelTiller/deepsteel_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "cfe273e4be12df1523447d3ac4d645c579a65ba9f6a9b0fbc8508d6b2e877961"
+  },
+  {
+    "category": "tools",
+    "id": "flint_axe",
+    "source": "equipped_models/flint_axe",
+    "receipts": [
+      "concept/flint_axe/d47881a081d1c7938544ae5bce12d379bed137640bc80f4c76a9512856507314/approval.json",
+      "tool_albedo/flint_axe/approval.json",
+      "equipped_model_icons/inventory_icon/flint_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "3e4e45973e1ffe4b21fa1ad2ecbf913134135730ce690b3f45d0a58a118b5756",
+      "concept_sha256": "0fde47133d7ffbe7d80d1adeaf4b413e839577a510b7b2d2db39a2daa3c92cb7",
+      "atlas_sha256": "1bcf7b4048f606d54d057f5815673a5179b5650b05650bb15dd6db24c90710a8",
+      "surface_sha256": "97c52c3a21d788606b61c8df15829dbb2c7603dd883c2509475a06fb8b88c6d7"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintAxe/flint_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "cf90c0d5b914c5e6d27f8317d4cb44e5dd64afee5c6659e8fb89304499fa3c7e"
+  },
+  {
+    "category": "tools",
+    "id": "flint_knife",
+    "source": "equipped_models/flint_knife",
+    "receipts": [
+      "concept/flint_knife/762e847a36d039eeb2b5e8cd95d4063f80da622d1633b88d16da17def9d8567a/approval.json",
+      "tool_albedo/flint_knife/approval.json",
+      "equipped_model_icons/inventory_icon/flint_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "6a455ab79d817b57fa5668de7a49a47207c7d5fdd13014af6cc6aef5c0f14700",
+      "concept_sha256": "7d579f87ead85087d889cafdeef3bfb1248571a4b418ec8e67a2226602d3f7f5",
+      "atlas_sha256": "2ba10ff1f6bbf9524f4d06f76df26b021a95db4820f2624f18bc029c1e15dfb1",
+      "surface_sha256": "ae0e57069622da6a1c01d3ba7e57b63649f92a5cb2d991e5e2919ac5e54c8b3e"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintKnife/flint_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "2886af8cfc07ef7d70bae19ad7b29dac2ae0ac91069e90fbd28fe69b56ff422b"
+  },
+  {
+    "category": "tools",
+    "id": "flint_mallet",
+    "source": "equipped_models/flint_mallet",
+    "receipts": [
+      "concept/flint_mallet/646819d408d85f6719e965215236ac5563c53fb440b5b9732d708a3117710fe4/approval.json",
+      "tool_albedo/flint_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/flint_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "dbf5ae15839e8aa1f5439e3918e07b1a3531d481b08d9af0711fdd5343873a30",
+      "concept_sha256": "3a932fef6c73d8f01de8f5dfbaf9d6be77b0abb18ce218474f87605e28a3bf6b",
+      "atlas_sha256": "52ab6cb7576be994956feb2ac433859ad66e862d3540d4d00bb928c23bddcb14",
+      "surface_sha256": "418966ed2f03edada99b10c3241927e861700cea4c36353bccd97703247bbef8"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintMallet/flint_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "4a58975bdb0f8fe7ef0c00754584135d679f50d564bc0b0160a57eef953bb8f5"
+  },
+  {
+    "category": "tools",
+    "id": "flint_pickaxe",
+    "source": "equipped_models/flint_pickaxe",
+    "receipts": [
+      "concept/flint_pickaxe/6b84bf779b40cac690f20a1ef807d0d5901acfe34e6c3ddb85d59800d0c7f4a0/approval.json",
+      "tool_albedo/flint_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/flint_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "d3b83432b46ac3f8c43ce57fb333ee7afac0ca1153315dcd2c99c780b402ab62",
+      "concept_sha256": "904272c9dbc0aa1a4a8e0ba1155f7f32164016d636dcd907090ca764f9aef36d",
+      "atlas_sha256": "2deda879ee46595a2438032af3836b6568304a6e931bc7a1e7e11e07422db7ad",
+      "surface_sha256": "8481d9a5d99931e9ba38c608598567e6c66147ef89666ed67d952c5a3dad0624"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintPickaxe/flint_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "140be4f1f1299b480e984ac00be1439516d25516c4ba955ee1a9c818fd9abcba"
+  },
+  {
+    "category": "tools",
+    "id": "flint_sickle",
+    "source": "equipped_models/flint_sickle",
+    "receipts": [
+      "concept/flint_sickle/b3a96f2c999f15f58b10386dc92482f3d53f37681be62dd0fe0762b4fb290471/approval.json",
+      "tool_albedo/flint_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/flint_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "9ddd40353ad981458c740007dd40b81cb783b38e8867213914c749f6547f527f",
+      "concept_sha256": "8b81071c0fa90c5781aa14831473f7fc9e64af6ddffdfe85f0e9cefa45087ad3",
+      "atlas_sha256": "abc2b2400f9cf015105d41e489b999b35d6e25b7d36c25ae207f2431cdf83960",
+      "surface_sha256": "a206a4e089131940b45493e50b68cccd524aa341f83c4fb1f8dd71c930d44842"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintSickle/flint_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "781f938c8c8532dcde7ac8e5d419623c58794ef60be85c145ed26ef5137d12d7"
+  },
+  {
+    "category": "tools",
+    "id": "flint_spade",
+    "source": "equipped_models/flint_spade",
+    "receipts": [
+      "concept/flint_spade/b48837dffc520a43cb26cc1e6899d85e5b2328098ffefbf76e1da83fb7f31d68/approval.json",
+      "tool_albedo/flint_spade/approval.json",
+      "equipped_model_icons/inventory_icon/flint_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "11ba10cb540ac291ae3189679aafe2de532cad4553ab8e667f25fffb2f1abe59",
+      "concept_sha256": "8f957dc3a2233007b8c0ae3c54133040696e20d05734b1a14d311c499f6364cd",
+      "atlas_sha256": "abb3aaf8b691ae6d38bb15285e97f03bcbe4d9ae3af9691d93ca9b0cadf8ee15",
+      "surface_sha256": "33001ce04564d3afacdddc0b5e9e3b84b11b115c015b634cccda4600fb34bbc1"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintSpade/flint_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "5394f4a74b07b3c9ba151c37a1b21a4279c5a868da78c0ce17819e79e7f3010f"
+  },
+  {
+    "category": "tools",
+    "id": "flint_tiller",
+    "source": "equipped_models/flint_tiller",
+    "receipts": [
+      "concept/flint_tiller/c2091aa9d19d37fd891e93639387cccb8546358a937bd787ab47e6ad046160c2/approval.json",
+      "tool_albedo/flint_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/flint_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "219091a14746e28d0f1c660db909d6798df6eb946adffb669842af72c95078d2",
+      "concept_sha256": "5e30abb3d6129950213ac45581f75d7e8969d014e5a850fcd2f5713eb6f7dd53",
+      "atlas_sha256": "2940fbff3251b96aaab222a8ccb1db1b61583eb64698cc6cb3a46700772a3854",
+      "surface_sha256": "a369a6955b161839e1ebd516d240e5fadc07ab55edaedac26db0c0b8a4729504"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/FlintTiller/flint_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "b5b51d0416a00fdf596a06c23a2a31c9c8ddb0c884e44d30c6744d6a5a1f004d"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_axe",
+    "source": "equipped_models/ironroot_axe",
+    "receipts": [
+      "concept/ironroot_axe/4a244825dc80a714240a376b5101c552722f37b0b89079559cce56e2e434b1ee/approval.json",
+      "tool_albedo/ironroot_axe/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "ad6503a480bfcc42828d0daed75b4d1f3547f64015f3af6650447bfce0020842",
+      "concept_sha256": "5dd4169966557aee7f3086020106cdeb7c2ecf76a692843c222b191e8d3f3adf",
+      "atlas_sha256": "2fb0b07134075627176ba76c5bc4ac2152659fcb4f6f75280a4ae9841d152d37",
+      "surface_sha256": "9faefddb6419749c4a627fa62f44386c3360ab4dc033ad29f36022dbb85f9ce0"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootAxe/ironroot_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "5a5961dddc74161fa4af41eb8cc835f18c181fbc4a7f89e130e7bd6060e54044"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_knife",
+    "source": "equipped_models/ironroot_knife",
+    "receipts": [
+      "concept/ironroot_knife/64508e2b3de16e7621cab1f2660e64c747ef67a925f935be4e325db3becc4c14/approval.json",
+      "tool_albedo/ironroot_knife/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "3e2f38dee6eb8fa425f6e632b7f4c479f4138928c8c6d33089939b825f58b725",
+      "concept_sha256": "29e3504482785cf234f72f11456ff11b976ee4cb547e61d927124e0b69bade90",
+      "atlas_sha256": "4df23568468d9e15436bd45255e3b8e990320bef824715e60f39f096186053dc",
+      "surface_sha256": "14ba4521619855ee82a2c8abb2e862996de4097e6c5bbbf26c5d9eab1150671d"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootKnife/ironroot_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "0ad62000c1782398dbfcda9a7f672b01cdba9d4a4844dab50874a3f6df3b68be"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_mallet",
+    "source": "equipped_models/ironroot_mallet",
+    "receipts": [
+      "concept/ironroot_mallet/e6023d6c7341809d990c6eb40fdc164156ade8cb818db136915cb1aacb0003e4/approval.json",
+      "tool_albedo/ironroot_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "0894c3db092d5c05bfeb61bfb663af11eda76a65325d96342aa3be8097509c5e",
+      "concept_sha256": "ab831155cedcf90236aa5f35b12e70282c8ab6cdb812a091a5e61983f7e2889b",
+      "atlas_sha256": "9709f743245e2ad1d2936c7b4436623c039de3cace68c7183921f88e56c2d79d",
+      "surface_sha256": "a7f7b175a8130f90001b71ca82793825675ec29fdd6e7461f35a50b87a76de8f"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootMallet/ironroot_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "ec75275b2c0a5b64705070c99ee92462c614bf1a7be30cc5505b4272b236eaa1"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_pickaxe",
+    "source": "equipped_models/ironroot_pickaxe",
+    "receipts": [
+      "concept/ironroot_pickaxe/3c05c45e6d03b40156a1400554837f9c204363c3a0a7bded5a949ffc69fadb49/approval.json",
+      "tool_albedo/ironroot_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "62294d3f97d88e92146aa2a9841d418824156ccd8daaf855c3825016545c7d13",
+      "concept_sha256": "6b12b9279402d2228630766c3a932c0500281cbbcdee0f8565ee7b619180cf65",
+      "atlas_sha256": "94dc9ae4891ca37876bdbbff28f5254322998c2f7adfb201f6fb6df7be3e6127",
+      "surface_sha256": "4b98ab015314c7f10b183041ed91a78574e5538828c4480984fc4d91e9b89022"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootPickaxe/ironroot_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "4df048a4a6ed6dc683ff1d353b5773fe3c5b0ed70d447c40b74248c4dd8a54f1"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_sickle",
+    "source": "equipped_models/ironroot_sickle",
+    "receipts": [
+      "concept/ironroot_sickle/cf31698fb21a0e56cfe612a082fd319d2d28b985d47fe3dbf792f0fd50f1a840/approval.json",
+      "tool_albedo/ironroot_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "774e9310b11f2e12b5e6c4ad8efe40ce2589699c5adcb816993a221a274944e4",
+      "concept_sha256": "edc5c173c6b5057d0727ee90d3a240ebbb682944a62625faafdfab61ed4822c5",
+      "atlas_sha256": "88e4eb5b8c4f80ac6f757727ac6dede19cab7b6283bff54b645fe85f23d7f6cd",
+      "surface_sha256": "936c1dbc6c5577efdb2c78d1a938c2318d82423a7b6cc746a58a393fd76d4c72"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootSickle/ironroot_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "81047cc8732f3a539cadc2129f365cefc2ec3bf3963961bd1f395d196748d578"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_spade",
+    "source": "equipped_models/ironroot_spade",
+    "receipts": [
+      "concept/ironroot_spade/adf726c8e25e7090493f5ae3ed398ccaebc084948d10655ac204acb758ed555b/approval.json",
+      "tool_albedo/ironroot_spade/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "7b080f86728eeda75c827c3f6c91be56ede660bbdddff136913568be118ca956",
+      "concept_sha256": "7cbd108afc5ee4f7f64c4f9577a2a2e02bdddf4149b13cfee7a979a606856a6f",
+      "atlas_sha256": "201dccb4d2e7366ddf83de898a0cd547ead888a5a800a3bbc68815c501f10369",
+      "surface_sha256": "08f42c08bb2b143a11be2a3cd49d30621c55ea23787edc8a566c152c9403263e"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootSpade/ironroot_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "a5182e01dc64a67e3e90cad7e7aa53eaccefc43707c812e3c1a974a4dc6f6245"
+  },
+  {
+    "category": "tools",
+    "id": "ironroot_tiller",
+    "source": "equipped_models/ironroot_tiller",
+    "receipts": [
+      "concept/ironroot_tiller/c24402400abd220d5648d693d247338a950b348096dc23e2b26917cef17bb7b3/approval.json",
+      "tool_albedo/ironroot_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/ironroot_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "d40b4dd563175674345a0c2257e1efaf51273330be0bde1822b4b2ce29580cdf",
+      "concept_sha256": "05a2f380fa9123c360183a8678fe5fd80d6cc5c8b2ca277ad1bebb812ded7f8c",
+      "atlas_sha256": "f66a71116465046ba0e66762c5722beb554b11225fe9da1d50cf121b9569d69a",
+      "surface_sha256": "245530aba0faf45ea977eccaba4e7f28463f220fd5f03f42ca60ea7ac786477d"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/IronrootTiller/ironroot_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "29fba80d1729852116ef2766734b16befc3990970b64bb60b58241b576379c38"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_axe",
+    "source": "equipped_models/reedwood_axe",
+    "receipts": [
+      "concept/reedwood_axe/004890d66f8d923dc9ffd573635ca9273ceb5f8c41a1336f75f7b03cc3d97e5c/approval.json",
+      "tool_albedo/reedwood_axe/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "b81b09bc2491b0a7d0fe590296f550d1293eedb0fc39c592c97dd8119a1759ce",
+      "concept_sha256": "e072376a02f8ea486e65a02060eb0a094e417fe918f1d9f3cd4a466ebfffced6",
+      "atlas_sha256": "3750d9f623722ba17c12ac9e96368d0fa7ae35b2f0b3efbb901b670907707ed5",
+      "surface_sha256": "86c1c1357550ebe45db6552821a02fdc9b21e3d42217e5eec98b24ee7ecf6cc6"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodAxe/reedwood_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "9cf6ccf817a36ed64aaacd14bd92d745ff50610b3320a0b92a3fb4f9a746f0b5"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_knife",
+    "source": "equipped_models/reedwood_knife",
+    "receipts": [
+      "concept/reedwood_knife/6542a8f87391aa0978f5bfb8a12eb03f990d79ada23906681733335327ca8a46/approval.json",
+      "tool_albedo/reedwood_knife/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "858b66f51879996f8d1e41f08169fbf4633e29f0644bc4b7244e205bc89a7ba2",
+      "concept_sha256": "27f5ffb94d30ff4cde598c89e87a18a803a1ff90d0abbc8287570f345871665e",
+      "atlas_sha256": "547be5bcad72e1eef745062e00f81e60a06a2399ddd894a2c812a2cd41d57565",
+      "surface_sha256": "e6d6f7461e38883e27d4d196ddd392f6e56ab832c454574f7953a4fb533683fe"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodKnife/reedwood_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "7bc3203cb1bcc229aa1ff87ae58814f483e01bc3f240f690eb125201a07ae6bc"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_mallet",
+    "source": "equipped_models/reedwood_mallet",
+    "receipts": [
+      "concept/reedwood_mallet/4a6cd545c6901ea4544710df3e728df97d420693ac8b16bf0599ae0edbab8c2a/approval.json",
+      "tool_albedo/reedwood_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "66e4c8156c4178fa3092662f4fce8324af55cf22a9a197799a17b76bcb908fdd",
+      "concept_sha256": "a2e95a582b624f2c13b40d587fceb3c488d8c206c00f046cbf02bad85228ea1c",
+      "atlas_sha256": "828eaeebdc5b602529e575d5692dfb79ddee55894708a84f5ca9594741e87afe",
+      "surface_sha256": "2f2442aace0067388c66fe2355c6a1db42a6209b1d47c8248e5637e55be74e41"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodMallet/reedwood_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "c547b09a392cb9d2dc1e8f16dc8f212b3f1b8caa19dd2031e1f61f7a0f08f1a2"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_pickaxe",
+    "source": "equipped_models/reedwood_pickaxe",
+    "receipts": [
+      "concept/reedwood_pickaxe/eb613c14ee3b25f7e2e83e1e7a1818f3ba3e0c7f5bb47882eb9fd66839fe1b9b/approval.json",
+      "tool_albedo/reedwood_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "aebc04252aaf9ed6b32941e80612d61052d793fec37a373e658c0bf6c4cb20d7",
+      "concept_sha256": "243e63444402360f73fe0920ee95518959ec71195c1d8404cae669f729c4fb52",
+      "atlas_sha256": "1ac9b6ff532a6eced9c74c24522ba3f764bb4e673e9e41a9cb7fd237c09e3d9d",
+      "surface_sha256": "8846831556fc808126d67aac9ddf2c8c3101dafba524cf320d542bc58ad1f7b3"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodPickaxe/reedwood_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "64772c7eb87d21978fb8bcc78fb707d3221e4a18c72d978bd41ce042e2f01c6b"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_sickle",
+    "source": "equipped_models/reedwood_sickle",
+    "receipts": [
+      "concept/reedwood_sickle/29ee84364331cf0b9a2f38ce1f0509ba76e95f3709998821b5a4a6987de261f3/approval.json",
+      "tool_albedo/reedwood_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "0d8a7c70b4cf0ddc3a9f824002fc6348d9f28f2284e8d0492896f86f3dc5e71b",
+      "concept_sha256": "7ef7c6a6bd67f8aff344495352429cee122c5e3da80cfc77bb9f85df87df7803",
+      "atlas_sha256": "20705c85e1afc2eb7baeae3c0a78b78584d4a881db2856c035e3957a4d6e8302",
+      "surface_sha256": "dc187d3a8d42fa44ba1645a26025a3a1f678af7f431df2c6173e8017a3654136"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodSickle/reedwood_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "73911f1e16f0b99b724e2086dd5daa8e9f297e49bee1c9b0d75a24b0f8e62cac"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_spade",
+    "source": "equipped_models/reedwood_spade",
+    "receipts": [
+      "concept/reedwood_spade/07b7588a1b45d5ab66a2361654f875bcbc6cc57ad696d64af91dfe36e20bd49b/approval.json",
+      "tool_albedo/reedwood_spade/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "7229ab487a0beabba5e3fd5b45c7274c0e13fb8b6c83a355b3be503745f7abe1",
+      "concept_sha256": "cbaad818fd6e04fa32336a211ef7f1a2aaa12c9031d1185bfe721608f04c23da",
+      "atlas_sha256": "9bc791c82ee3c8f87b271547d8f5f2d6b801516016077331af1f9db858b921ea",
+      "surface_sha256": "d0f8ad7398fbddc182a8aa1f335a67dfb5342a66bc02b6a477bcf3890c53fd36"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodSpade/reedwood_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "cbbf8aeb35433b0ce6f96af26b9479e0634bd4c1b54c95a3aacab2f333ac38f0"
+  },
+  {
+    "category": "tools",
+    "id": "reedwood_tiller",
+    "source": "equipped_models/reedwood_tiller",
+    "receipts": [
+      "concept/reedwood_tiller/94505812aff0b7e016aca2c907bea99f57d7754d9968c94f89d5528f6afb9bb4/approval.json",
+      "tool_albedo/reedwood_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/reedwood_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "a2b05df1df52fbaa0133a1c21b8da5b2909858bf3d70aaa41d899bd4f25c5b29",
+      "concept_sha256": "e05fef8218295b04b2835c42a07ca3289d085084043993c130a6e01a72afb396",
+      "atlas_sha256": "855e0c52102f945043db580be8a79798939b52c0332834ce8aa0769655cbb506",
+      "surface_sha256": "9c3286962613edd562ca6b893e69a609587d10b051c1c40ac7d89c0052662eca"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/ReedwoodTiller/reedwood_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "46527552e5423d79654fa3fc0f2765447f5453a46ad18186fd600523e3ae052e"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_axe",
+    "source": "equipped_models/rosycopper_axe",
+    "receipts": [
+      "concept/rosycopper_axe/608562b909fc642ba567781b7f4db67e51490bac3a8f066e7145e3fd28e25b34/approval.json",
+      "tool_albedo/rosycopper_axe/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "52645367febc743068b97d2f3fd44fd2d1c0bfe5bca3ac80711a794af525dd85",
+      "concept_sha256": "147cfe962fa5c58b0f573cdd37b7619b571b98942a12fc6695ef9aea258fc71c",
+      "atlas_sha256": "ac0a8dfd5b4fda93b81f3ad04b1a86430281e1bdddfc08880da74e0c657c5d6a",
+      "surface_sha256": "938f428a2b58ed70fe6a8a57595f41e9572a0e916ceb0ca017e254cb5f93ae4f"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperAxe/rosycopper_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "de92c0545d614b4abeecf78cbe30078882958414b35ddcdf785b0ebf2b549bd8"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_knife",
+    "source": "equipped_models/rosycopper_knife",
+    "receipts": [
+      "concept/rosycopper_knife/b416f52ad762bd0e91e6eaaeaa3464865ff9c1f8b85b0218f8435d6607a16c85/approval.json",
+      "tool_albedo/rosycopper_knife/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "90d177d24155a6bb1e0e4dfd58eefd127f0d248538a4457e4b6a203865327805",
+      "concept_sha256": "ca39adc9b22d31746c0684df3024830307fc0a1bc054e672cc12b5e56c793f8d",
+      "atlas_sha256": "0ea39d9e504439d90c258e9910fa909fdb88d8c20b02f6f7d04d1b92ee580843",
+      "surface_sha256": "0ffa2154ffa6899516174d73c32c2931a61fa8d0bd606dae5b3c368ae0163aec"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperKnife/rosycopper_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "1501f838c11ee8e363fbd650c125cc47e7ba79e7f41e4bc18c37ff873c22d293"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_mallet",
+    "source": "equipped_models/rosycopper_mallet",
+    "receipts": [
+      "concept/rosycopper_mallet/dbe2dbd9278fb4bf4a80b47549075fb80f42cb2cd95d47efa5a0e3adfb2d1be1/approval.json",
+      "tool_albedo/rosycopper_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "222b130309bb2770a4c1f5bed3d8028f053cfb774e8fc671095be19462ba7f32",
+      "concept_sha256": "76fd7820b616c49fc5776f33e5db7f2a9fbee93691d6989d4cdd674ef64ee738",
+      "atlas_sha256": "59540c09c8e08f4585ecdc6d646010f80bdbb3b6171998bad7c7dfdcb8ed0dbb",
+      "surface_sha256": "f33f555ce481bfa3e0df0e2293b71da9591b63ba12c054e7ef3efc6f76a9bd5a"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperMallet/rosycopper_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "1ee12d6b233a9890dd93101a3776890805f2f56e9d7cd03e8e1b3afbd85932fc"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_pickaxe",
+    "source": "equipped_models/rosycopper_pickaxe",
+    "receipts": [
+      "concept/rosycopper_pickaxe/4fbb9997be25815600e1ff20fe51aa6651eb7c759b6f8808d24c2c2f5e39e11f/approval.json",
+      "tool_albedo/rosycopper_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "9f779a78f0def3ee2f9758dad14045849886e6d17b73ea5fe02ddb8ae7492187",
+      "concept_sha256": "141679c4d16a700e365d0c7f60c1fa1b7e43627b41dc152f725c15134ffd7878",
+      "atlas_sha256": "b19a786cacb2447a509d96ecd8325ae91df2c19623178b2ba034c2bde49a56df",
+      "surface_sha256": "5882fc2606bcaf527475a9fd9c4a1e5f5f9e0c687a530d677fbbbb944d797a2e"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperPickaxe/rosycopper_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "332b3c8e0bb1e9e588a977ef359043d90397baa155902622408783765a49688f"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_sickle",
+    "source": "equipped_models/rosycopper_sickle",
+    "receipts": [
+      "concept/rosycopper_sickle/7a088cb6a94e477830c4910f74eecc3a0f7fa4175e8badf1d06a813ba4a639c9/approval.json",
+      "tool_albedo/rosycopper_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "7b65f255a1c694864dbc5f87050e0d2ad8a5aa98aba32524b1962dbba92a6ac5",
+      "concept_sha256": "b2c969bba5848e21de834b2d7d6de4617e53258bc1db241756df205bac2c72a4",
+      "atlas_sha256": "6764a8fcb63383a1c0ec49944fc8bf5f55b62a5e443a4f1fef1a9dcf5efb9b8d",
+      "surface_sha256": "a215dce13e66968dc67563800dd27301e37d1e91a639aa75fb9a10a06c0f4241"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperSickle/rosycopper_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "98b3df9769ed12924abdbf329f78fcb8ff1aece0d01f8ba087fe1854b84fb33f"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_spade",
+    "source": "equipped_models/rosycopper_spade",
+    "receipts": [
+      "concept/rosycopper_spade/93093462c132eb69b558b90f6669bcdbb5ab906018b9fa587ca7fcbaa491357e/approval.json",
+      "tool_albedo/rosycopper_spade/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "140c85faebd37e071ac9a96be2b1b558b7717f98fabd30c5d827dd0baf8673de",
+      "concept_sha256": "5b839bc16631b018ec61dbe72932a1ec0364c44a47930b0e2a1b7cb98f38cb88",
+      "atlas_sha256": "d2313667f184492d4783f423313b4595c4a10045bcaacfd0014f448bc2aaad53",
+      "surface_sha256": "a2ec2369f7d84b1f733a6ffe7d15d3a11a78cfe7eb67a99774175bf0fb57eadf"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperSpade/rosycopper_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "a4fc256d8f0665a6b1e8463f41027376016f422013c8b59634510ec74e8ce32c"
+  },
+  {
+    "category": "tools",
+    "id": "rosycopper_tiller",
+    "source": "equipped_models/rosycopper_tiller",
+    "receipts": [
+      "concept/rosycopper_tiller/6640a4578ea840a2d70cba03bf22379868f739f079e8b86c6aa401e7e133bf78/approval.json",
+      "tool_albedo/rosycopper_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/rosycopper_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "2a32533ff66febccb6a71b608402ff0d47ae010c809e433949bb182ae14cd359",
+      "concept_sha256": "60cc750a1f209ea5bf04836cb28942653345bccc9c6208f67a00dd4cf22ee8ad",
+      "atlas_sha256": "0295e6887bd692d6e139d45e34326199945ad26c46a76a176d59d387e37402bd",
+      "surface_sha256": "7378f87f7bf38531fa700cba58ed81f467af33ca535d850a7c13f4532d85f525"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/RosycopperTiller/rosycopper_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "f31fa72c0fad14cfde9ca9e9dfdd29303520b4700fa9ef2050c7a9f2786f89ef"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_axe",
+    "source": "equipped_models/starforged_axe",
+    "receipts": [
+      "concept/starforged_axe/b2d8cf182c913db972c9aa34f9eae99517606c7bfc08fe65530ee311e9609ba7/approval.json",
+      "tool_albedo/starforged_axe/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_axe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "43188d68ff79874639148b01502febacaa27a38bae6895001df2c28bcf616e3f",
+      "concept_sha256": "34fce9f4fa0b4d20aebd36ae9fa6cda52fa897dd02ce1865a8390bcf819bd858",
+      "atlas_sha256": "1cf3a6ca146d9c3704c223791fe518cb847caebaac6da0a25aa2f05d6a345e97",
+      "surface_sha256": "716a4c2a46fb4b5a8ac24e0b0c3238a72495bf993220fa2b45f169a70fa0bcce"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedAxe/starforged_axe.prefab",
+    "validation": "file verified",
+    "output_sha256": "0f1d5bf7556c1980c6685ad5d0944312b98469385a2a6ce299df939ff086480f"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_knife",
+    "source": "equipped_models/starforged_knife",
+    "receipts": [
+      "concept/starforged_knife/7aee4cab5fa020a8183754d9189a2080025d860f0c4a277b1f0e9e7e37619a44/approval.json",
+      "tool_albedo/starforged_knife/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_knife/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "784762f608fc35432bced329c58d4e378657b01b84a7a00ce727d35adf1f655c",
+      "concept_sha256": "7ed99a226363411c05fc808e4f94706969324c51245a03d9258e8217576186a5",
+      "atlas_sha256": "9131156fbe07e29c26d2c3e6a0cd6fb3753138d2c463620199303e95d5d0deda",
+      "surface_sha256": "1612e1ec1c05ffb291c334cb9ee86467d43392a0889a5239a9fd4e8798b4cfb4"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedKnife/starforged_knife.prefab",
+    "validation": "file verified",
+    "output_sha256": "23dac81efbee9984116057a6497fee24c5b18f929f27087d921f5c41c3dad78a"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_mallet",
+    "source": "equipped_models/starforged_mallet",
+    "receipts": [
+      "concept/starforged_mallet/e3d7dc8fe8805a3f19352bf9d287bff0e9c3f834e032255aef46f5b2487e659c/approval.json",
+      "tool_albedo/starforged_mallet/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_mallet/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "31d58899ff98a05b211fafe3f830a66268196ee8ecccf0cf61b83d1ce08dd342",
+      "concept_sha256": "5ed7eb258d849bb4d94131fac40642a04128c77e616ad58ce2e0667784b35202",
+      "atlas_sha256": "a746e7dcf379237f917444334d58201e2824f6602a4206dd8f5be81146d9baa6",
+      "surface_sha256": "091de0ad4c2d3fa2d909fe5a4ddd1e603762e42b1f525b0588fed0da164bf2e7"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedMallet/starforged_mallet.prefab",
+    "validation": "file verified",
+    "output_sha256": "c289e01a7fc81358030aba5fed8eb1ef218627a531afe64aeb62443b8716396c"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_pickaxe",
+    "source": "equipped_models/starforged_pickaxe",
+    "receipts": [
+      "concept/starforged_pickaxe/df6822c3f7bf3cee69f667a2663e3bebdcb07e8bd5c203c7d2c5c71dcf2057ae/approval.json",
+      "tool_albedo/starforged_pickaxe/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_pickaxe/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "68007c3c06190b81525f8552dbd29414169de1ca38b24514dff6ed0acd6255d7",
+      "concept_sha256": "9a78811fd0084186dfc7cba8a6946de58b847b330df06d230d486023db0f238c",
+      "atlas_sha256": "def94c30848c4bcd3259325bb245527893f37c825257c54ffdc1be3cf64b8c35",
+      "surface_sha256": "6a88ae31adb7bb7ca9c9d579967f3101f476771fccd1033c5638a43533f1af65"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedPickaxe/starforged_pickaxe.prefab",
+    "validation": "file verified",
+    "output_sha256": "72645a7cec8a0794b73b56159068b52209fc32c39062d49666ce140d52520caf"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_sickle",
+    "source": "equipped_models/starforged_sickle",
+    "receipts": [
+      "concept/starforged_sickle/af24255fae88d1e136698764f9baab5c53686eea2cd21f7f3e8e983f5fddf556/approval.json",
+      "tool_albedo/starforged_sickle/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_sickle/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "c5971833db5590fe5437f8815140a98e32dc77ba5e31626520315f810c86b52e",
+      "concept_sha256": "2d0d14f9e563031907acd6ec3c6b65d674cc7cf0a636eff134764220273bbbb5",
+      "atlas_sha256": "b97faf431f4b42e41f8ea9e88b48a31a6ffba1af84a2459daea09cd1127c0556",
+      "surface_sha256": "552ab21f6a340370a9d92a4ca4a5f5e816a9eb24d4c7ec6b64c9227ad6912e2c"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedSickle/starforged_sickle.prefab",
+    "validation": "file verified",
+    "output_sha256": "1593fdf2d07ee7d4d0bd0a4340791727ccc343301064db812fa0cfff37787d4e"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_spade",
+    "source": "equipped_models/starforged_spade",
+    "receipts": [
+      "concept/starforged_spade/7a0e3ba9c2691352e36a5f2ece3076cae330d66551219fca12e7b15bdbf79d43/approval.json",
+      "tool_albedo/starforged_spade/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_spade/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "ca8421491013de2cb949fea13bcb33bbe7bf2c29fffceb652c9df40d7aa5ff68",
+      "concept_sha256": "26673358924ebe8c910617e65ce9d3a6e04368a37e8008bca9023d5a85625b1f",
+      "atlas_sha256": "ae69ebcc53db24435a4216e05d9c7cae9db6d632213af8e673b3bbb31ad8477d",
+      "surface_sha256": "c8141e60fe0185cca389310418c8e04623d05ac9ac7edc6e31efc7c7b4695f39"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedSpade/starforged_spade.prefab",
+    "validation": "file verified",
+    "output_sha256": "81273446c661c1cc3b1b4263ca95784983a8342d857303c28d669a63fafb3e18"
+  },
+  {
+    "category": "tools",
+    "id": "starforged_tiller",
+    "source": "equipped_models/starforged_tiller",
+    "receipts": [
+      "concept/starforged_tiller/a40bcc54613f1fbf9e60d101496e6174a1a6f56a6e83cf77beea7686144333bd/approval.json",
+      "tool_albedo/starforged_tiller/approval.json",
+      "equipped_model_icons/inventory_icon/starforged_tiller/approval.json"
+    ],
+    "hashes": {
+      "mesh_sha256": "4603b2d6f7cee42af738de0b1223d79a45f832b34d343f35bbfbc9888e998d1c",
+      "concept_sha256": "d7616867b2063d698e964eb68ecc4b62e2fa5b10761ebd3a9bc5bf601411f0e7",
+      "atlas_sha256": "0a0a74b1121ee51868bb9e3507e3c52201fc34b9f2fef313269915b58ac08bfc",
+      "surface_sha256": "c474636b62e263b482b21aa9f96c358bbf56d6ae158b6675985c4d6baecda302"
+    },
+    "destination": "Assets/Blockiverse/Art/Models/Equipped/StarforgedTiller/starforged_tiller.prefab",
+    "validation": "file verified",
+    "output_sha256": "6b5759af478007f32f45188885cfc200e5efb013f005c55e0eb264cd76a484a8"
+  }
+]

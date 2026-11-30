@@ -2,6 +2,12 @@
 
 Record generated asset provenance here.
 
+## 2026-11-30 — Full environment, tool and inventory rollout
+
+Eric approved the staged catalog for integration. Its 173 source images include the four pilot candidates. The generation recipes and local approval receipts record prompts, visual references and exclusions. The [production manifest](rollout-catalog.json) maps each of the 229 category and ID pairs to its source, Unity destination and output hash. One equipped tool supplies both a held model and its inventory render.
+
+The Enhanced atlas uses 27 approved cutouts and 12 locally drawn entries. The 49 equipped prefabs use procedural geometry and approved surface samples. The inventory uses 48 approved standalone images, 49 renders from the equipped models, and 44 renders from the game's block geometry. The 56 previously unstaged entries were produced locally without additional API calls. See the [validation report](../testing/catalog-art-rollout.md) for the review evidence.
+
 ## 2026-11-30 — Frost Fern, Raw Rosycopper, and Flint Pickaxe pilot
 
 - Reviewer: Eric Slutz approved the pilot and subsequent Unity import.

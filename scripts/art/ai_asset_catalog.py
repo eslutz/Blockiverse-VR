@@ -218,6 +218,7 @@ def icon_entry(root: Path, item: dict, blocks: dict, rig_guids: dict, art_origin
             "status": "missing" if missing_art or not wired else "existing", "missing": bool(missing_art or not wired),
             "missing_art": missing_art, "rig_sprite_bound": wired,
             "art_origin": art_origin if png_exists else None, "source_pixels": source_pixels, "quality_flags": quality_flags,
+            "render_from_block": render_model and item["item_kind"] != "Tool",
             "selectable": not render_model or png_exists, "references": existing_references(root, paths),
             "approach": strategy, "description": f"A single readable inventory icon for {item['name']}. {strategy}"}
 
