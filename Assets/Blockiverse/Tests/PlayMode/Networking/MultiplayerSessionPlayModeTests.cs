@@ -251,6 +251,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
             observer.Configure(config);
             var local = player.GetComponent<MultiplayerSurvivalSync>();
             var authority = server.GetComponent<MultiplayerSurvivalSync>();
+            if (!server.TryGetComponent(out BlockiverseServerAuthGate gate))
+                gate = server.gameObject.AddComponent<BlockiverseServerAuthGate>();
+            if (!observer.TryGetComponent<BlockiverseServerAuthGate>(out _))
+                observer.gameObject.AddComponent<BlockiverseServerAuthGate>();
+            var proofSource = new PendingEquipmentObserverProof();
+            var originalProofSource = BlockiverseServerAuthGate.IdentityProofSource;
             bool serverRequestedVisual = false;
             void CheckPresentationRequest(BlockiverseNetworkAvatarRig rig)
             {
@@ -261,6 +267,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             BlockiverseNetworkAvatarRig.RemoteClientRigSpawned += CheckPresentationRequest;
             try
             {
+                yield return null; // Let the gate subscribe before the first connection.
                 Assert.That(server.StartServer(), Is.True);
                 Assert.That(server.NetworkManager.IsClient, Is.False);
                 Assert.That(player.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
@@ -274,21 +281,39 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 var serverRig = GetPlayerObject(server.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
                 yield return WaitFor(() => serverRig.EquippedToolId == "flint_axe", "Server did not accept the selection.");
 
+                BlockiverseServerAuthGate.IdentityProofSource = proofSource;
+                gate.ConfigureIdentityRequirement(true, (id, nonce, completed) => completed(true));
                 Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
-                yield return WaitFor(() => observer.NetworkManager.IsConnectedClient &&
+                yield return WaitFor(() => observer.NetworkManager.IsConnectedClient && proofSource.Complete != null &&
                                            observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
                                                o => o.IsPlayerObject && o.OwnerClientId == playerId),
                     "Observer did not receive the player avatar.");
                 var remote = GetPlayerObject(observer.NetworkManager, playerId);
-                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_axe") != null,
+                var observerRig = remote.GetComponent<BlockiverseNetworkAvatarRig>();
+                Assert.That(gate.IsClientAuthorized(observer.LocalClientId), Is.False);
+                Assert.That(observerRig.EquippedToolId, Is.Null, "The spawn snapshot disclosed inventory before authorization.");
+                authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
+                var playerRig = GetPlayerObject(player.NetworkManager, playerId).GetComponent<BlockiverseNetworkAvatarRig>();
+                yield return WaitFor(() => playerRig.EquippedToolId == "flint_spade",
+                    "An authorized client did not receive the equipment change.");
+                Assert.That(observerRig.EquippedToolId, Is.Null, "A change disclosed inventory before authorization.");
+                proofSource.Complete(42, "fixture-proof");
+                yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_spade") != null,
                     "The observer did not render the dedicated server's equipped state.", 15f);
                 Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
                 Assert.That(serverRig.transform.Find("Equipped Tool Grip"), Is.Null);
             }
             finally
             {
+                BlockiverseServerAuthGate.IdentityProofSource = originalProofSource;
                 BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= CheckPresentationRequest;
             }
+        }
+
+        sealed class PendingEquipmentObserverProof : IBlockiverseIdentityProofSource
+        {
+            public Action<ulong, string> Complete { get; private set; }
+            public void RequestProof(Action<ulong, string> completed) => Complete = completed;
         }
 
         [UnityTest]

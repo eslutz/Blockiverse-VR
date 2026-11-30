@@ -8,6 +8,8 @@ using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -19,7 +21,14 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator SelectedMeshFollowsTheTrackedToolHandAcrossRapidSlotChanges()
         {
+            // Install both synthetic controllers before the scene enables its referenced actions.
+            // InputTestFixture owns a separate input runtime for the duration of this test.
+            var rightDevice = InputSystem.AddDevice<XRController>();
+            var leftDevice = InputSystem.AddDevice<XRController>();
+            InputSystem.SetDeviceUsage(leftDevice, CommonUsages.LeftHand);
+            InputSystem.SetDeviceUsage(rightDevice, CommonUsages.RightHand);
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null; // Let the rig and settings persistence complete Start before editing either.
             var input = Object.FindFirstObjectByType<BlockiverseInputRig>();
             var sync = Object.FindFirstObjectByType<MultiplayerSurvivalSync>();
             var settings = input.GetComponent<BlockiverseComfortSettings>();
@@ -27,8 +36,6 @@ namespace Blockiverse.Tests.PlayMode
             var hands = input.GetComponentsInChildren<BlockiverseControllerAnchor>(true);
             Transform left = hands.Single(hand => hand.Role == BlockiverseControllerRole.Left).transform;
             Transform right = hands.Single(hand => hand.Role == BlockiverseControllerRole.Right).transform;
-            var rightDevice = InputSystem.AddDevice<XRController>();
-            var leftDevice = InputSystem.AddDevice<XRController>();
             BlockiverseControllerRole originalHand = settings.DominantHand;
             bool persist = persistence != null && persistence.enabled;
             int originalSlot = sync.SelectedHotbarSlotIndex;
@@ -38,17 +45,17 @@ namespace Blockiverse.Tests.PlayMode
                 $"hand={input.ActiveToolHand}, left tracked={left.GetComponent<BlockiverseControllerAnchor>().IsTracked}, " +
                 $"right tracked={right.GetComponent<BlockiverseControllerAnchor>().IsTracked}, " +
                 $"published tracking={sync.LocalToolHandTracked}, slot={sync.SelectedHotbarSlotIndex}, " +
-                $"tool={sync.LocalEquippedToolId}, keyboard={BlockiverseKeyboardHandVisibilityController.KeyboardVisible}.";
+                $"tool={sync.LocalEquippedToolId}, keyboard={BlockiverseKeyboardHandVisibilityController.KeyboardVisible}; " +
+                $"left {TrackingDiagnostics(left, leftDevice)}; right {TrackingDiagnostics(right, rightDevice)}";
             try
             {
                 if (persistence != null)
                     persistence.enabled = false;
-                InputSystem.SetDeviceUsage(leftDevice, CommonUsages.LeftHand);
-                InputSystem.SetDeviceUsage(rightDevice, CommonUsages.RightHand);
                 Press(leftDevice.isTracked);
                 Press(rightDevice.isTracked);
-                Set(leftDevice.trackingState, 3);
-                Set(rightDevice.trackingState, 3);
+                InputSystem.Update();
+                InputState.Change(leftDevice.trackingState, 3);
+                InputState.Change(rightDevice.trackingState, 3);
                 settings.DominantHand = BlockiverseControllerRole.Right;
                 inventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
                 inventory.SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
@@ -70,9 +77,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(left.Find("flint_pickaxe"), Is.Null);
                 Assert.That(left.Find("reedwood_axe"), Is.Null);
 
-                Set(leftDevice.trackingState, 2); // Rotation alone leaves a stale grip position.
+                InputState.Change(leftDevice.trackingState, 2); // Rotation alone leaves a stale grip position.
                 yield return Until(() => left.Find("flint_sickle") == null, "hidden after partial tracking", CurrentState);
-                Set(leftDevice.trackingState, 3);
+                InputState.Change(leftDevice.trackingState, 3);
                 yield return Until(() => left.Find("flint_sickle") != null, "sickle after tracking recovered", CurrentState);
                 inventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 1));
                 yield return Until(() => left.Find("flint_sickle") == null, "cleared after selecting a block", CurrentState);
@@ -90,12 +97,24 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        static string TrackingDiagnostics(Transform hand, XRController device)
+        {
+            var driver = hand.GetComponent<TrackedPoseDriver>();
+            InputAction action = driver.trackingStateInput.action;
+            string controls = string.Join(", ", action.controls.Select(c =>
+                $"{c.path}({c.device.deviceId})={((IntegerControl)c).ReadValue()} enabled={c.device.enabled}"));
+            return $"driver={driver.isActiveAndEnabled}, action={action.name}/{action.type} enabled={action.enabled}, " +
+                   $"bindings=[{string.Join(", ", action.bindings.Select(b => b.effectivePath))}], controls=[{controls}], " +
+                   $"injected={device.deviceId}/{device.trackingState.ReadValue()}";
+        }
+
         static IEnumerator Until(Func<bool> ready, string expected, Func<string> currentState)
         {
             float deadline = Time.realtimeSinceStartup + 15f;
             while (!ready() && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(ready(), Is.True, $"Expected {expected}. {currentState()}");
+            if (!ready())
+                Assert.Fail($"Expected {expected}. {currentState()}");
         }
 
         [UnityTearDown]

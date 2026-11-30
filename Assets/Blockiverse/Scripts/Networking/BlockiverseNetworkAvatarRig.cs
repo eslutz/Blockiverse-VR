@@ -93,7 +93,7 @@ namespace Blockiverse.Networking
         float nextPoseSendTime;
         float nextTrackingFallbackSearchTime;
 
-        internal struct EquippedTool : INetworkSerializable, IEquatable<EquippedTool>
+        internal struct EquippedTool : INetworkSerializable
         {
             public FixedString64Bytes Id;
             public bool Left;
@@ -103,11 +103,9 @@ namespace Blockiverse.Networking
                 serializer.SerializeValue(ref Id);
                 serializer.SerializeValue(ref Left);
             }
-
-            public bool Equals(EquippedTool other) => Id.Equals(other.Id) && Left == other.Left;
         }
 
-        readonly NetworkVariable<EquippedTool> equippedTool = new();
+        EquippedTool equippedTool;
         MultiplayerSurvivalSync survivalSync;
         BlockiverseServerAuthGate authGate;
         int requestedToolSlot = -1;
@@ -118,7 +116,7 @@ namespace Blockiverse.Networking
         public static event Action<BlockiverseNetworkAvatarRig> RemoteClientRigSpawned;
         public event Action RigDespawned;
         public string EquippedToolId { get; private set; }
-        public bool EquippedToolIsLeft => equippedTool.Value.Left;
+        public bool EquippedToolIsLeft => equippedTool.Left;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale;
 
         public bool FallbackProxyEnabled => fallbackProxyEnabled;
@@ -163,10 +161,8 @@ namespace Blockiverse.Networking
             authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
             requestedToolSlot = -1;
             lastSentToolSlot = int.MinValue;
-            if (IsServer)
-                equippedTool.Value = default;
-            equippedTool.OnValueChanged += OnEquippedToolChanged;
-            OnEquippedToolChanged(default, equippedTool.Value);
+            if (authGate != null)
+                authGate.ClientAuthorized += SendEquipmentTo;
             EnsureFallbackProxy();
             RefreshAvatarMode();
             ApplyFallbackPalette();
@@ -187,8 +183,9 @@ namespace Blockiverse.Networking
         public override void OnNetworkDespawn()
         {
             RigDespawned?.Invoke();
-            equippedTool.OnValueChanged -= OnEquippedToolChanged;
-            EquippedToolId = null;
+            if (authGate != null)
+                authGate.ClientAuthorized -= SendEquipmentTo;
+            ApplyEquippedTool(default);
             hasRemotePose = false;
             IsPoseStale = false;
             IsStreamStale = false;
@@ -196,10 +193,37 @@ namespace Blockiverse.Networking
             targetRemotePose = smoothedRemotePose = AvatarPose.Default;
         }
 
-        void OnEquippedToolChanged(EquippedTool previous, EquippedTool current)
+        void ApplyEquippedTool(EquippedTool current)
         {
+            equippedTool = current;
             EquippedToolId = current.Id.Length == 0 ? null : current.Id.ToString();
         }
+
+        // NGO synchronizes the avatar as soon as the transport connects, before a dedicated
+        // server's post-connect challenge completes. Equipment reveals inventory contents,
+        // so filter the initial snapshot per recipient as well as every later update.
+        protected override void OnSynchronize<T>(ref BufferSerializer<T> serializer)
+        {
+            EquippedTool initial = default;
+            if (serializer.IsWriter && CanDiscloseEquipment(m_TargetIdBeingSynchronized))
+                initial = equippedTool;
+            initial.NetworkSerialize(serializer);
+            if (serializer.IsReader)
+                ApplyEquippedTool(initial);
+        }
+
+        bool CanDiscloseEquipment(ulong recipient) => authGate == null || authGate.IsClientAuthorized(recipient);
+
+        void SendEquipmentTo(ulong recipient)
+        {
+            if (recipient == NetworkManager.ServerClientId || !NetworkObject.IsNetworkVisibleTo(recipient) ||
+                !CanDiscloseEquipment(recipient))
+                return;
+            ReceiveEquipmentRpc(equippedTool, RpcTarget.Single(recipient, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void ReceiveEquipmentRpc(EquippedTool current, RpcParams rpcParams = default) => ApplyEquippedTool(current);
 
         // Selection changes reliably, independently of the unreliable 30 Hz pose stream.
         // The owner sends only a slot and hand. Re-read the host's stack even when the slot
@@ -227,8 +251,11 @@ namespace Blockiverse.Networking
             string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
                 ? survivalSync.ResolveEquippedToolId(OwnerClientId, requestedToolSlot) : null;
             bool showLeft = id != null && requestedToolLeft;
-            if (id != EquippedToolId || showLeft != EquippedToolIsLeft)
-                equippedTool.Value = new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft };
+            if (id == EquippedToolId && showLeft == EquippedToolIsLeft)
+                return;
+            ApplyEquippedTool(new EquippedTool { Id = new FixedString64Bytes(id ?? string.Empty), Left = showLeft });
+            foreach (ulong recipient in NetworkManager.ConnectedClientsIds)
+                SendEquipmentTo(recipient);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
