@@ -1,0 +1,72 @@
+# AI asset generation
+
+Run the AI commands through the existing art generator. They use Python and Pillow during development and write candidates, contact sheets, and staged approvals to the ignored `.blockiverse-art/` directory. Unity and the released game consume conventional art files. The AI commands leave the live asset tree alone.
+
+## Catalog and representation
+
+| Category | Current coverage | Production approach |
+| --- | --- | --- |
+| Environment | 39 registered environment entries with existing art | Use the chunk mesher's crossed alpha-cutout geometry for upright grass, flowers, reeds, shrubs, and ferns. A single facing sprite looks flat from the side in stereo. Preserve existing cubes and decals. Evaluate small opaque low-poly meshes for mushroom clusters, fallen branches, and rounded rocks where depth is visible. Batch repeated elements and measure alpha overdraw. |
+| Equipped tools | 49 canonical tool IDs have no equipped mesh and presentation binding | Generate a design reference and material samples. Model a UV-mapped working head and grip in meters. Start with one mesh and one material, use shape and material color to differentiate categories and tiers, and render inventory art from the same mesh. |
+| Inventory | 141 registered items have sprites wired in the XR rig. 71 have procedural baselines and seven current sprites lack transparent pixels. | Use existing block-face textures for block renders, the equipped mesh for tool renders, and generated or edited isolated art for resources and crafted items that lack suitable geometry. Prepare at 64 px and review at the nominal 48 px hotbar and crafting size. |
+
+The manifest reports the item and block IDs, art paths, sprite bindings, source dimensions and alpha coverage, vegetation placement, and proposed approaches. It distinguishes current Survival biome scatter from intended habitats. Frost Fern currently scatters in Tundra, for example, and Hanging Reed has an existing Creative asset with zero Survival scatter entries. Mushroom, branch and rock variants are proposals awaiting placement decisions. See the [biome and vegetation ruleset](../rulesets/voxel_biome_vegetation_ruleset.md), [survival ruleset](../rulesets/voxel_survival_ruleset.md), and [Quest rendering policy](../adr/0006-quest-openxr-rendering-and-asset-policy.md).
+
+## Setup and cost
+
+Use Python 3.11 or newer with Pillow 13.0.0 for image editing inputs, image validation, and preparation. For example, with an existing `uv` installation, run `uv run --no-project --with pillow==13.0.0 python` in place of `python` below. The direct image client uses Python's standard library. [Pillow 13.0.0 release notes](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html)
+
+Configure `OPENAI_API_KEY` in the process environment using a local secret store. The CLI also accepts `BLOCKIVERSE_OPENAI_KEY_FILE` pointing to an absolute file outside the checkout, containing either the key alone or one `OPENAI_API_KEY=…` entry. Use a project belonging to the organization that received the credits. Set `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID` when the request needs explicit organization and project routing. Check the grant and balance in the API billing dashboard. An organization may need verification before it can use GPT Image. [Credit coverage and activation](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) · [Image API guide](https://developers.openai.com/api/docs/guides/image-generation)
+
+As verified on November 30, 2026, the eligible ChatGPT Pro $200 tier grants $200 per full billing period and covers the Images API, including edits. The default GPT-Image-2.6 Flare uses Standard rates of $5 per million input text tokens, $8 per million input image tokens, and $30 per million output image tokens. Sunburst, GPT-Image-2.5 Flare and Sunburst, and GPT-Image-2 are also selectable. The default is one medium-quality 1024×1024 PNG per request. The CLI supports three sizes and explicit quality settings. [OpenAI API pricing](https://developers.openai.com/api/docs/pricing) · [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare)
+
+Each request reserves a conservative amount before submission and records the token-based estimate when available. The two-variation pilot reserves $4.65 of a cumulative local $10 ceiling. The provider bills actual token use and the API endpoint has no dollar-limit field. The local ledger covers this checkout's requests. Consult the Platform dashboard for billed usage and any other consumers of the credit balance. [Image cost calculator](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs)
+
+## Generate and refine
+
+```sh
+python scripts/art/generate-art-assets.py ai manifest
+python scripts/art/generate-art-assets.py ai manifest --category tools --missing-only
+python scripts/art/equipped_tool_prototype.py
+python scripts/art/generate-art-assets.py ai generate --preset pilot --variants 2 --budget 10 --dry-run
+python scripts/art/generate-art-assets.py ai generate --preset pilot --variants 2 --budget 10 --execute
+python scripts/art/generate-art-assets.py ai usage
+python scripts/art/generate-art-assets.py ai preview --name pilot
+```
+
+The pilot recipe in [ai-art-direction.json](../../scripts/art/ai-art-direction.json) covers Frost Fern cutouts, Flint Pickaxe concepts and knapped-flint base color, and Raw Rosycopper icons. It references first-party source art for the fern and ore. With two variations it uses four generation requests and four edits. Stop after reviewing this selection before expanding to the catalog.
+
+Use `--asset environment:frost_fern` or repeat `--asset` to select a few entries. Use `--category` and optionally `--missing-only` for a category. Use `--batch path.json` for a JSON array of rows such as `{"asset":"tools:flint_pickaxe","profile":"tool_albedo","prompt":"Cool, matte flint.","references":["path/to/approved.png"]}`. Relative references resolve from the repository root. Repeat `--reference` to attach reviewed images, or use `--catalog-references` to include the existing first-party art listed by the manifest. References turn generation into an edit. Confirm those files may be uploaded to OpenAI and match the subject.
+
+```sh
+python scripts/art/generate-art-assets.py ai generate --asset tools:flint_pickaxe --reference .blockiverse-art/flint_pickaxe/flint_pickaxe_reference.png --round mesh-reference --dry-run
+python scripts/art/generate-art-assets.py ai refine FULL_JOB_ID --prompt "Simplify the silhouette and keep the flint palette." --dry-run
+```
+
+The default is dry-run. To resume, rerun the same selection, settings, and round with `--execute`. Completed requests are cached by candidate identity, full prompt, request settings and reference hashes. A new `--round` creates a regeneration. Refinement uses the saved candidate as the first image input and links the new job to its source. The local SQLite ledger records prompt, references, usage, request ID, outcome, and original PNG. Back up the ignored directory if you need to resume from another checkout. Larger selections or a budget above $10 require documented owner approval before using `--allow-large-batch`.
+
+The CLI retries short rate-limit responses up to the configured count. It keeps the reservation on uncertain or interrupted requests and skips those candidates on resume. Definitive rejections and exhausted retries also require a new round. After fixing the cause, select only the affected jobs for that round so completed jobs remain cached. For uncertain requests, first reconcile `ai usage` with the Platform dashboard. Only the original local cache can resume a request without resubmitting it.
+
+## Review and Unity integration
+
+1. Review the checked transparency preview and the small-size thumbnail on the contact sheet. Use distinct sheet names as candidates are added. Choose by full job ID from the preview output. For tools, compare the working-head shape, grip clearance, and material color with the staged mesh. For plants, check the root baseline, clean alpha, and absence of fine isolated pixels.
+2. Run `python scripts/art/generate-art-assets.py ai approve FULL_JOB_ID --reviewer "Reviewer Name"` after human selection. For images with a Unity destination this stages a PNG, metadata, and a receipt with source and output hashes. A concept approval stages a visual reference and receipt. New cutouts use 128 px with mipmaps and alpha coverage preservation. Item icons use 64 px with transparent framing. Square opaque tool samples prepare at 128 px. The approval command never writes to Unity's live Assets directory.
+3. For the Flint Pickaxe, run `python scripts/art/equipped_tool_prototype.py --flint-surface PATH_TO_APPROVED_SAMPLE --output .blockiverse-art/flint_pickaxe_reviewed`. The optional sample fills the flint swatch in the 512 px UV atlas. Export includes an OBJ, MTL, albedo, a render reference, and the 64 px icon from the same geometry. The 364-triangle model uses one material, a grip-centered origin, and meter-scale dimensions of approximately 0.41 × 0.55 × 0.08 m. Test a URP material, verify normals and axes after Unity import, and bind the dominant-hand transform at the grip. The prototype currently has no runtime equipment binding.
+4. Import candidates in a scratch Unity project or an isolated review scene. For the fern, compare the standalone cutout on crossed planes against the current atlas foliage. A production environment change needs a rendering and placement decision and must preserve canonical IDs, terrain art, and atlas geometry. For the item icon, inspect the existing sprite GUID and importer metadata first. If an existing icon is approved for replacement, promote it manually with the same GUID and add its canonical ID to the JSON array in `scripts/art/approved-item-icons.json` in the same change. The legacy generator protects listed icons. Copy only approved Unity files to their intended locations and add the durable design provenance and reviewer decision to the [prompt log](prompt-log.md).
+5. Run the project's [Unity validation commands](../testing/README.md). On Quest, compare the fern at near and far distances in both eyes, including dense terrain. Check tool scale, orientation, handedness, hand overlap, and similarity to its icon. Check the ore icon in the hotbar, inventory and crafting panels. Capture a comparable baseline and candidate frame profile for dense foliage. Follow the [Quest performance runbook](../testing/performance/README.md).
+
+The milestone tests can run without contacting OpenAI.
+
+For other equipped tools, pass `--item-id CANONICAL_TOOL_ID` and the staged working-head texture as `--flint-surface`. The exporter has seven procedural head shapes shared across the existing material tiers. The rendered icon uses the exported mesh and atlas. Concept art is retained as a visual reference for review. Verify hand placement and silhouette in Unity before promoting a model.
+
+### Pilot validation
+
+On November 30, 2026, the approved Raw Rosycopper and Flint Pickaxe sprites were imported at their canonical item paths with their original Unity GUIDs. The Frost Fern cutout and Flint Pickaxe model were imported as standalone review assets. Terrain still selects the atlas fern. The grip test uses a posed controller stand-in to check tool dimensions before runtime hand integration.
+
+Run the `Blockiverse.Tests.EditMode.PilotArtImportEditModeTests` fixture with Unity 6000.5.8f1. Use a graphics-enabled editor for the preview case. The five cases verify the rig's inventory sprite bindings, Android texture settings, the 364-triangle model and its meter-scale grip, and a rendered comparison in `TestResults/Unity/PilotArtUnityPreview.png`. The preview shows the atlas source fern, the approved cutout on three crossing planes, and the textured Flint Pickaxe. Inspect the dark pickaxe head against the in-game background on Quest.
+
+The Meta XR Simulator 207.1 smoke test ran Boot in a focused Quest 3 OpenXR session. It captured both eyes with the source fern and the approved cutout at approximately 1.5 m and 3.5 m. A temporary pickaxe attachment stayed at the tracked right-controller origin across two poses. The live inventory panel displayed both approved sprites from an in-memory inventory. Captures are in `TestResults/Unity/PilotMetaLeft.png`, `PilotMetaRight.png`, and `PilotMetaInventory.png`. The pickaxe reads at arm’s length, with some loss of head detail against the darker terrain. Physical headset validation is deferred.
+
+```sh
+python -m unittest discover -s scripts/art -p 'test*.py'
+```

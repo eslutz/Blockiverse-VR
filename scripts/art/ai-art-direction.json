@@ -1,0 +1,53 @@
+{
+  "default_model": "gpt-image-2.6-flare",
+  "default_quality": "medium",
+  "shared": "Create original production art for Blockiverse VR, a colorful storybook explorer set in a low-poly voxel world. Use softened toy-like facets, restrained handcrafted details, clear silhouettes, broad color masses, and high value contrast at headset distance. Keep materials matte and use a small cohesive palette. Treat supplied references as first-party project art and follow the relationship described in the prompt.",
+  "exclusions": "No text, logos, watermarks, interface, frames, photorealism, third-party game references, heavy outlines, ground shadows, or clutter. Keep away from common stock voxel game silhouettes.",
+  "profiles": {
+    "environment_cutout": {
+      "background": "transparent",
+      "prompt": "Isolate one upright plant as a front orthographic texture for a double-sided crossed-plane prop. Keep the stem rooted on a common flat baseline with a little transparent padding. Organize fronds in a compact broad silhouette with a few large gaps. Use no ground, soil, cast shadow, perspective floor, or translucent haze. Keep edges crisp and the plant opaque."
+    },
+    "concept": {
+      "background": "transparent",
+      "prompt": "Show one complete equipped tool as a production reference in near-orthographic three-quarter view, with the shaft upright and full head, tang, binding, butt, and grip visible. Give the working head an identifiable profile and make the grip thick enough to read in a VR hand. Use broad, simple faceted parts that can be modeled in low-poly geometry."
+    },
+    "tool_albedo": {
+      "background": "opaque",
+      "prompt": "Fill a square with a flat, matte base-color texture sample for the tool's primary working material. Show only the surface from directly above, evenly lit. Use large, low-frequency variations suitable for a small UV atlas swatch. No prop illustration, bevels, directional shading, normal-map effects, texture atlas, material labels, or empty margins."
+    },
+    "inventory_icon": {
+      "background": "transparent",
+      "prompt": "Render one item centered as an isolated inventory icon in consistent isometric-like three-quarter view, lit softly from the upper left. Keep the complete object in frame with clean transparent padding. Use one dominant silhouette, two to four value groups and minimal internal noise. Design for a 64 px source displayed at roughly 48 px."
+    }
+  },
+  "variants": [
+    "Lead with the most recognizable silhouette and the canonical material colors.",
+    "Explore a slightly fuller silhouette and warmer secondary accents, while preserving the canonical materials.",
+    "Explore a more angular silhouette with a restrained cooler secondary accent.",
+    "Use compact proportions and particularly clear separation between the main material colors."
+  ],
+  "presets": {
+    "pilot": [
+      {
+        "asset": "environment:frost_fern",
+        "catalog_references": true,
+        "prompt": "Build a fan of sturdy muted teal fronds with pale frosted tips and a cool forest-green core. The block texture is a palette guide. Prefer a few large readable leaflets with a tapered branching shape."
+      },
+      {
+        "asset": "tools:flint_pickaxe",
+        "prompt": "Make an asymmetrical blue-gray knapped flint crescent, with a long downward pick end and a shorter squared spall end. Use a warm amber timber shaft, warm ochre fiber tie at the socket, muted teal grip wrap, and a small brass-tan butt accent."
+      },
+      {
+        "asset": "tools:flint_pickaxe",
+        "profile": "tool_albedo",
+        "prompt": "The material is a single field of cool slate-blue knapped flint. Use a few subtle lighter-blue flecks and broad tone changes. This sample will fill the stone-only swatch of a separate tool UV atlas."
+      },
+      {
+        "asset": "icons:raw_rosycopper",
+        "catalog_references": true,
+        "prompt": "Depict the collected nugget with one robust grouping of rosy orange copper faces and a dark muted violet-slate inclusion. Use the first reference for item identity and the ore-bearing block references for color. The icon shows loose ore rather than a block."
+      }
+    ]
+  }
+}

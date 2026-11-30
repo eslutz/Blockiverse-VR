@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+import json
 import math
 import os
 import struct
 import zlib
+from pathlib import Path
 
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -859,7 +861,7 @@ def paeth(a, b, c):
 
 def read_rgba_png(relative_path):
     path = os.path.join(ROOT, relative_path)
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError(f"Not a PNG: {relative_path}")
 
@@ -946,8 +948,8 @@ def guid_for(path):
     return META_GUIDS[path][:32]
 
 
-def write_folder_meta(relative_path):
-    path = os.path.join(ROOT, f"{relative_path}.meta")
+def write_folder_meta(relative_path, *, output_root=None):
+    path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
     if os.path.exists(path):
         return
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
@@ -972,8 +974,10 @@ def write_texture_meta(
     aniso=1,
     android_texture_compression=0,
     preserve_alpha_coverage=False,
+    *,
+    output_root=None,
 ):
-    path = os.path.join(ROOT, f"{relative_path}.meta")
+    path = os.path.join(ROOT if output_root is None else output_root, f"{relative_path}.meta")
     texture_type = 8 if sprite else 0
     sprite_mode = 1 if sprite else 0
     # Colour dilation. Unity only bleeds the nearest opaque RGB into fully-transparent texels when
@@ -1152,7 +1156,33 @@ def write_texture_set_atlas(set_id):
     )
 
 
+def approved_item_icons(canonical_ids=None, *, check_files=True):
+    manifest = Path(ROOT) / "scripts/art/approved-item-icons.json"
+    if not manifest.exists():
+        return frozenset()
+
+    approved = json.loads(manifest.read_text(encoding="utf-8"))
+    if canonical_ids is None:
+        from ai_asset_catalog import read_blocks, read_items
+
+        source_root = Path(__file__).resolve().parents[2]
+        canonical_ids = {item["id"] for item in read_items(source_root, read_blocks(source_root))}
+    if not isinstance(approved, list) or any(
+        not isinstance(item_id, str) or item_id not in canonical_ids for item_id in approved
+    ):
+        raise ValueError(f"{manifest.name} must list canonical item IDs")
+    if len(approved) != len(set(approved)):
+        raise ValueError(f"{manifest.name} contains duplicate item IDs")
+    if check_files:
+        for item_id in approved:
+            icon = Path(ROOT) / ITEM_DIR / f"{item_id}.png"
+            if not icon.is_file() or not icon.with_suffix(".png.meta").is_file():
+                raise ValueError(f"Reviewed item icon {item_id} requires its PNG and Unity metadata")
+    return frozenset(approved)
+
+
 def write_assets():
+    reviewed_icons = approved_item_icons()
     for folder in [
         "Assets/Blockiverse/Art/Textures",
         "Assets/Blockiverse/Art/Textures/Blocks",
@@ -1188,6 +1218,8 @@ def write_assets():
 
     for item in ITEMS:
         name = item[0]
+        if name in reviewed_icons:
+            continue
         write_png(f"{ITEM_DIR}/{name}.png", make_item_icon(item))
         write_texture_meta(f"{ITEM_DIR}/{name}.png", sprite=True, max_size=64)
 
@@ -1203,4 +1235,12 @@ def write_assets():
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:2] == ["ai"]:
+        from ai_asset_pipeline import main
+
+        sys.exit(main(sys.argv[2:]))
+    if len(sys.argv) != 1:
+        sys.exit("Usage: generate-art-assets.py [ai ...]")
     write_assets()
