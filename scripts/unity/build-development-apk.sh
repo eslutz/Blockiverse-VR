@@ -6,7 +6,13 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
-UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity}"
+if [[ -z "${UNITY_EDITOR:-}" ]]; then
+  case "$(uname -s)" in
+    MINGW*|MSYS*) UNITY_EDITOR="$(cygpath -u "${ProgramFiles:-C:/Program Files}")/Unity/Hub/Editor/$EDITOR_VERSION/Editor/Unity.exe" ;;
+    Linux) UNITY_EDITOR="$HOME/Unity/Hub/Editor/$EDITOR_VERSION/Editor/Unity" ;;
+    *) UNITY_EDITOR="/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity" ;;
+  esac
+fi
 OUTPUT_PATH="${1:-${UNITY_ANDROID_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/Android/BlockiverseVR-development.apk}}"
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
 
@@ -31,6 +37,13 @@ if ! printf '%s' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
 fi
 
 mkdir -p "$(dirname "$OUTPUT_PATH")"
+OUTPUT_PATH="$(cd "$(dirname "$OUTPUT_PATH")" && pwd)/$(basename "$OUTPUT_PATH")"
+
+# The SDK's editor initializer runs before the C# build method. Seed its empty
+# preset directory on a clean checkout. Existing imported source assets stay intact.
+preset_dir="$PROJECT_ROOT/Assets/Oculus/Avatar2_SampleAssets/SampleAssets/SampleAssets"
+mkdir -p "$preset_dir"
+touch "$preset_dir/.blockiverse-no-sample-presets"
 
 unity_args=(
   -batchmode
@@ -40,7 +53,7 @@ unity_args=(
   -projectPath "$PROJECT_ROOT"
   -executeMethod Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
   -blockiverseBuildOutput "$OUTPUT_PATH"
-  -logFile -
+  -logFile "${UNITY_BUILD_LOG:-${OUTPUT_PATH%.apk}.log}"
 )
 
 # A local development build does NOT stamp a version (ADR 0005). It keeps whatever
@@ -62,6 +75,7 @@ fi
 {
   echo "Building Blockiverse Android development APK"
   echo "  output: $OUTPUT_PATH"
+  echo "  log: ${UNITY_BUILD_LOG:-${OUTPUT_PATH%.apk}.log}"
   echo "  versionName: ${UNITY_ANDROID_VERSION_NAME:-<unchanged from ProjectSettings>}"
   echo "  versionCode: ${UNITY_ANDROID_VERSION_CODE:-<unchanged from ProjectSettings>}"
 }
