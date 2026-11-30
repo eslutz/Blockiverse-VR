@@ -1,5 +1,7 @@
 # Blockiverse VR Project Memory
 
+- 2026-11-30 editor upgrade. Unity 6000.6.11f1 and Addressables 5.0.0 produced a locally verified, signed ARM64 development APK with all 49 equipped-tool bundles. The Windows editor installation includes Android SDK, NDK and OpenJDK. See the [Android verification record](docs/testing/catalog-art-rollout.md#android-smoke-build).
+
 - 2026-11-30 catalog art rollout. Enhanced uses 39 refreshed environment entries, all 141 inventory sprites resolve, and 49 equipped models attach to tracked local or replicated remote hands. Multiplayer protocol is 3. Staged approvals remain under ignored `.blockiverse-art/`. See the [validation report](docs/testing/catalog-art-rollout.md) for Unity, simulator, Android and deferred headset gates. The [art workflow](docs/art-direction/ai-asset-pipeline.md) explains offline reproduction.
 
 ## Purpose

@@ -152,13 +152,17 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(uiInputModule.enableXRInput, Is.True);
             Assert.That(uiInputModule.enableMouseInput, Is.False);
             Assert.That(uiInputModule.enableTouchInput, Is.False);
+            var inputRig = UnityEngine.Object.FindFirstObjectByType<BlockiverseInputRig>();
+            Assert.That(inputRig, Is.Not.Null);
+            string toolHandMap = inputRig.ActiveToolHand == BlockiverseControllerRole.Left
+                ? BlockiverseInputActionNames.LeftHandMap : BlockiverseInputActionNames.RightHandMap;
             AssertUiActionReference(
                 uiInputModule.leftClickAction,
-                BlockiverseInputActionNames.RightHandMap,
+                toolHandMap,
                 BlockiverseInputActionNames.UiPress);
             AssertUiActionReference(
                 uiInputModule.scrollWheelAction,
-                BlockiverseInputActionNames.RightHandMap,
+                toolHandMap,
                 BlockiverseInputActionNames.UiScroll);
             // Submit and Navigate must stay unbound: the ray interactor already turns UI Press
             // into a pointer click, and routing the same action through Submit fired the

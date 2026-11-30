@@ -57,4 +57,10 @@ For the foliage comparison, import the pre-refresh Enhanced atlas from revision 
 
 ## Android smoke build
 
+On November 30, 2026, the local Windows smoke build succeeded with Unity 6000.6.11f1 (34837772f4f8) and Addressables 5.0.0. The development APK is `TestResults/Unity/Rollout/Blockiverse-6000.6.11f1.apk` (188,797,855 bytes). Its SHA-256 is `8157448f4f603890f837365db4000771987517200e9531d4abf97e26b116918d`.
+
+Android SDK Build Tools 36.0.0 verified the APK v2 signature and reported the debuggable package `dev.ericslutz.blockiversevr` with ARM64 native code. ZIP integrity passed for every entry, including the Unity player library, compiled Android code, Addressables catalog and 49 equipped-tool bundles. The build log is `UpgradeAndroid2.log`. Physical Quest validation remains deferred.
+
+On this editor the repository PlayMode suite passed all 148 cases. The EditMode suite had 1,713 passes, the same five baseline failures listed above, and one graphics-only skip. The local results are `UpgradePlayFinal.xml` and `UpgradeEditFinal.xml`.
+
 The Windows build at `99cfceb` completed Android Addressables packing. Unity then stopped when Windows Application Control blocked the pinned editor's `PlayerBuildProgramLibrary.dll` with error `0x800711C7`. This attempt produced no APK. The repository's Quest CI workflow supports an independent Linux build using the same editor and `BlockiverseBuildSmoke.BuildDevelopmentAndroid`.

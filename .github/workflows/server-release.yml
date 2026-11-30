@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UNITY_VERSION: 6000.5.8f1
+  UNITY_VERSION: 6000.6.11f1
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/blockiverse-server
 
 jobs:
@@ -55,9 +55,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: unity-library-server-${{ runner.os }}-LinuxServer-6000.5.8f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
+          key: unity-library-server-${{ runner.os }}-LinuxServer-6000.6.11f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
           restore-keys: |
-            unity-library-server-${{ runner.os }}-LinuxServer-6000.5.8f1-
+            unity-library-server-${{ runner.os }}-LinuxServer-6000.6.11f1-
             unity-library-server-${{ runner.os }}-LinuxServer-
 
       - name: Compute server version
@@ -97,7 +97,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 6000.5.8f1
+          unityVersion: 6000.6.11f1
           targetPlatform: StandaloneLinux64
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildLinuxServer
           versioning: None

@@ -526,7 +526,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clientSession.UnityTransport.MaxConnectAttempts = 1;
             LanAddressField(clientMenu).value = BlockiverseNetworkConfig.DefaultAddress;
 
-            LogAssert.Expect(LogType.Error, "Failed to connect to server.");
+            LogAssert.Expect(LogType.Error, new Regex(@"^Failed to connect to server\. Possible reasons:"));
             clientMenu.JoinLanSession();
             yield return WaitFor(
                 () => clientSession.CurrentState == BlockiverseConnectionState.Disconnected &&
