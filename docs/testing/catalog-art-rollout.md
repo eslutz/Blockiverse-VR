@@ -12,11 +12,16 @@ The November 30, 2026 rollout covers 229 category and ID pairs. The same tool ha
 
 ## Unity and multiplayer
 
-Unity version was 6000.5.8f1. The art suite runs offline with `python -m unittest discover -s scripts/art -p 'test*.py'`. All 20 tests passed. With private staging available, `python scripts/art/reconcile_catalog.py` also verified the 229 entries against the approved source files.
+Unity version was 6000.5.8f1. The art suite runs offline with `python -m unittest discover -s scripts/art -p 'test*.py'`. All 20 tests passed both in the development checkout and in a fresh checkout of `5523aac` without private staging. With private staging available, `python scripts/art/reconcile_catalog.py` also verified the 229 entries against the approved source files.
 
 Use `scripts/unity/run-tests.sh --platform EditMode` and `scripts/unity/run-tests.sh --platform PlayMode` for the repository suites. Enable graphics and select the installed Meta XR Simulator runtime for PlayMode. The rollout fixtures exercise canonical inventory lookups, deterministic block renders, grip pivots, material assignments, slot changes, controller tracking, authoritative inventory, observer authorization and dedicated-server behavior.
 
-Five existing EditMode failures reproduced in an isolated checkout of the pilot revision `e8ed027`, before the environment, inventory and networking rollout. Four concern localization or menu declarations. The fifth uses a Unix-style path in the save-path test on Windows. The five reproduction cases and their assertion messages are in `Before.xml`.
+| Unity gate | Result |
+| --- | --- |
+| PlayMode | **148 passed out of 148.** Includes hand switching, rapid selection and partial tracking loss on the real Boot rig, host/client equipment, a late observer, reconnect, and dedicated-server authorization. |
+| EditMode | **1,713 passed, five failed, one skipped** out of 1,719. All three catalog art tests passed. The headless run skipped the graphics-only pilot preview. |
+
+All five EditMode failures reproduced in an isolated checkout of the pilot revision `e8ed027`, before the environment, inventory and networking rollout. Four concern localization or menu declarations. The fifth uses a Unix-style path in the save-path test on Windows. The five reproduction cases and their assertion messages are in `Before.xml`.
 
 ## Stereo review
 
@@ -44,7 +49,7 @@ The run writes evidence under `TestResults/Unity/Rollout/`. Per repository polic
 | `RemoteLeftHand-*.png`, `RemoteRightHand-*.png` | Networked guest's pickaxe viewed from the host |
 | `hotbar-*.png`, `inventory-*.png`, `crafting-*.png` | Live UI panels |
 | `FoliageBaseline-*.png`, `FoliageEnhanced-*.png`, `*Frames.csv` | Identical camera pose and geometry, with raw frame samples |
-| `Before.xml`, `Android.log` | Isolated EditMode failure reproduction and Windows Android build log |
+| `PlayGate.xml`, `EditGate.xml`, `Before.xml`, `Android.log` | Repository test suites, isolated EditMode failure reproduction and Windows Android build log |
 
 To repeat the visual review, open Boot in a fresh offline Play session with simulated head and controller tracking active. Use the editor-only `CatalogSimulatorReview.Select(id, left)` to equip through the normal inventory and tracked-hand presenter. Use `Panels("inventory")`, `Panels("crafting")` or `Panels("hotbar")` to populate the live panels. Capture each eye through Meta XR Simulator. The remote check requires a connected guest with the item in its authoritative inventory.
 
