@@ -453,3 +453,13 @@
 .hs-button--primary {
     -unity-font-style: normal;
 }
+
+.hs-list {
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.hs-list__row {
+    flex-direction: column;
+    margin-bottom: 8px;
+}

@@ -22,9 +22,6 @@ namespace Blockiverse.UI
         800, 1428, UiToolkitPlacementProfile.Menu)]
     public sealed class TexturesSettingsScreenController : UiToolkitScreenController
     {
-        Label titleLabel;
-        Label builtInHeading;
-        Label installedHeading;
         VisualElement builtInList;
         VisualElement packList;
         Label emptyLabel;
@@ -48,16 +45,16 @@ namespace Blockiverse.UI
         protected override bool OnAttach(VisualElement root)
         {
             bool allFound = true;
-            titleLabel = Require<Label>(root, "bv-textures-title", ref allFound);
-            builtInHeading = Require<Label>(root, "bv-textures-built-in-heading", ref allFound);
-            installedHeading = Require<Label>(root, "bv-textures-installed-heading", ref allFound);
+            Require<Label>(root, "bv-textures-title", ref allFound);
+            Require<Label>(root, "bv-textures-built-in-heading", ref allFound);
+            Require<Label>(root, "bv-textures-installed-heading", ref allFound);
             builtInList = Require<VisualElement>(root, "bv-textures-built-in-list", ref allFound);
             packList = Require<VisualElement>(root, "bv-textures-pack-list", ref allFound);
             emptyLabel = Require<Label>(root, "bv-textures-empty", ref allFound);
             refreshButton = Require<Button>(root, "bv-textures-refresh", ref allFound);
             closeButton = Require<Button>(root, "bv-textures-close", ref allFound);
 
-            ApplyStaticLabels();
+
             return allFound;
         }
 
@@ -81,36 +78,8 @@ namespace Blockiverse.UI
             ClearRows();
         }
 
-        // Labels are written here rather than bound in UXML because these ui.generated.textures.*
-        // entries are not in the "UI" table yet. A LocalizedString binding renders EMPTY for a
-        // missing entry, while UiText.Get falls back to the key string -- the same reason
-        // AudioSettingsScreenController writes its toggle labels in code.
-        void ApplyStaticLabels()
-        {
-            if (titleLabel != null)
-                titleLabel.text = UiText.Get(BlockiverseLocalization.Keys.TexturesSettingsTitle);
-
-            if (builtInHeading != null)
-                builtInHeading.text = UiText.Get(BlockiverseLocalization.Keys.TexturesBuiltInHeading);
-
-            if (installedHeading != null)
-                installedHeading.text = UiText.Get(BlockiverseLocalization.Keys.TexturesInstalledHeading);
-
-            if (emptyLabel != null)
-                emptyLabel.text = UiText.Get(BlockiverseLocalization.Keys.TexturesNoPacksInstalled);
-
-            if (refreshButton != null)
-                refreshButton.text = UiText.Get(BlockiverseLocalization.Keys.TexturesRefresh);
-
-            if (closeButton != null)
-                closeButton.text = UiText.Get(BlockiverseLocalization.Keys.TexturesClose);
-        }
-
         protected override void OnDetach()
         {
-            titleLabel = null;
-            builtInHeading = null;
-            installedHeading = null;
             builtInList = null;
             packList = null;
             emptyLabel = null;

@@ -90,9 +90,9 @@ namespace Blockiverse.Tests.EditMode.Server
         {
             // "/data-other" must not count as being inside "/data": a prefix match without a
             // separator check is the classic way a path allow-list leaks.
-            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot("/data-other/world", "/data"), Is.False);
-            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot("/data/world", "/data"), Is.True);
-            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot("/data", "/data"), Is.True);
+            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(Path.Combine(temporaryRoot + "-other", "world"), temporaryRoot), Is.False);
+            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(Path.Combine(temporaryRoot, "world"), temporaryRoot), Is.True);
+            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(temporaryRoot, temporaryRoot), Is.True);
         }
 
         [Test]

@@ -18,27 +18,45 @@
     -->
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-textures-header" class="hs-screen__header" picking-mode="Ignore">
-            <engine:Label name="bv-textures-title" text="Textures" picking-mode="Ignore" class="hs-screen__title">
+            <engine:Label name="bv-textures-title" picking-mode="Ignore" class="hs-screen__title">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.title" />
+                </Bindings>
             </engine:Label>
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-textures-content" class="hs-screen__content" mode="Vertical">
-            <engine:Label name="bv-textures-built-in-heading" text="Built-in" picking-mode="Ignore" class="hs-secondary">
+            <engine:Label name="bv-textures-built-in-heading" picking-mode="Ignore" class="hs-secondary">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.built_in" />
+                </Bindings>
             </engine:Label>
             <engine:VisualElement name="bv-textures-built-in-list" class="hs-list" />
 
-            <engine:Label name="bv-textures-installed-heading" text="Installed packs" picking-mode="Ignore" class="hs-secondary">
+            <engine:Label name="bv-textures-installed-heading" picking-mode="Ignore" class="hs-secondary">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.installed_packs" />
+                </Bindings>
             </engine:Label>
             <engine:VisualElement name="bv-textures-pack-list" class="hs-list" />
 
-            <engine:Label name="bv-textures-empty" text="No texture packs installed." picking-mode="Ignore" class="hs-secondary">
+            <engine:Label name="bv-textures-empty" picking-mode="Ignore" class="hs-secondary">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.no_packs" />
+                </Bindings>
             </engine:Label>
         </engine:ScrollView>
 
         <engine:VisualElement name="bv-textures-actions" class="hs-screen__footer">
-            <engine:Button name="bv-textures-refresh" text="Refresh" class="hs-button">
+            <engine:Button name="bv-textures-refresh" class="hs-button">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.refresh" />
+                </Bindings>
             </engine:Button>
-            <engine:Button name="bv-textures-close" text="Close" class="hs-button">
+            <engine:Button name="bv-textures-close" class="hs-button">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.close" />
+                </Bindings>
             </engine:Button>
         </engine:VisualElement>
     </engine:VisualElement>

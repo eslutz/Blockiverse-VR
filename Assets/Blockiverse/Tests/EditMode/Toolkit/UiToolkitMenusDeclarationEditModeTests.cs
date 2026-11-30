@@ -10,7 +10,7 @@ namespace Blockiverse.Tests.EditMode
     // The [UiToolkitScreen] declaration table is the whole registration mechanism for the
     // UI Toolkit menus (ADR 0010): the bootstrapper generates one panel per declaration and
     // the host indexes controllers by screen id. These tests catch the cross-screen
-    // integration failures no single screen's own tests can see — a missing document file, a
+    // integration failures no single screen's own tests can see â€” a missing document file, a
     // typo'd screen id, two screens claiming one document.
     public sealed class UiToolkitMenusDeclarationEditModeTests
     {
@@ -23,7 +23,7 @@ namespace Blockiverse.Tests.EditMode
             MenuActions.WorldDetailsScreen, MenuActions.WorldLoadingScreen,
             MenuActions.ControllerMappingScreen, MenuActions.GameplayHudScreen,
             MenuActions.PauseScreen, MenuActions.SettingsScreen, MenuActions.ComfortSettingsScreen,
-            MenuActions.AudioSettingsScreen, MenuActions.ControlsScreen,
+            MenuActions.AudioSettingsScreen, MenuActions.ControlsScreen, MenuActions.TexturesSettingsScreen,
             MenuActions.CreativeToolsScreen, MenuActions.DeathScreen, MenuActions.LanMultiplayerScreen,
             MenuActions.StationMenuScreen, MenuActions.ConfirmModal, MenuActions.ErrorModal,
             MenuActions.InventoryScreen, MenuActions.CraftingScreen, MenuActions.CatalogScreen,
@@ -45,7 +45,7 @@ namespace Blockiverse.Tests.EditMode
             List<BlockiverseProjectBootstrapper.UiToolkitScreenDeclaration> declarations = Declarations;
 
             Assert.That(declarations.Count, Is.GreaterThanOrEqualTo(23),
-                "The screen catalog lost declarations — a controller class or its attribute went missing.");
+                "The screen catalog lost declarations â€” a controller class or its attribute went missing.");
 
             var declaredIds = new HashSet<string>(
                 declarations.Select(d => d.Attribute.ScreenId), System.StringComparer.Ordinal);
@@ -63,7 +63,7 @@ namespace Blockiverse.Tests.EditMode
                 .ToList();
 
             Assert.That(missing, Is.Empty,
-                "Declared UXML documents missing from disk — the screen would render blank:\n" +
+                "Declared UXML documents missing from disk â€” the screen would render blank:\n" +
                 string.Join("\n", missing));
         }
 
@@ -76,7 +76,7 @@ namespace Blockiverse.Tests.EditMode
                 .ToList();
 
             Assert.That(unknown, Is.Empty,
-                "Screen ids must be MenuActions constants, verbatim (ADR 0010 §4):\n" +
+                "Screen ids must be MenuActions constants, verbatim (ADR 0010 Â§4):\n" +
                 string.Join("\n", unknown));
         }
 
@@ -115,7 +115,7 @@ namespace Blockiverse.Tests.EditMode
         {
             foreach (BlockiverseProjectBootstrapper.UiToolkitScreenDeclaration declaration in Declarations)
             {
-                // metres = px / 100 ppu × 0.1 scale = px / 1000. Anything outside 5 cm–2 m is
+                // metres = px / 100 ppu Ã— 0.1 scale = px / 1000. Anything outside 5 cmâ€“2 m is
                 // a unit mistake (most likely the uGUI Canvas pixel sizes carried across).
                 float widthMeters = declaration.Attribute.WidthPixels / 1000f;
                 float heightMeters = declaration.Attribute.HeightPixels / 1000f;
@@ -135,7 +135,7 @@ namespace Blockiverse.Tests.EditMode
                 if (declaration.Attribute.ScreenId != MenuActions.GameplayHudScreen)
                     continue;
 
-                // Hud OR Wrist. Both are RIG-ANCHORED — the point of this assertion is that a
+                // Hud OR Wrist. Both are RIG-ANCHORED â€” the point of this assertion is that a
                 // gameplay-route panel must not be world-placed, drifting while its siblings ride
                 // the player. The action menu moved to the support wrist on 2026-08-25, which is
                 // still rig-anchored, just to the hand rather than the head.
