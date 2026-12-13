@@ -75,6 +75,7 @@ namespace Blockiverse.UI
         Toggle smoothTurnToggle;
         Toggle turnAroundToggle;
         Toggle leftHandToggle;
+        JournalChoice miningChoice;
         Toggle toggleToMineToggle;
         Toggle sprintToggleToggle;
         Toggle crouchToggleToggle;
@@ -145,6 +146,7 @@ namespace Blockiverse.UI
             smoothTurnToggle = Require<Toggle>(root, "bv-comfort-smooth-turn", ref allFound);
             turnAroundToggle = Require<Toggle>(root, "bv-comfort-turn-around", ref allFound);
             leftHandToggle = Require<Toggle>(root, "bv-comfort-left-hand", ref allFound);
+            miningChoice = Require<JournalChoice>(root, "bv-comfort-mining", ref allFound);
             toggleToMineToggle = Require<Toggle>(root, "bv-comfort-toggle-to-mine", ref allFound);
             sprintToggleToggle = Require<Toggle>(root, "bv-comfort-sprint-toggle", ref allFound);
             placeModifierToggleToggle = Require<Toggle>(root, "bv-comfort-place-modifier-toggle", ref allFound);
@@ -198,6 +200,7 @@ namespace Blockiverse.UI
             RegisterToggle(smoothTurnToggle, onToggleChanged);
             RegisterToggle(turnAroundToggle, onToggleChanged);
             RegisterToggle(leftHandToggle, onToggleChanged);
+            RegisterToggle(miningChoice, onToggleChanged);
             RegisterToggle(toggleToMineToggle, onToggleChanged);
             RegisterToggle(sprintToggleToggle, onToggleChanged);
             RegisterToggle(crouchToggleToggle, onToggleChanged);
@@ -243,6 +246,7 @@ namespace Blockiverse.UI
             UnregisterToggle(smoothTurnToggle, onToggleChanged);
             UnregisterToggle(turnAroundToggle, onToggleChanged);
             UnregisterToggle(leftHandToggle, onToggleChanged);
+            UnregisterToggle(miningChoice, onToggleChanged);
             UnregisterToggle(toggleToMineToggle, onToggleChanged);
             UnregisterToggle(sprintToggleToggle, onToggleChanged);
             UnregisterToggle(crouchToggleToggle, onToggleChanged);
@@ -284,6 +288,7 @@ namespace Blockiverse.UI
             smoothTurnToggle = null;
             turnAroundToggle = null;
             leftHandToggle = null;
+            miningChoice = null;
             toggleToMineToggle = null;
             sprintToggleToggle = null;
             crouchToggleToggle = null;
@@ -414,6 +419,10 @@ namespace Blockiverse.UI
 
             if (toggleToMineToggle != null)
                 settings.ToggleToMineEnabled = toggleToMineToggle.value;
+            if (miningChoice != null)
+                settings.MiningMethod = miningChoice.value ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
+            if (toggleToMineToggle != null)
+                toggleToMineToggle.style.display = settings.MiningMethod == SurvivalMiningMethod.Trigger ? DisplayStyle.Flex : DisplayStyle.None;
 
             if (realPlayerHeightToggle != null)
                 settings.RealPlayerHeightEnabled = realPlayerHeightToggle.value;
@@ -473,6 +482,9 @@ namespace Blockiverse.UI
                 turnAroundToggle?.SetValueWithoutNotify(settings.SnapTurnAroundEnabled);
                 leftHandToggle?.SetValueWithoutNotify(settings.DominantHand == BlockiverseControllerRole.Left);
                 toggleToMineToggle?.SetValueWithoutNotify(settings.ToggleToMineEnabled);
+                miningChoice?.SetValueWithoutNotify(settings.MiningMethod == SurvivalMiningMethod.Trigger);
+                if (toggleToMineToggle != null)
+                    toggleToMineToggle.style.display = settings.MiningMethod == SurvivalMiningMethod.Trigger ? DisplayStyle.Flex : DisplayStyle.None;
                 realPlayerHeightToggle?.SetValueWithoutNotify(settings.RealPlayerHeightEnabled);
                 sprintToggleToggle?.SetValueWithoutNotify(settings.SprintToggleEnabled);
                 placeModifierToggleToggle?.SetValueWithoutNotify(settings.PlaceModifierToggleEnabled);
@@ -510,6 +522,7 @@ namespace Blockiverse.UI
             SetFieldLabel(smoothTurnToggle, SmoothTurnKey);
             SetFieldLabel(turnAroundToggle, TurnAroundKey);
             SetFieldLabel(leftHandToggle, LeftHandedKey);
+            miningChoice?.Configure(UiText.Get("ui.mining.method"), UiText.Get("ui.mining.swing"), UiText.Get("ui.mining.trigger"));
             SetFieldLabel(toggleToMineToggle, ToggleToMineKey);
             SetFieldLabel(sprintToggleToggle, SprintToggleKey);
             SetFieldLabel(placeModifierToggleToggle, PlaceModifierToggleKey);
@@ -571,7 +584,7 @@ namespace Blockiverse.UI
             SetText(label, slider.value.ToString(format, CultureInfo.InvariantCulture));
         }
 
-        void RegisterToggle(Toggle toggle, EventCallback<ChangeEvent<bool>> callback)
+        void RegisterToggle(BaseField<bool> toggle, EventCallback<ChangeEvent<bool>> callback)
         {
             if (toggle == null)
                 return;
@@ -580,7 +593,7 @@ namespace Blockiverse.UI
             RegisteredElementCallbackCount++;
         }
 
-        void UnregisterToggle(Toggle toggle, EventCallback<ChangeEvent<bool>> callback)
+        void UnregisterToggle(BaseField<bool> toggle, EventCallback<ChangeEvent<bool>> callback)
         {
             if (toggle == null)
                 return;

@@ -14,7 +14,8 @@ namespace Blockiverse.Editor
         // ControlsScreensEditModeTests names it as the source the document is checked against.
         // Retiring it means repointing both tests at the UXML, not deleting it here.
         const string ControllerMappingText =
-            "Dominant trigger: press UI / break\n" +
+            "Dominant trigger: UI / Creative break / Trigger mining\n" +
+            "Survival: strike blocks or switch to Trigger in Comfort\n" +
             "Dominant grip: place / use\n" +
             "Support grip: blocks menu\n" +
             "Menu: pause\n" +

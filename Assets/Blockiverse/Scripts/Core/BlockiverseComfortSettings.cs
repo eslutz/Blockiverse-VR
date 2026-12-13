@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace Blockiverse.Core
 {
+    public enum SurvivalMiningMethod { Swing, Trigger }
+
     public sealed class BlockiverseComfortSettings : MonoBehaviour
     {
         const float MinSnapTurnDegrees = 15.0f;
@@ -157,6 +159,8 @@ namespace Blockiverse.Core
             get => dominantHand;
             set => dominantHand = value;
         }
+
+        public SurvivalMiningMethod MiningMethod { get; set; }
 
         public bool ToggleToMineEnabled
         {

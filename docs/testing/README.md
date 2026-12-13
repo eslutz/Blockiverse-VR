@@ -1,5 +1,17 @@
 # Testing
 
+## Survival mining on Quest
+
+- Start with fresh preferences. Confirm Swing, strike a Branchwood Log with alternating
+  hands, then try a tool and a plant. Confirm each intentional impact gives one pulse
+  on the correct hand. Check light, regular and strong hits against the §6.1 work curve.
+- Check seated reach and single-controller mode on both sides. Resting contact, a
+  distant pointer, glide, teleport, UI use and tracking recovery must award no work.
+- Switch to Trigger, try hold and toggle, restart and verify persistence. Check grip
+  pickup, placement, Creative editing and switching methods mid-progress.
+- Repeat as a guest after reconnect. Verify matching progress, one drop and one
+  durability charge on completion. Check host rejection and interrupted strikes.
+
 Testing is split into:
 
 - Repository checks for markdown, shell syntax, release workflow conventions, and tracked-file policy

@@ -1,5 +1,9 @@
 # Voxel Audio and VFX Ruleset
 
+Survival swings give one local hit cue, chip burst and striking-hand pulse on deliberate
+contact. Scale their intensity with inward speed up to 2.4 m/s. Reserve break feedback
+and item drops for confirmed harvests.
+
 **Document status:** Proposed implementation ruleset
 **Project:** Blockiverse VR
 **Primary target:** Meta Quest 3 / Quest 3S

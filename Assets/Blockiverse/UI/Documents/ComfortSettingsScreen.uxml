@@ -1,4 +1,4 @@
-<engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" editor-extension-mode="False">
+<engine:UXML xmlns:bv="Blockiverse.UI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" editor-extension-mode="False">
     <!--
         Comfort settings screen (matrix row 11). Ports the uGUI BlockiverseComfortMenu layout:
         two columns of grouped controls, exactly the groups and orders the generated uGUI panel
@@ -38,6 +38,7 @@
                     <engine:VisualElement name="bv-comfort-group-control-options" class="comfort-group" picking-mode="Ignore">
                         <engine:Label name="bv-comfort-control-options-heading" class="hs-heading" picking-mode="Ignore" />
                         <engine:Toggle name="bv-comfort-left-hand" class="hs-field" />
+                        <bv:JournalChoice name="bv-comfort-mining" class="comfort-choice" />
                         <engine:Toggle name="bv-comfort-toggle-to-mine" class="hs-field" />
                         <engine:Toggle name="bv-comfort-sprint-toggle" class="hs-field" />
                         <engine:Toggle name="bv-comfort-crouch-toggle" class="hs-field" />

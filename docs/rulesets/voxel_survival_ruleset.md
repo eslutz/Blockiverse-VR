@@ -502,6 +502,24 @@ Convert to ticks:
 mineTicks = ceil(getMineTimeSeconds(block, tool) * 20);
 ```
 
+#### Survival mining input
+
+Swing is the default. Move a tracked Quest controller to make contact with a block or plant.
+Either fist works when no tool is equipped. With a tool, strike with its working edge on
+the tool hand. Single-controller mode uses the active hand. Grip still collects loose items.
+
+Use the inward component of the contact point's motion over the last 40 ms in tracking
+space. Require 8 cm of travel within 180 ms. Below 0.6 m/s award zero work. Otherwise award
+`round(16 × 2 ^ ((min(speed, 2.4) − 0.6) / 0.9))` ticks per strike. A 256-tick Branchwood
+Log takes about 16, 8 or 4 punches at 0.6, 1.5 or 2.4 m/s. Speeds between those examples
+also count. Faster movement beyond the cap adds no benefit. For Swing only, ignore a
+single extra ceiling tick if reducing hardness by one part per million eliminates it.
+
+Withdraw at least 6 cm and clear contact to strike again. Both hands share a 200 ms
+cooldown. Target or equipment changes and 1.25 seconds of inactivity end progress.
+Trigger uses the existing timed ray interaction. Both methods use the same tool, drop
+and durability rules.
+
 ### 6.2 Harvest Success
 
 ```ts

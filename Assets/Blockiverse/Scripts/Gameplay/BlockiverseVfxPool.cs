@@ -173,6 +173,7 @@ namespace Blockiverse.Gameplay
             return cue switch
             {
                 BlockiverseVfxCue.BlockBreakDust => 12,
+                BlockiverseVfxCue.BlockChipBurst => 10,
                 BlockiverseVfxCue.BlockPlacePuff => 8,
                 BlockiverseVfxCue.ResourceSpark => 8,
                 BlockiverseVfxCue.CraftSuccessSpark => 10,

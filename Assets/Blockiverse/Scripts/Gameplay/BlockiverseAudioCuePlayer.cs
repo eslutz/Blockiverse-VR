@@ -195,7 +195,9 @@ namespace Blockiverse.Gameplay
             CuePlayed?.Invoke(cue, clip);
         }
 
-        public void PlayCueAt(BlockiverseAudioCue cue, Vector3 worldPosition)
+        public void PlayCueAt(BlockiverseAudioCue cue, Vector3 worldPosition) => PlayCueAt(cue, worldPosition, 1f);
+
+        public void PlayCueAt(BlockiverseAudioCue cue, Vector3 worldPosition, float scale)
         {
             if (IsLoopCue(cue))
             {
@@ -208,7 +210,7 @@ namespace Blockiverse.Gameplay
             if (clip == null)
                 return;
 
-            float resolvedVolume = ResolveVolume(cue);
+            float resolvedVolume = ResolveVolume(cue) * Mathf.Clamp01(scale);
             if (resolvedVolume <= 0f)
                 return;
 

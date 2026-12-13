@@ -1650,6 +1650,26 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5195086375790575712
+  - m_Id: 40828000300240000
+    m_Key: ui.mining.method
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946998000
+  - m_Id: 40828000300240001
+    m_Key: ui.mining.swing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946998001
+  - m_Id: 40828000300240002
+    m_Key: ui.mining.trigger
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946998002
+  - m_Id: 40828000300240003
+    m_Key: ui.mining.prompt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946998003
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -1657,6 +1677,22 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 7453110224946998000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining method label.
+    - rid: 7453110224946998001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining swing label.
+    - rid: 7453110224946998002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining trigger label.
+    - rid: 7453110224946998003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining prompt label.
     - rid: 5195086311953793024
       type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
       data:

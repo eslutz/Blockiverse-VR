@@ -7,6 +7,16 @@ namespace Blockiverse.Tests.Survival.EditMode
 {
     public sealed class ResourceLoopEditModeTests
     {
+        [TestCase(0.59f, 0)]
+        [TestCase(0.6f, 16)]
+        [TestCase(1.05f, 23)]
+        [TestCase(1.5f, 32)]
+        [TestCase(2.4f, 64)]
+        [TestCase(8f, 64)]
+        [TestCase(float.NaN, 0)]
+        public void SwingWorkScalesWithInwardSpeed(float speed, int work)
+            => Assert.That(MiningFormula.SwingWork(speed), Is.EqualTo(work));
+
         [Test]
         public void HarvestingBlockAddsConfiguredDropAndClearsWorldBlock()
         {
@@ -77,7 +87,12 @@ namespace Blockiverse.Tests.Survival.EditMode
             // Canonical mining formula (§6.1): correct tool mines faster than bare hands,
             // wrong tool class mines slower than the correct tool, and meeting the tier
             // requirement mines faster than being below tier.
-            Assert.That(log.HandMineTicks, Is.GreaterThan(0));
+            var preview = BlockHarvestResult.Success(log, HarvestToolKind.Hand, toolTier: 0);
+            Assert.That(preview.WorkRequired, Is.EqualTo(log.HandMineTicks), "Trigger uses the original timer.");
+            int swingTicks = MiningFormula.RequiredSwingTicks(preview, toolTier: 0);
+            Assert.That(swingTicks, Is.EqualTo(256));
+            foreach (var (speed, strikes) in new[] { (.6f, 16), (1.5f, 8), (2.4f, 4) })
+                Assert.That(MiningFormula.SwingWork(speed) * strikes, Is.EqualTo(swingTicks));
             Assert.That(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1), Is.LessThan(log.HandMineTicks));
             Assert.That(log.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 1),
                 Is.GreaterThan(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1)));

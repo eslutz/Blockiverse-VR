@@ -16,7 +16,7 @@ namespace Blockiverse.VR
     /// the ray is over UI (native <see cref="XRRayInteractor.IsOverUIGameObject"/>) or while the
     /// interactor is disabled (e.g. teleport aiming), so menus and locomotion never break blocks.
     /// </summary>
-    public sealed class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge
+    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge
     {
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] XRRayInteractor interactionRay;
@@ -68,6 +68,7 @@ namespace Blockiverse.VR
 
         public event Action<BlockPosition, float, float> MiningProgressChanged;
         public event Action MiningProgressCleared;
+        public BlockPosition? HarvestTarget { get; private set; }
 
         public void Configure(
             BlockiverseInputRig rig,
@@ -138,7 +139,18 @@ namespace Blockiverse.VR
                 interactionController.HidePreview();
             }
 
-            TickMining(target);
+            HarvestTarget = SurvivalInteractionActive && hasTarget && !PlaceModifierActive
+                ? target : null;
+            if (SwingEnabled)
+            {
+                CancelMining();
+                TickSwing();
+            }
+            else
+            {
+                ResetSwings();
+                TickMining(target);
+            }
         }
 
         // Advances an active mine action: hold mode cancels when the trigger is released; toggle
@@ -210,6 +222,8 @@ namespace Blockiverse.VR
         void Bind()
         {
             DiscoverDependencies();
+            if (survivalSync != null)
+                survivalSync.SwingProgress += OnSwingProgress;
 
             if (inputRig == null)
                 return;
@@ -227,6 +241,9 @@ namespace Blockiverse.VR
 
         void Unbind()
         {
+            if (survivalSync != null)
+                survivalSync.SwingProgress -= OnSwingProgress;
+            ResetSwings();
             if (inputRig == null)
                 return;
 
@@ -449,6 +466,7 @@ namespace Blockiverse.VR
             // or no harvest rule submit immediately so host-side rejection feedback can play.
             if (SurvivalInteractionActive)
             {
+                if (SwingEnabled) return;
                 if (mining && miningStartedByToggle && target == miningTarget)
                 {
                     CancelMining();

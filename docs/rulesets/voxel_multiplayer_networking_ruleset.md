@@ -703,6 +703,26 @@ enum SurvivalCommandKind {
 | Client snapshots | Clients replace local inventory/crate views from host snapshots. |
 | Command result | Clients clear pending request when matching result is received. |
 
+### Swing mining
+
+A Survival swing sends a unique command request ID, block coordinates and expected
+block ID, stroke group, hand, world contact, striking point 40 ms earlier, outward
+normal and expected hotbar slot and stack. The group follows one target across hits.
+The host uses the most recent accepted pose, at most 250 ms old. The owner-to-host
+pose RPC carries one tracking byte (bit 0 left, bit 1 right). The server never counts
+a missing controller's fallback transform as a hit. The tracking flags stay on the host.
+
+The host checks the slot, block, tool hand, reach, contacted face and voxel clearance.
+It prices work from the inward component of motion using `MiningFormula.SwingWork`.
+The host accepts one strike per player every 200 ms, with up to 40 ms tolerance
+that cannot accumulate. The two hands share progress and cadence. A new group,
+target, block or equipped stack starts fresh. Work expires after 1.25 s of inactivity.
+Replayed IDs cannot earn work. Rejections and partial progress use the private
+`Blockiverse.Survival.SwingProgress` reply with the request ID, earned and required ticks.
+Zero earned and required clears the matching indicator. Only completion runs the
+regular harvest transaction and sends `HarvestResource` feedback, with one drop and
+wear decision. The timed Trigger path keeps its original cost and cooldown.
+
 ### Harvest processing
 
 ```ts

@@ -32,6 +32,16 @@ namespace Blockiverse.Tests.EditMode
             ClearPrefs();
         }
 
+        [TestCase(0)]
+        [TestCase(99)]
+        public void SurvivalMiningDefaultsToSwing(int saved)
+        {
+            if (saved != 0)
+                PlayerPrefs.SetInt(KeyPrefix + "MiningMethod", saved);
+            Assert.That(CreateSettingsWithPersistence().MiningMethod,
+                Is.EqualTo(SurvivalMiningMethod.Swing));
+        }
+
         [Test]
         public void StaleVignettePrefsResetToOpenStartupView()
         {
@@ -122,6 +132,8 @@ namespace Blockiverse.Tests.EditMode
 
         static void ClearPrefs()
         {
+            PlayerPrefs.DeleteKey(KeyPrefix + "MiningMethod");
+            PlayerPrefs.DeleteKey(KeyPrefix + "ToggleToMine");
             PlayerPrefs.DeleteKey(KeyPrefix + "MoveSpeed");
             PlayerPrefs.DeleteKey(KeyPrefix + "VignetteEnabled");
             PlayerPrefs.DeleteKey(KeyPrefix + "VignetteStrength");

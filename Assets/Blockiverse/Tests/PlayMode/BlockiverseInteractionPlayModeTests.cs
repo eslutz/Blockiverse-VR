@@ -307,6 +307,138 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator SurvivalRayKeepsBareTriggerMiningAndCancelsOnLostAimOrSelection()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
+            var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
+            var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
+            var controller = Object.FindAnyObjectByType<CreativeInteractionController>();
+            var sceneBridge = Object.FindAnyObjectByType<BlockiverseCreativeInputBridge>();
+            var actions = CreateCreativeBindingActions();
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var rigObject = new GameObject("Mining test rig");
+            var cell = new GameObject("Mining test cell");
+            var position = new BlockPosition(3, 3, 5);
+            var world = manager.World;
+            var original = world.GetBlock(position);
+            try
+            {
+                sceneBridge.enabled = false;
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                controller.SetBlockEditingEnabled(true);
+                world.SetBlock(position, BlockRegistry.BranchwoodLog);
+                sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
+                sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
+                sync.SetSelectedHotbarSlot(0);
+                int logs = sync.LocalInventory.CountOf(ItemId.BranchwoodLog);
+
+                // The real XRI ray and Input System run against an isolated physics layer.
+                cell.layer = 2;
+                cell.transform.position = new Vector3(3.5f, 3.5f, 5.5f);
+                cell.AddComponent<BoxCollider>();
+                cell.AddComponent<VoxelChunkTarget>().Configure(world);
+                rigObject.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.ToggleToMineEnabled = false;
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var rayObject = new GameObject("Mining test ray");
+                rayObject.transform.SetParent(rigObject.transform, false);
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(rayObject);
+                ray.raycastMask = 1 << cell.layer;
+                ray.enableUIInteraction = false;
+                var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
+                // The network root moves to DontDestroyOnLoad. Bind it just as Boot does
+                // instead of making a temporary rig search unrelated scenes.
+                bridge.Configure(rig, ray, controller, sync);
+                Assert.That(bridge.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
+                float progress = 0;
+                int clears = 0;
+                bridge.MiningProgressChanged += (_, elapsed, _) => progress = elapsed;
+                bridge.MiningProgressCleared += () => clears++;
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(bridge.HarvestTarget, Is.EqualTo(position));
+
+                Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Swing));
+                Press(gamepad.rightTrigger);
+                yield return null;
+                yield return null;
+                Assert.That(progress, Is.Zero, "A distant trigger press must not mine in Swing mode.");
+                Release(gamepad.rightTrigger);
+                yield return null;
+                settings.MiningMethod = SurvivalMiningMethod.Trigger;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                yield return null;
+                Assert.That(progress, Is.GreaterThan(0), "Plain trigger must mine with placement preview hidden.");
+                rayObject.transform.rotation = Quaternion.Euler(0, 90, 0);
+                yield return null;
+                yield return null;
+                Assert.That(bridge.HarvestTarget.HasValue, Is.False);
+                Assert.That(clears, Is.EqualTo(1));
+                Release(gamepad.rightTrigger);
+                rayObject.transform.rotation = Quaternion.identity;
+                yield return null;
+                yield return null;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                sync.SetSelectedHotbarSlot(1);
+                yield return null;
+                Assert.That(clears, Is.EqualTo(2));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+
+                // A rejected use at full health cannot spill through into mining.
+                var health = Object.FindAnyObjectByType<SurvivalVitalsRuntime>().Vitals;
+                Press(gamepad.rightShoulder);
+                yield return null;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(2));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+                yield return null;
+
+                // With a real deficit the same chord heals without damaging the aimed cell.
+                health.ApplyDamage(35);
+                int before = health.CurrentHealth;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                Assert.That(health.CurrentHealth, Is.GreaterThan(before));
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+                Release(gamepad.rightShoulder);
+                yield return null;
+
+                sync.SetSelectedHotbarSlot(0);
+                Press(gamepad.rightTrigger);
+                float limit = Time.realtimeSinceStartup + 8f;
+                while (world.GetBlock(position) != BlockRegistry.Air && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                Release(gamepad.rightTrigger);
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(logs + 1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+                Object.DestroyImmediate(cell);
+                world.SetBlock(position, original);
+                sceneBridge.enabled = true;
+                menu.ShowTitleScreen();
+            }
+            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        }
+
         static InputActionAsset CreateTestActions()
         {
             var actions = ScriptableObject.CreateInstance<InputActionAsset>();

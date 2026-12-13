@@ -60,7 +60,9 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        public void PlayCue(BlockiverseVfxCue cue, Vector3 position)
+        public void PlayCue(BlockiverseVfxCue cue, Vector3 position) => PlayCue(cue, position, 1f);
+
+        public void PlayCue(BlockiverseVfxCue cue, Vector3 position, float scale)
         {
             EnsureReferences();
             if (pool == null)
@@ -69,7 +71,7 @@ namespace Blockiverse.Gameplay
             if (IsFlashCue(cue) && !AllowFlashEffects)
                 return;
 
-            pool.Play(cue, position, TintForCue(cue), ParticleIntensityScale);
+            pool.Play(cue, position, TintForCue(cue), ParticleIntensityScale * Mathf.Clamp01(scale));
             CuePlayed?.Invoke(cue, position);
         }
 

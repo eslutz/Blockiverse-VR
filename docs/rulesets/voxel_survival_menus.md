@@ -1,5 +1,10 @@
 # Voxel Survival/Crafting Game Menu Specification
 
+In Comfort → Controls & view, **Survival mining** selects **Swing** (default) or
+**Trigger**. Save this per player across worlds. Only Trigger shows **Toggle to Mine**.
+Preserve that preference when switching back to Swing. Show a strike prompt for Swing,
+a duration for Trigger and percentage progress for either method. Creative is unchanged.
+
 This document defines the game menus, screen-to-screen flows, menu actions, UI state rules, and implementation-ready menu behavior for the voxel survival/crafting game.
 
 The goal is to keep menus data-driven and easy to convert into game logic.

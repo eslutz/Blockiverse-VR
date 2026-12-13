@@ -20,7 +20,7 @@ namespace Blockiverse.Networking
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
         // Version 3 adds the equipped-tool selection RPC and state on the network player.
-        public const int ApprovalPayloadProtocolVersion = 3;
+        public const int ApprovalPayloadProtocolVersion = 6;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

@@ -11,6 +11,29 @@ namespace Blockiverse.Survival
         public const int TicksPerSecond = SimulationTime.TicksPerSecond;
         public const float HandSpeed = 0.5f;
 
+        // Each additional 0.9 m/s doubles the work, up to four light strikes.
+        public static int SwingWork(float inwardSpeed)
+        {
+            if (!float.IsFinite(inwardSpeed) || inwardSpeed < 0.6f)
+                return 0;
+            return (int)Math.Round(16 * Math.Pow(2, (Math.Min(inwardSpeed, 2.4f) - 0.6) / 0.9));
+        }
+
+        // A 1.6f log at 0.125 units/s represents exactly 256 ticks, but an
+        // intermediate kept at double precision can round up to 257. Re-price at
+        // one part per million below the original hardness using the same rule.
+        // Only drop a single rounding tick. The timed trigger keeps its original cost.
+        public static int RequiredSwingTicks(BlockHarvestResult preview, int toolTier)
+        {
+            int ticks = preview.WorkRequired;
+            if (!preview.Succeeded || ticks <= 1 || ticks == int.MaxValue ||
+                !BlockRegistry.Default.TryGet(preview.BlockId, out var block))
+                return ticks;
+            int tolerant = MiningFormula.MineTicks(block.Hardness * (1f - .000001f),
+                preview.EffectiveTool, block.HarvestTierMin, preview.UsedTool, toolTier);
+            return tolerant == ticks - 1 ? tolerant : ticks;
+        }
+
         // Material mining speed by harvest tier (§7.1). Index 0 = bare hand.
         // 1 Reedwood, 2 Flint, 3 Rosycopper, 4 Bronze, 5 Ironroot, 6 Deepsteel, 7 Starforged.
         static readonly float[] MaterialSpeedByTier = { HandSpeed, 0.9f, 1.5f, 2.2f, 3.0f, 4.1f, 5.6f, 7.5f };

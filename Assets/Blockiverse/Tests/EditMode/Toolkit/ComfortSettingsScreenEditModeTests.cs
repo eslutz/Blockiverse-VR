@@ -32,7 +32,7 @@ namespace Blockiverse.Tests.EditMode
         // but was never registered for change callbacks — so flipping it and closing lost the value
         // silently. It counted 15 registered callbacks against 16 controls, which is why this
         // number moved by two rather than one.
-        const int ExpectedElementCallbackCount = 24;
+        const int ExpectedElementCallbackCount = 25;
 
         readonly List<GameObject> objectsToDestroy = new();
 
@@ -46,6 +46,29 @@ namespace Blockiverse.Tests.EditMode
             }
 
             objectsToDestroy.Clear();
+        }
+
+        [Test]
+        public void TriggerOptionsFollowMiningMethodAndRememberToggle()
+        {
+            var settings = CreateSettings();
+            var controller = CreateController(settings);
+            var tree = InstantiateTree();
+            controller.AttachForTest(tree);
+            var method = tree.Q<JournalChoice>("bv-comfort-mining");
+            var toggle = tree.Q<Toggle>("bv-comfort-toggle-to-mine");
+            Assert.That(method.value, Is.False);
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.None));
+            method.SetValueWithoutNotify(true);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Trigger));
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            toggle.SetValueWithoutNotify(true);
+            method.SetValueWithoutNotify(false);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Swing));
+            Assert.That(settings.ToggleToMineEnabled, Is.True);
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]

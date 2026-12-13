@@ -21,7 +21,7 @@ namespace Blockiverse.Tests.EditMode
         // First and last lines of the canonical 11-line mapping copy
         // (BlockiverseProjectBootstrapper.GameMenus.cs, ControllerMappingText). Asserting both
         // ends pins that the whole block arrived, not a truncation.
-        const string FirstMappingLine = "Dominant trigger: press UI / break";
+        const string FirstMappingLine = "Dominant trigger: UI / Creative break / Trigger mining";
         const string LastMappingLine = "Either stick hold up: teleport aim, release to land";
 
         sealed class RecordingLogSink : IBlockiverseLogSink

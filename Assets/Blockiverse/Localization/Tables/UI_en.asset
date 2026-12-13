@@ -1177,7 +1177,9 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 204277124423722
-    m_Localized: 'Dominant trigger: press UI / break
+    m_Localized: 'Dominant trigger: UI / Creative break / Trigger mining
+
+      Survival: strike blocks or switch to Trigger in Comfort
 
       Dominant grip: place
       / use
@@ -1365,6 +1367,22 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1030000000000012
     m_Localized: Textures
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40828000300240000
+    m_Localized: Survival mining
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40828000300240001
+    m_Localized: Swing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40828000300240002
+    m_Localized: Trigger
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40828000300240003
+    m_Localized: Mine · Swing to strike
     m_Metadata:
       m_Items: []
   references:

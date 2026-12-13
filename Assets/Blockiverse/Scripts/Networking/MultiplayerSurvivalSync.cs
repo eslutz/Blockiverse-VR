@@ -34,7 +34,8 @@ namespace Blockiverse.Networking
         UseConsumable,
         FillBucket,
         PourBucket,
-        DeathDropInventory
+        DeathDropInventory,
+        MiningSwing
     }
 
     public enum SurvivalCommandFailureReason
@@ -250,7 +251,7 @@ namespace Blockiverse.Networking
     }
 
     [DisallowMultipleComponent]
-    public sealed class MultiplayerSurvivalSync : MonoBehaviour
+    public sealed partial class MultiplayerSurvivalSync : MonoBehaviour
     {
         const string CommandRequestMessage = "Blockiverse.Survival.CommandRequest";
         const string StationSnapshotMessage = "Blockiverse.Survival.StationSnapshot";
@@ -830,6 +831,8 @@ namespace Blockiverse.Networking
             stashedIdentityOrder.Clear();
             ClearPerClientEnforcementState();
             pendingCommandRequests.Clear();
+            pendingSwingGroups.Clear();
+            swings.Clear();
             ClearExpiredCommandRequests();
             ClearKnownCrouchState();
             stationModels.Clear();
@@ -904,6 +907,7 @@ namespace Blockiverse.Networking
                     RetainExpiredCommandRequest(requestId, expired.kind, expired.position);
 
                 pendingCommandRequests.Remove(requestId);
+                ClearPendingSwing(requestId, expired.position);
                 TimedOutCommandRequestCount++;
             }
 
@@ -1732,11 +1736,16 @@ namespace Blockiverse.Networking
             BlockPosition position,
             ItemStack equippedItem,
             bool sendResponse,
-            int equippedSlotIndex = -1)
+            int equippedSlotIndex = -1) =>
+            CommitHostHarvest(clientId, requestId, position, equippedItem, sendResponse, equippedSlotIndex, completedSwing: false);
+
+        SurvivalCommandResult CommitHostHarvest(
+            ulong clientId, uint requestId, BlockPosition position, ItemStack equippedItem,
+            bool sendResponse, int equippedSlotIndex, bool completedSwing)
         {
             ReceivedHarvestRequestCount++;
 
-            if (TryRejectDuplicate(clientId, requestId, SurvivalCommandKind.HarvestResource, sendResponse, out SurvivalCommandResult duplicate))
+            if (!completedSwing && TryRejectDuplicate(clientId, requestId, SurvivalCommandKind.HarvestResource, sendResponse, out SurvivalCommandResult duplicate))
                 return duplicate;
 
             if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, SurvivalCommandKind.HarvestResource, sendResponse, out SurvivalCommandResult modeFailure))
@@ -1766,9 +1775,11 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            if (TryRejectHarvestCadence(clientId, requestId, harvest, sendResponse, out SurvivalCommandResult cadenceFailure))
+            if (!completedSwing && TryRejectHarvestCadence(clientId, requestId, harvest, sendResponse, out SurvivalCommandResult cadenceFailure))
                 return cadenceFailure;
 
+            if (!completedSwing && swings.TryGetValue(clientId, out var progress))
+                progress.Work = 0;
             bool hasContainerAtPosition = worldManager != null &&
                 worldManager.ContainerStore != null &&
                 worldManager.ContainerStore.Contains(position);
@@ -3353,6 +3364,10 @@ namespace Blockiverse.Networking
 
             switch (commandKind)
             {
+                case SurvivalCommandKind.MiningSwing:
+                    if (SwingContact.TryRead(ref reader, out var hit))
+                        ProcessSwing(senderClientId, requestId, hit, true);
+                    break;
                 case SurvivalCommandKind.HarvestResource:
                 {
                     BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
@@ -3465,7 +3480,9 @@ namespace Blockiverse.Networking
 
             NetworkManager networkManager = ResolveNetworkManager();
             RegisterMessageHandlers();
-            pendingCommandRequests[requestId] = (commandKind, position, clientCommandElapsedSeconds);
+            // Intermediate swings receive only progress. The final strike resolves as a harvest.
+            var reply = commandKind == SurvivalCommandKind.MiningSwing ? SurvivalCommandKind.HarvestResource : commandKind;
+            pendingCommandRequests[requestId] = (reply, position, clientCommandElapsedSeconds);
             LastSentCommandRequestId = requestId;
             var writer = new FastBufferWriter(CommandRequestMessageBytes, Allocator.Temp);
 
@@ -3512,6 +3529,9 @@ namespace Blockiverse.Networking
             bool completedPending = TryCompletePendingCommandRequest(
                 result.RequestId,
                 out (SurvivalCommandKind kind, BlockPosition position) pending);
+
+            if (completedPending)
+                ClearPendingSwing(result.RequestId, pending.position);
 
             if (result.Accepted && result.CommandKind == SurvivalCommandKind.UseConsumable)
                 ConsumableConsumed?.Invoke(result.Item);
@@ -4009,6 +4029,7 @@ namespace Blockiverse.Networking
         void ClearClientConnectionState(ulong clientId)
         {
             processedRequestsByClientId.Remove(clientId);
+            swings.Remove(clientId);
             hostCommandRateLimiter.RemoveClient(clientId);
             playerHelloRateLimiter.RemoveClient(clientId);
             crouchStateRateLimiter.RemoveClient(clientId);
@@ -4266,6 +4287,7 @@ namespace Blockiverse.Networking
 
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(CommandRequestMessage, HandleCommandRequestMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(StationSnapshotMessage, HandleStationSnapshotMessage);
+            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(SwingProgressMessage, HandleSwingProgress);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(CommandResultMessage, HandleCommandResultMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(InventorySnapshotMessage, HandleInventorySnapshotMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(SharedCrateSnapshotMessage, HandleSharedCrateSnapshotMessage);
@@ -4286,6 +4308,7 @@ namespace Blockiverse.Networking
 
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(CommandRequestMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(StationSnapshotMessage);
+            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(SwingProgressMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(CommandResultMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(InventorySnapshotMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(SharedCrateSnapshotMessage);

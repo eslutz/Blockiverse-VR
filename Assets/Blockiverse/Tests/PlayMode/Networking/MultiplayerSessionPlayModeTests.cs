@@ -30,7 +30,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.Tests.Networking.PlayMode
 {
-    public sealed class MultiplayerSessionPlayModeTests
+    public sealed partial class MultiplayerSessionPlayModeTests
     {
         // Advanced only via Interlocked so parallel test execution never hands out the same port.
         static int nextPort = 7809;

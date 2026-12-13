@@ -108,6 +108,8 @@ namespace Blockiverse.Networking
         EquippedTool equippedTool;
         MultiplayerSurvivalSync survivalSync;
         BlockiverseServerAuthGate authGate;
+        const byte LeftTracked = 1, RightTracked = 2;
+        byte remoteTrackedHands;
         int requestedToolSlot = -1;
         bool requestedToolLeft;
         int lastSentToolSlot = int.MinValue;
@@ -160,6 +162,7 @@ namespace Blockiverse.Networking
             survivalSync = NetworkManager.GetComponent<MultiplayerSurvivalSync>();
             authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
             requestedToolSlot = -1;
+            remoteTrackedHands = 0;
             lastSentToolSlot = int.MinValue;
             if (authGate != null)
                 authGate.ClientAuthorized += SendEquipmentTo;
@@ -376,7 +379,32 @@ namespace Blockiverse.Networking
                 rightHandAnchor);
             pose.Sequence = AllocatePoseSequence();
 
-            SubmitAvatarPoseRpc(pose);
+            byte hands = 0;
+            if (IsControllerTracked(leftHandTrackingSource)) hands |= LeftTracked;
+            if (IsControllerTracked(rightHandTrackingSource)) hands |= RightTracked;
+            SubmitAvatarPoseRpc(pose, hands);
+        }
+
+        internal static bool IsControllerTracked(Transform controller) =>
+            controller != null && controller.gameObject.activeInHierarchy &&
+            controller.TryGetComponent(out Blockiverse.Core.IControllerTrackingState state) && state.IsTracked;
+
+        internal static Transform FindController(Transform parent, bool left) =>
+            parent.Find(left ? LeftControllerName : RightControllerName);
+
+        internal bool TryResolveRemoteSwing(bool left, int slot, bool tool, out Vector3 head, out Vector3 hand)
+        {
+            head = hand = default;
+            // Rendering may continue interpolating through a short network stall.
+            // Interaction needs a recent authenticated sample, never the displayed fallback.
+            if (!isActiveAndEnabled || !HasFreshRemotePose || Time.unscaledTime - LastRemotePoseTime > .25f ||
+                (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
+                requestedToolSlot != slot || (tool && requestedToolLeft != left))
+                return false;
+            var pose = targetRemotePose;
+            head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
+            hand = pose.RootPosition + pose.RootRotation * (left ? pose.LeftHandLocalPosition : pose.RightHandLocalPosition);
+            return true;
         }
 
         uint AllocatePoseSequence()
@@ -397,8 +425,10 @@ namespace Blockiverse.Networking
         // InvokePermission.Owner preserves the old [ServerRpc] default (which required
         // ownership): only the player this rig belongs to may publish its pose.
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitAvatarPoseRpc(AvatarPose pose)
+        void SubmitAvatarPoseRpc(AvatarPose pose, byte trackedHands)
         {
+            if (trackedHands > (LeftTracked | RightTracked)) return;
+            remoteTrackedHands = trackedHands;
             // No explicit server-side apply here, and do not add one back.
             //
             // The fan-out below already applies the pose on a dedicated server. SendTo.NotOwner
