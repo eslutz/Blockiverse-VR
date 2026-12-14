@@ -119,7 +119,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
 
             Assert.That(root.Q<Label>("bv-world-size-value").text, Is.EqualTo("Small (192x192)"));
-            Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
+            Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Grove"));
             string gameModeText = root.Q<Label>("bv-game-mode-value").text;
             Assert.That(gameModeText, Is.EqualTo(UiText.Get("ui.value.canonical.survival")));
             Assert.That(gameModeText, Is.Not.Empty,
@@ -161,8 +161,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.FlatBuilder));
 
             controller.CycleSelector(4, forward: true);
-            Assert.That(controller.Config.TextureSet, Is.EqualTo("ai_simplified"));
-            Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("AI Simplified"));
+            Assert.That(controller.Config.TextureSet, Is.EqualTo("enhanced"));
+            Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
         }
 
         [Test]

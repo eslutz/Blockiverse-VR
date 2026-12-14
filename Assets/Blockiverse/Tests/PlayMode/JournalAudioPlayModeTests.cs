@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class JournalAudioPlayModeTests
+    public sealed class JournalAudioPlayModeTests : BootScenePlayModeFixture
     {
         readonly List<string> clips = new();
 

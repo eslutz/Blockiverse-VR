@@ -1,13 +1,13 @@
 """Verify approved candidates against their receipts. Run from the repository root."""
+
 import argparse
 import hashlib
 import json
 import re
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 from ai_asset_catalog import build_catalog
-
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGE = ROOT / ".blockiverse-art/approved"
@@ -27,6 +27,26 @@ def model_folder(key):
     return MODELS / "".join(word.capitalize() for word in key.split("_"))
 
 
+def tool_recipe(key, category):
+    if category == "icons":
+        return {
+            "source": "scripts/art/equipped_tool_prototype.py",
+            "recipe": "equipped mesh render",
+            "model": (model_folder(key) / (key + ".obj")).as_posix(),
+        }
+    folder = model_folder(key)
+    return {
+        "source": "scripts/art/equipped_tool_prototype.py",
+        "recipe": "procedural equipment",
+        "surface": "scripts/art/tool_surfaces.py",
+        "hashes": {
+            "mesh_sha256": digest(ROOT / folder / (key + ".obj")),
+            "atlas_sha256": digest(ROOT / folder / (key + "_albedo.png")),
+        },
+        "destination": (folder / (key + ".prefab")).as_posix(),
+    }
+
+
 def reconcile():
     candidates = {p.name: p for p in (STAGE.parent / "candidates").rglob("*.png")}
     rows, copies = [], []
@@ -34,48 +54,32 @@ def reconcile():
         key, category = asset["id"], asset["category"]
         row = {"category": category, "id": key}
         source = None
-        if category == "tools":
-            folder = STAGE / "equipped_models" / key
-            icon = STAGE / "equipped_model_icons/inventory_icon" / key / "approval.json"
-            provenance = json.loads(icon.read_text())["provenance"]
-            concept, = (STAGE / "concept" / key).glob("*/approval.json")
-            reference = json.loads(concept.read_text())
-            verify(concept.with_name("reference.png"), provenance["concept_sha256"])
-            verify(concept.with_name("reference.png"), reference["sha256"])
-            verify(candidates[reference["job"] + ".png"], reference["sha256"])
-            surface = STAGE / "tool_albedo" / key / "approval.json"
-            sample = json.loads(surface.read_text())
-            verify(candidates[sample["source_name"]], sample["source_sha256"])
-            verify(surface.parent / sample["asset_path"], provenance["surface_sha256"])
-            verify(surface.parent / sample["asset_path"], sample["asset_sha256"])
-            verify(folder / (key + ".obj"), provenance["mesh_sha256"])
-            verify(folder / (key + "_albedo.png"), provenance["atlas_sha256"])
-            row.update(source=folder.relative_to(STAGE).as_posix(), receipts=[
-                p.relative_to(STAGE).as_posix() for p in (concept, surface, icon)],
-                hashes=provenance, destination=(model_folder(key) / (key + ".prefab")).as_posix())
-            for suffix in (".obj", ".mtl", "_albedo.png"):
-                filename = key + suffix
-                copies.append((category, folder / filename, ROOT / model_folder(key) / filename))
+        if category == "tools" or (category == "icons" and asset.get("item_kind") == "Tool"):
+            # Never promote isolated concept images or a retired UV layout over generated tools.
+            row.update(tool_recipe(key, category))
         elif category == "environment" and asset["render_shape"] != "Cross":
-            row.update(source="scripts/art/environment_tiles.py", parameters=f"scripts/art/generate-art-assets.py#BLOCKS/{key}",
-                       recipe="local environment tile")
+            row.update(
+                source="scripts/art/environment_tiles.py",
+                parameters=f"scripts/art/generate-art-assets.py#BLOCKS/{key}",
+                recipe="local environment tile",
+            )
         elif category == "icons" and asset["render_from_block"]:
             if (STAGE / "inventory_icon" / key).exists():
                 raise ValueError(f"Conflicting standalone approval for block render: {key}")
-            row.update(source="Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs", block=asset["block_id"],
-                       texture="Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
-                       recipe="block geometry render")
+            row.update(
+                source="Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+                block=asset["block_id"],
+                texture="Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+                recipe="block geometry render",
+            )
         else:
             profile = "environment_cutout" if category == "environment" else "inventory_icon"
-            group = "equipped_model_icons/inventory_icon" if asset.get("item_kind") == "Tool" else profile
-            receipt = STAGE / group / key / "approval.json"
+            receipt = STAGE / profile / key / "approval.json"
             data = json.loads(receipt.read_text())
             if data["asset_path"] != asset["target"]:
                 raise ValueError(f"Unexpected receipt destination: {receipt}")
             source = receipt.parent / data["asset_path"]
-            raw = ((STAGE / "equipped_models" / key / data["source_name"])
-                   if group.startswith("equipped_model") else candidates[data["source_name"]])
-            verify(raw, data["source_sha256"])
+            verify(candidates[data["source_name"]], data["source_sha256"])
             verify(source, data["asset_sha256"])
             meta = source.with_suffix(".png.meta")
             verify(meta, data["meta_sha256"])
@@ -83,8 +87,12 @@ def reconcile():
             copies.append((category, source, dest))
             if not dest.with_suffix(".png.meta").exists():
                 copies.append((category, meta, dest.with_suffix(".png.meta")))
-            row.update(source=source.relative_to(STAGE).as_posix(), receipt=receipt.relative_to(STAGE).as_posix(),
-                       candidate_sha256=data["source_sha256"], staged_sha256=data["asset_sha256"])
+            row.update(
+                source=source.relative_to(STAGE).as_posix(),
+                receipt=receipt.relative_to(STAGE).as_posix(),
+                candidate_sha256=data["source_sha256"],
+                staged_sha256=data["asset_sha256"],
+            )
         if category == "icons":
             row["destination"] = asset["target"]
             meta = (ROOT / asset["target"]).with_suffix(".png.meta").read_text()

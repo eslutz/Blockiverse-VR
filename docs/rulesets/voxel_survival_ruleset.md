@@ -389,6 +389,21 @@ most 8 blocks horizontally. Pouring over an edge resets the budget — a fall re
 full horizontal distance from the landing cell. Sources are permanent blocks; flowing cells
 are simulated (spread and retract with the source) and are never collectable.
 
+Falls take priority over lateral spread. At a ledge, prefer an open drop over a
+level path and resume ordinary spread if it is sealed. Thin weather snow washes
+away. Full-height snow remains a bank. Removing a feed recomputes the affected
+gradient from all surviving feeds. Each cell takes the strongest remaining
+path. Disconnected water thins, falling columns drain from the top and the
+outer edges recede on the fluid's own cadence. Loading a save or joining a
+host reconstructs the same gradients from the cells. Determine which cells can
+advance at the start of each step so a newly fed edge waits for the next step
+on every peer.
+
+The edge of a stream can be shallower than a block. Use the two triangles of
+the rendered surface for foot, body, eye and contact samples. A swimmer can
+lean into the air beside a column while remaining buoyant in it. The small
+visual ripple does not move the player's camera or change immersion.
+
 ### 5.5 Cave Generation
 
 Use 3D noise plus random tunnels.
@@ -1018,6 +1033,25 @@ if random() < growthChance:
 | Lumen Lamp | `lumen_lamp` | 14 | Permanent |
 | Spark Flare | `spark_flare` | 15 | 45 seconds |
 | Emberflow | `emberflow` | 10 | Permanent fluid light |
+
+Equipping a Glowwick or Lumen Lamp lights the tracked tool hand without
+spending an item. The wick is at the tip of the torch. Dipping it into liquid
+puts out the flame until it clears the surface by 6 cm. The lantern hangs upright
+from its handle and stays lit underwater. Stowing, losing tracking or leaving
+gameplay removes the carried light. A successful Survival placement spends
+one unit and leaves a stationary light. A light sits directly on a solid floor.
+Without a floor it uses a wall bracket or, under a ceiling, a hanging support.
+Fittings follow adjacent blocks and do not change the item ID, inventory or
+save format. Creative selection grants no items.
+
+A placed Glowwick goes dark when the cell directly above it fills with
+liquid and relights when it drains. A Lumen Lamp keeps shining in either
+state. Rain and water touching only the side leave the torch lit.
+
+The Spark Flare is a single-use placed signal. It cannot be harvested for
+another use. Its normal lifetime is 900 simulation ticks. Exposed blizzard
+ticks consume fuel at 4/3 speed, for a lifetime of 33.75 seconds in uninterrupted
+exposure. Shelter restores the normal rate. Saves retain the fuel already spent.
 
 ### 12.2 Campfire Rules
 

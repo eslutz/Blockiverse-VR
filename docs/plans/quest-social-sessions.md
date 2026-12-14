@@ -2,6 +2,11 @@
 
 Implementation notes for [#317](https://github.com/eslutz/Blockiverse-VR/issues/317) • 2026-12-13 • Disabled by default
 
+**December 14 update.** Meta lists both Deep Linking and Invites as Active.
+The [destination and remaining checks](../store-submission/meta-access-review.md#before-enabling-invitations)
+are separate. The destination is unsubmitted and the first private Beta
+keeps the invitation feature off.
+
 A host who chooses **Invite on Quest** can invite another headset on the same network.
 The recipient sees the destination and a confirmation before leaving their current world.
 The host screen says **Same Wi-Fi required**.

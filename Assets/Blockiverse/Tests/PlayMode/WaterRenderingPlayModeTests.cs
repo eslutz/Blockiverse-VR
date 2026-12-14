@@ -399,6 +399,153 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SoakedWicksChangeOnlyTheirOwnGripAndRestoreOnReleaseAndTeardown()
+        {
+            CreateFixture(withLightingCycle: false);
+            var lights = managerObject.AddComponent<GlowwickLightManager>();
+            lights.Configure(managerObject.GetComponent<CreativeWorldManager>().World,
+                BlockRegistry.Default, cameraObject.GetComponent<Camera>());
+            var torch = BlockRegistry.Glowwick;
+            var dry = new Mesh();
+            worldlessObject = new GameObject("Shared torch inventory");
+            MeshFilter Hand(string name, float tip)
+            {
+                var hand = new GameObject(name).AddComponent<MeshFilter>();
+                hand.transform.SetParent(worldlessObject.transform);
+                hand.sharedMesh = dry;
+                hand.transform.localScale = Vector3.one * HeldItemGeometry.GripScale(torch);
+                hand.transform.position += new Vector3(1.5f, tip, 1.5f) - HeldItemGeometry.LightSocket(hand.transform, torch);
+                return hand;
+            }
+
+            try
+            {
+                var peer = Hand("Peer", 5.92f);
+                var local = Hand("Local", 6.25f);
+                lights.Carry(peer.transform, torch, false);
+                lights.Carry(local.transform, torch, true);
+                yield return null;
+                Mesh dark = peer.sharedMesh;
+                Assert.That(dark, Is.Not.Null.And.Not.SameAs(dry));
+                Assert.That(dark.vertexCount, Is.GreaterThan(0));
+                Assert.That(local.sharedMesh, Is.SameAs(dry));
+                Assert.That(lights.MovingWick, Is.Not.Null);
+
+                local.transform.position = peer.transform.position;
+                yield return null;
+                Assert.That(local.sharedMesh, Is.SameAs(dark));
+                Assert.That(lights.MovingWick, Is.Null);
+                local.transform.position += Vector3.up * .10f;
+                yield return null;
+                Assert.That(local.sharedMesh, Is.SameAs(dark), "A damp wick lit in the jitter band.");
+                local.transform.position += Vector3.up * .10f;
+                yield return null;
+                Assert.That(local.sharedMesh, Is.SameAs(dry));
+                Assert.That(peer.sharedMesh, Is.SameAs(dark));
+                lights.PutAway(peer.transform);
+                Assert.That(peer.sharedMesh, Is.SameAs(dry));
+
+                local.transform.position = peer.transform.position;
+                yield return null;
+                Assert.That(local.sharedMesh, Is.SameAs(dark));
+                lights.enabled = false;
+                Assert.That(local.sharedMesh, Is.SameAs(dry));
+                yield return null;
+                Assert.That(dark == null, Is.True, "World teardown leaked the wet mesh.");
+            }
+            finally
+            {
+                Object.Destroy(dry);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CarriedLightsCrossWaterOncePerDipAndIgnoreTrackingJitter()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var world = managerObject.GetComponent<CreativeWorldManager>().World;
+            var settings = cameraObject.AddComponent<BlockiverseFeedbackSettings>();
+            var material = new Material(Shader.Find("Sprites/Default"));
+            worldlessObject = new GameObject("Tracked light");
+            var model = worldlessObject.transform;
+            var lights = managerObject.AddComponent<GlowwickLightManager>();
+            lights.Configure(world, BlockRegistry.Default, cameraObject.GetComponent<Camera>());
+            void Place(BlockId id, float y, bool local = true)
+            {
+                model.localScale = Vector3.one * HeldItemGeometry.GripScale(id);
+                model.position += new Vector3(1.5f, y, 1.5f) - HeldItemGeometry.LightSocket(model, id);
+                lights.Carry(model, id, local);
+            }
+            try
+            {
+                cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+                var torch = BlockRegistry.Glowwick;
+                Place(torch, 6.18f);
+                yield return null;
+                Assert.That(lights.MovingWick, Is.Not.Null);
+                Place(torch, 5.97f);
+                yield return null;
+                Assert.That(lights.CarriedLight, Is.Null);
+                for (int i = 0; i < 8; i++)
+                {
+                    Place(torch, i % 2 == 0 ? 6.013f : 5.986f);
+                    yield return null;
+                    Assert.That(lights.CarriedLight, Is.Null, "Hand jitter at the surface relit a wet wick.");
+                }
+                Assert.That(view.RippleCount, Is.EqualTo(1));
+                Place(torch, 6.09f);
+                yield return null;
+                Assert.That(lights.MovingWick, Is.Not.Null);
+                Assert.That(view.RippleCount, Is.EqualTo(2));
+
+                lights.PutAway(model);
+                var lamp = BlockRegistry.LumenLamp;
+                Place(lamp, 5.85f);
+                yield return null;
+                Assert.That(view.RippleCount, Is.EqualTo(2), "Equipping underwater is not a crossing.");
+                var portable = lights.CarriedLight;
+                Assert.That(portable, Is.Not.Null);
+                Place(lamp, 6.2f);
+                yield return null;
+                Assert.That(lights.CarriedLight, Is.SameAs(portable));
+                Assert.That(view.RippleCount, Is.EqualTo(3));
+                settings.ReducedParticles = true;
+                Place(lamp, 5.75f);
+                yield return null;
+                Assert.That(lights.CarriedLight, Is.SameAs(portable));
+                Assert.That(view.RippleCount, Is.Zero);
+                settings.ReducedParticles = false;
+                Place(lamp, 6.2f, false);
+                yield return null;
+                Place(lamp, 5.9f, false);
+                yield return null;
+                Assert.That(view.RippleCount, Is.Zero, "Remote hand interpolation generated a local contact.");
+
+                Place(torch, 6.4f);
+                yield return null;
+                model.gameObject.SetActive(false);
+                yield return null;
+                Assert.That(lights.CarriedLight, Is.Null);
+                Place(torch, 5.9f);
+                model.gameObject.SetActive(true);
+                yield return null;
+                Assert.That(view.RippleCount, Is.Zero, "Restoring a tracked grip generated a contact.");
+                Assert.That(lights.CarriedLight, Is.Null);
+                Place(torch, 7.5f);
+                yield return null;
+                Assert.That(view.RippleCount, Is.Zero, "Teleporting generated a contact at the old location.");
+                Assert.That(lights.MovingWick, Is.Not.Null);
+                lights.PutAway(model);
+                Assert.That(lights.CarriedLight, Is.Null);
+            }
+            finally
+            {
+                Object.Destroy(material);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SampledRainAndWadingRingsRespectWaterShelterComfortAndWorldTeardown()
         {
             BlockiverseRuntimeState.SetRouterState(false, true);

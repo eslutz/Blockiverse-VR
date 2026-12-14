@@ -7,12 +7,24 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.PlayMode
 {
+    // InputTestFixture snapshots the active Input System before a test and
+    // restores its callbacks afterwards. Unsubscribe Boot's pose drivers
+    // while their original input runtime still owns them. Waiting for the
+    // next scene load can restore callbacks pointing at destroyed hands.
+    public abstract class BootScenePlayModeFixture
+    {
+        [UnityTearDown]
+        public IEnumerator ReleaseBootPoseDrivers() =>
+            BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+    }
+
     static class BlockiversePlayModeSceneTestUtility
     {
         static int physicsSceneId;

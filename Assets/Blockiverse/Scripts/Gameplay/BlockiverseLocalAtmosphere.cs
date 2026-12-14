@@ -1,4 +1,5 @@
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -13,8 +14,9 @@ namespace Blockiverse.Gameplay
     /// An emitter stays dormant between bursts. All sources are owned by the
     /// weather presenter and share the game's URP particle material.
     /// </summary>
+    [DefaultExecutionOrder(130)]
     [DisallowMultipleComponent]
-    public sealed class BlockiverseLocalAtmosphere : MonoBehaviour
+    public sealed partial class BlockiverseLocalAtmosphere : MonoBehaviour
     {
         public const float WarmDustTemperatureC = 30f;
 
@@ -22,6 +24,12 @@ namespace Blockiverse.Gameplay
         readonly System.Random random = new(51837);
         ParticleSystem campfire;
         ParticleSystem torch;
+        ParticleSystem carried;
+        Transform carriedTip;
+        GlowwickLightManager carriedSource;
+        Texture2D flameMask;
+        float nextCarried;
+        bool signal;
         ParticleSystem thermal;
         Texture2D mistMask;
         ParticleSystem steam;
@@ -42,7 +50,7 @@ namespace Blockiverse.Gameplay
         public bool HasSources => viewer != null || Quenching;
         public bool Quenching => Count(quench) > 0;
         public int SteamParticles => Count(steam) + Count(quench);
-        public int FireParticles => Count(campfire) + Count(torch);
+        public int FireParticles => Count(campfire) + Count(torch) + Count(carried);
         public int ThermalParticles => Count(thermal);
         static int Count(ParticleSystem system) => system != null ? system.particleCount : 0;
 
@@ -60,7 +68,8 @@ namespace Blockiverse.Gameplay
         }
 
         public void SetSources(Transform head, Material material, Vector3? fire, Vector3? wick,
-            ThermalEffect temperature, float wind, bool reduceParticles, Vector3? rainOnEmberflow = null)
+            ThermalEffect temperature, float wind, bool reduceParticles, Vector3? rainOnEmberflow = null,
+            Transform movingWick = null, bool flare = false, CascadeImpacts cascade = null)
         {
             if (head == null || material == null)
             {
@@ -75,7 +84,30 @@ namespace Blockiverse.Gameplay
             breeze = Mathf.Clamp01(wind);
             SetFlame(ref fireTop, fire, ref campfire, "Campfire plume", material);
             SetFlame(ref torchTop, wick, ref torch, "Glowwick flame", material);
+            if (signal != flare)
+            {
+                Clear(torch);
+                signal = flare;
+                nextFlame = 0;
+            }
+            if (movingWick != carriedTip)
+            {
+                Clear(carried);
+                carriedTip = movingWick;
+                carriedSource = movingWick == null ? null : movingWick.GetComponentInParent<GlowwickLightManager>();
+                nextCarried = 0;
+                if (carriedTip != null && carried == null)
+                {
+                    carried = CreateSystem("Hand torch", material, 24);
+                    var main = carried.main;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    var renderer = carried.GetComponent<ParticleSystemRenderer>();
+                    renderer.maxParticleSize = .135f;
+                    ApplyFlameMask(renderer);
+                }
+            }
 
+            SetCascade(reduced ? null : cascade, material);
             Vector3? wet = reduced ? null : rainOnEmberflow;
             if (wet != wetStone)
             {
@@ -86,7 +118,7 @@ namespace Blockiverse.Gameplay
                     steam = CreateSystem("Emberflow steam", material, 16, mist: true);
             }
 
-            // Keep the tiny flames as a state cue in reduced mode. Remove
+            // Retain flames as a state cue in reduced mode. Remove
             // nonessential near-eye particles and the secondary smoke layer.
             var desired = reduced ? ThermalEffect.None : temperature;
             if (desired != TemperatureEffect)
@@ -112,7 +144,12 @@ namespace Blockiverse.Gameplay
             Clear(system);
             previous = source;
             if (source.HasValue && system == null)
+            {
                 system = CreateSystem(label, material, 48);
+                // Preserve the campfire's blocky flame and smoke.
+                if (system == torch)
+                    ApplyFlameMask(system.GetComponent<ParticleSystemRenderer>());
+            }
             nextFlame = 0f;
         }
 
@@ -120,9 +157,13 @@ namespace Blockiverse.Gameplay
         {
             Clear(campfire);
             Clear(torch);
+            Clear(carried);
+            carriedTip = null;
+            carriedSource = null;
             Clear(thermal);
             Clear(steam);
             Clear(quench);
+            SetCascade(null, null);
             nextSteam = 0f;
             wetStone = null;
             fireTop = torchTop = null;
@@ -133,7 +174,25 @@ namespace Blockiverse.Gameplay
         }
 
         void OnDisable() => StopImmediately();
-        void OnDestroy() => AtmosphericParticleMask.Release(mistMask);
+        void OnDestroy()
+        {
+            AtmosphericParticleMask.Release(mistMask);
+            AtmosphericParticleMask.Release(flameMask);
+            AtmosphericParticleMask.Release(sprayMask);
+            AtmosphericParticleMask.Release(cinderMask);
+            AtmosphericParticleMask.Release(frothMask);
+            wake?.Release();
+        }
+
+        void ApplyFlameMask(ParticleSystemRenderer renderer)
+        {
+            if (flameMask == null)
+                flameMask = AtmosphericParticleMask.Create(AtmosphericParticleMask.Shape.Flame);
+            var block = new MaterialPropertyBlock();
+            block.SetTexture("_BaseMap", flameMask);
+            block.SetTexture("_MainTex", flameMask);
+            renderer.SetPropertyBlock(block);
+        }
 
         void LateUpdate()
         {
@@ -141,17 +200,54 @@ namespace Blockiverse.Gameplay
                 return;
 
             float now = Time.time;
+            // The mobile light can transfer to another player's lantern
+            // between weather polls. Its transform survives the handoff.
+            if (carriedTip == null || !carriedTip.gameObject.activeInHierarchy ||
+                (carriedSource != null && carriedSource.MovingWick != carriedTip) ||
+                (viewer.position - carriedTip.position).sqrMagnitude < .0625f)
+            {
+                if (carried != null && carried.isPlaying) Clear(carried);
+            }
+            else
+            {
+                // Move all tongues with the tip, keeping their lift vertical.
+                // World-space particles would paint trails across the player's face.
+                carried.transform.SetPositionAndRotation(carriedTip.position, Quaternion.identity);
+                if (now >= nextCarried)
+                {
+                    nextCarried = now + (reduced ? .112f : .042f);
+                    // A 14 cm crown needs an anchored core and a visibly taller
+                    // tongue. Keep the existing near-eye cutoff and a screen cap.
+                    Emit(carried, new Vector3(Range(-.024f, .024f), .068f, 0),
+                        Vector3.up * Range(.56f, .79f), new Color(1, .31f, .035f), .169f, .37f,
+                        Range(-12, 12), 1.34f);
+                    Emit(carried, Vector3.up * .041f, Vector3.up * .30f,
+                        new Color(1, .86f, .31f), .118f, .27f, height: 1.23f);
+                    if (!reduced)
+                        Emit(carried, new Vector3(Range(-.046f, .046f), .038f, Range(-.026f, .026f)),
+                            Vector3.up * Range(.34f, .52f), new Color(1, .55f, .06f), .095f, .26f);
+                }
+            }
             if ((fireTop.HasValue || torchTop.HasValue) && now >= nextFlame)
             {
                 nextFlame = now + (reduced ? .115f : .05f);
                 if (fireTop.HasValue)
-                    Flame(campfire, fireTop.Value, 1f, now >= nextSmoke);
-                if (torchTop.HasValue)
-                    Flame(torch, torchTop.Value, .55f, false);
+                    Flame(campfire, fireTop.Value, 1.55f, now >= nextSmoke);
+                if (torchTop.HasValue && signal)
+                {
+                    Emit(torch, torchTop.Value, Vector3.up * .83f, new Color(1f, .24f, .08f), .18f, .47f);
+                    Emit(torch, torchTop.Value, Vector3.up * .56f, new Color(1f, .93f, .71f), .135f, .29f);
+                    if (!reduced)
+                        Emit(torch, torchTop.Value, new Vector3(Range(-.32f, .32f), Range(.9f, 1.62f), Range(-.32f, .32f)),
+                            new Color(1f, .56f, .16f), .034f, .68f);
+                }
+                else if (torchTop.HasValue)
+                    Flame(torch, torchTop.Value, .91f, false);
                 if (now >= nextSmoke)
                     nextSmoke = now + .24f;
             }
 
+            TickSpray(now);
             if (wetStone.HasValue && now >= nextSteam)
             {
                 nextSteam = now + Range(.12f, .24f);
@@ -231,13 +327,21 @@ namespace Blockiverse.Gameplay
 
         void Flame(ParticleSystem system, Vector3 basePoint, float size, bool smoke)
         {
+            bool hearth = system == campfire;
             Vector3 lift = Vector3.up * size;
             Vector3 wind = Vector3.right * (.04f + .31f * breeze);
-            var offset = new Vector3(Range(-.16f, .16f), .04f, Range(-.16f, .16f)) * size;
-            Emit(system, basePoint + offset, lift * Range(.70f, 1.08f) + wind,
-                new Color(1f, Range(.22f, .48f), .025f), Range(.16f, .27f) * size, Range(.30f, .52f));
-            Emit(system, basePoint - offset * .65f + lift * .10f, lift * .68f + wind,
-                new Color(1f, .85f, .25f), .17f * size, .32f);
+            float spread = hearth ? .165f : .060f;
+            var offset = new Vector3(Range(-spread, spread), 0, Range(-spread, spread));
+            // Retain the chunky hearth silhouette. The wick uses a narrower
+            // tapered mask. Stagger the roots so a gust cannot lift the whole fire.
+            Emit(system, basePoint + offset + lift * .113f, lift * Range(.83f, 1.23f) + wind,
+                new Color(1f, Range(.21f, .42f), .025f), Range(.24f, .32f) * size, Range(.41f, .57f),
+                hearth ? 0 : Range(-13f, 13f), hearth ? 1.13f : 1.47f);
+            Emit(system, basePoint - offset * .35f + lift * .065f, lift * .53f + wind * .55f,
+                new Color(1f, .83f, .23f), .22f * size, .38f, height: 1.18f);
+            if (!reduced)
+                Emit(system, basePoint - offset + lift * .086f, lift * Range(.69f, 1.05f) + wind * .7f,
+                    new Color(1f, .5f, .07f), Range(.13f, .20f) * size, Range(.32f, .54f), height: 1.36f);
 
             if (reduced || !smoke)
                 return;
@@ -250,7 +354,8 @@ namespace Blockiverse.Gameplay
 
         float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
-        static void Emit(ParticleSystem system, Vector3 point, Vector3 velocity, Color color, float size, float lifetime)
+        static void Emit(ParticleSystem system, Vector3 point, Vector3 velocity, Color color, float size, float lifetime,
+            float rotation = 0, float height = 1)
         {
             if (!system.isPlaying)
                 system.Play(false);
@@ -259,8 +364,9 @@ namespace Blockiverse.Gameplay
                 position = point,
                 velocity = velocity,
                 startColor = color,
-                startSize = size,
-                startLifetime = lifetime
+                startSize3D = new Vector3(size, size * height, size),
+                startLifetime = lifetime,
+                rotation = rotation
             };
             system.Emit(particle, 1);
         }

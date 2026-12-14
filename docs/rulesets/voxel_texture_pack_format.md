@@ -12,6 +12,19 @@ Related: [ADR 0012](../adr/0012-user-supplied-texture-packs.md) for why the form
 
 A texture pack replaces **block textures**. It does not change models, sounds, UI, item icons, shaders, or game rules.
 
+Grove is the default for new worlds. Enhanced remains in the texture menu. A world
+saved with `original`, `ai` or `ai_simplified` keeps that choice. The client looks
+for the corresponding installed pack named `archive_original`, `archive_ai` or
+`archive_ai_simplified` and validates its manifest and tiles just like any other
+pack. An absent or invalid archive displays a notice and uses Grove until the
+archive is restored. A custom pack that names a retired *base* uses the shipped
+Grove atlas for missing tiles. Packs never load other packs as dependencies.
+
+To restore a retired look, extract the matching archive into the local
+`TexturePacks` directory as described below. Refresh the list in Settings and
+select the pack for the current session, or reload a world that requested it.
+The optional archives are reproducible with `python scripts/art/export-archived-packs.py`.
+
 **This format is Blockiverse's own.** It is not Minecraft's, it does not read Minecraft resource packs, and no Minecraft asset, namespace, or file layout appears anywhere in the game. Packs are keyed on Blockiverse's canonical texture names.
 
 Nothing prevents a third party from writing a converter that reads some other game's pack layout and emits a Blockiverse pack. That conversion happens on the author's own machine, against art they hold the rights to, and produces a normal pack. It is not part of the game.
@@ -73,7 +86,7 @@ On Quest this resolves to `/sdcard/Android/data/<package>/files/TexturePacks`, r
 | `license` | string | no | ≤64. SPDX id or free text. |
 | `attribution` | string | no | ≤240. **Shown in the pack list.** See §7. |
 | `tilePixels` | int | **yes** | `16`, `32`, or `64`. See §5. |
-| `baseTextureSet` | string | no | One of `original`, `enhanced`, `ai_simplified`, `ai`. Default `enhanced`. An unknown value coerces with a warning rather than failing the pack. |
+| `baseTextureSet` | string | no | Default `grove`. The shipped alternatives are Grove and Enhanced. Legacy `original`, `ai_simplified` and `ai` remain recognized and use Grove as the missing base. An unknown value coerces with a warning rather than failing the pack. |
 | `minGameVersion` | string | no | Advisory only — a newer requirement **warns and loads anyway**. A cosmetic pack must never lock a player out of their own world. |
 
 Parsing uses Unity's `JsonUtility`, which **ignores unknown keys** (so the format is forward-compatible) and **silently defaults missing ones** (so every requirement above is an explicit check, not an assumption).
@@ -83,6 +96,12 @@ Strings are trimmed, stripped of control characters, and truncated. They are ren
 ---
 
 ## 4. Textures
+
+The torch, lantern, flare, hearth, jar and basket use the same tile names as
+before. Their new geometry wraps the art around the object. The torch shaft,
+lantern frame, jar stopper and hearth logs also draw from the wood tiles.
+Keep decoration clear of edges on liquid tiles. The shader moves highlights
+and mirrors the sample within the padded tile, including on sloped surfaces.
 
 `blocks/<canonical_name>.png` — PNG, RGBA, exactly `tilePixels` square.
 

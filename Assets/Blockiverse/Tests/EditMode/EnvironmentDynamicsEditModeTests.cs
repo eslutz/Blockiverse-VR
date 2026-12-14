@@ -146,8 +146,17 @@ namespace Blockiverse.Tests.EditMode
                     "Snow that falls on a column must settle there, whatever the sky-wide weather state is called.");
                 Assert.That(
                     fixture.World.GetBlock(new BlockPosition(FreezingColumnX, FreezingSurfaceY + 1, FreezingColumnZ)),
-                    Is.EqualTo(BlockRegistry.Snowpack),
+                    Is.EqualTo(BlockRegistry.SnowDust),
                     "The layer settles on the block above the column's surface.");
+                var layer = new BlockPosition(FreezingColumnX, FreezingSurfaceY + 1, FreezingColumnZ);
+                foreach (var next in new[] { BlockRegistry.SnowCover, BlockRegistry.SnowDrift })
+                {
+                    Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, layer.X, layer.Z), Is.True);
+                    Assert.That(fixture.World.GetBlock(layer), Is.EqualTo(next));
+                }
+                Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, layer.X, layer.Z), Is.False);
+                Assert.That(fixture.Dynamics.TryMeltSnowAt(fixture.World, layer.X, layer.Z), Is.True);
+                Assert.That(fixture.World.GetBlock(layer), Is.EqualTo(BlockRegistry.SnowCover));
             }
         }
 
@@ -172,6 +181,68 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [Test]
+        public void LitFlareExpiresAfterFortyFiveSecondsAndDoesNotExpireAReplacement()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var pos = new BlockPosition(3, 4, 5);
+            var other = new BlockPosition(6, 4, 6);
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.World.SetBlock(pos, BlockRegistry.SparkFlare);
+            fixture.Dynamics.TickDynamics(1);
+            fixture.World.SetBlock(other, BlockRegistry.SparkFlare);
+            fixture.Dynamics.TickDynamics(898);
+            Assert.That(fixture.World.GetBlock(pos), Is.EqualTo(BlockRegistry.SparkFlare));
+            int used = fixture.World.GetBlockState(pos);
+            Assert.That(used, Is.Not.Zero);
+            fixture.World.SetBlock(other, BlockRegistry.LumenLamp);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(pos), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(fixture.World.GetBlockState(pos), Is.Zero);
+            Assert.That(fixture.World.GetBlock(other), Is.EqualTo(BlockRegistry.LumenLamp));
+            var restored = fixture.LoadReplacement(BiomelessSettings());
+            restored.SetBlock(pos, BlockRegistry.SparkFlare);
+            restored.SetBlockState(pos, used);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(restored.GetBlock(pos), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
+        public void BlizzardBurnsExposedFlaresInThreeQuartersOfTheirLifetime()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var exposed = new BlockPosition(3, 4, 5);
+            var sheltered = new BlockPosition(6, 4, 6);
+            fixture.Manager.SetWeather(WeatherState.Blizzard);
+            fixture.World.SetBlock(sheltered + new BlockPosition(0, 1, 0), BlockRegistry.Graystone);
+            fixture.World.SetBlock(exposed, BlockRegistry.SparkFlare);
+            fixture.World.SetBlock(sheltered, BlockRegistry.SparkFlare);
+            for (int i = 0; i < 674; ++i) fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(exposed), Is.EqualTo(BlockRegistry.SparkFlare));
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(exposed), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(fixture.World.GetBlock(sheltered), Is.EqualTo(BlockRegistry.SparkFlare));
+            fixture.Dynamics.TickDynamics(225);
+            Assert.That(fixture.World.GetBlock(sheltered), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
+        public void CanopyHoldsThinSnowAndLosingTheBranchClearsIt()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            fixture.RaiseColumnTo(FreezingColumnX, FreezingColumnZ, FreezingSurfaceY);
+            fixture.Manager.SetWeather(WeatherState.HeavyRain);
+            fixture.Dynamics.TickDynamics(1);
+            var leaf = new BlockPosition(FreezingColumnX, FreezingSurfaceY, FreezingColumnZ);
+            var top = leaf + new BlockPosition(0, 1, 0);
+            fixture.World.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, leaf.X, leaf.Z), Is.True);
+            Assert.That(fixture.World.GetBlock(top), Is.EqualTo(BlockRegistry.SnowDust));
+            fixture.World.SetBlock(leaf, BlockRegistry.Air, trackChange: true);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(top), Is.EqualTo(BlockRegistry.Air));
+        }
+
         // Regression guard for the behaviour the old tundra-only gate provided.
         [Test]
         public void TundraColumnUnderASnowStateStillAccumulates()
@@ -189,7 +260,7 @@ namespace Blockiverse.Tests.EditMode
                     "Snowfall on tundra must still build snowpack after the per-column routing change.");
                 Assert.That(
                     fixture.World.GetBlock(new BlockPosition(x, BiomeSurfaceY + 1, z)),
-                    Is.EqualTo(BlockRegistry.Snowpack));
+                    Is.EqualTo(BlockRegistry.SnowDust));
             }
         }
 

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // Settings > Textures. Lists the four built-in sets and any installed packs, and applies a
+    // Settings > Textures. Lists the shipped sets and any installed packs, and applies a
     // choice to the LIVE world -- no reload, no chunk re-mesh.
     //
     // Why a screen rather than another row on the New World cycler, which would have been cheaper:
@@ -128,7 +128,7 @@ namespace Blockiverse.UI
             if (emptyLabel != null)
                 emptyLabel.style.display = installed.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
-            MarkSelected(selected);
+            MarkSelected(BlockiverseTexturePackLibrary.Resolve(selected).EffectiveToken);
         }
 
         // Author, version, tile size and licence on one line. Composed from sanitised manifest

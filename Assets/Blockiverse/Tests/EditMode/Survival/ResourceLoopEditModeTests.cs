@@ -18,6 +18,22 @@ namespace Blockiverse.Tests.Survival.EditMode
             => Assert.That(MiningFormula.SwingWork(speed), Is.EqualTo(work));
 
         [Test]
+        public void ClearingABurningFlareCannotCreateNewFuel()
+        {
+            var items = ItemRegistry.CreateDefault();
+            var inventory = new Inventory(items, slotCount: 2, hotbarSlotCount: 1);
+            var world = CreateSingleBlockWorld(BlockRegistry.SparkFlare);
+            var service = CreateService(items);
+            var result = service.TryHarvest(world, inventory, HarvestPosition, ItemStack.Empty);
+            Assert.That(result.Succeeded, Is.True);
+            Assert.That(result.Drops.Count, Is.Zero);
+            Assert.That(service.RollHarvestDrops(result), Is.Empty);
+            Assert.That(service.RollHarvestDrops(BlockRegistry.SparkFlare, HarvestToolKind.Hand), Is.Empty);
+            Assert.That(inventory.CountOf(ItemId.SparkFlare), Is.Zero);
+            Assert.That(world.GetBlock(HarvestPosition), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
         public void HarvestingBlockAddsConfiguredDropAndClearsWorldBlock()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();

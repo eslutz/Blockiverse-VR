@@ -349,6 +349,14 @@ namespace Blockiverse.Voxel
         // Â§3 lists these two as already-defined Survival blocks. They were not; they are added here.
         public static readonly BlockId CharredLog           = new(93);
         public static readonly BlockId SnowBlock            = new(94);
+        // A surface deposit occupies one replaceable cell regardless of depth.
+        // Preserve legacy solid Snowpack (terrain, builds and existing saves).
+        public static readonly BlockId SnowDust = new(95);
+        public static readonly BlockId SnowCover = new(96);
+        public static readonly BlockId SnowDrift = new(97);
+
+        public static int SnowDepth(BlockId block) =>
+            block == SnowDust ? 1 : block == SnowCover ? 2 : block == SnowDrift ? 3 : 0;
 
         public IReadOnlyCollection<BlockDefinition> All => definitionsById.Values;
         public static BlockRegistry Default { get; } = CreateDefault();
@@ -376,9 +384,9 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(BuildTable,          "build_table",        "Build Table",          BlockCategory.Station,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(Glowwick,            "glowwick",           "Glowwick",             BlockCategory.Crafted,  isSolid: false, isRenderable: true,  emissiveLight: 9));
             registry.Register(new BlockDefinition(StorageCrate,        "storage_crate",      "Storage Crate",        BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
-            registry.Register(new BlockDefinition(ReedBasket,          "reed_basket",        "Reed Basket",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
+            registry.Register(new BlockDefinition(ReedBasket,          "reed_basket",        "Reed Basket",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(ToolRack,            "tool_rack",          "Tool Rack",            BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
-            registry.Register(new BlockDefinition(PantryJar,           "pantry_jar",         "Pantry Jar",           BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
+            registry.Register(new BlockDefinition(PantryJar,           "pantry_jar",         "Pantry Jar",           BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(DeepLocker,          "deep_locker",        "Deep Locker",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 5));
             registry.Register(new BlockDefinition(Bedroll,             "bedroll",            "Bedroll",              BlockCategory.Crafted,  isSolid: false, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
 
@@ -435,7 +443,7 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(MendBench,    "mend_bench",    "Mend Bench",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
 
             // â”€â”€ Light-emitting crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lamp",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: 14));
+            registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lamp",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: 14, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(SparkFlare, "spark_flare",  "Spark Flare", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: 15));
 
             // â”€â”€ Farming / tilling blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -487,6 +495,9 @@ namespace Blockiverse.Voxel
 
             // Ordinary solid cubes; no render-shape or passability override.
             registry.Register(new BlockDefinition(CharredLog,        "charred_log",        "Charred Log",        BlockCategory.Organic, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
+            registry.Register(new BlockDefinition(SnowDust, "snow_dust", "Snow Dust", BlockCategory.Terrain, isSolid: false, isRenderable: true, isPassable: true));
+            registry.Register(new BlockDefinition(SnowCover, "snow_cover", "Snow Cover", BlockCategory.Terrain, isSolid: false, isRenderable: true, isPassable: true));
+            registry.Register(new BlockDefinition(SnowDrift, "snow_drift", "Snow Drift", BlockCategory.Terrain, isSolid: false, isRenderable: true, isPassable: true));
             registry.Register(new BlockDefinition(SnowBlock,         "snow_block",         "Snow Block",         BlockCategory.Terrain, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Soft));
 
 

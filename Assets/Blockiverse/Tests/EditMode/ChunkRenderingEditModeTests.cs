@@ -15,20 +15,34 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
-        // The two tests below pin the CONSUMERS of the occlusion split, not the flags. Asserting
-        // only that leafmoss has OccludesFaces:false / BlocksLight:true is not enough: swap which
-        // property the mesher and the sky map read and those flag assertions stay green, because
-        // every block except leafmoss has OccludesFaces == BlocksLight == IsSolid, making the swap
-        // a no-op everywhere else. These fail on that swap.
+        [Test]
+        public void InsetFixturesKeepTheSupportingWallVisibleAcrossAChunkBoundary()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), chunkSize: 16, seed: 1);
+            var wall = new BlockPosition(15, 4, 4);
+            var neighbor = new BlockPosition(16, 4, 4);
+            world.SetBlock(wall, BlockRegistry.Graystone, trackChange: false);
 
+            foreach (var id in new[] { BlockRegistry.Graystone, BlockRegistry.ReedBasket,
+                BlockRegistry.PantryJar, BlockRegistry.LumenLamp })
+            {
+                world.SetBlock(neighbor, id, trackChange: false);
+                var mesh = ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0));
+                Assert.That(mesh.FaceCount, Is.EqualTo(id == BlockRegistry.Graystone ? 5 : 6),
+                    $"Wrong visible wall face count beside {id}.");
+            }
+        }
+
+        // Cutout leaves alone use different values for face and light occlusion. Exercise
+        // both consumers to detect an accidental swap at either call site.
         [Test]
         public void CutoutLeavesEmitTheirInteriorFacesInsteadOfAHollowShell()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
 
-            // 2x2x2 solid block of leaves: 8 cells, 48 total faces. A shell would cull the 24
-            // interior ones and emit 24; non-occluding leaves emit all 48.
+            // A 2x2x2 canopy exposes 24 outer faces and 12 shared interior planes.
             for (int x = 0; x < 2; x++)
             for (int y = 0; y < 2; y++)
             for (int z = 0; z < 2; z++)
@@ -994,10 +1008,10 @@ namespace Blockiverse.Tests.EditMode
                 "Every renderable block must map to a positive-area atlas tile.");
 
             // Flow cells intentionally render with their family's source tile (flowing water
-            // reads as water), so they are the only permitted tile sharers. Every other
+            // reads as water). Deposits intentionally share the snowpack surface. Every other
             // renderable block must own a distinct tile.
             BlockDefinition[] nonFlowBlocks = renderableBlocks
-                .Where(block => !FluidBlocks.IsFlow(block.Id))
+                .Where(block => !FluidBlocks.IsFlow(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0)
                 .ToArray();
             Rect[] nonFlowRects = nonFlowBlocks
                 .Select(block => BlockVisualAtlas.GetTileRect(block.Id))
@@ -1163,8 +1177,8 @@ namespace Blockiverse.Tests.EditMode
             float lampEmission = mesh.Colors.Max(color => color.b);
             float stoneEmission = mesh.Colors.Min(color => color.b);
 
-            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f).Within(0.001f),
-                "An emitter's own faces carry its emissive level so it stays visible in the dark.");
+            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f * .35f).Within(0.001f),
+                "Lamp faces retain a reduced emission floor while the light keeps full reach.");
             Assert.That(stoneEmission, Is.EqualTo(0.0f).Within(0.0001f));
         }
 

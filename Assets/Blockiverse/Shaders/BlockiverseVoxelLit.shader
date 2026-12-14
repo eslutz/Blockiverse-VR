@@ -14,6 +14,7 @@ Shader "Blockiverse/Voxel Lit"
 
         // Per-family water look, selected per vertex from the fluid mesh's UV1 channel.
         // Unused by the opaque terrain material.
+        [HideInInspector] _FluidAtlasGrid("Tile count and usable span", Vector) = (16, 10, 0.66145833, 0.66145833)
         _TintFreshwater("Freshwater Tint", Color) = (0.72, 0.92, 1.00, 0.72)
         _TintBrine("Brine Tint", Color) = (0.68, 0.92, 0.90, 0.78)
         _TintEmberflow("Emberflow Tint", Color) = (1.00, 0.86, 0.72, 1.00)
@@ -160,7 +161,8 @@ Shader "Blockiverse/Voxel Lit"
                 #endif
                 #if defined(_BLOCKIVERSE_WATER)
                     float4 waterTint : TEXCOORD5;
-                    float surfaceMask : TEXCOORD6;
+                    // Tile centre, surface mask and molten family flag.
+                    float4 fluid : TEXCOORD6;
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
@@ -199,19 +201,42 @@ Shader "Blockiverse/Voxel Lit"
                     // wall as though it were lying flat.
                     float upFacing = step(0.5, normalWS.y);
                     float surfaceMask = mask * upFacing;
-                    normalWS = normalize(lerp(normalWS, waveNormal, surfaceMask));
+                    // Keep the downhill normal of a shallow stream. The two
+                    // passes still displace identical world-space vertices.
+                    float wall = 1.0 - step(0.5, abs(normalWS.y));
+                    normalWS = normalize(normalWS + (waveNormal - float3(0, 1, 0)) * surfaceMask);
 
                     output.waterTint = BlockiverseSelectFluidTint(input.fluidData.y);
                     // The gated mask, not the raw one: downstream this means "on an animated
                     // horizontal surface", which is what the highlight wants. A wall foot moves
                     // but must not glint.
-                    output.surfaceMask = surfaceMask;
+                    float lava = step(1.5, input.fluidData.y);
+                    float2 grid = _FluidAtlasGrid.xy;
+                    float2 tileCenter = floor(input.uv * grid) + 0.5;
+                    output.fluid = float4(tileCenter / grid, surfaceMask, lava);
+
+                    // One texture sample. Let the same wave that bends the
+                    // surface refract its pattern. Face currents pass down
+                    // whole columns with a much slower rate for viscous rock.
+                    float2 local = (input.uv * grid - tileCenter) / _FluidAtlasGrid.zw + 0.5;
+                    local += waveNormal.xz * lerp(0.38, 2.0, lava) * surfaceMask;
+                    float phase = dot(positionWS, float3(0.77, 0.58, 0.56)) + _Time.y * lerp(1.19, 0.49, lava);
+                    float swell, drift;
+                    sincos(phase, swell, drift);
+                    // A broad, slow circulation of the crust. The phase
+                    // comes from world space on both sides of a chunk seam.
+                    local += float2(swell, drift) * (0.064 * surfaceMask * lava);
+                    float fall = _Time.y * lerp(0.59, 0.081, lava);
+                    float2 column = float2(positionWS.y * lerp(0.37, 0.16, lava) + frac(fall * 0.5) * 2.0,
+                                           (positionWS.x + positionWS.z) * 0.60 + 0.055 * swell);
+                    output.uv = lerp(local, column, wall);
+                #else
+                    output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 #endif
 
                 output.positionCS = positionInputs.positionCS;
                 output.positionWS = positionInputs.positionWS;
                 output.normalWS = NormalizeNormalPerVertex(normalWS);
-                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.color = input.color;
                 output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
 
@@ -341,7 +366,14 @@ Shader "Blockiverse/Voxel Lit"
                     return half4(MixFog(skyColor, input.fogCoord), 1.0h);
                 #endif
 
-                half4 sampled = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
+                float2 uv = input.uv;
+                #if defined(_BLOCKIVERSE_WATER)
+                    // Reflect at the inset, never sampling the adjacent tile
+                    // even in high-resolution custom packs.
+                    float2 mirrored = 0.5 - abs(frac(uv * 0.5) * 2.0 - 1.0);
+                    uv = input.fluid.xy + mirrored * (_FluidAtlasGrid.zw / _FluidAtlasGrid.xy);
+                #endif
+                half4 sampled = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
 
                 // Foliage cutout. Clip before any lighting work so discarded fragments cost as
                 // little as possible; on a tile GPU the alpha test has already disabled early-Z
@@ -445,7 +477,11 @@ Shader "Blockiverse/Voxel Lit"
                     // moon, clustered punctual lights and self emission -- because a torch-lit
                     // pool and a glowing emberflow are exactly as load-bearing as a lit wall.
                     // Only the surface treatment differs.
+                    half molten = half(input.fluid.w);
                     half3 color = sampled.rgb * input.waterTint.rgb * lighting;
+                    // Keep dark crust visible in daylight and preserve
+                    // orange cores where several lamps reach the same face.
+                    color = lerp(color, sampled.rgb * clamp(lighting, 0.82h, 1.10h), molten);
 
                     // The highlight comes off the wave normal itself, so it is band-limited by the
                     // one-metre vertex spacing. An independent high-frequency sparkle sine would
@@ -453,7 +489,7 @@ Shader "Blockiverse/Voxel Lit"
                     // rivalry: invisible in the flat game view, a comfort defect in the headset.
                     half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
                     half3 halfDir = SafeNormalize(mainLight.direction + viewDir);
-                    half spec = pow(saturate(dot(normalWS, halfDir)), 32.0) * half(input.surfaceMask);
+                    half spec = pow(saturate(dot(normalWS, halfDir)), 32.0) * half(input.fluid.z) * (1.0h - molten);
                     // Gated by the same shadow and sky terms as the diffuse sun above. Without the
                     // shadow attenuation the glint burns straight through a cliff's or a bridge's
                     // shadow, which is the one place the water is obviously not in sunlight.
@@ -461,7 +497,12 @@ Shader "Blockiverse/Voxel Lit"
                         (spec * half(_WaterSpecularStrength) * bakedSky * mainLight.shadowAttenuation);
 
                     color = MixFog(color, input.fogCoord);
-                    return half4(color, input.waterTint.a * sampled.a);
+                    // Looking along water catches a broader reflection.
+                    // Looking down keeps the shallows and bed legible.
+                    half edge = 1.0h - saturate(abs(dot(normalWS, viewDir)));
+                    half rim = edge * edge * edge * half(input.fluid.z) * (1.0h - molten);
+                    half opacity = lerp(input.waterTint.a, 0.91h, rim);
+                    return half4(color, opacity * sampled.a);
                 #else
                     half3 color = sampled.rgb * lighting;
                     color = MixFog(color, input.fogCoord);

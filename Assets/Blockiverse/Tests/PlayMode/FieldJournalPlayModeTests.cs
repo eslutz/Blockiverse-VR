@@ -12,13 +12,15 @@ using Blockiverse.VR;
 using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class FieldJournalPlayModeTests
+    public sealed class FieldJournalPlayModeTests : BootScenePlayModeFixture
     {
         static T Find<T>() where T : Object =>
             Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
@@ -835,6 +837,135 @@ namespace Blockiverse.Tests.PlayMode
             finally
             {
                 sync.ConfigureLocalTrackedHead(null);
+                Object.Destroy(head);
+                menu.ShowTitleScreen();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BootEquipsLightsAndTransfersEachLastLightToTheWorld()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            var manager = Find<CreativeWorldManager>();
+            var presenter = Find<BlockiverseEquippedToolPresenter>();
+            var sync = Find<MultiplayerSurvivalSync>();
+            var rig = Find<BlockiverseInputRig>();
+            var lights = Find<GlowwickLightManager>();
+            var hand = presenter.ToolHand;
+            var driver = hand.GetComponent<TrackedPoseDriver>();
+            var previousTracking = driver.trackingStateInput;
+            var device = InputSystem.AddDevice<XRController>();
+            InputSystem.SetDeviceUsage(device, "BlockiverseTest");
+            var action = new InputAction("Fixture tracking", InputActionType.PassThrough,
+                binding: "<XRController>{BlockiverseTest}/trackingState", expectedControlType: "Integer");
+            var head = new GameObject("Stationary player by the lantern shelf");
+            try
+            {
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                driver.trackingStateInput = new InputActionProperty(action);
+                action.Enable();
+                InputSystem.QueueDeltaStateEvent(device.trackingState, 3);
+                var supplies = new Inventory(ItemRegistry.Default);
+                supplies.SetSlot(0, new ItemStack(ItemId.Glowwick, 1));
+                supplies.SetSlot(1, new ItemStack(ItemId.LumenLamp, 1));
+                sync.RestoreLocalInventory(supplies, 0);
+                yield return null;
+                yield return null;
+                Assert.That(rig.CanUseToolHand, Is.True);
+                var wick = hand.transform.Find("glowwick");
+                Assert.That(wick, Is.Not.Null);
+                Assert.That(Vector3.Dot(wick.up, hand.transform.forward), Is.GreaterThan(.99f));
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1), "Holding a torch costs nothing.");
+                InputSystem.QueueDeltaStateEvent(device.trackingState, 0);
+                yield return null;
+                yield return null;
+                Assert.That(hand.transform.Find("glowwick"), Is.Null);
+                Assert.That(lights.CarriedLight, Is.Null);
+                InputSystem.QueueDeltaStateEvent(device.trackingState, 3);
+                sync.SetSelectedHotbarSlot(1);
+                yield return null;
+                yield return null;
+                var lantern = hand.transform.Find("lumen_lamp");
+                Assert.That(lantern, Is.Not.Null);
+                var belt = Find<HotbarStripController>().Root;
+                Assert.That(belt.Query(className: "hb-slot--selected").ToList().Count, Is.EqualTo(1));
+                Assert.That(belt.Q("bv-hotbar-slot-1").ClassListContains("hb-slot--selected"), Is.True);
+                Assert.That(Vector3.Dot(lantern.up, Vector3.up), Is.GreaterThan(.99f));
+                Assert.That(Vector3.Distance(lantern.position + lantern.up * HeldItemGeometry.LanternHandleHeight,
+                    hand.transform.position), Is.LessThan(.01f));
+                var shelf = new BlockPosition(4, manager.World.Bounds.Height - 5, 5);
+                var placed = shelf + new BlockPosition(0, 1, 0);
+                manager.World.SetBlock(shelf, BlockRegistry.WorkPlank);
+                manager.World.SetBlock(placed, BlockRegistry.Air);
+                head.transform.position = new Vector3(4.5f, placed.Y + .6f, 4f);
+                sync.ConfigureLocalTrackedHead(head.transform);
+                var use = sync.TrySubmitUse(shelf, placed, out bool sent);
+                Assert.That(sent, Is.False);
+                Assert.That(use.Accepted, Is.True, use.FailureReason.ToString());
+                yield return null;
+                yield return null;
+                Assert.That(manager.World.GetBlock(placed), Is.EqualTo(BlockRegistry.LumenLamp));
+                Assert.That(lights.IsTrackingEmitter(placed), Is.True);
+                Assert.That(hand.transform.Find("lumen_lamp"), Is.Null);
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                Assert.That(lights.CarriedLight, Is.Null);
+
+                // Keep the first lamp lit while transferring the final torch.
+                sync.SetSelectedHotbarSlot(0);
+                yield return null;
+                yield return null;
+                Assert.That(belt.Query(className: "hb-slot--selected").ToList().Count, Is.EqualTo(1));
+                Assert.That(belt.Q("bv-hotbar-slot-0").ClassListContains("hb-slot--selected"), Is.True);
+                Assert.That(hand.transform.Find("glowwick"), Is.Not.Null);
+                var secondShelf = shelf + new BlockPosition(1, 0, 0);
+                var torchPosition = placed + new BlockPosition(1, 0, 0);
+                manager.World.SetBlock(secondShelf, BlockRegistry.WorkPlank);
+                manager.World.SetBlock(torchPosition, BlockRegistry.Air);
+                head.transform.position = new Vector3(5.5f, torchPosition.Y + .6f, 4f);
+                var placeTorch = sync.TrySubmitUse(secondShelf, torchPosition, out bool sentTorch);
+                Assert.That(sentTorch, Is.False);
+                Assert.That(placeTorch.Accepted, Is.True, placeTorch.FailureReason.ToString());
+                yield return null;
+                yield return null;
+                Assert.That(manager.World.GetBlock(torchPosition), Is.EqualTo(BlockRegistry.Glowwick));
+                Assert.That(lights.IsTrackingEmitter(torchPosition), Is.True);
+                Assert.That(lights.IsTrackingEmitter(placed), Is.True);
+                Assert.That(hand.transform.Find("glowwick"), Is.Null);
+                Assert.That(lights.CarriedLight, Is.Null);
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+
+                manager.SetGameMode(WorldGameMode.Creative);
+                sync.SetMode(PlayerModeState.Creative);
+                var creative = Find<CreativeHotbar>();
+                Assert.That(creative.SelectBlock(BlockRegistry.Glowwick), Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(hand.transform.Find("glowwick"), Is.Not.Null);
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo("glowwick"));
+                Assert.That(creative.SelectBlock(BlockRegistry.LumenLamp), Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(hand.transform.Find("lumen_lamp"), Is.Not.Null);
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo("lumen_lamp"));
+                Assert.That(creative.SelectBlock(BlockRegistry.Graystone), Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(sync.LocalEquippedItemId, Is.Null);
+                Assert.That(hand.transform.Find("lumen_lamp"), Is.Null);
+                sync.SetMode(PlayerModeState.Survival);
+                manager.SetGameMode(WorldGameMode.Survival);
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True, "Creative light must not enter the backpack.");
+            }
+            finally
+            {
+                sync.ConfigureLocalTrackedHead(null);
+                driver.trackingStateInput = previousTracking;
+                action.Dispose();
+                InputSystem.RemoveDevice(device);
                 Object.Destroy(head);
                 menu.ShowTitleScreen();
             }

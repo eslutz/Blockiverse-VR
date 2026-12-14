@@ -201,10 +201,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             BlockPosition cell = VoxelWorldCoordinates.ToBlockPosition(worldPosition);
-            if (!world.Bounds.Contains(cell))
-                return false;
-
-            return FluidBlocks.TryGetFamily(world.GetBlock(cell), out family);
+            return FluidSurface.TrySample(world, cell, worldPosition.x, worldPosition.y, worldPosition.z, out family);
         }
 
         // Returns the weather state, accumulated ticks, and RNG position for a network snapshot.

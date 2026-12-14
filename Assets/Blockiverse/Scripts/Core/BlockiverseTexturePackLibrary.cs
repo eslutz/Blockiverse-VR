@@ -179,7 +179,12 @@ namespace Blockiverse.Core
         {
             string normalized = BlockiverseTextureSelection.NormalizeToken(token);
 
-            if (!BlockiverseTextureSelection.TryGetPackId(normalized, out string packId))
+            // Preserve the token in old saves. The optional archive installed
+            // on this device goes through the same validation as any custom pack.
+            string packId;
+            if (BlockTextureSetIds.IsArchived(normalized))
+                packId = "archive_" + normalized;
+            else if (!BlockiverseTextureSelection.TryGetPackId(normalized, out packId))
                 return BlockiverseTextureResolution.BuiltIn(normalized);
 
             if (!TryFindPackDirectory(packId, out string directory))

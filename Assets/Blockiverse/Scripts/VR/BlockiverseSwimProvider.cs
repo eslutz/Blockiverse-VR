@@ -265,7 +265,7 @@ namespace Blockiverse.VR
                 target = BlockiverseSwimMotion.ClampRiseToSurface(
                     target,
                     bodySampleWorldY,
-                    Submersion.SurfaceCellY + 1.0f,
+                    Submersion.SurfaceY,
                     Time.deltaTime);
             }
 
@@ -452,28 +452,27 @@ namespace Blockiverse.VR
                 TryEndLocomotion();
         }
 
-        // The raw head sample is a bare cell lookup, so a head resting at the surface flips
-        // Swimming/Surfaced every frame -- and passive sink means a treading player re-crosses the
-        // line constantly. BlockiverseSwimMotion.ResolveHeadSubmerged exists for exactly this and
-        // was never wired up; without it the distinction strobes and everything downstream strobes
-        // with it (the comfort vignette, and the underwater audio bed, which needed its own release
-        // window to stop clicking once per frame).
-        FluidSubmersionState ApplyHeadHysteresis(in FluidSubmersionState sampled, float headWorldY)
+        // An eye can lean out of a fall or over a shallower part of a stream
+        // while the capsule stays in deep water. Only the eye's own column
+        // can keep it submerged. Match the exit probe used by the water view.
+        FluidSubmersionState ApplyHeadHysteresis(in FluidSubmersionState sampled, Vector3 eye)
         {
-            if (!sampled.InFluid || !sampled.HasSurface || headWorldY <= float.MinValue)
+            if (!sampled.InFluid || !sampled.HasSurface || headTransform == null)
             {
-                headSubmergedHeld = false;
+                headSubmergedHeld = sampled.HeadSubmerged;
                 return sampled;
             }
 
-            // SurfaceCellY is the topmost fluid cell; the water line is its top face.
-            float surfaceWorldY = sampled.SurfaceCellY + 1.0f;
-            bool headSubmerged = BlockiverseSwimMotion.ResolveHeadSubmerged(
-                headSubmergedHeld, headWorldY, surfaceWorldY);
+            bool headSubmerged = sampled.HeadSubmerged
+                ? BlockiverseSwimMotion.ResolveHeadSubmerged(headSubmergedHeld, eye.y, sampled.SurfaceY)
+                : headSubmergedHeld && worldManager.TryGetFluidFamilyAt(
+                    eye - Vector3.up * FluidSubmersion.EyeHysteresisMeters, out _);
             headSubmergedHeld = headSubmerged;
 
             if (headSubmerged == sampled.HeadSubmerged)
                 return sampled;
+            if (!headSubmerged && !sampled.BodySubmerged && !sampled.FeetSubmerged)
+                return default;
 
             return new FluidSubmersionState(
                 inFluid: sampled.InFluid,
@@ -487,7 +486,8 @@ namespace Blockiverse.VR
                 hasSurface: sampled.HasSurface,
                 surfaceCellY: sampled.SurfaceCellY,
                 fluidBelowFeet: sampled.FluidBelowFeet,
-                supportedByShelf: sampled.SupportedByShelf);
+                supportedByShelf: sampled.SupportedByShelf,
+                surfaceY: sampled.SurfaceY);
         }
 
         FluidSubmersionState SampleSubmersion()
@@ -502,19 +502,19 @@ namespace Blockiverse.VR
             var ground = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             float capsuleHeight = controller.height;
 
-            BlockPosition feet = CreativeInteractionController.ToBlockPosition(
-                ground + Vector3.up * FeetSampleHeightMeters);
-            BlockPosition body = CreativeInteractionController.ToBlockPosition(
-                ground + Vector3.up * (capsuleHeight * BodySampleCapsuleFraction));
-            BlockPosition head = headTransform != null
-                ? CreativeInteractionController.ToBlockPosition(headTransform.position)
-                : body;
+            Vector3 feetPoint = ground + Vector3.up * FeetSampleHeightMeters;
+            Vector3 bodyPoint = ground + Vector3.up * (capsuleHeight * BodySampleCapsuleFraction);
+            Vector3 eye = headTransform != null ? headTransform.position : bodyPoint;
+            BlockPosition feet = CreativeInteractionController.ToBlockPosition(feetPoint);
+            BlockPosition body = CreativeInteractionController.ToBlockPosition(bodyPoint);
+            BlockPosition head = CreativeInteractionController.ToBlockPosition(eye);
 
             lastFeetCellY = feet.Y;
             FluidSubmersionState sampled = FluidSubmersion.Sample(world, feet, body, head,
                 capsuleX: ground.x, capsuleBaseY: ground.y, capsuleZ: ground.z,
-                radius: controller.radius, skinWidth: controller.skinWidth);
-            return ApplyHeadHysteresis(sampled, headTransform != null ? headTransform.position.y : float.MinValue);
+                radius: controller.radius, skinWidth: controller.skinWidth,
+                feetY: feetPoint.y, bodyY: bodyPoint.y, eye: (eye.x, eye.y, eye.z));
+            return ApplyHeadHysteresis(sampled, eye);
         }
 
         // World-space height of the mid-body submersion sample — the same point Sample() tests, so

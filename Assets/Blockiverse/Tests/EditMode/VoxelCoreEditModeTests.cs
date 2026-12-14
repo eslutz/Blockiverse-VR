@@ -16,10 +16,10 @@ namespace Blockiverse.Tests.EditMode
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
 
-            // 82 before the vegetation pass, plus the 13 additions of ruleset §4. A bare count is a
+            // 82 before the vegetation pass, plus three weather deposits and the 13 additions of ruleset §4. A bare count is a
             // weak assertion on its own — it catches "a block vanished" but says nothing about
             // WHICH — so the named checks below carry the real contract.
-            Assert.That(registry.All.Count, Is.EqualTo(95));
+            Assert.That(registry.All.Count, Is.EqualTo(98));
             Assert.That(registry.Get(BlockRegistry.MirrorPane).Category, Is.EqualTo(BlockCategory.Crafted));
             Assert.That(registry.Get(BlockRegistry.Air).Category, Is.EqualTo(BlockCategory.Air));
             Assert.That(registry.Get(BlockRegistry.MeadowTurf).Category, Is.EqualTo(BlockCategory.Terrain));

@@ -338,14 +338,32 @@ finer one and stepped emitter shadows onto block boundaries. `shadowStrength` is
 that own a slice — a lower value never governed anything while G was also hard-zeroing the term, so
 raising it back to 1.0 changed nothing observable.
 
-Only the nearest `GlowwickLightManager.MaxShadowCastingLights` (currently **1**) emitters actually
-cast a shadow map; every other emitter is occluded by G alone, so its occlusion edge lands on a
+The 24 point lights share **one** shadow caster. A moving source takes one of
+those 24 slots and the shadow map because its position is absent from the
+terrain bake. Prefer the local hand, then the closest eligible peer in range.
+Without a carried source the closest placed emitter owns that shadow map.
+Every other emitter is occluded by G alone, so its occlusion edge lands on a
 block boundary rather than following geometry exactly. The escalation if that reads badly on device
 is raising `MaxShadowCastingLights`, not per-corner sampling — 16 line-of-sight walks per face on
 the main-thread chunk rebuild was measured as too expensive.
 
 **Fails safe:** with the shadow keyword stripped from a build, every light reports no owned slice
 and G gates everything — the same behavior every emitter had before this model existed.
+
+A held Glowwick goes out when its tip enters fluid. The wet wrapping darkens
+on each player's model independently, even when another player owns the
+moving light. Lift the wick 6 cm clear to relight it. This margin keeps
+small hand movements from flashing the light at the surface. The waterproof
+Lumen Lamp stays lit. Each local crossing of the
+water or brine surface creates one short ring, subject to reduced particles.
+Equipping in the water, tracking recovery and interpolated remote poses do
+not create a splash.
+
+Each placed fixture occupies one cell. A fluid cell directly over a
+Glowwick puts it out until that cell clears. The wick darkens, its flame
+and sound stop, and the room and crop light samples lose its contribution.
+The same rule applies when loading a world or joining a session. Water
+beside the torch, rain and snow leave it lit. Lumen Lamps stay lit throughout.
 
 Sun and moon vary at runtime. The baked channels record visibility, so a
 clock change needs no chunk rebuild. An edit updates the shaft down to
@@ -1172,7 +1190,14 @@ canAccumulateSnow(pos) =
 
 ### 12.2 Snow layers
 
-Represent snow as a block with depth metadata.
+Weather uses three non-solid surface states in the same cell. It lays
+`snow_dust` (1/16 of a block), then `snow_cover` (2/16), then `snow_drift` (3/16).
+The host revisits new deposits at five-second intervals while precipitation continues.
+Each visit rechecks exposure and freezing. Leaves support a layer. A lost support
+queues removal on the next authority tick. Existing `snowpack` terrain and placed
+`snow_block` retain full height. Existing full blocks have no weather provenance.
+
+The following eight-step metadata scheme is a longer-term design.
 
 ```ts
 type SnowLayerBlock = {
@@ -1231,7 +1256,7 @@ if random() < meltChance:
 
 If depth reaches `0`, remove the `snowpack` block.
 
-Shipped melt rule: the shipped implementation has no depth metadata and removes an exposed `snowpack` block outright, sampled only while the weather state is **Clear**, with none of the temperature, light, or rained-on terms above — a clear sky melts exposed snow even at -24 °C tundra midnight. The temperature blindness is deliberate and load-bearing: Clear holds roughly 30% of the weather-state occupancy against roughly 27% total precipitation, which caps always-freezing terrain (tundra qualifies for accumulation under every precipitating state, day and night) at a stable partial snow cover (~47% at equilibrium) instead of whitening monotonically to 100%. Do not gate the shipped melt on `currentTemperatureC > 0` without pairing it with a sublimation or depth-decay path for sub-zero biomes, or tundra and highlands snowpack becomes permanent. The full model above (depth layers plus temperature/light/rain melt terms) remains the target design.
+The simulation samples exposed columns in Clear weather. Each successful melt removes a single depth step. Legacy snowpack retains the prior clear-weather removal behavior. The full temperature and rain model above remains a design target.
 
 ### 12.4 Snow effects
 
@@ -1512,6 +1537,17 @@ scales to 65% under leaves or glass, 42% under roofs, 24% at cave mouths and
 
 ### 19.4 Water surface rendering
 
+The simulation shares its sparse flow levels with the mesher. Each flow corner
+uses the strongest adjacent feed at that grid point, even across chunk boundaries.
+Sources, columns and mixed-family contacts keep a full edge. Other corners taper
+toward the bank. Changes in level refresh the mesh even if a cell keeps its ID.
+The same triangles drive immersion, heat contact, ripple height and teleports.
+
+The material scrolls the current within the padded atlas tile. Freshwater uses
+broken blue highlights, brine uses longer teal strokes and Emberflow moves a
+slower pattern of dark crust and glowing seams. Each family still uses one
+source tile and one colour sample. The mesh and gameplay work with custom packs.
+
 Water is transparent and wave-animated. Folded from the retired water-surface-rendering ADR
 (2026-08-20, PR #328); where a decision went against the obvious answer, the reason is recorded so
 it is not "fixed" later.
@@ -1644,6 +1680,23 @@ one nearest campfire within 10 m, one Glowwick or Spark Flare within 4 m and
 one molten surface within 8 m. Keep the spatial anchors in world space as the
 player turns and moves. Campfires have smoke and embers. Reduced Particles
 keeps small flames, lowers their rate and removes smoke, sparks and steam.
+Check fed columns within seven metres of the viewer. Each exposed landing
+edge emits freshwater or brine spray, or hot Emberflow flecks. Skip shared
+edges, walls, unsupported film and open drops. Use foam and ripples only
+where the stream strikes a wet surface. Limit each burst to eight edges
+per liquid group and rotate the start to cover wider curtains. Suppress
+new spray and sparks within half a metre of the eyes.
+
+Use one spatial waterfall loop for the nearest freshwater or brine landing
+and a separate hot wash for the nearest Emberflow landing. The hot wash
+replaces the quiet molten shore while a fall is present. Each falling
+Emberflow pop and its short spark burst share a position and frame. Still
+molten surfaces pop more quietly and less often. Use the Weather volume
+for both loops and the pops. Reduced Particles leaves their audio intact.
+Pause, submersion and leaving the world stop the local impact effects.
+
+Stroke bubbles rise from each swim gesture. A carried wick follows the grip
+in local space with a vertical flame. Clear it within 25 cm of the eyes.
 A nearby source cooling to basalt produces one short hiss and a puff, limited
 to one reaction every 0.75 s. Entering Emberflow replaces the shore loop.
 

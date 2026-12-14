@@ -32,7 +32,7 @@ namespace Blockiverse.Editor
             try
             {
                 if (!atlas.LoadImage(File.ReadAllBytes(BlockVisualAtlas.AuthoredAtlasPath)))
-                    throw new InvalidDataException("Could not decode the Enhanced atlas.");
+                    throw new InvalidDataException("Could not decode the default atlas.");
                 Color32[] texels = atlas.GetPixels32();
                 foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
                 {

@@ -94,6 +94,9 @@ namespace Blockiverse.Tests.EditMode
         [TestCase("work_plank", BlockiverseSurfaceFamily.Wood)]
         [TestCase("leafmoss", BlockiverseSurfaceFamily.Leaf)]
         [TestCase("snowpack", BlockiverseSurfaceFamily.Snow)]
+        [TestCase("snow_dust", BlockiverseSurfaceFamily.Snow)]
+        [TestCase("snow_cover", BlockiverseSurfaceFamily.Snow)]
+        [TestCase("snow_drift", BlockiverseSurfaceFamily.Snow)]
         [TestCase("loose_loam", BlockiverseSurfaceFamily.PackedEarth)]
         [TestCase("pale_sand", BlockiverseSurfaceFamily.Sand)]
         [TestCase("clearpane_glass", BlockiverseSurfaceFamily.Glass)]
@@ -141,6 +144,9 @@ namespace Blockiverse.Tests.EditMode
                 (BlockRegistry.Emberflow, BlockiverseSurfaceFamily.Wood),
                 (BlockRegistry.FallenLeaves, BlockiverseSurfaceFamily.Leaf),
                 (BlockRegistry.SnowLichen, BlockiverseSurfaceFamily.Snow),
+                (BlockRegistry.SnowDust, BlockiverseSurfaceFamily.Snow),
+                (BlockRegistry.SnowCover, BlockiverseSurfaceFamily.Snow),
+                (BlockRegistry.SnowDrift, BlockiverseSurfaceFamily.Snow),
                 (BlockRegistry.Air, BlockiverseSurfaceFamily.Wood)
             })
             {

@@ -9,7 +9,7 @@ namespace Blockiverse.Tests.PlayMode
 {
     // Exercise the real panel scheduler. Native keyboard presentation is
     // separate from which field owns the next focus event.
-    public sealed class ToolkitKeyboardPlayModeTests
+    public sealed class ToolkitKeyboardPlayModeTests : BootScenePlayModeFixture
     {
         BlockiverseMenuController menu;
         TextField name;

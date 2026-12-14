@@ -133,10 +133,46 @@ namespace Blockiverse.Gameplay
             if (ReferenceEquals(world, simulationWorld))
                 return;
 
+            if (simulationWorld != null)
+                simulationWorld.BlockChanged -= TrackLostSupport;
+            unsupported.Clear();
+            flares.Clear();
+            spent.Clear();
+            growingCount = 0;
             simulationWorld = world;
+            if (simulationWorld != null)
+            {
+                // A restored flare has already spent some of its fuel. Do not
+                // reset it when rebinding a save or resuming the host.
+                simulationWorld.CollectBlockPositions(BlockRegistry.SparkFlare, flares);
+                simulationWorld.BlockChanged += TrackLostSupport;
+            }
             snowTickAccumulator = lightningTickAccumulator = 0;
             lightningRandom = world != null ? new System.Random(world.Seed ^ 0x110b7) : null;
             snowRandom = world != null ? new System.Random(world.Seed ^ 0x5eed) : null;
+        }
+
+        // Delay removal until the next simulation tick. A nested mutation in BlockChanged
+        // could publish the snow delta before the support edit on a shared chunk.
+        readonly System.Collections.Generic.Queue<BlockPosition> unsupported = new();
+        readonly System.Collections.Generic.HashSet<BlockPosition> flares = new();
+        readonly System.Collections.Generic.List<BlockPosition> spent = new();
+        // Revisit fresh deposits on the next two precipitation checks. Sampling only
+        // random columns would take hours to reach a second layer in a large world.
+        readonly BlockPosition[] growing = new BlockPosition[SnowColumnsPerCheck * 2];
+        int growingCount;
+
+        void TrackLostSupport(BlockChange change)
+        {
+            if (change.PreviousBlock == BlockRegistry.SparkFlare) flares.Remove(change.Position);
+            if (change.NewBlock == BlockRegistry.SparkFlare) flares.Add(change.Position);
+            if (change.Position.Y + 1 >= simulationWorld.Bounds.Height ||
+                !worldManager.Registry.Get(change.PreviousBlock).IsSolid ||
+                (worldManager.Registry.Get(change.NewBlock).IsSolid && CanHoldSnowLayer(change.NewBlock)))
+                return;
+            var above = change.Position + new BlockPosition(0, 1, 0);
+            if (BlockRegistry.SnowDepth(simulationWorld.GetBlock(above)) > 0)
+                unsupported.Enqueue(above);
         }
 
         void OnWorldTick(int ticks)
@@ -153,8 +189,32 @@ namespace Blockiverse.Gameplay
                 return;
 
             BindSimulation(world);
+            while (unsupported.Count > 0)
+            {
+                var layer = unsupported.Dequeue();
+                var below = layer + new BlockPosition(0, -1, 0);
+                var support = world.GetBlock(below);
+                if (BlockRegistry.SnowDepth(world.GetBlock(layer)) > 0 &&
+                    (!CanHoldSnowLayer(support) || !worldManager.Registry.Get(support).IsSolid))
+                    SubmitMutation(layer, BlockRegistry.Air);
+            }
             WeatherSyncState weatherSync = worldManager.GetWeatherSyncState();
             WeatherState weather = weatherSync.State;
+
+            // Only the host consumes fuel. Persist remaining lifetime using the
+            // existing per-cell state, and send just the final removal to peers.
+            spent.Clear();
+            foreach (var cell in flares)
+            {
+                bool exposed = weather == WeatherState.Blizzard &&
+                    worldManager.SkyLight != null && worldManager.SkyLight.HasSkyAccess(cell);
+                int state = BlockState.BurnFlare(world.GetBlockState(cell), ticks, exposed);
+                world.SetBlockState(cell, state);
+                if (BlockState.IsSpentFlare(state)) spent.Add(cell);
+            }
+            foreach (var cell in spent)
+                if (world.GetBlock(cell) == BlockRegistry.SparkFlare)
+                    SubmitMutation(cell, BlockRegistry.Air);
 
             lightningTickAccumulator += ticks;
             while (lightningTickAccumulator >= LightningCheckIntervalTicks)
@@ -177,11 +237,29 @@ namespace Blockiverse.Gameplay
                 // or as snow is then a per-column question (see TryAccumulateSnowAt).
                 if (WeatherService.IsPrecipitating(weather))
                 {
+                    int retained = 0;
+                    for (int i = 0; i < growingCount; i++)
+                    {
+                        BlockPosition p = growing[i];
+                        int depth = BlockRegistry.SnowDepth(world.GetBlock(p));
+                        if (depth > 0 && TryAccumulateSnowAt(world, p.X, p.Z) && depth == 1)
+                            growing[retained++] = p;
+                    }
+                    growingCount = retained;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
-                        TryAccumulateSnowAt(world, snowRandom.Next(world.Bounds.Width), snowRandom.Next(world.Bounds.Depth));
+                    {
+                        int x = snowRandom.Next(world.Bounds.Width);
+                        int z = snowRandom.Next(world.Bounds.Depth);
+                        if (!TryAccumulateSnowAt(world, x, z) || growingCount == growing.Length)
+                            continue;
+                        var p = new BlockPosition(x, FindTopBlockY(world, x, z), z);
+                        if (world.GetBlock(p) == BlockRegistry.SnowDust)
+                            growing[growingCount++] = p;
+                    }
                 }
                 else if (weather == WeatherState.Clear)
                 {
+                    growingCount = 0;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
                         TryMeltSnowAt(world, snowRandom.Next(world.Bounds.Width), snowRandom.Next(world.Bounds.Depth));
                 }
@@ -215,10 +293,10 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        // Pure stacking rule: snow settles on any solid surface but never on snowpack (one layer
-        // max) and never on fluids (still or flowing).
+        // A flat cap needs a full-width top. Leave the open basket, lid and bail exposed.
         public static bool CanHoldSnowLayer(BlockId surface) =>
-            surface != BlockRegistry.Air && surface != BlockRegistry.Snowpack &&
+            surface != BlockRegistry.Air && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
+            surface != BlockRegistry.LumenLamp && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket &&
             !FluidBlocks.IsFluid(surface);
 
         // The odds for a single lightning check, from this storm's character and how far through
@@ -364,11 +442,18 @@ namespace Blockiverse.Gameplay
                 return false;
 
             int surfaceY = FindTopBlockY(world, x, z);
+            if (surfaceY < 0)
+                return false;
+            int depth = BlockRegistry.SnowDepth(world.GetBlock(new BlockPosition(x, surfaceY, z)));
+            if (depth == 3)
+                return false;
+            if (depth > 0)
+                surfaceY--;
             if (surfaceY < 0 || surfaceY + 1 >= world.Bounds.Height)
                 return false;
-
             var surface = new BlockPosition(x, surfaceY, z);
-            if (!CanHoldSnowLayer(world.GetBlock(surface)))
+            BlockId support = world.GetBlock(surface);
+            if (!CanHoldSnowLayer(support) || !worldManager.Registry.Get(support).IsSolid)
                 return false;
 
             if (IsInsideSpawnExclusion(x, z))
@@ -390,7 +475,9 @@ namespace Blockiverse.Gameplay
                 return false;
             }
 
-            return SubmitMutation(new BlockPosition(x, surfaceY + 1, z), BlockRegistry.Snowpack);
+            BlockId next = depth == 0 ? BlockRegistry.SnowDust :
+                depth == 1 ? BlockRegistry.SnowCover : BlockRegistry.SnowDrift;
+            return SubmitMutation(new BlockPosition(x, surfaceY + 1, z), next);
         }
 
         // Melts exposed Snowpack during clear weather (the column's top block always has sky
@@ -411,10 +498,13 @@ namespace Blockiverse.Gameplay
                 return false;
 
             var top = new BlockPosition(x, surfaceY, z);
-            if (world.GetBlock(top) != BlockRegistry.Snowpack)
-                return false;
-
-            return SubmitMutation(top, BlockRegistry.Air);
+            BlockId current = world.GetBlock(top);
+            if (current == BlockRegistry.SnowDrift)
+                return SubmitMutation(top, BlockRegistry.SnowCover);
+            if (current == BlockRegistry.SnowCover)
+                return SubmitMutation(top, BlockRegistry.SnowDust);
+            return (current == BlockRegistry.SnowDust || current == BlockRegistry.Snowpack) &&
+                SubmitMutation(top, BlockRegistry.Air);
         }
 
         bool SubmitMutation(BlockPosition position, BlockId newBlock) =>

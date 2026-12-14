@@ -14,7 +14,7 @@ using UnityEngine.TestTools;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class WorldResumePlayModeTests
+    public sealed class WorldResumePlayModeTests : BootScenePlayModeFixture
     {
         [UnityTest]
         public IEnumerator CreativeFlightRestoresBeforeGravityAndReleasesWhenTheSessionEnds()

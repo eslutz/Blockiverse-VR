@@ -388,7 +388,7 @@ Reachable from the Settings hub (`settings.open_textures`), which is itself reac
 
 | Element | Action ID | Behaviour |
 |---|---|---|
-| Built-in list | `settings_textures.select` | The four built-in sets |
+| Built-in list | `settings_textures.select` | Grove (default) and Enhanced |
 | Installed packs list | `settings_textures.select` | One row per installed pack: display name, plus a byline of author · version · tile size · attribution |
 | Empty state | — | Shown when no packs are installed |
 | Refresh | — | Rescans the pack directory, so a pack sideloaded while the game is running appears without a restart |

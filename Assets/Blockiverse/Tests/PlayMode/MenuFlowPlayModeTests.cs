@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class MenuFlowPlayModeTests
+    public sealed class MenuFlowPlayModeTests : BootScenePlayModeFixture
     {
         private BlockiverseMenuController menu;
         private BlockiverseWorldSessionController session;

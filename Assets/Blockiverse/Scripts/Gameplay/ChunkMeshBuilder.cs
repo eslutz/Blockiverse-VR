@@ -62,7 +62,7 @@ namespace Blockiverse.Gameplay
         public int CutoutTriangleCount => CutoutTriangles == null ? 0 : CutoutTriangles.Count / 3;
     }
 
-    public static class ChunkMeshBuilder
+    public static partial class ChunkMeshBuilder
     {
         static readonly ProfilerMarker BuildMarker = new("Blockiverse.ChunkMeshBuilder.Build");
 
@@ -241,11 +241,25 @@ namespace Blockiverse.Gameplay
                         float selfEmission = definition.EmissiveLight / (float)VoxelLightSampler.MaxEmissiveLevel;
                         BlockRenderShape shape = definition.RenderShape;
 
+                        if (HasFixtureMesh(definition.Id))
+                        {
+                            if (VoxelEmitterIndex.WickUnderFluid(world, position, definition.Id))
+                                selfEmission = 0f;
+                            float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight);
+                            float reach = selfEmission > 0f ? 0f : emitters == null ? 1f :
+                                VoxelLightSampler.SampleOmnidirectionalEmitterReach(world, registry, position, nearbyEmitters);
+                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach);
+                            faceCount += fixture.Draw(definition.Id, selfEmission,
+                                LightSupport(world, registry, position, definition.Id));
+                            continue;
+                        }
+
                         // Cross blocks are not built out of faces at all: they emit fixed geometry
                         // once per cell and skip the six-face loop entirely. Their light is sampled
                         // from their OWN cell, because the per-face bake below samples the NEIGHBOUR
                         // across a face direction and these have no face direction.
-                        if (shape == BlockRenderShape.Cross || shape == BlockRenderShape.Decal)
+                        int snow = BlockRegistry.SnowDepth(definition.Id);
+                        if (shape == BlockRenderShape.Cross || shape == BlockRenderShape.Decal || snow != 0)
                         {
                             float ownSky = VoxelLightSampler.SampleSkyExposure(
                                 world, registry, position, skyLight: skyLight);
@@ -259,7 +273,23 @@ namespace Blockiverse.Gameplay
                                     world, registry, position, nearbyEmitters);
                             Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission);
 
-                            if (shape == BlockRenderShape.Cross)
+                            if (snow != 0)
+                            {
+                                // Put weather on the passable layer. A thin visual cap should
+                                // never lift the headset or intercept a teleport landing.
+                                targets.AddDecal(new Vector3(x + .5f, y + snow / 16f, z + .5f));
+                                for (int side = 0; side < NeighborOffsets.Length; side++)
+                                {
+                                    if (!ShouldRenderFace(world, registry, definition, position + NeighborOffsets[side], side))
+                                        continue;
+                                    AddFace(foliageVertices, foliageTriangles, foliageUvs, foliageColors, position, side, definition.Id, foliageColor);
+                                    var offset = NeighborOffsets[side];
+                                    var normal = new Vector3(offset.X, offset.Y, offset.Z);
+                                    for (int k = 0; k < 4; k++) foliageNormals.Add(normal);
+                                    foliageFaceCount++;
+                                }
+                            }
+                            else if (shape == BlockRenderShape.Cross)
                             {
                                 AddCrossQuads(targets,
                                     foliageVertices, foliageTriangles, foliageUvs, foliageColors, foliageNormals,
@@ -338,7 +368,7 @@ namespace Blockiverse.Gameplay
 
                                 AddFluidFace(
                                     fluidVertices, fluidTriangles, fluidUvs, fluidColors, fluidVertexData,
-                                    position, face, definition.Id, vertexColor, fluidFamily, wallFootFollowsSurface);
+                                    world, position, face, definition.Id, vertexColor, fluidFamily, wallFootFollowsSurface);
                                 fluidFaceCount++;
                             }
                             else if (shape == BlockRenderShape.CutoutCube)
@@ -395,10 +425,19 @@ namespace Blockiverse.Gameplay
         static bool ShouldRenderFace(
             VoxelWorld world, BlockRegistry registry, BlockDefinition current, BlockPosition neighbor, int faceIndex)
         {
+            if (faceIndex == BottomFaceIndex && BlockRegistry.SnowDepth(current.Id) != 0)
+                return false;
             if (!world.Bounds.Contains(neighbor))
                 return true;
 
             BlockDefinition neighborDefinition = registry.Get(world.GetBlock(neighbor));
+
+            int layer = BlockRegistry.SnowDepth(current.Id);
+            if (layer > 0)
+            {
+                if (faceIndex == TopFaceIndex) return true;
+                return layer > BlockRegistry.SnowDepth(neighborDefinition.Id) && !neighborDefinition.OccludesFaces;
+            }
 
             // Adjacent cells of the same fluid family (source or flowing) merge into one volume —
             // internal faces between them would otherwise z-fight inside every lake and stream.
@@ -443,6 +482,7 @@ namespace Blockiverse.Gameplay
             List<Vector2> uvs,
             List<Color> colors,
             List<Vector2> fluidVertexData,
+            VoxelWorld world,
             BlockPosition position,
             int faceIndex,
             BlockId blockId,
@@ -452,13 +492,10 @@ namespace Blockiverse.Gameplay
         {
             AddFace(vertices, triangles, uvs, colors, position, faceIndex, blockId, vertexColor);
 
-            // The surface mask comes from the face index, never from a vertex height test, so it
-            // marks exactly the +Y faces that were actually emitted. A water cell with a sapling,
-            // a different fluid, or a placed block above still emits its top face at full height
-            // and still gets masked, so neighbouring water can never dip away from a face that
-            // stayed put -- the shoreline crack that killed the surface-drop design is not
-            // expressible here.
+            // The CPU owns stream depth. The shader adds a small surface wave
+            // independently, gated by face identity rather than vertex height.
             bool topFace = faceIndex == TopFaceIndex;
+            bool slope = FluidBlocks.IsFlow(blockId) && world.HasFlowField;
 
             for (int i = 0; i < 4; i++)
             {
@@ -466,6 +503,13 @@ namespace Blockiverse.Gameplay
                 // is standing on a neighbouring surface that moves with it.
                 bool footVertex = FaceVertices[faceIndex, i].y == 0.0f;
                 bool masked = topFace || (wallFootFollowsSurface && footVertex);
+                if (slope && !footVertex)
+                {
+                    int index = vertices.Count - 4 + i;
+                    var p = vertices[index];
+                    p.y = position.Y + FluidSurface.Corner(world, (int)p.x, position.Y, (int)p.z, family);
+                    vertices[index] = p;
+                }
 
                 fluidVertexData.Add(new Vector2(masked ? 1.0f : 0.0f, (int)family));
             }
@@ -675,7 +719,7 @@ namespace Blockiverse.Gameplay
         // Map the lake as one surface. Rotate and stretch the atlas motif over several
         // blocks, with a small offset at each shared corner to break up straight rows.
         // Mirrored coordinates stay inside the authored tile even across chunk edges.
-        // No scrolling UVs, per-frame mesh work, extra texture fetches or stereo drift.
+        // The shader animates this basis without CPU mesh updates or extra texture fetches.
         static Vector2 WaterSurfaceUv(Rect tile, Vector3 corner)
         {
             int x = (int)corner.x, z = (int)corner.z;
@@ -705,6 +749,9 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < 4; i++)
             {
                 Vector3 corner = FaceVertices[faceIndex, i];
+                int layer = BlockRegistry.SnowDepth(blockId);
+                if (layer > 0)
+                    corner.y *= layer / 16f;
                 vertices.Add(origin + corner);
                 colors.Add(vertexColor);
             }
@@ -713,9 +760,7 @@ namespace Blockiverse.Gameplay
             // zero atlas slots and zero extra samples, which is the cheapest answer to "every leaf
             // block looks identical". Opt-in, because it is only valid for tiles with no inherent
             // orientation -- leaves qualify, a log's rings or a turf's grass fringe do not.
-            if (faceIndex == TopFaceIndex &&
-                (blockId == BlockRegistry.Freshwater || blockId == BlockRegistry.FreshwaterFlow ||
-                 blockId == BlockRegistry.Brine || blockId == BlockRegistry.BrineFlow))
+            if (faceIndex == TopFaceIndex && FluidBlocks.IsFluid(blockId))
             {
                 for (int i = 0; i < 4; i++)
                     uvs.Add(WaterSurfaceUv(uvRect, vertices[vertexStart + i]));
@@ -766,6 +811,7 @@ namespace Blockiverse.Gameplay
             this.skyLight = skyLight;
             this.emitters = emitters;
             world.BlockChanged += OnBlockChanged;
+            world.FlowLevelChanged += OnFlowLevelChanged;
         }
 
         public int Count => dirtyChunks.Count;
@@ -775,7 +821,10 @@ namespace Blockiverse.Gameplay
         public void Detach()
         {
             world.BlockChanged -= OnBlockChanged;
+            world.FlowLevelChanged -= OnFlowLevelChanged;
         }
+
+        void OnFlowLevelChanged(BlockPosition p) => MarkBox(p, 1, p.Y, p.Y + 1, 1);
 
         public void MarkDirty(ChunkCoordinate chunk)
         {
@@ -848,7 +897,9 @@ namespace Blockiverse.Gameplay
             MarkNeighborIfNeeded(local.Z == world.ChunkSize - 1, change.Position + new BlockPosition(0, 0, 1));
 
             BlockPosition p = change.Position;
-            emitters?.ApplyChange(change);
+            if (emitters != null && emitters.ApplyChange(change) &&
+                VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
+                MarkEmitterRange(wick);
             if (skyLight == null)
             {
                 // Without the column cache, the edit can affect the full shaft.
@@ -862,7 +913,7 @@ namespace Blockiverse.Gameplay
             BlockDefinition after = skyLight.Registry.Get(change.NewBlock);
             // Water walls also inspect the cell diagonally under an adjacent surface.
             if (before.Category == BlockCategory.Fluid || after.Category == BlockCategory.Fluid)
-                MarkBox(p, 1, p.Y, p.Y + 1, 1);
+                MarkBox(p, 1, p.Y - 1, p.Y + 1, 1);
 
             bool passabilityChanged = VoxelLightSampler.IsLightPassable(before) != VoxelLightSampler.IsLightPassable(after);
             if (passabilityChanged || before.LightTransmission != after.LightTransmission)

@@ -115,3 +115,4 @@ if __name__ == "__main__":
     generator = runpy.run_path(str(root / "scripts/art/generate-art-assets.py"))
     rebuild(root, generator["BLOCKS"])
     generator["write_texture_set_atlas"]("enhanced")
+    generator["write_grove"]()

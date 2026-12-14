@@ -14,6 +14,7 @@ CBUFFER_START(UnityPerMaterial)
 
     // Water. Present in every variant because the SRP Batcher demands one layout, but read only
     // by the _BLOCKIVERSE_WATER pass -- the opaque terrain material leaves them at their defaults.
+    float4 _FluidAtlasGrid;
     float4 _TintFreshwater;
     float4 _TintBrine;
     float4 _TintEmberflow;

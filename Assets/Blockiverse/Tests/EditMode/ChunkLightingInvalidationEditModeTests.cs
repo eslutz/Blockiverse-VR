@@ -120,6 +120,12 @@ namespace Blockiverse.Tests.EditMode
             Edit(16, 10, 15, BlockRegistry.Air);
             Edit(14, 6, 14, BlockRegistry.Glowwick);
             Edit(14, 6, 14, BlockRegistry.Air);
+            // A fluid in the next chunk turns off the wick below. Distant
+            // surfaces in reach must match a clean bake on both transitions.
+            Edit(14, 7, 14, BlockRegistry.Glowwick);
+            Edit(14, 8, 14, BlockRegistry.Freshwater);
+            Edit(14, 8, 14, BlockRegistry.Air);
+            Edit(14, 7, 14, BlockRegistry.Air);
             Edit(24, 23, 26, BlockRegistry.Emberflow);
             Edit(24, 23, 26, BlockRegistry.Air);
         }

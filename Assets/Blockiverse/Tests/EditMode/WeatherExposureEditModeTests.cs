@@ -165,8 +165,8 @@ namespace Blockiverse.Tests.EditMode
                     "The fixture needs a fire outside the light budget.");
 
                 manager.FindHeatSources(eye, out var fire, out var torch, out var molten);
-                Assert.That(fire, Is.EqualTo(new Vector3(13.5f, 3.02f, 4.5f)));
-                Assert.That(torch, Is.EqualTo(new Vector3(8.5f, 3.02f, 4.5f)));
+                Assert.That(fire, Is.EqualTo(new Vector3(13.5f, 2.17f, 4.5f)));
+                Assert.That(torch, Is.EqualTo(new Vector3(8.5f, 2.77f, 4.5f)));
                 Assert.That(molten, Is.EqualTo(new Vector3(4.5f, 3.02f, 11.5f)));
                 manager.FindHeatSources(new Vector3(.5f, 3f, .5f), out fire, out torch, out molten);
                 Assert.That(fire.HasValue || torch.HasValue || molten.HasValue, Is.False,
@@ -208,8 +208,8 @@ namespace Blockiverse.Tests.EditMode
                 manager.FindHeatSources(eye, out var fire, out var wick, out var molten);
                 Assert.That(molten.Value, Is.EqualTo(new Vector3(8.5f, 2.02f, 8.5f)));
                 world.SetBlock(new BlockPosition(8, 2, 8), BlockRegistry.Graystone);
-                Assert.That(fire.Value, Is.EqualTo(new Vector3(8.5f, 2.02f, 9.5f)));
-                Assert.That(wick.Value, Is.EqualTo(new Vector3(6.5f, 2.02f, 8.5f)));
+                Assert.That(fire.Value, Is.EqualTo(new Vector3(8.5f, 1.17f, 9.5f)));
+                Assert.That(wick.Value, Is.EqualTo(new Vector3(6.5f, 1.77f, 8.5f)));
                 world.SetBlock(new BlockPosition(8, 2, 9), BlockRegistry.Graystone);
                 world.SetBlock(torch, BlockRegistry.Air);
                 manager.FindHeatSources(eye, out fire, out wick, out molten);

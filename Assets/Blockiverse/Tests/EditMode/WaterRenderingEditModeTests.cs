@@ -32,6 +32,7 @@ namespace Blockiverse.Tests.EditMode
 
         [TestCase(FluidFamily.Freshwater)]
         [TestCase(FluidFamily.Brine)]
+        [TestCase(FluidFamily.Emberflow)]
         public void WaterSurfaceUvsJoinAtChunkEdgesAndStayInsideTheFamilyTile(FluidFamily family)
         {
             var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 11);
@@ -357,6 +358,12 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(BlockVisualAtlas.TryGetBaseTexture(fluidMaterial, out Texture texture), Is.True);
                 Assert.That(texture, Is.SameAs(atlasTexture),
                     "Water samples the same authored atlas as terrain; its transparency comes from the tint, not the texture.");
+                Vector4 grid = fluidMaterial.GetVector("_FluidAtlasGrid");
+                var tile = BlockVisualAtlas.GetTileRect(BlockRegistry.Freshwater);
+                Assert.That(grid.x, Is.EqualTo(BlockVisualAtlas.Columns));
+                Assert.That(grid.y, Is.EqualTo(BlockVisualAtlas.Rows));
+                Assert.That(grid.z / grid.x, Is.EqualTo(tile.width).Within(1e-6f));
+                Assert.That(grid.w / grid.y, Is.EqualTo(tile.height).Within(1e-6f));
                 Assert.That(fluidMaterial.GetColor("_TintEmberflow").a, Is.EqualTo(1.0f).Within(0.001f),
                     "Emberflow is opaque lava, not translucent water.");
                 Assert.That(fluidMaterial.GetColor("_TintFreshwater").a, Is.LessThan(1.0f),

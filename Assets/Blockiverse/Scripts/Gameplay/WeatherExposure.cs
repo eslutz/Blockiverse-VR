@@ -48,11 +48,13 @@ namespace Blockiverse.Gameplay
             _ => 1f
         };
 
-        public static WeatherExposure Sample(VoxelWorld world, BlockPosition head)
+        public static WeatherExposure Sample(VoxelWorld world, BlockPosition head, Vector3? eye = null)
         {
             if (world == null || !world.Bounds.Contains(head))
                 return default;
-            if (FluidBlocks.IsFluid(world.GetBlock(head)))
+            if (eye.HasValue
+                ? FluidSurface.TrySample(world, head, eye.Value.x, eye.Value.y, eye.Value.z, out _)
+                : FluidBlocks.IsFluid(world.GetBlock(head)))
                 return new WeatherExposure(WeatherShelter.Underwater);
 
             int roof = FindRoof(world, head, out bool porous);

@@ -68,7 +68,7 @@ namespace Blockiverse.Gameplay
                 Object.Destroy(rings.gameObject);
         }
 
-        public void Emit(Vector3 point, int surfaceY, FluidFamily family, bool rain)
+        public void Emit(Vector3 point, float surfaceY, FluidFamily family, bool rain)
         {
             // Approximate the near-field freshwater/brine wave at impact
             // (BlockiverseVoxelLitInput.hlsl). The small bias covers the
@@ -76,7 +76,7 @@ namespace Blockiverse.Gameplay
             float t = Time.timeSinceLevelLoad * 1.10f;
             float wave = .0125f * (Mathf.Sin(point.x * .90f + t) +
                 Mathf.Sin(point.z * (.90f * .83f) + t * 1.17f));
-            point.y = FluidSubmersion.SurfaceWorldY(surfaceY) - .025f + wave + .014f;
+            point.y = surfaceY - .025f + wave + .014f;
             var particle = new ParticleSystem.EmitParams
             {
                 position = point,

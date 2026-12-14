@@ -235,6 +235,30 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void EmberflowTailOnlyBurnsAnImmersedPlayer()
+        {
+            var runtime = CreateHazardRig(1.35f, 0f, out VoxelWorld world, out Transform body);
+            var sim = new FluidFlowService();
+            sim.Configure(world, 59);
+            world.BlockChanged += e => sim.OnBlockChanged(world, e);
+            world.SetBlock(new BlockPosition(5, 1, 2), BlockRegistry.Emberflow);
+            sim.Tick(world, 48);
+            var tail = new BlockPosition(2, 1, 2);
+            Assert.That(world.GetBlock(tail), Is.EqualTo(BlockRegistry.EmberflowFlow));
+            float rim = FluidSurface.WorldY(world, tail, 2.5f, 2.5f);
+            Assert.That(rim, Is.InRange(1.30f, 1.65f));
+            body.position = new Vector3(2.5f, rim + .18f, 2.5f);
+            Physics.SyncTransforms();
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+            body.position = new Vector3(2.5f, 1f, 2.5f);
+            Physics.SyncTransforms();
+            SetPrivateField(runtime, "nextHazardScanTime", 0f);
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth - BlockHazards.EmberflowDamage));
+        }
+
+        [Test]
         public void RisingClearOfFireStopsFootContactBeforeTheHeadChangesCells()
         {
             SurvivalVitalsRuntime runtime = CreateHazardRig(1.35f, 0f, out VoxelWorld world, out Transform body);

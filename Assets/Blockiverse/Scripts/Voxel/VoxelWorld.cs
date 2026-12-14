@@ -35,6 +35,17 @@ namespace Blockiverse.Voxel
         // never outlive the block that owned it and re-attach to whatever is placed next.
         readonly Dictionary<BlockPosition, int> blockStates = new();
 
+        // Read-only view of the simulation's sparse flow gradients. This is
+        // derived from the cells on load, never serialized or replicated.
+        IReadOnlyDictionary<BlockPosition, int> levels;
+        public event Action<BlockPosition> FlowLevelChanged;
+        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field) => levels = field;
+        public void NotifyFlowLevelChanged(BlockPosition position) => FlowLevelChanged?.Invoke(position);
+        public bool HasFlowField => levels != null;
+        public bool HasSupportedFlows => levels != null && levels.Count > 0;
+        public int FlowLevel(BlockPosition cell) =>
+            levels != null && levels.TryGetValue(cell, out int value) ? value : 0;
+
         public VoxelWorld(WorldBounds bounds, int chunkSize, int seed,
             TerrainRevision terrainRevision = TerrainRevision.Original)
         {

@@ -1,6 +1,7 @@
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Voxel;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -16,6 +17,11 @@ namespace Blockiverse.VR
         BlockiverseInputRig inputRig;
         [SerializeField] MultiplayerSurvivalSync survival;
         SceneBinding<MultiplayerSurvivalSync> survivalBinding;
+        SceneBinding<CreativeHotbar> creativeBinding;
+        CreativeHotbar creative;
+        SceneBinding<GlowwickLightManager> lightBinding;
+        GlowwickLightManager lights;
+        BlockId portable;
         BlockiverseItemIconLibrary icons;
         BlockiverseNetworkAvatarRig remoteRig;
         Transform remoteGrip;
@@ -70,6 +76,7 @@ namespace Blockiverse.VR
             if (remoteRig != null)
             {
                 RefreshRemoteTool();
+                UpdateLightGrip();
                 return;
             }
 
@@ -83,10 +90,20 @@ namespace Blockiverse.VR
             bool tracked = BlockiverseRuntimeState.AllowWorldInput && inputRig.isActiveAndEnabled &&
                            hand != null && inputRig.CanUseToolHand &&
                            !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
+            string equipped = null;
             if (survival != null)
-                survival.SetLocalToolHand(left, tracked);
-            Show(tracked && survival != null && survival.CurrentMode == PlayerModeState.Survival
-                ? survival.LocalEquippedItemId : null, tracked ? hand.transform : null);
+            {
+                BlockId selected = BlockRegistry.Air;
+                if (tracked && survival.CurrentMode == PlayerModeState.Creative)
+                {
+                    creativeBinding.Resolve(this, ref creative, FindObjectsInactive.Include);
+                    if (creative != null) selected = creative.SelectedBlockId;
+                }
+                survival.SetLocalToolHand(left, tracked, selected);
+                if (tracked) equipped = survival.LocalEquippedItemId;
+            }
+            Show(equipped, tracked ? hand.transform : null);
+            UpdateLightGrip();
         }
 
         void RefreshRemoteTool()
@@ -179,6 +196,19 @@ namespace Blockiverse.VR
             attachedLeft = LeftGrip;
             waitingForArtwork = false;
             instance.transform.SetParent(grip, false);
+            if (selectedId == "glowwick" || selectedId == "lumen_lamp")
+            {
+                portable = selectedId == "glowwick" ? BlockRegistry.Glowwick : BlockRegistry.LumenLamp;
+                instance.transform.localScale = Vector3.one * HeldItemGeometry.GripScale(portable);
+                if (portable == BlockRegistry.Glowwick)
+                {
+                    instance.transform.SetLocalPositionAndRotation(
+                        Vector3.forward * (HeldItemGeometry.TorchLength * .22f),
+                        HeldItemGeometry.ToolGripRotation(selectedId));
+                }
+                UpdateLightGrip();
+                return;
+            }
             if (!loadedToolPrefab)
             {
                 // The fallback palm extends 80 mm above the grip. Rest the base of
@@ -194,8 +224,29 @@ namespace Blockiverse.VR
             instance.transform.localScale = Vector3.one;
         }
 
+        void UpdateLightGrip()
+        {
+            if (portable == BlockRegistry.Air || instance == null || grip == null) return;
+            Transform model = instance.transform;
+            if (portable == BlockRegistry.LumenLamp)
+            {
+                // The bail turns with the palm. Keep the body plumb when pointing
+                // at a floor or wall, without a physics joint pulling on the hand.
+                Vector3 across = Vector3.ProjectOnPlane(grip.right, Vector3.up);
+                if (across.sqrMagnitude < .001f)
+                    across = Vector3.ProjectOnPlane(grip.forward, Vector3.up);
+                model.SetPositionAndRotation(grip.position - Vector3.up * HeldItemGeometry.LanternHandleHeight,
+                    Quaternion.LookRotation(Vector3.Cross(across, Vector3.up), Vector3.up));
+            }
+            lightBinding.Resolve(this, ref lights);
+            if (lights != null) lights.Carry(model, portable, remoteRig == null);
+        }
+
         void ReleaseTool()
         {
+            if (portable != BlockRegistry.Air && lights != null && instance != null)
+                lights.PutAway(instance.transform);
+            portable = BlockRegistry.Air;
             attached = false;
             loadedToolPrefab = false;
             waitingForArtwork = false;

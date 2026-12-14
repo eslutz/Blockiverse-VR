@@ -39,6 +39,7 @@ namespace Blockiverse.Tests.EditMode
             if (!string.IsNullOrEmpty(tempRoot) && Directory.Exists(tempRoot))
                 Directory.Delete(tempRoot, recursive: true);
             SetStaticField<string>("savesRoot", null);
+            BlockiverseTexturePackLibrary.ResetPackRootForTesting();
         }
 
         [Test]
@@ -235,6 +236,9 @@ namespace Blockiverse.Tests.EditMode
         public void LoadSaveRestoresSavedWorldAndEntersActiveSession()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));
+            SetStaticField("savesRoot", tempRoot);
+            string library = Path.Combine(tempRoot, "packs");
+            BlockiverseTexturePackLibrary.SetPackRootForTesting(library);
             string savePath = Path.Combine(tempRoot, "Loaded World.vxlworld");
             var editedPosition = new BlockPosition(4, 10, 4);
 
@@ -259,8 +263,21 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.CurrentSavePath, Is.EqualTo(savePath));
             Assert.That(worldManager.World.GetBlock(editedPosition), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
             Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Creative));
-            Assert.That(worldManager.TextureSet, Is.EqualTo("ai_simplified"));
+            Assert.That(worldManager.TextureSet, Is.EqualTo(BlockTextureSetIds.Grove));
             Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.GameplayHudScreen));
+
+            // A temporary fallback must never overwrite the player's original selection.
+            Assert.That(controller.SaveCurrentWorld(), Is.True);
+            Assert.That(new WorldSaveService().Load(savePath).Data.TextureSet, Is.EqualTo("ai_simplified"));
+            const string archiveId = "archive_ai_simplified";
+            string archive = Directory.CreateDirectory(Path.Combine(library, archiveId)).FullName;
+            File.WriteAllText(Path.Combine(archive, BlockiverseTexturePackLibrary.ManifestFileName),
+                "{\"formatVersion\":1,\"packId\":\"archive_ai_simplified\",\"displayName\":\"Archive\"," +
+                "\"tilePixels\":32,\"baseTextureSet\":\"enhanced\"}");
+            Assert.That(controller.LoadSave(savePath), Is.True);
+            Assert.That(worldManager.TextureSet, Is.EqualTo(BlockiverseTextureSelection.ForPack(archiveId)));
+            Assert.That(controller.SaveCurrentWorld(), Is.True);
+            Assert.That(new WorldSaveService().Load(savePath).Data.TextureSet, Is.EqualTo("ai_simplified"));
         }
 
         [Test]

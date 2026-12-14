@@ -256,7 +256,7 @@ namespace Blockiverse.Survival
 
         public ItemStack[] RollHarvestDrops(BlockId blockId, HarvestToolKind usedTool)
         {
-            if (!harvestRules.TryGet(blockId, out BlockHarvestRule rule))
+            if (blockId == BlockRegistry.SparkFlare || !harvestRules.TryGet(blockId, out BlockHarvestRule rule))
                 return Array.Empty<ItemStack>();
             return rule.Table != null ? RollDrops(rule, usedTool) : new[] { rule.Drop };
         }
@@ -359,6 +359,8 @@ namespace Blockiverse.Survival
 
         bool AllowsResourceDrops(BlockHarvestRule rule, HarvestToolKind usedTool, int toolTier)
         {
+            // Once lit, a flare can be cleared but cannot become unused fuel.
+            if (rule.BlockId == BlockRegistry.SparkFlare) return false;
             if (!blockRegistry.TryGet(rule.BlockId, out BlockDefinition definition) ||
                 definition.Category != BlockCategory.Resource)
             {

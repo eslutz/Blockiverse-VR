@@ -497,6 +497,9 @@ namespace Blockiverse.Networking
         public bool IsAwaitingHost(uint requestId) => requestId != 0 && pendingCommandRequests.ContainsKey(requestId);
 
         public event Action LocalInventoryChanged;
+        // Selecting the equipped stack does not mutate the inventory. Keep the
+        // belt in sync with other screens without refreshing every open recipe.
+        public event Action LocalHotbarSelectionChanged;
         public event Action SharedCrateChanged;
 
         public event Action<SurvivalCommandResult, BlockPosition> CommandFeedback;
@@ -570,7 +573,10 @@ namespace Blockiverse.Networking
             set
             {
                 int hotbar = LocalInventory.HotbarSlotCount;
-                selectedHotbarSlotIndex = hotbar > 0 ? Mathf.Clamp(value, 0, hotbar - 1) : 0;
+                int next = hotbar > 0 ? Mathf.Clamp(value, 0, hotbar - 1) : 0;
+                if (selectedHotbarSlotIndex == next) return;
+                selectedHotbarSlotIndex = next;
+                LocalHotbarSelectionChanged?.Invoke();
             }
         }
 
@@ -579,10 +585,17 @@ namespace Blockiverse.Networking
         public bool LocalToolHandIsLeft { get; private set; }
         public bool LocalToolHandTracked { get; private set; }
 
-        public void SetLocalToolHand(bool left, bool tracked)
+        string localCreativeLight;
+
+        // Creative selection belongs to the local host's catalog. The
+        // network still carries only a hand and a slot from guests.
+        public void SetLocalToolHand(bool left, bool tracked, BlockId creativeSelection = default)
         {
             LocalToolHandIsLeft = left;
             LocalToolHandTracked = tracked;
+            localCreativeLight = tracked && CurrentMode == PlayerModeState.Creative &&
+                (creativeSelection == BlockRegistry.Glowwick || creativeSelection == BlockRegistry.LumenLamp)
+                ? BlockRegistry.Default.Get(creativeSelection).CanonicalId : null;
         }
 
         public string LocalEquippedToolId => ResolveEquippedToolId(ResolveLocalClientId(), selectedHotbarSlotIndex);
@@ -591,7 +604,13 @@ namespace Blockiverse.Networking
         public string ResolveEquippedToolId(ulong clientId, int slot) =>
             ResolveEquippedDefinition(clientId, slot) is { Kind: ItemKind.Tool } tool ? tool.CanonicalId : null;
 
-        public string ResolveEquippedItemId(ulong clientId, int slot) => ResolveEquippedDefinition(clientId, slot)?.CanonicalId;
+        public string ResolveEquippedItemId(ulong clientId, int slot)
+        {
+            if (CurrentMode == PlayerModeState.Creative && clientId == ResolveLocalClientId())
+                return CanUseCreativeMode && slot == selectedHotbarSlotIndex ? localCreativeLight : null;
+
+            return ResolveEquippedDefinition(clientId, slot)?.CanonicalId;
+        }
 
         public bool EquippedItemIsConsumable =>
             ResolveEquippedDefinition(ResolveLocalClientId(), selectedHotbarSlotIndex)?.Kind == ItemKind.Consumable;
@@ -638,6 +657,7 @@ namespace Blockiverse.Networking
             if (modeSwitch.CurrentMode == PlayerModeState.Survival && !CanUseCreativeMode)
                 return false;
 
+            localCreativeLight = null;
             if (modeSwitch.CurrentMode == PlayerModeState.Survival)
                 modeSwitch.SwitchToCreative(LocalInventory);
             else
@@ -733,6 +753,7 @@ namespace Blockiverse.Networking
             if (loaded == null || IsActiveClientOnly())
                 return;
 
+            localCreativeLight = null;
             // Discard the old world's Creative stash before restoring this world's slots.
             // Otherwise switching back to Survival replaces the newly loaded inventory.
             if (!ReferenceEquals(loaded, LocalInventory))
@@ -795,23 +816,19 @@ namespace Blockiverse.Networking
         /// <summary>Whether the equipped item places a block, as opposed to acting on the block it
         /// is aimed at (an Axe stripping a log, a Tiller working soil).
         ///
-        /// Exposed as a bool because Blockiverse.VR references Survival.Health but not Survival, so
-        /// the input bridge cannot look an ItemDefinition up for itself. It drives which cell the
-        /// placement highlight lands on: the adjacent cell for a placeable, the target block for a
-        /// tool. Empty hands count as neither.</summary>
-        public bool EquippedItemPlacesBlock
+        /// The input bridge can use the block ID without referencing the Survival item registry.
+        /// The preview draws a placeable in the adjacent cell and highlights the target for tools.</summary>
+        public BlockId? EquippedPlacementBlock
         {
             get
             {
                 ItemStack held = EquippedItem;
-
-                if (held.IsEmpty)
-                    return false;
-
-                return ItemRegistry.Default.TryGet(held.ItemId, out ItemDefinition definition)
-                       && definition.BlockId.HasValue;
+                return !held.IsEmpty && ItemRegistry.Default.TryGet(held.ItemId, out ItemDefinition definition)
+                    ? definition.BlockId : null;
             }
         }
+
+        public bool EquippedItemPlacesBlock => EquippedPlacementBlock.HasValue;
 
         public ItemStack EquippedItem
         {

@@ -183,7 +183,7 @@ namespace Blockiverse.Gameplay
 
             // Valid UVs for the sky meshes, and nothing more: the sky shader variant samples no
             // texture at all. It used to tint itself by this one "white" texel, which is white in
-            // three of the four texture sets and (194, 204, 209) in `original` — see the comment
+            // the shipped sets and (194, 204, 209) in the archived `original` — see the comment
             // on WhiteTexelUv for why that had to go.
             Rect cloudTile = BlockVisualAtlas.WhiteTexelUv;
 
@@ -400,10 +400,13 @@ namespace Blockiverse.Gameplay
         Texture2D ResolveBuiltInBlockAtlas(string textureSetId)
         {
             // BlockTextureSetIds.Normalize, NOT NormalizeToken, and deliberately so: this method
-            // answers "which of the four BUILT-IN atlases do I bind", and only built-ins ship in
+            // answers "which of the shipped atlases do I bind", and only built-ins ship in
             // the serialized array. A `pack:` token therefore lands on the default set here, which
             // is the correct fallback whenever a pack cannot be composited.
             string selected = BlockTextureSetIds.Normalize(textureSetId);
+            // Keep archived choices round-trippable in old saves and use Grove for rendering.
+            if (BlockTextureSetIds.IsArchived(selected))
+                selected = BlockTextureSetIds.Default;
             int count = Math.Min(blockTextureSetIds?.Length ?? 0, blockTextureSetAtlases?.Length ?? 0);
             for (int i = 0; i < count; i++)
             {
@@ -504,6 +507,7 @@ namespace Blockiverse.Gameplay
 
             if (collider != null)
             {
+                collider.enabled = false;
                 if (Application.isPlaying)
                     Destroy(collider);
                 else
@@ -519,7 +523,7 @@ namespace Blockiverse.Gameplay
             meshRenderer.receiveShadows = false;
 
             PlacementPreview preview = previewObject.AddComponent<PlacementPreview>();
-            preview.Configure(meshRenderer);
+            preview.Configure(meshRenderer, ownsMaterial: true);
             return preview;
         }
 
@@ -530,7 +534,8 @@ namespace Blockiverse.Gameplay
                 shader = Shader.Find("Sprites/Default");
             if (shader == null)
                 shader = Shader.Find("Standard");
-            var material = new Material(shader);
+            var material = new Material(shader) { name = "Blockiverse placement preview" };
+            BlockVisualAtlas.ConfigureTransparentUnlit(material, priority: 1);
 
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", new Color(0.34f, 0.84f, 0.52f, 0.42f));

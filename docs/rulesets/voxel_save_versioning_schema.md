@@ -271,26 +271,26 @@ Example:
 
 ### 5.1 Texture token vocabulary
 
-`textureSet` holds a **token**, not just a built-in id:
+`textureSet` holds a local texture token.
 
 | Form | Example | Meaning |
 |---|---|---|
-| built-in set id | `enhanced` | One of `original`, `enhanced`, `ai_simplified`, `ai` |
+| built-in set id | `grove` | `grove` (default) or `enhanced` |
+| archived set id | `original` | `original`, `ai_simplified` or `ai` from a previous version |
 | pack token | `pack:mossy_stones` | A user-supplied texture pack, by id |
 
 A pack id is 1-48 characters of `a-z`, `0-9` or `_`. Tokens are matched case-insensitively and stored lowercase. `.`, `/` and `\` are excluded so a pack id can never become a path when it is resolved against the filesystem.
 
-Normalization is **deliberately asymmetric**, and this is the rule that matters:
+`Blockiverse.Core.BlockiverseTextureSelection.NormalizeToken` normalizes these forms before checking which packs are installed.
 
 ```txt
 unknown BUILT-IN id   -> coerced to the default set
 malformed pack token  -> coerced to the default set
-well-formed pack token -> PRESERVED VERBATIM, even if no such pack is installed
+archived set id        -> keep the normalized id
+well-formed pack token -> keep the normalized pack token
 ```
 
-An unrecognised built-in id can only be corruption — there are exactly four — so there is nothing to preserve. A pack that is not installed is an ordinary, recoverable situation: the player moved it, renamed it, or has not reinstalled it yet. Coercing that token on load would render the default *and* write the default back on the next autosave, permanently destroying a selection the player never changed. `Blockiverse.Core.BlockiverseTextureSelection.NormalizeToken` is the single implementation of this rule.
-
-Whether a named pack actually exists is a **separate** question, resolved against the installed packs at load time and surfaced to the player when it fails. The token itself never depends on the filesystem.
+When a requested archive or user pack is missing, the game tells the player and displays Grove. Autosave retains the original selection. Reinstalling the matching [pack](voxel_texture_pack_format.md) restores the artwork when the world reopens.
 
 **The token is local to each peer and is never transmitted.** It is not in the connection-approval payload, the world-snapshot header, or any RPC. In multiplayer each peer renders with its own token, so a host and a client may legitimately disagree about textures; no pack file is ever sent between players.
 
@@ -1048,6 +1048,15 @@ Save transaction sequence:
 7. Update `manifest.json` last, also using temporary write + atomic rename.
 8. Clear dirty flags only for data included in the successful transaction.
 ```
+
+The current region writer stages the entire `regions.tmp` directory, moves the
+last complete `regions` to `regions.bak`, then promotes the staged directory.
+If Windows briefly denies a rename, the writer retries only that move while
+the source exists and the destination remains vacant. The five waits total
+31 ms. A failed promotion restores the previous region directory where
+possible and reports a failed save. Loading recovers a lone backup after an
+interruption. The picker sees a new world only once `manifest.json` exists.
+The region swap protects terrain edits. Other files are replaced individually.
 
 Crash safety rule:
 

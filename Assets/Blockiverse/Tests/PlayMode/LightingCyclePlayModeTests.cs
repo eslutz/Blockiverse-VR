@@ -60,6 +60,64 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MobileSourceUsesTheShadowSlotAndSurvivesSwapsWithoutLeakingLights()
+        {
+            var host = new GameObject("Moving source");
+            var eye = new GameObject("Light observer");
+            var local = new GameObject("Local torch");
+            var remote = new GameObject("Remote lantern");
+            try
+            {
+                var registry = BlockRegistry.CreateDefault();
+                var world = new VoxelWorld(new WorldBounds(32, 8, 32), 8, 7);
+                for (int x = 0; x < 30; x++)
+                    world.SetBlock(new BlockPosition(x, 1, 2), BlockRegistry.Emberflow);
+                var manager = host.AddComponent<GlowwickLightManager>();
+                eye.transform.position = new Vector3(3, 4, 3);
+                manager.Configure(world, registry, eye.AddComponent<Camera>());
+                local.transform.position = new Vector3(4.5f, 4.2f, 3.5f);
+                remote.transform.position = new Vector3(3.3f, 4.1f, 3.5f);
+                manager.Carry(remote.transform, BlockRegistry.LumenLamp, false);
+                manager.Carry(local.transform, BlockRegistry.Glowwick, true);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                var mobile = manager.CarriedLight;
+                Assert.That(mobile.range, Is.EqualTo(9));
+                Assert.That(mobile.shadows, Is.EqualTo(LightShadows.Hard));
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(host.GetComponentsInChildren<Light>().Count(l => l.shadows != LightShadows.None), Is.EqualTo(1));
+                local.transform.position += Vector3.right;
+                yield return null;
+                Assert.That(mobile.transform.position, Is.EqualTo(HeldItemGeometry.LightSocket(local.transform, BlockRegistry.Glowwick)));
+                var water = new BlockPosition(5, 4, 3);
+                world.SetBlock(water, BlockRegistry.Freshwater);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+                Assert.That(manager.CarriedLight, Is.SameAs(mobile));
+                Assert.That(mobile.range, Is.EqualTo(14));
+                Assert.That(manager.MovingWick, Is.Null);
+                remote.SetActive(false);
+                yield return null;
+                Assert.That(manager.CarriedLight, Is.Null);
+                world.SetBlock(water, BlockRegistry.Air);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                manager.PutAway(local.transform);
+                yield return new WaitForSeconds(.65f);
+                Assert.That(manager.CarriedLight, Is.Null);
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(host.GetComponentsInChildren<Light>().Count(l => l.shadows == LightShadows.Hard), Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(local);
+                Object.Destroy(remote);
+                Object.Destroy(eye);
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MovingTheBoundViewerReassignsExactlyTheNearestLightsAndOneShadow()
         {
             var host = new GameObject("Subterranean lights");

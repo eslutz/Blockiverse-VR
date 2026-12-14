@@ -87,7 +87,7 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(BlockVisualAtlas.TilePixels, Is.EqualTo(32));
 
-            foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air))
+            foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0))
             {
                 string path = $"Assets/Blockiverse/Art/Textures/Blocks/Source/{block.CanonicalId}.png";
                 Texture2D sourceTile = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -103,7 +103,7 @@ namespace Blockiverse.Tests.EditMode
         {
             string generatorSource = File.ReadAllText("scripts/art/generate-art-assets.py");
 
-            foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air))
+            foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0))
                 Assert.That(
                     generatorSource,
                     Does.Contain($"\"{block.CanonicalId}\""),
@@ -136,17 +136,18 @@ namespace Blockiverse.Tests.EditMode
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
 
-            // Only leafmoss may differ today. If a second block ever needs to, that is a design
-            // decision worth making deliberately rather than discovering as a lighting bug.
             foreach (BlockDefinition definition in registry.All)
             {
-                if (definition.Id.Equals(BlockRegistry.Leafmoss))
-                    continue;
+                bool leaves = definition.Id == BlockRegistry.Leafmoss;
+                bool inset = definition.Id == BlockRegistry.ReedBasket ||
+                    definition.Id == BlockRegistry.PantryJar || definition.Id == BlockRegistry.LumenLamp;
+                if (inset || leaves)
+                    Assert.That(definition.IsSolid, Is.True, definition.CanonicalId);
 
-                Assert.That(definition.OccludesFaces, Is.EqualTo(definition.IsSolid),
-                    $"{definition.CanonicalId} diverges from IsSolid for face occlusion; only cutout leaves should.");
-                Assert.That(definition.BlocksLight, Is.EqualTo(definition.IsSolid),
-                    $"{definition.CanonicalId} diverges from IsSolid for light occlusion; only cutout leaves should.");
+                Assert.That(definition.OccludesFaces, Is.EqualTo(definition.IsSolid && !leaves && !inset),
+                    $"{definition.CanonicalId} has unexpected face occlusion.");
+                Assert.That(definition.BlocksLight, Is.EqualTo(definition.IsSolid && !inset),
+                    $"{definition.CanonicalId} has unexpected light occlusion.");
             }
         }
 
@@ -222,7 +223,7 @@ namespace Blockiverse.Tests.EditMode
             var expectedPaths = new List<string>();
             expectedPaths.AddRange(ExpectedBlockAtlasPaths());
             expectedPaths.AddRange(BlockRegistry.CreateDefault().All
-                .Where(block => block.Id != BlockRegistry.Air)
+                .Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0)
                 .Select(block => $"Assets/Blockiverse/Art/Textures/Blocks/Source/{block.CanonicalId}.png"));
             expectedPaths.AddRange(ItemRegistry.CreateDefault().All
                 .Where(item => !item.Id.IsNone)
@@ -258,6 +259,7 @@ namespace Blockiverse.Tests.EditMode
         static string[] ExpectedBlockAtlasPaths() => new[]
         {
             "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/original/blockiverse_block_atlas.png",
+            "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
             "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png",
             "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/ai_simplified/blockiverse_block_atlas.png",
             "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/ai/blockiverse_block_atlas.png",

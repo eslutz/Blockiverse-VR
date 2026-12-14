@@ -24,8 +24,7 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void AnUnknownBuiltInIdIsStillCoercedToTheDefault()
         {
-            // The other half of the asymmetry: there are exactly four built-in sets, so anything
-            // else in that position can only be corruption and there is nothing to preserve.
+            // Archived built-in IDs are known. A completely unknown bare ID has no pack to restore.
             Assert.That(BlockiverseTextureSelection.NormalizeToken("wibble"), Is.EqualTo(BlockTextureSetIds.Default));
         }
 

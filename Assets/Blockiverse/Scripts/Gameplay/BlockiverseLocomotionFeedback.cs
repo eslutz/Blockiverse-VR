@@ -214,14 +214,14 @@ namespace Blockiverse.Gameplay
             int cx = Mathf.FloorToInt(x);
             int cz = Mathf.FloorToInt(z);
             int floorY = Mathf.FloorToInt(capsule.min.y - GroundSampleDepthMeters);
-            int feetY = Mathf.FloorToInt(capsule.min.y + FeetSampleHeightMeters);
+            var contact = new Vector3(x, capsule.min.y + FeetSampleHeightMeters, z);
             float radius = Mathf.Min(capsule.extents.x, capsule.extents.z);
             float best = float.PositiveInfinity;
             var registry = BlockRegistry.Default;
 
             // Resolve the center first. At an exact boundary two blocks can be
             // equidistant, and whichever is below the new center must win.
-            if (TrySampleColumn(world, registry, cx, cz, floorY, feetY, out surface))
+            if (TrySampleColumn(world, registry, cx, cz, floorY, contact, out surface))
                 return true;
 
             for (int bx = Mathf.FloorToInt(x - radius); bx <= Mathf.FloorToInt(x + radius); bx++)
@@ -235,7 +235,7 @@ namespace Blockiverse.Gameplay
                 if (distance > radius * radius || distance >= best)
                     continue;
 
-                if (TrySampleColumn(world, registry, bx, bz, floorY, feetY, out var nearby))
+                if (TrySampleColumn(world, registry, bx, bz, floorY, contact, out var nearby))
                 {
                     best = distance;
                     surface = nearby;
@@ -246,7 +246,7 @@ namespace Blockiverse.Gameplay
         }
 
         static bool TrySampleColumn(VoxelWorld world, BlockRegistry registry, int x, int z,
-            int floorY, int feetY, out BlockiverseSurfaceFamily surface)
+            int floorY, Vector3 contact, out BlockiverseSurfaceFamily surface)
         {
             surface = BlockiverseSurfaceFamily.Soil;
             var ground = new BlockPosition(x, floorY, z);
@@ -256,13 +256,14 @@ namespace Blockiverse.Gameplay
             if (!registry.TryGet(block, out BlockDefinition definition) || !definition.HasGroundCollider)
                 return false;
 
+            int feetY = Mathf.FloorToInt(contact.y);
             var feet = new BlockPosition(x, feetY, z);
             if (feetY > floorY && world.Bounds.Contains(feet))
             {
                 BlockId cover = world.GetBlock(feet);
                 if (cover == BlockRegistry.FallenLeaves || cover == BlockRegistry.MossCarpet ||
-                    cover == BlockRegistry.SnowLichen ||
-                    (FluidBlocks.TryGetFamily(cover, out var family) && family != FluidFamily.Emberflow))
+                    cover == BlockRegistry.SnowLichen || BlockRegistry.SnowDepth(cover) > 0 ||
+                    (FluidSurface.TrySample(world, feet, contact.x, contact.y, contact.z, out var family) && family != FluidFamily.Emberflow))
                     block = cover;
             }
 

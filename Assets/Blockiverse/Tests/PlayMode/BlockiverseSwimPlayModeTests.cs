@@ -285,6 +285,37 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LeaningOutOfTheSideOfAColumnClearsHeadImmersionWithoutLeavingTheWater()
+        {
+            var swim = CreateSubmergedRig(out var origin, out _);
+            rigObject.GetComponent<BlockiverseInputRig>().ComfortSettings.SwimPassiveSinkEnabled = false;
+            origin.transform.position = new Vector3(5.8f, 4f, 4.5f);
+            Physics.SyncTransforms();
+            yield return WaitFrames(SettleFrames);
+            // The simulator rewrites the tracking camera before rendering.
+            // Feed the provider a child eye pose so the lean survives that update.
+            var head = new GameObject("Leaning eye").transform;
+            head.SetParent(origin.Camera.transform, false);
+            var world = managerObject.GetComponent<CreativeWorldManager>();
+            swim.Configure(rigObject.GetComponent<BlockiverseInputRig>(), world, null, null, head);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.True);
+            var start = head.position;
+            head.localPosition = Vector3.right * .4f;
+            Assert.That(world.TryGetFluidFamilyAt(head.position, out _), Is.False, "Eye must be outside the column.");
+            yield return WaitFrames(2);
+            var exitProbe = head.position - Vector3.up * FluidSubmersion.EyeHysteresisMeters;
+            Assert.That(world.TryGetFluidFamilyAt(exitProbe, out _), Is.False,
+                $"Exit sample {exitProbe} must stay in air. Eye moved from {start} to {head.position}.");
+            Assert.That(swim.Submersion.BodySubmerged, Is.True);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.False,
+                $"The dry eye at {head.position} must not use the torso surface at {swim.Submersion.SurfaceY}.");
+            Assert.That(swim.IsSwimming, Is.True);
+            head.localPosition = Vector3.zero;
+            yield return WaitFrames(2);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator StandingInOneBlockOfWaterWadesAndKeepsGravity()
         {
             // The integration case the suite never had: every other swim test drops the player in

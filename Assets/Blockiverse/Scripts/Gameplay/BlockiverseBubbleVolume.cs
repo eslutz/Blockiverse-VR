@@ -75,17 +75,24 @@ namespace Blockiverse.Gameplay
             // Alternate sides outside the central sightline. Leave the burst in
             // the water when the player moves away.
             leftStroke = !leftStroke;
-            var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
-            var right = Vector3.Cross(Vector3.up, forward);
-            Vector3 origin = head.position + forward * 1.05f + right * (leftStroke ? -.40f : .40f) - Vector3.up * .38f;
+            var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+            if (forward.sqrMagnitude < .01f)
+                forward = Vector3.Cross(head.right, Vector3.up);
+            forward.Normalize();
+            var outward = Vector3.Cross(Vector3.up, forward) * (leftStroke ? -1f : 1f);
+            Vector3 origin = head.position + forward * .92f + outward * .43f - Vector3.up * .38f;
             for (int i = 0; i < 6; i++)
             {
+                // Scatter the six bubbles along the stroke. Larger ones
+                // overtake the trailing beads on their way to the surface.
+                float size = ((i * 5 + 1) % 6) / 5f;
                 var particle = new ParticleSystem.EmitParams
                 {
-                    position = origin + forward * (i * .05f) + right * (.08f * Mathf.Sin(i * 2f)),
-                    velocity = Vector3.up * (.5f + i * .066f) - forward * .15f,
-                    startSize = .035f + i * .008f,
-                    startLifetime = 1.4f
+                    position = origin + forward * (i * .073f) + outward * (.127f * Mathf.Sin(i * 2.25f))
+                        + Vector3.up * (.064f * Mathf.Cos(i * 2.7f)),
+                    velocity = Vector3.up * (.43f + size * .46f) - forward * .12f + outward * (.08f + size * .08f),
+                    startSize = .026f + size * .05f,
+                    startLifetime = 1.17f + size * .38f
                 };
                 particles.Emit(particle, 1);
             }

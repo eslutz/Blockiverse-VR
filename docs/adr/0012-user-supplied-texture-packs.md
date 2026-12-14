@@ -3,6 +3,10 @@
 **Status:** Accepted
 **Date:** 2026-08-26
 
+**December 14, 2026 update** — Grove and Enhanced now ship with the game.
+The original four sets remain available as [optional imports](../rulesets/voxel_texture_pack_format.md).
+The built-in counts and memory estimates below describe the initial implementation.
+
 ## Context
 
 Generating and curating block textures is slow, and it does not get faster with scale. Opening the game to community art is a way out, but the obvious route — reading another game's resource packs — carries risks that are easy to underestimate.

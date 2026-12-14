@@ -152,7 +152,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8cfa68dcc6134fb7b7ed4184e1542c77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.CreativeWorldManager
-  textureSet: enhanced
+  textureSet: grove
   initializeDefaultWorldOnAwake: 1
   survivalSyncForLoot: {fileID: 370030342}
 --- !u!114 &220185976
@@ -224,15 +224,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseWorldPresentation
   chunkMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
   blockTextureSetIds:
-  - original
+  - grove
   - enhanced
-  - ai_simplified
-  - ai
   blockTextureSetAtlases:
-  - {fileID: 2800000, guid: 15631b2615631b2615631b2615631b26, type: 3}
+  - {fileID: 2800000, guid: 928bd206928bd206928bd206928bd206, type: 3}
   - {fileID: 2800000, guid: ae56d699ae56d699ae56d699ae56d699, type: 3}
-  - {fileID: 2800000, guid: af0a82beaf0a82beaf0a82beaf0a82be, type: 3}
-  - {fileID: 2800000, guid: 9d90b76d9d90b76d9d90b76d9d90b76d, type: 3}
   interactionLayer: 10
   interactionController: {fileID: 220185976}
   hotbar: {fileID: 0}

@@ -678,6 +678,59 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void APlacedWickGoesDarkUnderLiquidAndRelightsOnDrainWhileTheLampKeepsWorking()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 8, 37);
+            var wick = new BlockPosition(6, 7, 6);
+            var cover = new BlockPosition(6, 8, 6);
+            var beside = new BlockPosition(7, 7, 6);
+            world.SetBlock(wick, BlockRegistry.Glowwick);
+            world.SetBlock(cover, BlockRegistry.Freshwater);
+            var host = new GameObject("Flooded lights");
+            try
+            {
+                var manager = host.AddComponent<GlowwickLightManager>();
+                manager.Configure(world, registry);
+                var emitters = new VoxelEmitterIndex(world, registry);
+                world.BlockChanged += change => emitters.ApplyChange(change);
+
+                void Check(bool lit)
+                {
+                    Assert.That(manager.TryGetLight(wick, out _), Is.EqualTo(lit));
+                    Assert.That(manager.IsTrackingEmitter(wick), Is.EqualTo(lit));
+                    Assert.That(emitters.Contains(wick), Is.EqualTo(lit));
+                    Assert.That(new VoxelEmitterIndex(world, registry).Contains(wick), Is.EqualTo(lit));
+                    Assert.That(emitters.Count, Is.EqualTo(manager.ActiveEmitterCount));
+                }
+
+                Check(false);
+                world.SetBlock(cover, BlockRegistry.BrineFlow);
+                Check(false);
+                world.SetBlock(wick, BlockRegistry.LumenLamp);
+                Check(true);
+                world.SetBlock(wick, BlockRegistry.Glowwick);
+                Check(false);
+                world.SetBlock(cover, BlockRegistry.Emberflow);
+                Check(false);
+                Assert.That(manager.TryGetLight(cover, out _), Is.True);
+                world.SetBlock(cover, BlockRegistry.Air);
+                Check(true);
+                world.SetBlock(beside, BlockRegistry.Freshwater);
+                Check(true);
+                world.SetBlock(cover, BlockRegistry.FreshwaterFlow);
+                Check(false);
+                world.SetBlock(cover, BlockRegistry.Air);
+                Check(true);
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
         public void VoxelEmitterIndexTracksPlacementRemovalAndRangeQueries()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -723,6 +776,14 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(lit, Is.GreaterThan(unlit));
             Assert.That(lit, Is.GreaterThanOrEqualTo(registry.Get(BlockRegistry.LumenLamp).EmissiveLight / 15.0f));
+
+            var cover = new BlockPosition(4, 5, 5);
+            world.SetBlock(cover, BlockRegistry.Freshwater);
+            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(lit));
+            world.SetBlock(new BlockPosition(4, 4, 5), BlockRegistry.Glowwick);
+            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(unlit));
+            world.SetBlock(cover, BlockRegistry.Air);
+            Assert.That(VoxelLightSampler.SampleAirLight(world, registry, air), Is.EqualTo(9f / 15f));
         }
 
         [Test]

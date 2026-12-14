@@ -940,7 +940,7 @@ namespace Blockiverse.Editor
             performanceOverlay.Configure(renderer);
             manager.InitializeDefaultWorldOnAwake = true;
             presentation.Configure(worldMaterial, interactionLayer, controller, hotbar);
-            presentation.ConfigureBlockTextureAtlases(BlockTextureSetIds.All, LoadBlockTextureSetAtlases());
+            presentation.ConfigureBlockTextureAtlases(BlockTextureSetIds.MenuOptions, LoadBlockTextureSetAtlases());
 
             BlockiverseCreativeInputBridge staleWorldBridge = worldObject.GetComponent<BlockiverseCreativeInputBridge>();
 

@@ -75,8 +75,7 @@ namespace Blockiverse.Gameplay
         {
             BlockiverseAudioCue.RainLightLoop, BlockiverseAudioCue.RainHeavyLoop, BlockiverseAudioCue.SnowWindLoop,
             BlockiverseAudioCue.DayAmbienceLoop, BlockiverseAudioCue.NightAmbienceLoop, BlockiverseAudioCue.CaveAmbienceLoop,
-            BlockiverseAudioCue.WindLoop, BlockiverseAudioCue.CampfireLoop, BlockiverseAudioCue.TorchLoop,
-            BlockiverseAudioCue.MoltenShore
+            BlockiverseAudioCue.WindLoop, BlockiverseAudioCue.CampfireLoop, BlockiverseAudioCue.TorchLoop
         };
 
         float nextPollTime;
@@ -100,6 +99,7 @@ namespace Blockiverse.Gameplay
         LightningBoltView boltView;
         BlockiverseWeatherVolume weatherVolume;
         BlockiverseLocalAtmosphere atmosphere;
+        readonly CascadeFeedback cascades = new();
         readonly List<PendingThunder> pendingThunder = new(MaxPendingThunder);
 
         public WeatherExposure Exposure => exposure;
@@ -190,6 +190,8 @@ namespace Blockiverse.Gameplay
 
             if (flashAllowed && (!HasVisuals || !vfxCuePlayer.AllowFlashEffects))
                 CancelFlash();
+            if (activeWorld != null && !exposure.IsSubmerged)
+                cascades.Tick(Time.time, HasAudio ? audioCuePlayer : null, reduced || !HasVisuals ? null : atmosphere);
             TickPendingThunder();
         }
 
@@ -261,7 +263,7 @@ namespace Blockiverse.Gameplay
             }
             viewer = head;
             local = environment;
-            exposure = WeatherExposure.Sample(activeWorld, HeadCell(head.position));
+            exposure = WeatherExposure.Sample(activeWorld, HeadCell(head.position), head.position);
             reduced = HasVisuals && vfxCuePlayer.ParticleIntensityScale < 1f;
             if (lightingCycle != null)
                 lightingCycle.SetLocalWeather(exposure.FogScale,
@@ -409,23 +411,28 @@ namespace Blockiverse.Gameplay
             Vector3? fire = null;
             Vector3? torch = null;
             Vector3? molten = null;
+            Transform movingWick = null;
             if (!exposure.IsSubmerged && worldManager.Presentation is BlockiverseWorldPresentation presentation &&
                 presentation.Lights != null)
+            {
                 presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten);
+                movingWick = presentation.Lights.MovingWick;
+            }
 
             if (HasAudio)
             {
                 audioCuePlayer.BlendLoop(BlockiverseAudioCue.CampfireLoop, fire.HasValue ? 1f : 0f, worldPosition: fire);
-                audioCuePlayer.BlendLoop(BlockiverseAudioCue.TorchLoop, torch.HasValue ? .7f : 0f, worldPosition: torch);
-                // A shoreline and immersion use the same underlying recording.
-                // Do not double it as the player steps off the bank.
-                if (audioCuePlayer.IsLoopActive(BlockiverseAudioCue.EmberflowLoop))
-                    audioCuePlayer.StopLoop(BlockiverseAudioCue.MoltenShore);
-                else
-                    audioCuePlayer.BlendLoop(BlockiverseAudioCue.MoltenShore, molten.HasValue ? .48f : 0f,
-                        worldPosition: molten);
+                Vector3? audibleWick = torch;
+                if (movingWick != null && (movingWick.position - viewer.position).sqrMagnitude <
+                    (torch.HasValue ? (torch.Value - viewer.position).sqrMagnitude : 16f))
+                    audibleWick = movingWick.position;
+                audioCuePlayer.BlendLoop(BlockiverseAudioCue.TorchLoop, audibleWick.HasValue ? .7f : 0f, worldPosition: audibleWick);
             }
 
+            if (exposure.IsSubmerged || !(HasAudio || (HasVisuals && !reduced)))
+                cascades.Stop(audioCuePlayer);
+            else
+                cascades.Sample(activeWorld, viewer.position, molten, HasAudio ? audioCuePlayer : null);
             ThermalEffect temperature = BlockiverseLocalAtmosphere.SelectTemperatureEffect(local, exposure, IsDay);
             Vector3? steam = null;
             if (molten.HasValue && HasVisuals && !reduced && local.PrecipitationIntensity > 0f)
@@ -436,8 +443,10 @@ namespace Blockiverse.Gameplay
                     steam = molten;
             }
 
+            bool spray = !reduced && cascades.Impacts.Any;
             if (!HasVisuals || vfxCuePlayer.Pool == null || exposure.IsSubmerged ||
-                (!fire.HasValue && !torch.HasValue && !steam.HasValue && (temperature == ThermalEffect.None || reduced) &&
+                (!fire.HasValue && !torch.HasValue && movingWick == null && !steam.HasValue && !spray &&
+                    (temperature == ThermalEffect.None || reduced) &&
                     (atmosphere == null || !atmosphere.Quenching || reduced)))
             {
                 if (atmosphere != null && atmosphere.HasSources)
@@ -447,7 +456,8 @@ namespace Blockiverse.Gameplay
             if (atmosphere == null)
                 atmosphere = new GameObject("Local Atmosphere").AddComponent<BlockiverseLocalAtmosphere>();
             atmosphere.SetSources(viewer, vfxCuePlayer.Pool.ParticleMaterial, fire, torch, temperature,
-                local.CloudCoverage * exposure.OutdoorVolume, reduced, steam);
+                local.CloudCoverage * exposure.OutdoorVolume, reduced, steam, movingWick,
+                torch.HasValue && activeWorld.GetBlock(HeadCell(torch.Value)) == BlockRegistry.SparkFlare, cascades.Impacts);
         }
 
         // The simulation already converts an Emberflow source to Black Basalt.
@@ -635,6 +645,7 @@ namespace Blockiverse.Gameplay
 
         void StopLoops()
         {
+            cascades.Stop(audioCuePlayer);
             if (weatherVolume != null)
                 weatherVolume.StopImmediately();
             if (atmosphere != null)

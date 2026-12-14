@@ -1,13 +1,13 @@
 # Blockiverse · Meta access request
 
-**Under review on December 14, 2026.** The owner authorized the feature
+**Approved on December 14, 2026.** The owner authorized the feature
 agreements and final certification. The [Data Use Checkup](https://developers.meta.com/vr/manage/applications/1176905668835795/data-use-checkup/)
-includes Deep Linking and Invites only. The destination remains a proposal.
+now lists Deep linking and Invites as Active. The destination remains a proposal.
 
 ## What the game needs
 
 The live dashboard lists User ID, User profile, User age group and Avatars as
-active. Keep all four. The two requested additions support an optional Quest
+active. Keep all four. The two additional grants support an optional Quest
 invitation flow behind `BLOCKIVERSE_QUEST_INVITES`. Keep that symbol off for
 the first private beta. Channel invitations are separate.
 
@@ -25,14 +25,14 @@ This scope follows [Meta's feature table](https://developers.meta.com/vr/resourc
 and the [Unity v210 GroupPresence API](https://developers.meta.com/vr/reference/platform-unity/v210/class_oculus_platform_group_presence/).
 Only add further access if the game actually starts using the corresponding services.
 
-## Proposed Deep linking answer
+## Deep linking request
 
 Select **Use Destinations, Group Presence and App Deep Linking** and
 **Enable users to invite others**.
 
 > Blockiverse uses a co-op destination and a random lobby reference so a player who accepts a Quest invitation can find the intended game on the same local network. On launch or while running, we check the destination and match the reference to a single nearby host with space. The player sees the host and chooses whether to join. The link never connects automatically or replaces an open world. Invitations expire locally 90 seconds after receipt and can be declined. The game does not send the host address, join code or save name to Meta in the invitation. We need this permission to identify the requested destination and session.
 
-## Proposed Invites answer
+## Invites request
 
 Select **Enable users to invite others**.
 

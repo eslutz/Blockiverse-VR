@@ -2077,6 +2077,102 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(unchecked((int)0x80070005))]
+        [TestCase(unchecked((int)0x80070020))]
+        [TestCase(unchecked((int)0x80070021))]
+        public void NewWorldRetriesBriefRegionRenameFailureBeforePublishingManifest(int code)
+        {
+            string path = CreateTempSavePath();
+            VoxelWorld world = CreateDefaultWorld();
+            world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Glowwick);
+            int attempts = 0;
+            var service = new WorldSaveService(null, (source, target) =>
+            {
+                Assert.That(WorldSaveService.TryReadSaveInfo(path), Is.Null);
+                if (++attempts < 3)
+                    throw new IOException("Briefly busy", code);
+                Directory.Move(source, target);
+            });
+            try
+            {
+                service.Save(path, "Firelight", world);
+                Assert.That(attempts, Is.EqualTo(3));
+                Assert.That(WorldSaveService.TryReadSaveInfo(path), Is.Not.Null);
+                WorldLoadResult loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("glowwick"));
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(unchecked((int)0x80070005), 6)]
+        [TestCase(unchecked((int)0x80070070), 1)] // Disk full
+        public void NewWorldReportsPersistentFailureAndStaysOutOfThePicker(int code, int limit)
+        {
+            string path = CreateTempSavePath();
+            int attempts = 0;
+            var service = new WorldSaveService(null, (source, target) =>
+            {
+                attempts++;
+                throw new IOException("Failed move", code);
+            });
+            try
+            {
+                var error = Assert.Throws<IOException>(() => service.Save(path, "Incomplete", CreateDefaultWorld()));
+                Assert.That(error.HResult, Is.EqualTo(code));
+                Assert.That(attempts, Is.EqualTo(limit));
+                Assert.That(WorldSaveService.TryReadSaveInfo(path), Is.Null);
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DeniedRegionSwapPreservesLastCommittedRegionsAndManifest(bool interruptedPreviousSwap)
+        {
+            string path = CreateTempSavePath();
+            string regions = Path.Combine(path, "dimensions", "main", "regions");
+            var world = CreateDefaultWorld();
+            var position = new BlockPosition(2, 2, 2);
+            var service = new WorldSaveService(null, (source, target) =>
+            {
+                if (source == regions + ".tmp")
+                    throw new IOException("Busy until after the deadline", unchecked((int)0x80070005));
+                Directory.Move(source, target);
+            });
+            try
+            {
+                world.SetBlock(position, BlockRegistry.Glowwick);
+                new WorldSaveService().Save(path, "Original", world);
+                if (interruptedPreviousSwap)
+                    Directory.Move(regions, regions + ".bak");
+
+                world.SetBlock(position, BlockRegistry.LumenLamp);
+                Assert.Throws<IOException>(() => service.Save(path, "Uncommitted", world));
+                Assert.That(Directory.Exists(regions), Is.True);
+                var reader = new WorldSaveService();
+                WorldLoadResult loaded = reader.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                Assert.That(loaded.Data.WorldName, Is.EqualTo("Original"));
+                Assert.That(loaded.Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("glowwick"));
+
+                reader.Save(path, "Recovered", world);
+                Assert.That(reader.Load(path).Data.ChangedBlocks.Single().CanonicalId, Is.EqualTo("lumen_lamp"));
+                Assert.That(Directory.Exists(regions + ".bak"), Is.False);
+                Assert.That(Directory.Exists(regions + ".tmp"), Is.False);
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
         static string CreateTempSavePath()
         {
             return Path.Combine(Path.GetTempPath(), $"blockiverse-save-{System.Guid.NewGuid():N}.vxlworld");

@@ -1,10 +1,12 @@
 # Blockiverse private beta readiness
 
-Reviewed December 13, 2026. The private Beta channel is configured and empty.
+Reviewed December 13, 2026, with a December 14 access update. The private
+Beta channel is configured and empty.
 The next distribution step is a **new signed Alpha from a reviewed revision**.
 The November Alpha predates this work. The local development APK is for
-inspection only. This review did not upload a build, invite testers, submit a request
-or publish the listing.
+inspection only. Meta has activated Deep Linking and Invites. The co-op
+destination remains a draft. No build was uploaded, testers invited or
+store listing published.
 
 ## What is ready
 
@@ -38,7 +40,8 @@ hands. A peer with a fresh pose appears as a tracked block character.
 
 Keep `BLOCKIVERSE_QUEST_INVITES` off. The [owner review](meta-access-review.md)
 contains the request wording for Deep Linking and Invites and the proposed
-`blockiverse_coop` destination. Meta showed both requests under review on December 14. The destination remains unsubmitted. The feature is independent of
+`blockiverse_coop` destination. Meta showed both features as **Active** on
+December 14. The destination remains unsubmitted. The feature is independent of
 [release channel invitations](https://developers.meta.com/vr/resources/publish-release-channels-add-users/).
 Onboarding testers does not require enabling the optional platform picker.
 
@@ -48,6 +51,7 @@ Onboarding testers does not require enabling the optional platform picker.
 | --- | --- |
 | Gameplay | Eight desktop sessions passed 602 checks with 236 UI inputs. Recorded Boot, new worlds, both modes, journal themes and focus, gathering, holding, dropping, pickup, crafting, tool use and wear, storage, damage, healing, death, respawn, building, flight, comfort settings and Continue. Checked the position on disk against the paused and resumed player. The [two-world rerun](../testing/quest-modernization.md#crafting-across-worlds) verified the crafting message fix. Controlled damage and authored fixtures are marked in the review. |
 | Swing and sound | A second Boot recording follows four direct hand contacts to a Branchwood Log, the switch to Trigger, another harvest, a six-plank craft and round-trip storage. All 38 checks passed. All 66 interaction events in this recording matched audio in the game listener and the exported MP4. The [score](../audio/audio-asset-manifest.md) covers 31 new cues, 18 heard in this session. |
+| Grove | The [local art and gameplay review](../testing/grove-art-review.md) adds a first-person Boot recording with scripted controller poses. The player places the last Glowwick and Lumen Lamp using grip and trigger. The desktop checks also cover stacked snow, flare expiry after a late join, fluid height and drainage, and restoring saved pack preferences. Include this work in a tested revision before relying on the results for Beta. |
 | Environment | [Desktop scenarios](../testing/quest-modernization.md) cover surface and step timing, weather, transitions, water, heat, cold, day and night, overlapping audio and teardown. Retain Quest audio and comfort checks. |
 | Multiplayer | Two separate Boot profiles joined through loopback. The first replay found that the guest could load under the wrong game mode. Protocol 6 now carries the authoritative world mode. The [two-editor replay](../testing/quest-modernization.md#two-boot-instances) checks both joins, pose and fallback, late edits, two guest swings for one harvest, drop, recovery, placement, shutdown and reopening the saved world. Swing tests check per-hand tracking, clearance, cadence, duplicates, tool integrity and one commit. A [shared building run](../testing/quest-modernization.md#co-op-building-and-avatar-handoff) replaced the visible capsule with one tracked character and verified four new blocks after reopening. |
 | Avatar control | A native generic model produced first-person and mirror pixels on Windows. Hiding and restoring the model was checked. The clean Vulkan build checks both avatar shaders and packed variants. Personalized account rendering remains open under [#291](https://github.com/eslutz/Blockiverse-VR/issues/291). |

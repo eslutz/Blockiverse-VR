@@ -339,7 +339,7 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        public void UpdatePreview(BlockPosition targetPosition, Vector3 faceNormal)
+        public void UpdatePreview(BlockPosition targetPosition, Vector3 faceNormal, BlockId? equipped = null)
         {
             CurrentTarget = targetPosition;
 
@@ -353,7 +353,10 @@ namespace Blockiverse.Gameplay
             }
 
             BlockPosition placement = ResolvePlacementPosition(targetPosition, faceNormal);
-            placementPreview.ShowAt(placement, CanPlaceBlock(placement));
+            BlockId id = equipped ?? hotbar?.SelectedBlockId ?? BlockRegistry.Air;
+            bool valid = CanPlaceBlock(placement);
+            BlockPosition support = valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
+            placementPreview.ShowAt(placement, valid, id, support);
         }
 
         /// <summary>Highlights the TARGET block rather than the cell a block would go into.
@@ -368,7 +371,7 @@ namespace Blockiverse.Gameplay
             if (placementPreview == null)
                 return;
 
-            placementPreview.ShowAt(targetPosition, true);
+            placementPreview.ShowAt(targetPosition, true, BlockRegistry.Air, default, highlightTarget: true);
         }
 
         public void HidePreview(BlockPosition? aimedTarget = null)

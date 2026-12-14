@@ -57,7 +57,7 @@ namespace Blockiverse.Editor
             // The native XRI line stops at its first hit. Draw its tip after
             // UI Toolkit in the same pass so the page never hides the target.
             Material pointer = EnsureMaterial(BlockiverseProject.PointerLineMaterialPath, PointerLineColor, preferUnlit: true);
-            ConfigureTransparentUnlit(pointer, priority: 10);
+            BlockVisualAtlas.ConfigureTransparentUnlit(pointer, priority: 10);
             EditorUtility.SetDirty(pointer);
             EnsureFluidAtlasTiles();
             EnsureBlockItemIcons();
@@ -195,7 +195,7 @@ namespace Blockiverse.Editor
             EnsureFluidSourceTile("brine_flow", BrineTilePixel);
             EnsureFluidSourceTile("emberflow_flow", EmberflowTilePixel);
 
-            foreach (string textureSetId in BlockTextureSetIds.All)
+            foreach (string textureSetId in BlockTextureSetIds.MenuOptions)
                 EnsureFluidAtlasTiles(BlockVisualAtlas.AtlasPathForTextureSet(textureSetId));
         }
 
@@ -379,7 +379,7 @@ namespace Blockiverse.Editor
 
         static Texture2D[] LoadBlockTextureSetAtlases()
         {
-            string[] setIds = BlockTextureSetIds.All;
+            string[] setIds = BlockTextureSetIds.MenuOptions;
             var atlases = new Texture2D[setIds.Length];
             for (int i = 0; i < setIds.Length; i++)
                 atlases[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockVisualAtlas.AtlasPathForTextureSet(setIds[i]));
@@ -466,7 +466,7 @@ namespace Blockiverse.Editor
             if (particleShader != null && material.shader != particleShader)
                 material.shader = particleShader;
 
-            ConfigureTransparentUnlit(material, priority: 0);
+            BlockVisualAtlas.ConfigureTransparentUnlit(material, priority: 0);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -474,26 +474,6 @@ namespace Blockiverse.Editor
         // URP validates material queues from the surface and priority on
         // import. An opaque material with an explicit overlay queue falls
         // back to Geometry the next time the editor opens.
-        static void ConfigureTransparentUnlit(Material material, int priority)
-        {
-            material.SetOverrideTag("RenderType", "Transparent");
-            material.renderQueue = (int)RenderQueue.Transparent + priority;
-            SetMaterialFloatIfPresent(material, "_QueueOffset", priority);
-
-            SetMaterialFloatIfPresent(material, "_Surface", 1.0f);
-            SetMaterialFloatIfPresent(material, "_Blend", 0.0f);
-            SetMaterialFloatIfPresent(material, "_AlphaClip", 0.0f);
-            SetMaterialFloatIfPresent(material, "_SrcBlend", (float)BlendMode.SrcAlpha);
-            SetMaterialFloatIfPresent(material, "_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            SetMaterialFloatIfPresent(material, "_SrcBlendAlpha", (float)BlendMode.One);
-            SetMaterialFloatIfPresent(material, "_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            SetMaterialFloatIfPresent(material, "_ZWrite", 0.0f);
-
-            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            material.DisableKeyword("_ALPHATEST_ON");
-            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-        }
-
         static Shader FindShader(bool preferUnlit)
         {
             string[] shaderNames = preferUnlit
@@ -530,10 +510,5 @@ namespace Blockiverse.Editor
                 material.SetTexture("_MainTex", texture);
         }
 
-        static void SetMaterialFloatIfPresent(Material material, string propertyName, float value)
-        {
-            if (material.HasProperty(propertyName))
-                material.SetFloat(propertyName, value);
-        }
     }
 }

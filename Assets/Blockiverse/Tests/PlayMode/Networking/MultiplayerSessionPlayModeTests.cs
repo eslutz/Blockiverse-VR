@@ -281,7 +281,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             // Deliberately give the guest a different item. Only its slot and hand may reach the host.
             guestSurvival.LocalInventory.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodAxe));
             guestSurvival.SetSelectedHotbarSlot(2);
-            guestSurvival.SetLocalToolHand(left: true, tracked: true);
+            guestSurvival.SetLocalToolHand(left: true, tracked: true, creativeSelection: BlockRegistry.LumenLamp);
 
             var onHost = GetPlayerObject(host.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
             yield return WaitFor(() => onHost.EquippedToolId == "flint_pickaxe" && onHost.EquippedToolIsLeft,
@@ -305,6 +305,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(ownerRig.transform.Find("Equipped Tool Grip"), Is.Null,
                 "The owner's spawned mirror must not duplicate its first-person tool.");
 
+            authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.Glowwick));
+            yield return WaitFor(() => remote.EquippedToolId == "glowwick",
+                "The guest's torch was not relayed from the host's stack.");
+            authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.LumenLamp));
+            yield return WaitFor(() => remote.EquippedToolId == "lumen_lamp",
+                "Replacing the torch in the same slot did not update the lantern.");
+            authority.SetSlot(2, ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe));
+            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Returning to the tool failed.");
             authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FlintSpade));
             guestSurvival.SetSelectedHotbarSlot(4);
             guestSurvival.SetLocalToolHand(left: false, tracked: true);

@@ -271,10 +271,13 @@ namespace Blockiverse.UI
             Refresh();
         }
 
-        void OnDestroy()
+        void OnDestroy() => UnbindSelectionAndInventory();
+
+        void UnbindSelectionAndInventory()
         {
-            if (survivalSync != null)
-                survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
+            if (survivalSync == null) return;
+            survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
+            survivalSync.LocalHotbarSelectionChanged -= RefreshSelection;
         }
 
         // Re-run on every show so a replaced sync instance rebinds, mirroring the other screens'
@@ -292,13 +295,14 @@ namespace Blockiverse.UI
 
             if (!ReferenceEquals(sync, survivalSync))
             {
-                if (survivalSync != null)
-                    survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
-
+                UnbindSelectionAndInventory();
                 survivalSync = sync;
 
                 if (survivalSync != null)
+                {
                     survivalSync.LocalInventoryChanged += OnLocalInventoryChanged;
+                    survivalSync.LocalHotbarSelectionChanged += RefreshSelection;
+                }
             }
 
             if (survivalSync != null)
@@ -369,6 +373,7 @@ namespace Blockiverse.UI
 
         void RefreshSelection()
         {
+            if (slots[0] == null) return;
             int selected = SelectedSlotIndex;
 
             if (selected == lastSelectedRendered)

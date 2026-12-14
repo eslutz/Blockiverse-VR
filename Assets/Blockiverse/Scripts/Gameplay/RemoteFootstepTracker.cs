@@ -58,7 +58,7 @@ namespace Blockiverse.Gameplay
 
             var eye = VoxelWorldCoordinates.ToBlockPosition(head);
             var capsule = new Bounds(foot + Vector3.up * .5f, new Vector3(2f * FootRadius, 1f, 2f * FootRadius));
-            if ((world.Bounds.Contains(eye) && FluidBlocks.TryGetFamily(world.GetBlock(eye), out _)) ||
+            if (FluidSurface.TrySample(world, eye, head.x, head.y, head.z, out _) ||
                 !BlockiverseLocomotionFeedback.TryResolveSurface(world, capsule, out surface))
             {
                 Reset();

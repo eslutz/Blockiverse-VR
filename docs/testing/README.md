@@ -1,5 +1,9 @@
 # Testing
 
+See [Grove art and gameplay review](grove-art-review.md) for texture pack
+archives, paired tool views, stereo recording and checks for snow, lights
+and liquids.
+
 ## Survival mining on Quest
 
 - Start with fresh preferences. Confirm Swing, strike a Branchwood Log with alternating

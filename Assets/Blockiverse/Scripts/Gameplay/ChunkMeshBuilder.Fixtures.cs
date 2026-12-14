@@ -1,0 +1,357 @@
+using System.Collections.Generic;
+using Blockiverse.Voxel;
+using UnityEngine;
+
+namespace Blockiverse.Gameplay
+{
+    public static partial class ChunkMeshBuilder
+    {
+        internal static bool HasFixtureMesh(BlockId id) =>
+            id == BlockRegistry.Glowwick || id == BlockRegistry.LumenLamp ||
+            id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
+            id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket;
+
+        // Derive the fitting from the adjacent blocks so saves and joining peers
+        // agree. A grounded or handheld light needs no hardware. Never anchor
+        // to another small fixture, a thin snow cap or an open patch of water.
+        internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
+        {
+            if (light != BlockRegistry.Glowwick && light != BlockRegistry.LumenLamp) return default;
+            bool Solid(BlockPosition offset)
+            {
+                var test = cell + offset;
+                if (!world.Bounds.Contains(test)) return false;
+                var block = world.GetBlock(test);
+                if (HasFixtureMesh(block)) return false;
+                var def = registry.Get(block);
+                return def.IsSolid && def.HasGroundCollider;
+            }
+
+            if (Solid(new BlockPosition(0, -1, 0))) return default;
+            foreach (var direction in NeighborOffsets)
+                if (direction.Y == 0 && Solid(direction)) return direction;
+            var above = new BlockPosition(0, 1, 0);
+            return Solid(above) ? above : default;
+        }
+
+        // Use the world mesh recipe without scanning a temporary world. The
+        // preview reuses its buffers while the ray crosses blocks and chunks.
+        internal sealed class FixturePreview
+        {
+            readonly List<Vector3> vertices = new(256);
+            readonly List<int> triangles = new(384);
+            readonly List<Vector2> uvs = new(256);
+            readonly List<Color> colors = new(256);
+            BlockId lastId;
+            BlockPosition lastSupport;
+            internal Mesh Mesh { get; } = new() { name = "Blockiverse fixture preview" };
+
+            internal void Update(BlockId id, BlockPosition support)
+            {
+                if (id == lastId && support == lastSupport) return;
+                vertices.Clear();
+                triangles.Clear();
+                uvs.Clear();
+                colors.Clear();
+                var fixture = new FixtureMesh(vertices, triangles, uvs, colors, default, 1f, 0f);
+                fixture.Draw(id, 0f, support);
+                for (int i = 0; i < vertices.Count; i++)
+                    vertices[i] -= Vector3.one * .5f;
+                Mesh.Clear();
+                Mesh.SetVertices(vertices);
+                Mesh.SetTriangles(triangles, 0);
+                lastId = id;
+                lastSupport = support;
+            }
+        }
+
+        // Sixteenths of a cell, shared by the chunk, the held mesh and the icon baker.
+        // All parts use the selected pack's existing atlas. No prefab, extra material
+        // or separately cooked collider per fixture.
+        readonly struct FixtureMesh
+        {
+            readonly List<Vector3> positions;
+            readonly List<int> indices;
+            readonly List<Vector2> texCoords;
+            readonly List<Color> colors;
+            readonly Vector3 origin;
+            readonly Color light;
+
+            public FixtureMesh(List<Vector3> positions, List<int> indices, List<Vector2> texCoords,
+                List<Color> colors, BlockPosition cell, float sky, float reach)
+            {
+                this.positions = positions;
+                this.indices = indices;
+                this.texCoords = texCoords;
+                this.colors = colors;
+                origin = new Vector3(cell.X, cell.Y, cell.Z);
+                light = VoxelLightSampler.ToVertexColor(sky, reach, 0);
+            }
+
+            public int Draw(BlockId id, float emission, BlockPosition support)
+            {
+                int first = positions.Count;
+                var oak = BlockRegistry.BranchwoodLog;
+                var dark = BlockRegistry.CharredLog;
+                if (support != default) Mount(id, support, dark);
+                if (id == BlockRegistry.Campfire)
+                {
+                    Box(id, 1, 0, 1, 14, 2, 14, .38f);
+                    Box(dark, 1, 2, 3, 14, 2, 2, .16f);
+                    Box(dark, 1, 2, 11, 14, 2, 2, .16f);
+                    Box(oak, 3, 4, 1, 2, 2, 14, .16f);
+                    Box(oak, 11, 4, 1, 2, 2, 14, .16f);
+                }
+                else if (id == BlockRegistry.Glowwick)
+                {
+                    // Leave enough bare shaft to grip below the wrapped pitch.
+                    Box(oak, 7, 0, 7, 2, 8, 2, emission > 0f ? .05f : 0f);
+                    Box(dark, 6.5f, 7, 6.5f, 3, 1.5f, 3, emission > 0f ? .08f : 0f);
+                    Wick(emission);
+                }
+                else if (id == BlockRegistry.LumenLamp)
+                {
+                    Box(dark, 3, 0, 3, 10, 1.5f, 10, .06f);
+                    Box(id, 4, 1.5f, 4, 8, 8, 8, emission * .35f);
+                    Box(dark, 3, 9.5f, 3, 10, 1, 10, .07f);
+                    Box(dark, 4.5f, 10.5f, 4.5f, 7, 1, 7, .07f);
+                    // An open bail, grasped at the crossbar.
+                    Box(dark, 5, 11.5f, 7.5f, 1, 3.5f, 1, .08f);
+                    Box(dark, 10, 11.5f, 7.5f, 1, 3.5f, 1, .08f);
+                    Box(oak, 5, 15, 7.25f, 6, 1, 1.5f, .08f);
+                }
+                else if (id == BlockRegistry.SparkFlare)
+                {
+                    Box(dark, 5, 0, 5, 6, 1, 6, .05f);
+                    Box(id, 6.5f, 1, 6.5f, 3, 9, 3, .18f);
+                    Box(dark, 6, 10, 6, 4, 1, 4, .09f);
+                    Box(id, 6.5f, 11, 6.5f, 3, 2, 3, .58f);
+                }
+                else if (id == BlockRegistry.PantryJar)
+                {
+                    // Thrown clay, a short neck, rolled lip and a stopper.
+                    Cap(id, 0, 4.5f, false);
+                    Band(id, 0, 4.5f, 2, 6, 0, .14f);
+                    Band(id, 2, 6, 8.5f, 6.5f, .14f, .7f);
+                    Band(id, 8.5f, 6.5f, 11, 4, .7f, .88f);
+                    Band(id, 11, 4, 12, 4, .88f, .94f);
+                    Band(id, 12, 4, 12.5f, 4.75f, .94f, 1);
+                    Band(id, 12.5f, 4.75f, 13.5f, 4.75f, .04f, .13f);
+                    Cap(id, 13.5f, 4.75f, true);
+                    Box(oak, 5, 13.5f, 5, 6, 1.25f, 6);
+                    Box(dark, 7, 14.75f, 7, 2, 1, 2);
+                }
+                else
+                {
+                    // A hollow flared basket. Reverse the inner band to face inward.
+                    Cap(id, 0, 5, false);
+                    Band(id, 0, 5, 8, 7, 0, .82f);
+                    Band(id, 8, 7, 8.5f, 7.5f, .82f, .9f);
+                    Band(id, 8.5f, 7.5f, 9.5f, 7.5f, .9f, 1);
+                    Band(id, 9.5f, 7.5f, 9.5f, 6.25f, 1, .88f);
+                    Band(id, 9.5f, 6.25f, 1, 4.25f, .88f, .03f);
+                    Cap(id, 1, 4.25f, true);
+                    Box(id,  .5f, 9.5f, 7, 1.5f, 3.5f, 2);
+                    Box(id, 14, 9.5f, 7, 1.5f, 3.5f, 2);
+                    Box(id, .5f, 13, 7, 3.5f, 1.5f, 2);
+                    Box(id, 12, 13, 7, 3.5f, 1.5f, 2);
+                    Box(id, 2.5f, 14.5f, 7, 11, 1.5f, 2);
+                }
+                return (positions.Count - first) / 4;
+            }
+
+            void Mount(BlockId id, BlockPosition support, BlockId metal)
+            {
+                bool lantern = id == BlockRegistry.LumenLamp;
+                if (support.Y == 1)
+                {
+                    // The lantern bail already reaches the ceiling. Keep an
+                    // overhead torch support behind the wick, clear of the flame.
+                    if (lantern) Box(metal, 6.5f, 14.75f, 6.5f, 3, 1, 3);
+                    else
+                    {
+                        Box(metal, 6, 15, 11, 4, 1, 4);
+                        Box(metal, 7.25f, 3.25f, 12.25f, 1.5f, 11.75f, 1.5f);
+                        Box(metal, 7, 3, 8, 2, 1.5f, 5);
+                    }
+                }
+                else
+                {
+                    // Upright backplate and a short arm at the shaft or bail.
+                    float y = lantern ? 14 : 3;
+                    float bottom = lantern ? 10 : 1;
+                    if (support.X != 0)
+                    {
+                        Box(metal, support.X > 0 ? 15 : 0, bottom, 6, 1, 6, 4);
+                        Box(metal, support.X > 0 ? 8 : 1, y, 7.25f, 7, 1.25f, 1.5f);
+                    }
+                    else
+                    {
+                        Box(metal, 6, bottom, support.Z > 0 ? 15 : 0, 4, 6, 1);
+                        Box(metal, 7.25f, y, support.Z > 0 ? 8 : 1, 1.5f, 1.25f, 7);
+                    }
+                }
+                if (!lantern) Box(metal, 6.5f, 2.75f, 6.5f, 3, 1.75f, 3);
+            }
+
+            // The pitch binding is one continuous strip around the four walls.
+            // Close it with a raised charred rim and a recessed bed of hot coals.
+            // Use existing pack tiles so custom packs still work without new slots.
+            void Wick(float emission)
+            {
+                bool lit = emission > 0f;
+                var dark = BlockVisualAtlas.GetTileRect(BlockRegistry.CharredLog);
+                var wrap = lit ? BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick) : dark;
+                for (int face = 0; face < 6; face++)
+                {
+                    if (face == TopFaceIndex) continue;
+                    bool bottom = face == BottomFaceIndex;
+                    int strip = face switch { 5 => 0, 0 => 1, 4 => 2, _ => 3 };
+                    var uv = bottom ? dark : Window(wrap, strip * .25f, 0, .25f, .611f);
+                    BoxFace(new Vector3(6, 8.5f, 6), new Vector3(4, 3.1f, 4), face, uv,
+                        bottom ? 0 : emission * .50f);
+                }
+
+                Rim(2f, 11.6f, 1.66f, 12f, dark, emission * .14f);
+                Rim(1.66f, 12f, 1.29f, 11.8f, lit ? Window(wrap, .12f, .38f, .76f, .19f) : dark,
+                    emission * .36f);
+                BoxFace(new Vector3(6.71f, 11.8f, 6.71f), new Vector3(2.58f, 0, 2.58f),
+                    TopFaceIndex, Window(wrap, .32f, .635f, .36f, .355f), emission * .62f);
+            }
+
+            void Rim(float outer, float y0, float inner, float y1, Rect uv, float emission)
+            {
+                var tint = light;
+                tint.b = emission;
+                for (int side = 0; side < 4; side++)
+                {
+                    int start = positions.Count;
+                    Rect band = Window(uv, side * .25f, 0, .25f, 1);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int corner = (side + (k == 1 || k == 2 ? 1 : 0)) & 3;
+                        Vector3 p = FaceVertices[TopFaceIndex, corner] * 2 - Vector3.one;
+                        float radius = k < 2 ? outer : inner;
+                        positions.Add(origin + new Vector3(8 + p.x * radius, k < 2 ? y0 : y1, 8 + p.z * radius) / 16f);
+                        texCoords.Add(TileCorner(band, k == 1 ? 3 : k == 3 ? 1 : k));
+                        colors.Add(tint);
+                    }
+                    Quad(start);
+                }
+            }
+
+            static Rect Window(Rect tile, float x, float y, float w, float h) =>
+                new(tile.x + x * tile.width, tile.y + y * tile.height, w * tile.width, h * tile.height);
+
+            void Box(BlockId tile, float x, float y, float z, float width, float height,
+                float depth, float emission = 0f)
+            {
+                var offset = new Vector3(x, y, z);
+                var size = new Vector3(width, height, depth);
+                bool timber = tile == BlockRegistry.BranchwoodLog || tile == BlockRegistry.CharredLog;
+                // Oak end grain belongs on the sawn ends, including horizontal
+                // campfire logs and the lantern's crossbar.
+                int axis = !timber ? 1 : width > Mathf.Max(depth, height) ? 0 : depth > Mathf.Max(width, height) ? 2 : 1;
+                for (int side = 0; side < 6; side++)
+                {
+                    bool cap = side / 2 == axis;
+                    Rect uv = BlockVisualAtlas.GetTileRect(tile, cap ? TopFaceIndex : 0);
+                    float glow = emission;
+                    if (tile == BlockRegistry.Campfire && side != TopFaceIndex)
+                    {
+                        uv = cap ? BlockVisualAtlas.GetTileRect(BlockRegistry.CharredLog) : Window(uv, 0, .852f, 1, .14f);
+                        glow = .04f;
+                    }
+                    else if (tile == BlockRegistry.SparkFlare && height <= 2)
+                    {
+                        uv = cap ? Window(uv, .42f, .42f, .16f, .16f) : Window(uv, .25f, .38f, .5f, .24f);
+                    }
+                    else if (tile == BlockRegistry.ReedBasket)
+                        uv = Window(uv, .05f, .14f, Mathf.Min(.9f, width / 12), height / 12);
+                    BoxFace(offset, size, side, uv, glow, !cap && axis != 1 ? axis : -1);
+                }
+            }
+
+            void BoxFace(Vector3 offset, Vector3 size, int side, Rect uv, float emission, int grain = -1)
+            {
+                var tint = light;
+                tint.b = emission;
+                int start = positions.Count;
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector3 corner = FaceVertices[side, k];
+                    positions.Add(origin + (offset + Vector3.Scale(corner, size)) / 16f);
+                    if (grain >= 0)
+                    {
+                        float u = corner[3 - side / 2 - grain];
+                        texCoords.Add(new Vector2(uv.xMin + u * uv.width, uv.yMin + corner[grain] * uv.height));
+                    }
+                    else texCoords.Add(TileCorner(uv, k));
+                    colors.Add(tint);
+                }
+                Quad(start);
+            }
+
+            static readonly Vector2[] Octagon =
+            {
+                new(-.5f, -1), new(.5f, -1), new(1, -.5f), new(1, .5f),
+                new(.5f, 1), new(-.5f, 1), new(-1, .5f), new(-1, -.5f)
+            };
+
+            void Band(BlockId tile, float y0, float r0, float y1, float r1, float v0, float v1)
+            {
+                Rect uv = BlockVisualAtlas.GetTileRect(tile);
+                for (int k = 0; k < 8; k++)
+                {
+                    int next = (k + 1) & 7;
+                    int start = positions.Count;
+                    RingPoint(k, y0, r0, uv, 0, v0);
+                    RingPoint(k, y1, r1, uv, 0, v1);
+                    RingPoint(next, y1, r1, uv, 1, v1);
+                    RingPoint(next, y0, r0, uv, 1, v0);
+                    Quad(start);
+                }
+            }
+
+            void Cap(BlockId tile, float y, float radius, bool up)
+            {
+                Rect uv = BlockVisualAtlas.GetTileRect(tile);
+                // Keep painted medallions on the jar's belly and the braid on the basket's lip.
+                if (tile == BlockRegistry.PantryJar)
+                    uv = Window(uv, .1f, up ? .79f : .01f, .8f, .075f);
+                else if (tile == BlockRegistry.ReedBasket)
+                    uv = Window(uv, .12f, .14f, .76f, .72f);
+                // An octagon splits into three convex quads sharing the first corner.
+                for (int start = 1; start <= 5; start += 2)
+                {
+                    int first = positions.Count;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int index = k == 0 ? 0 : up ? start + 3 - k : start + k - 1;
+                        Vector2 point = Octagon[index];
+                        RingPoint(index, y, radius, uv, .5f + point.x * .5f, .5f + point.y * .5f);
+                    }
+                    Quad(first);
+                }
+            }
+
+            void RingPoint(int index, float y, float radius, Rect uv, float u, float v)
+            {
+                Vector2 p = Octagon[index] * radius;
+                positions.Add(origin + new Vector3(8 + p.x, y, 8 + p.y) / 16f);
+                texCoords.Add(new Vector2(uv.xMin + uv.width * u, uv.yMin + uv.height * v));
+                colors.Add(light);
+            }
+
+            void Quad(int start)
+            {
+                indices.Add(start);
+                indices.Add(start + 1);
+                indices.Add(start + 2);
+                indices.Add(start);
+                indices.Add(start + 2);
+                indices.Add(start + 3);
+            }
+        }
+    }
+}

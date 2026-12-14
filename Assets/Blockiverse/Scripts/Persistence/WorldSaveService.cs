@@ -281,6 +281,7 @@ namespace Blockiverse.Persistence
     public sealed partial class WorldSaveService
     {
         readonly ItemRegistry itemRegistry;
+        readonly Action<string, string> moveRegionDirectory = Directory.Move;
 
         // FROZEN AT 1 FOR THE WHOLE OF ALPHA. Do not bump this when the save format changes.
         //
@@ -325,6 +326,14 @@ namespace Blockiverse.Persistence
         {
             itemRegistry = items ?? ItemRegistry.Default;
         }
+
+#if UNITY_EDITOR
+        // Reproduce a denied rename without locking real files or changing other sessions.
+        public WorldSaveService(ItemRegistry items, Action<string, string> moveRegionDirectory) : this(items)
+        {
+            this.moveRegionDirectory = moveRegionDirectory ?? throw new ArgumentNullException(nameof(moveRegionDirectory));
+        }
+#endif
 
         public sealed class WorldSaveSnapshot
         {
@@ -620,10 +629,6 @@ namespace Blockiverse.Persistence
                 ItemCount = itemRegistry.All.Count
             };
 
-            // Write all files atomically using .tmp â†’ rename. Only the manifest is
-            // pretty-printed (developer-inspectable); machine-read files stay compact.
-            WriteJsonAtomic(Path.Combine(snapshot.Path, "manifest.json"), manifest, prettyPrint: true);
-
             string dimDir = Path.Combine(snapshot.Path, "dimensions", "main");
             Directory.CreateDirectory(dimDir);
             WriteJsonAtomic(Path.Combine(dimDir, "dimension.json"), dimension);
@@ -643,6 +648,9 @@ namespace Blockiverse.Persistence
             string registriesDir = Path.Combine(snapshot.Path, "registries");
             Directory.CreateDirectory(registriesDir);
             WriteJsonAtomic(Path.Combine(registriesDir, "registry-manifest.json"), registryManifest);
+
+            // The save picker uses the manifest. Publish it only after the initial world is complete.
+            WriteJsonAtomic(Path.Combine(snapshot.Path, "manifest.json"), manifest, prettyPrint: true);
 
             BlockiverseLog.Info(
                 BlockiverseLogCategory.Persistence,
@@ -919,17 +927,50 @@ namespace Blockiverse.Persistence
                 WriteJsonAtomic(regionPath, regionFile);
             }
 
-            // Atomically swap regionsDirTmp â†’ regionsDir, removing any stale previous region files.
-            if (Directory.Exists(regionsDirBak))
-                Directory.Delete(regionsDirBak, recursive: true);
-
+            // The backup can be the only intact copy after an interrupted swap.
             if (Directory.Exists(regionsDir))
-                Directory.Move(regionsDir, regionsDirBak);
+            {
+                if (Directory.Exists(regionsDirBak))
+                    Directory.Delete(regionsDirBak, recursive: true);
+                MoveRegions(regionsDir, regionsDirBak);
+            }
 
-            Directory.Move(regionsDirTmp, regionsDir);
+            try
+            {
+                MoveRegions(regionsDirTmp, regionsDir);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (!Directory.Exists(regionsDir) && Directory.Exists(regionsDirBak))
+                    MoveRegions(regionsDirBak, regionsDir);
+                throw;
+            }
 
             if (Directory.Exists(regionsDirBak))
                 Directory.Delete(regionsDirBak, recursive: true);
+        }
+
+        void MoveRegions(string source, string destination)
+        {
+            // Windows can briefly deny a directory rename just after its last file was closed.
+            // Retry only that rename, for up to 31 ms of backoff. A collision or lost source is final.
+            const int accessDenied = unchecked((int)0x80070005);
+            const int sharingViolation = unchecked((int)0x80070020);
+            const int lockViolation = unchecked((int)0x80070021);
+            for (int delay = 1; ; delay *= 2)
+            {
+                try
+                {
+                    moveRegionDirectory(source, destination);
+                    return;
+                }
+                catch (IOException error) when (delay <= 16 &&
+                    error.HResult is accessDenied or sharingViolation or lockViolation &&
+                    Directory.Exists(source) && !Directory.Exists(destination) && !File.Exists(destination))
+                {
+                    System.Threading.Thread.Sleep(delay);
+                }
+            }
         }
 
         List<SavedBlockDelta> LoadRegionFiles(string savePath, VxlwManifest manifest, out string error)
@@ -942,7 +983,7 @@ namespace Blockiverse.Persistence
             // Crash-window recovery: the atomic regions swap moves the live directory to .bak
             // before renaming the fresh one in; dying between the two leaves only the backup.
             if (!Directory.Exists(regionsDir) && Directory.Exists(regionsDirBak))
-                Directory.Move(regionsDirBak, regionsDir);
+                MoveRegions(regionsDirBak, regionsDir);
 
             if (!Directory.Exists(regionsDir))
                 return deltas;

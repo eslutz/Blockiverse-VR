@@ -381,7 +381,7 @@ namespace Blockiverse.Gameplay
                         break;
 
                     BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(probe));
-                    if (definition.EmissiveLight > 0)
+                    if (definition.EmissiveLight > 0 && !VoxelEmitterIndex.WickUnderFluid(world, probe, definition.Id))
                     {
                         float normalized = definition.EmissiveLight / (float)MaxEmissiveLevel;
                         float falloff = Mathf.Lerp(1.0f, 0.25f, (step - 1) / (float)probeDistance);

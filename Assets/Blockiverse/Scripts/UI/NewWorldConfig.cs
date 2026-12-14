@@ -21,7 +21,7 @@ namespace Blockiverse.UI
         int difficultyIndex = 1;   // normal
         int worldSizeIndex = 0;    // small (192×192)
         int worldPresetIndex = 0;  // WorldPresetIds.SurvivalTerrain
-        int textureSetIndex = 0;   // BlockTextureSetIds.Enhanced
+        int textureSetIndex = 0;   // BlockTextureSetIds.Default
 
         public NewWorldConfig(string seedText = null)
         {

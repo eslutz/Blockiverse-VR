@@ -1185,6 +1185,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5195086311953793258
+  - m_Id: 9467267814
+    m_Key: ui.value.canonical.grove
+    m_Metadata:
+      m_Items:
+      - rid: 7453110252590071899
   - m_Id: 4612677657
     m_Key: ui.value.canonical.enhanced
     m_Metadata:
@@ -3752,3 +3757,7 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: On the title cover after a platform or access check fails. Keep two short lines.
+    - rid: 7453110252590071899
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Name of the default Grove block texture set.

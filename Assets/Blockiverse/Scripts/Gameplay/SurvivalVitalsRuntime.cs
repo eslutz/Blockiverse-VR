@@ -241,38 +241,41 @@ namespace Blockiverse.Gameplay
             if (world == null || cachedHeadTransform == null)
                 return;
 
-            BlockPosition headCell = CreativeInteractionController.ToBlockPosition(cachedHeadTransform.position);
+            Vector3 headPoint = cachedHeadTransform.position;
             CharacterController controller = ResolveCharacterController();
-            BlockPosition feetCell, groundCell;
+            Vector3 feetPoint, groundPoint;
             if (controller != null && controller.enabled && controller.gameObject.activeInHierarchy)
             {
                 // Leaning or crouching moves the eyes independently of the collision capsule.
                 Bounds bounds = controller.bounds;
                 var sole = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-                feetCell = CreativeInteractionController.ToBlockPosition(sole + Vector3.up * FeetSampleHeightMeters);
-                groundCell = CreativeInteractionController.ToBlockPosition(sole - Vector3.up * LandingProbeDepthMeters);
+                feetPoint = sole + Vector3.up * FeetSampleHeightMeters;
+                groundPoint = sole - Vector3.up * LandingProbeDepthMeters;
             }
             else
             {
                 // Head-only fallback for a rig that has not yet acquired its controller.
-                feetCell = new BlockPosition(headCell.X, headCell.Y - 1, headCell.Z);
-                groundCell = new BlockPosition(headCell.X, headCell.Y - 2, headCell.Z);
+                feetPoint = headPoint - Vector3.up;
+                groundPoint = feetPoint - Vector3.up;
             }
 
-            CheckHazardCell(world, headCell, HazardContactCells.Head);
-            CheckHazardCell(world, feetCell, HazardContactCells.Feet);
-            CheckHazardCell(world, groundCell, HazardContactCells.GroundBelow);
+            CheckHazardCell(world, headPoint, HazardContactCells.Head);
+            CheckHazardCell(world, feetPoint, HazardContactCells.Feet);
+            CheckHazardCell(world, groundPoint, HazardContactCells.GroundBelow);
         }
 
         // Applies the cell's hazard when the block is hazardous and triggers on this contact
         // cell; TryApplyHazard's per-hazard throttle dedupes multi-cell contact in one scan.
-        void CheckHazardCell(VoxelWorld world, BlockPosition cell, HazardContactCells contact)
+        void CheckHazardCell(VoxelWorld world, Vector3 point, HazardContactCells contact)
         {
+            BlockPosition cell = CreativeInteractionController.ToBlockPosition(point);
             if (!world.Bounds.Contains(cell))
                 return;
 
-            if (BlockHazards.TryGetHazard(world.GetBlock(cell), out BlockHazard hazard) &&
-                (hazard.ContactCells & contact) != 0)
+            BlockId id = world.GetBlock(cell);
+            if (BlockHazards.TryGetHazard(id, out BlockHazard hazard) &&
+                (hazard.ContactCells & contact) != 0 &&
+                (!FluidBlocks.IsFlow(id) || FluidSurface.TrySample(world, cell, point.x, point.y, point.z, out _)))
             {
                 TryApplyHazard(hazard.Hazard);
             }
@@ -310,7 +313,7 @@ namespace Blockiverse.Gameplay
                 environment.Temperature,
                 // Light transmission and exposure to precipitation differ
                 // under clear glass, in fluid and under a thin roof.
-                skyExposed: WeatherExposure.Sample(worldManager.World, headCell).IsOpen,
+                skyExposed: WeatherExposure.Sample(worldManager.World, headCell, headPosition).IsOpen,
                 isNight,
                 environment.PrecipitationIntensity,
                 environment.StormIntensity);
@@ -432,10 +435,7 @@ namespace Blockiverse.Gameplay
             var feetPoint = new Vector3(bounds.center.x, bounds.min.y + FeetSampleHeightMeters, bounds.center.z);
             BlockPosition feetCell = CreativeInteractionController.ToBlockPosition(feetPoint);
 
-            if (!world.Bounds.Contains(feetCell))
-                return false;
-
-            return FluidBlocks.TryGetFamily(world.GetBlock(feetCell), out family);
+            return FluidSurface.TrySample(world, feetCell, feetPoint.x, feetPoint.y, feetPoint.z, out family);
         }
 
         public int ApplyFallImpact(float fallMeters)

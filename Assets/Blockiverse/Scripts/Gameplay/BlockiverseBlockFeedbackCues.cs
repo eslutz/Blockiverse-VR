@@ -127,6 +127,9 @@ namespace Blockiverse.Gameplay
             ["snow_block"] = BlockiverseMaterialFamily.Snow,
             ["snow_lichen"] = BlockiverseMaterialFamily.Snow,
             ["snowpack"] = BlockiverseMaterialFamily.Snow,
+            ["snow_dust"] = BlockiverseMaterialFamily.Snow,
+            ["snow_cover"] = BlockiverseMaterialFamily.Snow,
+            ["snow_drift"] = BlockiverseMaterialFamily.Snow,
             ["snowcap_turf"] = BlockiverseMaterialFamily.Snow,
         };
 

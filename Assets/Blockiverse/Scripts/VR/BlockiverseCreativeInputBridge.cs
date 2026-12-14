@@ -156,8 +156,9 @@ namespace Blockiverse.VR
 
             if (PlaceModifierActive && hasTarget && groundTarget == 0)
             {
-                if (SurvivalInteractionActive && survivalSync != null &&
-                    (!survivalSync.EquippedItemPlacesBlock || survivalSync.UseOpensStorageOrStation(target)))
+                bool survival = SurvivalInteractionActive && survivalSync != null;
+                BlockId? equipped = survival ? survivalSync.EquippedPlacementBlock : null;
+                if (survival && (!equipped.HasValue || survivalSync.UseOpensStorageOrStation(target)))
                 {
                     // A tool that acts ON the block — stripping a log with an Axe, tilling soil.
                     // Highlighting the empty cell NEXT to it would point at the wrong place
@@ -166,7 +167,7 @@ namespace Blockiverse.VR
                 }
                 else
                 {
-                    interactionController.UpdatePreview(target, normal);
+                    interactionController.UpdatePreview(target, normal, equipped);
                 }
             }
             else

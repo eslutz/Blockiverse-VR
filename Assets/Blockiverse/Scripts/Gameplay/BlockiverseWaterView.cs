@@ -217,7 +217,8 @@ namespace Blockiverse.Gameplay
                     return true;
                 ripples = new BlockiverseSurfaceRipples(transform, pool.ParticleMaterial);
             }
-            ripples.Emit(contact, y, family, rain);
+            var top = new BlockPosition(cell.X, y, cell.Z);
+            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z), family, rain);
             return true;
         }
 
@@ -308,7 +309,6 @@ namespace Blockiverse.Gameplay
         // is both what water does and what the player expects. It is not a substitute for the
         // density tuning below — it fixes the DISCONTINUITY, not the reach.
         public const float FogDepthRampMeters = 14.0f;
-        const float DepthProbeStepMeters = 1.0f;
 
         // Near-clear at the line, and only closing in with real depth.
         //
@@ -323,38 +323,17 @@ namespace Blockiverse.Gameplay
 
         float EvaluateEyeDepth(Vector3 eye)
         {
-            // Probes upward only as far as the ramp needs — a handful of samples, not a search
-            // for the real surface, which could be many metres up in a deep sea and is not worth
-            // finding.
-            //
-            // CONTINUOUS, deliberately: an earlier version returned the raw probe step count,
-            // which quantised depth to whole metres — density then jumped a visible notch each
-            // metre of descent. The probes still walk cell by cell, but the returned depth is
-            // measured to the TOP FACE of the topmost fluid cell found (cells sit on integer
-            // boundaries), so it tracks the eye smoothly between probes.
-            // The submersion decision uses a slightly BIASED sample (hysteresis against
-            // strobing at the line), so during the exit band the raw eye can sit in the air
-            // cell above the water. Seeding highestFluidY with that air position would make
-            // floor(eye.y)+1 the top of the AIR cell — depth would jump from ~0 to ~1 m at the
-            // exact moment of surfacing, the discontinuity this method exists to remove. An eye
-            // above the fluid is at depth zero, full stop.
-            if (!worldManager.TryGetFluidFamilyAt(eye, out _))
-                return 0.0f;
+            // The exit hysteresis band can include air. Never give the air
+            // cell a metre of fog, or quantise a sloped surface to a voxel.
+            if (!worldManager.TryGetFluidFamilyAt(eye, out var family))
+                return 0f;
 
-            float highestFluidY = eye.y;
-
-            for (float step = DepthProbeStepMeters; step <= FogDepthRampMeters; step += DepthProbeStepMeters)
-            {
-                Vector3 probe = eye;
-                probe.y += step;
-
-                if (!worldManager.TryGetFluidFamilyAt(probe, out _))
-                    return Mathf.Min(Mathf.Floor(highestFluidY) + 1.0f - eye.y, FogDepthRampMeters);
-
-                highestFluidY = probe.y;
-            }
-
-            return FogDepthRampMeters;
+            var cell = VoxelWorldCoordinates.ToBlockPosition(eye);
+            var world = worldManager.World;
+            if (!FluidSubmersion.TryFindSurfaceCellY(world, cell, family,
+                Mathf.CeilToInt(FogDepthRampMeters), out int y)) return 0f;
+            var top = new BlockPosition(cell.X, y, cell.Z);
+            return Mathf.Clamp(FluidSurface.WorldY(world, top, eye.x, eye.z) - eye.y, 0f, FogDepthRampMeters);
         }
 
         void ApplyCameraClear()

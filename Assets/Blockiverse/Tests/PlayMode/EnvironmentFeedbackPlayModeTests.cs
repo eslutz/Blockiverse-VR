@@ -3,13 +3,14 @@ using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.WorldGen;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class EnvironmentAudioRigPlayModeTests
+    public sealed class EnvironmentAudioRigPlayModeTests : BootScenePlayModeFixture
     {
         [UnityTest]
         public IEnumerator BootUsesIndependentWindBedsAndRotatesStrokesOnOneWaterVoice()
@@ -197,6 +198,348 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CascadeSprayNeedsFedOpenWaterAndStopsOnRemovalReductionAndDisable()
+        {
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            viewer.transform.position = new Vector3(8.5f, 3.4f, 5.5f);
+            foreach (FluidFamily family in new[] { FluidFamily.Freshwater, FluidFamily.Brine, FluidFamily.Emberflow })
+            {
+                var world = new VoxelWorld(new WorldBounds(16, 12, 16), 8, 53);
+                for (int z = 0; z < 16; z++)
+                for (int x = 0; x < 16; x++)
+                {
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone);
+                    world.SetBlock(new BlockPosition(x, 1, z), FluidBlocks.SourceOf(family));
+                }
+                var service = new FluidFlowService();
+                service.Configure(world, 53);
+                world.BlockChanged += e => service.OnBlockChanged(world, e);
+                var source = new BlockPosition(8, 5, 8);
+                var field = new CascadeImpacts();
+                bool hot = family == FluidFamily.Emberflow;
+                var edges = hot ? field.Embers : field.Water;
+                CascadeImpact? Hit()
+                {
+                    field.Sample(world, viewer.transform.position);
+                    return edges.Nearest;
+                }
+                void Set(bool reduce)
+                {
+                    field.Sample(world, viewer.transform.position);
+                    air.SetSources(viewer.transform, material, null, null, ThermalEffect.None, 0, reduce, cascade: field);
+                }
+
+                Assert.That(Hit().HasValue, Is.False, "A lake alone must not spray.");
+                world.SetBlock(source, FluidBlocks.SourceOf(family));
+                service.Tick(world, 48);
+                var hit = Hit();
+                Assert.That(hit.HasValue, Is.True);
+                Assert.That(hit.Value.Family, Is.EqualTo(family));
+                Assert.That(hit.Value.Point.y, Is.EqualTo(2).Within(.001f));
+                Assert.That(hit.Value.Outward.z, Is.EqualTo(-1));
+                Assert.That(edges.Count, Is.EqualTo(4));
+                field.Sample(world, Vector3.zero);
+                Assert.That(field.Any, Is.False);
+                Set(false);
+                yield return new WaitForSeconds(.34f);
+                Assert.That(air.SprayParticles, Is.InRange(8, hot ? 96 : 128));
+                var spray = host.GetComponentsInChildren<ParticleSystem>().Single(system =>
+                    system.name == (hot ? "Cascade sparks" : "Cascade spray"));
+                var samples = new ParticleSystem.Particle[128];
+                int count = spray.GetParticles(samples);
+                var center = new Vector3(8.5f, 2f, 8.5f);
+                foreach (var dir in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                    Assert.That(samples.Take(count).Any(p => Vector3.Dot(p.position - center, dir) > .55f),
+                        Is.True, $"Missing {family} on {dir}");
+                Assert.That(spray.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+                Assert.That(spray.main.gravityModifier.constant, Is.GreaterThan(0));
+                var wake = host.transform.Find("Surface Ripples").GetComponent<ParticleSystem>();
+                Assert.That(wake.particleCount > 0, Is.EqualTo(!hot));
+                viewer.transform.position = new Vector3(11.5f, 3.4f, 8.5f);
+                Set(false);
+                Assert.That(air.SprayParticles, Is.Positive, "Walking round a column must not clear its other edges.");
+                viewer.transform.position = new Vector3(8.5f, 3.4f, 5.5f);
+                world.SetBlock(new BlockPosition(9, 2, 8), BlockRegistry.Graystone);
+                Set(false);
+                Assert.That(edges.Count, Is.EqualTo(3));
+                yield return new WaitForSeconds(.28f);
+                count = spray.GetParticles(samples);
+                Assert.That(samples.Take(count).All(p => p.position.x < 9.05f), Is.True, "A wall blocked the east edge.");
+                world.SetBlock(new BlockPosition(9, 2, 8), BlockRegistry.Air);
+                Set(true);
+                Assert.That(wake.particleCount, Is.Zero);
+                Assert.That(air.SprayParticles, Is.Zero);
+                Set(false);
+                yield return null;
+                Assert.That(air.SprayParticles, Is.Positive);
+                world.SetBlock(source, BlockRegistry.Air);
+                Assert.That(Hit().HasValue, Is.False, "Detached columns cannot keep churning until the next tick.");
+                Set(false);
+                Assert.That(air.SprayParticles, Is.Zero);
+                world.SetBlock(source, FluidBlocks.SourceOf(family));
+                Set(false);
+                yield return null;
+                Assert.That(air.SprayParticles, Is.Positive);
+                air.enabled = false;
+                Assert.That(air.SprayParticles, Is.Zero);
+                air.enabled = true;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FallingOntoStoneSpraysOnlyAtTheFloorAndAwayFromTheEyes()
+        {
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var impacts = new CascadeImpacts();
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 31);
+            var lip = new BlockPosition(3, 2, 3);
+            var baseCell = new BlockPosition(3, 1, 3);
+            var levels = new System.Collections.Generic.Dictionary<BlockPosition, int>
+            {
+                [lip] = 2,
+                [baseCell] = 2
+            };
+            world.BindFlowLevels(levels);
+            foreach (var family in new[] { FluidFamily.Freshwater, FluidFamily.Emberflow })
+            {
+                var feed = FluidBlocks.FlowOf(family);
+                var floor = new BlockPosition(3, 0, 3);
+                var bank = new BlockPosition(4, 0, 3);
+                world.SetBlock(lip, feed);
+                world.SetBlock(baseCell, feed);
+                viewer.transform.position = new Vector3(4.15f, 1.18f, 3.5f);
+                void Sample()
+                {
+                    impacts.Sample(world, viewer.transform.position);
+                    air.SetSources(viewer.transform, material, null, null, ThermalEffect.None, 0, false, cascade: impacts);
+                }
+                Sample();
+                Assert.That(impacts.Any, Is.False);
+                world.SetBlock(floor, BlockRegistry.Graystone);
+                Sample();
+                Assert.That(impacts.Any, Is.False, "No landing over an open drop");
+                world.SetBlock(bank, BlockRegistry.Graystone);
+                Sample();
+                var group = family == FluidFamily.Emberflow ? impacts.Embers : impacts.Water;
+                Assert.That(group.Count, Is.EqualTo(1));
+                Assert.That(group[0].Point.y, Is.EqualTo(1));
+                Assert.That(group[0].Wet, Is.False);
+                air.EmitSparkBurst(group[0]);
+                yield return new WaitForSeconds(.25f);
+                Assert.That(air.SprayParticles, Is.Zero, "Suppress an impact beside the eyes");
+                viewer.transform.position += Vector3.up * 2;
+                Sample();
+                yield return new WaitForSeconds(.25f);
+                Assert.That(air.SprayParticles, Is.Positive);
+                Assert.That(host.transform.Find("Surface Ripples").GetComponent<ParticleSystem>().particleCount, Is.Zero);
+                Assert.That(host.transform.Find("Whitewater").GetComponent<ParticleSystem>().particleCount, Is.Zero);
+                levels.Remove(baseCell);
+                Sample();
+                Assert.That(impacts.Any, Is.False, "Lost support");
+                Assert.That(air.SprayParticles, Is.Zero);
+                levels[baseCell] = 2;
+                world.SetBlock(floor, BlockRegistry.Air);
+                world.SetBlock(bank, BlockRegistry.Air);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NeighboringFallsUseIndependentVoicesAndFades()
+        {
+            var audio = host.AddComponent<BlockiverseAudioCuePlayer>();
+            var mix = host.AddComponent<BlockiverseFeedbackSettings>();
+            audio.ConfigureFeedbackSettings(mix);
+            clip = AudioClip.Create("Impact probe", 16000, 1, 8000, false);
+            const BlockiverseAudioCue water = BlockiverseAudioCue.WaterfallLoop;
+            const BlockiverseAudioCue hot = BlockiverseAudioCue.EmberfallLoop;
+            const BlockiverseAudioCue shore = BlockiverseAudioCue.MoltenShore;
+            foreach (var cue in new[] { water, hot, shore, BlockiverseAudioCue.EmberPop })
+                audio.ConfigureClip(cue, clip);
+            int pops = 0;
+            audio.CuePlayed += (cue, _) => { if (cue == BlockiverseAudioCue.EmberPop) pops++; };
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var field = new CascadeFeedback();
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 17);
+            for (int z = 0; z < 16; z++)
+            for (int x = 0; x < 16; x++)
+            {
+                world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone);
+                world.SetBlock(new BlockPosition(x, 1, z), x == 8 ? BlockRegistry.Graystone :
+                    x < 8 ? BlockRegistry.Brine : BlockRegistry.Emberflow);
+            }
+            var flow = new FluidFlowService();
+            flow.Configure(world, 17);
+            world.BlockChanged += change => flow.OnBlockChanged(world, change);
+            var a = new BlockPosition(6, 5, 7);
+            var b = new BlockPosition(10, 5, 7);
+            world.SetBlock(a, BlockRegistry.Brine);
+            world.SetBlock(b, BlockRegistry.Emberflow);
+            flow.Tick(world, 96);
+            viewer.transform.position = new Vector3(8.5f, 3.6f, 4);
+            Vector3 bank = new(9.5f, 2, 7.5f);
+            void Apply(bool reduced = false)
+            {
+                field.Sample(world, viewer.transform.position, bank, audio);
+                air.SetSources(viewer.transform, material, null, null, ThermalEffect.None,
+                    0f, reduced, cascade: field.Impacts);
+            }
+            Apply();
+            Assert.That(field.Impacts.Water.Count, Is.EqualTo(4));
+            Assert.That(field.Impacts.Embers.Count, Is.EqualTo(4));
+            Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
+            Assert.That(audio.IsLoopActive(shore), Is.False);
+            field.Tick(0f, audio, air);
+            field.Tick(.1f, audio, air);
+            Assert.That(pops, Is.EqualTo(1));
+            var hit = field.Impacts.Embers[0].Point;
+            var pop = Object.FindObjectsByType<AudioSource>().Single(a => a.clip == clip && !a.loop);
+            Assert.That(pop.transform.position, Is.EqualTo(hit));
+            var system = host.transform.Find("Cascade sparks").GetComponent<ParticleSystem>();
+            var burst = new ParticleSystem.Particle[12];
+            Assert.That(system.GetParticles(burst), Is.EqualTo(5));
+            for (int i = 0; i < 5; i++)
+                Assert.That(Vector3.Distance(burst[i].position, hit), Is.LessThan(.06f));
+            yield return new WaitForSeconds(.5f);
+            var voices = Object.FindObjectsByType<AudioSource>().Where(a => a.clip == clip && a.loop).ToArray();
+            Assert.That(voices.Length, Is.EqualTo(2));
+            foreach (var group in new[] { field.Impacts.Water, field.Impacts.Embers })
+                Assert.That(voices.Any(v => v.spatialBlend == 1 && v.transform.position == group.Nearest.Value.Point &&
+                    v.volume > 0f), Is.True);
+            mix.WeatherVolume = 0;
+            yield return null;
+            Assert.That(voices.All(v => v.mute), Is.True);
+            int count = system.particleCount;
+            field.Tick(1f, audio, air);
+            Assert.That(system.particleCount, Is.EqualTo(count + 5), "Muted audio cannot suppress sparks");
+            Assert.That(pops, Is.EqualTo(1));
+            mix.WeatherVolume = 1;
+            Apply(reduced: true);
+            field.Tick(2f, audio, air);
+            Assert.That(pops, Is.EqualTo(2));
+            Assert.That(air.SprayParticles, Is.Zero, "Reduced effects cannot suppress sound");
+            Assert.That(host.transform.Find("Whitewater").GetComponent<ParticleSystem>().particleCount, Is.Zero);
+            Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
+
+            world.SetBlock(a, BlockRegistry.Air);
+            Apply();
+            Assert.That(field.Impacts.Water.Count, Is.Zero);
+            yield return new WaitForSeconds(.15f);
+            Assert.That(audio.IsLoopActive(water), Is.True, "The wash should fade");
+            yield return new WaitForSeconds(.32f);
+            Assert.That(audio.IsLoopActive(water), Is.False);
+            Assert.That(audio.IsLoopActive(hot), Is.True);
+            world.SetBlock(b, BlockRegistry.Air);
+            Apply();
+            Assert.That(air.SprayParticles, Is.Zero);
+            yield return new WaitForSeconds(.48f);
+            Assert.That(audio.IsLoopActive(hot), Is.False);
+            Assert.That(audio.IsLoopActive(shore), Is.True);
+            field.Tick(3f, audio, air);
+            Assert.That(pop.transform.position, Is.EqualTo(bank));
+            field.Stop(audio);
+            field.Tick(9f, audio, air);
+            Assert.That(pops, Is.EqualTo(3));
+            Assert.That(audio.ActiveLoopCount, Is.Zero);
+            Assert.That(pop.clip, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator WideCurtainCoversTheEntirePerimeterAndLeavesTheInteriorDry()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 21);
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Graystone);
+                world.SetBlock(new BlockPosition(x, 1, z), BlockRegistry.Freshwater);
+            }
+            var flow = new FluidFlowService();
+            flow.Configure(world, 21);
+            world.BlockChanged += change => flow.OnBlockChanged(world, change);
+            for (int x = 5; x <= 10; x++)
+                world.SetBlock(new BlockPosition(x, 4, 8), BlockRegistry.Freshwater);
+            flow.Tick(world, 96);
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var field = new CascadeImpacts();
+            viewer.transform.position = new Vector3(8, 3.5f, 6.5f);
+            field.Sample(world, viewer.transform.position);
+            Assert.That(field.Water.Count, Is.EqualTo(14), "Front, back and two ends");
+            var seen = new bool[field.Water.Count];
+            air.SetSources(viewer.transform, material, null, null, ThermalEffect.None, 0, false, cascade: field);
+            var system = host.transform.Find("Cascade spray").GetComponent<ParticleSystem>();
+            var samples = new ParticleSystem.Particle[128];
+            for (int frame = 0; frame < 20; frame++)
+            {
+                yield return null;
+                int n = system.GetParticles(samples);
+                for (int i = 0; i < n; i++)
+                {
+                    var p = samples[i];
+                    if (p.startLifetime - p.remainingLifetime > .04f) continue;
+                    bool found = false;
+                    for (int edge = 0; edge < seen.Length; edge++)
+                    {
+                        var hit = field.Water[edge];
+                        if (Vector3.Dot(hit.Outward, p.velocity) < .3f ||
+                            Vector3.Distance(p.position, hit.Point) > .5f) continue;
+                        found = seen[edge] = true;
+                    }
+                    Assert.That(found, Is.True, "No spray on a shared face");
+                }
+            }
+            Assert.That(seen, Is.All.True, "Bursts rotate through every edge beyond the frame budget");
+            Assert.That(system.particleCount, Is.LessThanOrEqualTo(128));
+            field.Sample(null, default);
+            air.SetSources(viewer.transform, material, null, null, ThermalEffect.None, 0, false, cascade: field);
+            foreach (var child in host.GetComponentsInChildren<ParticleSystem>())
+                Assert.That(child.particleCount, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator TorchParticlesStopWhenTheSameLightTransfersToALanternBetweenWeatherPolls()
+        {
+            var air = host.AddComponent<BlockiverseLocalAtmosphere>();
+            var manager = host.AddComponent<GlowwickLightManager>();
+            var world = new VoxelWorld(new WorldBounds(16, 8, 16), 8, 4);
+            manager.Configure(world, BlockRegistry.CreateDefault(), viewer.AddComponent<Camera>());
+            viewer.transform.position = new Vector3(3, 4, 3);
+            var torch = new GameObject("Carried wick").transform;
+            torch.SetParent(host.transform);
+            torch.position = new Vector3(4.5f, 4.2f, 3.5f);
+            var lamp = new GameObject("Carried lamp").transform;
+            lamp.SetParent(host.transform);
+            lamp.position = new Vector3(3.5f, 4.1f, 3.5f);
+            manager.Carry(lamp, BlockRegistry.LumenLamp, false);
+            manager.Carry(torch, BlockRegistry.Glowwick, true);
+            yield return null;
+            Transform pooled = manager.MovingWick;
+            Assert.That(pooled, Is.Not.Null);
+            air.SetSources(viewer.transform, material, null, null, ThermalEffect.None, 0, false,
+                movingWick: pooled);
+            yield return null;
+            Assert.That(air.FireParticles, Is.Positive);
+            Vector3 previous = viewer.transform.position;
+            viewer.transform.position = pooled.position + Vector3.right * .15f;
+            yield return null;
+            Assert.That(air.FireParticles, Is.Zero, "No tongues of fire at the eyes");
+            viewer.transform.position = previous;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(air.FireParticles, Is.Positive, "Moving away restores the flame");
+            world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Freshwater);
+            yield return null;
+            Assert.That(manager.CarriedLight.transform, Is.SameAs(pooled));
+            Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+            Assert.That(air.FireParticles, Is.Zero);
+            world.SetBlock(new BlockPosition(4, 4, 3), BlockRegistry.Air);
+            yield return new WaitForSeconds(.07f);
+            Assert.That(air.FireParticles, Is.Positive);
+            manager.Configure(new VoxelWorld(world.Bounds, 8, 5), BlockRegistry.CreateDefault());
+            yield return null;
+            Assert.That(manager.CarriedLight, Is.Null, "A previous world's hand cannot light a new scene.");
+            Assert.That(air.FireParticles, Is.Zero);
+        }
+
+        [UnityTest]
         public IEnumerator ColdBreathBuildsInWispsAndClearsImmediatelyOnShelterOrReduction()
         {
             var air = host.AddComponent<BlockiverseLocalAtmosphere>();
@@ -341,7 +684,7 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator RainCrossfadesAlongsideAnchoredFireAndMenuCancelsBothSides()
         {
-            // Audio fades use real mixer time, independent of accelerated test frames.
+            // Exercise the normal real-time fade outside fixed-rate recording.
             Time.captureDeltaTime = 0f;
             var settings = host.AddComponent<BlockiverseFeedbackSettings>();
             var audio = host.AddComponent<BlockiverseAudioCuePlayer>();

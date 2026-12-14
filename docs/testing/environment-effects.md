@@ -6,6 +6,53 @@ systems in the generated Boot scene. It makes no claim about physical devices.
 For the adjacent inventory, UI, platform and build work see
 [Quest modernization](quest-modernization.md).
 
+## Falling liquids and fire
+
+The [Studio replay](grove-art-review.md#compare-tool-surfaces-and-capture-stereo-sound)
+adds synchronized Unity stereo recordings to the prior silent Workshop views.
+The full `Workshop72` reports contain the following regression coverage.
+
+- **Open and sheltered landings** use the real flow service for freshwater,
+  brine and Emberflow. Check all four sides, block one with a wall and remove
+  the supply before the next flow tick. A six-column curtain covers fourteen
+  edges including the two ends. Its interior stays clear. A separate dry
+  floor test covers a ledge, open air, lost support, near-eye suppression and
+  the absence of rings and whitewater on stone.
+- **Sound and particles** use one wash per liquid group. Check two independent
+  fades, anchored playback, three rotating pop takes, coincident spark bursts,
+  the Weather slider, Reduced Particles, immersion, pause, disable and the
+  return to the quieter molten shore. The local maximum per kind is 128
+  droplets, 32 foam patches, 24 surface rings and 96 sparks, independent of
+  the number of falls. Newly emitted sparks clear half a metre around the eyes.
+- **Fire** includes a moving grip, near-eye suppression, recovery, transfer to
+  the waterproof lamp, wet and dry states, placed lights, a raised campfire
+  plume and coexistence with breath. The hand flame rises vertically even as
+  its socket rotates. The reduced setting keeps the primary flame visible.
+- **Stereo replay** in `Workshop66` and `Workshop67` uses the Boot scene and
+  both controller roles. In the right-hand replay, the two falls survive
+  reduced particles, stop on pause and resume together. Removing each
+  source leaves no fed impact at the first 0.2 s check. Each loop stops by
+  0.6 s and removing the second exposes the still-pool bed. The earlier
+  recorder let file-writing speed determine fade length. Fixed-rate recording
+  now advances fades on the mixer capture clock.
+- **Immersion** in two extended Boot replays (`Workshop73` and `Workshop74`) moves the simulated
+  eyes below the brine surface while both columns remain fed. The underwater
+  loop takes over and both impact loops and spray stop. No pop fires during
+  the next 33 frames. Surfacing restores both washes and the spray before
+  the pause, restart and source removal checks. In `Workshop74`, the
+  offscreen log identifies submersion on frame 664, continued suppression
+  on frame 714 and the return of both impact sounds on frame 715.
+
+The stage tests run at 30 fps. `Workshop69` records two isolated fire sources,
+a moving light, three falling fluids, a wall-backed double fall and a mixed
+start/stop scene. In the two staged hot takes the nearest decoded peak for
+all 22 pop events was within 20 ms of the paired spark frame. A full-frame
+decode also checks that the isolated mixed scene starts and ends in silence.
+Rebuild and verify the original audio with
+`python scripts/audio/generate-cascades.py --check` using NumPy, then
+`python scripts/audio/validate-audio-assets.py`. Headset speaker balance,
+perceived direction and the mobile rendering budget remain release checks.
+
 ## How the replays work
 
 Use an isolated, bootstrapped checkout with the [local simulator and Operator](meta-xr-simulator-and-mcp.md).

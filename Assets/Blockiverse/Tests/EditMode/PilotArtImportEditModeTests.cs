@@ -164,6 +164,17 @@ namespace Blockiverse.Tests.EditMode
                 "raw_rosycopper", "field_bandage", "clean_water_flask", "berry_cluster", "frost_shard",
                 "flint_pickaxe", "ironroot_tiller", "ironroot_spade", "ironroot_mallet", "ironroot_axe"
             };
+            RenderInventoryPage(ids, "HeldInventoryUnityPreview.png");
+            if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("BLOCKIVERSE_MESH_REVIEW")))
+                return;
+            string[] all = ItemRegistry.Default.All.Where(i => !i.Id.IsNone).Select(i => i.CanonicalId)
+                .OrderBy(id => id, System.StringComparer.Ordinal).ToArray();
+            for (int start = 0; start < all.Length; start += 15)
+                RenderInventoryPage(all.Skip(start).Take(15).ToArray(), $"Catalog-{start / 15:D2}.png");
+        }
+
+        static void RenderInventoryPage(string[] ids, string output)
+        {
             var preview = new PreviewRenderUtility();
             bool asyncCompilation = ShaderUtil.allowAsyncCompilation;
             try
@@ -189,7 +200,7 @@ namespace Blockiverse.Tests.EditMode
 
                     item.transform.rotation = tool
                         ? Quaternion.Euler(0, 23, -36)
-                        : Quaternion.Euler(18, -30, 0);
+                        : Quaternion.Euler(-24, -30, 0);
                     Renderer renderer = item.GetComponentInChildren<Renderer>();
                     Bounds bounds = renderer.bounds;
                     item.transform.localScale *= 0.78f / Mathf.Max(bounds.size.x, bounds.size.y);
@@ -207,7 +218,7 @@ namespace Blockiverse.Tests.EditMode
                 preview.ambientColor = Color.gray;
                 preview.BeginPreview(new Rect(0, 0, 1200, 720), GUIStyle.none);
                 preview.Render(allowScriptableRenderPipeline: true);
-                SavePreview((RenderTexture)preview.EndPreview(), "HeldInventoryUnityPreview.png", ids);
+                SavePreview((RenderTexture)preview.EndPreview(), output, ids);
             }
             finally
             {
@@ -240,6 +251,19 @@ namespace Blockiverse.Tests.EditMode
                         int x = i % 5 * cell;
                         int y = png.height - (i / 5 + 1) * cell;
                         var colors = png.GetPixels(x, y, cell, cell);
+                        if (file.StartsWith("Catalog-", System.StringComparison.Ordinal))
+                        {
+                            var directory = Path.Combine(folder, "GroveHeld");
+                            Directory.CreateDirectory(directory);
+                            var capture = new Texture2D(cell, cell, TextureFormat.RGB24, false);
+                            try
+                            {
+                                capture.SetPixels(colors);
+                                capture.Apply();
+                                File.WriteAllBytes(Path.Combine(directory, grid[i] + ".png"), capture.EncodeToPNG());
+                            }
+                            finally { Object.DestroyImmediate(capture); }
+                        }
                         Assert.That(colors.Select(pixel => (Color32)pixel).Distinct().Take(8).Count(),
                             Is.EqualTo(8), $"{grid[i]} should have a visible, textured surface.");
                     }

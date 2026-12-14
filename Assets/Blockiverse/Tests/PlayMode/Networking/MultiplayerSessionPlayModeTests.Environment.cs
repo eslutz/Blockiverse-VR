@@ -14,6 +14,78 @@ namespace Blockiverse.Tests.Networking.PlayMode
     public sealed partial class MultiplayerSessionPlayModeTests
     {
         [UnityTest]
+        public IEnumerator LateJoinReceivesFlareFuelAndHostOrderedSnowAndFlareRemoval()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            Assert.That(host, Is.Not.Null);
+            var guest = CreateClientSession(host);
+            var hostWorld = CreateCreativeWorldManager("Host environment");
+            var guestWorld = CreateCreativeWorldManager("Guest environment");
+            var authority = ConfigureChunkSync(host, hostWorld);
+            var receiver = ConfigureChunkSync(guest, guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            yield return WaitFor(
+                () => host.NetworkManager.IsHost && host.CurrentState == BlockiverseConnectionState.Hosting,
+                "Host did not start for the environment test.");
+
+            void Write(BlockPosition cell, BlockId block)
+            {
+                var result = authority.TrySubmitMutation(
+                    cell, block, out _, out bool sent, BlockMutationSubmissionKind.WorldSimulation);
+                Assert.That(result.Accepted, Is.True);
+                Assert.That(sent, Is.False);
+            }
+
+            var flare = new BlockPosition(3, 3, 3);
+            var support = new BlockPosition(5, 3, 5);
+            var snow = new BlockPosition(5, 4, 5);
+            Write(flare, BlockRegistry.SparkFlare);
+            Write(support, BlockRegistry.WorkPlank);
+            Write(snow, BlockRegistry.SnowDrift);
+            // These inactive managers advance only when explicitly ticked.
+            var local = hostWorld.gameObject.AddComponent<EnvironmentDynamicsController>();
+            local.Configure(hostWorld, authority);
+            local.TickDynamics(20);
+            int spent = hostWorld.World.GetBlockState(flare);
+            Assert.That(spent, Is.EqualTo(BlockState.BurnFlare(0, 20, false)));
+
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(
+                () => guest.NetworkManager.IsConnectedClient && receiver.HasHostGenerationSnapshotForSession &&
+                      guestWorld.World.GetBlock(flare) == BlockRegistry.SparkFlare &&
+                      guestWorld.World.GetBlock(snow) == BlockRegistry.SnowDrift,
+                "Late guest never received the lit flare and full snow cap.");
+            Assert.That(guestWorld.World.GetBlockState(flare), Is.EqualTo(spent));
+            var remote = guestWorld.gameObject.AddComponent<EnvironmentDynamicsController>();
+            remote.Configure(guestWorld, receiver);
+            remote.TickDynamics(BlockState.FlareLifetimeTicks);
+            Assert.That(guestWorld.World.GetBlock(flare), Is.EqualTo(BlockRegistry.SparkFlare));
+            Assert.That(guestWorld.World.GetBlockState(flare), Is.EqualTo(spent));
+
+            Write(support, BlockRegistry.Air);
+            local.TickDynamics(1);
+            yield return WaitFor(
+                () => guestWorld.World.GetBlock(support) == BlockRegistry.Air &&
+                      guestWorld.World.GetBlock(snow) == BlockRegistry.Air,
+                "Guest kept unsupported snow or missed the support removal.");
+            local.TickDynamics(BlockState.FlareLifetimeTicks - 22);
+            Assert.That(hostWorld.World.GetBlock(flare), Is.EqualTo(BlockRegistry.SparkFlare));
+            Assert.That(guestWorld.World.GetBlock(flare), Is.EqualTo(BlockRegistry.SparkFlare));
+            local.TickDynamics(1);
+            yield return WaitFor(
+                () => hostWorld.World.GetBlock(flare) == BlockRegistry.Air &&
+                      guestWorld.World.GetBlock(flare) == BlockRegistry.Air,
+                "Host expiry did not remove the flare on both peers.");
+            Assert.That(guestWorld.World.GetBlockState(flare), Is.Zero);
+            guest.StopSession();
+            host.StopSession();
+        }
+
+        [UnityTest]
         public IEnumerator OnlyRemotePosesDriveNearbySpatialFootstepsAcrossMaterialChanges()
         {
             yield return LoadMultiplayerTestScene();

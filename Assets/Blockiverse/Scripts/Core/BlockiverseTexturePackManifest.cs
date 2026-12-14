@@ -110,9 +110,7 @@ namespace Blockiverse.Core
             license = Sanitize(license, MaxLicenseLength);
             attribution = Sanitize(attribution, MaxAttributionLength);
 
-            // An unknown base coerces rather than failing. Unlike a pack id, a built-in set id has
-            // exactly four legal values and no information worth preserving in a wrong one -- and
-            // refusing to load a whole pack over the choice of FALLBACK texture would be absurd.
+            // Keep known legacy bases. An unknown base can use Grove without rejecting the pack.
             baseTextureSet = BlockTextureSetIds.Normalize(baseTextureSet);
 
             error = null;

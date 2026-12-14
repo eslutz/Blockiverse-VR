@@ -9,14 +9,10 @@ namespace Blockiverse.Core
     /// user-supplied pack, written <c>pack:&lt;pack_id&gt;</c>. Tokens are what the save manifest
     /// stores and what the world manager is set to; they are never sent over the network.
     ///
-    /// WHY THE <c>pack:</c> PREFIX EXISTS. <see cref="BlockTextureSetIds.Normalize"/> coerces
-    /// anything it does not recognise to <see cref="BlockTextureSetIds.Default"/>. That is right
-    /// for a built-in id -- there are exactly four and an unknown one is corruption -- and wrong
-    /// for a pack, because "the pack this world used is not installed right now" is an ordinary,
-    /// recoverable situation that the player must be told about rather than silently robbed of.
-    /// The prefix is what makes those two cases distinguishable: with it, a resolver can tell a
-    /// missing pack from a bad built-in without consulting the filesystem, and the save can carry
-    /// the player's real choice back out again after they reinstall the pack.
+    /// <see cref="BlockTextureSetIds.Normalize"/> preserves the shipped and archived set ids.
+    /// The <c>pack:</c> prefix identifies an additional user-supplied pack without checking disk.
+    /// A missing archive or user pack falls back to Grove at render time. Keeping its requested
+    /// token in the save lets the game restore the selection after the player reinstalls it.
     ///
     /// This type is deliberately PURE SYNTAX and never touches the filesystem, so it is usable
     /// from Persistence and Networking and is trivially testable. Whether a pack is actually
@@ -44,10 +40,7 @@ namespace Blockiverse.Core
         /// resolves. Anything that is neither a known built-in nor a syntactically valid pack
         /// token becomes <see cref="DefaultToken"/>.
         ///
-        /// Note the asymmetry, which is the whole point of the type: an unknown BUILT-IN id is
-        /// coerced away (it can only be corruption), whereas a well-formed pack token is preserved
-        /// verbatim EVEN IF NO SUCH PACK EXISTS. Resolving that against what is installed happens
-        /// later; losing it here would overwrite the player's choice on the next autosave.
+        /// Resolve availability separately so autosaving with a fallback preserves the player's choice.
         /// </summary>
         public static string NormalizeToken(string token)
         {

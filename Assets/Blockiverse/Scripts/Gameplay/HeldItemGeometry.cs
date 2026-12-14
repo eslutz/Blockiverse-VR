@@ -15,6 +15,17 @@ namespace Blockiverse.Gameplay
         const float IconWidth = 0.18f;
         const float HalfThickness = 0.013f;
         const float BlockWidth = 0.14f;
+        public const float TorchLength = .42f;
+        public const float LanternHeight = .34f;
+        public const float LanternHandleHeight = LanternHeight * (7.5f / 16f);
+
+        // The same centred 14 cm mesh also serves drops. Only the object in the
+        // grip receives the physical size, so stacked pickups remain compact.
+        public static float GripScale(BlockId id) => id == BlockRegistry.Glowwick
+            ? TorchLength / BlockWidth : id == BlockRegistry.LumenLamp ? LanternHeight / BlockWidth : 1f;
+
+        public static Vector3 LightSocket(Transform model, BlockId id) =>
+            model.TransformPoint(Vector3.up * BlockWidth * (id == BlockRegistry.Glowwick ? .5f : -2.5f / 16f));
         // Voxel Lit uses vertex blue for self illumination. Keep a small, local
         // readability floor on the handheld mesh without lighting the world around it.
         public const float HandheldLight = 0.12f;
@@ -50,10 +61,14 @@ namespace Blockiverse.Gameplay
             return mask;
         }
 
-        internal static Mesh BuildBlock(BlockId id, out bool cutout)
+        internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
             world.SetBlock(new BlockPosition(1, 1, 1), id, false);
+            // Reuse the placed torch's unlit vertex colors and charred wrapping.
+            // Water is emitted in a separate mesh, which we discard below.
+            if (wetWick && id == BlockRegistry.Glowwick)
+                world.SetBlock(new BlockPosition(1, 2, 1), BlockRegistry.Freshwater, false);
             ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage);
             ChunkMeshData data = solid.Vertices.Count != 0 ? solid : foliage;
             cutout = data == foliage || data.CutoutTriangleCount != 0;
