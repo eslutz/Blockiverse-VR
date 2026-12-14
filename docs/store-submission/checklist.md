@@ -20,9 +20,7 @@ review. Recheck the signed build at release.
 
 ## Before external beta
 
-- [ ] Review [data disclosures](data-and-safety.md), publish the approved
-  [policy](privacy-policy.md) and [support changes](known-issues-and-support.md),
-  confirm support delivery and assign regular monitoring of reports.
+- [ ] Review [data disclosures](data-and-safety.md), verify the December 14 privacy and support pages against the signed build, confirm support delivery and assign regular monitoring of reports.
 - [ ] Review the candidate diff, assets, large files and Unity metadata.
   Repeat [CI](../../.github/workflows/quest-ci.yml) and the
   [full test suites](../testing/README.md) against a clean revision.
@@ -37,9 +35,7 @@ review. Recheck the signed build at release.
   before sending. Use the [release template](release-notes-template.md) for
   future updates.
 - [ ] Keep [#317](../plans/quest-social-sessions.md) off in the initial build.
-  For a later invitation build, obtain owner approval of the
-  [access request](meta-access-review.md), Meta approval for both features
-  and a reviewed destination. Validate both devices before enabling the picker.
+  For a later invitation build, confirm Meta approval of the [submitted requests](meta-access-review.md) and a reviewed destination. Validate both devices before enabling the picker.
 
 ## Quest 3 and 3S release checks
 

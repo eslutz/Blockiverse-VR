@@ -1,9 +1,8 @@
-# Blockiverse · Meta access request for owner review
+# Blockiverse · Meta access request
 
-**Draft only, December 13, 2026.** Confirm the declarations below before adding
-features to the [Data Use Checkup](https://developers.meta.com/vr/manage/applications/1176905668835795/data-use-checkup/).
-Meta requires a separate data-policy agreement on each add form. No agreement
-was made and no request, recertification or destination was submitted.
+**Under review on December 14, 2026.** The owner authorized the feature
+agreements and final certification. The [Data Use Checkup](https://developers.meta.com/vr/manage/applications/1176905668835795/data-use-checkup/)
+includes Deep Linking and Invites only. The destination remains a proposal.
 
 ## What the game needs
 
@@ -56,7 +55,7 @@ decision. No public discovery or event promotion is intended during development.
 | Minimum and maximum group launch | Leave blank. The game does not launch groups from events or parties. |
 | Image | Review `Store-Draft/Blockiverse-Local-Coop.png` in the private review folder. It is a 2560 × 1440, 24-bit PNG from a [staged two-player building session](../testing/quest-modernization.md#co-op-building-and-avatar-handoff). No destination image has been submitted. |
 
-## Before authorizing submission
+## Before enabling invitations
 
 - Review the [public policy](https://blockiversevr.com/privacy/) and [data map](data-and-safety.md)
   against the planned build. Include the optional invitation flow, transmission of

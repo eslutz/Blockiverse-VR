@@ -1,8 +1,7 @@
 # Blockiverse privacy policy source
 
 The [Blockiverse privacy policy](https://blockiversevr.com/privacy/) is maintained
-in the companion website. The [beta review](beta-readiness-2026-12-13.md)
-distinguishes the live page from local changes awaiting publication.
+in the companion website. The privacy and support updates went live on December 14, 2026.
 
 Use that URL in Meta Developer Dashboard privacy policy fields and store review materials.
 Keep a single public policy on the website. Review this [data inventory](data-and-safety.md)

@@ -38,8 +38,7 @@ hands. A peer with a fresh pose appears as a tracked block character.
 
 Keep `BLOCKIVERSE_QUEST_INVITES` off. The [owner review](meta-access-review.md)
 contains the request wording for Deep Linking and Invites and the proposed
-`blockiverse_coop` destination. Those requests, agreements and destination
-have not been submitted. The feature is independent of
+`blockiverse_coop` destination. Meta showed both requests under review on December 14. The destination remains unsubmitted. The feature is independent of
 [release channel invitations](https://developers.meta.com/vr/resources/publish-release-channels-add-users/).
 Onboarding testers does not require enabling the optional platform picker.
 
@@ -57,7 +56,7 @@ Onboarding testers does not require enabling the optional platform picker.
 
 ## Remaining sequence
 
-1. **Reconcile the public disclosures.** Review and publish the matching
+1. **Reconcile the public disclosures.** Recheck the December 14 publication of the
    [privacy and support changes](privacy-policy.md) separately. Verify the
    support mailbox and who monitors encrypted reports. Review the
    [data map](data-and-safety.md). Keep the optional invitation path disabled
