@@ -733,33 +733,6 @@
       ]
     },
     {
-      "cue": "torch_loop",
-      "source": "raw/sonniss2026/Epic Stock Media - Synthesized Nature Loops and Sounds__FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.5,
-      "duration": 9.0,
-      "kind": "bed",
-      "channels": 1,
-      "crossfade": 1.2,
-      "gain_db": -6,
-      "mix": [
-        "torch_loop",
-        "campfire_loop"
-      ]
-    },
-    {
-      "cue": "campfire_loop",
-      "source": "raw/sonniss2026/Ivo Vicic - Campfire - Bonfire FX__24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 70.0,
-      "duration": 14.0,
-      "kind": "bed",
-      "crossfade": 2.0,
-      "gain_db": -3
-    },
-    {
       "cue": "rain_light_loop",
       "source": "raw/sonniss2020/Soundholder - Rain & Thunder__ambient rain light washed out stereo MS.flac",
       "pack": "s2020",
@@ -1017,5 +990,40 @@
         "water_splash"
       ]
     }
-  ]
+  ],
+  "fire_recordings": {
+    "campfire_loop": {
+      "sha256": "f0f457049b9ef98fc56c8664acfdb2ea035d715f9a0b553e004a9a47e0fae424",
+      "sources": [
+        "https://freesound.org/people/TheWoodlandNomad/sounds/363093/",
+        "https://freesound.org/people/Sadiquecat/sounds/800660/",
+        "https://freesound.org/people/FunWithSound/sounds/588401/"
+      ]
+    },
+    "torch_loop": {
+      "sha256": "b625dddf1179bf1394f28132fc9822bc7e5f88b7828e512b362bcf749792df0e",
+      "sources": [
+        "https://freesound.org/people/Sadiquecat/sounds/800660/",
+        "https://freesound.org/people/myLoop/sounds/852107/"
+      ]
+    },
+    "ember_pop_01": {
+      "sha256": "a0f695bf62ad6d83f96671bd5c010ac516bf57ef9f0c49c40c175cd30b576e76",
+      "sources": [
+        "https://freesound.org/people/FunWithSound/sounds/588401/"
+      ]
+    },
+    "ember_pop_02": {
+      "sha256": "2695011e6deeb56ac90074e6ab4c358086c1c6d7c3f5555cf6f3c2fca22aa6fe",
+      "sources": [
+        "https://freesound.org/people/TheWoodlandNomad/sounds/363093/"
+      ]
+    },
+    "ember_pop_03": {
+      "sha256": "26894c8c7112333ebc2f42337801a89bad8c7925bfb214ede308198481ee67f4",
+      "sources": [
+        "https://freesound.org/people/Sadiquecat/sounds/800660/"
+      ]
+    }
+  }
 }

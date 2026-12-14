@@ -214,12 +214,6 @@ add_kenney("block_place", "kenney_impact", "impactGeneric_light_000.ogg", 0, 0.2
 
 # ── Fire ────────────────────────────────────────────────────────────────────
 add_alias("torch_ignite", "campfire", 2.10, 0.55)
-add_alias("torch_loop", "fire_loop", 0.5, 9.0, kind="bed", channels=1, crossfade=1.2, gain_db=-6)
-# 70 s in is steady crackle. Earlier windows are the branch-dropping section,
-# whose 36 dB crest factor forces the loudness pass to clamp for headroom and
-# lands the bed ~8 dB under every other one.
-add_alias("campfire_loop", "campfire", 70.0, 14.0, kind="bed", crossfade=2.0, gain_db=-3)
-
 # ── Weather ─────────────────────────────────────────────────────────────────
 add_alias("rain_light_loop", "rain_light", 6.0, 20.0, kind="bed", crossfade=2.5, gain_db=-3)
 add_alias("rain_heavy_loop", "rain_heavy", 8.0, 20.0, kind="bed", crossfade=2.5, gain_db=-2)
@@ -268,7 +262,6 @@ MIXES = {
     "day_ambience_loop": ["day_ambience_loop"],
     "cave_ambience_loop": ["cave_ambience_loop"],
     "torch_ignite": ["torch_ignite"],
-    "torch_loop": ["torch_loop", "campfire_loop"],
     "emberflow_loop": ["emberflow_loop"],
     "water_scoop": ["water_scoop", "swim_stroke"],
     "water_splash": ["water_splash"],
@@ -297,6 +290,44 @@ for entry in CUES:
         entry["mix"] = MIXES[entry["cue"]]
 
 
+# Finished CC0 edits are independent of the pack builder and the cascade synthesizer.
+FIRE_RECORDINGS = {
+    "campfire_loop": {
+        "sha256": "f0f457049b9ef98fc56c8664acfdb2ea035d715f9a0b553e004a9a47e0fae424",
+        "sources": [
+            "https://freesound.org/people/TheWoodlandNomad/sounds/363093/",
+            "https://freesound.org/people/Sadiquecat/sounds/800660/",
+            "https://freesound.org/people/FunWithSound/sounds/588401/",
+        ],
+    },
+    "torch_loop": {
+        "sha256": "b625dddf1179bf1394f28132fc9822bc7e5f88b7828e512b362bcf749792df0e",
+        "sources": [
+            "https://freesound.org/people/Sadiquecat/sounds/800660/",
+            "https://freesound.org/people/myLoop/sounds/852107/",
+        ],
+    },
+    "ember_pop_01": {
+        "sha256": "a0f695bf62ad6d83f96671bd5c010ac516bf57ef9f0c49c40c175cd30b576e76",
+        "sources": [
+            "https://freesound.org/people/FunWithSound/sounds/588401/",
+        ],
+    },
+    "ember_pop_02": {
+        "sha256": "2695011e6deeb56ac90074e6ab4c358086c1c6d7c3f5555cf6f3c2fca22aa6fe",
+        "sources": [
+            "https://freesound.org/people/TheWoodlandNomad/sounds/363093/",
+        ],
+    },
+    "ember_pop_03": {
+        "sha256": "26894c8c7112333ebc2f42337801a89bad8c7925bfb214ede308198481ee67f4",
+        "sources": [
+            "https://freesound.org/people/Sadiquecat/sounds/800660/",
+        ],
+    },
+}
+
+
 def main():
     from journal_mix import JOURNAL
 
@@ -311,6 +342,7 @@ def main():
         "licenses": LICENSES,
         "packs": packs,
         "cues": CUES,
+        "fire_recordings": FIRE_RECORDINGS,
     }
     with open(OUT, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(manifest, handle, ensure_ascii=False, indent=2)

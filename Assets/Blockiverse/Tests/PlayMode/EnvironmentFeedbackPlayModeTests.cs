@@ -33,8 +33,11 @@ namespace Blockiverse.Tests.PlayMode
                     (BlockiverseAudioCue.NightAmbienceLoop, "night_ambience_loop", 32),
                     (BlockiverseAudioCue.CaveAmbienceLoop, "cave_ambience_loop", 22),
                     (BlockiverseAudioCue.TorchLoop, "torch_loop", 18),
+                    (BlockiverseAudioCue.CampfireLoop, "campfire_loop", 28),
                     (BlockiverseAudioCue.EmberflowLoop, "emberflow_loop", 22),
                     (BlockiverseAudioCue.MoltenShore, "emberflow_loop", 22),
+                    (BlockiverseAudioCue.WaterfallLoop, "waterfall_loop", 21),
+                    (BlockiverseAudioCue.EmberfallLoop, "emberfall_loop", 19),
                 })
                 {
                     Assert.That(player.StartLoop(cue), Is.True, name);
@@ -44,6 +47,27 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(voice.clip.loadType, Is.EqualTo(AudioClipLoadType.Streaming));
                     Assert.That(voice.clip.length, Is.EqualTo(seconds).Within(.05f));
                     player.StopLoop(cue);
+                }
+
+                string latest = null;
+                void Listen(BlockiverseAudioCue cue, AudioClip take)
+                {
+                    if (cue == BlockiverseAudioCue.EmberPop) latest = take.name;
+                }
+                player.CuePlayed += Listen;
+                try
+                {
+                    foreach (var take in new[] { "01", "02", "03", "01" })
+                    {
+                        latest = null;
+                        player.PlayCueAt(BlockiverseAudioCue.EmberPop, Vector3.one);
+                        Assert.That(latest, Is.EqualTo("ember_pop_" + take));
+                    }
+                }
+                finally
+                {
+                    player.CuePlayed -= Listen;
+                    player.StopEmberPop();
                 }
 
                 mix.WeatherVolume = 0f;

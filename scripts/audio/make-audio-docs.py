@@ -25,6 +25,8 @@ GENERATED_ROWS = [
     ("music_night", "Nighttime music bed", "Original — `scripts/audio/generate-audio.py`"),
     ("music_cave", "Underground music bed", "Original — `scripts/audio/generate-audio.py`"),
     ("bandage", "A field bandage is applied", "Original — `scripts/audio/generate-audio.py`"),
+    ("waterfall_loop", "Freshwater or brine cascading onto an exposed surface", "Original — spatial wash in `generate-cascades.py`"),
+    ("emberfall_loop", "Falling Emberflow landing nearby", "Original — viscous bubbles and hiss in `generate-cascades.py`"),
     ("quench", "Freshwater cools nearby Emberflow", "Original — steam and bubbles in `environment_score.py`"),
     ("snow_wind_loop", "Snowfall and blizzards", "Original — gusts and ice grains in `environment_score.py`"),
     ("classic_block_break", "Block break, Classic Block Sounds enabled",
@@ -87,9 +89,9 @@ def main():
         ),
         "",
         (
-            "Music, classic block cues, the bandage, the snow gusts, the quench hiss and the Field Journal interactions "
+            "Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids and the Field Journal interactions "
             "are project originals under the [repository license](../../LICENSE.md). "
-            "The remaining cues are edited from licensed third-party "
+            "Apart from the fire recordings below, other cues are edited from licensed third-party "
             "recordings by `scripts/audio/build-audio-assets.py`, driven by "
             "`scripts/audio/audio-manifest.json`. Raw source bundles are staged outside the "
             "repository and are never committed."
@@ -136,6 +138,24 @@ def main():
     for cue, trigger, provenance in GENERATED_ROWS:
         length, channels = clip_info(cue)
         lines.append(f"| `{cue}` | {trigger} | {provenance} | {length} | {channels} |")
+
+    lines += [
+        "",
+        "## Fire recordings",
+        "",
+        "These finished edits use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) "
+        "Freesound HQ MP3 previews. Preserve the shipped WAVs during pack and synthesis rebuilds. "
+        "The manifest records SHA-256 digests for these edits. Logs combines three filtered, "
+        "crossfaded recordings. Glowwick uses eight soft crackles over a faint flame. "
+        "Each spark is an individual trimmed and faded transient.",
+        "",
+        "| Cue | Sources | Length | Channels |",
+        "|---|---|---|---|",
+    ]
+    for cue, recording in manifest["fire_recordings"].items():
+        length, channels = clip_info(cue)
+        links = ", ".join(f"[{url.split('/')[-4]}]({url})" for url in recording["sources"])
+        lines.append(f"| `{cue}` | {links} | {length} | {channels} |")
 
     lines += [
         "",
@@ -230,6 +250,8 @@ def main():
         "python3 scripts/audio/build-audio-assets.py",
         "# 5. Regenerate music, bandage, snow, quench and classic cues. Snow and quench use NumPy.",
         "python3 scripts/audio/generate-audio.py",
+        "# Falling liquid beds only. Use --check to compare against a fresh render.",
+        "python3 scripts/audio/generate-cascades.py",
         "python3 scripts/audio/validate-generated-audio.py",
         "# 6. Field Journal synthesis only. Tested with NumPy 2.5.5 in an isolated environment.",
         "python3 scripts/audio/generate-journal.py",
@@ -246,7 +268,7 @@ def main():
         handle.write("\n".join(lines))
 
     print(f"wrote {OUT}")
-    print(f"  {len(cues)} licensed effects + {len(GENERATED_ROWS)} original clips + {len(JOURNAL)} Journal sounds")
+    print(f"  {len(cues) + len(manifest['fire_recordings'])} licensed effects + {len(GENERATED_ROWS)} original clips + {len(JOURNAL)} Journal sounds")
 
 
 if __name__ == "__main__":

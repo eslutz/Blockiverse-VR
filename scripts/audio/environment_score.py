@@ -392,19 +392,6 @@ class EnvironmentMix:
         self.grains(y, 0.016, 0.12, 13, (1150, 5200), (0.008, 0.036), 0.44, False)
         return master(y, -23.8, 108, 10500, oneshot=True)
 
-    def torch_loop(self):
-        d = 18
-        a = unit(eq(self.source("torch_loop"), 282, 5900, 2))
-        b = unit(eq(self.source("campfire_loop"), 440, 7900, 2))
-        # A steady, soft flame with intermittent spit, distinct from larger fire.
-        y = self.vary(self.pink(d, 161, 735, 1.55), d, 0.49, 1.22, 32)
-        y += self.vary(self.pink(d, 590, 2420, 1.28), d, 0.16, 0.48, 41)
-        y += self.vary(self.pink(d, 1785, 6550), d, 0.074, 0.23, 67)
-        y += 0.41 * np.tile(lowcrest(a, 5.4), 2)
-        y += 0.37 * stretch(lowcrest(b, 6.8), d)
-        self.grains(y, 0, d, 105, (1280, 4900), (0.004, 0.033), 1.13)
-        return master(y, -31.6, 117, 10000)
-
     def emberflow_loop(self):
         d = 22
         # Slow, viscous swells. Suppress wood crackles and move the bubble motion up from sub-bass.

@@ -3594,6 +3594,12 @@ MonoBehaviour:
   submergedLoopClip: {fileID: 8300000, guid: ff510791d986bddc1e59123c015cdedd, type: 3}
   emberflowLoopClip: {fileID: 8300000, guid: cfd42467be3a286d8636e48ddc02b895, type: 3}
   moltenShoreClip: {fileID: 8300000, guid: cfd42467be3a286d8636e48ddc02b895, type: 3}
+  waterfallLoopClip: {fileID: 8300000, guid: f84e294b9dbe4b84bc974e8be3e5e709, type: 3}
+  emberfallLoopClip: {fileID: 8300000, guid: 29b64ad469f3c82e25ab8708703c8325, type: 3}
+  emberPopClips:
+  - {fileID: 8300000, guid: d9ade0a2ee45d325d954df6d4c7767d4, type: 3}
+  - {fileID: 8300000, guid: 11b5b696b10727f04e6167c1f89c9eb4, type: 3}
+  - {fileID: 8300000, guid: 1df2c0c3cc13e458505cf6045c06bc42, type: 3}
   quenchClip: {fileID: 8300000, guid: 61605026018711132046ddcf1552890a, type: 3}
   landingClip: {fileID: 8300000, guid: 967018d5b51bf8ee87c536f8448f8bce, type: 3}
   classicBlockBreakClip: {fileID: 8300000, guid: 5398deca1a17dae801cb8a014a8badee, type: 3}

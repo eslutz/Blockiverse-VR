@@ -277,6 +277,28 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
+        AudioSource emberPop;
+        float emberPopScale;
+
+        // A pop ends before the next burst. Its dedicated voice can be stopped
+        // on immersion/pause without interrupting mining or UI feedback.
+        void PlayEmberPop(Vector3 position, AudioClip clip, float scale, float level)
+        {
+            if (emberPop == null)
+            {
+                emberPop = CreateSource("Emberflow pop", WorldAudioRoot);
+                emberPop.spatialBlend = 1f;
+                ApplyAttenuation(emberPop, MaxDistanceFor(BlockiverseAudioCue.EmberPop));
+            }
+            emberPopScale = scale;
+            emberPop.transform.position = position;
+            emberPop.clip = clip;
+            SetLevel(emberPop, level);
+            emberPop.Play();
+        }
+
+        public void StopEmberPop() => StopShot(emberPop);
+
         void PlayQuench(Vector3 position, AudioClip clip, float level)
         {
             if (quench == null)
@@ -295,6 +317,8 @@ namespace Blockiverse.Gameplay
 
         void RefreshEnvironmentalShots()
         {
+            if (emberPop != null && emberPop.isPlaying)
+                SetLevel(emberPop, ResolveVolume(BlockiverseAudioCue.EmberPop, emberPopScale));
             if (quench != null && quench.isPlaying)
                 SetLevel(quench, ResolveVolume(BlockiverseAudioCue.Quench, .62f));
             RefreshThunder(currentThunder);

@@ -4,7 +4,7 @@
 
 Every sound in Blockiverse VR, what triggers it, where it came from, and under what license. This is the provenance record required by [`voxel_audio_vfx_ruleset.md`](../rulesets/voxel_audio_vfx_ruleset.md) §7 — a committed cue with no row here fails `scripts/audio/validate-audio-assets.py`.
 
-Music, classic block cues, the bandage, the snow gusts, the quench hiss and the Field Journal interactions are project originals under the [repository license](../../LICENSE.md). The remaining cues are edited from licensed third-party recordings by `scripts/audio/build-audio-assets.py`, driven by `scripts/audio/audio-manifest.json`. Raw source bundles are staged outside the repository and are never committed.
+Music, classic block cues, the bandage, the snow gusts, the quench hiss, falling liquids and the Field Journal interactions are project originals under the [repository license](../../LICENSE.md). Apart from the fire recordings below, other cues are edited from licensed third-party recordings by `scripts/audio/build-audio-assets.py`, driven by `scripts/audio/audio-manifest.json`. Raw source bundles are staged outside the repository and are never committed.
 
 ## Sources
 
@@ -33,10 +33,24 @@ Terms were verified at each original provider rather than from search results or
 | `music_night` | Nighttime music bed | Original — `scripts/audio/generate-audio.py` | 35.20s | mono |
 | `music_cave` | Underground music bed | Original — `scripts/audio/generate-audio.py` | 35.00s | mono |
 | `bandage` | A field bandage is applied | Original — `scripts/audio/generate-audio.py` | 0.68s | mono |
+| `waterfall_loop` | Freshwater or brine cascading onto an exposed surface | Original — spatial wash in `generate-cascades.py` | 21.00s | mono |
+| `emberfall_loop` | Falling Emberflow landing nearby | Original — viscous bubbles and hiss in `generate-cascades.py` | 19.00s | mono |
 | `quench` | Freshwater cools nearby Emberflow | Original — steam and bubbles in `environment_score.py` | 0.91s | mono |
 | `snow_wind_loop` | Snowfall and blizzards | Original — gusts and ice grains in `environment_score.py` | 26.00s | stereo |
 | `classic_block_break` | Block break, Classic Block Sounds enabled | Original — `scripts/audio/generate-audio.py` | 0.28s | mono |
 | `classic_block_place` | Block place, Classic Block Sounds enabled | Original — `scripts/audio/generate-audio.py` | 0.20s | mono |
+
+## Fire recordings
+
+These finished edits use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) Freesound HQ MP3 previews. Preserve the shipped WAVs during pack and synthesis rebuilds. The manifest records SHA-256 digests for these edits. Logs combines three filtered, crossfaded recordings. Glowwick uses eight soft crackles over a faint flame. Each spark is an individual trimmed and faded transient.
+
+| Cue | Sources | Length | Channels |
+|---|---|---|---|
+| `campfire_loop` | [TheWoodlandNomad](https://freesound.org/people/TheWoodlandNomad/sounds/363093/), [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/800660/), [FunWithSound](https://freesound.org/people/FunWithSound/sounds/588401/) | 28.00s | stereo |
+| `torch_loop` | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/800660/), [myLoop](https://freesound.org/people/myLoop/sounds/852107/) | 18.00s | mono |
+| `ember_pop_01` | [FunWithSound](https://freesound.org/people/FunWithSound/sounds/588401/) | 0.22s | mono |
+| `ember_pop_02` | [TheWoodlandNomad](https://freesound.org/people/TheWoodlandNomad/sounds/363093/) | 0.28s | mono |
+| `ember_pop_03` | [Sadiquecat](https://freesound.org/people/Sadiquecat/sounds/800660/) | 0.26s | mono |
 
 ## Field Journal interactions
 
@@ -200,11 +214,8 @@ in each cue. Length and channels describe the finished WAV. The manifest's
 
 | Cue | Source pack | Source file | License | Length | Channels |
 |---|---|---|---|---|---|
-| `campfire_loop` | Sonniss GDC 2026 Game Audio Bundle | `Ivo Vicic - Campfire - Bonfire FX / 24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac` | [Sonniss #GameAudioGDC Bundle Licensing Agreement](https://sonniss.com/gdc-bundle-license/) | 14.00s | stereo |
 | `emberflow_loop` | Sonniss GDC 2026 Game Audio Bundle | `Epic Stock Media - Synthesized Nature Loops and Sounds / FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.flac` | [Sonniss #GameAudioGDC Bundle Licensing Agreement](https://sonniss.com/gdc-bundle-license/) | 22.00s | mono |
 | `torch_ignite` | Sonniss GDC 2026 Game Audio Bundle | `Ivo Vicic - Campfire - Bonfire FX / 24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac` | [Sonniss #GameAudioGDC Bundle Licensing Agreement](https://sonniss.com/gdc-bundle-license/) | 0.53s | mono |
-| `torch_loop` | Sonniss GDC 2026 Game Audio Bundle | `Epic Stock Media - Synthesized Nature Loops and Sounds / FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.flac` | [Sonniss #GameAudioGDC Bundle Licensing Agreement](https://sonniss.com/gdc-bundle-license/) | 18.00s | mono |
-| `torch_loop` (layer from `campfire_loop`) | Sonniss GDC 2026 Game Audio Bundle | `Ivo Vicic - Campfire - Bonfire FX / 24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac` | [Sonniss #GameAudioGDC Bundle Licensing Agreement](https://sonniss.com/gdc-bundle-license/) | 18.00s | mono |
 
 ### Weather
 
@@ -272,6 +283,8 @@ python3 scripts/audio/build-audio-assets.py --check
 python3 scripts/audio/build-audio-assets.py
 # 5. Regenerate music, bandage, snow, quench and classic cues. Snow and quench use NumPy.
 python3 scripts/audio/generate-audio.py
+# Falling liquid beds only. Use --check to compare against a fresh render.
+python3 scripts/audio/generate-cascades.py
 python3 scripts/audio/validate-generated-audio.py
 # 6. Field Journal synthesis only. Tested with NumPy 2.5.5 in an isolated environment.
 python3 scripts/audio/generate-journal.py

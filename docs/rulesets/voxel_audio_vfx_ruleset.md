@@ -93,9 +93,10 @@ PerformanceStatsOverlay        // development only; not player feedback
 ### Current Quest mix
 
 Master, Effects, UI and Weather start at full gain. Music starts at 50%.
-Weather controls rain, snow, thunder, underwater and Emberflow loops. Ambience
+Weather controls rain, snow, thunder, underwater sound, waterfalls, the
+Emberflow beds and the hot pops. Ambience
 starts at 60% and independently controls wildlife, cave tone and fair-weather wind.
-Effects handles spatial flames, quenching, splashes, strokes and other gameplay cues.
+Effects handles spatial flames, quenching, player entry splashes, strokes and other gameplay cues.
 When both Music and Ambience are off a clear, dry scene without a local source is silent.
 
 Sample the listener's exposure and current biome every 0.2 seconds. Adjust the
@@ -187,9 +188,9 @@ applicable UI or Effects volume.
 | `container_open` | `ContainerOpen` | Open storage. | 2D Effects. | 0.35s | Medium | `UiTick` optional |
 | `container_close` | `ContainerClose` | Close storage. | 2D Effects. | 0.26s | Medium | `UiTick` optional |
 | `torch_ignite` | `TorchIgnite` | Torchbud/glow light activates. | Spatial one-shot. | 0.53s | Medium | Light pulse optional |
-| `torch_loop` | `TorchLoop` | Nearest lit Glowwick or Spark Flare within 4 m. | Spatial loop. | 18.00s | Low | None |
+| `torch_loop` | `TorchLoop` | Nearest lit Glowwick or Spark Flare within 4 m. | Occasional gentle crackles over a faint flame. | 18.00s | Low | None |
 | `quench` | `Quench` | Nearby Emberflow turns into black basalt. | Spatial at the cooling block. | 0.91s | Medium | None |
-| `campfire_loop` | `CampfireLoop` | Nearest campfire within 10 m. | Spatial loop. | 14.00s | Low | None |
+| `campfire_loop` | `CampfireLoop` | Nearest campfire within 10 m. | Spatial log fire with uneven wood snaps. | 28.00s | Low | None |
 | `rain_light_loop` | `RainLightLoop` | Light rain. | Weather loop. | 24.00s | Low | None |
 | `rain_heavy_loop` | `RainHeavyLoop` | Heavy rain. | Weather loop. | 28.00s | Low | None |
 | `thunder_near` | `ThunderNear` | Nearby lightning. Volume scales with strike distance. | Weather one-shot. | 3.20s | Medium | Optional reduced rumble |
@@ -211,7 +212,10 @@ applicable UI or Effects volume.
 | `water_splash` | `WaterSplash` | Body enters water (`Dry`/`Wading` to `Surfaced`/`Swimming`). Volume scales with descent speed, so a step off a bank and a fall from height are distinguishable. | 2D. | 1.10s | Medium | None |
 | `swim_stroke`, `swim_stroke_02`, `swim_stroke_03` | `SwimStroke` | Swim cadence while the swim provider owns vertical motion and the player is actually travelling. | 2D, one rotation shared across the waterline. | 0.70–0.76s | Low | None |
 | `submerged_loop` | `SubmergedLoop` | Freshwater or brine with the head submerged, including ducking while wading. A 0.35 s release smooths bobbing along the waterline. | Weather loop. | 12.01s | Low | None |
-| `emberflow_loop` | `MoltenShore` | Nearest exposed molten surface within 8 m of a dry observer. | Spatial loop. | 22.00s | Low | None |
+| `waterfall_loop` | `WaterfallLoop` | Nearest fed freshwater or brine landing within 7 m. | One spatial wash for both water types. | 21.00s | Low | None |
+| `emberfall_loop` | `EmberfallLoop` | Nearest fed Emberflow landing within 7 m. | Spatial wash in place of the shore. | 19.00s | Low | None |
+| `ember_pop_01` through `ember_pop_03` | `EmberPop` | Hot splash or an occasional snap near a still molten surface. | Single spatial voice. | 0.22–0.29s | Low | None |
+| `emberflow_loop` | `MoltenShore` | Nearest exposed molten surface within 8 m of a dry observer with no nearby hot fall. | Spatial loop. | 22.00s | Low | None |
 | `emberflow_loop` | `EmberflowLoop` | In Emberflow. Replaces shore, stroke, splash and submerged cues. | Weather loop. | 22.00s | Low | None |
 | `landing` | `Landing` | Grounded after a fall above the landing threshold. | Spatial at the feet. | 0.34s | Medium | None |
 
@@ -257,7 +261,7 @@ None. `water_scoop` was the last deferred cue and now ships â€” see Â§5.
 | Setting | Value |
 |---|---|
 | Format | WAV for source; platform compression may be added after headset testing. |
-| Bed length | Outdoor and cave loops run 22–32 seconds. The breeze and snow use independent loops. The small flame runs 18 seconds and Emberflow runs 22 seconds. |
+| Bed length | Outdoor and cave loops run 22–32 seconds. The breeze and snow use independent loops. The small flame runs 18 seconds and still Emberflow runs 22 seconds. Falling water runs 21 seconds and falling Emberflow runs 19 seconds. |
 | Channels | Use mono for spatial playback. Preserve stereo for the non-spatial weather, wildlife, cave and music beds. Unity folds both thunder recordings to mono on import. |
 | Sample rate | 44.1 kHz source unless a specific reason exists. |
 | Peak target | Approximately -1.7 dBFS / 0.82 peak for one-shot cues. |

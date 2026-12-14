@@ -49,9 +49,13 @@ BED_PEAK_MAX = 0.999
 # set a quiet bed's peak.
 BED_RMS_SPREAD_DB = 14.0
 
+CASCADE_BEDS = ("waterfall_loop", "emberfall_loop")
+CASCADE_POPS = ("ember_pop_01", "ember_pop_02", "ember_pop_03")
+
 # Files that are generated originals rather than processed third-party source.
 GENERATED = {
     **dict.fromkeys(JOURNAL, "oneshot"),
+    **dict.fromkeys(CASCADE_BEDS, "streaming"),
     "quench": "oneshot",
     "snow_wind_loop": "streaming",
     "bandage": "oneshot",
@@ -89,9 +93,13 @@ class AudioAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.manifest = load_manifest()
         cls.licensed = {c["cue"]: c for c in cls.manifest["cues"]}
-        # Give the two synthesized environmental cues the same PCM, level,
+        # Give synthesized environmental cues the same PCM, level,
         # loop and importer checks as the licensed environmental recordings.
         cls.cues = {**cls.licensed, "snow_wind_loop": {"kind": "bed"}, "quench": {"kind": "oneshot"}}
+        cls.cues.update({name: {"kind": "bed", "channels": 1} for name in CASCADE_BEDS})
+        cls.cues.update({name: {"kind": "oneshot"} for name in CASCADE_POPS})
+        cls.cues["campfire_loop"] = {"kind": "bed", "channels": 2}
+        cls.cues["torch_loop"] = {"kind": "bed", "channels": 1}
         cls.wavs = sorted(
             os.path.splitext(f)[0] for f in os.listdir(AUDIO_DIR) if f.endswith(".wav")
         )
@@ -144,8 +152,8 @@ class AudioAssetTests(unittest.TestCase):
 
     def test_environment_mix_has_distinct_takes_and_stable_rig_bindings(self):
         names = {name for name, entry in self.licensed.items() if "mix" in entry}
-        names.update(("snow_wind_loop", "quench"))
-        self.assertEqual(38, len(names))
+        names.update(("torch_loop", "snow_wind_loop", "quench", *CASCADE_BEDS, *CASCADE_POPS))
+        self.assertEqual(43, len(names))
         with open(os.path.join(ROOT, "Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab"),
                   encoding="utf-8") as file:
             prefab = file.read()
@@ -164,6 +172,16 @@ class AudioAssetTests(unittest.TestCase):
                     self.assertGreaterEqual(self.cache[name][3], 18 * SAMPLE_RATE)
         for name in ("wind_loop", "swim_stroke", "swim_stroke_02", "swim_stroke_03"):
             self.assertIn(name, names)
+
+    def test_ember_transients_follow_the_spark_without_overlapping_the_next_burst(self):
+        for name in CASCADE_POPS:
+            channels, _, rate, frames, samples = self.cache[name]
+            self.assertEqual(1, channels)
+            self.assertLess(frames / rate, .34)
+            self.assertGreater(peak_of(samples[:rate // 100]), .3)
+            self.assertGreater(peak_of(samples[rate // 40:]), .04)
+            with open(os.path.join(AUDIO_DIR, name + ".wav.meta")) as file:
+                self.assertIn("normalize: 0", file.read())
 
     def test_drinking_and_material_impacts_have_no_long_lead_in(self):
         for name in ("water_scoop", "block_break_glass", "block_break_oremetal"):
@@ -221,6 +239,10 @@ class AudioAssetTests(unittest.TestCase):
             self.assertLessEqual(peak, BED_PEAK_MAX, f"{name}: peak {peak:.3f} clipping")
             rms = (sum((s / 32767.0) ** 2 for s in samples) / len(samples)) ** 0.5
             self.assertGreater(rms, 0.0, f"{name}: silent")
+            if name == "torch_loop":
+                # The close, handheld flame has deliberate gaps between crackles.
+                self.assertTrue(-56 < 20 * math.log10(rms) < -49)
+                continue
             levels[name] = 20.0 * math.log10(rms)
 
         self.assertTrue(levels, "no beds found")
@@ -239,7 +261,7 @@ class AudioAssetTests(unittest.TestCase):
         decay = math.exp(-2 * math.pi * 40 / SAMPLE_RATE)
         for name in ("rain_light_loop", "rain_heavy_loop", "snow_wind_loop", "wind_loop",
                      "day_ambience_loop", "night_ambience_loop", "cave_ambience_loop",
-                     "submerged_loop", "emberflow_loop"):
+                     "submerged_loop", "emberflow_loop", *CASCADE_BEDS):
             channels, _, _, frames, data = self.cache[name]
             for channel in range(channels):
                 with self.subTest(cue=name, channel=channel):
@@ -357,6 +379,22 @@ class AudioAssetTests(unittest.TestCase):
                     self.assertIn(layer.get("pack"), packs, f"{name}: unknown pack")
                     self.assertIn(layer.get("license"), licenses, f"{name}: unknown license")
                     self.assertEqual(packs[layer["pack"]]["license"], layer["license"])
+
+    def test_approved_fire_edits_survive_rebuilds(self):
+        recordings = self.manifest["fire_recordings"]
+        self.assertEqual(set(recordings), {"campfire_loop", "torch_loop", *CASCADE_POPS})
+        self.assertFalse(set(recordings).intersection(self.licensed))
+        self.assertFalse(set(recordings).intersection(GENERATED))
+        for cue, entry in recordings.items():
+            with self.subTest(cue=cue):
+                self.assertTrue(entry["sources"])
+                with open(os.path.join(AUDIO_DIR, cue + ".wav"), "rb") as wav:
+                    self.assertEqual(hashlib.sha256(wav.read()).hexdigest(), entry["sha256"])
+        samples = self.cache["torch_loop"][4]
+        step = SAMPLE_RATE // 10
+        bursts = [peak_of(samples[i:i+step]) > .03 for i in range(0, len(samples), step)]
+        self.assertLess(sum(bursts), len(bursts) * .15)
+        self.assertGreaterEqual(sum(on and not prev for prev, on in zip(bursts, bursts[1:])), 6)
 
     def test_licenses_permit_shipping(self):
         for key, terms in self.manifest["licenses"].items():

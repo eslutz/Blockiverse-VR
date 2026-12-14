@@ -835,6 +835,10 @@ namespace Blockiverse.Editor
             foreach ((BlockiverseAudioCue cue, string assetName) in AudioCueAssets)
                 audioCuePlayer.ConfigureClip(cue, LoadAudioClip(assetName));
 
+            audioCuePlayer.ConfigureEmberPopClips(
+                LoadAudioClip("ember_pop_01"),
+                LoadAudioClip("ember_pop_02"),
+                LoadAudioClip("ember_pop_03"));
             audioCuePlayer.ConfigureSwimStrokeClips(
                 LoadAudioClip("swim_stroke"),
                 LoadAudioClip("swim_stroke_02"),

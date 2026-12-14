@@ -264,6 +264,8 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseAudioCue.SubmergedLoop, "submerged_loop"),
             (BlockiverseAudioCue.EmberflowLoop, "emberflow_loop"),
             (BlockiverseAudioCue.MoltenShore, "emberflow_loop"),
+            (BlockiverseAudioCue.WaterfallLoop, "waterfall_loop"),
+            (BlockiverseAudioCue.EmberfallLoop, "emberfall_loop"),
             (BlockiverseAudioCue.Quench, "quench"),
             (BlockiverseAudioCue.Landing, "landing"),
         };

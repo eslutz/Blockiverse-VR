@@ -61,7 +61,10 @@ namespace Blockiverse.Gameplay
         UiSlot,
         UiSwap,
         UiPin,
-        UiUnpin
+        UiUnpin,
+        WaterfallLoop,
+        EmberfallLoop,
+        EmberPop
     }
 
     /// <summary>
@@ -96,6 +99,8 @@ namespace Blockiverse.Gameplay
     [RequireComponent(typeof(AudioSource))]
     public sealed partial class BlockiverseAudioCuePlayer : MonoBehaviour
     {
+        internal const int CascadeRadius = 7;
+
         [SerializeField] AudioSource audioSource;
         [SerializeField] BlockiverseFeedbackSettings feedbackSettings;
         [SerializeField] CreativeInteractionController interactionController;
@@ -148,6 +153,9 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip submergedLoopClip;
         [SerializeField] AudioClip emberflowLoopClip;
         [SerializeField] AudioClip moltenShoreClip;
+        [SerializeField] AudioClip waterfallLoopClip;
+        [SerializeField] AudioClip emberfallLoopClip;
+        [SerializeField] AudioClip[] emberPopClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip quenchClip;
         [SerializeField] AudioClip landingClip;
         // The Classic Block Sounds easter egg: the original synthesized cues,
@@ -166,6 +174,7 @@ namespace Blockiverse.Gameplay
         bool subscribed;
         int footstepClipIndex;
         int swimStrokeIndex;
+        int emberPopIndex;
         int toolHitSoftIndex;
         int toolHitStoneIndex;
         AudioSource[] worldSpaceSources = Array.Empty<AudioSource>();
@@ -249,6 +258,12 @@ namespace Blockiverse.Gameplay
             if (clip == null)
                 return;
 
+            if (cue == BlockiverseAudioCue.EmberPop)
+            {
+                PlayEmberPop(worldPosition, clip, Mathf.Clamp01(scale), resolvedVolume);
+                CuePlayed?.Invoke(cue, clip);
+                return;
+            }
             if (cue == BlockiverseAudioCue.Quench)
             {
                 PlayQuench(worldPosition, clip, resolvedVolume);
@@ -404,6 +419,15 @@ namespace Blockiverse.Gameplay
                 case BlockiverseAudioCue.MoltenShore:
                     moltenShoreClip = clip;
                     break;
+                case BlockiverseAudioCue.WaterfallLoop:
+                    waterfallLoopClip = clip;
+                    break;
+                case BlockiverseAudioCue.EmberfallLoop:
+                    emberfallLoopClip = clip;
+                    break;
+                case BlockiverseAudioCue.EmberPop:
+                    ConfigureEmberPopClips(clip);
+                    break;
                 case BlockiverseAudioCue.Quench:
                     quenchClip = clip;
                     break;
@@ -428,8 +452,16 @@ namespace Blockiverse.Gameplay
             swimStrokeIndex = 0;
         }
 
+        public void ConfigureEmberPopClips(params AudioClip[] clips)
+        {
+            emberPopClips = clips ?? Array.Empty<AudioClip>();
+            emberPopIndex = 0;
+        }
+
         public bool HasClipForCue(BlockiverseAudioCue cue)
         {
+            if (cue == BlockiverseAudioCue.EmberPop)
+                return CountAssigned(emberPopClips) > 0;
             if (cue == BlockiverseAudioCue.SwimStroke)
                 return CountAssigned(swimStrokeClips) > 0;
             if (cue == BlockiverseAudioCue.Footstep)
@@ -448,7 +480,10 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
-            RefreshLoopVolumes(Time.unscaledDeltaTime);
+            // Offline rendering advances the mixer by a fixed number of samples
+            // per frame. A wall-clock fade would then depend on encoding speed.
+            float captureStep = Time.captureDeltaTime;
+            RefreshLoopVolumes(captureStep > 0f ? captureStep : Time.unscaledDeltaTime);
             RefreshEnvironmentalShots();
             RefreshSpatialShots();
             if (feedbackSettings != null && (feedbackSettings.MuteAll || feedbackSettings.MasterVolume <= 0f))
@@ -487,6 +522,7 @@ namespace Blockiverse.Gameplay
             StopAllLoops();
             StopThunder();
             StopQuench();
+            StopEmberPop();
             StopWaterMotion();
             StopSpatialShots();
             if (audioSource != null)
@@ -544,6 +580,8 @@ namespace Blockiverse.Gameplay
 
         AudioClip ResolveClip(BlockiverseAudioCue cue)
         {
+            if (cue == BlockiverseAudioCue.EmberPop)
+                return ResolveRotating(emberPopClips, ref emberPopIndex);
             if (cue == BlockiverseAudioCue.SwimStroke)
                 return ResolveRotating(swimStrokeClips, ref swimStrokeIndex);
             if (cue == BlockiverseAudioCue.Footstep)
@@ -755,6 +793,8 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.SubmergedLoop => submergedLoopClip,
                 BlockiverseAudioCue.EmberflowLoop => emberflowLoopClip,
                 BlockiverseAudioCue.MoltenShore => moltenShoreClip,
+                BlockiverseAudioCue.WaterfallLoop => waterfallLoopClip,
+                BlockiverseAudioCue.EmberfallLoop => emberfallLoopClip,
                 BlockiverseAudioCue.Quench => quenchClip,
                 BlockiverseAudioCue.Landing => landingClip,
                 _ => null
@@ -787,6 +827,9 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.SnowWindLoop or
                 BlockiverseAudioCue.SubmergedLoop or
                 BlockiverseAudioCue.MoltenShore or
+                BlockiverseAudioCue.WaterfallLoop or
+                BlockiverseAudioCue.EmberfallLoop or
+                BlockiverseAudioCue.EmberPop or
                 BlockiverseAudioCue.EmberflowLoop => BlockiverseAudioCategory.Weather,
                 BlockiverseAudioCue.WindLoop or
                 BlockiverseAudioCue.CaveAmbienceLoop or
@@ -809,6 +852,8 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.NightAmbienceLoop or
                 BlockiverseAudioCue.SubmergedLoop or
                 BlockiverseAudioCue.MoltenShore or
+                BlockiverseAudioCue.WaterfallLoop or
+                BlockiverseAudioCue.EmberfallLoop or
                 BlockiverseAudioCue.EmberflowLoop;
         }
 
@@ -844,6 +889,9 @@ namespace Blockiverse.Gameplay
             {
                 BlockiverseAudioCue.TorchLoop => 4.0f,
                 BlockiverseAudioCue.CampfireLoop => 10.0f,
+                BlockiverseAudioCue.WaterfallLoop or
+                BlockiverseAudioCue.EmberfallLoop or
+                BlockiverseAudioCue.EmberPop => CascadeRadius,
                 BlockiverseAudioCue.MoltenShore or
                 BlockiverseAudioCue.Quench or
                 BlockiverseAudioCue.EmberflowLoop => 8.0f,
