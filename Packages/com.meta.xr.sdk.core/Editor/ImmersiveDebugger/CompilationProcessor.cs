@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Compilation;
+using Meta.XR.Compat;
 using Meta.XR.Editor.Callbacks;
 using System.IO;
 using System.Linq;
@@ -99,7 +100,7 @@ namespace Meta.XR.ImmersiveDebugger.Editor
 
                 // Load assembly from bytes to avoid file locking issues during builds
                 byte[] assemblyBytes = File.ReadAllBytes(absolutePath);
-                Assembly assembly = Assembly.Load(assemblyBytes);
+                Assembly assembly = OVRUnityObjectCompat.Load(assemblyBytes);
                 var types = assembly.TryGetTypes().Where(
                     t => t.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static |
                                       BindingFlags.Instance | BindingFlags.DeclaredOnly).Any(

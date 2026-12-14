@@ -8,12 +8,15 @@ using UnityEditor.AddressableAssets.Build;
 using UnityEditor.AddressableAssets.Settings;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.XR.Management;
+using UnityEngine.XR.Management;
 
 namespace Blockiverse.Editor
 {
     public static class BlockiverseBuildSmoke
     {
         const string BuildOutputArgument = "-blockiverseBuildOutput";
+        const string CleanBuildArgument = "-blockiverseCleanBuild";
         const string BuildVersionNameArgument = "-blockiverseBuildVersionName";
         const string BuildVersionCodeArgument = "-blockiverseBuildVersionCode";
         const string SigningConfigPathArgument = "-blockiverseSigningConfigPath";
@@ -34,6 +37,7 @@ namespace Blockiverse.Editor
                 Directory.CreateDirectory(outputDirectory);
 
             BlockiverseProjectBootstrapper.Run();
+            using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
 
             var options = new BuildPlayerOptions
@@ -49,7 +53,7 @@ namespace Blockiverse.Editor
 
             using (PrepareOptionalMetaAvatarSamplePresets())
             {
-                BuildReport report = BuildPipeline.BuildPlayer(options);
+                BuildReport report = AndroidShaderValidation.BuildPlayer(options);
                 BuildSummary summary = report.summary;
 
                 if (summary.result != BuildResult.Succeeded)
@@ -71,6 +75,7 @@ namespace Blockiverse.Editor
                 Directory.CreateDirectory(outputDirectory);
 
             BlockiverseProjectBootstrapper.Run();
+            using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
 
             var options = new BuildPlayerOptions
@@ -81,12 +86,15 @@ namespace Blockiverse.Editor
                 targetGroup = BuildTargetGroup.Android,
                 options = BuildOptions.Development | BuildOptions.CompressWithLz4
             };
+            if (Array.Exists(Environment.GetCommandLineArgs(), value =>
+                    string.Equals(value, CleanBuildArgument, StringComparison.OrdinalIgnoreCase)))
+                options.options |= BuildOptions.CleanBuildCache;
 
             BuildAddressablesContentOrThrow();
 
             using (PrepareOptionalMetaAvatarSamplePresets())
             {
-                BuildReport report = BuildPipeline.BuildPlayer(options);
+                BuildReport report = AndroidShaderValidation.BuildPlayer(options);
                 BuildSummary summary = report.summary;
 
                 if (summary.result != BuildResult.Succeeded)
@@ -107,7 +115,8 @@ namespace Blockiverse.Editor
                 Directory.CreateDirectory(outputDirectory);
 
             BlockiverseProjectBootstrapper.Run();
-            ConfigureReleaseSigning();
+            using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
+            using var signing = UseAndroidReleaseSigning(GetArgumentValue(SigningConfigPathArgument));
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: false, requireExplicitVersion: true);
 
             var options = new BuildPlayerOptions
@@ -123,7 +132,7 @@ namespace Blockiverse.Editor
 
             using (PrepareOptionalMetaAvatarSamplePresets())
             {
-                BuildReport report = BuildPipeline.BuildPlayer(options);
+                BuildReport report = AndroidShaderValidation.BuildPlayer(options);
                 BuildSummary summary = report.summary;
 
                 if (summary.result != BuildResult.Succeeded)
@@ -149,13 +158,22 @@ namespace Blockiverse.Editor
                 Directory.CreateDirectory(outputDirectory);
 
             BlockiverseProjectBootstrapper.RunServer();
+            using var playerSettings = PreservePlayerBuildSettings(BuildTarget.StandaloneLinux64);
             ConfigureServerVersion();
 
             StandaloneBuildSubtarget previousSubtarget = EditorUserBuildSettings.standaloneBuildSubtarget;
-            EditorUserBuildSettings.standaloneBuildSubtarget = StandaloneBuildSubtarget.Server;
+            // The simulator and headless Linux share Standalone settings. Leaving the
+            // OpenXR loader active embeds client features and starts XR without a display.
+            var settings = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Standalone);
+            XRManagerSettings xr = settings != null ? settings.Manager : null;
+            var loaders = xr != null ? new List<XRLoader>(xr.activeLoaders) : null;
 
             try
             {
+                EditorUserBuildSettings.standaloneBuildSubtarget = StandaloneBuildSubtarget.Server;
+                if (loaders?.Count > 0 && !xr.TrySetLoaders(new List<XRLoader>()))
+                    throw new BuildFailedException("Could not suspend Standalone XR for the headless server.");
+
                 var options = new BuildPlayerOptions
                 {
                     scenes = new[] { BlockiverseProject.ServerScenePath },
@@ -176,17 +194,42 @@ namespace Blockiverse.Editor
                         throw new InvalidOperationException(
                             $"Linux dedicated server build failed with {summary.result}. Errors: {summary.totalErrors}");
                     }
+
+                    StripServerAvatarData(outputPath);
                 }
             }
             finally
             {
                 EditorUserBuildSettings.standaloneBuildSubtarget = previousSubtarget;
+                if (loaders?.Count > 0 && !xr.TrySetLoaders(loaders))
+                    throw new BuildFailedException("Could not restore Standalone XR loaders after the server build.");
             }
         }
 
-        // The version a server advertises in its approval payload. A client whose LocalGameVersion
-        // differs is refused with GameVersionMismatch, so a server built without an explicit
-        // version would announce "0.0.0-dev" and reject every real client.
+        // The avatars package stages PC presets even on a headless Linux build. The server
+        // synchronizes poses and inventory IDs without creating any client avatar entities.
+        // Remove only the known generated copies in the successful player output. The source
+        // StreamingAssets, client Addressables and server EntityScenes stay untouched.
+        static void StripServerAvatarData(string outputPath)
+        {
+            string streaming = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)),
+                Path.GetFileNameWithoutExtension(outputPath) + "_Data", "StreamingAssets");
+            foreach (string path in new[]
+            {
+                "SampleAssets/PresetAvatars_Rift.zip",
+                "SampleAssets/PresetAvatars_Rift_Light.zip",
+                "Oculus/OvrAvatar2Assets.zip",
+                "BehaviorAssets/avatarAnimation.behavior.zip",
+                "BehaviorAssets/blendedAnimation.behavior.zip",
+                "BehaviorAssets/blendedTrackingAnchoredAnimation.behavior.zip"
+            })
+            {
+                string copy = Path.Combine(streaming, path);
+                if (File.Exists(copy))
+                    File.Delete(copy);
+            }
+        }
+
         // Phase 7: the "UI" String Table Collection ships through Addressables, and nothing
         // builds its content automatically -- the player-build-time Addressables setting is a
         // global editor preference, not something this project's build methods can rely on.
@@ -208,6 +251,7 @@ namespace Blockiverse.Editor
                 $"Addressables content build succeeded: {result.LocationCount} locations in {result.Duration:0.00}s.");
         }
 
+        // A server must advertise exactly the same application version as its clients.
         static void ConfigureServerVersion()
         {
             string versionName = GetArgumentValue(BuildVersionNameArgument) ??
@@ -224,6 +268,34 @@ namespace Blockiverse.Editor
             }
 
             PlayerSettings.bundleVersion = versionName;
+        }
+
+        // Netcode and Localization add temporary preload entries during export. Package
+        // callbacks can clear the settings dirty flag after cleanup, leaving the file
+        // on disk pointing to a deleted script-order asset. Restore after all callbacks
+        // (including failed builds) and reacquire assets by ID across scene reloads.
+        public static IDisposable PreservePlayerBuildSettings(BuildTarget target)
+        {
+            var preloads = PlayerSettings.GetPreloadedAssets();
+            var ids = new GlobalObjectId[preloads.Length];
+            GlobalObjectId.GetGlobalObjectIdsSlow(preloads, ids);
+            string product = PlayerSettings.productName;
+            string version = PlayerSettings.bundleVersion;
+            int androidCode = target == BuildTarget.Android ? PlayerSettings.Android.bundleVersionCode : 0;
+
+            return new DisposableAction(() =>
+            {
+                if (PlayerSettings.productName != product)
+                    PlayerSettings.productName = product;
+                if (PlayerSettings.bundleVersion != version)
+                    PlayerSettings.bundleVersion = version;
+                if (target == BuildTarget.Android && PlayerSettings.Android.bundleVersionCode != androidCode)
+                    PlayerSettings.Android.bundleVersionCode = androidCode;
+
+                var restored = new UnityEngine.Object[ids.Length];
+                GlobalObjectId.GlobalObjectIdentifiersToObjectsSlow(ids, restored);
+                PlayerSettings.SetPreloadedAssets(restored);
+            });
         }
 
         static IDisposable PrepareOptionalMetaAvatarSamplePresets()
@@ -323,9 +395,9 @@ namespace Blockiverse.Editor
                 File.Delete(path);
         }
 
-        static void ConfigureReleaseSigning()
+        public static IDisposable UseAndroidReleaseSigning(string configPath)
         {
-            Dictionary<string, string> signingConfig = ReadSigningConfig();
+            Dictionary<string, string> signingConfig = ReadSigningConfig(configPath);
             string keystorePath = RequireValue(signingConfig, "ANDROID_KEYSTORE_PATH");
             string keystorePassword = RequireValue(signingConfig, "ANDROID_KEYSTORE_PASSWORD");
             string keyAlias = RequireValue(signingConfig, "ANDROID_KEY_ALIAS");
@@ -334,15 +406,54 @@ namespace Blockiverse.Editor
             if (!File.Exists(keystorePath))
                 throw new FileNotFoundException($"Android keystore was not found: {keystorePath}", keystorePath);
 
-            PlayerSettings.Android.useCustomKeystore = true;
-            PlayerSettings.Android.keystoreName = keystorePath;
-            PlayerSettings.Android.keystorePass = keystorePassword;
-            PlayerSettings.Android.keyaliasName = keyAlias;
-            PlayerSettings.Android.keyaliasPass = keyPassword;
+            // Only the release export may use this key. A failed property assignment can
+            // already have changed the store, so guard setup as well as the build.
+            bool custom = PlayerSettings.Android.useCustomKeystore;
+            // keystoreName returns a display path. It loses the distinction between
+            // project-relative and dedicated locations and rewrites an empty location.
+            const string pathField = "AndroidKeystoreName";
+            const string assetPath = "ProjectSettings/ProjectSettings.asset";
+            string store;
+            using (var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath(assetPath)))
+            {
+                store = settings.FindProperty(pathField)?.stringValue
+                    ?? throw new InvalidOperationException("Cannot preserve the current Android keystore location.");
+            }
+            string storePass = PlayerSettings.Android.keystorePass;
+            string alias = PlayerSettings.Android.keyaliasName;
+            string aliasPass = PlayerSettings.Android.keyaliasPass;
+            var restore = new DisposableAction(() =>
+            {
+                using var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath(assetPath));
+                settings.FindProperty(pathField).stringValue = store;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                PlayerSettings.Android.keystorePass = storePass;
+                PlayerSettings.Android.keyaliasName = alias;
+                PlayerSettings.Android.keyaliasPass = aliasPass;
+                PlayerSettings.Android.useCustomKeystore = custom;
+            });
+
+            try
+            {
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = keystorePath;
+                PlayerSettings.Android.keystorePass = keystorePassword;
+                PlayerSettings.Android.keyaliasName = keyAlias;
+                PlayerSettings.Android.keyaliasPass = keyPassword;
+                return restore;
+            }
+            catch
+            {
+                restore.Dispose();
+                throw;
+            }
         }
 
         static void ConfigureAndroidVersion(bool allowLocalDevelopmentDefaults, bool requireExplicitVersion)
         {
+            // The launcher module generates its own app_name. It takes precedence
+            // over the library resources. Restore this with the version on exit.
+            PlayerSettings.productName = BlockiverseProject.DisplayName;
             string versionName = GetArgumentValue(BuildVersionNameArgument)
                 ?? Environment.GetEnvironmentVariable("UNITY_ANDROID_VERSION_NAME");
             string versionCode = GetArgumentValue(BuildVersionCodeArgument)
@@ -418,28 +529,28 @@ namespace Blockiverse.Editor
             return true;
         }
 
-        static Dictionary<string, string> ReadSigningConfig()
+        static Dictionary<string, string> ReadSigningConfig(string configPath)
         {
-            string configPath = GetArgumentValue(SigningConfigPathArgument);
-
             if (string.IsNullOrWhiteSpace(configPath))
-                return new Dictionary<string, string>(StringComparer.Ordinal);
+                return null;
 
             if (!File.Exists(configPath))
                 throw new FileNotFoundException($"Android signing config was not found: {configPath}", configPath);
 
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
 
-            foreach (string line in File.ReadAllLines(configPath))
+            int lineNumber = 0;
+            foreach (string line in File.ReadLines(configPath))
             {
+                lineNumber++;
                 if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("#", StringComparison.Ordinal))
                     continue;
 
                 int separatorIndex = line.IndexOf('=');
-                if (separatorIndex < 1)
-                    throw new InvalidOperationException($"Invalid Android signing config line: {line}");
-
-                values[line.Substring(0, separatorIndex)] = line.Substring(separatorIndex + 1);
+                // Preserve '=' characters in passwords. Never log a malformed key or value.
+                if (separatorIndex < 1 ||
+                    !values.TryAdd(line.Substring(0, separatorIndex), line.Substring(separatorIndex + 1)))
+                    throw new InvalidOperationException($"Invalid or duplicate Android signing setting on line {lineNumber}.");
             }
 
             return values;
@@ -447,10 +558,13 @@ namespace Blockiverse.Editor
 
         static string RequireValue(Dictionary<string, string> configValues, string environmentVariableName)
         {
-            if (configValues.TryGetValue(environmentVariableName, out string value) && !string.IsNullOrWhiteSpace(value))
-                return value;
-
-            value = Environment.GetEnvironmentVariable(environmentVariableName);
+            // An explicit signing file must be complete. Mixing a partial file with a
+            // different release environment could select the wrong key.
+            string value;
+            if (configValues == null)
+                value = Environment.GetEnvironmentVariable(environmentVariableName);
+            else
+                configValues.TryGetValue(environmentVariableName, out value);
             if (!string.IsNullOrWhiteSpace(value))
                 return value;
 

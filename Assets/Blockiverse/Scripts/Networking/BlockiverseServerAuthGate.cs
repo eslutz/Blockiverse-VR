@@ -25,8 +25,8 @@ namespace Blockiverse.Networking
     ///
     /// - A join secret ("are you invited"): the server sends a random nonce, the client answers
     ///   HMAC(secret, nonce || clientId) (see <see cref="BlockiverseServerAuthProtocol"/>), and
-    ///   verification is constant-time. The nonce makes a captured exchange worthless -- no
-    ///   replay, no offline dictionary attack from one observation.
+    ///   verification is constant-time. A fresh nonce prevents replay across joins. Use a
+    ///   strong random secret and encrypted transport.
     /// - A platform identity ("who are you"): the client sends its Meta user id plus a one-shot
     ///   proof nonce from the Platform SDK; the server validates it against Meta's endpoint via
     ///   an injected validator, giving revocable per-account bans instead of a spoofable local
@@ -43,13 +43,10 @@ namespace Blockiverse.Networking
     {
         const string ChallengeMessage = "Blockiverse.Auth.Challenge";
         const string ResponseMessage = "Blockiverse.Auth.Response";
-        const int MessageBytes = 512;
-        const int ChallengeFlagSecretRequired = 1 << 0;
-        const int ChallengeFlagIdentityRequired = 1 << 1;
-        const int MaxIdentityNonceChars = 256;
         public const float DefaultResponseTimeoutSeconds = 10.0f;
 
         /// <summary>Disconnect reasons surfaced to the failing client.</summary>
+        public const string ReasonPlayerHelloRequired = "PlayerHelloRequired";
         public const string ReasonSecretRequired = "ServerSecretRequired";
         public const string ReasonSecretRejected = "ServerSecretRejected";
         public const string ReasonIdentityRequired = "ServerIdentityRequired";
@@ -72,12 +69,17 @@ namespace Blockiverse.Networking
         Func<string, bool> identityBanCheck;
         float responseTimeoutSeconds = DefaultResponseTimeoutSeconds;
         string clientSecret = string.Empty;
+        public bool AnsweredSecretChallenge { get; private set; }
+        Func<string, bool> playerAccessCheck;
+        byte[] activeClientChallenge;
+        bool answeredChallenge;
 
         sealed class PendingChallenge
         {
             public byte[] Nonce;
             public double Deadline;
             public bool AwaitingIdentityValidation;
+            public bool AwaitingPlayerHello;
             public ulong ClaimedMetaUserId;
         }
 
@@ -91,11 +93,26 @@ namespace Blockiverse.Networking
         /// <summary>Raised on the server when a client completes the challenge.</summary>
         public event Action<ulong> ClientAuthorized;
 
-        /// <summary>Operator-side configuration. An empty secret disables the secret check.</summary>
+        // Inventory may request a PlayerHello before general access. Gameplay, avatar equipment
+        // and chunk broadcasts still require ClientAuthorized.
+        internal event Action<ulong> PlayerHelloReady;
+        internal bool RequiresPlayerAccess => playerAccessCheck != null;
+
+        public void ConfigurePlayerAccess(Func<string, bool> isAllowed)
+        {
+            playerAccessCheck = isAllowed ?? throw new ArgumentNullException(nameof(isAllowed));
+        }
+
+        /// <summary>Operator-side configuration. A required check must be usable.</summary>
         public void ConfigureServer(string secret, bool required, float timeoutSeconds = DefaultResponseTimeoutSeconds)
         {
+            if (required && string.IsNullOrWhiteSpace(secret))
+                throw new ArgumentException("A join secret is required.", nameof(secret));
+            if (!float.IsFinite(timeoutSeconds) || timeoutSeconds <= 0)
+                throw new ArgumentOutOfRangeException(nameof(timeoutSeconds));
+
             serverSecret = secret ?? string.Empty;
-            serverRequiresSecret = required && !string.IsNullOrEmpty(serverSecret);
+            serverRequiresSecret = required;
             responseTimeoutSeconds = Mathf.Max(1.0f, timeoutSeconds);
         }
 
@@ -107,7 +124,9 @@ namespace Blockiverse.Networking
         public void ConfigureIdentityRequirement(
             bool required, IdentityValidator validator, Func<string, bool> banCheck = null)
         {
-            serverRequiresIdentity = required && validator != null;
+            if (required && validator == null)
+                throw new ArgumentNullException(nameof(validator));
+            serverRequiresIdentity = required;
             identityValidator = validator;
             identityBanCheck = banCheck;
         }
@@ -118,7 +137,8 @@ namespace Blockiverse.Networking
             clientSecret = secret ?? string.Empty;
         }
 
-        bool GateActive => serverRequiresSecret || serverRequiresIdentity;
+        bool RequiresChallenge => serverRequiresSecret || serverRequiresIdentity;
+        bool GateActive => RequiresChallenge || RequiresPlayerAccess;
 
         /// <summary>
         /// True when this client may receive world state. Always true while the gate is disabled,
@@ -127,9 +147,30 @@ namespace Blockiverse.Networking
         public bool IsClientAuthorized(ulong clientId) =>
             !GateActive || authorizedClientIds.Contains(clientId);
 
+        internal bool MaySubmitPlayerHello(ulong clientId) =>
+            IsClientAuthorized(clientId) || (pendingByClientId.TryGetValue(clientId, out PendingChallenge pending) &&
+                pending.AwaitingPlayerHello && pending.Deadline > Time.unscaledTimeAsDouble);
+
+        internal bool AdmitPlayer(ulong clientId, string guid)
+        {
+            if (!RequiresPlayerAccess)
+                return IsClientAuthorized(clientId);
+            if (!pendingByClientId.TryGetValue(clientId, out PendingChallenge pending) ||
+                !pending.AwaitingPlayerHello || pending.Deadline <= Time.unscaledTimeAsDouble)
+                return false;
+
+            if (!playerAccessCheck(guid))
+            {
+                Reject(ResolveNetworkManagerOrNull(), clientId, ReasonBanned, "not permitted by the server's access lists");
+                return false;
+            }
+            Authorize(clientId);
+            return true;
+        }
+
         /// <summary>Verified Meta user id for an authorized client, when identity is required.</summary>
         public bool TryGetMetaUserId(ulong clientId, out ulong metaUserId) =>
-            metaUserIdByClientId.TryGetValue(clientId, out metaUserId);
+            metaUserIdByClientId.TryGetValue(clientId, out metaUserId) && IsClientAuthorized(clientId);
 
         void Awake()
         {
@@ -174,7 +215,7 @@ namespace Blockiverse.Networking
 
         void Unsubscribe()
         {
-            UnregisterMessageHandlers();
+            HandleSessionStopped(false);
 
             if (subscribedNetworkManager == null)
                 return;
@@ -242,15 +283,20 @@ namespace Blockiverse.Networking
 
             var pending = new PendingChallenge
             {
-                Nonce = BlockiverseServerAuthProtocol.CreateNonce(),
+                Nonce = RequiresChallenge ? BlockiverseServerAuthProtocol.CreateNonce() : null,
                 Deadline = Time.unscaledTimeAsDouble + responseTimeoutSeconds,
             };
             pendingByClientId[clientId] = pending;
 
-            int flags = (serverRequiresSecret ? ChallengeFlagSecretRequired : 0) |
-                        (serverRequiresIdentity ? ChallengeFlagIdentityRequired : 0);
+            if (!RequiresChallenge)
+            {
+                CompleteChallenge(clientId, pending);
+                return;
+            }
+            int flags = (serverRequiresSecret ? BlockiverseJoinWireCodec.SecretRequired : 0) |
+                        (serverRequiresIdentity ? BlockiverseJoinWireCodec.IdentityRequired : 0);
 
-            using var writer = new FastBufferWriter(MessageBytes, Unity.Collections.Allocator.Temp);
+            using var writer = new FastBufferWriter(BlockiverseJoinWireCodec.ChallengeBytes, Unity.Collections.Allocator.Temp);
             writer.WriteValueSafe(flags);
             writer.WriteValueSafe(BlockiverseServerAuthProtocol.NonceBytes);
             foreach (byte b in pending.Nonce)
@@ -267,6 +313,9 @@ namespace Blockiverse.Networking
 
         void HandleSessionStopped(bool _)
         {
+            activeClientChallenge = null;
+            answeredChallenge = false;
+            AnsweredSecretChallenge = false;
             pendingByClientId.Clear();
             authorizedClientIds.Clear();
             metaUserIdByClientId.Clear();
@@ -277,20 +326,13 @@ namespace Blockiverse.Networking
         {
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
 
-            // Only the server may challenge.
-            if (networkManager == null || senderClientId != NetworkManager.ServerClientId)
+            if (networkManager == null || networkManager.IsServer || senderClientId != NetworkManager.ServerClientId ||
+                activeClientChallenge != null || !BlockiverseJoinWireCodec.TryReadChallenge(reader, out int flags, out byte[] nonce))
                 return;
 
-            reader.ReadValueSafe(out int flags);
-            reader.ReadValueSafe(out int nonceLength);
-            if (nonceLength != BlockiverseServerAuthProtocol.NonceBytes)
-                return;
-
-            var nonce = new byte[nonceLength];
-            for (int i = 0; i < nonceLength; i++)
-                reader.ReadByteSafe(out nonce[i]);
-
-            bool identityWanted = (flags & ChallengeFlagIdentityRequired) != 0;
+            activeClientChallenge = nonce;
+            bool secretWanted = (flags & BlockiverseJoinWireCodec.SecretRequired) != 0;
+            bool identityWanted = (flags & BlockiverseJoinWireCodec.IdentityRequired) != 0;
 
             if (identityWanted && IdentityProofSource != null)
             {
@@ -299,26 +341,27 @@ namespace Blockiverse.Networking
                 ulong localClientId = networkManager.LocalClientId;
                 IdentityProofSource.RequestProof((metaUserId, proofNonce) =>
                     mainThreadActions.Enqueue(() =>
-                        SendChallengeResponse(nonce, localClientId, metaUserId, proofNonce)));
+                        SendChallengeResponse(nonce, localClientId, secretWanted, metaUserId, proofNonce)));
                 return;
             }
 
-            SendChallengeResponse(nonce, networkManager.LocalClientId, 0, null);
+            SendChallengeResponse(nonce, networkManager.LocalClientId, secretWanted, 0, null);
         }
 
-        void SendChallengeResponse(byte[] nonce, ulong localClientId, ulong metaUserId, string proofNonce)
+        void SendChallengeResponse(byte[] nonce, ulong localClientId, bool secretWanted, ulong metaUserId, string proofNonce)
         {
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
-            if (networkManager == null || !networkManager.IsListening ||
-                networkManager.CustomMessagingManager == null)
-            {
+            if (networkManager == null || !networkManager.IsListening || networkManager.LocalClientId != localClientId ||
+                !ReferenceEquals(nonce, activeClientChallenge) || answeredChallenge || networkManager.CustomMessagingManager == null)
                 return;
-            }
 
-            byte[] secretResponse = BlockiverseServerAuthProtocol.ComputeResponse(
-                clientSecret, nonce, localClientId);
+            answeredChallenge = true;
+            byte[] secretResponse = secretWanted
+                ? BlockiverseServerAuthProtocol.ComputeResponse(clientSecret, nonce, localClientId)
+                : null;
 
-            using var writer = new FastBufferWriter(MessageBytes, Unity.Collections.Allocator.Temp);
+            AnsweredSecretChallenge = secretResponse != null;
+            using var writer = new FastBufferWriter(BlockiverseJoinWireCodec.MaxResponseBytes, Unity.Collections.Allocator.Temp);
             if (secretResponse == null)
             {
                 // No secret configured on this client. An explicit zero-length answer lets the
@@ -333,7 +376,8 @@ namespace Blockiverse.Networking
                     writer.WriteByteSafe(b);
             }
 
-            bool hasIdentity = metaUserId != 0 && !string.IsNullOrEmpty(proofNonce);
+            bool hasIdentity = metaUserId != 0 && !string.IsNullOrWhiteSpace(proofNonce) &&
+                               proofNonce.Length <= BlockiverseJoinWireCodec.MaxIdentityNonceChars;
             writer.WriteValueSafe(hasIdentity);
             if (hasIdentity)
             {
@@ -352,72 +396,31 @@ namespace Blockiverse.Networking
                 return;
 
             if (!pendingByClientId.TryGetValue(senderClientId, out PendingChallenge pending) ||
-                pending.AwaitingIdentityValidation)
+                pending.AwaitingIdentityValidation || pending.AwaitingPlayerHello || pending.Deadline <= Time.unscaledTimeAsDouble)
+                return;
+
+            if (!BlockiverseJoinWireCodec.TryReadResponse(reader, out byte[] response, out ulong metaUserId, out string proofNonce))
             {
+                Reject(networkManager, senderClientId, serverRequiresSecret ? ReasonSecretRejected : ReasonIdentityRejected,
+                    "sent an invalid join response");
                 return;
             }
-
-            reader.ReadValueSafe(out int responseLength);
-
-            if (serverRequiresSecret)
+            if (serverRequiresSecret && !BlockiverseServerAuthProtocol.VerifyResponse(
+                    serverSecret, pending.Nonce, senderClientId, response))
             {
-                if (responseLength == 0)
-                {
-                    Reject(networkManager, senderClientId, ReasonSecretRequired, "presented no secret");
-                    return;
-                }
-
-                if (responseLength != BlockiverseServerAuthProtocol.ResponseBytes)
-                {
-                    Reject(networkManager, senderClientId, ReasonSecretRejected, "sent a malformed response");
-                    return;
-                }
-
-                var response = new byte[responseLength];
-                for (int i = 0; i < responseLength; i++)
-                    reader.ReadByteSafe(out response[i]);
-
-                if (!BlockiverseServerAuthProtocol.VerifyResponse(
-                        serverSecret, pending.Nonce, senderClientId, response))
-                {
-                    Reject(networkManager, senderClientId, ReasonSecretRejected, "presented a wrong secret");
-                    return;
-                }
-            }
-            else if (responseLength > 0)
-            {
-                // Skip an unrequested secret block so the identity fields parse from the right
-                // offset.
-                if (responseLength != BlockiverseServerAuthProtocol.ResponseBytes)
-                {
-                    Reject(networkManager, senderClientId, ReasonSecretRejected, "sent a malformed response");
-                    return;
-                }
-
-                for (int i = 0; i < responseLength; i++)
-                    reader.ReadByteSafe(out byte _);
+                Reject(networkManager, senderClientId, response == null ? ReasonSecretRequired : ReasonSecretRejected,
+                    "did not provide a valid join secret");
+                return;
             }
 
             if (!serverRequiresIdentity)
             {
-                Authorize(senderClientId);
+                CompleteChallenge(senderClientId, pending);
                 return;
             }
-
-            reader.ReadValueSafe(out bool hasIdentity);
-            if (!hasIdentity)
+            if (metaUserId == 0)
             {
-                Reject(networkManager, senderClientId, ReasonIdentityRequired,
-                    "presented no platform identity proof");
-                return;
-            }
-
-            reader.ReadValueSafe(out ulong metaUserId);
-            reader.ReadValueSafe(out string proofNonce);
-            if (metaUserId == 0 || string.IsNullOrEmpty(proofNonce) || proofNonce.Length > MaxIdentityNonceChars)
-            {
-                Reject(networkManager, senderClientId, ReasonIdentityRejected,
-                    "presented a malformed identity proof");
+                Reject(networkManager, senderClientId, ReasonIdentityRequired, "presented no platform identity proof");
                 return;
             }
 
@@ -427,45 +430,59 @@ namespace Blockiverse.Networking
             // The validator's HTTP round trip may finish on any thread and after the client
             // disconnected; the queued completion re-checks pending state on the main thread.
             identityValidator(metaUserId, proofNonce, valid =>
-                mainThreadActions.Enqueue(() => CompleteIdentityValidation(senderClientId, valid)));
+                mainThreadActions.Enqueue(() => CompleteIdentityValidation(senderClientId, pending, valid)));
         }
 
-        void CompleteIdentityValidation(ulong clientId, bool valid)
+        void CompleteIdentityValidation(ulong clientId, PendingChallenge expected, bool valid)
         {
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
             if (networkManager == null || !networkManager.IsServer)
                 return;
 
             if (!pendingByClientId.TryGetValue(clientId, out PendingChallenge pending) ||
+                !ReferenceEquals(pending, expected) || pending.Deadline <= Time.unscaledTimeAsDouble ||
                 !pending.AwaitingIdentityValidation)
             {
                 return;
             }
 
+            pending.AwaitingIdentityValidation = false;
             if (!valid)
             {
                 Reject(networkManager, clientId, ReasonIdentityRejected,
-                    $"claimed Meta user {pending.ClaimedMetaUserId} but the proof did not validate");
+                    "presented an invalid identity proof");
                 return;
             }
 
             if (identityBanCheck != null && identityBanCheck($"meta:{pending.ClaimedMetaUserId}"))
             {
                 Reject(networkManager, clientId, ReasonBanned,
-                    $"is banned (meta:{pending.ClaimedMetaUserId})");
+                    "is banned");
                 return;
             }
 
-            metaUserIdByClientId[clientId] = pending.ClaimedMetaUserId;
-            BlockiverseLog.Info(
-                BlockiverseLogCategory.Networking,
-                $"Client {clientId} verified as Meta user {pending.ClaimedMetaUserId}.");
-            Authorize(clientId);
+            CompleteChallenge(clientId, pending);
+        }
+
+        void CompleteChallenge(ulong clientId, PendingChallenge pending)
+        {
+            if (RequiresPlayerAccess)
+            {
+                pending.AwaitingPlayerHello = true;
+                pending.Deadline = Time.unscaledTimeAsDouble + responseTimeoutSeconds;
+            }
+            else
+                Authorize(clientId);
+
+            PlayerHelloReady?.Invoke(clientId);
         }
 
         void Authorize(ulong clientId)
         {
-            pendingByClientId.Remove(clientId);
+            if (!pendingByClientId.Remove(clientId, out PendingChallenge pending))
+                return;
+            if (pending.ClaimedMetaUserId != 0)
+                metaUserIdByClientId[clientId] = pending.ClaimedMetaUserId;
             authorizedClientIds.Add(clientId);
             BlockiverseLog.Info(
                 BlockiverseLogCategory.Networking,
@@ -496,6 +513,7 @@ namespace Blockiverse.Networking
             foreach (ulong clientId in expired)
             {
                 Reject(networkManager, clientId,
+                    pendingByClientId[clientId].AwaitingPlayerHello ? ReasonPlayerHelloRequired :
                     serverRequiresSecret ? ReasonSecretRequired : ReasonIdentityRequired,
                     "did not answer the join challenge in time");
             }

@@ -65,7 +65,10 @@ namespace Blockiverse.Tests.PlayMode
 
             try
             {
-                Vector3 cameraOffset = new(0.75f, 0.0f, -0.25f);
+                // Eliminate the device tracking origin's implicit 1.1176 m lift.
+                // Model a standing player with a real tracked eye height instead.
+                origin.CameraYOffset = 0f;
+                Vector3 cameraOffset = new(0.75f, 1.6f, -0.25f);
                 Vector3 destination = new(2.0f, 0.0f, 3.0f);
 
                 origin.Camera.transform.localPosition = cameraOffset;
@@ -88,8 +91,9 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 Assert.That(origin.Camera.transform.localPosition, Is.EqualTo(cameraOffset));
-                Assert.That(Vector3.Distance(origin.Camera.transform.position, destination), Is.LessThan(0.01f));
-                Assert.That(Vector3.Distance(origin.transform.position, destination - cameraOffset), Is.LessThan(0.01f));
+                Vector3 eyes = destination + Vector3.up * cameraOffset.y;
+                Assert.That(Vector3.Distance(origin.Camera.transform.position, eyes), Is.LessThan(0.01f));
+                Assert.That(Vector3.Distance(origin.transform.position, eyes - cameraOffset), Is.LessThan(0.01f));
             }
             finally
             {
@@ -177,18 +181,15 @@ namespace Blockiverse.Tests.PlayMode
 
                 yield return null;
 
-                Vector3 startPosition = origin.transform.position;
                 Vector3 expectedMoveDirection = Vector3.ProjectOnPlane(origin.Camera.transform.forward, origin.transform.up).normalized;
                 continuousMove.leftHandMoveInput = CreateManualVector2Reader("Left Hand Move", new Vector2(0.0f, 1.0f));
 
-                // Capture the starting position after the first frame so the assertion measures
-                // only the delta from continuous move, not any displacement caused by a
-                // GravityProvider that may be active elsewhere in the scene (e.g. the Boot scene
-                // was loaded by a prior test and not fully unloaded yet).
+                // Let the body transformer consume the new input, then measure planar travel.
                 yield return null;
                 Vector3 positionAfterFirstFrame = origin.transform.position;
                 yield return null;
-                Vector3 delta = origin.transform.position - positionAfterFirstFrame;
+                Vector3 delta = Vector3.ProjectOnPlane(origin.transform.position - positionAfterFirstFrame,
+                    origin.transform.up);
 
                 Assert.That(delta.magnitude, Is.GreaterThan(0.0f));
                 Assert.That(Vector3.Dot(delta.normalized, expectedMoveDirection), Is.GreaterThan(0.95f));
@@ -202,6 +203,7 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator InputRigDisablesContinuousMoveProviderWhenComfortToggleIsOff()
         {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
 
             try
@@ -231,7 +233,15 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 Assert.That(continuousMove.enabled, Is.False);
-                Assert.That(Vector3.Distance(origin.transform.position, disabledPosition), Is.LessThan(0.001f));
+                // Teleport suppresses stick movement. Gravity still acts on this floorless rig.
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 delta = origin.transform.position - disabledPosition;
+                    Assert.That(Vector3.ProjectOnPlane(delta, Vector3.up).magnitude, Is.LessThan(.001f),
+                        $"Unexpected stick movement {delta:F6} while teleport was selected.");
+                    Assert.That(delta.y, Is.LessThanOrEqualTo(.001f), "No input should lift the capsule.");
+                    yield return null;
+                }
             }
             finally
             {
@@ -305,7 +315,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
 
             ComfortSettingsScreenController screen =
-                Object.FindFirstObjectByType<ComfortSettingsScreenController>(FindObjectsInactive.Include);
+                Object.FindAnyObjectByType<ComfortSettingsScreenController>(FindObjectsInactive.Include);
             Assert.That(screen, Is.Not.Null);
             Assert.That(screen.IsBound, Is.True,
                 "The generated comfort screen did not find its elements — the UXML did not load, " +
@@ -700,6 +710,585 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OneLeftControllerCanMoveTurnAndAccessEveryShortcut() =>
+            ExerciseSingleController(BlockiverseControllerRole.Left);
+
+        [UnityTest]
+        public IEnumerator OneRightControllerCanMoveTurnAndAccessEveryShortcut() =>
+            ExerciseSingleController(BlockiverseControllerRole.Right);
+
+        IEnumerator ExerciseSingleController(BlockiverseControllerRole hand)
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            InputActionAsset actions = CreateTestActions();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            bool left = hand == BlockiverseControllerRole.Left;
+            var grip = left ? pad.leftShoulder : pad.rightShoulder;
+            var primary = left ? pad.buttonWest : pad.buttonNorth;
+            var secondary = left ? pad.selectButton : pad.buttonEast;
+            var click = left ? pad.leftStickButton : pad.rightStickButton;
+            var stick = left ? pad.leftStick : pad.rightStick;
+            var otherStick = left ? pad.rightStick : pad.leftStick;
+            var otherGrip = left ? pad.rightShoulder : pad.leftShoulder;
+            var trigger = left ? pad.leftTrigger : pad.rightTrigger;
+            var otherTrigger = left ? pad.rightTrigger : pad.leftTrigger;
+            try
+            {
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.SingleControllerEnabled = true;
+                settings.SingleControllerHand = hand;
+                settings.SnapTurnDegrees = 45f;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                int menu = 0, screens = 0, edits = 0, cycle = 0, use = 0, mine = 0;
+                rig.MenuPressed.AddListener(() => menu++);
+                rig.ScreensPressed.AddListener(() => screens++);
+                rig.HotbarNextPressed.AddListener(() => cycle++);
+                rig.HotbarPreviousPressed.AddListener(() => cycle--);
+                rig.BlockEditingTogglePressed.AddListener(() => edits++);
+                rig.BreakPressed.AddListener(() =>
+                {
+                    if (rig.PlaceModifierActive) use++;
+                    else mine++;
+                });
+                yield return null;
+                Assert.That(rig.ActiveMoveHand, Is.EqualTo(hand));
+                Assert.That(rig.ActiveToolHand, Is.EqualTo(hand));
+                Assert.That(rig.ActiveTurnHand, Is.EqualTo(hand));
+                Assert.That(rig.AllowsTeleport(hand), Is.True);
+                Assert.That(rig.AllowsTeleport(left ? BlockiverseControllerRole.Right : BlockiverseControllerRole.Left), Is.False);
+                // The fixture queues deltas. Two packed button edits in the same frame can
+                // restore the old bit on the second edit, so advance between button changes.
+                Press(otherGrip);
+                Press(otherTrigger);
+                Set(otherStick, Vector2.up);
+                yield return null;
+                Assert.That(rig.IsUiPressHeld, Is.False, "An unused controller cannot block the journal");
+                Assert.That((screens, mine, use), Is.EqualTo((0, 0, 0)));
+                Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
+                Release(otherGrip);
+                yield return null;
+                Release(otherTrigger);
+                Set(otherStick, Vector2.zero);
+
+                Set(stick, Vector2.up);
+                Press(click);
+                yield return null;
+                Assert.That(rig.MoveInput.y, Is.GreaterThan(0.9f));
+                Assert.That(rig.SprintActive, Is.True);
+                Assert.That((edits, menu), Is.EqualTo((0, 0)));
+                Release(click);
+                Set(stick, Vector2.zero);
+                Press(primary);
+                yield return null;
+                Assert.That(rig.JumpProvider.jumpInput.ReadIsPerformed(), Is.True);
+                Assert.That(rig.ResolveJumpActionForCurrentControls().IsPressed(), Is.True);
+                Release(primary);
+                yield return null;
+                Assert.That(rig.JumpProvider.jumpInput.ReadIsPerformed(), Is.False);
+                Press(secondary);
+                yield return null;
+                Assert.That(rig.CrouchHeldRaw, Is.True);
+                Release(secondary);
+                yield return null;
+                Press(trigger);
+                yield return null;
+                Assert.That(mine, Is.EqualTo(1));
+                Assert.That(rig.IsUiPressHeld, Is.True);
+                Release(trigger);
+                yield return null;
+                Assert.That(rig.IsUiPressHeld, Is.False);
+                Press(grip);
+                yield return null;
+                Assert.That(rig.AllowsTeleport(hand), Is.False);
+                Press(trigger);
+                yield return null;
+                Assert.That(use, Is.EqualTo(1));
+                Release(trigger);
+
+                Set(stick, Vector2.right);
+                yield return null;
+                yield return null;
+                Assert.That(Mathf.DeltaAngle(origin.transform.eulerAngles.y, 45f), Is.EqualTo(0f).Within(0.1f));
+                Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
+                Set(stick, Vector2.zero);
+                yield return null;
+                Set(stick, Vector2.up);
+                yield return null;
+                yield return null;
+                Assert.That(cycle, Is.EqualTo(1));
+                Release(grip);
+                yield return null;
+                Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero), "Release order must never launch the player.");
+                Assert.That(rig.AllowsTeleport(hand), Is.False);
+                Set(stick, Vector2.zero);
+                Press(grip);
+                yield return null;
+                Set(stick, Vector2.down);
+                yield return null;
+                Assert.That(cycle, Is.Zero);
+                Set(stick, Vector2.zero);
+
+                Press(primary);
+                yield return null;
+                Assert.That(rig.PlaceModifierActive, Is.True, "Grip should remain held while editing.");
+                Assert.That(primary.isPressed, Is.True);
+                Assert.That(edits, Is.EqualTo(1), $"World input {BlockiverseRuntimeState.AllowWorldInput}, " +
+                    $"button consumed {rig.ResolveJumpActionForCurrentControls() == null}, menu {menu}, screens {screens}");
+                Release(grip);
+                yield return null;
+                Assert.That(rig.ResolveJumpActionForCurrentControls(), Is.Null);
+                Assert.That(rig.JumpProvider.jumpInput.ReadIsPerformed(), Is.False);
+                Release(primary);
+                yield return null;
+                Press(grip);
+                yield return null;
+                Press(secondary);
+                yield return null;
+                Assert.That(screens, Is.EqualTo(1));
+                Assert.That(rig.CrouchHeldRaw, Is.False);
+                Release(secondary);
+                yield return null;
+                Press(click);
+                yield return null;
+                Assert.That(menu, Is.EqualTo(1));
+                Assert.That(rig.SprintActive, Is.False);
+                BlockiverseRuntimeState.SetRouterState(true, false);
+                Release(click);
+                yield return null;
+                Press(click);
+                yield return null;
+                Assert.That(menu, Is.EqualTo(2), "Grip + click also works as Back.");
+                Release(click);
+                yield return null;
+                Release(grip);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                settings.SingleControllerEnabled = false;
+                yield return null;
+                Assert.That(rig.ActiveToolHand, Is.EqualTo(BlockiverseControllerRole.Right));
+                Assert.That(rig.ActiveMoveHand, Is.EqualTo(BlockiverseControllerRole.Left));
+                Assert.That(move.leftHandMoveInput.inputActionReference, Is.Not.Null);
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TeleportSnapAndUiRespectOneHapticIntensityAndOnlyTheChosenController()
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            InputActionAsset actions = CreateTestActions();
+            try
+            {
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+                settings.DominantHand = BlockiverseControllerRole.Right;
+                var feedback = rigObject.AddComponent<BlockiverseFeedbackSettings>();
+                feedback.HapticIntensity = 0.25f;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                var left = Controller(BlockiverseControllerRole.Left);
+                var right = Controller(BlockiverseControllerRole.Right);
+                var impulses = new List<(BlockiverseControllerRole hand, float amplitude)>();
+                left.ImpulseRequested += p => impulses.Add((left.Role, p.Amplitude));
+                right.ImpulseRequested += p => impulses.Add((right.Role, p.Amplitude));
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                rig.ConfigureTeleportFeedback(null);
+                var ui = rigObject.AddComponent<BlockiverseInteractionHaptics>();
+                ui.ConfigureFeedbackSettings(feedback);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                yield return null;
+
+                Assert.That(teleport.QueueTeleportRequest(new TeleportRequest
+                {
+                    destinationPosition = Vector3.right,
+                    destinationRotation = Quaternion.identity,
+                    matchOrientation = MatchOrientation.None
+                }), Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(impulses, Is.EquivalentTo(new[]
+                {
+                    (left.Role, BlockiverseHapticPattern.TeleportLand.Amplitude * 0.25f),
+                    (right.Role, BlockiverseHapticPattern.TeleportLand.Amplitude * 0.25f)
+                }));
+
+                settings.SingleControllerHand = left.Role;
+                settings.SingleControllerEnabled = true;
+                yield return null;
+                impulses.Clear();
+                PlayAll();
+                Assert.That(impulses, Is.EqualTo(new[]
+                {
+                    (left.Role, BlockiverseHapticPattern.SnapTurn.Amplitude * 0.25f),
+                    (left.Role, BlockiverseHapticPattern.TeleportLand.Amplitude * 0.25f),
+                    (left.Role, BlockiverseHapticPattern.UiClick.Amplitude * 0.25f)
+                }));
+                impulses.Clear();
+                feedback.HapticsEnabled = false;
+                PlayAll();
+                feedback.HapticsEnabled = true;
+                feedback.HapticIntensity = 0f;
+                PlayAll();
+                feedback.HapticIntensity = 1f;
+                rig.SetSessionAvailability(false, true, true);
+                PlayAll();
+                Assert.That(impulses, Is.Empty);
+
+                void PlayAll()
+                {
+                    InvokePrivate(rig, "PlaySnapTurnHaptic");
+                    InvokePrivate(rig, "PlayTeleportCue");
+                    ui.PlayUiClick();
+                }
+
+                BlockiverseControllerHaptics Controller(BlockiverseControllerRole role)
+                {
+                    var child = new GameObject(role.ToString());
+                    child.transform.SetParent(rigObject.transform, false);
+                    var controller = child.AddComponent<BlockiverseControllerHaptics>();
+                    controller.Configure(role);
+                    return controller;
+                }
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HeldTeleportCanAcquireAndChangeTerrainThenLandOnRelease()
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            InputActionAsset actions = CreateTestActions();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            GameObject terrain = new("Teleport test terrain");
+            try
+            {
+                // Keep both the rig and the slabs above any streamed world colliders.
+                terrain.transform.position = origin.transform.position = Vector3.up * 256f;
+                // RepairRuntimeTracking installs real gravity. Stand on a solid
+                // starting block while aiming at the separate destination slabs.
+                terrain.layer = BlockiverseProject.InteractionLayerIndex;
+                var platform = terrain.AddComponent<BoxCollider>();
+                platform.center = new Vector3(0f, -.5f, -.5f);
+                platform.size = new Vector3(3f, 1f, 2f);
+                Physics.SyncTransforms();
+
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.SingleControllerEnabled = false;
+                settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                // On the real controller the same stick deflection enables the ray
+                // and selects a destination. Selection may begin several frames later.
+                actions.FindActionMap(BlockiverseInputActionNames.RightHandMap)
+                    .FindAction(BlockiverseInputActionNames.TeleportSelect).ApplyBindingOverride("<Gamepad>/leftShoulder");
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                var rays = CreateRayMediator(rigObject, "Right Controller", BlockiverseControllerRole.Right,
+                    rig, settings, out _, out _);
+                rig.RepairRuntimeTracking();
+                var arc = rays.TeleportRay;
+                int landings = 0;
+                teleport.locomotionEnded += _ => landings++;
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                yield return null;
+                yield return null;
+
+                var start = origin.transform.position;
+                origin.Camera.transform.position = start + Vector3.up * 1.6f;
+                var aim = arc.rayOriginTransform;
+                // The test owns this pose instead of the live OpenXR driver.
+                aim.GetComponent<BlockiverseAimPoseRayOrigin>().enabled = false;
+                aim.SetPositionAndRotation(start + new Vector3(-1, 1.2f, 0), Quaternion.Euler(20f, 0f, 0f));
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(arc.isActiveAndEnabled, Is.True);
+                Assert.That(arc.hasSelection, Is.False);
+
+                TeleportationArea Surface(float x)
+                {
+                    var slab = new GameObject("Chunk") { layer = BlockiverseProject.InteractionLayerIndex };
+                    slab.transform.SetParent(terrain.transform, false);
+                    slab.transform.position = start + new Vector3(x, -.5f, 6f);
+                    slab.AddComponent<BoxCollider>().size = new Vector3(3.9f, 1f, 12f);
+                    return slab.AddComponent<VoxelTeleportationArea>();
+                }
+
+                var first = Surface(-2);
+                var next = Surface(2);
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out var hit), Is.True, "The projectile must hit the slab.");
+                Assert.That(hit.collider.gameObject, Is.EqualTo(first.gameObject));
+                Assert.That(arc.IsSelecting(first), Is.True, "A held stick needs to acquire the target after activation.");
+                aim.position += 2f * Vector3.right;
+                yield return null;
+                yield return null;
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider.gameObject, Is.EqualTo(next.gameObject));
+                Assert.That(arc.IsSelecting(next), Is.True, "Aim must follow the current chunk.");
+
+                // Keep the ray clear beneath an overhang too low for the player.
+                var roof = new GameObject("Overhang") { layer = BlockiverseProject.InteractionLayerIndex };
+                roof.transform.SetParent(terrain.transform, false);
+                roof.transform.position = hit.point + Vector3.up * 1.35f;
+                roof.AddComponent<BoxCollider>().size = new Vector3(1f, .1f, 1f);
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider.gameObject, Is.EqualTo(next.gameObject));
+                Assert.That(arc.IsHovering(next), Is.False, "Do not advertise an obstructed landing.");
+                Assert.That(arc.hasSelection, Is.False, "Insufficient headroom.");
+                Assert.That(landings, Is.Zero, "Losing a valid target is not a release.");
+                roof.SetActive(false);
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True, "A cleared destination can be selected again.");
+
+                var wall = new GameObject("Vertical voxel face") { layer = BlockiverseProject.InteractionLayerIndex };
+                wall.transform.SetParent(terrain.transform, false);
+                wall.transform.position = start + new Vector3(1f, 1f, 1.5f);
+                wall.AddComponent<BoxCollider>().size = new Vector3(1f, 2f, 1f);
+                var side = wall.AddComponent<VoxelTeleportationArea>();
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider.gameObject, Is.EqualTo(wall));
+                Assert.That(arc.IsHovering(side) || arc.hasSelection, Is.False, "Cannot stand on a wall.");
+                Release(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                wall.SetActive(false);
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(arc.IsSelecting(next), Is.True);
+                Assert.That(arc.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(landings, Is.Zero);
+                Assert.That(Vector3.Distance(origin.transform.position, start), Is.LessThan(.01f));
+                Release(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.That(landings, Is.EqualTo(1));
+                Assert.That(Vector3.Distance(origin.transform.position, hit.point), Is.LessThan(.06f));
+                Assert.That(arc.isActiveAndEnabled, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(terrain);
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DeepWaterTeleportArrivesTreadingWithoutAnInvoluntaryDive()
+        {
+            GameObject rigObject = SwimRigFixture.CreateXrOrigin(out XROrigin origin);
+            InputActionAsset actions = CreateTestActions();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            GameObject terrain = new("Pool rim") { layer = BlockiverseProject.InteractionLayerIndex };
+            try
+            {
+                SwimRigFixture.CreateWorldWithADeepPool(terrain);
+                var world = terrain.GetComponent<CreativeWorldManager>();
+                terrain.AddComponent<VoxelChunkTarget>().Configure(world.World);
+                var platform = terrain.AddComponent<BoxCollider>();
+                platform.center = new Vector3(4.5f, 8.5f, 1.5f);
+                platform.size = new Vector3(2f, 1f, 1.5f);
+                origin.transform.position = new Vector3(4.5f, 9.02f, 1.5f);
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.SingleControllerEnabled = false;
+                settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+                settings.SwimPassiveSinkEnabled = false;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                actions.FindActionMap(BlockiverseInputActionNames.RightHandMap)
+                    .FindAction(BlockiverseInputActionNames.TeleportSelect).ApplyBindingOverride("<Gamepad>/leftShoulder");
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                var rays = CreateRayMediator(rigObject, "Right Controller", BlockiverseControllerRole.Right,
+                    rig, settings, out _, out _);
+                rig.RepairRuntimeTracking();
+                rig.SwimProvider.Configure(rig, world, rig.GravityProvider, null, origin.Camera.transform);
+                var water = new GameObject("Deep water") { layer = BlockiverseProject.FluidLayerIndex };
+                water.transform.SetParent(terrain.transform, false);
+                water.transform.position = new Vector3(4.5f, 8.5f, 4.5f);
+                water.AddComponent<BoxCollider>().size = new Vector3(3, 1, 3);
+                var area = water.AddComponent<VoxelTeleportationArea>();
+                int landings = 0;
+                teleport.locomotionEnded += _ => landings++;
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+
+                var start = origin.transform.position;
+                origin.Camera.transform.position = start + Vector3.up * 1.6f;
+                var aim = rays.TeleportRay.rayOriginTransform;
+                aim.GetComponent<BlockiverseAimPoseRayOrigin>().enabled = false;
+                aim.SetPositionAndRotation(start + Vector3.up * 1.2f, Quaternion.Euler(20f, 0f, 0f));
+                Press(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                Assert.That(rays.TeleportRay.IsSelecting(area), Is.True);
+                Assert.That(rig.SwimProvider.State, Is.EqualTo(SwimState.Dry));
+                Release(pad.leftShoulder);
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.That(landings, Is.EqualTo(1));
+                float landingHeight = origin.transform.position.y;
+                for (float t = 0; t < 1.2f; t += Time.deltaTime)
+                {
+                    Assert.That(rig.SwimProvider.State, Is.EqualTo(SwimState.Surfaced));
+                    Assert.That(rig.SwimProvider.Submersion.BodySubmerged, Is.True, "Enter directly at treading depth.");
+                    Assert.That(rig.SwimProvider.GravityLockHeld, Is.True);
+                    Assert.That(origin.Camera.transform.position.y, Is.GreaterThan(9.1f));
+                    Assert.That(origin.transform.position.y, Is.EqualTo(landingHeight).Within(.05f));
+                    yield return null;
+                }
+                Assert.That(rig.SwimProvider.VerticalVelocity, Is.Zero.Within(.01f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(terrain);
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OverlayCancelsTeleportAndRearmsOnlyAfterActiveControlsAreReleased()
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            InputActionAsset actions = CreateTestActions();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.DominantHand = BlockiverseControllerRole.Right;
+                settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                int presses = 0;
+                rig.BreakPressed.AddListener(() => presses++);
+                yield return null;
+                CreateRayMediator(rigObject, "Right Controller", BlockiverseControllerRole.Right, rig,
+                    settings, out var interaction, out var arc);
+                Press(pad.leftShoulder);
+                yield return null;
+                Assert.That(arc.activeSelf, Is.True);
+                var start = origin.transform.position;
+                Assert.That(teleport.QueueTeleportRequest(new TeleportRequest
+                {
+                    destinationPosition = start + 3f * Vector3.right,
+                    destinationRotation = Quaternion.identity,
+                    matchOrientation = MatchOrientation.None
+                }), Is.True);
+                rig.SetSessionAvailability(true, false, true);
+                Assert.That(arc.activeSelf, Is.False, "An interruption must not submit a teleport on release.");
+                Assert.That(interaction.activeSelf, Is.False);
+                Assert.That(turn.enabled, Is.False);
+                Assert.That(teleport.QueueTeleportRequest(new TeleportRequest
+                {
+                    destinationPosition = start + Vector3.right,
+                    matchOrientation = MatchOrientation.None
+                }), Is.False, "Requests from a stale pointer must be rejected.");
+                Release(pad.leftShoulder);
+                Press(pad.rightTrigger);
+                Press(pad.buttonNorth);
+                Set(pad.rightStick, Vector2.up);
+                yield return null;
+                rig.SetSessionAvailability(true, true, true);
+                yield return null;
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.True);
+                Assert.That(rig.IsBreakHeld, Is.False);
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f),
+                    "A queued destination survived the interruption.");
+                Assert.That(rig.ResolveJumpActionForCurrentControls(), Is.Null);
+                Assert.That(rig.AllowsTeleport(BlockiverseControllerRole.Right), Is.False);
+                Assert.That(interaction.activeSelf || arc.activeSelf, Is.False);
+                Release(pad.buttonNorth);
+                Set(pad.rightStick, Vector2.zero);
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.True, "The trigger is still held.");
+                Release(pad.rightTrigger);
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.False);
+                Assert.That(interaction.activeSelf, Is.True);
+                Assert.That(arc.activeSelf, Is.False);
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
+                Assert.That(presses, Is.Zero);
+                Press(pad.rightTrigger);
+                yield return null;
+                Assert.That(presses, Is.EqualTo(1));
+                Release(pad.rightTrigger);
+                var destination = new TeleportRequest
+                {
+                    destinationPosition = start + 2f * Vector3.right,
+                    destinationRotation = Quaternion.identity,
+                    matchOrientation = MatchOrientation.None
+                };
+                Assert.That(teleport.QueueTeleportRequest(destination), Is.True);
+                rig.LocomotionSuppressed = true;
+                rig.LocomotionSuppressed = false;
+                yield return null;
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
+                Assert.That(teleport.QueueTeleportRequest(destination), Is.True);
+                yield return null;
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f));
+
+                settings.SingleControllerHand = BlockiverseControllerRole.Right;
+                settings.SingleControllerEnabled = true;
+                rig.LocomotionSuppressed = true;
+                rig.SetSessionAvailability(true, true, false);
+                Set(pad.leftStick, Vector2.up);
+                Set(pad.rightStick, Vector2.up);
+                rig.SetSessionAvailability(true, true, true);
+                yield return null;
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.True);
+                Set(pad.rightStick, Vector2.zero);
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.False, "An unused controller must not prevent recovery.");
+                Assert.That(rig.LocomotionSuppressed, Is.True, "World loading still owns its gate.");
+                rig.LocomotionSuppressed = false;
+                Assert.That(rig.LocomotionSuppressed, Is.False);
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RightHandedModeUsesSupportSprintAndDominantCrouch()
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
@@ -924,8 +1513,8 @@ namespace Blockiverse.Tests.PlayMode
                 interactionObject.transform.SetParent(controllerObject.transform, false);
                 teleportObject.transform.SetParent(controllerObject.transform, false);
 
-                XRRayInteractor interactionRay = interactionObject.AddComponent<XRRayInteractor>();
-                XRRayInteractor teleportRay = teleportObject.AddComponent<XRRayInteractor>();
+                XRRayInteractor interactionRay = BlockiversePlayModeSceneTestUtility.AddTestRay(interactionObject);
+                XRRayInteractor teleportRay = BlockiversePlayModeSceneTestUtility.AddTestRay(teleportObject);
                 controllerObject.SetActive(true);
 
                 BlockiverseLocomotionRayMediator mediator = controllerObject.AddComponent<BlockiverseLocomotionRayMediator>();
@@ -952,6 +1541,13 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
 
                 Assert.That(anchor.IsTracked, Is.True);
+                Assert.That(interactionObject.activeSelf, Is.True);
+                anchor.enabled = false;
+                yield return null;
+                Assert.That(anchor.IsTracked, Is.False);
+                Assert.That(interactionObject.activeSelf, Is.False);
+                anchor.enabled = true;
+                yield return null;
                 Assert.That(interactionObject.activeSelf, Is.True);
             }
             finally
@@ -1017,8 +1613,8 @@ namespace Blockiverse.Tests.PlayMode
             {
                 interactionObject.transform.SetParent(controllerObject.transform, false);
                 teleportObject.transform.SetParent(controllerObject.transform, false);
-                XRRayInteractor interactionRay = interactionObject.AddComponent<XRRayInteractor>();
-                XRRayInteractor teleportRay = teleportObject.AddComponent<XRRayInteractor>();
+                XRRayInteractor interactionRay = BlockiversePlayModeSceneTestUtility.AddTestRay(interactionObject);
+                XRRayInteractor teleportRay = BlockiversePlayModeSceneTestUtility.AddTestRay(teleportObject);
                 BlockiverseLocomotionRayMediator mediator = controllerObject.AddComponent<BlockiverseLocomotionRayMediator>();
 
                 mediator.Configure(
@@ -1074,8 +1670,8 @@ namespace Blockiverse.Tests.PlayMode
                 var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
                 inputRig.Configure(actions);
 
-                XRRayInteractor interactionRay = interactionObject.AddComponent<XRRayInteractor>();
-                XRRayInteractor teleportRay = teleportObject.AddComponent<XRRayInteractor>();
+                XRRayInteractor interactionRay = BlockiversePlayModeSceneTestUtility.AddTestRay(interactionObject);
+                XRRayInteractor teleportRay = BlockiversePlayModeSceneTestUtility.AddTestRay(teleportObject);
                 teleportObject.SetActive(false);
                 BlockiverseLocomotionRayMediator mediator = controllerObject.AddComponent<BlockiverseLocomotionRayMediator>();
                 mediator.Configure(
@@ -1143,7 +1739,7 @@ namespace Blockiverse.Tests.PlayMode
             mediator = rigObject.AddComponent<LocomotionMediator>();
             mediator.xrOrigin = origin;
 
-            teleport = rigObject.AddComponent<TeleportationProvider>();
+            teleport = rigObject.AddComponent<BlockiverseTeleportationProvider>();
             teleport.mediator = mediator;
             teleport.delayTime = 0.0f;
 
@@ -1195,11 +1791,11 @@ namespace Blockiverse.Tests.PlayMode
 
             interactionObject = new("Interaction Ray");
             interactionObject.transform.SetParent(controllerObject.transform, false);
-            XRRayInteractor interactionRay = interactionObject.AddComponent<XRRayInteractor>();
+            XRRayInteractor interactionRay = BlockiversePlayModeSceneTestUtility.AddTestRay(interactionObject);
 
             teleportObject = new("Teleport Ray");
             teleportObject.transform.SetParent(controllerObject.transform, false);
-            XRRayInteractor teleportRay = teleportObject.AddComponent<XRRayInteractor>();
+            XRRayInteractor teleportRay = BlockiversePlayModeSceneTestUtility.AddTestRay(teleportObject);
 
             BlockiverseLocomotionRayMediator mediator = controllerObject.AddComponent<BlockiverseLocomotionRayMediator>();
             mediator.Configure(inputRig, settings, interactionRay, teleportRay, hand);
@@ -1222,6 +1818,7 @@ namespace Blockiverse.Tests.PlayMode
                 "<Gamepad>/leftStick",
                 expectedControlLayout: "Vector2");
             leftHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/leftTrigger");
+            leftHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<Gamepad>/leftTrigger");
             leftHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/leftShoulder");
             leftHand.AddAction(BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, "<Gamepad>/buttonWest");
             leftHand.AddAction(BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, "<Gamepad>/select");
@@ -1243,6 +1840,7 @@ namespace Blockiverse.Tests.PlayMode
                 "<Gamepad>/rightStick",
                 expectedControlLayout: "Vector2");
             rightHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/rightTrigger");
+            rightHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<Gamepad>/rightTrigger");
             rightHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/rightShoulder");
             rightHand.AddAction(BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, "<Gamepad>/buttonNorth");
             rightHand.AddAction(BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, "<Gamepad>/buttonEast");

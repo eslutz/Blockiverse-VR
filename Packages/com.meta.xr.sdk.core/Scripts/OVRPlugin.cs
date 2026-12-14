@@ -113,7 +113,7 @@ public static partial class OVRPlugin
 #if OVRPLUGIN_UNSUPPORTED_PLATFORM && OVRPLUGIN_QPL_UNSUPPORTED_PLATFORM
     public static readonly System.Version wrapperVersion = _versionZero;
 #else
-    public static readonly System.Version wrapperVersion = OVRP_1_205_0.version;
+    public static readonly System.Version wrapperVersion = OVRP_1_210_0.version;
 #endif
 
 #if !(OVRPLUGIN_UNSUPPORTED_PLATFORM && OVRPLUGIN_QPL_UNSUPPORTED_PLATFORM)
@@ -602,7 +602,7 @@ public static partial class OVRPlugin
         Meta_Quest_Pro = 10,
         Meta_Quest_3 = 11,
         Meta_Quest_3S = 12,
-        Placeholder_13,
+        Meta_VR_Glasses,
         Placeholder_14,
         Placeholder_15,
         Placeholder_16,
@@ -622,7 +622,7 @@ public static partial class OVRPlugin
         Meta_Link_Quest_Pro,
         Meta_Link_Quest_3,
         Meta_Link_Quest_3S,
-        PC_Placeholder_4106,
+        Meta_Link_VR_Glasses,
         PC_Placeholder_4107,
         PC_Placeholder_4108,
         PC_Placeholder_4109,
@@ -666,8 +666,7 @@ public static partial class OVRPlugin
     {
         return shape == OverlayShape.ReconstructionPassthrough
                || shape == OverlayShape.KeyboardHandsPassthrough
-               || shape == OverlayShape.KeyboardMaskedHandsPassthrough
-               || shape == OverlayShape.SurfaceProjectedPassthrough;
+               || shape == OverlayShape.KeyboardMaskedHandsPassthrough;
     }
 
     public enum Step
@@ -3238,6 +3237,35 @@ public static partial class OVRPlugin
     }
 
 
+    /// <summary>
+    /// Contains the current eye gaze interaction pose and tracking status.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct EyeGazeInteractionState
+    {
+        /// <summary>
+        /// The eye gaze interaction pose.
+        /// </summary>
+        public Posef Pose;
+
+        internal Bool _isValid;
+
+        /// <summary>
+        /// True if the eye gaze interaction pose is valid, otherwise false.
+        /// </summary>
+        public bool IsValid => _isValid == Bool.True;
+
+        /// <summary>
+        /// The timestamp associated with the eye gaze interaction state.
+        /// </summary>
+        public double Time;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct EyeGazeInteractionStateInternal
+    {
+        public EyeGazeInteractionState EyeGazeInteraction;
+    }
 
     public enum ColorSpace
     {
@@ -5671,7 +5699,7 @@ public static partial class OVRPlugin
 #else
         if (version >= OVRP_1_86_0.version)
         {
-            Result result = OVRP_1_86_0.ovrp_SetControllerDrivenHandPoses(controllerDrivenHandPoses ? Bool.True : Bool.False);
+            Result result = Shim.ovrp_SetControllerDrivenHandPoses(controllerDrivenHandPoses ? Bool.True : Bool.False);
             return (result == Result.Success);
         }
 
@@ -5686,7 +5714,7 @@ public static partial class OVRPlugin
 #else
         if (version >= OVRP_1_87_0.version)
         {
-            Result result = OVRP_1_87_0.ovrp_SetControllerDrivenHandPosesAreNatural(controllerDrivenHandPosesAreNatural ? Bool.True : Bool.False);
+            Result result = Shim.ovrp_SetControllerDrivenHandPosesAreNatural(controllerDrivenHandPosesAreNatural ? Bool.True : Bool.False);
             return (result == Result.Success);
         }
 
@@ -5955,7 +5983,7 @@ public static partial class OVRPlugin
 #else
         if(version >= OVRP_1_116_0.version)
         {
-            Result result = OVRP_1_116_0.ovrp_SetWideMotionMode2HandPosesEnabled(enabled ? Bool.True : Bool.False);
+            Result result = Shim.ovrp_SetWideMotionMode2HandPosesEnabled(enabled ? Bool.True : Bool.False);
             return (result == Result.Success);
         }
         return false;
@@ -8351,6 +8379,7 @@ public static partial class OVRPlugin
         // For older API versions, we need to get the metadata JSON
         string metadataJson = eventData.GetMetadata();
 
+        // ovrp_SendUnifiedEventV3 and older have no event status parameter, so eventData.result is not sent.
         if (version >= OVRP_1_114_0.version) {
             return OVRP_1_114_0.ovrp_SendUnifiedEventV3(isEssential, ProductTypeToString(productType), eventData.eventName,
                 metadataJson, eventData.project_name, eventData.entrypoint, eventData.project_guid,
@@ -9593,6 +9622,15 @@ public static partial class OVRPlugin
 
 
     public static OVRHandSkeletonVersion HandSkeletonVersion { get; private set; } = OVRHandSkeletonVersion.OVR;
+
+    // The native skeleton version goes back to its default with each new XR session, but without a
+    // domain reload this cache would still hold the last session's value, and OVRManager only calls
+    // SetHandSkeletonVersion when the cache differs from the requested version.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetHandSkeletonVersion()
+    {
+        HandSkeletonVersion = OVRHandSkeletonVersion.OVR;
+    }
 
     private static Quaternion LeftBoneRotator = Quaternion.AngleAxis(180f, Vector3.right) * Quaternion.AngleAxis(270f, Vector3.up);
     private static Quaternion RightBoneRotator = Quaternion.AngleAxis(270f, Vector3.up);
@@ -11062,6 +11100,74 @@ public static partial class OVRPlugin
 #endif
     }
 
+    /// <summary>
+    /// True if eye gaze interaction is enabled, otherwise false.
+    /// </summary>
+    public static bool eyeGazeInteractionsEnabled =>
+#if OVRPLUGIN_UNSUPPORTED_PLATFORM
+        false;
+#else
+        version >= OVRP_1_101_0.version &&
+        OVRP_1_101_0.ovrp_GetEyeGazeInteractionsEnabled(out var val) == Result.Success &&
+        val == Bool.True;
+#endif // OVRPLUGIN_UNSUPPORTED_PLATFORM
+
+    /// <summary>
+    /// True if eye gaze interaction is supported, otherwise false.
+    /// </summary>
+    public static bool eyeGazeInteractionsSupported =>
+#if OVRPLUGIN_UNSUPPORTED_PLATFORM
+        false;
+#else
+        version >= OVRP_1_101_0.version &&
+        OVRP_1_101_0.ovrp_GetEyeGazeInteractionsSupported(out var val) == Result.Success &&
+        val == Bool.True;
+#endif // OVRPLUGIN_UNSUPPORTED_PLATFORM
+
+    private static EyeGazeInteractionStateInternal cachedEyeGazeInteractionState =
+        new EyeGazeInteractionStateInternal();
+
+    /// <summary>
+    /// Gets the current eye gaze interaction state.
+    /// </summary>
+    /// <param name="stepId">The tracking step to query.</param>
+    /// <param name="frameIndex">The frame index to query.</param>
+    /// <param name="eyeGazeInteractionState">The eye gaze interaction state to populate.</param>
+    /// <returns>True if the eye gaze interaction state was retrieved successfully, otherwise false.</returns>
+    public static bool GetEyeGazeInteractionState(Step stepId, int frameIndex,
+        ref EyeGazeInteractionState eyeGazeInteractionState)
+    {
+#if OVRPLUGIN_UNSUPPORTED_PLATFORM
+        return false;
+#else
+        if (nativeXrApi == XrApi.OpenXR && stepId == Step.Physics)
+        {
+            Debug.LogWarning("EyeTrack Step.Physics is deprecated when using OpenXR");
+            stepId = Step.Render;
+        }
+
+        if (version >= OVRP_1_79_0.version)
+        {
+            Result res =
+                OVRP_1_79_0.ovrp_GetEyeGazeInteractionState(stepId, frameIndex, out cachedEyeGazeInteractionState);
+            if (res == Result.Success)
+            {
+                eyeGazeInteractionState =
+                    cachedEyeGazeInteractionState.EyeGazeInteraction;
+                return true;
+            }
+            else
+            {
+                Debug.LogWarning($"EyeTrack {nameof(GetEyeGazeInteractionState)} failed");
+                return false;
+            }
+        }
+        else
+        {
+            return false;
+        }
+#endif
+    }
 
     public static bool StartEyeTracking() =>
 #if OVRPLUGIN_UNSUPPORTED_PLATFORM
@@ -12948,10 +13054,14 @@ public static partial class OVRPlugin
 
     public static Result RequestFastMotionMode(bool request)
     {
+#if OVRPLUGIN_UNSUPPORTED_PLATFORM
+        return Result.Failure_Unsupported;
+#else
         if (version < OVRP_1_114_0.version)
             return Result.Failure_NotYetImplemented;
 
-        return OVRP_1_114_0.ovrp_RequestFastMotionMode(request);
+        return Shim.ovrp_RequestFastMotionMode(request);
+#endif
     }
 
     public static Result GetHandPoseSourceInferred(int frameIndex, Hand hand, out bool poseInferred)
@@ -13215,6 +13325,8 @@ public static partial class OVRPlugin
             if (version >= OVRP_1_71_0.version)
             {
                 OVRP_1_71_0.ovrp_UnityOpenXR_OnInstanceDestroy(xrInstance);
+                // The native plugin shut down and its new instance starts on the OVR skeleton again.
+                HandSkeletonVersion = OVRHandSkeletonVersion.OVR;
             }
 #endif
         }
@@ -14307,6 +14419,7 @@ public static partial class OVRPlugin
 #endif
         }
     }
+
 
     private const string pluginName = "OVRPlugin";
     private static System.Version _versionZero = new System.Version(0, 0, 0);
@@ -15791,6 +15904,9 @@ public static partial class OVRPlugin
             TrackingOrigin trackingOrigin);
 
 
+        [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern Result ovrp_GetEyeGazeInteractionState(Step stepId, int frameIndex,
+            out EyeGazeInteractionStateInternal eyeGazeInteractionState);
 
         [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
         public static extern Result ovrp_DeclareUser(in UInt64 userId, out UInt64 userHandle);
@@ -16107,6 +16223,11 @@ public static partial class OVRPlugin
     {
         public static readonly System.Version version = new System.Version(1, 101, 0);
 
+        [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern Result ovrp_GetEyeGazeInteractionsEnabled(out Bool enabled);
+
+        [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern Result ovrp_GetEyeGazeInteractionsSupported(out Bool supported);
     }
 
     private static class OVRP_1_102_0
@@ -16581,6 +16702,7 @@ public static partial class OVRPlugin
     private static class OVRP_1_206_0
     {
         public static readonly System.Version version = new System.Version(1, 206, 0);
+
     }
 
     private static class OVRP_1_207_0

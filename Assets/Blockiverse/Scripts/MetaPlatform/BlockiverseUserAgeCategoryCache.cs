@@ -1,4 +1,6 @@
+using Blockiverse.Core;
 using System;
+using System.Globalization;
 using UnityEngine;
 
 namespace Blockiverse.MetaPlatform
@@ -10,23 +12,29 @@ namespace Blockiverse.MetaPlatform
 
         public static bool TryLoad(out BlockiverseUserAgeCategoryState state)
         {
-            if (!PlayerPrefs.HasKey(CategoryKey))
+            if (!BlockiversePlayerStorage.HasKey(CategoryKey))
             {
                 state = default;
                 return false;
             }
 
-            string rawCategory = PlayerPrefs.GetString(CategoryKey, string.Empty);
+            string rawCategory = BlockiversePlayerStorage.GetString(CategoryKey, string.Empty);
             if (!Enum.TryParse(rawCategory, out BlockiverseUserAgeCategory category) ||
-                category == BlockiverseUserAgeCategory.Unknown)
+                category == BlockiverseUserAgeCategory.Unknown ||
+                !Enum.IsDefined(typeof(BlockiverseUserAgeCategory), category) ||
+                rawCategory != category.ToString())
             {
                 state = default;
                 return false;
             }
 
-            string rawTimestamp = PlayerPrefs.GetString(TimestampKey, "0");
-            if (!long.TryParse(rawTimestamp, out long unixSeconds))
-                unixSeconds = 0;
+            string rawTimestamp = BlockiversePlayerStorage.GetString(TimestampKey, "0");
+            if (!long.TryParse(rawTimestamp, NumberStyles.None, CultureInfo.InvariantCulture, out long unixSeconds) ||
+                unixSeconds <= 0 || unixSeconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            {
+                state = default;
+                return false;
+            }
 
             state = new BlockiverseUserAgeCategoryState(
                 category,
@@ -38,18 +46,20 @@ namespace Blockiverse.MetaPlatform
 
         public static void Save(BlockiverseUserAgeCategoryState state)
         {
-            if (!state.HasKnownCategory)
+            if (!state.HasKnownCategory || state.Source != BlockiverseUserAgeCategorySource.LiveApi)
                 return;
 
-            PlayerPrefs.SetString(CategoryKey, state.Category.ToString());
-            PlayerPrefs.SetString(TimestampKey, state.UnixSeconds.ToString());
-            PlayerPrefs.Save();
+            BlockiversePlayerStorage.SetString(CategoryKey, state.Category.ToString());
+            BlockiversePlayerStorage.SetString(TimestampKey, state.UnixSeconds.ToString(CultureInfo.InvariantCulture));
+            BlockiversePlayerStorage.Save();
         }
 
+#if UNITY_INCLUDE_TESTS
         public static void ClearForTests()
         {
-            PlayerPrefs.DeleteKey(CategoryKey);
-            PlayerPrefs.DeleteKey(TimestampKey);
+            BlockiversePlayerStorage.DeleteKey(CategoryKey);
+            BlockiversePlayerStorage.DeleteKey(TimestampKey);
         }
+#endif
     }
 }

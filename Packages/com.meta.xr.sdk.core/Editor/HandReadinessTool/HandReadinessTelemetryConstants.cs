@@ -79,6 +79,15 @@ namespace Meta.HandReadinessTool.Editor
 
             // Remote AI-path prompt.
             public const string PromptFetched = "hrt_prompt_fetched";
+
+            // AI check-type disclosures (CheckTypeScreen).
+            public const string AiHowItWorksExpanded = "hrt_ai_how_it_works_expanded";
+            public const string AiRunItYourselfExpanded = "hrt_ai_run_it_yourself_expanded";
+            public const string AiPromptCopied = "hrt_ai_prompt_copied";
+            public const string AiInstallCommandCopied = "hrt_ai_install_command_copied";
+
+            // AI resume banner (ResultsScreen).
+            public const string AiSessionResumeCopied = "hrt_ai_session_resume_copied";
         }
 
         internal static class AnnotationType
@@ -169,6 +178,9 @@ namespace Meta.HandReadinessTool.Editor
             // Restore.
             public const string RestoredState = "restored_state";
             public const string RestoredIssueCount = "restored_issue_count";
+
+            // Run-it-yourself install commands.
+            public const string InstallStep = "install_step";
         }
 
         internal static class ScanType
@@ -239,6 +251,13 @@ namespace Meta.HandReadinessTool.Editor
             public const string Local = "local";
         }
 
+        internal static class InstallStepValue
+        {
+            public const string MetaVrCliInstall = "metavr_cli_install";
+            public const string MetaVrCliUpdate = "metavr_cli_update";
+            public const string Skill = "skill";
+        }
+
         internal static class ErrorKind
         {
             // AI subscan failure modes.
@@ -249,6 +268,7 @@ namespace Meta.HandReadinessTool.Editor
             public const string AiResponseEmpty = "ai_response_empty";
             public const string AiParseFailed = "ai_parse_failed";
             public const string AiTimeout = "ai_timeout";
+            public const string AiInterruptedByReload = "ai_interrupted_by_reload";
 
             // Standard subscan failure modes.
             public const string CodeScanIoError = "code_scan_io_error";
@@ -279,6 +299,8 @@ namespace Meta.HandReadinessTool.Editor
             // File upload.
             public const string UnsupportedFormat = "unsupported_format";
             public const string ReadFailed = "read_failed";
+            public const string FileTooLarge = "file_too_large";
+            public const string FileEmpty = "file_empty";
         }
     }
 }

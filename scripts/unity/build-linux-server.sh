@@ -10,30 +10,28 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
-UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity}"
+# shellcheck source=scripts/unity/editor-path.sh
+source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
 OUTPUT_PATH="${1:-${UNITY_LINUX_SERVER_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/LinuxServer/BlockiverseServer}}"
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
 
 if [ ! -x "$UNITY_EDITOR" ]; then
   {
     echo "Unity editor not found or not executable: $UNITY_EDITOR"
-    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity $EDITOR_VERSION with the"
+    echo "Install Unity Hub, then install Unity $EDITOR_VERSION with the"
     echo "Linux Dedicated Server Build Support module (module id: linux-server)."
     echo "Set UNITY_EDITOR to the Unity executable path if it is installed elsewhere."
   } >&2
   exit 127
 fi
 
-# PlaybackEngines sits beside Unity.app, three levels up from Contents/MacOS/Unity.
-playback_engines="$(dirname "$UNITY_EDITOR")/../../../PlaybackEngines"
-if [ ! -d "$playback_engines/LinuxStandaloneSupport" ]; then
-  {
-    echo "Linux Dedicated Server Build Support is not installed for this editor."
-    echo "Install it with:"
-    echo "  \"/Applications/Unity Hub.app/Contents/MacOS/Unity Hub\" -- --headless install-modules \\"
-    echo "    --version $EDITOR_VERSION --module linux-server --childModules"
-  } >&2
+case "$UNITY_EDITOR" in
+  */Contents/MacOS/Unity) playback_engines="$(dirname "$UNITY_EDITOR")/../../../PlaybackEngines" ;;
+  *) playback_engines="$(dirname "$UNITY_EDITOR")/Data/PlaybackEngines" ;;
+esac
+if [ ! -d "$playback_engines/LinuxStandaloneSupport/Variations/linux64_server_nondevelopment_mono" ] &&
+   [ ! -d "$playback_engines/LinuxStandaloneSupport/Variations/linux64_server_nondevelopment_il2cpp" ]; then
+  echo "Install Linux Dedicated Server Build Support (linux-server) for Unity $EDITOR_VERSION." >&2
   exit 69
 fi
 
@@ -48,10 +46,17 @@ if ! printf '%s' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
   exit 64
 fi
 
-build_stamp="$(date -u +%Y%m%d%H%M%S)"
-BLOCKIVERSE_SERVER_VERSION="${BLOCKIVERSE_SERVER_VERSION:-${base_version}-dev.local.${build_stamp}}"
+# Use the same default as the development APK. Connection approval compares
+# the full game version, including its prerelease suffix.
+client_version="$(sed -n 's/^  bundleVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectSettings.asset" | tr -d '\r')"
+BLOCKIVERSE_SERVER_VERSION="${BLOCKIVERSE_SERVER_VERSION:-$client_version}"
+if ! [[ "$BLOCKIVERSE_SERVER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)*$ ]]; then
+  echo "Set BLOCKIVERSE_SERVER_VERSION to the matching client version." >&2
+  exit 64
+fi
 
 mkdir -p "$(dirname "$OUTPUT_PATH")"
+OUTPUT_PATH="$(cd "$(dirname "$OUTPUT_PATH")" && pwd)/$(basename "$OUTPUT_PATH")"
 
 unity_args=(
   -batchmode
@@ -62,7 +67,7 @@ unity_args=(
   -executeMethod Blockiverse.Editor.BlockiverseBuildSmoke.BuildLinuxServer
   -blockiverseBuildOutput "$OUTPUT_PATH"
   -blockiverseBuildVersionName "$BLOCKIVERSE_SERVER_VERSION"
-  -logFile -
+  -logFile "${UNITY_BUILD_LOG:--}"
 )
 
 {
@@ -82,9 +87,16 @@ unity_args=(
 # every server start. The build SUCCEEDS -- it is a runtime log line, not a compile error -- so
 # without this gate a broken artifact ships green. The shared network manager prefab carries exactly
 # such a component (SurvivalVitalsRuntime, from Blockiverse.Gameplay).
-if command -v python3 >/dev/null 2>&1; then
+python_bin=""
+for candidate in python3 python; do
+  if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1; then
+    python_bin="$candidate"
+    break
+  fi
+done
+if [ -n "$python_bin" ]; then
   echo "Checking the generated server scene for components from excluded assemblies"
-  if ! python3 "$PROJECT_ROOT/scripts/unity/check-prefab-assemblies.py" \
+  if ! "$python_bin" "$PROJECT_ROOT/scripts/unity/check-prefab-assemblies.py" \
       --platform LinuxStandalone64 \
       --assets "$PROJECT_ROOT/Assets" \
       --asset "$PROJECT_ROOT/Assets/Blockiverse/Scenes/Server.unity"; then
@@ -98,7 +110,7 @@ if command -v python3 >/dev/null 2>&1; then
   # Both scenes instantiate the same network manager prefab and are configured by one method, so
   # they agree by construction -- this makes that structural, instead of something to remember.
   echo "Checking client/server Netcode connection-config parity"
-  if ! python3 "$PROJECT_ROOT/scripts/unity/check-netcode-config-parity.py"; then
+  if ! "$python_bin" "$PROJECT_ROOT/scripts/unity/check-netcode-config-parity.py"; then
     {
       echo
       echo "A scene overrides a NetworkConfig field that Netcode hashes into the connection config."
@@ -107,5 +119,5 @@ if command -v python3 >/dev/null 2>&1; then
     exit 65
   fi
 else
-  echo "python3 not found; skipping the excluded-assembly scene check" >&2
+  echo "Warning: Python 3 is unavailable. Skipped server scene and netcode parity checks." >&2
 fi

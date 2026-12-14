@@ -10,6 +10,8 @@ namespace Blockiverse.VR
         readonly MiningSwing leftSwing = new(), rightSwing = new();
         BlockPosition? swingCell;
         BlockId swingBlock;
+        Vector3 swingContact;
+        float swingVolume;
         uint strokeGroup;
         double nextSwing, swingExpiry;
         (int slot, string item, bool single, BlockiverseControllerRole role) swingSelection;
@@ -35,9 +37,17 @@ namespace Blockiverse.VR
         {
             if (group != strokeGroup || swingCell != position || !SwingEnabled) return;
             if (required <= 0 || earned >= required)
+            {
                 ClearSwingProgress();
-            else
-                MiningProgressChanged?.Invoke(position, earned, required);
+                return;
+            }
+
+            // Haptics and chips respond on contact. Only a confirmed partial hit
+            // gets a tap. The final harvest owns its material break or refusal.
+            audioBinding.Resolve(this, ref audioCuePlayer);
+            audioCuePlayer?.PlayCueAt(BlockiverseBlockFeedbackCues.ToolHitForBlock(BlockRegistry.Default, swingBlock),
+                swingContact, swingVolume);
+            MiningProgressChanged?.Invoke(position, earned, required);
         }
 
         bool Teleporting(BlockiverseControllerRole role)
@@ -49,7 +59,7 @@ namespace Blockiverse.VR
 
         void TickSwing()
         {
-            if (inputRig == null || !WorldActionAllowed || PlaceModifierActive || directPickupFrame == Time.frameCount ||
+            if (inputRig == null || !WorldActionReady || PlaceModifierActive || directPickupFrame == Time.frameCount ||
                 inputRig.HeadPoseDriver == null || Teleporting(BlockiverseControllerRole.Left) ||
                 Teleporting(BlockiverseControllerRole.Right))
             {
@@ -68,6 +78,18 @@ namespace Blockiverse.VR
             if (swingCell is BlockPosition current && (now >= swingExpiry ||
                 !interactionController.TryGetBlock(current, out var block) || block != swingBlock))
                 ClearSwingProgress();
+
+            // A follow-through can point at the hotbar behind the block. Do not
+            // sample through UI or reuse motion from it, but let a valid group live
+            // until its original deadline. Menus, tracking loss and equipment
+            // changes above still cancel it immediately.
+            if (IsInteractionRayOverUi())
+            {
+                leftSwing.Reset();
+                rightSwing.Reset();
+                HarvestTarget = swingCell;
+                return;
+            }
 
             string tool = survivalSync.LocalEquippedToolId;
             bool both = tool == null && !inputRig.SingleControllerEnabled;
@@ -110,10 +132,9 @@ namespace Blockiverse.VR
             swingExpiry = now + 1.25;
             bool left = role == BlockiverseControllerRole.Left;
             float strength = Mathf.InverseLerp(16, 64, hit.Work);
-            audioBinding.Resolve(this, ref audioCuePlayer);
+            swingContact = hit.Point;
+            swingVolume = Mathf.Lerp(.5f, 1f, strength);
             vfxBinding.Resolve(this, ref vfxCuePlayer);
-            audioCuePlayer?.PlayCueAt(BlockiverseBlockFeedbackCues.ToolHitForBlock(BlockRegistry.Default, block),
-                hit.Point, Mathf.Lerp(.5f, 1f, strength));
             vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockChipBurst, hit.Point, Mathf.Lerp(.25f, 1f, strength));
             var haptics = left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics;
             haptics?.SendPattern(new BlockiverseHapticPattern(Mathf.Lerp(.2f, .6f, Mathf.Sqrt(strength)), .035f));

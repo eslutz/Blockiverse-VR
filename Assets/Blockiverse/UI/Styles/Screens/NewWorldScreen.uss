@@ -7,8 +7,8 @@
 .nw-row {
     flex-direction: row;
     align-items: center;
-    margin-top: var(--hs-space-2);
-    margin-bottom: var(--hs-space-2);
+    margin-top: 3px;
+    margin-bottom: 3px;
 }
 
 /* Fixed name column so the six value labels line up as one scannable column. */

@@ -27,7 +27,7 @@ namespace Blockiverse.Editor
         static int frame;
         static int warmup;
 
-        static T Find<T>() where T : Object => Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
+        static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         public static string Select(string id, bool left)
         {
@@ -41,12 +41,11 @@ namespace Blockiverse.Editor
                 persistence.enabled = false;
             input.ComfortSettings.DominantHand =
                 left ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right;
-            Find<UiToolkitMenuHost>().ReattachWristPanels();
             sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(new ItemId(id)));
             sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.RawRosycopper, 6));
             sync.LocalInventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 8));
             sync.SetSelectedHotbarSlot(0);
-            return sync.LocalEquippedToolId;
+            return sync.LocalEquippedItemId;
         }
 
         public static string Panels(string panel)

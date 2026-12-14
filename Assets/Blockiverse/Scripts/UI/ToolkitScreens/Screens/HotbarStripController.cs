@@ -20,14 +20,8 @@ namespace Blockiverse.UI
     //
     // ── Ray-interactive, safely (2026-08-26) ──────────────────────────────────
     //
-    // This was NonInteractive at first: the worry was a permanently live trigger volume competing
-    // with break and place for every ray. That worry turned out to be a non-issue rather than a
-    // hard constraint. `BlockiverseCreativeInputBridge` already suppresses break/place whenever
-    // `interactionRay.IsOverUIGameObject()` is true — the exact mechanism that already stops
-    // clicking an Inventory button from breaking the block behind it. Giving this strip a collider
-    // costs it nothing new: it gets the same trade every other on-screen button already makes,
-    // just on a panel that stays visible during active gameplay instead of one you explicitly
-    // open. Point at a slot and pull the trigger, exactly like any other menu button.
+    // The strip accepts native XRI clicks during gameplay. BlockiverseInputRig.RayTargetsUi
+    // checks the UIDocument collider so that a slot click cannot also use or pick up an item.
     //
     // ── Authority ────────────────────────────────────────────────────────────
     //
@@ -89,9 +83,6 @@ namespace Blockiverse.UI
         BlockiverseItemIconLibrary iconLibrary;
         ItemRegistry itemRegistry;
         Inventory inventory;
-
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
 
         int lastSelectedRendered = int.MinValue;
 
@@ -159,6 +150,7 @@ namespace Blockiverse.UI
             // otherwise land on a negative index.
             int next = ((SelectedSlotIndex + delta) % count + count) % count;
             SelectSlot(next);
+            PlayFeedback(BlockiverseAudioCue.UiSlot);
         }
 
         public void SelectSlot(int slotIndex)
@@ -185,11 +177,14 @@ namespace Blockiverse.UI
             bool allFound = true;
 
             strip = Require<VisualElement>(root, "bv-hotbar-strip", ref allFound);
+            Label tooltip = Require<Label>(root, "bv-slot-name", ref allFound);
+            SlotNames.Bind(tooltip, SlotName, floatingRoot: Root);
 
             for (int i = 0; i < SlotCount; i++)
             {
                 string prefix = $"bv-hotbar-slot-{i}";
                 slots[i] = Require<VisualElement>(root, prefix, ref allFound);
+                SlotNames.Add(slots[i]);
                 slotIcons[i] = Require<VisualElement>(root, prefix + "-icon", ref allFound);
                 slotCounts[i] = Require<Label>(root, prefix + "-count", ref allFound);
             }
@@ -208,6 +203,15 @@ namespace Blockiverse.UI
         // Actions", picking an arbitrary slot by ray is the on-demand case). The inventory
         // subscription is keyed on the sync instance in BindFromScene rather than on attach,
         // because it must survive the tree being rebuilt.
+        string SlotName(int index)
+        {
+            if (!hasHotbar || inventory == null || index >= inventory.HotbarSlotCount)
+                return string.Empty;
+            ItemStack stack = inventory.GetSlot(index);
+            return !stack.IsEmpty && itemRegistry.TryGet(stack.ItemId, out ItemDefinition item)
+                ? item.Name : string.Empty;
+        }
+
         protected override void OnRegisterCallbacks()
         {
             for (int i = 0; i < SlotCount; i++)
@@ -218,11 +222,22 @@ namespace Blockiverse.UI
                 int slotIndex = i;
                 slotClickCallbacks[i] = _ =>
                 {
-                    PlayFeedback(BlockiverseAudioCue.UiSelect);
+                    PlayFeedback(BlockiverseAudioCue.UiSlot);
                     SelectSlot(slotIndex);
                 };
                 slots[i].RegisterCallback(slotClickCallbacks[i]);
+                slots[i].RegisterCallback<NavigationSubmitEvent>(OnSubmit);
             }
+        }
+
+        void OnSubmit(NavigationSubmitEvent evt)
+        {
+            int index = System.Array.IndexOf(slots, evt.currentTarget as VisualElement);
+            if (index < 0 || !hasHotbar)
+                return;
+            SelectSlot(index);
+            PlayFeedback(BlockiverseAudioCue.UiSlot);
+            evt.StopPropagation();
         }
 
         protected override void OnUnregisterCallbacks()
@@ -233,6 +248,7 @@ namespace Blockiverse.UI
                     continue;
 
                 slots[i].UnregisterCallback(slotClickCallbacks[i]);
+                slots[i].UnregisterCallback<NavigationSubmitEvent>(OnSubmit);
                 slotClickCallbacks[i] = null;
             }
         }
@@ -269,10 +285,10 @@ namespace Blockiverse.UI
             itemRegistry ??= ItemRegistry.Default;
 
             if (iconLibrary == null)
-                iconLibrary = BlockiverseSceneLookup.Find<BlockiverseItemIconLibrary>(FindObjectsInactive.Include);
+                iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
 
             MultiplayerSurvivalSync sync =
-                BlockiverseSceneLookup.Find<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+                FindNetworkComponent<MultiplayerSurvivalSync>();
 
             if (!ReferenceEquals(sync, survivalSync))
             {
@@ -327,11 +343,15 @@ namespace Blockiverse.UI
             RefreshInputCollider();
 
             if (!hasHotbar)
+            {
+                SlotNames.Clear();
                 return;
+            }
 
             for (int i = 0; i < SlotCount; i++)
             {
-                ItemStack stack = inventory != null && i < inventory.SlotCount
+                slots[i]?.SetEnabled(i < inventory.HotbarSlotCount);
+                ItemStack stack = i < inventory.HotbarSlotCount
                     ? inventory.GetSlot(i)
                     : ItemStack.Empty;
 
@@ -344,6 +364,7 @@ namespace Blockiverse.UI
             }
 
             RefreshSelection();
+            SlotNames.Refresh();
         }
 
         void RefreshSelection()
@@ -368,21 +389,7 @@ namespace Blockiverse.UI
 
             slots[index]?.EnableInClassList(OccupiedClass, !empty);
 
-            VisualElement icon = slotIcons[index];
-
-            if (icon != null)
-            {
-                Sprite sprite = null;
-
-                if (!empty && iconLibrary != null)
-                    iconLibrary.TryGetIcon(stack.ItemId, out sprite);
-
-                // StyleKeyword.None clears the image. A default StyleBackground leaves the previous
-                // sprite in place, so an emptied slot would keep drawing what used to be in it.
-                icon.style.backgroundImage = sprite != null
-                    ? new StyleBackground(sprite)
-                    : new StyleBackground(StyleKeyword.None);
-            }
+            JournalItemArt.Apply(slotIcons[index], JournalItemArt.Resolve(iconLibrary, stack.ItemId));
 
             Label count = slotCounts[index];
 
@@ -404,12 +411,14 @@ namespace Blockiverse.UI
             for (int i = 0; i < lastValid.Length; i++)
                 lastValid[i] = false;
 
+            if (lastSelectedRendered >= 0 && lastSelectedRendered < SlotCount)
+                slots[lastSelectedRendered]?.RemoveFromClassList(SelectedClass);
             lastSelectedRendered = int.MinValue;
         }
 
         void PlayFeedback(BlockiverseAudioCue cue)
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
         }
 
         static class HotbarKeys

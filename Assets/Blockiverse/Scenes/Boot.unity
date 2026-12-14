@@ -170,6 +170,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 654891895bd2e47819d165f208fb4282, type: 3}
   panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
 --- !u!114 &77033646
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -208,11 +209,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 640
-  m_WorldSpaceHeight: 120
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 420
+  m_WorldSpaceHeight: 138
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &113880979
 GameObject:
   m_ObjectHideFlags: 0
@@ -265,6 +267,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: bbfbd99f58009473181c88f0a027e83b, type: 3}
   panelCollider: {fileID: 113880983}
+  host: {fileID: 667404328}
 --- !u!114 &113880982
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -326,9 +329,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
   m_WorldSpaceHeight: 760
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &141278772
 GameObject:
   m_ObjectHideFlags: 0
@@ -381,6 +385,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: b1d60b47c8ce74f46b19e335be51f2bf, type: 3}
   panelCollider: {fileID: 141278776}
+  host: {fileID: 667404328}
   session: {fileID: 0}
   worldSessionController: {fileID: 0}
   discovery: {fileID: 0}
@@ -423,7 +428,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 11, y: 9.46, z: 0.01}
+  m_Size: {x: 11.7, y: 8.96, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &141278777
 MonoBehaviour:
@@ -443,11 +448,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1100
-  m_WorldSpaceHeight: 946
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 1170
+  m_WorldSpaceHeight: 896
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &163172424
 GameObject:
   m_ObjectHideFlags: 0
@@ -499,6 +505,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 163172428}
+  host: {fileID: 667404328}
 --- !u!114 &163172427
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -538,7 +545,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 5.7, y: 7.4, z: 0.01}
+  m_Size: {x: 9, y: 5.76, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &163172429
 MonoBehaviour:
@@ -558,11 +565,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 570
-  m_WorldSpaceHeight: 740
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 900
+  m_WorldSpaceHeight: 576
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &185075565
 GameObject:
   m_ObjectHideFlags: 0
@@ -614,6 +622,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 6ef4a0e66e99a4bdab2cc052e9a2fbd7, type: 3}
   panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
 --- !u!114 &185075568
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -654,9 +663,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 64
   m_WorldSpaceHeight: 64
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &255464224
 GameObject:
   m_ObjectHideFlags: 0
@@ -708,6 +718,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: f28dacc55693247028759e7288b35a4c, type: 3}
   panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
 --- !u!114 &255464227
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -747,10 +758,11 @@ MonoBehaviour:
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 400
-  m_WorldSpaceHeight: 90
-  m_PivotReferenceSize: 0
+  m_WorldSpaceHeight: 112
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &379475422
 GameObject:
   m_ObjectHideFlags: 0
@@ -802,6 +814,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 379475426}
+  host: {fileID: 667404328}
 --- !u!114 &379475425
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -841,7 +854,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 5.7, y: 4.96, z: 0.01}
+  m_Size: {x: 6.7, y: 6.6, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &379475427
 MonoBehaviour:
@@ -861,11 +874,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 570
-  m_WorldSpaceHeight: 496
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 670
+  m_WorldSpaceHeight: 660
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &432082998
 GameObject:
   m_ObjectHideFlags: 0
@@ -918,6 +932,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 14e09bd15b83b40318e424da882835a5, type: 3}
   panelCollider: {fileID: 432083002}
+  host: {fileID: 667404328}
 --- !u!114 &432083001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -957,7 +972,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10, y: 12.5, z: 0.01}
+  m_Size: {x: 11.4, y: 9.3, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &432083003
 MonoBehaviour:
@@ -977,11 +992,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1000
-  m_WorldSpaceHeight: 1250
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 1140
+  m_WorldSpaceHeight: 930
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &440603618
 GameObject:
   m_ObjectHideFlags: 0
@@ -1034,6 +1050,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: a112985ad1e2c4619b63a50eb57d2466, type: 3}
   panelCollider: {fileID: 440603622}
+  host: {fileID: 667404328}
 --- !u!114 &440603621
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1073,7 +1090,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 9, y: 12.34, z: 0.01}
+  m_Size: {x: 10.3, y: 9.46, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &440603623
 MonoBehaviour:
@@ -1093,11 +1110,204 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 900
-  m_WorldSpaceHeight: 1234
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 1030
+  m_WorldSpaceHeight: 946
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
+--- !u!1 &452747952
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 452747953}
+  - component: {fileID: 452747956}
+  - component: {fileID: 452747955}
+  - component: {fileID: 452747954}
+  m_Layer: 10
+  m_Name: JournalClock Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &452747953
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 452747952}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 667404327}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &452747954
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 452747952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e430bf0ec20145498477eea4ed86d95c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.JournalClockController
+  styleSheets:
+  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
+  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
+  - {fileID: 7433441132597879392, guid: 89ae1acb139743b792eb4bcf2c0e935b, type: 3}
+  panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
+--- !u!114 &452747955
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 452747952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
+  distanceMeters: 1.15
+  horizontalOffsetMeters: 0
+  verticalOffsetMeters: -0.3
+  pitchDegrees: 12
+  placementMode: 0
+  followYawThresholdDegrees: 30
+  followDistanceThresholdMeters: 1.5
+  followSmoothingSeconds: 0.35
+--- !u!114 &452747956
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 452747952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: bb0eb0d7024642db9090e8e1bcf34a6e, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 368
+  m_WorldSpaceHeight: 80
+  m_PivotReferenceSize: 1
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
+--- !u!1 &498161592
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 498161593}
+  - component: {fileID: 498161596}
+  - component: {fileID: 498161595}
+  - component: {fileID: 498161594}
+  m_Layer: 10
+  m_Name: JournalPin Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &498161593
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 498161592}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 667404327}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &498161594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 498161592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce7ee526deb3475cbf886916bc73bc41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.JournalPinController
+  styleSheets:
+  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
+  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
+  - {fileID: 7433441132597879392, guid: c8054cf6669441ba97e0f88e71398b47, type: 3}
+  panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
+--- !u!114 &498161595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 498161592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
+  distanceMeters: 1.15
+  horizontalOffsetMeters: 0
+  verticalOffsetMeters: -0.3
+  pitchDegrees: 12
+  placementMode: 0
+  followYawThresholdDegrees: 30
+  followDistanceThresholdMeters: 1.5
+  followSmoothingSeconds: 0.35
+--- !u!114 &498161596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 498161592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 623116d2ca7447779572c077aba815ab, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 364
+  m_WorldSpaceHeight: 420
+  m_PivotReferenceSize: 1
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &548749799
 GameObject:
   m_ObjectHideFlags: 0
@@ -1150,6 +1360,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: d6dfcededaa2d4a07a5a1328c4c020f9, type: 3}
   panelCollider: {fileID: 548749803}
+  host: {fileID: 667404328}
 --- !u!114 &548749802
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1189,7 +1400,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 7, y: 7.66, z: 0.01}
+  m_Size: {x: 8.5, y: 7.9, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &548749804
 MonoBehaviour:
@@ -1209,11 +1420,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 700
-  m_WorldSpaceHeight: 766
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 850
+  m_WorldSpaceHeight: 790
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &597296390
 GameObject:
   m_ObjectHideFlags: 0
@@ -1249,6 +1461,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.CreativeWorldManager
   textureSet: enhanced
   initializeDefaultWorldOnAwake: 1
+  survivalSyncForLoot: {fileID: 974660990}
 --- !u!114 &597296392
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1330,6 +1543,8 @@ MonoBehaviour:
   interactionLayer: 10
   interactionController: {fileID: 597296392}
   hotbar: {fileID: 1712000005}
+  sceneLighting: {fileID: 1590357436}
+  localViewer: {fileID: 1712000009}
   placementPreview: {fileID: 0}
   voidSafetyFloor: {fileID: 0}
 --- !u!1 &667404326
@@ -1391,6 +1606,9 @@ Transform:
   - {fileID: 1681681488}
   - {fileID: 185075566}
   - {fileID: 1671889529}
+  - {fileID: 1910417784}
+  - {fileID: 452747953}
+  - {fileID: 498161593}
   m_Father: {fileID: 806172798}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &667404328
@@ -1492,6 +1710,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: bc2fb2056a34b4b7bb00adb653be0b2e, type: 3}
   panelCollider: {fileID: 806828104}
+  host: {fileID: 667404328}
 --- !u!114 &806828103
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1553,9 +1772,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 600
   m_WorldSpaceHeight: 460
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &810693170
 GameObject:
   m_ObjectHideFlags: 0
@@ -1650,7 +1870,7 @@ MonoBehaviour:
     m_ProcessWorldSpaceInput: 1
     m_InteractionLayers:
       serializedVersion: 2
-      m_Bits: 4294967291
+      m_Bits: 41984
     m_MaxInteractionDistance: Infinity
     m_DefaultEventCameraIsMainCamera: 1
     m_EventCameras: []
@@ -1707,6 +1927,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 820567138}
+  host: {fileID: 667404328}
 --- !u!114 &820567137
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1746,7 +1967,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 8, y: 14.28, z: 0.01}
+  m_Size: {x: 10, y: 8.16, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &820567139
 MonoBehaviour:
@@ -1766,11 +1987,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 800
-  m_WorldSpaceHeight: 1428
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 1000
+  m_WorldSpaceHeight: 816
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &858107183
 GameObject:
   m_ObjectHideFlags: 0
@@ -1912,10 +2134,30 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: chunkAuthoritySync
+      value: 
+      objectReference: {fileID: 974660991}
     - target: {fileID: 2707583939126641716, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_Name
       value: Blockiverse Network Manager
       objectReference: {fileID: 0}
+    - target: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: characterController
+      value: 
+      objectReference: {fileID: 1712000007}
     - target: {fileID: 7764344340744429400, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -1987,10 +2229,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21195eb6b1dc448e1ad1afad067fbb6d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerWorldPersistence
-  session: {fileID: 0}
-  worldManagerObject: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
-  survivalSync: {fileID: 0}
+  session: {fileID: 974660992}
+  worldManagerObject: {fileID: 597296391}
+  chunkAuthoritySync: {fileID: 974660991}
+  survivalSync: {fileID: 974660990}
   vitalsRuntimeObject: {fileID: 0}
   saveFileName: multiplayer-world.vxlworld
   worldName: Multiplayer World
@@ -2006,8 +2248,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8844f0be637444a2aab888c0cf0b357d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerSurvivalSync
-  session: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
+  session: {fileID: 974660992}
+  chunkAuthoritySync: {fileID: 974660991}
+  worldManagerObject: {fileID: 597296391}
 --- !u!114 &974660991
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2020,7 +2263,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da27c9816fee7406abf6558b7aeec55a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerChunkAuthoritySync
-  session: {fileID: 0}
+  session: {fileID: 974660992}
+  worldManagerObject: {fileID: 597296391}
+--- !u!114 &974660992 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9132188728343531670, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 974660987}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974660988}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7541dcdec6da1447bb0bc4f50f3e5ef1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseNetworkSession
+--- !u!114 &974660993 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 974660987}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974660988}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d2e4a91c6b34f8aa0d5e1f2b3c4d5e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.SurvivalVitalsRuntime
 --- !u!1 &1153730844
 GameObject:
   m_ObjectHideFlags: 0
@@ -2073,6 +2339,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: b4ea1a94317e44ea08d25e9919ac22df, type: 3}
   panelCollider: {fileID: 1153730848}
+  host: {fileID: 667404328}
 --- !u!114 &1153730847
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2134,9 +2401,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 300
   m_WorldSpaceHeight: 350
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1178444605
 GameObject:
   m_ObjectHideFlags: 0
@@ -2189,6 +2457,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: cc4de2fe0dc0642ddad17e420515f3ca, type: 3}
   panelCollider: {fileID: 1178444609}
+  host: {fileID: 667404328}
 --- !u!114 &1178444608
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2250,9 +2519,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
   m_WorldSpaceHeight: 904
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1204590294
 GameObject:
   m_ObjectHideFlags: 0
@@ -2305,6 +2575,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 90d355bf8b4fe4fae80e4b2208b7c8ab, type: 3}
   panelCollider: {fileID: 1204590299}
+  host: {fileID: 667404328}
 --- !u!114 &1204590297
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2345,9 +2616,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 760
   m_WorldSpaceHeight: 92
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!65 &1204590299
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2421,6 +2693,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 5188427c54682480d9c99abe8be69292, type: 3}
   panelCollider: {fileID: 1222127829}
+  host: {fileID: 667404328}
 --- !u!114 &1222127828
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2482,9 +2755,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 600
   m_WorldSpaceHeight: 460
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1261924029
 GameObject:
   m_ObjectHideFlags: 0
@@ -2536,6 +2810,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 505d3f414b363484787eb4a774d85807, type: 3}
   panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
 --- !u!114 &1261924032
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2574,11 +2849,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 460
-  m_WorldSpaceHeight: 250
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 192
+  m_WorldSpaceHeight: 156
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1321737350
 GameObject:
   m_ObjectHideFlags: 0
@@ -2630,6 +2906,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 1321737354}
+  host: {fileID: 667404328}
 --- !u!114 &1321737353
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2669,7 +2946,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 5.7, y: 8.14, z: 0.01}
+  m_Size: {x: 9, y: 6.5, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1321737355
 MonoBehaviour:
@@ -2689,11 +2966,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 570
-  m_WorldSpaceHeight: 814
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 900
+  m_WorldSpaceHeight: 650
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1340171942
 GameObject:
   m_ObjectHideFlags: 0
@@ -2746,6 +3024,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: deef21af15cb24a73b7024d426fff925, type: 3}
   panelCollider: {fileID: 1340171946}
+  host: {fileID: 667404328}
 --- !u!114 &1340171945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2807,9 +3086,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 760
   m_WorldSpaceHeight: 630
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1345249234
 GameObject:
   m_ObjectHideFlags: 0
@@ -2862,6 +3142,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 88ead293faefa4add93d6a32351cb482, type: 3}
   panelCollider: {fileID: 1345249238}
+  host: {fileID: 667404328}
 --- !u!114 &1345249237
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2923,9 +3204,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
   m_WorldSpaceHeight: 1018
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1372928049
 GameObject:
   m_ObjectHideFlags: 0
@@ -2957,7 +3239,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ecd1062ecb075db4a83f03b03ba8100d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Oculus.AvatarSDK2::Oculus.Avatar2.GpuSkinningConfiguration
-  QualityPerLOD: 0400000004000000040000000400000004000000
+  QualityPerLOD: 0400000004000000040000000400000004000000i
   SourceMorphFormat: 0
   CombinedMorphFormat: 0
   SkinnerOutputFormat: 0
@@ -3000,7 +3282,7 @@ MonoBehaviour:
   cullingDisablesParentGameObject: 0
   cullingDisablesChildrenGameObjects: 1
   _jointTypeToCenterOn: 1
-  _jointTypesToCullOn: 0f0000001300000017000000
+  _jointTypesToCullOn: 0f0000001300000017000000i
   enableDynamicPerformance: 1
   dynamicLodWantedLogScale: 1.3
   numDynamicLods: 2
@@ -3008,8 +3290,8 @@ MonoBehaviour:
   maxActiveAvatars: 5
   maxVerticesToSkin: 45000
   enableDynamicStreaming: 0
-  dynamicStreamLodBitsPerSecond: 0000000000000000000000000000000000000000000000000000000000000000
-  dynamicStreamLodMaxDistance: 010000000000000003000000000000000900000000000000
+  dynamicStreamLodBitsPerSecond: 0000000000000000000000000000000000000000000000000000000000000000l
+  dynamicStreamLodMaxDistance: 010000000000000003000000000000000900000000000000l
   dynamicStreamLodMaxBitsPerSecond: 3000000
   firstPersonAvatarLod: {fileID: 0}
   firstPersonAvatarLodLevel: 0
@@ -3070,7 +3352,7 @@ MonoBehaviour:
   TimesliceBudgetStrategy: 1
   FastLoadAvatarEnabled: 0
   AllowExperimentalSystemsOverride: 0
-  _ovrLogLevel: 2
+  _ovrLogLevel: 5
   _enableFootPlantingDebugVisualizations: 0
   _footPlantingLocationVisualizationDuration: 5
   OnAvatarFootFall:
@@ -3171,9 +3453,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 637f19aef5eccc146a6ab77a1d4ab0a8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Oculus.AvatarSDK2::Oculus.Avatar2.OvrAvatarShaderManagerSingle
-  DefaultShaderConfigurationInitializer: {fileID: 11400000, guid: b450b25fcb13b4d6f864b0d7c7a08d46, type: 2}
-  FastLoadConfigurationInitializer: {fileID: 11400000, guid: fbf59dac2c199e44fb42aa5ecd07dd33, type: 2}
-  CelShaderConfigurationInitializer: {fileID: 11400000, guid: 26163cd11109c0f4cb0e61e401ab4665, type: 2}
+  DefaultShaderConfigurationInitializer: {fileID: -6522906898868045126, guid: 627df2ff2bd940339f1b86be95eebfca, type: 3}
+  FastLoadConfigurationInitializer: {fileID: 586306624001162564, guid: 627df2ff2bd940339f1b86be95eebfca, type: 3}
+  CelShaderConfigurationInitializer: {fileID: 4807839032433686079, guid: f9fcc94fdb2b4e858ddc8c845747a12e, type: 3}
 --- !u!4 &1485776809
 Transform:
   m_ObjectHideFlags: 0
@@ -3241,6 +3523,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: d88f2ba762f564f52bbf18d6f7656443, type: 3}
   panelCollider: {fileID: 1502202746}
+  host: {fileID: 667404328}
 --- !u!114 &1502202745
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3302,9 +3585,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 760
   m_WorldSpaceHeight: 630
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1590357433
 GameObject:
   m_ObjectHideFlags: 0
@@ -3418,8 +3702,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseLightingCycleController
   worldTimeClock: {fileID: 1590357438}
   sunLight: {fileID: 1590357434}
-  environmentSource: {fileID: 0}
-  waterView: {fileID: 0}
+  environmentSource: {fileID: 597296391}
+  waterView: {fileID: 1712000008}
   directionalShadows: 1
   daytimeShadowStrength: 0.8
   nighttimeShadowStrength: 0.45
@@ -3491,6 +3775,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: c5d960d4d2fa74e1b84388881b2dc4b8, type: 3}
   panelCollider: {fileID: 1666664128}
+  host: {fileID: 667404328}
 --- !u!114 &1666664127
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3552,9 +3837,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1000
   m_WorldSpaceHeight: 760
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1671889528
 GameObject:
   m_ObjectHideFlags: 0
@@ -3606,6 +3892,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 1671889532}
+  host: {fileID: 667404328}
 --- !u!114 &1671889531
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3645,7 +3932,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 5.7, y: 4.96, z: 0.01}
+  m_Size: {x: 6.4, y: 5.74, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1671889533
 MonoBehaviour:
@@ -3665,11 +3952,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 570
-  m_WorldSpaceHeight: 496
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 640
+  m_WorldSpaceHeight: 574
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1679370190
 GameObject:
   m_ObjectHideFlags: 0
@@ -3722,6 +4010,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 8002cc78743dc4a8a829cc0c086730c9, type: 3}
   panelCollider: {fileID: 1679370194}
+  host: {fileID: 667404328}
 --- !u!114 &1679370193
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3783,9 +4072,10 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 900
   m_WorldSpaceHeight: 500
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1681681487
 GameObject:
   m_ObjectHideFlags: 0
@@ -3837,6 +4127,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 20f0709a70b534986818027451b8134b, type: 3}
   panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
 --- !u!114 &1681681490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3877,9 +4168,21 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 520
   m_WorldSpaceHeight: 360
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
+--- !u!114 &1695816909 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 974660987}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974660988}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c2e94f1a8d643b59e6f0a3d1b8c2754, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.EnvironmentDynamicsController
 --- !u!1001 &1712000004
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3892,14 +4195,58 @@ PrefabInstance:
       propertyPath: m_isRichText
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 269932231281484825, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 363429601897159375, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 363429601897159375, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 363429601897159375, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: vitalsRuntime
+      value: 
+      objectReference: {fileID: 974660993}
+    - target: {fileID: 363429601897159375, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: chunkAuthoritySync
+      value: 
+      objectReference: {fileID: 974660991}
+    - target: {fileID: 1299769022157528344, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 1299769022157528344, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: vitalsRuntime
+      value: 
+      objectReference: {fileID: 974660993}
     - target: {fileID: 1299769022157528344, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: interactionController
       value: 
       objectReference: {fileID: 597296392}
+    - target: {fileID: 1457169003874653552, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: networkSession
+      value: 
+      objectReference: {fileID: 974660992}
+    - target: {fileID: 1933166028837104305, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
     - target: {fileID: 2220178428599824479, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: m_isRichText
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 3246920303981869315, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 3695208377462190846, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
     - target: {fileID: 3695208377462190846, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: interactionController
       value: 
@@ -3952,10 +4299,30 @@ PrefabInstance:
       propertyPath: m_isRichText
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5112670037234702618, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 5539843067369434572, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survival
+      value: 
+      objectReference: {fileID: 974660990}
     - target: {fileID: 5682766642281728253, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: m_isRichText
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5793831895589364362, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: session
+      value: 
+      objectReference: {fileID: 974660992}
+    - target: {fileID: 5793831895589364362, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 5793831895589364362, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: vitalsRuntime
+      value: 
+      objectReference: {fileID: 974660993}
     - target: {fileID: 6233286959013211523, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: m_isRichText
       value: 1
@@ -3968,6 +4335,26 @@ PrefabInstance:
       propertyPath: m_Name
       value: BlockiverseXRRig
       objectReference: {fileID: 0}
+    - target: {fileID: 6995791393052605887, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 6995791393052605887, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 7533016200922520371, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 7533016200922520371, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: lightingCycle
+      value: 
+      objectReference: {fileID: 1590357436}
+    - target: {fileID: 7533016200922520371, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: environmentDynamics
+      value: 
+      objectReference: {fileID: 1695816909}
     - target: {fileID: 7696098874269562721, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: m_isRichText
       value: 1
@@ -3976,6 +4363,22 @@ PrefabInstance:
       propertyPath: interactionController
       value: 
       objectReference: {fileID: 597296392}
+    - target: {fileID: 9154700309049800205, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 974660990}
+    - target: {fileID: 9154700309049800205, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 597296391}
+    - target: {fileID: 9154700309049800205, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: chunkAuthoritySync
+      value: 
+      objectReference: {fileID: 974660991}
+    - target: {fileID: 9154700309049800205, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+      propertyPath: environmentDynamics
+      value: 
+      objectReference: {fileID: 1695816909}
     - target: {fileID: 9154700309049800205, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
       propertyPath: interactionController
       value: 
@@ -4011,6 +4414,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3dc85429da84c4119951363b83c3c055, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.BlockiverseMenuController
+--- !u!143 &1712000007 stripped
+CharacterController:
+  m_CorrespondingSourceObject: {fileID: 6210852948677632059, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+  m_PrefabInstance: {fileID: 1712000004}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1712000008 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1933166028837104305, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+  m_PrefabInstance: {fileID: 1712000004}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5aa5d2edd31654574949c8d0d28d6cc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseWaterView
+--- !u!20 &1712000009 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 2498534017811587301, guid: d39dfd0a2f45047b3b90789c9d341f48, type: 3}
+  m_PrefabInstance: {fileID: 1712000004}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1824466648
 GameObject:
   m_ObjectHideFlags: 0
@@ -4063,6 +4487,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: af692407374fb4621b7da04597ba3fab, type: 3}
   panelCollider: {fileID: 1824466652}
+  host: {fileID: 667404328}
 --- !u!114 &1824466651
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4124,9 +4549,127 @@ MonoBehaviour:
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 900
   m_WorldSpaceHeight: 894
-  m_PivotReferenceSize: 0
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
+--- !u!1 &1910417783
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1910417784}
+  - component: {fileID: 1910417788}
+  - component: {fileID: 1910417787}
+  - component: {fileID: 1910417786}
+  - component: {fileID: 1910417785}
+  m_Layer: 10
+  m_Name: TexturesSettingsScreen Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1910417784
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1910417783}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 667404327}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1910417785
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1910417783}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6817b8227b5c948e2a622798bb87316f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.TexturesSettingsScreenController
+  styleSheets:
+  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
+  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
+  panelCollider: {fileID: 1910417787}
+  host: {fileID: 667404328}
+--- !u!114 &1910417786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1910417783}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
+  distanceMeters: 0.95
+  horizontalOffsetMeters: 0
+  verticalOffsetMeters: -0.38
+  pitchDegrees: 10
+  placementMode: 0
+  followYawThresholdDegrees: 30
+  followDistanceThresholdMeters: 1.5
+  followSmoothingSeconds: 0.35
+--- !u!65 &1910417787
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1910417783}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Size: {x: 10.2, y: 6.96, z: 0.01}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1910417788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1910417783}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 9ca751b18fd854f509c2e4aa7c21664d, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1020
+  m_WorldSpaceHeight: 696
+  m_PivotReferenceSize: 1
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &2006215028
 GameObject:
   m_ObjectHideFlags: 0
@@ -4179,6 +4722,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 05065d3d344514247b88fb109ef7de8f, type: 3}
   panelCollider: {fileID: 2006215032}
+  host: {fileID: 667404328}
 --- !u!114 &2006215031
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4218,7 +4762,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10.9, y: 13.46, z: 0.01}
+  m_Size: {x: 10.9, y: 7.86, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2006215033
 MonoBehaviour:
@@ -4239,10 +4783,11 @@ MonoBehaviour:
   m_Position: 0
   m_WorldSpaceSizeMode: 1
   m_WorldSpaceWidth: 1090
-  m_WorldSpaceHeight: 1346
-  m_PivotReferenceSize: 0
+  m_WorldSpaceHeight: 786
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &2041440886
 GameObject:
   m_ObjectHideFlags: 0
@@ -4294,6 +4839,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   panelCollider: {fileID: 2041440890}
+  host: {fileID: 667404328}
 --- !u!114 &2041440889
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4333,7 +4879,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 5.7, y: 4.16, z: 0.01}
+  m_Size: {x: 6.7, y: 4.2, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2041440891
 MonoBehaviour:
@@ -4353,11 +4899,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 570
-  m_WorldSpaceHeight: 416
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 670
+  m_WorldSpaceHeight: 420
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &2099557710
 GameObject:
   m_ObjectHideFlags: 0
@@ -4410,6 +4957,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: eec862d793f7d4c2caa33b43f5261821, type: 3}
   panelCollider: {fileID: 2099557714}
+  host: {fileID: 667404328}
 --- !u!114 &2099557713
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4449,7 +4997,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10, y: 12.16, z: 0.01}
+  m_Size: {x: 9.68, y: 7.28, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2099557715
 MonoBehaviour:
@@ -4469,11 +5017,12 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1000
-  m_WorldSpaceHeight: 1216
-  m_PivotReferenceSize: 0
+  m_WorldSpaceWidth: 968
+  m_WorldSpaceHeight: 728
+  m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

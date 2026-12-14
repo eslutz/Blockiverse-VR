@@ -63,6 +63,10 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
 
         protected override void OnTransparencyChanged()
         {
+            if (_background != null)
+            {
+                UpdateBackground();
+            }
         }
 
         protected override void UpdateBackground()
@@ -70,7 +74,9 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
             if (_backgroundStyle != null && _backgroundStyle.enabled)
             {
                 _background.Show();
-                _background.Color = Hover ? _backgroundStyle.colorHover : State ? _backgroundStyle.colorHover : _backgroundStyle.color;
+                _background.Color = Hover || State
+                    ? _backgroundStyle.colorHover
+                    : Transparent ? _backgroundStyle.colorOff : _backgroundStyle.color;
                 _background.RaycastTarget = true;
             }
             else

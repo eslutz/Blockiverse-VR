@@ -1391,14 +1391,12 @@
   {
     "category": "icons",
     "id": "paletin_bar",
-    "source": "inventory_icon/paletin_bar/Assets/Blockiverse/Art/Textures/Items/paletin_bar.png",
-    "receipt": "inventory_icon/paletin_bar/approval.json",
-    "candidate_sha256": "a1baef663963eee2a4f1a30d406c1163df7a0d1c3b3238811e38693f562f696c",
-    "staged_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732",
+    "source": "docs/art-direction/prompt-log.md#2026-12-13--paletin-bar-inventory-correction",
+    "previous_output_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732",
     "destination": "Assets/Blockiverse/Art/Textures/Items/paletin_bar.png",
     "sprite_guid": "f26a2db602584444973e29f5406e5784",
     "validation": "file verified",
-    "output_sha256": "5ffed1e043c4b6d4c3e5ea492393494059ffd6026cf70e8ea5cabe6244999732"
+    "output_sha256": "c6328d4d6f07dfc59981d542cfecf04ad920260a6eaba1a4786138287e0e0f6e"
   },
   {
     "category": "icons",

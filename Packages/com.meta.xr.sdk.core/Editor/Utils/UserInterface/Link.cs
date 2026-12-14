@@ -53,7 +53,8 @@ namespace Meta.XR.Editor.UserInterface
         public GUIContent Content;
         public Color BackgroundColor = UnityEngine.Color.white;
         public Color Color = Color.white;
-        public string Label => !string.IsNullOrEmpty(Content.text) ? Content.text : Content.image.name;
+        public string Label => !string.IsNullOrEmpty(Content.text) ? Content.text
+            : Content.image != null ? Content.image.name : null;
         public Origins Origin;
         public IIdentified OriginData;
         public int Order = 10;
@@ -108,7 +109,7 @@ namespace Meta.XR.Editor.UserInterface
         {
             var unifiedEvent = new UnifiedEventData(Telemetry.FalcoEventName.LinkClick)
             {
-                isEssential = false,
+                isEssential = true,
                 productType = TelemetryProductType.Editor
             };
             AddFalcoMetadata(unifiedEvent);

@@ -658,7 +658,8 @@ public class OVRBundleManager
 #pragma warning restore CS0618 // Type or member is obsolete
                                     + GetTransitionApkOptionalIdentifier();
 #if UNITY_2023_2_OR_NEWER
-            string playerActivityName = "\"" + appPackagename + "/com.unity3d.player.UnityPlayerGameActivity\"";
+            string playerActivityName =
+                "\"" + appPackagename + "/" + OVRManifestPreprocessor.LaunchActivityClassName + "\"";
 #else
             string playerActivityName = "\"" + appPackagename + "/com.unity3d.player.UnityPlayerActivity\"";
 #endif

@@ -39,4 +39,4 @@ MonoBehaviour:
     to your mesh and at runtime the PassthroughCameraAccess component will display
     the selected eye on that mesh.
   featureDocumentationName: Passthrough Camera API
-  featureDocumentationUrl: https://developers.meta.com/horizon/documentation/unity/unity-pca-overview
+  featureDocumentationUrl: https://developers.meta.com/vr/documentation/unity/unity-pca-overview

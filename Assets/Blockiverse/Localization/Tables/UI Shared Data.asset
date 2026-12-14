@@ -1650,6 +1650,286 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5195086375790575712
+  - m_Id: 40399169724956672
+    m_Key: ui.action.inventory.drop_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222704607232
+  - m_Id: 40399169771094016
+    m_Key: ui.action.inventory.hold
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222704607233
+  - m_Id: 40399169771094017
+    m_Key: ui.action.inventory.use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222704607234
+  - m_Id: 40399169771094018
+    m_Key: ui.action.pause.screens
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222704607235
+  - m_Id: 40403075431481344
+    m_Key: ui.generated.comfort.single_controller
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222948663296
+  - m_Id: 40403075465035776
+    m_Key: ui.generated.comfort.single_left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222948663297
+  - m_Id: 40403075465035777
+    m_Key: ui.toolkit.controller_map.single
+    m_Metadata:
+      m_Items:
+      - rid: 7453110222948663298
+  - m_Id: 40422606333886464
+    m_Key: ui.generated.comfort.dark_journal
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224169205760
+  - m_Id: 40423614128668672
+    m_Key: ui.action.inventory.swap
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382465
+  - m_Id: 40423614162223104
+    m_Key: ui.journal.backpack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382466
+  - m_Id: 40423614162223105
+    m_Key: ui.journal.handcraft
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382467
+  - m_Id: 40423614162223106
+    m_Key: ui.journal.hotbar
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382468
+  - m_Id: 40423614162223107
+    m_Key: ui.journal.needs
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382469
+  - m_Id: 40423614162223108
+    m_Key: ui.journal.no_space
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382470
+  - m_Id: 40423614162223109
+    m_Key: ui.journal.select
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382471
+  - m_Id: 40425781635923968
+    m_Key: ui.journal.collect
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910912
+  - m_Id: 40425781661089792
+    m_Key: ui.journal.craft_count
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910913
+  - m_Id: 40425781661089793
+    m_Key: ui.journal.day
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910914
+  - m_Id: 40425781661089794
+    m_Key: ui.journal.day_biome
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910915
+  - m_Id: 40425781661089795
+    m_Key: ui.journal.have_need
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910916
+  - m_Id: 40425781661089796
+    m_Key: ui.journal.materials
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910917
+  - m_Id: 40425781661089797
+    m_Key: ui.journal.missing
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910918
+  - m_Id: 40425781661089798
+    m_Key: ui.journal.no_pin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910919
+  - m_Id: 40425781661089799
+    m_Key: ui.journal.no_reply
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910920
+  - m_Id: 40425781661089800
+    m_Key: ui.journal.output_blocked
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910921
+  - m_Id: 40425781661089801
+    m_Key: ui.journal.pin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910922
+  - m_Id: 40425781661089802
+    m_Key: ui.journal.pin_station
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910923
+  - m_Id: 40425781661089803
+    m_Key: ui.journal.pinned
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910924
+  - m_Id: 40425781661089804
+    m_Key: ui.journal.pinned_item
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910925
+  - m_Id: 40425781661089805
+    m_Key: ui.journal.ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910926
+  - m_Id: 40425781661089806
+    m_Key: ui.journal.station
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910927
+  - m_Id: 40425781661089807
+    m_Key: ui.journal.unpin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224367910928
+  - m_Id: 40426826512547840
+    m_Key: ui.journal.mode_day
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224433184768
+  - m_Id: 40426826537713664
+    m_Key: ui.journal.vital
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224433184769
+  - m_Id: 40426826537713665
+    m_Key: ui.journal.world
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224433184770
+  - m_Id: 40430355813842944
+    m_Key: ui.generated.comfort.place_modifier_toggle
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647872
+  - m_Id: 40430355839008768
+    m_Key: ui.generated.crate.hint
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647873
+  - m_Id: 40430355839008769
+    m_Key: ui.status.inventory.failed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647874
+  - m_Id: 40430355839008770
+    m_Key: ui.status.inventory.unconfirmed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647875
+  - m_Id: 40430355839008771
+    m_Key: ui.status.inventory.waiting
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647876
+  - m_Id: 40430355839008772
+    m_Key: ui.value.weather_state.falling_as_snow
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224653647877
+  - m_Id: 40431475009339392
+    m_Key: ui.journal.angle
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640320
+  - m_Id: 40431475042893824
+    m_Key: ui.journal.basics
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640321
+  - m_Id: 40431475042893825
+    m_Key: ui.journal.controls
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640322
+  - m_Id: 40431475042893826
+    m_Key: ui.journal.dark
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640323
+  - m_Id: 40431475042893827
+    m_Key: ui.journal.degrees
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640324
+  - m_Id: 40431475042893828
+    m_Key: ui.journal.hand
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640325
+  - m_Id: 40431475042893829
+    m_Key: ui.journal.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640326
+  - m_Id: 40431475042893830
+    m_Key: ui.journal.light
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640327
+  - m_Id: 40431475042893831
+    m_Key: ui.journal.motion
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640328
+  - m_Id: 40431475042893832
+    m_Key: ui.journal.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640329
+  - m_Id: 40431475042893833
+    m_Key: ui.journal.single_hand
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640330
+  - m_Id: 40431475042893834
+    m_Key: ui.journal.smooth
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640331
+  - m_Id: 40431475042893835
+    m_Key: ui.journal.snap
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640332
+  - m_Id: 40431475042893836
+    m_Key: ui.journal.swim
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640333
+  - m_Id: 40431475042893837
+    m_Key: ui.journal.theme
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224723640334
   - m_Id: 40828000300240000
     m_Key: ui.mining.method
     m_Metadata:
@@ -1670,6 +1950,141 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224946998003
+  - m_Id: 40435047621017600
+    m_Key: ui.journal.mine
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946987008
+  - m_Id: 40435047658766336
+    m_Key: ui.journal.no_drop
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946987009
+  - m_Id: 40435047658766337
+    m_Key: ui.journal.pickaxe
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224946987010
+  - m_Id: 40445941734260736
+    m_Key: ui.journal.no_worlds
+    m_Metadata:
+      m_Items:
+      - rid: 7453110225627774976
+  - m_Id: 40459665283039232
+    m_Key: ui.generated.crate.storage
+    m_Metadata:
+      m_Items:
+      - rid: 7453110226485510144
+  - m_Id: 40459665316593664
+    m_Key: ui.status.crate.stored
+    m_Metadata:
+      m_Items:
+      - rid: 7453110226485510145
+  - m_Id: 40464490284531712
+    m_Key: ui.status.crate.tools
+    m_Metadata:
+      m_Items:
+      - rid: 7453110226786975744
+  - m_Id: 40467990506717184
+    m_Key: ui.status.transfer.collected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110227005865984
+  - m_Id: 40467990540271616
+    m_Key: ui.status.transfer.stored
+    m_Metadata:
+      m_Items:
+      - rid: 7453110227005865985
+  - m_Id: 40467990540271617
+    m_Key: ui.status.transfer.taken
+    m_Metadata:
+      m_Items:
+      - rid: 7453110227005865986
+  - m_Id: 40471012808933376
+    m_Key: ui.journal.output_ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110227194609664
+  - m_Id: 40471012846682112
+    m_Key: ui.journal.smelting
+    m_Metadata:
+      m_Items:
+      - rid: 7453110227194609665
+  - m_Id: 40584309998698496
+    m_Key: ui.generated.audio_feedback.ambience_volume
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234275905536
+  - m_Id: 40584310128721920
+    m_Key: ui.lan.clear_passwords
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234275905537
+  - m_Id: 40584310128721921
+    m_Key: ui.lan.clear_passwords_prompt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234275905538
+  - m_Id: 40584310128721922
+    m_Key: ui.lan.remember_passwords
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234275905539
+  - m_Id: 40584310128721923
+    m_Key: ui.status.lan.clear_passwords_failed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234275905540
+  - m_Id: 40591761959895040
+    m_Key: ui.status.lan.invalid_address
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473280
+  - m_Id: 40591762001838080
+    m_Key: ui.status.lan.rejected.banned
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473281
+  - m_Id: 40591762001838081
+    m_Key: ui.status.lan.rejected.identity_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473282
+  - m_Id: 40591762001838082
+    m_Key: ui.status.lan.rejected.identity_required
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473283
+  - m_Id: 40591762001838083
+    m_Key: ui.status.lan.rejected.secret_rejected
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473284
+  - m_Id: 40591762001838084
+    m_Key: ui.status.lan.rejected.secret_required
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234741473285
+  - m_Id: 40595443900301312
+    m_Key: ui.status.lan.rejected.player_hello_required
+    m_Metadata:
+      m_Items:
+      - rid: 7453110234971635712
+  - m_Id: 40620996288135168
+    m_Key: ui.journal.durability
+    m_Metadata:
+      m_Items:
+      - rid: 7453110236568616960
+  - m_Id: 40798595152953344
+    m_Key: ui.status.inventory.not_needed
+    m_Metadata:
+      m_Items:
+      - rid: 7453110247668580352
+  - m_Id: 40877336797462528
+    m_Key: ui.journal.access_unverified
+    m_Metadata:
+      m_Items:
+      - rid: 7453110252590071808
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -1677,22 +2092,6 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 7453110224946998000
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining method label.
-    - rid: 7453110224946998001
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining swing label.
-    - rid: 7453110224946998002
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining trigger label.
-    - rid: 7453110224946998003
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Survival mining prompt label.
     - rid: 5195086311953793024
       type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
       data:
@@ -1984,8 +2383,7 @@ MonoBehaviour:
     - rid: 5195086311953793096
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Keys.LanDiscoveryEntry. Placeholders: {0}, {1}, {2}, {3},
-          {4}.'
+        m_CommentText: 'Keys.LanDiscoveryEntry. Placeholders: {0}, {1}, {2}, {3}, {4}.'
     - rid: 5195086311953793097
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -2597,8 +2995,7 @@ MonoBehaviour:
     - rid: 5195086311953793249
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Keys.WorldDetailsMetadata. Placeholders: {0}, {1}, {2}, {3},
-          {4}, {5}.'
+        m_CommentText: 'Keys.WorldDetailsMetadata. Placeholders: {0}, {1}, {2}, {3}, {4}, {5}.'
     - rid: 5195086311953793250
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -2670,372 +3067,283 @@ MonoBehaviour:
     - rid: 5195086324721254400
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'LAN multiplayer screen: button that starts hosting a LAN
-          session (verb, imperative). The uGUI panel hard-coded this label unlocalized.'
+        m_CommentText: 'LAN multiplayer screen: button that starts hosting a LAN session (verb, imperative). The uGUI panel hard-coded this label unlocalized.'
     - rid: 5195086324721254401
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'LAN multiplayer screen: button that joins the LAN session
-          at the entered address (verb, imperative). The uGUI panel hard-coded this
-          label unlocalized.'
+        m_CommentText: 'LAN multiplayer screen: button that joins the LAN session at the entered address (verb, imperative). The uGUI panel hard-coded this label unlocalized.'
     - rid: 5195086324721254402
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'LAN multiplayer screen: button that stops the current hosted
-          or joined LAN session (verb, imperative). The uGUI panel hard-coded this
-          label unlocalized.'
+        m_CommentText: 'LAN multiplayer screen: button that stops the current hosted or joined LAN session (verb, imperative). The uGUI panel hard-coded this label unlocalized.'
     - rid: 5195086324721254403
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Easter-egg toggle label on the audio settings screen. Swaps
-          block break/place cues back to the original synthesized sounds; 'Classic'
-          as in retro/original.
+        m_CommentText: Easter-egg toggle label on the audio settings screen. Swaps block break/place cues back to the original synthesized sounds; 'Classic' as in retro/original.
     - rid: 5195086324721254404
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Toggle label on the audio settings screen. Enables controller
-          vibration feedback; noun, the haptic system as a whole.
+        m_CommentText: Toggle label on the audio settings screen. Enables controller vibration feedback; noun, the haptic system as a whole.
     - rid: 5195086324721254405
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Toggle label on the audio settings screen. Silences every
-          audio bus while on. 'Mute' is a verb-phrase acting on all sound.
+        m_CommentText: Toggle label on the audio settings screen. Silences every audio bus while on. 'Mute' is a verb-phrase acting on all sound.
     - rid: 5195086324721254406
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Accessibility toggle label on the audio settings screen. Softens
-          bright flashing effects such as lightning; adjective + noun describing
-          the resulting mode.
+        m_CommentText: Accessibility toggle label on the audio settings screen. Softens bright flashing effects such as lightning; adjective + noun describing the resulting mode.
     - rid: 5195086324721254407
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Accessibility/comfort toggle label on the audio settings screen.
-          Lowers particle effect density; adjective + noun describing the resulting
-          mode.
+        m_CommentText: Accessibility/comfort toggle label on the audio settings screen. Lowers particle effect density; adjective + noun describing the resulting mode.
     - rid: 5195086324721254408
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Group heading on the comfort screen for input-style options
-          (handedness, mining input, sprint/crouch toggle modes).
+        m_CommentText: Group heading on the comfort screen for input-style options (handedness, mining input, sprint/crouch toggle modes).
     - rid: 5195086324721254409
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: stick-click toggles crouch on/off instead of
-          the default click-and-hold. Independent of the sprint setting.'
+        m_CommentText: 'Toggle label: stick-click toggles crouch on/off instead of the default click-and-hold. Independent of the sprint setting.'
     - rid: 5195086324721254410
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: smooth/continuous stick locomotion mode. One
-          half of a radio pair with Teleport.'
+        m_CommentText: 'Toggle label: smooth/continuous stick locomotion mode. One half of a radio pair with Teleport.'
     - rid: 5195086324721254411
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: makes the left controller the dominant hand.
-          Off = right-handed.'
+        m_CommentText: 'Toggle label: makes the left controller the dominant hand. Off = right-handed.'
     - rid: 5195086324721254412
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: tunnel-vision vignette that narrows the view
-          during locomotion to reduce motion sickness.'
+        m_CommentText: 'Toggle label: tunnel-vision vignette that narrows the view during locomotion to reduce motion sickness.'
     - rid: 5195086324721254413
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label: continuous movement speed in metres per second
-          while gliding.'
+        m_CommentText: 'Slider label: continuous movement speed in metres per second while gliding.'
     - rid: 5195086324721254414
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Group heading on the comfort screen for the locomotion controls
-          (glide vs teleport, move speed, head-bob).
+        m_CommentText: Group heading on the comfort screen for the locomotion controls (glide vs teleport, move speed, head-bob).
     - rid: 5195086324721254415
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Group heading on the comfort screen for player height/body
-          options (height reset, real-height mode).
+        m_CommentText: Group heading on the comfort screen for player height/body options (height reset, real-height mode).
     - rid: 5195086324721254416
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: player collision and view follow their real
-          tracked height instead of the fixed in-game player size.'
+        m_CommentText: 'Toggle label: player collision and view follow their real tracked height instead of the fixed in-game player size.'
     - rid: 5195086324721254417
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Button label: recalibrates the player''s standing height
-          to their current headset position. Imperative verb.'
+        m_CommentText: 'Button label: recalibrates the player''s standing height to their current headset position. Imperative verb.'
     - rid: 5195086324721254418
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: continuous turning instead of discrete snap
-          turns.'
+        m_CommentText: 'Toggle label: continuous turning instead of discrete snap turns.'
     - rid: 5195086324721254419
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label: continuous turn speed in degrees per second
-          (30-180).'
+        m_CommentText: 'Slider label: continuous turn speed in degrees per second (30-180).'
     - rid: 5195086324721254420
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label: the angle in degrees of each discrete snap
-          turn (15-90).'
+        m_CommentText: 'Slider label: the angle in degrees of each discrete snap turn (15-90).'
     - rid: 5195086324721254421
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: stick-click toggles sprint on/off instead of
-          the default click-and-hold. Independent of the crouch setting.'
+        m_CommentText: 'Toggle label: stick-click toggles sprint on/off instead of the default click-and-hold. Independent of the crouch setting.'
     - rid: 5195086324721254422
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: automatic assist that lifts a swimmer over
-          a low shore edge instead of gravity pulling them back into the water.'
+        m_CommentText: 'Toggle label: automatic assist that lifts a swimmer over a low shore edge instead of gravity pulling them back into the water.'
     - rid: 5195086324721254423
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: while in water and not actively swimming the
-          player slowly sinks. Off = neutral buoyancy.'
+        m_CommentText: 'Toggle label: while in water and not actively swimming the player slowly sinks. Off = neutral buoyancy.'
     - rid: 5195086324721254424
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label: horizontal swim speed as a fraction of walking
-          speed (0.30-1.00).'
+        m_CommentText: 'Slider label: horizontal swim speed as a fraction of walking speed (0.30-1.00).'
     - rid: 5195086324721254425
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: the motion vignette also engages during passive
-          underwater descent, not only during driven movement.'
+        m_CommentText: 'Toggle label: the motion vignette also engages during passive underwater descent, not only during driven movement.'
     - rid: 5195086324721254426
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: teleport locomotion mode (point and blink).
-          One half of a radio pair with Glide Motion. Noun, the movement style.'
+        m_CommentText: 'Toggle label: teleport locomotion mode (point and blink). One half of a radio pair with Glide Motion. Noun, the movement style.'
     - rid: 5195086324721254427
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Comfort settings screen title. Noun phrase heading the VR
-          comfort/accessibility options panel.
+        m_CommentText: Comfort settings screen title. Noun phrase heading the VR comfort/accessibility options panel.
     - rid: 5195086324721254428
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: mining input becomes press-once-to-start /
-          press-again-to-stop instead of hold-to-mine.'
+        m_CommentText: 'Toggle label: mining input becomes press-once-to-start / press-again-to-stop instead of hold-to-mine.'
     - rid: 5195086324721254429
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: enables a quick 180-degree turn gesture (stick
-          pulled back).'
+        m_CommentText: 'Toggle label: enables a quick 180-degree turn gesture (stick pulled back).'
     - rid: 5195086324721254430
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Group heading on the comfort screen for the turn controls
-          (smooth turn, snap turn angle, turn-around).
+        m_CommentText: Group heading on the comfort screen for the turn controls (smooth turn, snap turn angle, turn-around).
     - rid: 5195086324721254431
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label: size multiplier for the world-space menu panels
-          (0.85-1.35).'
+        m_CommentText: 'Slider label: size multiplier for the world-space menu panels (0.85-1.35).'
     - rid: 5195086324721254432
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Group heading on the comfort screen for the anti-nausea view
-          aids (motion vignette and its strength, UI scale).
+        m_CommentText: Group heading on the comfort screen for the anti-nausea view aids (motion vignette and its strength, UI scale).
     - rid: 5195086324721254433
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Slider label directly under the Motion Vignette toggle: how
-          strongly the vignette narrows the view (0 = open, 1 = strongest).'
+        m_CommentText: 'Slider label directly under the Motion Vignette toggle: how strongly the vignette narrows the view (0 = open, 1 = strongest).'
     - rid: 5195086324721254434
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Toggle label: adds a subtle vertical bobbing to glide movement
-          to mimic walking. Off = perfectly smooth glide.'
+        m_CommentText: 'Toggle label: adds a subtle vertical bobbing to glide movement to mimic walking. Off = perfectly smooth glide.'
     - rid: 5195086324721254435
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Crafting screen repair button label; byte-parity with the
-          uGUI crafting panel's bootstrapper-generated button text, which has no
-          table entry today.
+        m_CommentText: Crafting screen repair button label; byte-parity with the uGUI crafting panel's bootstrapper-generated button text, which has no table entry today.
     - rid: 5195086324721254436
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: CrateScreen deposit button label (deposits the whole selected-hotbar
-          stack into the shared crate). The uGUI panel hardcoded this button text.
+        m_CommentText: CrateScreen deposit button label (deposits the whole selected-hotbar stack into the shared crate). The uGUI panel hardcoded this button text.
     - rid: 5195086324721254437
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: CrateScreen (station_crate) header title. The generated uGUI
-          crate panel hardcoded this as scene text.
+        m_CommentText: CrateScreen (station_crate) header title. The generated uGUI crate panel hardcoded this as scene text.
     - rid: 5195086324721254438
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Section heading on the Creative Tools screen above the time-of-day/day-speed
-          sliders and cycle/weather controls.
+        m_CommentText: Section heading on the Creative Tools screen above the time-of-day/day-speed sliders and cycle/weather controls.
     - rid: 5195086324721254439
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Section heading on the Creative Tools screen above the fill/replace/delete/copy/paste/undo/redo
-          rows.
+        m_CommentText: Section heading on the Creative Tools screen above the fill/replace/delete/copy/paste/undo/redo rows.
     - rid: 5195086324721254440
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'LAN multiplayer screen: label on the transport-encryption
-          toggle. The parenthetical explains that the server must support TLS for
-          the option to work.'
+        m_CommentText: 'LAN multiplayer screen: label on the transport-encryption toggle. The parenthetical explains that the server must support TLS for the option to work.'
     - rid: 5195086324721254441
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'LAN multiplayer screen: heading above the bookmark rows (servers
-          previously joined, most recent first, rejoinable in one tap). The rows
-          themselves are addresses/nicknames and stay unlocalized.'
+        m_CommentText: 'LAN multiplayer screen: heading above the bookmark rows (servers previously joined, most recent first, rejoinable in one tap). The rows themselves are addresses/nicknames and stay unlocalized.'
     - rid: 5195086324721254442
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Empty-hotbar selected-block line on the creative hotbar. uGUI
-          hard-coded the literal 'No block'.
+        m_CommentText: Empty-hotbar selected-block line on the creative hotbar. uGUI hard-coded the literal 'No block'.
     - rid: 5195086324721254443
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: 'Canonical 11-line controller mapping copy, byte-equal to
-          ControllerMappingText in the bootstrapper. Shared by the controller-mapping
-          and controls screens. Keep the line structure; each line is ''control:
-          action''.'
+        m_CommentText: 'Canonical 11-line controller mapping copy, byte-equal to ControllerMappingText in the bootstrapper. Shared by the controller-mapping and controls screens. Keep the line structure; each line is ''control: action''.'
     - rid: 5195086324721254444
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'balanced'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'balanced'.
     - rid: 5195086324721254445
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World game-mode value label; humanize-fallback parity
-          for canonical id 'creative'.
+        m_CommentText: New World game-mode value label; humanize-fallback parity for canonical id 'creative'.
     - rid: 5195086324721254446
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'drybrush'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'drybrush'.
     - rid: 5195086324721254447
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'dunes'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'dunes'.
     - rid: 5195086324721254448
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World difficulty value label; humanize-fallback parity
-          for canonical id 'easy'.
+        m_CommentText: New World difficulty value label; humanize-fallback parity for canonical id 'easy'.
     - rid: 5195086324721254449
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World world-preset value label; humanize-fallback parity
-          for canonical id 'flat_builder'.
+        m_CommentText: New World world-preset value label; humanize-fallback parity for canonical id 'flat_builder'.
     - rid: 5195086324721254450
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World difficulty value label; humanize-fallback parity
-          for canonical id 'hard'.
+        m_CommentText: New World difficulty value label; humanize-fallback parity for canonical id 'hard'.
     - rid: 5195086324721254451
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'highlands'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'highlands'.
     - rid: 5195086324721254452
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'meadow'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'meadow'.
     - rid: 5195086324721254453
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World difficulty value label; humanize-fallback parity
-          for canonical id 'normal'.
+        m_CommentText: New World difficulty value label; humanize-fallback parity for canonical id 'normal'.
     - rid: 5195086324721254454
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'pinewild'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'pinewild'.
     - rid: 5195086324721254455
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World game-mode value label; humanize-fallback parity
-          for canonical id 'survival'.
+        m_CommentText: New World game-mode value label; humanize-fallback parity for canonical id 'survival'.
     - rid: 5195086324721254456
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World world-preset value label; humanize-fallback parity
-          for canonical id 'survival_terrain'.
+        m_CommentText: New World world-preset value label; humanize-fallback parity for canonical id 'survival_terrain'.
     - rid: 5195086324721254457
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'tundra'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'tundra'.
     - rid: 5195086324721254459
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: New World starting-biome value label; humanize-fallback parity
-          for canonical id 'wetland'.
+        m_CommentText: New World starting-biome value label; humanize-fallback parity for canonical id 'wetland'.
     - rid: 5195086365795287040
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Gameplay HUD vital label, beside a meter and a number. Noun,
-          not a verb. The label column is about 110 px wide, so a long translation
-          clips rather than wraps.
+        m_CommentText: Gameplay HUD vital label, beside a meter and a number. Noun, not a verb. The label column is about 110 px wide, so a long translation clips rather than wraps.
     - rid: 5195086365795287041
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Gameplay HUD vital label. The player's need for food, not
-          their appetite. Same 110 px width constraint as Health.
+        m_CommentText: Gameplay HUD vital label. The player's need for food, not their appetite. Same 110 px width constraint as Health.
     - rid: 5195086365795287042
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Marker beside a gameplay HUD vital below a quarter - the more
-          urgent partner of the low marker, and it must read as MORE severe than
-          that one. Same one-to-two character ASCII constraint.
+        m_CommentText: Marker beside a gameplay HUD vital below a quarter - the more urgent partner of the low marker, and it must read as MORE severe than that one. Same one-to-two character ASCII constraint.
     - rid: 5195086365795287043
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: One-character marker beside a gameplay HUD vital that has
-          fallen below half. It exists so the warning does not depend on colour alone.
-          Keep to one or two characters and prefer ASCII - it must render in every
-          locale's font.
+        m_CommentText: One-character marker beside a gameplay HUD vital that has fallen below half. It exists so the warning does not depend on colour alone. Keep to one or two characters and prefer ASCII - it must render in every locale's font.
     - rid: 5195086365795287044
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Gameplay HUD vital label. The exertion budget sprinting and
-          harvesting consume. Same 110 px width constraint.
+        m_CommentText: Gameplay HUD vital label. The exertion budget sprinting and harvesting consume. Same 110 px width constraint.
     - rid: 5195086365795287045
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Gameplay HUD vital label. The player's need for water. Same
-          110 px width constraint.
+        m_CommentText: Gameplay HUD vital label. The player's need for water. Same 110 px width constraint.
     - rid: 5195086366323769344
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Settings row that turns the diagnostic readout ON when pressed.
-          The label states the CURRENT state, not the action.
+        m_CommentText: Settings row that turns the diagnostic readout ON when pressed. The label states the CURRENT state, not the action.
     - rid: 5195086366323769345
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Settings row that turns the diagnostic readout OFF when pressed
-          - the label states the CURRENT state, not the action, matching how the
-          other stateful rows in this game read. 'Debug Overlay' is the developer-facing
-          readout of position, biome, weather and frame time.
+        m_CommentText: Settings row that turns the diagnostic readout OFF when pressed - the label states the CURRENT state, not the action, matching how the other stateful rows in this game read. 'Debug Overlay' is the developer-facing readout of position, biome, weather and frame time.
     - rid: 5195086366521688064
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Subtitle shown when another player joins the session. A full
-          sentence with a period, matching the other subtitle lines. 'Player' is
-          any other person in the session, not a role or class.
+        m_CommentText: Subtitle shown when another player joins the session. A full sentence with a period, matching the other subtitle lines. 'Player' is any other person in the session, not a role or class.
     - rid: 5195086366521688065
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: Subtitle shown when another player leaves the session, whether
-          deliberately or by disconnecting. Full sentence with a period.
+        m_CommentText: Subtitle shown when another player leaves the session, whether deliberately or by disconnecting. Full sentence with a period.
     - rid: 5195086370520956928
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Toggle label: a small static dot at the centre of vision
-          that gives the eye a fixed reference during continuous locomotion, reducing
-          motion sickness. Not an aiming reticle \u2014 this game aims with the controller
-          ray."
+        m_CommentText: "Toggle label: a small static dot at the centre of vision that gives the eye a fixed reference during continuous locomotion, reducing motion sickness. Not an aiming reticle \u2014 this game aims with the controller ray."
     - rid: 5195086375790575616
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -3047,52 +3355,400 @@ MonoBehaviour:
     - rid: 5195086375790575700
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Shown when a saved texture pack cannot be found. {0} is the pack identifier and {1} is the fallback texture choice. Keep both placeholders."
+        m_CommentText: Shown when a saved texture pack cannot be found. {0} is the pack identifier and {1} is the fallback texture choice. Keep both placeholders.
     - rid: 5195086375790575701
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Shown when a texture pack fails validation. {0} is the rejected pack identifier and {1} is the fallback texture choice. Keep both placeholders."
+        m_CommentText: Shown when a texture pack fails validation. {0} is the rejected pack identifier and {1} is the fallback texture choice. Keep both placeholders.
     - rid: 5195086375790575702
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Brief confirmation that the selected texture pack is active."
+        m_CommentText: Brief confirmation that the selected texture pack is active.
     - rid: 5195086375790575703
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Title of the settings screen for changing world textures."
+        m_CommentText: Title of the settings screen for changing world textures.
     - rid: 5195086375790575704
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Heading above the texture sets supplied with the game."
+        m_CommentText: Heading above the texture sets supplied with the game.
     - rid: 5195086375790575705
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Heading above texture packs installed by the player."
+        m_CommentText: Heading above texture packs installed by the player.
     - rid: 5195086375790575706
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Empty state when the player has installed no additional texture packs."
+        m_CommentText: Empty state when the player has installed no additional texture packs.
     - rid: 5195086375790575707
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Button that rescans the texture pack directory."
+        m_CommentText: Button that rescans the texture pack directory.
     - rid: 5195086375790575708
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Button action for choosing a texture set."
+        m_CommentText: Button action for choosing a texture set.
     - rid: 5195086375790575709
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "State label for the currently active texture set."
+        m_CommentText: State label for the currently active texture set.
     - rid: 5195086375790575710
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Credit line for a texture pack. {0} stands for the author name."
+        m_CommentText: Credit line for a texture pack. {0} stands for the author name.
     - rid: 5195086375790575711
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Button that closes the texture settings panel."
+        m_CommentText: Button that closes the texture settings panel.
     - rid: 5195086375790575712
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
-        m_CommentText: "Settings menu button that opens texture selection."
+        m_CommentText: Settings menu button that opens texture selection.
+    - rid: 7453110222704607232
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Drop one unit of the selected hotbar item within reach of the player.
+    - rid: 7453110222704607233
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Return to the world holding the selected hotbar item.
+    - rid: 7453110222704607234
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Use one serving of the selected food, drink or healing item.
+    - rid: 7453110222704607235
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: 'Pause-menu row and hub title: opens the list of gameplay screens (inventory, crafting, shared crate, blocks). The guaranteed route to them when the wrist menu is unavailable.'
+    - rid: 7453110222948663296
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Enable all actions on one controller. See Controls for grip combinations.
+    - rid: 7453110222948663297
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Select left instead of right in one-controller mode.
+    - rid: 7453110222948663298
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: One-controller controls reference. A and B refer to right, X and Y to left. Preserve the eleven lines.
+    - rid: 7453110224169205760
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Comfort switch. On uses warm brown and amber. Off uses parchment and evergreen. Independent of the time of day.
+    - rid: 7453110224232382465
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Button. Replace the chosen hotbar slot with the selected backpack stack. Slot numbers start at one.
+    - rid: 7453110224232382466
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Section above the paged backpack.
+    - rid: 7453110224232382467
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Button to see the crafting list.
+    - rid: 7453110224232382468
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Section above the ten destination slots.
+    - rid: 7453110224232382469
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current hunger and thirst in the inventory. Higher is better.
+    - rid: 7453110224232382470
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Empty state for an inventory consisting entirely of the hotbar.
+    - rid: 7453110224232382471
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Instruction beside the backpack. Choose one of the round slots first.
+    - rid: 7453110224367910912
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: A timed station has finished the pinned recipe.
+    - rid: 7453110224367910913
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Craft once. The number is the output count of one craft.
+    - rid: 7453110224367910914
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current world day and in-game time, for worlds without biomes.
+    - rid: 7453110224367910915
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Current world day, in-game time and biome, aligned over the health meter.
+    - rid: 7453110224367910916
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Quantity of an ingredient held and quantity required to make the recipe.
+    - rid: 7453110224367910917
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Title over the recipe requirements.
+    - rid: 7453110224367910918
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: At least one required ingredient is missing.
+    - rid: 7453110224367910919
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Nothing is tracked in the HUD slot.
+    - rid: 7453110224367910920
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The client did not receive the host response to a craft or repair in time.
+    - rid: 7453110224367910921
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The inventory cannot hold the crafted item or a byproduct.
+    - rid: 7453110224367910922
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Show this recipe on the HUD.
+    - rid: 7453110224367910923
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Track the selected station recipe in the same slot as a handcraft recipe.
+    - rid: 7453110224367910924
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Passive recipe tracker above the right edge of the hotbar.
+    - rid: 7453110224367910925
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Name of the one recipe shown on the HUD.
+    - rid: 7453110224367910926
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: All recipe materials and tools are present.
+    - rid: 7453110224367910927
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The recipe must be made at this station.
+    - rid: 7453110224367910928
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Clear this recipe from the HUD.
+    - rid: 7453110224433184768
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Play mode and current day when a world name is unavailable.
+    - rid: 7453110224433184769
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Compact meter value. The bar indicates the fraction of the maximum.
+    - rid: 7453110224433184770
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: World name, play mode and current day in the Journal.
+    - rid: 7453110224653647872
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Tap grip to keep the place and use modifier active.
+    - rid: 7453110224653647873
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Hint above the twelve shared crate slots.
+    - rid: 7453110224653647874
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The host rejected a swap, drop or use.
+    - rid: 7453110224653647875
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: No host response before the timeout.
+    - rid: 7453110224653647876
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Pending inventory change on a LAN client.
+    - rid: 7453110224653647877
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Weather detail for rain below freezing.
+    - rid: 7453110224723640320
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Snap turn amount.
+    - rid: 7453110224723640321
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: First comfort page.
+    - rid: 7453110224723640322
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Button toggles and view options.
+    - rid: 7453110224723640323
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Amber journal.
+    - rid: 7453110224723640324
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Quick snap turn button, angle in degrees.
+    - rid: 7453110224723640325
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Primary controller in two-hand mode.
+    - rid: 7453110224723640326
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Controller hand.
+    - rid: 7453110224723640327
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Parchment journal.
+    - rid: 7453110224723640328
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Movement and swimming options.
+    - rid: 7453110224723640329
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Controller hand.
+    - rid: 7453110224723640330
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Active hand in one-controller mode.
+    - rid: 7453110224723640331
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Continuous turning method.
+    - rid: 7453110224723640332
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Comfort turning method.
+    - rid: 7453110224723640333
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Settings group.
+    - rid: 7453110224723640334
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Heading for light and dark options.
+    - rid: 7453110224946998000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining method label.
+    - rid: 7453110224946998001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining swing label.
+    - rid: 7453110224946998002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining trigger label.
+    - rid: 7453110224946998003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival mining prompt label.
+    - rid: 7453110224946987008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Hold time in seconds for the current block and tool.
+    - rid: 7453110224946987009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The block can be broken but will not yield ore.
+    - rid: 7453110224946987010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Minimum pickaxe tier needed to collect this ore.
+    - rid: 7453110225627774976
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Heading for the first world in the load menu.
+    - rid: 7453110226485510144
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Title of the storage container opened in the world.
+    - rid: 7453110226485510145
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Status when looking at a container placed in the world.
+    - rid: 7453110226786975744
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Restriction shown when looking at a tool rack and on refusal.
+    - rid: 7453110227005865984
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Confirmation after taking the finished product from a smelting station.
+    - rid: 7453110227005865985
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Confirmation after placing a stack into a container.
+    - rid: 7453110227005865986
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Confirmation after taking a stack out of storage or a smelting station.
+    - rid: 7453110227194609664
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: A completed smelting recipe can be picked up.
+    - rid: 7453110227194609665
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Whole seconds remaining until the current kiln or forge operation finishes.
+    - rid: 7453110234275905536
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Optional day, night, wind and cave background sound level.
+    - rid: 7453110234275905537
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Confirm password removal. Keeps bookmarks and connection settings.
+    - rid: 7453110234275905538
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Confirmation for clearing all locally saved server passwords.
+    - rid: 7453110234275905539
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: LAN preference. Turning it off asks for confirmation before clearing saved room keys.
+    - rid: 7453110234275905540
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Could not safely read or write the local server bookmark file.
+    - rid: 7453110234741473280
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Invalid network address before the first connection attempt.
+    - rid: 7453110234741473281
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Server-specific ban. Avoid implying a platform ban.
+    - rid: 7453110234741473282
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The account or proof supplied to the server failed verification.
+    - rid: 7453110234741473283
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The server requires proof of player identity.
+    - rid: 7453110234741473284
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The password challenge failed. Never include the password.
+    - rid: 7453110234741473285
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: A password is required to sign in to this server.
+    - rid: 7453110234971635712
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The server did not receive the player profile during sign-in.
+    - rid: 7453110236568616960
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Tool wear in the inventory preview. Current and maximum durability points.
+    - rid: 7453110247668580352
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: All meters restored by this item are already full. The item stays in inventory.
+    - rid: 7453110252590071808
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: On the title cover after a platform or access check fails. Keep two short lines.

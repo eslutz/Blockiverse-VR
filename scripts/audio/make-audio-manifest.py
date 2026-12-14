@@ -39,7 +39,6 @@ LICENSES = {
 }
 
 PACKS = {
-    "kenney_interface": ("cc0", "Kenney — Interface Sounds", "extract/kenney_interface-sounds/Audio"),
     "kenney_ui": ("cc0", "Kenney — UI Audio", "extract/kenney_ui-audio/Audio"),
     "kenney_impact": ("cc0", "Kenney — Impact Sounds", "extract/kenney_impact-sounds/Audio"),
     "kenney_rpg": ("cc0", "Kenney — RPG Audio", "extract/kenney_rpg-audio/Audio"),
@@ -57,16 +56,11 @@ S = {
     "ice_snap":    ("s2026", "Alexander Kopeikin - 100 kHz Designed Ice__ice, crack, ice block snapping-001.flac"),
     "ice_fissure": ("s2026", "Alexander Kopeikin - 100 kHz Designed Ice__ice, surface cracking, fissure, fast, hard-003.flac"),
     "ice_crush":   ("s2026", "Alexander Kopeikin - 100 kHz Designed Ice__ice, block of ice crushed, heavy-015.flac"),
-    "ui_accept":   ("s2026", "Cinematic Sound Design - UI Interaction Elements__Accept Boing Crunch.flac"),
-    "ui_deny":     ("s2026", "Cinematic Sound Design - UI Interaction Elements__Deny Muted.flac"),
-    "ui_ting":     ("s2026", "Cinematic Sound Design - UI Interaction Elements__Ting Coins.flac"),
-    "ui_denydark": ("s2026", "Cinematic Sound Design - System & UI Feedback Elements__Interface Deny Low Fat Dark.flac"),
     "metal_impact":("s2026", "Epic Stock Media - HD Game Materials__METLImpt_Metal Old File Impact Tap Against Tire Iron Metallic Hit 01_ESM_HDGM.flac"),
     "storm_texas": ("s2026", "Epic Stock Media - Public Spaces - Storms Lakes Parks and Rural Nature Exteriors__STORM_Texas Rain Thunder Initial Crash Boom Storm 01 Clap Lightning_ESM_CPS.flac"),
     "cave_synth":  ("s2026", "Epic Stock Media - Strange Game Ambient Loops 3__DSGNSynth_Dark Loop Mystic Forest Tonal Steady Synth_ESM_SGA3.flac"),
     "night_amb":   ("s2026", "Epic Stock Media - Synthesized Nature Loops and Sounds__AMBTrop_Loop Ambience Jungle Night Humid Birds Bug Chirps 01_ESM_SNLS.flac"),
     "fire_loop":   ("s2026", "Epic Stock Media - Synthesized Nature Loops and Sounds__FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.flac"),
-    "wind_loop":   ("s2026", "Epic Stock Media - Synthesized Nature Loops and Sounds__WINDInt_Loop Weather Wind Whipping Constricted Flow Turbulent 01_ESM_SNLS.flac"),
     "campfire":    ("s2026", "Ivo Vicic - Campfire - Bonfire FX__24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac"),
     "thunder_int": ("s2026", "Jake Fielding - Interior Wind Rain and Storms__THUN_Interior Thunder Rumble_JF_INT Storm_01.flac"),
     "meadow_amb":  ("s2026", "Just Sound Effects - Highlands of Norway__AMBSwmp_Meadow Pipits calling many Insects humming Wind blowing through Grass_JSE_HoN_Stereo.flac"),
@@ -82,7 +76,6 @@ S = {
     "splash_small":("s2020", "Bluezone - Splash__Bluezone_BC0256_water_splash_small_008.flac"),
     "splash_drop": ("s2020", "Bluezone - Splash__Bluezone_BC0256_water_splash_drop_006.flac"),
     "rock_big":    ("s2020", "PMSFX - Rocky Impacts__PM_RI_Designed_7 Rocks Impact Hit Big LFE Heavy Designed.flac"),
-    "rock_53":     ("s2020", "PMSFX - Rocky Impacts__PM_RI_Source_53 Rocks Impact Hit Single Stone.flac"),
     "rock_92":     ("s2020", "PMSFX - Rocky Impacts__PM_RI_Source_92 Rocks Impact Hit Single Stone.flac"),
     "grass_113":   ("s2020", "PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_113 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac"),
     "grass_14":    ("s2020", "PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_14 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac"),
@@ -105,13 +98,9 @@ S = {
     "wood_creak":  ("s2019", "BlueZone - Wood Sound Effects__Bluezone_BC0254_wood_creaking_tree_005.flac"),
     "sip":         ("s2019", "Eiravaein Works - WakeyWakey__WakeyWakey,tea,gaiwan,ceramic,glazed,thick,3piece,cup,full,drink,sipping,slurp,swallow,mouthclicks,alt5.flac"),
     "crystal":     ("s2019", "Impact Soundworks - Super FX 8 and 16-bit Video Game SFX__Misc_Glass_Crystal_Shatter.flac"),
-    "dirt_dig":    ("s2019", "Matt Script - You Me & Debris__impact_gritty_grit_sandy_dirt_dig_shovel_shingle_roof_02.flac"),
     "wood_debris": ("s2019", "Matt Script - You Me & Debris__impact_wood_debris_fall_hit_02.flac"),
-    "wood_snap":   ("s2019", "Matt Script - You Me & Debris__wood_breaking_cracking_snapping_breaking_peeling_bones_break_snap_crack_13.flac"),
     "wood_break":  ("s2019", "Rock The Speakerbox - Broken__BROKEN - DESIGNED - WOOD Break Small.flac"),
     "pour_water":  ("s2019", "Sound Spark LLC – Forge Sound Design Toolkit__Water_Pouring_02.flac"),
-    "drawer_wood_close": ("s2019", "Soundopolis - Household Doors HD__Nightstand_Modern_Drawers_Wood_Close_x6_Fienup_001.flac"),
-    "drawer_wood_open":  ("s2019", "Soundopolis - Household Doors HD__Nightstand_Old_Drawers_Wood_Open_x11_Fienup_001.flac"),
 }
 
 
@@ -144,7 +133,7 @@ def add_kenney(cue, pack, filename, start, duration, **kw):
     add(cue, source, p, start, duration, "oneshot", **kw)
 
 
-# ── Footsteps: 7 surfaces x 4 variants ──────────────────────────────────────
+# ── Footsteps: 11 surfaces x 4 variants ──────────────────────────────────────
 # Kenney's impact pack ships surface-labelled footsteps, which is exactly the
 # axis the ruleset asks for; Sonniss and OGA fill the surfaces it lacks.
 for i, f in enumerate(["footstep_grass_000", "footstep_grass_001",
@@ -165,21 +154,32 @@ add_alias("footstep_gravelsand_01", "grass_113", 0.05, 0.28, gain_db=-2)
 add_alias("footstep_gravelsand_02", "grass_14", 0.06, 0.28, gain_db=-2)
 add_alias("footstep_gravelsand_03", "grass_186", 0.02, 0.26, gain_db=-2)
 add_kenney("footstep_gravelsand_04", "oga_steps", "gravel.ogg", 0, 0.30, gain_db=-2)
-# Leaf: soft rustle, no impact transient.
+# Leaf: two different contact windows and pitches per rustle.
 add_kenney("footstep_leaf_01", "oga_steps", "leaves01.ogg", 0, 0.32, gain_db=-3)
 add_kenney("footstep_leaf_02", "oga_steps", "leaves02.ogg", 0, 0.32, gain_db=-3)
-add_kenney("footstep_leaf_03", "oga_steps", "mud02.ogg", 0, 0.30, gain_db=-3)
-add_kenney("footstep_leaf_04", "kenney_impact", "footstep_grass_004.ogg", 0, 0.30, gain_db=-4)
+add_kenney("footstep_leaf_03", "oga_steps", "leaves02.ogg", 0, 0.32, gain_db=-3)
+add_kenney("footstep_leaf_04", "oga_steps", "leaves01.ogg", 0, 0.32, gain_db=-3)
 # Water: single puddle splashes, taken from measured onsets in a 29-take file.
 for i, t in enumerate([0.0, 1.06, 2.10, 3.22], 1):
-    add_alias(f"footstep_water_{i:02d}", "puddle", t, 0.34, gain_db=-2)
+    # Two short attacks need a tail from further into the same puddle recording.
+    release = {1: 3.22, 3: 1.06}.get(i)
+    add_alias(f"footstep_water_{i:02d}", "puddle", t, 0.34, gain_db=-2,
+              **({"spray_start": release} if release is not None else {}))
+
+# A dry sole impact on a hard floor is the input for the two resonant
+# materials. Sand and packed earth use the corresponding loose takes.
+# Every variant inherits its original source path, in-point and license.
+for take in list(CUES):
+    if not take["cue"].startswith("footstep_"):
+        continue
+    _, family, suffix = take["cue"].split("_")
+    for material in {"stone": ("glass", "metal"), "gravelsand": ("sand",),
+                     "soil": ("earth",)}.get(family, ()):
+        CUES.append({**take, "cue": f"footstep_{material}_{suffix}"})
 
 # ── Block break/place per material family ───────────────────────────────────
 BREAK = {
-    "soil":       ("dirt_dig", 0.02, 0.34, 0),
-    "stone":      ("rock_53", 0.0, 0.42, 0),
     "gravelsand": ("brick_16", 0.0, 0.40, 0),
-    "wood":       ("wood_snap", 0.0, 0.38, 0),
     "leaf":       ("grass_14", 0.06, 0.30, -3),
     "glass":      ("glass_break", 0.0, 0.45, 0),
     "crystal":    ("crystal", 0.0, 0.45, 0),
@@ -194,10 +194,7 @@ for family, (alias, start, dur, gain) in BREAK.items():
 # Placement is the same material arriving rather than breaking: shorter, softer,
 # no debris tail. Kenney's graded impact set gives a consistent family of thumps.
 PLACE = {
-    "soil":       ("kenney_impact", "impactSoft_medium_000.ogg", 0.24, -1),
-    "stone":      ("kenney_impact", "impactPlate_light_000.ogg", 0.24, -1),
     "gravelsand": ("kenney_impact", "impactSoft_heavy_001.ogg", 0.24, -1),
-    "wood":       ("kenney_impact", "impactWood_light_000.ogg", 0.24, -1),
     "leaf":       ("kenney_impact", "impactSoft_medium_002.ogg", 0.24, -4),
     "glass":      ("kenney_impact", "impactGlass_light_000.ogg", 0.24, -2),
     "crystal":    ("kenney_impact", "impactBell_heavy_002.ogg", 0.28, -3),
@@ -211,29 +208,9 @@ for family, (pack, filename, dur, gain) in PLACE.items():
 add_kenney("block_break", "kenney_impact", "impactMining_000.ogg", 0, 0.34)
 add_kenney("block_place", "kenney_impact", "impactGeneric_light_000.ogg", 0, 0.22, gain_db=-1)
 
-# ── Tool contact (3 variants each; mining repeats on a cadence) ─────────────
-for i, f in enumerate(["impactMining_001", "impactMining_002", "impactMining_003"], 1):
-    add_kenney(f"tool_hit_stone_{i:02d}", "kenney_impact", f"{f}.ogg", 0, 0.30)
-add_alias("tool_hit_soft_01", "grass_113", 0.05, 0.26, gain_db=-1)
-add_kenney("tool_hit_soft_02", "kenney_impact", "impactSoft_medium_003.ogg", 0, 0.26)
-add_kenney("tool_hit_soft_03", "kenney_impact", "impactSoft_heavy_003.ogg", 0, 0.26, gain_db=-2)
-add_alias("tool_wrong", "ui_denydark", 0.0, 0.34, gain_db=-2)
-
-# ── UI ──────────────────────────────────────────────────────────────────────
-add_kenney("ui_select", "kenney_interface", "select_004.ogg", 0, 0.16, gain_db=-3)
-add_kenney("ui_confirm", "kenney_interface", "confirmation_002.ogg", 0, 0.34)
-add_kenney("ui_cancel", "kenney_interface", "back_002.ogg", 0, 0.30)
-add_kenney("inventory_open", "kenney_interface", "open_001.ogg", 0, 0.36)
-add_kenney("inventory_close", "kenney_interface", "close_002.ogg", 0, 0.32)
-add_alias("craft_success", "ui_accept", 0.0, 0.55)
-add_alias("craft_fail", "ui_deny", 0.0, 0.45, gain_db=-2)
-add_alias("pickup_item", "ui_ting", 0.0, 0.40, gain_db=-2)
-add_kenney("multiplayer_join", "kenney_interface", "maximize_006.ogg", 0, 0.45)
-add_kenney("multiplayer_leave", "kenney_interface", "minimize_006.ogg", 0, 0.45)
-
-# ── Containers ──────────────────────────────────────────────────────────────
-add_alias("container_open", "drawer_wood_open", 0.30, 0.50)
-add_alias("container_close", "drawer_wood_close", 0.25, 0.45)
+# Field Journal interactions (including all tool strikes and the three
+# basic material families) belong to generate-journal.py. Never replace
+# authored contacts with a recording during a full pack rebuild.
 
 # ── Fire ────────────────────────────────────────────────────────────────────
 add_alias("torch_ignite", "campfire", 2.10, 0.55)
@@ -246,7 +223,6 @@ add_alias("campfire_loop", "campfire", 70.0, 14.0, kind="bed", crossfade=2.0, ga
 # ── Weather ─────────────────────────────────────────────────────────────────
 add_alias("rain_light_loop", "rain_light", 6.0, 20.0, kind="bed", crossfade=2.5, gain_db=-3)
 add_alias("rain_heavy_loop", "rain_heavy", 8.0, 20.0, kind="bed", crossfade=2.5, gain_db=-2)
-add_alias("snow_wind_loop", "wind_loop", 0.3, 6.0, kind="bed", crossfade=1.2, gain_db=-4)
 add_alias("thunder_near", "storm_texas", 3.6, 3.20, channels=2, gain_db=-1, fade_out=0.35)
 add_alias("thunder_far", "thunder_int", 0.4, 3.60, channels=2, gain_db=-4, fade_out=0.5)
 
@@ -272,17 +248,61 @@ add_alias("emberflow_loop", "fire_loop", 1.0, 8.0, kind="bed", channels=1,
           crossfade=1.5, gain_db=-5, semitones=-7)
 
 # ── Consumption ─────────────────────────────────────────────────────────────
-# `eat` is a dry organic crunch pitched down into mouth register — there is no
-# clean chew recording in any of the licensed packs, and a pitched grass-step
-# take reads far more like a bite than any of the foley alternatives.
+# The original dry crunch supplies the bite. field_mastering shapes two
+# shorter, darker releases from the same take.
 add_alias("eat", "grass_186", 0.02, 0.42, gain_db=-2, semitones=-6)
 add_alias("drink", "sip", 0.35, 0.90, gain_db=-1)
 
 # ── Landing ─────────────────────────────────────────────────────────────────
 add_kenney("landing", "kenney_impact", "impactSoft_heavy_000.ogg", 0, 0.34)
 
+# A mix names the first-pass recordings, before any environmental layering.
+# Never feed the finished day loop back into the breeze or a finished stroke
+# into the scoop. Each input has its own trim, gain, pack and license above.
+MIXES = {
+    "wind_loop": ["day_ambience_loop"],
+    "rain_light_loop": ["rain_light_loop"],
+    "rain_heavy_loop": ["rain_light_loop", "rain_heavy_loop"],
+    "thunder_far": ["thunder_near", "thunder_far"],
+    "night_ambience_loop": ["night_ambience_loop"],
+    "day_ambience_loop": ["day_ambience_loop"],
+    "cave_ambience_loop": ["cave_ambience_loop"],
+    "torch_ignite": ["torch_ignite"],
+    "torch_loop": ["torch_loop", "campfire_loop"],
+    "emberflow_loop": ["emberflow_loop"],
+    "water_scoop": ["water_scoop", "swim_stroke"],
+    "water_splash": ["water_splash"],
+    "landing": ["landing", "footstep_earth_03", "footstep_wood_01"],
+    "block_break_glass": ["block_break_glass"],
+    "block_break_oremetal": ["block_break_oremetal"],
+    "block_place_leaf": ["block_place_leaf", "footstep_leaf_02"],
+    "block_place_gravelsand": ["block_place_gravelsand", "footstep_gravelsand_02"],
+}
+for cue in ("swim_stroke", "swim_stroke_02", "swim_stroke_03"):
+    MIXES[cue] = ["swim_stroke", "water_splash"]
+for family in ("leaf", "soil", "gravelsand", "water"):
+    for take in range(1, 5):
+        cue = f"footstep_{family}_{take:02d}"
+        layer = "water_splash" if family == "water" else f"footstep_earth_{take:02d}"
+        MIXES[cue] = [cue, layer]
+
+# These three outputs reuse recordings and need no raw trims of their own.
+CUES.extend([
+    {"cue": "wind_loop", "kind": "bed"},
+    {"cue": "swim_stroke_02", "kind": "oneshot"},
+    {"cue": "swim_stroke_03", "kind": "oneshot"},
+])
+for entry in CUES:
+    if entry["cue"] in MIXES:
+        entry["mix"] = MIXES[entry["cue"]]
+
 
 def main():
+    from journal_mix import JOURNAL
+
+    overlaps = {c["cue"] for c in CUES}.intersection(JOURNAL)
+    if overlaps:
+        raise SystemExit(f"Field Journal cues cannot be rebuilt from third-party packs: {sorted(overlaps)}")
     packs = {pid: {"name": meta[1], "license": meta[0], "path": meta[2]}
              for pid, meta in PACKS.items()}
     manifest = {
@@ -292,8 +312,8 @@ def main():
         "packs": packs,
         "cues": CUES,
     }
-    with open(OUT, "w", newline="\n") as handle:
-        json.dump(manifest, handle, indent=1)
+    with open(OUT, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     beds = sum(1 for c in CUES if c["kind"] == "bed")
     print(f"wrote {OUT}")

@@ -53,7 +53,7 @@ namespace Meta.XR.Guides.Editor.About
         {
             var downloader = new RemoteJsonContentDownloader(
                     cacheFile: $"{_packageName}_changelog.json",
-                    url: $"https://developers.meta.com/horizon/changelog/package/{_packageName}")
+                    url: $"https://developers.meta.com/vr/changelog/package/{_packageName}")
                 .WithCacheDuration(TimeSpan.FromHours(6));
 
             if (_maxVersions.HasValue)

@@ -24,6 +24,34 @@ namespace Blockiverse.Tests.EditMode
         static readonly BlockPosition ContainerPos = new(6, 5, 6);
 
         [Test]
+        public void LootFollowsOnlyTheInventoryBoundToThisWorld()
+        {
+            var first = new GameObject("First world");
+            var second = new GameObject("Second world");
+            var seat = new GameObject("Local inventory");
+            try
+            {
+                var a = first.AddComponent<CreativeWorldManager>();
+                var b = second.AddComponent<CreativeWorldManager>();
+                var sync = seat.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, a);
+                Assert.That(a.ActivePlayerInventory, Is.SameAs(sync.LocalInventory));
+                Assert.That(b.ActivePlayerInventory, Is.Null);
+                sync.Configure(null, null, b);
+                Assert.That(a.ActivePlayerInventory, Is.Null);
+                Assert.That(b.ActivePlayerInventory, Is.SameAs(sync.LocalInventory));
+                Object.DestroyImmediate(sync);
+                Assert.That(b.ActivePlayerInventory, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(seat);
+                Object.DestroyImmediate(second);
+                Object.DestroyImmediate(first);
+            }
+        }
+
+        [Test]
         public void BreakingAContainerLootsIntoTheLocalInventoryWithNoExplicitRegistration()
         {
             var worldObject = new GameObject("Auto Loot Creative World");

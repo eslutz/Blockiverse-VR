@@ -97,7 +97,7 @@ namespace Blockiverse.Gameplay
             selectedIndex = Mathf.Clamp(index, 0, blockIds.Count - 1);
             RefreshLabel();
             SelectionChanged.Invoke();
-            PlayFeedback(BlockiverseAudioCue.UiSelect);
+            PlayFeedback(BlockiverseAudioCue.UiSlot);
         }
 
         public void SelectNext()
@@ -203,7 +203,7 @@ namespace Blockiverse.Gameplay
                 return;
 
             if (audioCuePlayer == null)
-                audioCuePlayer = FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+                audioCuePlayer = FindAnyObjectByType<BlockiverseAudioCuePlayer>();
         }
     }
 }

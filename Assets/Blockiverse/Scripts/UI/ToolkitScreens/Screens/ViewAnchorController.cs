@@ -92,7 +92,7 @@ namespace Blockiverse.UI
 
         void BindFromScene()
         {
-            comfortSettings ??= BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(FindObjectsInactive.Include);
+            comfortSettings ??= FindRigComponent<BlockiverseComfortSettings>();
         }
 
         void Apply()

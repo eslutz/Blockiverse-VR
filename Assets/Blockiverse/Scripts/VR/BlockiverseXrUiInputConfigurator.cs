@@ -6,22 +6,24 @@ namespace Blockiverse.VR
 {
     public static class BlockiverseXrUiInputConfigurator
     {
-        public static void ConfigureAll(
-            InputActionAsset inputActions,
-            BlockiverseControllerRole activeToolHand = BlockiverseControllerRole.Right)
+        internal static void ConfigureForRig(BlockiverseInputRig rig)
         {
-            foreach (XRUIInputModule inputModule in UnityEngine.Object.FindObjectsByType<XRUIInputModule>(
-                         UnityEngine.FindObjectsInactive.Include,
-                         UnityEngine.FindObjectsSortMode.None))
+            if (rig.InputActions == null)
+                return;
+
+            foreach (XRUIInputModule module in UnityEngine.Object.FindObjectsByType<XRUIInputModule>(
+                         UnityEngine.FindObjectsInactive.Include))
             {
-                Configure(inputModule, inputActions, activeToolHand);
+                if (module.gameObject.scene == rig.gameObject.scene)
+                    Configure(module, rig.InputActions, rig.ActiveToolHand, rig);
             }
         }
 
         public static void Configure(
             XRUIInputModule inputModule,
             InputActionAsset inputActions,
-            BlockiverseControllerRole activeToolHand = BlockiverseControllerRole.Right)
+            BlockiverseControllerRole activeToolHand = BlockiverseControllerRole.Right,
+            BlockiverseInputRig owner = null)
         {
             if (inputModule == null || inputActions == null)
                 return;
@@ -34,8 +36,8 @@ namespace Blockiverse.VR
             InputAction uiPress = FindAction(inputActions, mapName, BlockiverseInputActionNames.UiPress);
             InputAction uiScroll = FindAction(inputActions, mapName, BlockiverseInputActionNames.UiScroll);
 
-            inputModule.leftClickAction = GetOrCreateReference(inputModule.leftClickAction, uiPress);
-            inputModule.scrollWheelAction = GetOrCreateReference(inputModule.scrollWheelAction, uiScroll);
+            inputModule.leftClickAction = GetOrCreateReference(inputModule.leftClickAction, uiPress, owner);
+            inputModule.scrollWheelAction = GetOrCreateReference(inputModule.scrollWheelAction, uiScroll, owner);
             // The ray interactor already dispatches pointer click from UI Press. Binding the
             // same action to Submit made one trigger pull fire the hovered (auto-selected)
             // Button twice: OnSubmit on press, OnPointerClick on release — selector arrows
@@ -79,14 +81,15 @@ namespace Blockiverse.VR
                 ?.FindAction(actionName, throwIfNotFound: false);
         }
 
-        static InputActionReference GetOrCreateReference(InputActionReference existingReference, InputAction action)
+        static InputActionReference GetOrCreateReference(
+            InputActionReference existingReference, InputAction action, BlockiverseInputRig owner)
         {
             if (action == null)
                 return null;
 
-            return existingReference != null && existingReference.action == action
-                ? existingReference
-                : InputActionReference.Create(action);
+            if (existingReference != null && existingReference.action == action)
+                return existingReference;
+            return owner != null ? owner.ReferenceFor(action) : InputActionReference.Create(action);
         }
     }
 }

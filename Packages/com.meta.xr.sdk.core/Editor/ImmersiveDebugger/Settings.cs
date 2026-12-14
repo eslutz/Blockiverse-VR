@@ -213,7 +213,7 @@ namespace Meta.XR.ImmersiveDebugger.Editor
             Get = () => RuntimeSettings.Instance.MaximumNumberOfLogEntries,
             Set = val => RuntimeSettings.Instance.MaximumNumberOfLogEntries = val,
             Label = "Maximum Number of Log Entries",
-            Tooltip = "Limits the number of Log Entries on the console."
+            Tooltip = "Limits the number of Log Entries on the console. Must be at least 1."
         };
 
         private static readonly Setting ClickButton = new CustomFlags<OVRInput.Button>
@@ -235,6 +235,39 @@ namespace Meta.XR.ImmersiveDebugger.Editor
             Set = val => RuntimeSettings.Instance.ImmersiveDebuggerToggleDisplayButton = val,
             Label = "Toggle Display Input Button",
             Tooltip = "Customize the input button to show/hide the Immersive Debugger panel in runtime.",
+            SendTelemetry = true
+        };
+
+        private static readonly Setting ImmersiveDebuggerToggleDisplayHandGesture = new CustomEnum<RuntimeSettings.HandToggleGesture>
+        {
+            Uid = nameof(ImmersiveDebuggerToggleDisplayHandGesture),
+            Owner = Utils.ToolDescriptor,
+            Get = () => RuntimeSettings.Instance.ImmersiveDebuggerToggleDisplayHandGesture,
+            Set = val => RuntimeSettings.Instance.ImmersiveDebuggerToggleDisplayHandGesture = val,
+            Label = "Toggle Display Hand Gesture",
+            Tooltip = "Hand tracking gesture on either hand to show/hide the Immersive Debugger panel in runtime. Index pinch is not offered because it selects items on the panels.",
+            SendTelemetry = true
+        };
+
+        private static readonly Setting UseEyeGazePointing = new CustomBool
+        {
+            Uid = nameof(UseEyeGazePointing),
+            Owner = Utils.ToolDescriptor,
+            Get = () => RuntimeSettings.Instance.UseEyeGazePointing,
+            Set = val => RuntimeSettings.Instance.UseEyeGazePointing = val,
+            Label = "Eye Gaze Pointing",
+            Tooltip = "When using hand tracking and the app has eye tracking or eye gaze interactions enabled, look at the Immersive Debugger panels to hover and index pinch to select. The Immersive Debugger never enables either itself or requests eye tracking permission.",
+            SendTelemetry = true
+        };
+
+        private static readonly Setting UseMicrogestureScrolling = new CustomBool
+        {
+            Uid = nameof(UseMicrogestureScrolling),
+            Owner = Utils.ToolDescriptor,
+            Get = () => RuntimeSettings.Instance.UseMicrogestureScrolling,
+            Set = val => RuntimeSettings.Instance.UseMicrogestureScrolling = val,
+            Label = "Microgesture Scrolling",
+            Tooltip = "When using hand tracking, swipe the thumb forward/backward along the index finger to scroll the hovered Immersive Debugger panel down/up.",
             SendTelemetry = true
         };
 
@@ -373,17 +406,21 @@ namespace Meta.XR.ImmersiveDebugger.Editor
             EditorGUILayout.LabelField("Input Bindings", GUIStyles.BoldLabel);
             ClickButton.Draw(origin);
             ImmersiveDebuggerToggleDisplayButton.Draw(origin);
+            ImmersiveDebuggerToggleDisplayHandGesture.Draw(origin);
+            UseEyeGazePointing.Draw(origin);
+            UseMicrogestureScrolling.Draw(origin);
             ToggleFollowTranslationButton.Draw(origin);
             ToggleFollowRotationButton.Draw(origin);
 
-            var dataAssets = RuntimeSettings.Instance.InspectedDataAssets;
+            RuntimeSettings runtimeSettings = RuntimeSettings.Instance;
+            var dataAssets = runtimeSettings.InspectedDataAssets;
             if (dataAssets.Count != 0)
             {
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField(
                     new GUIContent("Inspected Data Sets", "A list of prebuilt dataset of inspected members of InspectedData scriptable object"),
                     GUIStyles.BoldLabel);
-                var dataToggle = RuntimeSettings.Instance.InspectedDataEnabled;
+                var dataToggle = runtimeSettings.InspectedDataEnabled;
                 for (var i = 0; i < dataAssets.Count; i++)
                 {
                     EditorGUILayout.BeginHorizontal();
@@ -394,7 +431,7 @@ namespace Meta.XR.ImmersiveDebugger.Editor
                         Uid = dataAssets[i].DisplayName,
                         Owner = Utils.ToolDescriptor,
                         Get = () => dataToggle[index],
-                        Set = val => dataToggle[index] = val,
+                        Set = val => runtimeSettings.SetInspectedDataEnabled(index, val),
                         Label = dataAssets[i].DisplayName
                     }.DrawForGUI(origin, Utils.ToolDescriptor);
 

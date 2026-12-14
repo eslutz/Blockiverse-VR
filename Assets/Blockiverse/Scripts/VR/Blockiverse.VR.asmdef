@@ -6,8 +6,8 @@
         "Blockiverse.Gameplay",
         "Blockiverse.MetaAvatars",
         "Blockiverse.Networking",
-        "Blockiverse.Survival",
         "Blockiverse.Survival.Health",
+        "Blockiverse.Survival",
         "Blockiverse.WorldRuntime",
         "Blockiverse.Voxel",
         "Unity.Addressables",
@@ -19,7 +19,8 @@
         "Unity.XR.CompositionLayers",
         "Unity.XR.CoreUtils",
         "Unity.XR.Interaction.Toolkit",
-        "Unity.XR.Management"
+        "Unity.XR.Management",
+        "Unity.XR.OpenXR"
     ],
     "includePlatforms": [],
     "excludePlatforms": [

@@ -121,18 +121,18 @@ namespace Blockiverse.Core
 
         public static string DiagnosticsDirectoryPath =>
             diagnosticsDirectoryOverride ??
-            Path.Combine(Application.persistentDataPath, DiagnosticsDirectoryName);
+            Path.Combine(BlockiversePlayerStorage.Root, DiagnosticsDirectoryName);
 
         public static string EnableVerboseTraceMarkerPath =>
             Path.Combine(DiagnosticsDirectoryPath, EnableVerboseTraceMarkerFileName);
 
         public static bool ShouldEnableFromRuntimeFlag()
         {
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+#if DEBUG || UNITY_EDITOR
             if (!IsRuntimeTracingAllowed())
                 return false;
 
-            return PlayerPrefs.GetInt(VerboseTracePlayerPrefsKey, 0) == 1 ||
+            return BlockiversePlayerStorage.GetInt(VerboseTracePlayerPrefsKey, 0) == 1 ||
                    File.Exists(EnableVerboseTraceMarkerPath);
 #else
             return false;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   textAlignement: 3
   font: {fileID: 12800000, guid: d7b7c71c81d721f439d51761df04d4d6, type: 3}
-  fontSize: 9
+  fontSize: 13
   color: {r: 0.764151, g: 0.764151, b: 0.764151, a: 1}
   horizontalOverflow: 0
   fontStyle: 0

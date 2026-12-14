@@ -36,14 +36,15 @@ namespace Meta.XR.ImmersiveDebugger
 
         public void UnregisterInspector(DebugInspector inspector)
         {
-            UnprocessInspector(inspector);
             _inspectors.Remove(inspector);
+            UnprocessInspector(inspector);
         }
 
         protected override Telemetry.Method Method => Telemetry.Method.DebugInspector;
 
         protected override void OnReadyInternal()
         {
+            _inspectors.RemoveAll(inspector => inspector == null);
             foreach (var inspector in _inspectors)
             {
                 ProcessInspector(inspector);
@@ -89,6 +90,15 @@ namespace Meta.XR.ImmersiveDebugger
             foreach (var entry in inspector.Registry.Handles)
             {
                 var handle = entry.InstanceHandle;
+
+                // An entry whose component could not be resolved was never registered: InspectedHandle
+                // .Initialize bails before assigning InstanceHandle, leaving it default. ProcessInspector
+                // skips those via entry.Visible; unregistering has to skip them too.
+                if (handle.Type == null)
+                {
+                    continue;
+                }
+
                 foreach (var memberEntry in entry.inspectedMembers)
                 {
                     var attribute = memberEntry.attribute;

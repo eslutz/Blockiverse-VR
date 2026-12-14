@@ -58,6 +58,53 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void ApprovalRequiresTheExactSignatureEncoding()
+        {
+            var session = CreateSession();
+            session.Configure(BlockiverseNetworkConfig.Default.WithJoinCode("quest-room"));
+            var body = Encoding.UTF8.GetString(session.CreateApprovalPayload());
+            var malformed = Encoding.UTF8.GetBytes(body + "\n");
+            Assert.That(session.ValidateConnectionRequest(malformed, 0,
+                out BlockiverseJoinRejectionReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.InvalidJoinPayload));
+        }
+
+        [Test]
+        public void ApprovalAcceptsTheSignedExternalPortButRejectsAnEditedDestination()
+        {
+            var session = CreateSession();
+            var server = BlockiverseNetworkConfig.Default.WithJoinCode("quest-room");
+            session.Configure(server.WithPort(43123));
+            byte[] forwarded = session.CreateApprovalPayload();
+            session.Configure(server.WithPort(7777));
+
+            Assert.That(session.ValidateConnectionRequest(forwarded, 0,
+                out BlockiverseJoinRejectionReason reason), Is.True, reason.ToString());
+            var edited = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(forwarded).Replace("|43123|", "|7777|"));
+            Assert.That(session.ValidateConnectionRequest(edited, 0, out reason), Is.False);
+            Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.InvalidJoinPayload));
+        }
+
+        [TestCase(3, "0")]
+        [TestCase(3, "65536")]
+        [TestCase(3, "07800")]
+        [TestCase(3, " 7777")]
+        [TestCase(3, "7777\0")]
+        [TestCase(4, "-1")]
+        [TestCase(4, "0")]
+        [TestCase(4, "2147483648")]
+        [TestCase(4, "4players")]
+        public void ApprovalRejectsMalformedSignedEndpointOrCapacity(int field, string value)
+        {
+            var session = CreateSession();
+            session.Configure(BlockiverseNetworkConfig.Default.WithJoinCode("quest-room"));
+            var invalid = ResignedPayloadWithField(session, field, value, "quest-room");
+            Assert.That(session.ValidateConnectionRequest(invalid, 0, out BlockiverseJoinRejectionReason reason),
+                Is.False);
+            Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.InvalidJoinPayload));
+        }
+
+        [Test]
         public void ApprovalDoesNotRequireClientToMirrorHostCapacity()
         {
             BlockiverseNetworkSession session = CreateSession();
@@ -153,6 +200,18 @@ namespace Blockiverse.Tests.Networking.EditMode
                     out BlockiverseJoinRejectionReason recipeReason),
                 Is.False);
             Assert.That(recipeReason, Is.EqualTo(BlockiverseJoinRejectionReason.RecipeRegistryMismatch));
+        }
+
+        [TestCase("3")] // No stack contents.
+        [TestCase("4")] // No spaced-vegetation preset.
+        public void IncompatibleInventoryAndTerrainProtocolsAreRejectedBeforeJoining(string version)
+        {
+            BlockiverseNetworkSession session = CreateSession();
+            session.Configure(BlockiverseNetworkConfig.Default.WithJoinCode("quest-room"));
+            Assert.That(session.ValidateConnectionRequest(
+                ResignedPayloadWithField(session, fieldIndex: 1, value: version, joinCode: "quest-room"),
+                0, out BlockiverseJoinRejectionReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(BlockiverseJoinRejectionReason.ProtocolMismatch));
         }
 
         [Test]

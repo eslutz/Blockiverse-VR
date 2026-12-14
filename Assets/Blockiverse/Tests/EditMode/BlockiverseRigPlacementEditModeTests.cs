@@ -37,6 +37,31 @@ namespace Blockiverse.Tests.EditMode
             return rigObject.transform;
         }
 
+        [Test]
+        public void SpawnCompensationUsesThePlayersCameraWhenAnotherCameraHasTheMainTag()
+        {
+            Transform rig = BuildOffsetRig(0f, new Vector3(0.5f, 1.7f, -0.2f));
+            cameraObject.tag = "Untagged";
+            cameraObject.transform.localRotation = Quaternion.Euler(0, 30, 0);
+            var other = new GameObject("Other camera") { tag = "MainCamera" };
+            try
+            {
+                other.AddComponent<Camera>();
+                other.transform.SetPositionAndRotation(new Vector3(20f, 7f, -8f), Quaternion.Euler(0, 100, 0));
+                float yaw = BlockiverseRigPlacement.ResolveRigYawForViewHeading(rig, 0);
+                Assert.That(Mathf.DeltaAngle(-30, yaw), Is.EqualTo(0).Within(0.01f));
+                Vector3 target = new Vector3(10f, 2f, 3f);
+                var position = BlockiverseRigPlacement.ResolveRigPositionForHead(rig, target, yaw);
+                var head = HeadAfterPlacement(rig, position, yaw);
+                Assert.That(head.x, Is.EqualTo(target.x).Within(0.001f));
+                Assert.That(head.z, Is.EqualTo(target.z).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(other);
+            }
+        }
+
         static float ResolvedViewYaw(Transform rig, float headingDegrees)
         {
             // What the view yaw becomes once the computed rig yaw is applied.

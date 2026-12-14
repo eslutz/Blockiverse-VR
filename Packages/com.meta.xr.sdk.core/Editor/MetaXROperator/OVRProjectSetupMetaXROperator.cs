@@ -43,10 +43,7 @@ namespace Meta.XR.Editor
     {
         private const string MetaXROperatorLayerName = "XR_APILAYER_METAX_operator";
 
-        // TODO(T274404258): Point this at the dedicated public "Meta XR Operator Getting Started"
-        // page once it is published. Until then, reuse the already-public learn-more URL so
-        // the rule keeps a working external link.
-        private const string WikiUrl = AIToolsSetupStrings.Links.MetaXROperatorLearnMoreUrl;
+        private const string GettingStartedUrl = AIToolsSetupStrings.Links.QuickStartUrl;
 
         static OVRProjectSetupMetaXROperator()
         {
@@ -105,7 +102,7 @@ namespace Meta.XR.Editor
                     MetaXROperatorActivator.Activate(MetaXROperatorTelemetryConstants.Source.Pst);
                 },
                 fixMessage: "Activate Meta XR Operator",
-                url: WikiUrl
+                url: GettingStartedUrl
             );
         }
 
@@ -126,6 +123,8 @@ namespace Meta.XR.Editor
                 platform: BuildTargetGroup.Standalone,
                 conditionalValidity: buildTargetGroup =>
                 {
+                    if (!ShouldValidate())
+                        return false;
                     var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(buildTargetGroup);
                     return settings != null;
                 },
@@ -163,6 +162,8 @@ namespace Meta.XR.Editor
                 platform: BuildTargetGroup.Standalone,
                 conditionalValidity: buildTargetGroup =>
                 {
+                    if (!ShouldValidate())
+                        return false;
                     var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(buildTargetGroup);
                     var feature = settings?.GetFeature<ApiLayersFeature>();
                     return feature != null && feature.enabled;
@@ -240,7 +241,8 @@ namespace Meta.XR.Editor
                 level: OVRProjectSetup.TaskLevel.Recommended,
                 group: OVRProjectSetup.TaskGroup.Packages,
                 platform: BuildTargetGroup.Standalone,
-                conditionalValidity: _ => PackageList.PackageManagerListAvailable
+                conditionalValidity: _ => MetaXROperatorActivator.AreBinariesPresent()
+                    && PackageList.PackageManagerListAvailable
                     && PackageList.IsPackageInstalled(openXRPackageName),
                 isDone: _ => false,
                 message: $"Meta XR Operator requires OpenXR Plugin version {minVersion} or newer. " +

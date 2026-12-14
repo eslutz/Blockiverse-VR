@@ -84,6 +84,30 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void BothReferencesSwitchWithSingleControllerModeWithoutRecreatingTheScreen()
+        {
+            var controller = CreateScreen<ControllerMappingScreenController>(host: null);
+            var settings = controller.gameObject.AddComponent<BlockiverseComfortSettings>();
+            var controls = CreateScreen<ControlsScreenController>(host: null);
+            var popupRoot = InstantiateDocument(ControllerMappingDocumentPath);
+            var controlsRoot = InstantiateDocument(ControlsDocumentPath);
+            controller.AttachForTest(popupRoot);
+            controls.AttachForTest(controlsRoot);
+            settings.SingleControllerEnabled = true;
+            controller.SetVisible(true, true);
+            controls.SetVisible(true, true);
+            string mapping = popupRoot.Q<Label>(ControllerMappingScreenController.BodyElementName).text;
+            Assert.That(mapping, Is.EqualTo(controlsRoot.Q<Label>(ControlsScreenController.BodyElementName).text));
+            Assert.That(mapping, Does.Contain("Grip + stick click"));
+            Assert.That(mapping, Does.Contain("Grip + B / Y"));
+            Assert.That(mapping, Does.Not.Contain("Support grip"));
+            controls.SetVisible(false, false);
+            settings.SingleControllerEnabled = false;
+            controls.SetVisible(true, true);
+            Assert.That(controlsRoot.Q<Label>(ControlsScreenController.BodyElementName).text, Does.Contain("Support grip"));
+        }
+
+        [Test]
         public void ControllerMappingScreenBindsItsDocumentAndRendersTheCanonicalCopy()
         {
             ControllerMappingScreenController screen = CreateScreen<ControllerMappingScreenController>(host: null);
@@ -138,7 +162,7 @@ namespace Blockiverse.Tests.EditMode
         public void ControllerMappingCloseRunsTheFirstRunVerbOnTheMenuController()
         {
             string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            PlayerPrefs.DeleteKey(key);
+            BlockiversePlayerStorage.DeleteKey(key);
 
             try
             {
@@ -150,18 +174,18 @@ namespace Blockiverse.Tests.EditMode
 
                 // Negative control: nothing may close the screen or stamp the flag before the click.
                 Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.ControllerMappingScreen));
-                Assert.That(PlayerPrefs.GetInt(key, 0), Is.Zero);
+                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.Zero);
 
                 screen.SimulateClose();
 
-                Assert.That(PlayerPrefs.GetInt(key, 0), Is.EqualTo(1),
+                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.EqualTo(1),
                     "Closing the first-run mapping screen must stamp the seen flag (via the controller verb).");
                 Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
                 Assert.That(menuController.Router.ScreenDepth, Is.EqualTo(1));
             }
             finally
             {
-                PlayerPrefs.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(key);
             }
         }
 
@@ -171,7 +195,7 @@ namespace Blockiverse.Tests.EditMode
         public void ControllerMappingClosePopsWhenStackedInsteadOfClearingToRoot()
         {
             string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            PlayerPrefs.DeleteKey(key);
+            BlockiversePlayerStorage.DeleteKey(key);
 
             try
             {
@@ -187,11 +211,11 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen),
                     "With depth > 1 the close must pop back to the screen underneath, not clear to the title.");
                 Assert.That(menuController.Router.ScreenDepth, Is.EqualTo(2));
-                Assert.That(PlayerPrefs.GetInt(key, 0), Is.EqualTo(1));
+                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.EqualTo(1));
             }
             finally
             {
-                PlayerPrefs.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(key);
             }
         }
 
@@ -227,7 +251,7 @@ namespace Blockiverse.Tests.EditMode
         public void CloseWithoutAHostIsInertAndNeverStampsTheSeenFlag()
         {
             string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            PlayerPrefs.DeleteKey(key);
+            BlockiversePlayerStorage.DeleteKey(key);
 
             try
             {
@@ -235,7 +259,7 @@ namespace Blockiverse.Tests.EditMode
                 mapping.AttachForTest(InstantiateDocument(ControllerMappingDocumentPath));
 
                 Assert.DoesNotThrow(mapping.SimulateClose);
-                Assert.That(PlayerPrefs.GetInt(key, 0), Is.Zero,
+                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.Zero,
                     "The seen flag is the menu controller's to write, never the screen's.");
 
                 ControlsScreenController controls = CreateScreen<ControlsScreenController>(host: null);
@@ -245,7 +269,7 @@ namespace Blockiverse.Tests.EditMode
             }
             finally
             {
-                PlayerPrefs.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(key);
             }
         }
 

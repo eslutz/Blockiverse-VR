@@ -121,11 +121,11 @@ namespace Blockiverse.Tests.EditMode.Networking
             string original = BlockiverseTexturePackPreferences.Token;
             try
             {
-                UnityEngine.PlayerPrefs.SetString(BlockiverseTexturePackPreferences.TokenPrefsKey, "pack:../../etc");
+                BlockiversePlayerStorage.SetString(BlockiverseTexturePackPreferences.TokenPrefsKey, "pack:../../etc");
                 Assert.That(BlockiverseTexturePackPreferences.Token, Is.EqualTo(BlockTextureSetIds.Default),
                     "A malformed stored preference escaped normalization.");
 
-                UnityEngine.PlayerPrefs.SetString(BlockiverseTexturePackPreferences.TokenPrefsKey, "");
+                BlockiversePlayerStorage.SetString(BlockiverseTexturePackPreferences.TokenPrefsKey, "");
                 Assert.That(BlockiverseTexturePackPreferences.Token, Is.EqualTo(BlockTextureSetIds.Default));
             }
             finally

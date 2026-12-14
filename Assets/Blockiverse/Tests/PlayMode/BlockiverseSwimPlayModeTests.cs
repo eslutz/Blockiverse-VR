@@ -33,6 +33,9 @@ namespace Blockiverse.Tests.PlayMode
         GameObject rigObject;
         GameObject seabed;
 
+        [UnitySetUp]
+        public IEnumerator LoadPoolScene() => BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+
         [SetUp]
         public void SetUp()
         {
@@ -297,7 +300,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.localScale = new Vector3(40.0f, 1.0f, 40.0f);
             seabed.transform.position = new Vector3(8.0f, 0.5f, 8.0f);
 
-            rigObject = SwimRigFixture.CreateGravityRig(out XROrigin origin, out GravityProvider gravity);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out XROrigin origin, out GravityProvider gravity);
             rigObject.transform.position = new Vector3(4.5f, 1.05f, 4.5f);
             Physics.SyncTransforms();
 
@@ -328,7 +331,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.localScale = new Vector3(40.0f, 1.0f, 40.0f);
             seabed.transform.position = new Vector3(8.0f, 0.55f, 8.0f);
 
-            rigObject = SwimRigFixture.CreateGravityRig(out origin, out gravity);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out origin, out gravity);
 
             // Chest-deep inside the pool, which fills cells y = 1..8 at (4, z = 4).
             rigObject.transform.position = new Vector3(4.5f, 4.0f, 4.5f);
@@ -373,6 +376,9 @@ namespace Blockiverse.Tests.PlayMode
         GameObject rigObject;
         GameObject seabed;
         InputActionAsset actions;
+
+        [UnitySetUp]
+        public IEnumerator LoadPoolScene() => BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
 
         [SetUp]
         public override void Setup()
@@ -507,7 +513,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.position = new Vector3(8.0f, 0.55f, 8.0f);
 
             actions = CreateSwimActions();
-            rigObject = SwimRigFixture.CreateGravityRig(out origin, out GravityProvider _, actions);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out origin, out GravityProvider _, actions);
             rigObject.transform.position = new Vector3(4.5f, 4.0f, 4.5f);
             Physics.SyncTransforms();
 
@@ -602,6 +608,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         internal static GameObject CreateGravityRig(
+            CreativeWorldManager world,
             out XROrigin origin,
             out GravityProvider gravity,
             InputActionAsset actions = null)
@@ -647,7 +654,7 @@ namespace Blockiverse.Tests.PlayMode
             gravity = inputRig.GravityProvider;
 
             Assert.That(gravity, Is.Not.Null);
-
+            inputRig.SwimProvider.Configure(inputRig, world, gravity, null, origin.Camera.transform);
             return rigObject;
         }
 
@@ -667,6 +674,9 @@ namespace Blockiverse.Tests.PlayMode
             cameraObject.transform.localPosition =
                 new Vector3(0.0f, BlockiverseComfortSettings.FixedStandingEyeHeight, 0.0f);
             cameraObject.AddComponent<Camera>();
+            // The fixture sets eye height directly. Do not let the live
+            // XR runtime replace it with a tracked position during the test.
+            cameraObject.AddComponent<TrackedPoseDriver>().enabled = false;
 
             origin = rigObject.AddComponent<XROrigin>();
             origin.CameraFloorOffsetObject = cameraOffset;

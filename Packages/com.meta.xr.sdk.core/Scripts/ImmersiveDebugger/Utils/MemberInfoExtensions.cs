@@ -101,6 +101,9 @@ namespace Meta.XR.ImmersiveDebugger.Utils
             Debug.LogWarning("Calling SetValue() from wrong member type, expect field/property");
         }
 
+        internal static bool IsFieldOrProperty(this MemberInfo memberInfo) =>
+            (memberInfo.MemberType & (MemberTypes.Field | MemberTypes.Property)) != 0;
+
         /// <summary>
         /// Gets the data type of a field or property.
         ///

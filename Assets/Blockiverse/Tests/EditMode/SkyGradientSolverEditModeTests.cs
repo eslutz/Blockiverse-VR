@@ -17,6 +17,37 @@ namespace Blockiverse.Tests.EditMode
         static float Luminance(Color c) => 0.2126f * c.linear.r + 0.7152f * c.linear.g + 0.0722f * c.linear.b;
 
         [Test]
+        public void WaningMoonTracksTheLightOfTheMatchingWaxingPhase()
+        {
+            for (int phase = 1; phase <= 3; phase++)
+            {
+                var wax = SkyGradientSolver.MoonLightVector(phase, Vector3.right);
+                var wane = SkyGradientSolver.MoonLightVector(8 - phase, Vector3.right);
+                Assert.That(wax.x, Is.Positive);
+                Assert.That(wane.x, Is.EqualTo(-wax.x).Within(.0001f));
+                Assert.That(wane.w, Is.EqualTo(wax.w).Within(.0001f));
+                Assert.That(wane.magnitude, Is.EqualTo(1f).Within(.0001f));
+                Assert.That(SkyGradientSolver.MoonBrightness(phase),
+                    Is.EqualTo(SkyGradientSolver.MoonBrightness(8 - phase)));
+                Assert.That(SkyGradientSolver.MoonBrightness(8 - phase), Is.LessThan(1f));
+            }
+            Assert.That(SkyGradientSolver.MoonLightVector(0, Vector3.right).w, Is.EqualTo(-1f).Within(.001f));
+            Assert.That(SkyGradientSolver.MoonLightVector(4, Vector3.right).w, Is.EqualTo(1f).Within(.001f));
+        }
+
+        [Test]
+        public void HeavySnowScattersDaylightWithoutLightingTheNightOrChangingRain()
+        {
+            Color overcast = SkyGradientSolver.HorizonColor(Midday, 1f, 1f);
+            Color snow = SkyGradientSolver.ScatterSnow(overcast, Midday, 1f);
+            Color night = SkyGradientSolver.HorizonColor(Midnight, 1f, 1f);
+            Assert.That(SkyGradientSolver.ScatterSnow(overcast, Midday, 0f), Is.EqualTo(overcast));
+            Assert.That(Luminance(snow), Is.GreaterThan(1.8f * Luminance(overcast)));
+            Assert.That(Luminance(SkyGradientSolver.ScatterSnow(night, Midnight, 1f)),
+                Is.LessThan(.10f * Luminance(snow)));
+        }
+
+        [Test]
         public void ElevationComesFromTheClockNotTheLight()
         {
             // The whole point. The shared directional light lies about elevation at night by

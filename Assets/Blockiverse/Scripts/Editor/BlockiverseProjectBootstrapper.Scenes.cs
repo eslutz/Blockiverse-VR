@@ -14,7 +14,6 @@ using Blockiverse.UI;
 using Blockiverse.VR;
 using Oculus.Avatar2;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -100,6 +99,106 @@ namespace Blockiverse.Editor
                 managerObject = (GameObject)PrefabUtility.InstantiatePrefab(networkManagerPrefab, scene);
 
             ConfigureNetworkManagerObject(managerObject, playerPrefab);
+            BindNetworkWorld(scene, managerObject);
+        }
+
+        // Bind scene instances, never the shared prefab. Every authority component
+        // must resolve the same world, even when a second scene loads additively.
+        static void BindNetworkWorld(Scene scene, GameObject managerObject)
+        {
+            var world = FindRootGameObject(scene, BlockiverseProject.CreativeWorldRootName)
+                .GetComponent<CreativeWorldManager>();
+            var sync = managerObject.GetComponent<MultiplayerSurvivalSync>();
+            var authority = managerObject.GetComponent<MultiplayerChunkAuthoritySync>();
+            var vitals = managerObject.GetComponent<SurvivalVitalsRuntime>();
+            if (vitals != null)
+                SetSerializedReference(vitals, "worldManager", world);
+            SetSerializedReference(authority, "worldManagerObject", world);
+            SetSerializedReference(sync, "worldManagerObject", world);
+            SetSerializedReference(managerObject.GetComponent<MultiplayerWorldPersistence>(), "worldManagerObject", world);
+            var dynamics = managerObject.GetComponent<EnvironmentDynamicsController>();
+            SetSerializedReference(dynamics, "worldManager", world);
+            SetSerializedReference(world, "survivalSyncForLoot", sync);
+            var lighting = FindSceneComponent<BlockiverseLightingCycleController>(scene);
+            if (lighting != null)
+            {
+                SetSerializedReference(lighting, "environmentSource", world);
+                if (world.TryGetComponent(out BlockiverseWorldPresentation presentation))
+                    SetSerializedReference(presentation, "sceneLighting", lighting);
+            }
+
+            // An additive scene can have a second pool or a different game mode.
+            // The local rig must sample the terrain and permissions of its own world.
+            GameObject rig = FindRootGameObject(scene, BlockiverseProject.XrRigRootName);
+            if (rig == null)
+                return;
+            if (vitals != null)
+                SetSerializedReference(vitals, "characterController", rig.GetComponent<CharacterController>());
+            if (rig.TryGetComponent(out BlockiverseMenuController menu))
+                SetSerializedReference(menu, "networkSession", managerObject.GetComponent<BlockiverseNetworkSession>());
+            if (rig.TryGetComponent(out BlockiverseWorldSessionController session))
+            {
+                SetSerializedReference(session, "worldManager", world);
+                SetSerializedReference(session, "survivalSync", sync);
+                SetSerializedReference(session, "chunkAuthoritySync", authority);
+                SetSerializedReference(session, "vitalsRuntime", vitals);
+            }
+            if (world.TryGetComponent(out BlockiverseWorldPresentation localPresentation) &&
+                rig.TryGetComponent(out XROrigin origin))
+                SetSerializedReference(localPresentation, "localViewer", origin.Camera);
+            BindRigFeedback(rig, world, sync, vitals, dynamics, lighting);
+            if (rig.TryGetComponent(out BlockiverseLocomotionFeedback footsteps))
+                SetSerializedReference(footsteps, "worldManager", world);
+            if (rig.TryGetComponent(out BlockiverseSwimProvider swim))
+                SetSerializedReference(swim, "worldManager", world);
+            if (rig.TryGetComponent(out BlockiverseCreativeFlightController flight))
+            {
+                SetSerializedReference(flight, "worldManager", world);
+                SetSerializedReference(flight, "survivalSync", sync);
+            }
+        }
+
+        static void BindRigFeedback(GameObject rig, CreativeWorldManager world, MultiplayerSurvivalSync sync,
+            SurvivalVitalsRuntime vitals, EnvironmentDynamicsController dynamics, BlockiverseLightingCycleController lighting)
+        {
+            if (rig.TryGetComponent(out BlockiverseHandLightDriver handLight))
+                SetSerializedReference(handLight, "worldManager", world);
+            if (rig.TryGetComponent(out BlockiverseEquippedToolPresenter equipment))
+                SetSerializedReference(equipment, "survival", sync);
+            if (rig.TryGetComponent(out BlockiverseCreativeInputBridge input))
+                SetSerializedReference(input, "survivalSync", sync);
+            if (rig.TryGetComponent(out SurvivalFeedbackBridge feedback))
+            {
+                SetSerializedReference(feedback, "session", sync.GetComponent<BlockiverseNetworkSession>());
+                SetSerializedReference(feedback, "survivalSync", sync);
+                SetSerializedReference(feedback, "vitalsRuntime", vitals);
+            }
+            if (rig.TryGetComponent(out BlockiverseInteractionHaptics haptics))
+            {
+                SetSerializedReference(haptics, "survivalSync", sync);
+                SetSerializedReference(haptics, "vitalsRuntime", vitals);
+            }
+            if (rig.TryGetComponent(out BlockiverseMusicController music))
+                SetSerializedReference(music, "worldManager", world);
+            if (rig.TryGetComponent(out WeatherFeedbackController weather))
+            {
+                SetSerializedReference(weather, "worldManager", world);
+                SetSerializedReference(weather, "environmentDynamics", dynamics);
+                SetSerializedReference(weather, "lightingCycle", lighting);
+            }
+            if (rig.TryGetComponent(out BlockiverseWaterView water))
+            {
+                SetSerializedReference(water, "worldManager", world);
+                if (lighting != null)
+                    SetSerializedReference(lighting, "waterView", water);
+            }
+            if (rig.TryGetComponent(out BlockiverseVerboseTraceController trace))
+            {
+                SetSerializedReference(trace, "worldManager", world);
+                SetSerializedReference(trace, "survivalSync", sync);
+                SetSerializedReference(trace, "chunkAuthoritySync", sync.GetComponent<MultiplayerChunkAuthoritySync>());
+                SetSerializedReference(trace, "environmentDynamics", dynamics);
+            }
         }
 
         static GameObject EnsureNetworkPlayerPrefab()
@@ -250,19 +349,34 @@ namespace Blockiverse.Editor
             // if the value ever changes it must change here for both, never on one side.
             networkManager.NetworkConfig.TickRate = 30;
 
-            EnsureComponent<BlockiverseNetworkSession>(managerObject);
-            EnsureComponent<BlockiverseNetworkBootstrap>(managerObject);
+            var session = EnsureComponent<BlockiverseNetworkSession>(managerObject);
+            var bootstrap = EnsureComponent<BlockiverseNetworkBootstrap>(managerObject);
+            SetSerializedReference(session, "networkManager", networkManager);
+            SetSerializedReference(session, "unityTransport", transport);
+            SetSerializedReference(bootstrap, "session", session);
             // Inert until a secret is configured; must sit on the same object as the session so
             // both syncs can resolve it with GetComponent and defer world state until authorized.
-            EnsureComponent<BlockiverseServerAuthGate>(managerObject);
-            EnsureComponent<MultiplayerChunkAuthoritySync>(managerObject);
-            EnsureComponent<MultiplayerSurvivalSync>(managerObject);
+            var auth = EnsureComponent<BlockiverseServerAuthGate>(managerObject);
+            var authority = EnsureComponent<MultiplayerChunkAuthoritySync>(managerObject);
+            var sync = EnsureComponent<MultiplayerSurvivalSync>(managerObject);
             // Lives on the always-active NetworkManager object, not the LAN panel: the host has
             // to keep beaconing while the panel is closed and the player is out building.
-            EnsureComponent<BlockiverseLanDiscovery>(managerObject);
-            EnsureComponent<SurvivalVitalsRuntime>(managerObject);
-            EnsureComponent<MultiplayerWorldPersistence>(managerObject);
-            EnsureComponent<EnvironmentDynamicsController>(managerObject);
+            var discovery = EnsureComponent<BlockiverseLanDiscovery>(managerObject);
+            var vitals = EnsureComponent<SurvivalVitalsRuntime>(managerObject);
+            var persistence = EnsureComponent<MultiplayerWorldPersistence>(managerObject);
+            var relay = EnsureComponent<MultiplayerEnvironmentRelay>(managerObject);
+            var dynamics = EnsureComponent<EnvironmentDynamicsController>(managerObject);
+            SetSerializedReference(auth, "session", session);
+            SetSerializedReference(discovery, "session", session);
+            SetSerializedReference(authority, "session", session);
+            SetSerializedReference(sync, "session", session);
+            SetSerializedReference(sync, "chunkAuthoritySync", authority);
+            SetSerializedReference(vitals, "survivalSync", sync);
+            SetSerializedReference(persistence, "session", session);
+            SetSerializedReference(persistence, "survivalSync", sync);
+            SetSerializedReference(persistence, "chunkAuthoritySync", authority);
+            SetSerializedReference(dynamics, "chunkAuthoritySync", authority);
+            SetSerializedReference(dynamics, "environmentRelay", relay);
 
             EditorUtility.SetDirty(transport);
             EditorUtility.SetDirty(networkManager);
@@ -290,8 +404,9 @@ namespace Blockiverse.Editor
 
             GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.NetworkPlayerPrefabPath);
             ConfigureNetworkManagerObject(managerObject, playerPrefab);
-            EnsureBootSceneCreativeWorld(scene);
             EnsureBootSceneLight(scene);
+            EnsureBootSceneCreativeWorld(scene);
+            BindNetworkWorld(scene, managerObject);
             EnsureMultiplayerTestCamera(scene);
             EnsureMultiplayerEventSystem(scene);
             EnsureOvrAvatarManager(scene);
@@ -572,7 +687,13 @@ namespace Blockiverse.Editor
             const string ShaderManagerChildName = "Style-2-Avatar-Meta";
 
             GameObject legacyManagerObject = FindRootGameObject(scene, LegacyAvatarManagerName);
-            if (legacyManagerObject != null && legacyManagerObject.activeSelf)
+            // Retire only the empty legacy stub. A second inactive manager can win
+            // discovery before the configured manager even when both start disabled.
+            if (legacyManagerObject != null && legacyManagerObject.transform.childCount == 0 &&
+                legacyManagerObject.GetComponents<Component>().Length == 2 &&
+                legacyManagerObject.TryGetComponent<OvrAvatarManager>(out var legacy) && legacy.ShaderManager == null)
+                UnityEngine.Object.DestroyImmediate(legacyManagerObject);
+            else if (legacyManagerObject != null && legacyManagerObject.activeSelf)
             {
                 legacyManagerObject.SetActive(false);
                 EditorUtility.SetDirty(legacyManagerObject);
@@ -608,23 +729,26 @@ namespace Blockiverse.Editor
 
             OvrAvatarShaderManagerSingle shaderManager = EnsureComponent<OvrAvatarShaderManagerSingle>(shaderObject);
 
-            bool changed = false;
+            // SDK verbose output includes the app-scoped user ID on successful loads.
+            using var managerSettings = new SerializedObject(avatarManager);
+            SetSerializedInt(managerSettings, "_ovrLogLevel", (int)CAPI.ovrAvatar2LogLevel.Warn);
+            bool changed = managerSettings.ApplyModifiedPropertiesWithoutUndo();
             changed |= SetSerializedReference(avatarManager, "ShaderManager", shaderManager);
             changed |= SetSerializedReference(
                 shaderManager,
                 "DefaultShaderConfigurationInitializer",
-                LoadMetaAvatarsPackageAsset<OvrAvatarShaderConfiguration>(
-                    "Scripts/Common/Shaders/Configurations/Recommended/MetaStyle2ShaderConfiguration.asset"));
+                BlockiverseAvatarShaderImporter.Load(
+                    BlockiverseAvatarShaderImporter.StylePath, "MetaStyle2ShaderConfiguration"));
             changed |= SetSerializedReference(
                 shaderManager,
                 "FastLoadConfigurationInitializer",
-                LoadMetaAvatarsPackageAsset<OvrAvatarShaderConfiguration>(
-                    "Scripts/Common/Shaders/Configurations/Recommended/MetaStyle2ShaderConfigurationVertex.asset"));
+                BlockiverseAvatarShaderImporter.Load(
+                    BlockiverseAvatarShaderImporter.StylePath, "MetaStyle2ShaderConfigurationVertex"));
             changed |= SetSerializedReference(
                 shaderManager,
                 "CelShaderConfigurationInitializer",
-                LoadMetaAvatarsPackageAsset<OvrAvatarShaderConfiguration>(
-                    "Scripts/Common/Shaders/Configurations/Recommended/MetaShaderCelConfiguration.asset"));
+                BlockiverseAvatarShaderImporter.Load(
+                    BlockiverseAvatarShaderImporter.OutlinePath, "MetaShaderCelConfiguration"));
             changed |= SetSerializedReference(
                 skinningConfiguration,
                 "_CombineMorphTargetsShader",
@@ -653,13 +777,13 @@ namespace Blockiverse.Editor
 
         static bool SetSerializedReference(Component component, string propertyName, UnityEngine.Object value)
         {
-            var serializedComponent = new SerializedObject(component);
+            using var serializedComponent = new SerializedObject(component);
             SerializedProperty property = serializedComponent.FindProperty(propertyName);
             if (property == null)
             {
                 Debug.LogWarning(
                     $"[BlockiverseProjectBootstrapper] Serialized property '{propertyName}' not found on {component.GetType().Name}; " +
-                    "the Meta Avatars package layout may have changed.");
+                    "check the serialized component layout.");
                 return false;
             }
 

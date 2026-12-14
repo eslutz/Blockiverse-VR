@@ -16,7 +16,8 @@ MonoBehaviour:
     m_Code: en
   m_SharedData: {fileID: 11400000, guid: 17e1064f8074e4aeca0f44bd0a7ee472, type: 2}
   m_Metadata:
-    m_Items: []
+    m_Items:
+    - rid: 7453110224232382464
   m_TableData:
   - m_Id: 4562345984
     m_Localized: Confirm
@@ -691,8 +692,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4604289030
-    m_Localized: LAN discovery is unavailable on this network. Enter the host's address
-      to join directly.
+    m_Localized: LAN discovery is unavailable on this network. Enter the host's address to join directly.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289031
@@ -700,8 +700,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4604289032
-    m_Localized: LAN session ended because the host disconnected. Use Join to reconnect
-      to {0}:{1} when the LAN host is available again.
+    m_Localized: LAN session ended because the host disconnected. Use Join to reconnect to {0}:{1} when the LAN host is available again.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289033
@@ -721,33 +720,27 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4604289037
-    m_Localized: The host's block registry does not match this build, so blocks would
-      not line up. Use the same version of Blockiverse VR on both headsets.
+    m_Localized: The host's block registry does not match this build, so blocks would not line up. Use the same version of Blockiverse on both headsets.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289038
-    m_Localized: The host is running a different version of Blockiverse VR. Update
-      both headsets to the same version and try again.
+    m_Localized: The host is running a different version of Blockiverse. Update both headsets to the same version and try again.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289039
-    m_Localized: The host refused the join request. Check that both headsets are
-      on the same LAN and running the same build.
+    m_Localized: The host refused the join request. Check that both headsets are on the same LAN and running the same build.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289040
-    m_Localized: The host's item registry does not match this build, so items would
-      not line up. Use the same version of Blockiverse VR on both headsets.
+    m_Localized: The host's item registry does not match this build, so items would not line up. Use the same version of Blockiverse on both headsets.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289041
-    m_Localized: The host is running a different multiplayer protocol version. Both
-      headsets need the same build of Blockiverse VR.
+    m_Localized: The host is running a different multiplayer protocol version. Both headsets need the same build of Blockiverse.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289042
-    m_Localized: The host's crafting recipes do not match this build. Use the same
-      version of Blockiverse VR on both headsets.
+    m_Localized: The host's crafting recipes do not match this build. Use the same version of Blockiverse on both headsets.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289043
@@ -755,8 +748,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4604289044
-    m_Localized: The host's world save format does not match this build. Use the
-      same version of Blockiverse VR on both headsets.
+    m_Localized: The host's world save format does not match this build. Use the same version of Blockiverse on both headsets.
     m_Metadata:
       m_Items: []
   - m_Id: 4604289045
@@ -792,8 +784,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4608483331
-    m_Localized: Unable to reach LAN session at {0}:{1}. Check that the host is on
-      the same LAN and try Join again.
+    m_Localized: Unable to reach LAN session at {0}:{1}. Check that the host is on the same LAN and try Join again.
     m_Metadata:
       m_Items: []
   - m_Id: 4608483332
@@ -929,8 +920,7 @@ MonoBehaviour:
 
       Day: {2}    Seed: {3}
 
-      Created:
-      {4}    Last Played: {5}'
+      Created: {4}    Last Played: {5}'
     m_Metadata:
       m_Items: []
   - m_Id: 4612677648
@@ -992,8 +982,7 @@ MonoBehaviour:
   - m_Id: 19227741249536
     m_Localized: '{0}
 
-      Meta social features use fallback identity and avatar
-      behavior for this account.'
+      Meta social features use fallback identity and avatar behavior for this account.'
     m_Metadata:
       m_Items: []
   - m_Id: 19227766415360
@@ -1181,30 +1170,25 @@ MonoBehaviour:
 
       Survival: strike blocks or switch to Trigger in Comfort
 
-      Dominant grip: place
-      / use
+      Grip: pick up nearby. Grip + trigger: use / place
 
-      Support grip: blocks menu
+      Support grip: Screens. Menu: pause / back
 
-      Menu: pause
+      Support A/X, B/Y: previous, next hotbar slot
 
-      Dominant stick:
-      snap turn
+      Dominant stick: turn
 
       Dominant stick click: toggle block editing
 
-      Dominant
-      primary button: jump / swim up
+      Dominant primary button: jump / swim up / fly up
 
-      Dominant secondary button: crouch / swim
-      down
+      Dominant secondary button: crouch / swim down / fly down
 
-      Support stick: move
+      Support stick: move. Click to sprint
 
-      Support stick click: sprint
+      Double-tap jump: toggle creative flight
 
-      Either
-      stick hold up: teleport aim, release to land'
+      Either stick hold up: teleport aim, release to land'
     m_Metadata:
       m_Items: []
   - m_Id: 204277124423723
@@ -1309,6 +1293,8 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 937072348094464
     m_Localized: View Anchor
+    m_Metadata:
+      m_Items: []
   - m_Id: 1021389971644416
     m_Localized: Large (384x384)
     m_Metadata:
@@ -1369,6 +1355,264 @@ MonoBehaviour:
     m_Localized: Textures
     m_Metadata:
       m_Items: []
+  - m_Id: 40399169724956672
+    m_Localized: Drop One
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40399169771094016
+    m_Localized: Hold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40399169771094017
+    m_Localized: Use
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40399169771094018
+    m_Localized: Screens
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40403075431481344
+    m_Localized: Use One Controller
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40403075465035776
+    m_Localized: Use Left Controller
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40403075465035777
+    m_Localized: 'Trigger: UI / Creative break / Trigger mining
+
+      Survival: strike blocks or switch to Trigger in Comfort
+
+      Grip: pick up nearby. Grip + trigger: use / place
+
+      Stick: move. Click to sprint
+
+      Teleport: push stick up, release to land
+
+      A / X: jump or rise. Double-tap for creative flight
+
+      B / Y: crouch or descend
+
+      Grip + stick left / right: turn
+
+      Grip + stick up / down: cycle hotbar
+
+      Grip + stick click: pause / back
+
+      Grip + A / X: toggle block editing
+
+      Grip + B / Y: screens / blocks / inventory'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40422606333886464
+    m_Localized: Dark Journal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40423614128668672
+    m_Localized: Swap with slot {slot}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40423614162223104
+    m_Localized: BACKPACK
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40423614162223105
+    m_Localized: Handcraft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40423614162223106
+    m_Localized: HOTBAR
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40423614162223107
+    m_Localized: "Hunger {hunger}   \xB7   Thirst {thirst}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40423614162223108
+    m_Localized: No backpack slots
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40423614162223109
+    m_Localized: Choose a backpack slot to swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781635923968
+    m_Localized: Collect to complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089792
+    m_Localized: "Craft \xD7{count}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089793
+    m_Localized: "Day {day}  \xB7  {time}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089794
+    m_Localized: "Day {day}  \xB7  {time}  \xB7  {biome}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089795
+    m_Localized: '{have} / {need}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089796
+    m_Localized: "MATERIALS   \xB7   HAVE / NEED"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089797
+    m_Localized: Gather missing materials
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089798
+    m_Localized: No pinned recipe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089799
+    m_Localized: No reply yet. Check your inventory.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089800
+    m_Localized: Make room for the result
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089801
+    m_Localized: Pin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089802
+    m_Localized: Pin Recipe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089803
+    m_Localized: PINNED RECIPE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089804
+    m_Localized: "Pinned \xB7 {name}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089805
+    m_Localized: Ready to craft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40425781661089806
+    m_Localized: Requires {station}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40425781661089807
+    m_Localized: Unpin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40426826512547840
+    m_Localized: "{mode} \xB7 Day {day}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40426826537713664
+    m_Localized: '{count}'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40426826537713665
+    m_Localized: "{name}\n{mode} \xB7 Day {day}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40430355813842944
+    m_Localized: Toggle Grip to Use
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40430355839008768
+    m_Localized: Choose a stack to take it
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40430355839008769
+    m_Localized: Inventory change declined
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40430355839008770
+    m_Localized: No reply yet. Check the slots.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40430355839008771
+    m_Localized: "Waiting for the host\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40430355839008772
+    m_Localized: falling as snow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475009339392
+    m_Localized: Snap angle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893824
+    m_Localized: Quick settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893825
+    m_Localized: Controls & view
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893826
+    m_Localized: Dark
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893827
+    m_Localized: "{0}\xB0"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40431475042893828
+    m_Localized: Dominant hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893829
+    m_Localized: Left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893830
+    m_Localized: Light
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893831
+    m_Localized: Movement
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893832
+    m_Localized: Right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893833
+    m_Localized: Controller hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893834
+    m_Localized: Smooth
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893835
+    m_Localized: Snap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893836
+    m_Localized: Swimming
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40431475042893837
+    m_Localized: Journal
+    m_Metadata:
+      m_Items: []
   - m_Id: 40828000300240000
     m_Localized: Survival mining
     m_Metadata:
@@ -1385,6 +1629,141 @@ MonoBehaviour:
     m_Localized: Mine · Swing to strike
     m_Metadata:
       m_Items: []
+  - m_Id: 40435047621017600
+    m_Localized: "Mine \xB7 {0} s"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40435047658766336
+    m_Localized: No drops with this tool
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40435047658766337
+    m_Localized: Tier {0} pickaxe for drops
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40445941734260736
+    m_Localized: No saved worlds yet
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40459665283039232
+    m_Localized: Storage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40459665316593664
+    m_Localized: Items stay in this container.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40464490284531712
+    m_Localized: This rack holds tools only.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40467990506717184
+    m_Localized: Output collected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40467990540271616
+    m_Localized: Stack stored
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40467990540271617
+    m_Localized: Moved to inventory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40471012808933376
+    m_Localized: Ready to collect
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40471012846682112
+    m_Localized: "Smelting \xB7 {0} s"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40584309998698496
+    m_Localized: Ambience Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40584310128721920
+    m_Localized: Clear passwords
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40584310128721921
+    m_Localized: Clear all saved Blockiverse room passwords and stop saving new ones? Your server list will stay.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40584310128721922
+    m_Localized: Remember room passwords on this device (plain text)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40584310128721923
+    m_Localized: Could not update saved room passwords. Your setting is unchanged.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591761959895040
+    m_Localized: Enter a server address. If you add a port, use a number from 1 to 65535.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591762001838080
+    m_Localized: This server has blocked your account. Contact its administrator.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591762001838081
+    m_Localized: The server could not verify your account. Sign in again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591762001838082
+    m_Localized: This server requires a verified Meta account. Sign in and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591762001838083
+    m_Localized: The room password was declined. Check it and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40591762001838084
+    m_Localized: This room needs a password. Enter it and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40595443900301312
+    m_Localized: Player setup timed out. Try joining again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40620996288135168
+    m_Localized: Durability {current} / {maximum}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 40798595152953344
+    m_Localized: Already full. Item kept.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 40877336797462528
+    m_Localized: 'Quest access unverified.
+
+      Local play is available.'
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 7453110224232382464
+      type: {class: SmartFormatTag, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_Entries: 
+        m_SharedEntries:
+        - id: 40423614128668672
+        - id: 40423614162223107
+        - id: 40425781661089792
+        - id: 40425781661089793
+        - id: 40425781661089794
+        - id: 40425781661089795
+        - id: 40425781661089804
+        - id: 40425781661089806
+        - id: 40426826512547840
+        - id: 40426826537713664
+        - id: 40426826537713665
+        - id: 40431475042893827
+        - id: 40435047621017600
+        - id: 40435047658766337
+        - id: 40471012846682112
+        - id: 40620996288135168

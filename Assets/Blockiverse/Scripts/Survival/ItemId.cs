@@ -6,6 +6,12 @@ namespace Blockiverse.Survival
     {
         readonly string value;
 
+        public const int MaxCanonicalLength = 128;
+
+        // A contents tag can describe fluid or loot without being an inventory item.
+        public static bool IsValidContentId(string id) =>
+            string.IsNullOrEmpty(id) || (id.Length <= MaxCanonicalLength && !string.IsNullOrWhiteSpace(id));
+
         public ItemId(string canonicalId)
         {
             if (string.IsNullOrWhiteSpace(canonicalId))

@@ -34,4 +34,4 @@ MonoBehaviour:
   usageInstructions: Supported by Photon Fusion only. Be sure to create your own
     Voice app id and fill into the Photon Realtime settings.
   featureDocumentationName: Multiplayer Building Blocks Setup Guide
-  featureDocumentationUrl: https://developers.meta.com/horizon/documentation/unity/bb-multiplayer-blocks
+  featureDocumentationUrl: https://developers.meta.com/vr/documentation/unity/bb-multiplayer-blocks

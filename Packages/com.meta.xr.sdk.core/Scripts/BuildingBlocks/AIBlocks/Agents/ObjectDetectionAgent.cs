@@ -74,7 +74,7 @@ namespace Meta.XR.BuildingBlocks.AIBlocks
     /// <see cref="ObjectDetectionVisualizer"/> to draw quads/labels. Frames usually come from
     /// the passthrough camera; see the Passthrough overview
     /// ([guide](https://developer.oculus.com/documentation/unity/unity-passthrough/)) and environment depth
-    /// ([guide](https://developers.meta.com/horizon/documentation/unity/unity-depthapi-overview/)) to understand how
+    /// ([guide](https://developers.meta.com/vr/documentation/unity/unity-depthapi-overview/)) to understand how
     /// 2D boxes are projected into world space. The agent timeslices inference if supported and exposes an
     /// event so UX can react the moment detections are ready.
     /// </remarks>

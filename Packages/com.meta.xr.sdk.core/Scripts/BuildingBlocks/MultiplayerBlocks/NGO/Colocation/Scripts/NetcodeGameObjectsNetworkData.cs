@@ -183,31 +183,31 @@ namespace Meta.XR.MultiplayerBlocks.NGO
 
         #region ServerRPCs
 
-        [ServerRpc(RequireOwnership = false)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void AddNGOPlayerServerRpc(NetcodeGameObjectsPlayer ngoPlayer)
         {
             AddNGOPlayer(ngoPlayer);
         }
 
-        [ServerRpc(RequireOwnership = false)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void RemoveNGOPlayerServerRpc(NetcodeGameObjectsPlayer ngoPlayer)
         {
             RemoveNGOPlayer(ngoPlayer);
         }
 
-        [ServerRpc(RequireOwnership = false)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void AddNGOAnchorServerRpc(NetcodeGameObjectsAnchor ngoAnchor)
         {
             AddNGOAnchor(ngoAnchor);
         }
 
-        [ServerRpc(RequireOwnership = false)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void RemoveNGOAnchorServerRpc(NetcodeGameObjectsAnchor ngoAnchor)
         {
             RemoveNGOAnchor(ngoAnchor);
         }
 
-        [ServerRpc(RequireOwnership = false)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void IncrementColocationGroupCountServerRpc()
         {
             IncrementColocationGroupCount();

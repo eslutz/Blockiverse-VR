@@ -151,13 +151,11 @@ travelled — interior leaves read darker than the canopy surface, never black.
 |---|---|---|
 | `cube` | Six full faces, opaque | Terrain, logs, built blocks |
 | `cutout_cube` | Six faces sampling an alpha-cut texture | Leafmoss canopies |
-| `cross` | Two intersecting vertical quads, alpha-cut | Grasses, flowers, shrubs, reeds, saplings |
+| `cross` | Three intersecting vertical quads, alpha-cut | Grasses, flowers, shrubs, reeds, saplings |
 | `decal` | One quad laid just above the ground surface, opaque | Flat groundcover |
 
-`cross` uses two **fixed** intersecting planes, never a camera-facing billboard. A single
-billboard reads as a flat card in stereo — the same objection already recorded for the lightning
-bolt in `voxel_world_environment_effects.md` §"any single tall billboard reads as a flat card in
-stereo". Two fixed planes have no such failure mode and cost the same two quads.
+`cross` uses three fixed planes at 60° intervals. A position hash varies their yaw, height and
+centre to keep nearby plants distinct. Both eyes see the same geometry in stereo.
 
 `decal` exists so flat groundcover (`moss_carpet`, `snow_lichen`, `fallen_leaves`) does not pay
 alpha-test cost. These read as ground texture rather than as blades, so a single opaque quad is
@@ -208,10 +206,12 @@ shell, which reads as depth at no extra geometry cost.
   lists, so passable vegetation must be separated by physics layer, not by contact rules.
 - **Teleport arcs pass through passable vegetation and land on the ground beneath.** This is the
   opposite of the deliberate fluid behavior, where the arc stops at the surface.
-- They remain directly targetable for mining and harvesting. A ray must hit the plant itself, not
-  skip past it to the ground.
-- They are replaceable by block placement, exactly as air and fluids are — building into a grass
-  cell replaces the grass.
+- Interaction rays can select plants from any direction, including directly overhead. Each
+  upright plant has a closed, 0.75 m wide target matching its centre and height. The target stays
+  inside the plant cell even when a blade crosses the boundary. Flat groundcover keeps a single
+  upward-facing target at the rendered surface.
+- Aiming at a plant with a building block previews and replaces that plant in the same cell.
+  Player occupancy and host authority checks still apply.
 
 `thornbrush` is passable **and** hazardous: its contact damage is specified for an entity standing
 in the plant's own cell, which is only reachable once the plant is passable.
@@ -439,6 +439,19 @@ type Weighted<T> = {
 ---
 
 ## 8. Biome vegetation profiles
+
+New terrain uses these targets per 16 × 16 chunk. The generator weights them by
+area for mixed biomes, shuffles sites without replacement and checks the larger
+of both trees’ spacing limits, including across chunk boundaries. Water, lack of
+headroom, protected starts and occupied ground can reduce the final count.
+The starter supply pass in §20 can add a small grove on an isolated island.
+
+Schema 1 saves record `TerrainRevision` in the manifest. A missing field or 0
+preserves the original per-column tree rolls, forms and meadow spawn floor.
+Revision 1 uses these chunk budgets, staggered conifer tiers, a local spawn
+surface and the original subsoil for that biome. Saving again preserves the
+revision. Older builds cannot reconstruct revision 1. Keep host and clients on
+protocol 6 and avoid opening newer worlds in older builds.
 
 | Biome | Trees / Chunk | Shrubs / Chunk | Ground Cover Chance | Primary Tree Variants | Signature Plants |
 |---|---:|---:|---:|---|---|

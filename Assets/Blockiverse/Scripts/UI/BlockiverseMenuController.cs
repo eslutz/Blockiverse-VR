@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
 using Blockiverse.Voxel;
 using UnityEngine;
@@ -24,12 +25,25 @@ namespace Blockiverse.UI
 
         [SerializeField] MonoBehaviour serializedInputRig;
         IBlockiverseInputRig inputRig;
+        bool HasLiveInputRig => inputRig != null && (inputRig is not UnityEngine.Object owner || owner != null);
+        internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
+        internal bool CanUseSupportWrist => HasLiveInputRig && inputRig.CanUseSupportWrist;
+        readonly BlockiverseRuntimeState.Publisher runtimeState = new();
+        bool started;
 
         UiScreenRouter router;
         BlockiverseWorldSessionController sessionController;
         SurvivalVitalsRuntime vitalsRuntime;
         MultiplayerSurvivalSync survivalSync;
-        BlockiverseNetworkSession networkSession;
+        [SerializeField] BlockiverseNetworkSession networkSession;
+        SceneBinding<BlockiverseNetworkSession> networkBinding;
+        SceneBinding<SurvivalVitalsRuntime> offlineVitalsBinding;
+        SceneBinding<MultiplayerSurvivalSync> offlineInventoryBinding;
+        SurvivalVitalsRuntime offlineVitals;
+        MultiplayerSurvivalSync offlineInventory;
+        internal BlockiverseNetworkSession BoundNetwork => networkSession;
+        internal bool InMultiplayerGameplay { get; private set; }
+        string pendingExitAction;
 
         // The UI Toolkit host (ADR 0010). This controller keeps the router, action handling,
         // first-run flows and domain commands; every outward state push goes to the host and
@@ -69,6 +83,7 @@ namespace Blockiverse.UI
         // Pending state lives on the host's own screens — those are the fields the player types
         // into — so the session layer reads it back through here.
         public NewWorldConfig PendingNewWorldConfig => frontend?.PendingNewWorldConfig;
+        public WorldSaveSummary? LatestSave { get; private set; }
         public WorldSaveSummary? PendingLoadSave => frontend?.PendingLoadSave;
         public WorldSaveSummary? PendingDetailsSave => frontend?.PendingDetailsSave;
         public string PendingDetailsRenameText => frontend?.PendingDetailsRenameText ?? string.Empty;
@@ -90,7 +105,8 @@ namespace Blockiverse.UI
                 frontend.SetTitleMenuPose(titleMenuPose);
             if (sessionController == null)
                 sessionController = GetComponent<BlockiverseWorldSessionController>();
-            sessionController?.RefreshSaveList();
+            if (sessionController != null)
+                sessionController.RefreshSaveList();
 
             ApplyRouterState();
         }
@@ -116,12 +132,10 @@ namespace Blockiverse.UI
 
         void Start()
         {
+            started = true;
             EnsureRouterInitialized();
             ResolveRuntimeReferences();
             RefreshStaticMenus();
-
-            if (vitalsRuntime != null)
-                vitalsRuntime.LocalPlayerDied += OnPlayerDeath;
 
             TryRouteFirstRunControllerMapping();
             TryRouteFirstRunComfortSettings();
@@ -143,7 +157,7 @@ namespace Blockiverse.UI
         // Subsequent launches (seen flag set) skip straight to the title.
         void TryRouteFirstRunControllerMapping()
         {
-            bool firstRun = PlayerPrefs.GetInt(ControllerMappingPopupSeenPrefKey, 0) == 0;
+            bool firstRun = BlockiversePlayerStorage.GetInt(ControllerMappingPopupSeenPrefKey, 0) == 0;
             if (!firstRun || !HasRegisteredScreen(MenuActions.ControllerMappingScreen))
                 return;
 
@@ -152,7 +166,7 @@ namespace Blockiverse.UI
 
         void TryRouteFirstRunComfortSettings()
         {
-            bool firstRun = PlayerPrefs.GetInt(ComfortScreenSeenPrefKey, 0) == 0;
+            bool firstRun = BlockiversePlayerStorage.GetInt(ComfortScreenSeenPrefKey, 0) == 0;
             if (!firstRun || !HasRegisteredScreen(MenuActions.ComfortSettingsScreen))
                 return;
 
@@ -194,7 +208,7 @@ namespace Blockiverse.UI
         void RefreshTitleMenu()
         {
             IReadOnlyList<MenuAction> actions = MenuActions.Title(latestSaveExists, anySaveExists, CanQuit());
-            frontend?.SetActionMenu(MenuActions.TitleScreen, BlockiverseProject.ProductName, actions);
+            frontend?.SetActionMenu(MenuActions.TitleScreen, BlockiverseProject.DisplayName, actions);
         }
 
         // Rebuilt rather than pushed once, because the debug-overlay row reports its own state in
@@ -237,7 +251,11 @@ namespace Blockiverse.UI
         void RefreshPauseMenu()
         {
             string pauseTitle = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.TitlePaused);
-            IReadOnlyList<MenuAction> actions = MenuActions.PauseMenu(pauseCanToggleMode, pauseCanOpenCreativeTools, CanQuit());
+            bool canSave = !InMultiplayerGameplay ||
+                (networkSession != null && networkSession.CurrentMode == NetworkSessionMode.Host);
+            IReadOnlyList<MenuAction> actions = MenuActions.PauseMenu(
+                pauseCanToggleMode, pauseCanOpenCreativeTools, CanQuit(), canSave,
+                showLan: InMultiplayerGameplay && QuestInvites.Platform?.Eligible == true);
             frontend?.SetActionMenu(MenuActions.PauseScreen, pauseTitle, actions);
         }
 
@@ -249,68 +267,140 @@ namespace Blockiverse.UI
             RefreshPauseMenu();
         }
 
+        void OnEnable()
+        {
+            if (!started)
+                return;
+
+            ApplyRouterState();
+            if (vitalsRuntime != null && vitalsRuntime.HealthView.IsDead &&
+                (InMultiplayerGameplay || (sessionController != null && sessionController.HasActiveSession)) &&
+                !IsActiveScreen(MenuActions.DeathScreen))
+                OnPlayerDeath();
+        }
+
+        void OnDisable()
+        {
+            runtimeState.Suspend();
+            ReleaseRuntimeListeners();
+        }
+
         void OnDestroy()
         {
+            runtimeState.Release();
             if (router != null)
                 router.Changed -= ApplyRouterState;
+            ReleaseRuntimeListeners();
+        }
 
+        void ReleaseRuntimeListeners()
+        {
             if (vitalsRuntime != null)
                 vitalsRuntime.LocalPlayerDied -= OnPlayerDeath;
 
             if (survivalSync != null)
+            {
                 survivalSync.StationRemoved -= OnStationRemoved;
+                survivalSync.StationOpenRequested -= OnStationOpen;
+                survivalSync.ContainerOpenRequested -= OnContainerOpen;
+                survivalSync.ContainerRemoved -= OnContainerRemoved;
+            }
 
-            if (inputRig != null)
+            if (HasLiveInputRig)
             {
                 inputRig.MenuPressed.RemoveListener(OnMenuPressed);
                 inputRig.ScreensPressed.RemoveListener(OnScreensPressed);
                 inputRig.HotbarNextPressed.RemoveListener(OnHotbarNextPressed);
                 inputRig.HotbarPreviousPressed.RemoveListener(OnHotbarPreviousPressed);
             }
+
+            vitalsRuntime = null;
+            survivalSync = null;
+            inputRig = null;
         }
 
         void ResolveRuntimeReferences()
         {
-            if (inputRig == null)
-                inputRig = GetComponentInParent<IBlockiverseInputRig>();
-
-            if (sessionController == null)
-                sessionController = GetComponent<BlockiverseWorldSessionController>() ??
-                                    GetComponentInParent<BlockiverseWorldSessionController>();
-
-            if (vitalsRuntime == null)
-                vitalsRuntime = GetComponent<SurvivalVitalsRuntime>() ??
-                                BlockiverseSceneLookup.Find<SurvivalVitalsRuntime>(FindObjectsInactive.Include);
-
-            if (survivalSync == null)
+            if (!HasLiveInputRig)
             {
-                survivalSync = GetComponentInParent<MultiplayerSurvivalSync>() ??
-                               BlockiverseSceneLookup.Find<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-                if (survivalSync != null)
+                inputRig = serializedInputRig != null ? serializedInputRig as IBlockiverseInputRig : null;
+                inputRig ??= GetComponentInParent<IBlockiverseInputRig>();
+                if (inputRig != null)
                 {
-                    survivalSync.StationRemoved -= OnStationRemoved;
-                    survivalSync.StationRemoved += OnStationRemoved;
+                    inputRig.MenuPressed.AddListener(OnMenuPressed);
+                    inputRig.ScreensPressed.AddListener(OnScreensPressed);
+                    inputRig.HotbarNextPressed.AddListener(OnHotbarNextPressed);
+                    inputRig.HotbarPreviousPressed.AddListener(OnHotbarPreviousPressed);
                 }
             }
 
-            if (networkSession == null)
-                networkSession = BlockiverseSceneLookup.Find<BlockiverseNetworkSession>(FindObjectsInactive.Include);
+            if (sessionController == null)
+                sessionController = GetComponentInParent<BlockiverseWorldSessionController>();
 
-            if (inputRig != null)
+            // Disabling the menu releases listeners, but preserves the owner. A new
+            // session must enter through EnterMultiplayerGameplay to replace it.
+            if (!offlineVitalsBinding.HasBound && !offlineInventoryBinding.HasBound)
+                networkBinding.Resolve(this, ref networkSession, FindObjectsInactive.Include);
+            if (!networkBinding.HasBound)
             {
-                inputRig.MenuPressed.RemoveListener(OnMenuPressed);
-                inputRig.MenuPressed.AddListener(OnMenuPressed);
-                inputRig.ScreensPressed.RemoveListener(OnScreensPressed);
-                inputRig.ScreensPressed.AddListener(OnScreensPressed);
-                inputRig.HotbarNextPressed.RemoveListener(OnHotbarNextPressed);
-                inputRig.HotbarNextPressed.AddListener(OnHotbarNextPressed);
-                inputRig.HotbarPreviousPressed.RemoveListener(OnHotbarPreviousPressed);
-                inputRig.HotbarPreviousPressed.AddListener(OnHotbarPreviousPressed);
+                offlineVitalsBinding.Resolve(this, ref offlineVitals, FindObjectsInactive.Include);
+                offlineInventoryBinding.Resolve(this, ref offlineInventory, FindObjectsInactive.Include);
+            }
+
+            if (vitalsRuntime == null)
+            {
+                vitalsRuntime = networkSession != null
+                    ? networkSession.GetComponent<SurvivalVitalsRuntime>()
+                    : offlineVitals;
+                if (vitalsRuntime != null)
+                    vitalsRuntime.LocalPlayerDied += OnPlayerDeath;
+            }
+
+            if (survivalSync == null)
+            {
+                survivalSync = networkSession != null
+                    ? networkSession.GetComponent<MultiplayerSurvivalSync>()
+                    : offlineInventory;
+                if (survivalSync != null)
+                {
+                    survivalSync.StationRemoved += OnStationRemoved;
+                    survivalSync.StationOpenRequested += OnStationOpen;
+                    survivalSync.ContainerOpenRequested += OnContainerOpen;
+                    survivalSync.ContainerRemoved += OnContainerRemoved;
+                }
             }
         }
 
-        // Closes the station screen when the world block backing the open station is removed
-        // (broken/picked up) by the local player or a host snapshot.
+        void OnStationOpen(BlockPosition position, CraftingStation type)
+        {
+            if (isActiveAndEnabled && CanOpenScreensHub() && frontend is IWorldStorageFrontend storage &&
+                storage.BindStation(survivalSync, position, type))
+            {
+                if (SmeltingStationModel.IsTimedStation(type))
+                    router.PushScreen(new ScreenRoute(MenuActions.StationMenuScreen));
+                else
+                    OpenCraftingScreen();
+            }
+            else if (SmeltingStationModel.IsTimedStation(type))
+                survivalSync.CloseStation(position);
+        }
+
+        void OnContainerOpen(BlockPosition position, Inventory items)
+        {
+            if (isActiveAndEnabled && CanOpenScreensHub() && frontend is IWorldStorageFrontend storage &&
+                storage.BindContainer(survivalSync, position, items))
+                router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
+            else
+                survivalSync.CloseContainer(position);
+        }
+
+        void OnContainerRemoved(BlockPosition position)
+        {
+            if (frontend is IWorldStorageFrontend storage && storage.IsContainerOpenAt(position) &&
+                IsActiveScreen(MenuActions.StationCrateScreen))
+                router.PopScreen();
+        }
+
         void OnStationRemoved(BlockPosition position)
         {
             if (frontend == null || !frontend.IsStationOpenAt(position))
@@ -394,6 +484,15 @@ namespace Blockiverse.UI
                 saves = buffered;
             }
 
+            LatestSave = null;
+            if (saves != null)
+            {
+                foreach (WorldSaveSummary save in saves)
+                {
+                    if (!LatestSave.HasValue || save.LastPlayedUtc > LatestSave.Value.LastPlayedUtc)
+                        LatestSave = save;
+                }
+            }
             frontend?.SetSaveList(saves);
         }
 
@@ -408,11 +507,12 @@ namespace Blockiverse.UI
 
         public void OnMenuPressed()
         {
-            if (router == null) return;
+            if (router == null || pendingExitAction != null) return;
 
             string activeId = router.ActiveScreen.ScreenId;
             if (activeId == MenuActions.GameplayHudScreen)
             {
+                if (QuestInvites.Platform != null) RefreshPauseMenu();
                 router.PushScreen(new ScreenRoute(MenuActions.PauseScreen, pauseGame: true));
             }
             else if (activeId == MenuActions.PauseScreen)
@@ -427,7 +527,7 @@ namespace Blockiverse.UI
 
         void HandleAction(string actionId)
         {
-            if (router == null || string.IsNullOrEmpty(actionId)) return;
+            if (router == null || pendingExitAction != null || string.IsNullOrEmpty(actionId)) return;
 
             switch (actionId)
             {
@@ -444,6 +544,11 @@ namespace Blockiverse.UI
                     router.PopScreen();
                     break;
                 case MenuActions.PauseSaveGame:
+                    if (InMultiplayerGameplay)
+                        SaveMultiplayerWorld();
+                    else
+                        ActionRequested?.Invoke(actionId);
+                    break;
                 case MenuActions.PauseToggleMode:
                     ActionRequested?.Invoke(actionId);
                     break;
@@ -582,8 +687,8 @@ namespace Blockiverse.UI
                 case MenuActions.ComfortSettingsClose:
                     if (string.Equals(actionId, MenuActions.ComfortSettingsClose, StringComparison.Ordinal))
                     {
-                        PlayerPrefs.SetInt(ComfortScreenSeenPrefKey, 1);
-                        PlayerPrefs.Save();
+                        BlockiversePlayerStorage.SetInt(ComfortScreenSeenPrefKey, 1);
+                        BlockiversePlayerStorage.Save();
                     }
                     router.PopScreen();
                     break;
@@ -602,19 +707,21 @@ namespace Blockiverse.UI
                     break;
 
                 case MenuActions.DeathRespawnBedroll:
-                    vitalsRuntime?.RespawnAtBedroll();
+                    if (vitalsRuntime != null)
+                        vitalsRuntime.RespawnAtBedroll();
                     ActionRequested?.Invoke(actionId);
                     EnterGameplay();
                     break;
                 case MenuActions.DeathRespawnWorldSpawn:
-                    vitalsRuntime?.Respawn();
+                    if (vitalsRuntime != null)
+                        vitalsRuntime.Respawn();
                     ActionRequested?.Invoke(actionId);
                     EnterGameplay();
                     break;
                 case MenuActions.DeathReturnToTitle:
-                    vitalsRuntime?.Respawn();
-                    ActionRequested?.Invoke(actionId);
-                    ShowTitleScreen();
+                    if (vitalsRuntime != null)
+                        vitalsRuntime.Respawn();
+                    RequestExit(actionId);
                     break;
             }
         }
@@ -648,11 +755,13 @@ namespace Blockiverse.UI
 
         void ApplyRouterState()
         {
-            if (router == null) return;
+            if (!started || router == null || !isActiveAndEnabled)
+                return;
 
             ResolveRuntimeReferences();
             bool effectivePause = router.IsGamePaused && !IsMultiplayerSessionLive;
-            BlockiverseRuntimeState.SetRouterState(effectivePause, router.AllowWorldInput);
+            runtimeState.Publish(effectivePause, router.AllowWorldInput,
+                sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive);
             ApplyLocomotionSuppression();
             if (!HasConfirmModalOpen())
                 confirmCallback = null;
@@ -664,10 +773,9 @@ namespace Blockiverse.UI
 
         void ApplyLocomotionSuppression()
         {
-            if (inputRig == null || router == null)
+            if (!HasLiveInputRig || router == null)
                 return;
 
-            ResolveRuntimeReferences();
             // Menus no longer freeze the player: routed menus lazily follow the player in a
             // session and are world fixtures in the title mini-world, so movement stays free
             // in both. Block editing remains gated by AllowWorldInput while a menu has focus.
@@ -738,8 +846,8 @@ namespace Blockiverse.UI
         {
             if (IsActiveScreen(MenuActions.ControllerMappingScreen))
             {
-                PlayerPrefs.SetInt(ControllerMappingPopupSeenPrefKey, 1);
-                PlayerPrefs.Save();
+                BlockiversePlayerStorage.SetInt(ControllerMappingPopupSeenPrefKey, 1);
+                BlockiversePlayerStorage.Save();
 
                 if (router.ScreenDepth == 1)
                 {
@@ -789,7 +897,118 @@ namespace Blockiverse.UI
         public void CloseInventoryScreen() => router.PopScreen();
         public void CloseCraftingScreen() => router.PopScreen();
         public void CloseCatalogScreen() => router.PopScreen();
-        public void CloseStationCrateScreen() => router.PopScreen();
+        public void CloseStationCrateScreen()
+        {
+            if (IsActiveScreen(MenuActions.StationCrateScreen) || IsActiveScreen(MenuActions.StationMenuScreen))
+                router.PopScreen();
+        }
+
+        internal void EnterMultiplayerGameplay(BlockiverseNetworkSession session)
+        {
+            // Bind to the actual screen's session, even in a multi-client process.
+            if (networkSession != session)
+            {
+                ReleaseRuntimeListeners();
+                offlineVitals = null;
+                offlineInventory = null;
+                networkBinding.Assign(ref networkSession, session);
+                if (isActiveAndEnabled)
+                    ResolveRuntimeReferences();
+            }
+            InMultiplayerGameplay = true;
+            RefreshPauseMenu();
+            EnterGameplay();
+        }
+
+        void Update()
+        {
+            // Use the ordinary pause route only from gameplay. A keyboard or
+            // permission overlay must never pop the form that opened it.
+            if (HasLiveInputRig && inputRig.InputSuspended && router != null && router.AllowWorldInput)
+                OnMenuPressed();
+
+            if (!InMultiplayerGameplay)
+                return;
+
+            // Local stop, host loss and transport failure all have to drain NGO
+            // before replacing the world, including the last host save callback.
+            if (networkSession != null)
+            {
+                var manager = networkSession.NetworkManager;
+                if (manager != null && (manager.IsListening || manager.ShutdownInProgress))
+                    return;
+            }
+
+            InMultiplayerGameplay = false;
+            string action = pendingExitAction;
+            pendingExitAction = null;
+            CompleteExit(action);
+        }
+
+        void RequestExit(string action)
+        {
+            if (pendingExitAction != null)
+                return;
+
+            if (InMultiplayerGameplay)
+            {
+                if (networkSession != null && !networkSession.TryStopWithSave())
+                {
+                    ReportExitFailure(action);
+                    return;
+                }
+                pendingExitAction = action;
+                return;
+            }
+
+            if (sessionController != null && sessionController.HasActiveSession &&
+                !sessionController.SaveCurrentWorld(respawnDeadPlayer: action == MenuActions.DeathReturnToTitle))
+            {
+                ReportExitFailure(action);
+                return;
+            }
+
+            CompleteExit(action);
+        }
+
+        void ReportExitFailure(string action)
+        {
+            if (action == MenuActions.DeathReturnToTitle)
+            {
+                // Death already respawned the player. Never offer a second respawn.
+                EnterGameplay();
+                OnMenuPressed();
+            }
+            ShowError(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveFailed));
+        }
+
+        void CompleteExit(string action)
+        {
+            if (action != null)
+                ActionRequested?.Invoke(action);
+
+            if (action == MenuActions.PauseQuit || action == MenuActions.TitleQuit)
+            {
+                Application.Quit();
+                return;
+            }
+
+            if (sessionController != null)
+                sessionController.UnloadActiveSessionToTitleWorld();
+            ShowTitleScreen();
+        }
+
+        void SaveMultiplayerWorld()
+        {
+            if (networkSession == null || networkSession.CurrentMode != NetworkSessionMode.Host)
+                return;
+
+            var persistence = networkSession.GetComponent<MultiplayerWorldPersistence>();
+            bool saved = persistence != null && persistence.SaveCurrentMultiplayerWorld();
+            SetPauseStatus(BlockiverseLocalization.Text(saved
+                ? BlockiverseLocalization.Keys.StatusSaveSucceeded
+                : BlockiverseLocalization.Keys.StatusSaveFailed));
+        }
 
         void RequestQuitConfirmation(string saveActionId, string confirmLabel)
         {
@@ -802,11 +1021,7 @@ namespace Blockiverse.UI
                     if (!accepted)
                         return;
 
-                    ActionRequested?.Invoke(saveActionId);
-                    if (saveActionId == MenuActions.PauseReturnToTitle)
-                        ShowTitleScreen(); // return to title routes like the death path — it must not quit the app
-                    else
-                        Application.Quit();
+                    RequestExit(saveActionId);
                 });
         }
 

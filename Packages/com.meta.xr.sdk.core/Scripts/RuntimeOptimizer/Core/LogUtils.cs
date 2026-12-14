@@ -53,6 +53,14 @@ namespace Meta.XR.RuntimeOptimizer.Core
             }
         }
 
+        public static void DebugLogWarning(object message)
+        {
+            UnityEngine.Debug.LogWarning(message);
+
+            string jsonData = ErrorDataStr.ToJsonStr(message.ToString());
+            RuntimeOptimizerPlugin.SendEvent("warning_log", jsonData);
+        }
+
         public static void DebugLogError(object message)
         {
             UnityEngine.Debug.LogError(message);

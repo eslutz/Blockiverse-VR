@@ -16,8 +16,8 @@ MonoBehaviour:
   layout: 0
   anchor: 0
   pivot: 0
-  size: {x: 100, y: 24}
-  margin: {x: 40, y: 4}
+  size: {x: 206, y: 40}
+  margin: {x: 30, y: 0}
   useBottomRightMargin: 0
   bottomRightMargin: {x: 0, y: 0}
   spacing: 0

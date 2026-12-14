@@ -83,7 +83,31 @@ if manifest.blockRegistryHash != engine.currentBlockRegistryHash:
 
 ## 3. Save directory layout
 
-Recommended folder layout:
+### Alpha v1 on disk
+
+The current writer keeps the manifest at the root. Dimension, environment, container,
+simulation and region files live in `dimensions/main/`. Player files live in `players/`.
+The wider target layout below includes optional and future files. The v1 reader does
+not require every proposed directory.
+
+`simulation.json` has an optional `GroundItems` array. Each entry holds finite world
+coordinates `X`, `Y`, `Z`, a `Stack`, `RemainingTicks`, `ProtectionTicks` and a `LocalOwner`
+flag. Reject invalid stacks, out-of-world positions and impossible lifetimes. On load,
+give items fresh session IDs and restore the time left. Only the local owner can reclaim
+their own protection. Other recent drops remain reserved until the short interval ends.
+Never persist a network client number as proof of ownership.
+
+For remote inventories, the current identifier is the public local GUID, `_h1_`, and
+a truncated HMAC derived from the reconnect token. Older v1 GUID/token records can be
+read, and the writer uses the derived identifier on subsequent saves. Treat old files and
+backups as sensitive. The private per-device derivation key stays on the joining device.
+
+The reader and writer bound UTF-8 file sizes by role. Small metadata is limited to
+1 MiB, world data to 64 MiB and individual region files to 512 MiB. Save-slot operations
+use direct child directories, reject filesystem links and stage copies before exposing
+the destination. Validate the current slot before acting on an earlier list selection.
+
+### Recommended folder layout
 
 ```txt
 <saveId>.vxlworld/
@@ -185,6 +209,7 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
+  terrainRevision?: 0 | 1;         // missing or 0 = original, 1 = spaced vegetation
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.
 
@@ -226,6 +251,7 @@ Example:
   "gameMode": "survival",
   "worldSeed": "1384750923847509238",
   "worldPreset": "survival_terrain",
+  "terrainRevision": 1,
   "environmentPreset": "normal",
   "spawn": { "x": 8, "y": 70, "z": -12 },
   "spawnBiomePreference": "balanced",
@@ -639,6 +665,13 @@ type StationBlockEntityData = {
 
 ### 12.1 Item stack
 
+Alpha v1 writes canonical item IDs, count, durability and optional `ContentId`. The
+last field distinguishes otherwise identical stacks with different contents. Missing
+values mean empty contents. Keep the discriminator when transferring a stack between
+the backpack, hotbar, ground, placed storage and station slots. Reject incompatible
+merges and occupied slots beyond the inventory limit. The broader metadata model below
+describes the target schema.
+
 ```ts
 type ItemStack = {
   itemId: string;
@@ -714,6 +747,7 @@ type PlayerSave = {
   velocity: Vec3d;
 
   gameMode: "survival" | "creative";
+  creativeFlight?: boolean;        // false if absent, ignored for Survival
   spawnPoint?: PlayerSpawnPoint;
 
   hotbar: InventorySave;

@@ -5,9 +5,9 @@ This file is the single source of truth for agent instructions in this repositor
 
 Canonical game design lives in [docs/rulesets/](docs/rulesets/) and the roadmap in
 [docs/roadmap/blockiverse_vr_execution_plan.md](docs/roadmap/blockiverse_vr_execution_plan.md).
-Architecture decisions go in [docs/adr/](docs/adr/) — reserved for cross-cutting
+Architecture decisions go in [docs/adr/](docs/adr/) â€” reserved for cross-cutting
 architecture; feature-level design decisions belong in the ruleset that owns the system,
-which is also why ADR numbers are permanent (gaps from retired ADRs are never reused) —
+which is also why ADR numbers are permanent (gaps from retired ADRs are never reused) â€”
 and the testing contract is
 [docs/testing/README.md](docs/testing/README.md).
 
@@ -69,44 +69,44 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 Unity's official library; it was never installed on this machine and nothing in the project used it. If you meet a
 reference to it in older notes or commits, that is what it was.
 
-1. **Unity Agent Skills** — Unity's official agent-skill library, `https://github.com/Unity-Technologies/skills`. Markdown instructions an agent reads; nothing runs in the Editor. **Installed globally for Claude Code on 2026-08-24** (21 skills in `~/.claude/skills/`, alongside unrelated Azure ones). Install/refresh with `npx skills@latest add Unity-Technologies/skills -g -s '*' -a claude-code -y` and `npx skills@latest update -g -y`. Nothing is committed and no Unity package is touched. Relevant here: `validate-urp-render-graph-renderer-feature`, `urp-postprocessing`, `unity-cli`, `unity-package-management`, `ui-uitk`/`ui-ugui`, `optimize-audio`, `optimize-text-mesh-pro`, `shader-graph-create-custom-node`, `setup-multiplayer-services`. Ignore the monetization ones (`implement-in-app-purchases`, `levelplay-unity-integration`) — this project ships neither. **`setup-vivox-voice-chat` is contraindicated**: the guardrails above mandate Meta Quest party chat and forbid in-app voice unless the rulesets change. `physics-3d-collision` exists upstream but fails to install (malformed YAML in its `SKILL.md`), so the repo's 22 yield 21.
+1. **Unity Agent Skills** â€” Unity's official agent-skill library, `https://github.com/Unity-Technologies/skills`. Markdown instructions an agent reads; nothing runs in the Editor. **Installed globally for Claude Code on 2026-08-24** (21 skills in `~/.claude/skills/`, alongside unrelated Azure ones). Install/refresh with `npx skills@latest add Unity-Technologies/skills -g -s '*' -a claude-code -y` and `npx skills@latest update -g -y`. Nothing is committed and no Unity package is touched. Relevant here: `validate-urp-render-graph-renderer-feature`, `urp-postprocessing`, `unity-cli`, `unity-package-management`, `ui-uitk`/`ui-ugui`, `optimize-audio`, `optimize-text-mesh-pro`, `shader-graph-create-custom-node`, `setup-multiplayer-services`. Ignore the monetization ones (`implement-in-app-purchases`, `levelplay-unity-integration`) â€” this project ships neither. **`setup-vivox-voice-chat` is contraindicated**: the guardrails above mandate Meta Quest party chat and forbid in-app voice unless the rulesets change. `physics-3d-collision` exists upstream but fails to install (malformed YAML in its `SKILL.md`), so the repo's 22 yield 21.
 
 #### Unity Is Deprecating The In-Editor MCP Server
 
-Announced by Unity 2026-08 (marketing link, not the reference docs): **the MCP server in the AI Assistant package is being replaced by the Unity CLI and its `unity mcp` mode.** Support continues "at least until the end of 2026"; no formal sunset date has been published, and `https://docs.unity.com/en-us/unity-cli/unity-cli-reference` does not yet mention the deprecation at all — so treat the timeline as an announcement, not a documented commitment.
+Announced by Unity 2026-08 (marketing link, not the reference docs): **the MCP server in the AI Assistant package is being replaced by the Unity CLI and its `unity mcp` mode.** Support continues "at least until the end of 2026"; no formal sunset date has been published, and `https://docs.unity.com/en-us/unity-cli/unity-cli-reference` does not yet mention the deprecation at all â€” so treat the timeline as an announcement, not a documented commitment.
 
 What this does and does not mean for Blockiverse, because it is easy to over-read:
 
-- **`com.unity.ai.assistant` was removed from `Packages/manifest.json` on 2026-08-24** (Eric's call). It was a direct entry at depth 0 that nothing depended on and no project code referenced — the only mentions of it were comments explaining define churn. Its MCP server was never one of this project's editor bridges, so removing it changed no workflow.
-- The bridges actually in use — the Meta XR SDK editor MCPBridge on `48736` and (optionally) MCP for Unity — are **third-party and unaffected**. Unity deprecating its own first-party server says nothing about CoplayDev's.
-- `unity mcp` is the official forward path, but **it needs the Unity Pipeline package**, which this project deliberately does not have (`unity mcp` and `unity command` both require it; `unity pipeline list` does not). Adopting it therefore means committing a manifest change, which still requires Eric's approval.
+- **`com.unity.ai.assistant` was removed from `Packages/manifest.json` on 2026-08-24** (Eric's call). It was a direct entry at depth 0 that nothing depended on and no project code referenced â€” the only mentions of it were comments explaining define churn. Its MCP server was never one of this project's editor bridges, so removing it changed no workflow.
+- The bridges actually in use â€” the Meta XR SDK editor MCPBridge on `48736` and (optionally) MCP for Unity â€” are **third-party and unaffected**. Unity deprecating its own first-party server says nothing about CoplayDev's.
+- `unity mcp` is the official forward path, but **it needs the Unity Pipeline package**, which was added on 2026-10-22 for CLI tools at Eric's request. Use `unity command` directly; do not configure `unity mcp`. Earlier notes about Pipeline being absent are historical.
 
-Unity CLI `1.0.0-beta.5` (released 2026-08-13) is the current release and is what is installed at `~/.unity/bin`.
+The earlier `1.0.0-beta.5` CLI baseline on macOS is historical.
 
-- Use MCP for Unity as the default live Unity Editor bridge when the Editor is open and connected. Treat it as local developer tooling, not a committed project dependency; if needed, install `com.coplaydev.unity-mcp` locally from `https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main`, configure it from `Window > MCP For Unity > Local Setup Window`, and start the local server at `http://127.0.0.1:8080/mcp`.
-- Use Meta XR Operator (experimental, Meta XR Core SDK 205+) for runtime in-VR validation: session/frame/composition-layer inspection, composited eye captures, and pose control of the app running in Play mode with the Meta XR Simulator. Activate once via `Meta > Meta XR Operator > Activate`, activate the simulator per editor session, and connect only through the registered `meta-xr-operator` MCP proxy — never probe `localhost:8720/sse` directly during startup (it has crashed the editor). Full runbook: `docs/testing/meta-xr-simulator-and-mcp.md`.
-- Use the Unity Agent Skills above for Unity-specific guidance (URP renderer-feature validation, UI Toolkit/uGUI, package management, audio and TMP optimisation, Shader Graph custom nodes). They are instructions an agent reads, not a server — nothing to start, no port, nothing committed.
-- Skills run with full agent permissions and are third-party content, so read a skill's `SKILL.md` before acting on it. They advise; they never override this file, the rulesets, or the guardrails above. Where a skill conflicts with a project guardrail, the guardrail wins — `setup-vivox-voice-chat` is the standing example.
+- Updated 2026-12-12. Use Unity CLI tools for editor control, builds, tests, and diagnostics. Do not use or configure the local Unity MCP bridge (Coplay). Windows uses Unity CLI `1.3.0` at `%LOCALAPPDATA%/Unity/bin/unity.exe` and the authorized local-only `com.unity.pipeline@1.1.0` for live commands. Use `unity pipeline editors` for discovery, then target this checkout explicitly with `--project-path`. Meta XR Operator remains the runtime XR inspection channel.
+- Use Meta XR Operator (experimental, Meta XR Core SDK 205+) for runtime in-VR validation: session/frame/composition-layer inspection, composited eye captures, and pose control of the app running in Play mode with the Meta XR Simulator. Activate once via `Meta > Meta XR Operator > Activate`, activate the simulator per editor session, and connect only through the registered `meta-xr-operator` MCP proxy â€” never probe `localhost:8720/sse` directly during startup (it has crashed the editor). Full runbook: `docs/testing/meta-xr-simulator-and-mcp.md`.
+- Use the Unity Agent Skills above for Unity-specific guidance (URP renderer-feature validation, UI Toolkit/uGUI, package management, audio and TMP optimisation, Shader Graph custom nodes). They are instructions an agent reads, not a server â€” nothing to start, no port, nothing committed.
+- Skills run with full agent permissions and are third-party content, so read a skill's `SKILL.md` before acting on it. They advise; they never override this file, the rulesets, or the guardrails above. Where a skill conflicts with a project guardrail, the guardrail wins â€” `setup-vivox-voice-chat` is the standing example.
 - Before using MCP for Unity, inspect the active instance and project root through MCP resources. If multiple Unity Editors are open, route to this project before mutating scenes, assets, scripts, packages, or tests.
 - Tool split: MCP for Unity drives the live Editor; Unity Agent Skills supply written guidance. They do different jobs and neither is a substitute for committed scripts or test evidence.
 - Never commit package manifest or lockfile changes for local dev tooling unless Eric explicitly requests a dependency update. (A package-cache `package.json.meta` GUID conflict used to appear when the unofficial Unity Skills package and MCP for Unity were both installed; dropping that package removes the conflict.)
-- Several worktrees or agent sessions can run Unity at the same time; the licence is not exclusive across project paths (measured — see "Sharing the Unity License" below). Announce a long run as a courtesy, never kill another worktree's run, and get agreement before the destructive licensing recovery, which takes the licence from every worktree at once.
-- A batchmode run can dirty files you never touched. Diff the whole tree afterwards, not just the paths you expected to change, and revert anything outside your scope rather than letting it ride along in a generated-artifact diff. Two effects are known and neither is yours to commit: package-managed defines moving between build targets in `ProjectSettings.asset` (documented in [MEMORIES.md](MEMORIES.md)), and `Assets/UniversalRenderPipelineGlobalSettings.asset` losing the 13 entries of `m_RuntimeSettings.m_List`. **Neither effect requires PlayMode** — both have been observed on EditMode-only runs (measured 2026-08-23; see below), so an EditMode gate is not a safe reason to skip the diff. **The URP one is intermittent, and not seeing it proves nothing.** It has fired on three worktrees and stayed clean across many more runs on three others, including a worktree that had never touched the asset and a second run on a worktree where it had just fired. Check every time regardless — a clean tree is the common case, not evidence that this is fixed. **That URP deletion must never be committed**, and it is the highest-consequence of the three rather than the most obscure. Those 13 entries are the runtime resource pointers URP carries into a player build; resolving them against the asset's own `references:` type map gives `UniversalRenderPipelineRuntimeXRResources` (XR runtime resources), `VrsRenderPipelineRuntimeResources` (variable rate shading, which this project pins for foveated rendering), and `ShaderStrippingSetting` (shader stripping — the mechanism behind the "renders in the editor, black on device" trap [MEMORIES.md](MEMORIES.md) already warns about), among ten others. The risk is not that the file is dirty; it is that a silent commit is a device-only rendering regression, editor-clean and very hard to diagnose after the fact. No one has yet built a player from an emptied list to confirm breakage — the established part is what the entries are, which is enough.
+- Several worktrees or agent sessions can run Unity at the same time; the licence is not exclusive across project paths (measured â€” see "Sharing the Unity License" below). Announce a long run as a courtesy, never kill another worktree's run, and get agreement before the destructive licensing recovery, which takes the licence from every worktree at once.
+- A batchmode run can dirty files you never touched. Diff the whole tree afterwards, not just the paths you expected to change, and revert anything outside your scope rather than letting it ride along in a generated-artifact diff. Two effects are known and neither is yours to commit: package-managed defines moving between build targets in `ProjectSettings.asset` (documented in [MEMORIES.md](MEMORIES.md)), and `Assets/UniversalRenderPipelineGlobalSettings.asset` losing the 13 entries of `m_RuntimeSettings.m_List`. **Neither effect requires PlayMode** â€” both have been observed on EditMode-only runs (measured 2026-08-23; see below), so an EditMode gate is not a safe reason to skip the diff. **The URP one is intermittent, and not seeing it proves nothing.** It has fired on three worktrees and stayed clean across many more runs on three others, including a worktree that had never touched the asset and a second run on a worktree where it had just fired. Check every time regardless â€” a clean tree is the common case, not evidence that this is fixed. **That URP deletion must never be committed**, and it is the highest-consequence of the three rather than the most obscure. Those 13 entries are the runtime resource pointers URP carries into a player build; resolving them against the asset's own `references:` type map gives `UniversalRenderPipelineRuntimeXRResources` (XR runtime resources), `VrsRenderPipelineRuntimeResources` (variable rate shading, which this project pins for foveated rendering), and `ShaderStrippingSetting` (shader stripping â€” the mechanism behind the "renders in the editor, black on device" trap [MEMORIES.md](MEMORIES.md) already warns about), among ten others. The risk is not that the file is dirty; it is that a silent commit is a device-only rendering regression, editor-clean and very hard to diagnose after the fact. No one has yet built a player from an emptied list to confirm breakage â€” the established part is what the entries are, which is enough.
 
-Revert it unconditionally rather than reasoning case by case: the committed asset legitimately carries all 13 (last written deliberately in `29cb1190`), and no project code touches that asset at all — `grep -rn --include='*.cs' -E "UniversalRenderPipelineGlobalSettings|RenderPipelineGraphicsSettings" Assets/Blockiverse` is empty, so nothing in this repo can be the author. It is **not** the same mechanism as the define churn: mtimes across a full gate put the URP write mid-EditMode, well before any PlayMode target switch. The trigger is still not established, but the cheap experiment this section used to call for has now been run, and it removed one hypothesis and weakened another.
+Revert it unconditionally rather than reasoning case by case: the committed asset legitimately carries all 13 (last written deliberately in `29cb1190`), and no project code touches that asset at all â€” `grep -rn --include='*.cs' -E "UniversalRenderPipelineGlobalSettings|RenderPipelineGraphicsSettings" Assets/Blockiverse` is empty, so nothing in this repo can be the author. It is **not** the same mechanism as the define churn: mtimes across a full gate put the URP write mid-EditMode, well before any PlayMode target switch. The trigger is still not established, but the cheap experiment this section used to call for has now been run, and it removed one hypothesis and weakened another.
 
-**Measured 2026-08-23** — a third worktree, `scripts/unity/run-tests.sh --platform EditMode` only, no PlayMode at any point in the session:
+**Measured 2026-08-23** â€” a third worktree, `scripts/unity/run-tests.sh --platform EditMode` only, no PlayMode at any point in the session:
 
-- The **URP deletion fired**, then did **not** re-fire on a later warm-`Library` run of the same filter. So it does not need PlayMode, and cold-vs-warm `Library` / asset reimport remains the live hypothesis — the runs that fired were doing a large import, the clean one was not. One trial: suggestive, not settled.
+- The **URP deletion fired**, then did **not** re-fire on a later warm-`Library` run of the same filter. So it does not need PlayMode, and cold-vs-warm `Library` / asset reimport remains the live hypothesis â€” the runs that fired were doing a large import, the clean one was not. One trial: suggestive, not settled.
 - The **define churn also fired on that EditMode-only run** (`Standalone` gained `APP_UI_EDITOR_ONLY`, lost `SENTIS_ANALYTICS_ENABLED`). This falsified the then-current explanation that a PlayMode build-target switch is what rewrites it.
 
-  **RESOLVED 2026-08-24 — and the mechanism was never actually unknown.** This file claimed it was; a comment in `BlockiverseProjectBootstrapper.cs` (just above `BlockiverseScriptingDefineSymbols`) had described it the whole time: **Sentis (`com.unity.ai.inference`) manages `SENTIS_ANALYTICS_ENABLED` from the machine's EditorAnalytics opt-in, and App UI (`com.unity.dt.app-ui`) manages `APP_UI_EDITOR_ONLY` from its settings asset. Both add and remove their define on whichever build target is active**, so the Android and Standalone lists drift apart depending on what was active when the editor last ran — which is why an EditMode-only run rewrites them and why no PlayMode explanation was ever needed. `ApplyScriptingDefineSymbols` preserves whatever is already there, so the bootstrapper never fights them. Worth noting how this went wrong: two sessions reasoned about the trigger from run-mode correlations without grepping the repo for the define names, and the answer was a comment away.
+  **RESOLVED 2026-08-24 â€” and the mechanism was never actually unknown.** This file claimed it was; a comment in `BlockiverseProjectBootstrapper.cs` (just above `BlockiverseScriptingDefineSymbols`) had described it the whole time: **Sentis (`com.unity.ai.inference`) manages `SENTIS_ANALYTICS_ENABLED` from the machine's EditorAnalytics opt-in, and App UI (`com.unity.dt.app-ui`) manages `APP_UI_EDITOR_ONLY` from its settings asset. Both add and remove their define on whichever build target is active**, so the Android and Standalone lists drift apart depending on what was active when the editor last ran â€” which is why an EditMode-only run rewrites them and why no PlayMode explanation was ever needed. `ApplyScriptingDefineSymbols` preserves whatever is already there, so the bootstrapper never fights them. Worth noting how this went wrong: two sessions reasoned about the trigger from run-mode correlations without grepping the repo for the define names, and the answer was a comment away.
 
-  **Both owning packages were removed on 2026-08-24** (`com.unity.ai.inference` and, with it, its sole-child `com.unity.dt.app-ui`; `com.unity.ai.assistant` went at the same time). Nothing installed now moves either define, so this churn should stop. **Not yet confirmed across runs** — the two defines are still sitting in `ProjectSettings.asset` as orphaned literals that nothing owns or reads, preserved because `ApplyScriptingDefineSymbols` preserves what it finds. Keep diffing the tree; if a define moves after this, the explanation above is wrong again. Removing the two dead strings is safe but unnecessary cleanup — no code reads them and no test asserts them.
+  **December 2026 follow-up.** The project removed `com.unity.ai.inference`, `com.unity.dt.app-ui` and `com.unity.ai.assistant` on 2026-08-24. Neither the current package graph nor the gameplay code uses those old defines. Keep only the project-owned defines in both lists unless an installed package needs additional symbols. Preserve any settings managed by active package hooks.
 
 The honest summary: check the whole tree after **every** run, EditMode included; a clean tree on one run predicts nothing about the next. It is easy to commit by accident because a bootstrapper rerun legitimately rewrites URP assets, so the deletion can look like part of a regeneration diff.
 - Use the committed local scripts as the repeatable Unity validation source of truth. `scripts/unity/run-tests.sh` remains the required EditMode and PlayMode validation command.
-- Unity CLI (`unity`, installed at `~/.unity/bin`; experimental) is available as local developer tooling. Run `unity pipeline list` before any batchmode command to confirm no Unity Editor already has the project open — a second instance fails to launch. `unity test` and `unity build` may be used for targeted runs and CI-style builds, but the committed scripts above remain the acceptance gate. Do not install the Unity Pipeline package (`unity pipeline install`, which edits `Packages/manifest.json`) without explicit approval; treat it like MCP for Unity — local-only, never committed.
+- Unity CLI (`unity`) is available as local developer tooling. Run `unity pipeline editors` and `unity editors running` before any batchmode command to confirm no Unity Editor already has the project open â€” a second instance fails to launch. `unity test` and `unity build` may be used for targeted runs and CI-style builds, but the committed scripts above remain the acceptance gate. Do not install the Unity Pipeline package (`unity pipeline install`, which edits `Packages/manifest.json`) without explicit approval; treat it like MCP for Unity â€” local-only, never committed.
 - Use the globally installed Horizon Debug Bridge CLI, `hzdb`, for Meta Quest device work instead of enabling the hzdb MCP server in the base Codex config.
 - Verify Quest-device tooling before device work with `hzdb --version` and `hzdb device list`.
 - Use `adb` directly only when `hzdb` does not expose the needed operation or when comparing behavior against lower-level Android tooling; document why the fallback was needed.
@@ -116,7 +116,7 @@ The honest summary: check the whole tree after **every** run, EditMode included;
 
 **Check this before reaching for the licensing recovery below.** It presents as a stuck-Unity
 problem, the licensing recovery does not fix it, and that recovery is destructive to every other
-worktree — so running it here costs someone else's build for nothing.
+worktree â€” so running it here costs someone else's build for nothing.
 
 ```txt
 Aborting batchmode due to fatal error:
@@ -130,7 +130,7 @@ open file descriptor from the Unity process that spawned it for Android platform
 outlived its parent. The lock persists as long as that adb lives.
 
 Distinguishing symptoms: the run exits quickly, writes **no** NUnit results file, and licensing
-succeeds normally in the log — nothing like the `505` / protocol-version failures below.
+succeeds normally in the log â€” nothing like the `505` / protocol-version failures below.
 
 ```sh
 # Who actually holds it? Usually adb, not Unity.
@@ -151,13 +151,13 @@ is the more invasive option and the same "never disturb another run's tooling" r
 ### Unity Licensing Recovery
 
 > **Destructive to other worktrees.** The Unity licensing client is per-user, not
-> per-project — one `Unity.Licensing.Client --namedPipe Unity-LicenseClient-<user>`
+> per-project â€” one `Unity.Licensing.Client --namedPipe Unity-LicenseClient-<user>`
 > serves every editor on the machine. Killing it takes the license away from any
 > Unity run in *any* worktree, not just the stuck one. Run the pre-flight check
 > below first, and if another worktree's run is live, coordinate with it instead of
 > killing anything.
 
-**Pre-flight — is anything else using Unity right now?**
+**Pre-flight â€” is anything else using Unity right now?**
 
 ```sh
 ps -eo command= | grep "^/Applications/Unity/Hub/Editor/.*MacOS/Unity "
@@ -166,18 +166,18 @@ ps -eo command= | grep "^/Applications/Unity/Hub/Editor/.*MacOS/Unity "
 Read this by **grouping on `-projectPath`, not by counting lines**. One run
 routinely shows two or three: the editor itself launches import workers from the
 same binary (`-adb2 ... -name AssetImportWorkerHW0`), and those match too. That is
-wanted — a busy worker still means a run is in progress there — but three lines sharing
+wanted â€” a busy worker still means a run is in progress there â€” but three lines sharing
 a `-projectPath` is one run, not three. To attribute a line whose path is ambiguous,
 `lsof -d cwd -p <pid>` gives the owning working directory.
 
 Note what this pre-flight is and is not for. Another worktree's live run does **not**
-block yours — start it. This check exists because the recovery below kills the shared
+block yours â€” start it. This check exists because the recovery below kills the shared
 per-user licensing client, which would take the licence out from under that run too.
 
 Proceed with **the recovery** only when the projects listed are just this one (or there
 are none); otherwise coordinate with the other run's owner first. This constraint is on
 the recovery, not on starting an ordinary run. Do not use `pgrep -f`/`pkill -f` with a
-bare `Unity` pattern for this check — see "Matching Unity Processes Safely" below.
+bare `Unity` pattern for this check â€” see "Matching Unity Processes Safely" below.
 
 If Unity batchmode logs `ResponseCode: 505`, `Unsupported protocol version '1.18.1'`,
 or waits on `LicenseClient-ericslutz-6000.5`, and the pre-flight shows no other
@@ -185,7 +185,7 @@ project's run, reset the local Unity/Hub process state.
 
 **Select processes by PID, never by `pkill -f <pattern>`.** An agent submits these
 blocks through a command wrapper, so the invoking shell's own argument list contains
-whatever pattern you write — `pkill -f 'Unity.Licensing.Client|…'` can therefore match
+whatever pattern you write â€” `pkill -f 'Unity.Licensing.Client|â€¦'` can therefore match
 and kill the very shell running the recovery, before the verification or the retry
 happens. Deriving PIDs from an install-path-anchored `ps` cannot match a shell.
 
@@ -199,7 +199,7 @@ ps -eo pid=,command= | grep "/Applications/Unity/Hub/Editor/.*MacOS/Unity "
 kill <editor-pids>
 while ps -eo command= | grep -q "^/Applications/Unity/Hub/Editor/.*MacOS/Unity "; do sleep 2; done
 
-# 3. Hub, then the licensing client — again by PID.
+# 3. Hub, then the licensing client â€” again by PID.
 osascript -e 'tell application "Unity Hub" to quit'
 ps -eo pid=,command= | grep "/Applications/Unity/.*Unity.Licensing.Client" | awk '{print $1}' | xargs -r kill
 
@@ -230,7 +230,7 @@ pid=99355 elapsed=01:25 EDITOR worktrees/blockiverse-self-hosted-server-734ac2
 ```
 
 The second editor's log shows `Successfully connected to LicensingClient` and
-`Successfully resolved entitlement details` while the first was mid-build — no `505`,
+`Successfully resolved entitlement details` while the first was mid-build â€” no `505`,
 no `Unsupported protocol version`, no wait. Reproduce it the same way before believing
 any future claim of exclusivity: start a run while another worktree's is live and read
 the `[Licensing::` lines.
@@ -238,13 +238,13 @@ the `[Licensing::` lines.
 Three things ARE real, and they are the only reasons to coordinate:
 
 1. **Two editors cannot open the same project path.** The second fails to launch. This
-   is a genuine lock, but it is per-project, so it constrains *your own* worktree — a
-   stale editor of your own is the usual cause — not anyone else's.
+   is a genuine lock, but it is per-project, so it constrains *your own* worktree â€” a
+   stale editor of your own is the usual cause â€” not anyone else's.
 2. **Concurrent runs are heavy** (editor, import workers, shader compilers, ILPP) and
    will slow each other down. That is a reason to mention a long run, and a reason to
    avoid stacking four of them. It is not a reason to block.
 3. **The licensing *client* is a single per-user process** (`Unity-LicenseClient-<user>`).
-   A shared service is not an exclusive lock — runs coexist through it fine — but it
+   A shared service is not an exclusive lock â€” runs coexist through it fine â€” but it
    does mean the recovery above is destructive to every worktree at once. **That is the
    one action requiring agreement before you take it.**
 
@@ -254,8 +254,8 @@ build here by claiming a momentary gap. If a run genuinely must be stopped, ask 
 owner; if the owner's session is gone and a stale editor is blocking *its own* project
 path, only that project's next user needs to clear it.
 
-If you want to know who is running what — before the recovery, or to explain why the
-machine is slow — `ps` answers it directly and is the authority for *who holds what
+If you want to know who is running what â€” before the recovery, or to explain why the
+machine is slow â€” `ps` answers it directly and is the authority for *who holds what
 right now*. Use the anchored forms below rather than `pgrep -f`. You no longer need to
 infer permission from it, which was the source of every past failure here: absence of
 a process could never distinguish *free* from *between two of someone else's runs*, and
@@ -268,13 +268,13 @@ resource that turned out not to be exclusive. Two separate sessions independentl
 asserted the exclusivity and then retracted it, and the queue survived both retractions.
 
 **Why it survived is the part worth keeping.** Nothing could contradict it. Every
-session that respected the queue observed exactly what the queue predicted — waited,
-got the licence, ran fine — so compliance was mistaken for confirmation. A rule that is
+session that respected the queue observed exactly what the queue predicted â€” waited,
+got the licence, ran fine â€” so compliance was mistaken for confirmation. A rule that is
 never violated produces no evidence about whether it is true, and an unviolated protocol
 and a green test suite are the same epistemic object: absence of contradiction, read as
 proof.
 
-The way out is the same in both cases — **measure the constraint itself, not compliance
+The way out is the same in both cases â€” **measure the constraint itself, not compliance
 with it.** Break the thing deliberately and check that the alarm sounds. Here that meant
 starting a second editor on another project path and reading the `[Licensing::` lines
 instead of politely waiting one more time. It is the same move as gutting an
@@ -302,7 +302,7 @@ observed.
   in-flight build. It can also kill **the shell running the recovery**: an agent submits
   a block through a command wrapper, so the invoking shell's argument list contains the
   pattern being searched for. This survived in the recovery block above through several
-  revisions of this very section — the fix is to select by PID from an anchored `ps`.
+  revisions of this very section â€” the fix is to select by PID from an anchored `ps`.
 - A **wait loop** built on a self-matching pattern (`while pgrep -f "...Unity..."; do
   sleep; done`) is the worst of the family, because it fails differently: it is not a
   one-shot false positive but a mutual deadlock that *grows*. Each waiter's own
@@ -318,7 +318,7 @@ Two safe forms. Match on the process *name*, which no shell command line can sat
 # Is anything running? (editors and their import workers; workers exit with their editor)
 pgrep -x Unity
 
-# How many runs? Workers share the binary, so the name alone cannot tell them apart —
+# How many runs? Workers share the binary, so the name alone cannot tell them apart â€”
 # read the command line to drop them.
 for p in $(pgrep -x Unity); do
   ps -p "$p" -o command= | grep -q -- "-adb2\|AssetImportWorker\|-srvPort" || echo "editor $p"
@@ -331,14 +331,14 @@ Or anchor on the install path, which additionally shows you *whose* run it is:
 ps -eo command= | grep "^/Applications/Unity/Hub/Editor/.*MacOS/Unity "
 ```
 
-Read that by grouping on `-projectPath`, not by counting lines — one run shows two or
+Read that by grouping on `-projectPath`, not by counting lines â€” one run shows two or
 three. Three things break naive grouping, and this repo trips all of them:
 
 - **The checkout path contains a space** (`.../Code/Side Projects/...`), so the obvious
   `sed -E 's/.*(-projectPath [^ ]*).*/\1/'` truncates at `Side` and silently groups
   unrelated worktrees together. Take everything after the flag up to the next one:
   `sed -E 's/.*-projectPath (.*)$/\1/; s/ -[a-zA-Z].*$//'`.
-- **A relative `-projectPath .`** — this repo's own bootstrapper invocation — shows as
+- **A relative `-projectPath .`** â€” this repo's own bootstrapper invocation â€” shows as
   `.` and is missed by any grouping on directory names.
 - **Import workers** identify their parent with `-parentPid`, not by repeating the
   project.
@@ -353,10 +353,10 @@ Kill by PID after identifying the specific process, not by pattern.
 Use the editor recorded in `ProjectSettings/ProjectVersion.txt` (Apple Silicon path is the default; override with `UNITY_EDITOR`).
 
 ```sh
-# Required validation — runs EditMode then PlayMode, NUnit XML to TestResults/Unity/
+# Required validation â€” runs EditMode then PlayMode, NUnit XML to TestResults/Unity/
 scripts/unity/run-tests.sh
 
-# Single test / one platform — the script takes --platform, --filter, --results-name,
+# Single test / one platform â€” the script takes --platform, --filter, --results-name,
 # and --results-dir. Use it rather than invoking Unity directly: it passes -nographics
 # only for EditMode, because a PlayMode run without a graphics device segfaults inside
 # EnterPlayMode with a native stack that reads like a code bug. (Set
@@ -389,27 +389,31 @@ python3 scripts/art/generate-art-assets.py        # block/item/UI/VFX textures +
 # Recompose all four texture-set atlases from their committed per-set Source/ PNGs. Needed
 # after any atlas geometry change (ATLAS_ROWS / tile size / padding); no LFS baseline, no ffmpeg.
 python3 scripts/art/prepare-block-texture-sets.py --atlas-only
-python3 scripts/audio/generate-audio.py           # music bed + classic block cues ONLY
+python3 scripts/audio/generate-audio.py          # music, Classic, bandage, snow and quench (NumPy)
+python3 scripts/audio/generate-journal.py        # original interaction cues, requires NumPy
+python3 scripts/audio/generate-journal.py --check # compare a fresh render with shipped WAVs
 
-# Sound effects are built from licensed third-party source recordings staged
-# outside the repo (see docs/audio/audio-asset-manifest.md for the full pipeline).
-python3 scripts/audio/make-audio-manifest.py      # regenerate the cue -> source map
-python3 scripts/audio/build-audio-assets.py --check   # verify sources resolve first
-python3 scripts/audio/build-audio-assets.py       # build the shipping cues
-python3 scripts/audio/validate-audio-assets.py    # gate: format/level/licence of what shipped
-python3 scripts/audio/make-audio-docs.py          # refresh the provenance table
+# Only the licensed effects need the external source library.
+python3 scripts/audio/make-audio-manifest.py
+python3 scripts/audio/build-audio-assets.py --check
+python3 scripts/audio/build-audio-assets.py    # ffmpeg and NumPy, or --masters DIR for pre-mix WAVs
+python3 scripts/audio/validate-audio-assets.py
+python3 scripts/audio/validate-generated-audio.py
+python3 scripts/audio/make-audio-docs.py
 ```
 
-`generate-audio.py` still synthesizes the whole original cue set, but only writes
-the music tracks and `classic_block_*` into `Assets/` — the other cue names now
-hold licensed production audio. Use `--dump-legacy <dir>` (outside `Assets/`) to
-render the full original set for comparison.
+The [audio manifest](docs/audio/audio-asset-manifest.md) names the owner of
+each clip. Use `scripts/audio/journal_mix.py` to change individual interaction
+variants, including original contact and block sounds. Keep existing Unity
+GUIDs and the approved levels. The ruleset covers cue timing. To compare the
+earlier synthesized set, use `generate-audio.py --dump-legacy <dir>` outside
+`Assets/`. The validators require only the standard library.
 
 `.github/workflows/quest-ci.yml` validates pull requests with repository checks, Unity Personal activation through GameCI, Unity tests, and an Android smoke APK. `.github/workflows/quest-alpha.yml` builds the release-signed APK that goes to Meta `alpha`. `.github/workflows/quest-promote.yml` promotes already-uploaded Meta build IDs to `beta`, `rc`, and eventually `store` without rebuilding.
 
 ## Architecture
 
-VR voxel sandbox for Meta Quest 3/3S. Unity 6, URP, OpenXR + Meta XR SDK 205 (core embedded with a local `entityId` compile fix — see docs/testing/meta-xr-simulator-and-mcp.md), XRI, Netcode for GameObjects 2.13.1. LAN host-authoritative co-op. No scene switching: `Assets/Blockiverse/Scenes/Boot.unity` is the whole game.
+VR voxel sandbox for Meta Quest 3/3S. Unity 6.7 LTS, URP 17.7, OpenXR 1.19 + Meta XR SDK 210 (Core embedded for Netcode 3 compatibility, see docs/testing/meta-xr-simulator-and-mcp.md), XRI 3.7, Netcode for GameObjects 3.3.0. LAN host-authoritative co-op. No scene switching: `Assets/Blockiverse/Scenes/Boot.unity` is the whole game.
 
 ### Dedicated server
 
@@ -419,7 +423,7 @@ A headless Linux server build ships alongside the Quest client; see
 break and expensive to debug:
 
 - Presentation assemblies are kept out of the server with `excludePlatforms`, **never** with
-  `defineConstraints: ["!UNITY_SERVER"]` — that define is set for Editor scripts too, which stops
+  `defineConstraints: ["!UNITY_SERVER"]` â€” that define is set for Editor scripts too, which stops
   `Blockiverse.Editor` compiling and makes `-executeMethod` unrunnable, including the build itself.
 - `Blockiverse.MetaAvatars` ships in the server build despite being useless to it: its components
   are on the shared network player prefab and one is a `NetworkBehaviour`, so excluding it would
@@ -427,22 +431,22 @@ break and expensive to debug:
 
 ### Assembly layering (Assets/Blockiverse/Scripts/)
 
-Bottom → top; an assembly may only reference those below it:
+Bottom â†’ top; an assembly may only reference those below it:
 
-- **Core** (logging facade `BlockiverseLog`, canonical paths/constants in `BlockiverseProject`) — references nothing
-- **Voxel** — the data model: `VoxelWorld` (flat `BlockId[]`, `BlockChanged` event, changed-block delta set), `BlockRegistry`, `BlockMutationAuthority` (the single validation gate for world edits), `ChunkDeltaLog`, `DeterministicHash`
+- **Core** (logging facade `BlockiverseLog`, canonical paths/constants in `BlockiverseProject`) â€” references nothing
+- **Voxel** â€” the data model: `VoxelWorld` (flat `BlockId[]`, `BlockChanged` event, changed-block delta set), `BlockRegistry`, `BlockMutationAuthority` (the single validation gate for world edits), `ChunkDeltaLog`, `DeterministicHash`
 - **Survival.Health** (vitals/hazards; note its rootNamespace is `Blockiverse.Survival`) and **WorldGen** (terrain presets, seed-pure `SurvivalBiomeResolver`, structures/vegetation, Markov `WeatherService`, `WorldConstants`: ChunkSize 16, WorldMaxY 127, SeaLevel 64, 20 ticks/s, 24000-tick day)
-- **Survival** — items/inventory/crafting/stations/harvest/farming; `ItemRegistry`, `ContainerInventoryStore`
-- **Persistence** (`WorldSaveService` — see save format below)
-- **Networking** — the LAN session over NetworkManager/UnityTransport **and the host-authoritative gameplay channels**: `MultiplayerChunkAuthoritySync` (block mutations + late-join world distribution), `MultiplayerSurvivalSync` (the entire survival economy command channel), `WorldTimeClock`. It references Voxel, WorldGen, Survival, and Persistence — this is **not** a bottom-layer transport shim, and gameplay types are legitimately visible to it.
-- **WorldRuntime** — world ownership, editing, and lighting: `CreativeWorldManager` (central world owner for both modes; `Awake()` generates a default world), `VoxelSkyLightMap`, `VoxelLightSampler`, `VoxelEmitterIndex`, `WorldEditService`, environment/lightning solvers
-- **MetaPlatform** (age category, entitlement/feature policy) → **MetaAvatars** (Meta Avatars streaming over Netcode at 15 Hz)
-- **Gameplay** — the presentation/integration hub: rendering and meshing (`VoxelWorldRenderer`, `ChunkMeshBuilder`, `BlockVisualAtlas`), plus the glue that binds the layers below into a playable world
-- **Server** — headless dedicated-server entry points (Core, Networking, Persistence, Survival, Voxel, WorldGen, WorldRuntime)
-- **VR** (XR rig, input, comfort) and **UI** (menu router/panels + `BlockiverseWorldSessionController`) are **siblings** above Gameplay — neither references the other. **UI.Toolkit** depends only on Core. **Editor** (the bootstrapper; editor-only) sits above everything.
+- **Survival** â€” items/inventory/crafting/stations/harvest/farming; `ItemRegistry`, `ContainerInventoryStore`
+- **Persistence** (`WorldSaveService` â€” see save format below)
+- **Networking** â€” the LAN session over NetworkManager/UnityTransport **and the host-authoritative gameplay channels**: `MultiplayerChunkAuthoritySync` (block mutations + late-join world distribution), `MultiplayerSurvivalSync` (the entire survival economy command channel), `WorldTimeClock`. It references Voxel, WorldGen, Survival, and Persistence â€” this is **not** a bottom-layer transport shim, and gameplay types are legitimately visible to it.
+- **WorldRuntime** â€” world ownership, editing, and lighting: `CreativeWorldManager` (central world owner for both modes; `Awake()` generates a default world), `VoxelSkyLightMap`, `VoxelLightSampler`, `VoxelEmitterIndex`, `WorldEditService`, environment/lightning solvers
+- **MetaPlatform** (age category, entitlement/feature policy) â†’ **MetaAvatars** (Meta Avatars streaming over Netcode at 15 Hz)
+- **Gameplay** â€” the presentation/integration hub: rendering and meshing (`VoxelWorldRenderer`, `ChunkMeshBuilder`, `BlockVisualAtlas`), plus the glue that binds the layers below into a playable world
+- **Server** â€” headless dedicated-server entry points (Core, Networking, Persistence, Survival, Voxel, WorldGen, WorldRuntime)
+- **VR** (XR rig, input, comfort) and **UI** (menu router/panels + `BlockiverseWorldSessionController`) are **siblings** above Gameplay â€” neither references the other. **UI.Toolkit** depends only on Core. **Editor** (the bootstrapper; editor-only) sits above everything.
 
 To re-derive this graph rather than trusting the prose, read the `references` arrays of
-`Assets/Blockiverse/Scripts/**/Blockiverse.*.asmdef` — they are the authority.
+`Assets/Blockiverse/Scripts/**/Blockiverse.*.asmdef` â€” they are the authority.
 
 EditMode tests live per-area under `Assets/Blockiverse/Tests/EditMode/`, PlayMode (incl. real Netcode host/client sessions) under `Tests/PlayMode/`.
 
@@ -458,8 +462,8 @@ owns the compositor that builds an atlas over a shipped one. Format spec:
 Two rules are load-bearing and easy to undo by accident:
 
 - **A texture selection is never networked, and pack files are never transmitted.** Each peer
-  resolves locally. A client cannot use a token for a pack it lacks, and the obvious "fix" —
-  sending the pack too — would make the app redistribute someone's art. `TexturePackIsNeverNetworkedEditModeTests`
+  resolves locally. A client cannot use a token for a pack it lacks, and the obvious "fix" â€”
+  sending the pack too â€” would make the app redistribute someone's art. `TexturePackIsNeverNetworkedEditModeTests`
   guards this structurally, including a file-set check that fails if a new file under `Networking/`
   starts mentioning texture selection.
 - **Persist the REQUESTED token, render the EFFECTIVE one.** A save naming an uninstalled pack must
@@ -468,30 +472,30 @@ Two rules are load-bearing and easy to undo by accident:
 
 ### Cross-cutting invariants
 
-- **No `InternalsVisibleTo` anywhere.** `internal` members are invisible across assemblies — cross-assembly APIs must be `public`. This has shipped compile breaks before; the asmdef boundary, not the namespace, is what matters (Survival.Health shares the `Blockiverse.Survival` namespace but not the assembly).
+- **No `InternalsVisibleTo` anywhere.** `internal` members are invisible across assemblies â€” cross-assembly APIs must be `public`. This has shipped compile breaks before; the asmdef boundary, not the namespace, is what matters (Survival.Health shares the `Blockiverse.Survival` namespace but not the assembly).
 - **Engine-free simulation core.** Voxel, Survival, Survival.Health, and WorldGen have no `UnityEngine` dependency. This is what allows world generation on background threads (`Task.Run` in late-join sync) and plain NUnit EditMode tests. Do not introduce `UnityEngine` into these assemblies.
 - **Host authority.** The host owns chunk generation, mutation validation/commit (`ChunkAuthorityBoundary` flags), delta broadcast, late-join sync, all survival economy resolution (inventories, crafting, stations, drop rolls, shared crate), and multiplayer saves. Clients only send requests and mirror snapshots. Exception: each peer simulates its own vitals locally.
-- **The world simulation is the other exception, and it is easy to get wrong.** `CreativeWorldManager.OnWorldTick` runs leaf decay, sapling growth, wild regrowth, crop growth and fluid flow on **every peer**, ungated — environment mutations are deliberately never broadcast (nothing in `Networking/` subscribes to `BlockChanged`; `BroadcastDelta` fires only from the two player-mutation paths). It works because those sims are pure functions of `(seed, clock, world)`, so each peer independently computes the same answer. The container-loot path a hundred lines up in the same file *does* gate on `CanCommitMutations`, which makes the ungated tick look deliberate in the wrong direction.
+- **The world simulation is the other exception, and it is easy to get wrong.** `CreativeWorldManager.OnWorldTick` runs leaf decay, sapling growth, wild regrowth, crop growth and fluid flow on **every peer**, ungated â€” environment mutations are deliberately never broadcast (nothing in `Networking/` subscribes to `BlockChanged`; `BroadcastDelta` fires only from the two player-mutation paths). It works because those sims are pure functions of `(seed, clock, world)`, so each peer independently computes the same answer. The container-loot path a hundred lines up in the same file *does* gate on `CanCommitMutations`, which makes the ungated tick look deliberate in the wrong direction.
 
-  **Adding a sim input that is not derivable from `(seed, clock, world)` — anything from player history — breaks lockstep silently.** It must be replicated, and there are **three** client apply paths that all need it: `TryApplyChunkDelta`, the late-join snapshot loop, and `HandleMutationResultMessage`. All three route through `VoxelWorld.SetBlock`, which **clears** per-block state at the position it writes, so state must be restored *after* it. Gating the sim to the host instead does not work: the host's own sim removals are not broadcast either, so clients would keep blocks the host destroyed. This is not hypothetical — a host-only `BlockState.Persistent` bit shipped exactly this desync and was caught by adversarial review, not by the suite, which has no host/client divergence test.
-- **Determinism.** Everything seed-derived goes through `DeterministicHash.Hash/UnitRoll` (distinct salts per system) or the seed-pure biome resolver; simulation advances only on `WorldTimeClock` ticks; weather RNG state and tick counts travel in sync snapshots so late-joiners stay in lockstep. Wall-clock randomness is allowed only where host-authoritative (harvest drop rolls). Never put live sim state on background threads — only pure generation.
+  **Adding a sim input that is not derivable from `(seed, clock, world)` â€” anything from player history â€” breaks lockstep silently.** It must be replicated, and there are **three** client apply paths that all need it: `TryApplyChunkDelta`, the late-join snapshot loop, and `HandleMutationResultMessage`. All three route through `VoxelWorld.SetBlock`, which **clears** per-block state at the position it writes, so state must be restored *after* it. Gating the sim to the host instead does not work: the host's own sim removals are not broadcast either, so clients would keep blocks the host destroyed. This is not hypothetical â€” a host-only `BlockState.Persistent` bit shipped exactly this desync and was caught by adversarial review, not by the suite, which has no host/client divergence test.
+- **Determinism.** Everything seed-derived goes through `DeterministicHash.Hash/UnitRoll` (distinct salts per system) or the seed-pure biome resolver; simulation advances only on `WorldTimeClock` ticks; weather RNG state and tick counts travel in sync snapshots so late-joiners stay in lockstep. Wall-clock randomness is allowed only where host-authoritative (harvest drop rolls). Never put live sim state on background threads â€” only pure generation.
 - **Canonical string IDs** (from the rulesets, e.g. `meadow_turf`) are the persistence and wire vocabulary; saves store canonical strings and registry hashes. Int `BlockId` values are in-memory only. New code, UI labels, and saves must use canonical IDs.
-- **Scenes and prefabs are generated, not hand-edited.** `BlockiverseProjectBootstrapper.Run()` (menu: Blockiverse → Bootstrap Unity Quest Project, 4K lines, idempotent) produces the Boot scene, XR rig prefab, network prefabs, player settings, materials, and input actions. To change scene/prefab wiring, change the bootstrapper and rerun it.
+- **Scenes and prefabs are generated, not hand-edited.** `BlockiverseProjectBootstrapper.Run()` (menu: Blockiverse â†’ Bootstrap Unity Quest Project, 4K lines, idempotent) produces the Boot scene, XR rig prefab, network prefabs, player settings, materials, and input actions. To change scene/prefab wiring, change the bootstrapper and rerun it.
 
 ### Runtime flow
 
-Boot scene carries the XR rig (with all world-space menus and both controllers' input), a world root (`CreativeWorldManager` + renderer + interaction), and the full network/survival stack — so single-player survival and LAN host/join work without scene loads. `BlockiverseMenuController` only routes screens and emits `ActionRequested(actionId)` (constants in `MenuActions`); `BlockiverseWorldSessionController` implements the session verbs (new world from seed text, save/load/continue). Menu flows are specified in `docs/rulesets/voxel_survival_menus.md`.
+Boot scene carries the XR rig (with all world-space menus and both controllers' input), a world root (`CreativeWorldManager` + renderer + interaction), and the full network/survival stack â€” so single-player survival and LAN host/join work without scene loads. `BlockiverseMenuController` only routes screens and emits `ActionRequested(actionId)` (constants in `MenuActions`); `BlockiverseWorldSessionController` implements the session verbs (new world from seed text, save/load/continue). Menu flows are specified in `docs/rulesets/voxel_survival_menus.md`.
 
 ### Save format
 
-`<name>.vxlworld/` directory (schema v1): `manifest.json` (pretty-printed, registry hashes), `dimensions/main/` (dimension, environment, containers, `regions/r.<rx>.<rz>.vxlr`), `players/local_player.json`. Regions store **only changed blocks** (delta vs. terrain regenerated from seed) as 16-block sections with string palettes. All writes are atomic (`.tmp` → move/replace; regions dir swap keeps a `.bak` recovery window). Regions also carry an optional per-block `BlockStates` array. Any save whose `schemaVersion` is not the current one fails fast — no migrations pre-release. **`CurrentSchemaVersion` is frozen at 1 for all of alpha: format changes land inside v1 and stale dev saves are recreated, never migrated.** See [docs/rulesets/voxel_save_versioning_schema.md](docs/rulesets/voxel_save_versioning_schema.md) §2.0. Single-player saves live under `Application.persistentDataPath/Saves`; the multiplayer host world is `multiplayer-world.vxlworld`.
+`<name>.vxlworld/` directory (schema v1): `manifest.json` (pretty-printed, registry hashes), `dimensions/main/` (dimension, environment, containers, `regions/r.<rx>.<rz>.vxlr`), `players/local_player.json`. Regions store **only changed blocks** (delta vs. terrain regenerated from seed) as 16-block sections with string palettes. All writes are atomic (`.tmp` â†’ move/replace; regions dir swap keeps a `.bak` recovery window). Regions also carry an optional per-block `BlockStates` array. Any save whose `schemaVersion` is not the current one fails fast â€” no migrations pre-release. **`CurrentSchemaVersion` is frozen at 1 for all of alpha: format changes land inside v1 and stale dev saves are recreated, never migrated.** See [docs/rulesets/voxel_save_versioning_schema.md](docs/rulesets/voxel_save_versioning_schema.md) Â§2.0. Single-player saves live under `Application.persistentDataPath/Saves`; the multiplayer host world is `multiplayer-world.vxlworld`.
 
 ## Documentation currency
 
 Two companion projects must stay current alongside this repo:
 
-- **Wiki** (`../Blockiverse-VR.wiki`) — the primary source for all user-facing documentation (gameplay mechanics, controls, crafting/survival rules, save format, multiplayer setup, store descriptions, release notes, known issues). The wiki is what players and store reviewers read; it must reflect the shipped state of the game, not aspirational plans.
-- **Website** (`../Blockiverse-VR.website`) — the public-facing project site; keep store metadata, feature lists, screenshots, and versioning consistent with what is actually in the game.
+- **Wiki** (`../Blockiverse-VR.wiki`) â€” the primary source for all user-facing documentation (gameplay mechanics, controls, crafting/survival rules, save format, multiplayer setup, store descriptions, release notes, known issues). The wiki is what players and store reviewers read; it must reflect the shipped state of the game, not aspirational plans.
+- **Website** (`../Blockiverse-VR.website`) â€” the public-facing project site; keep store metadata, feature lists, screenshots, and versioning consistent with what is actually in the game.
 
 **When to update:** any change that affects a user-observable behaviour, a publicly documented feature, or a store-submitted artefact warrants a corresponding wiki and/or website update in the same PR or immediately following commit. This includes (but is not limited to):
 
@@ -502,4 +506,4 @@ Two companion projects must stay current alongside this repo:
 - New store-ready features, screenshots, or release notes
 - Changes to the privacy policy or data-use declarations
 
-Changes that are purely internal (refactors, test additions, CI fixes, performance work with no observable behaviour change) do not require wiki or website updates, but use judgement — if a performance fix removes a known limitation that appears in the known-issues page, update it.
+Changes that are purely internal (refactors, test additions, CI fixes, performance work with no observable behaviour change) do not require wiki or website updates, but use judgement â€” if a performance fix removes a known limitation that appears in the known-issues page, update it.

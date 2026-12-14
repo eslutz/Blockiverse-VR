@@ -17,6 +17,21 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void VisitingOneStationDoesNotQualifyAnotherOutsideTheSameScan()
+        {
+            var near = new BlockPosition(12, 4, 12);
+            var far = new BlockPosition(13, 8, 8);
+            world.SetBlock(near, BlockRegistry.ClayKiln, trackChange: false);
+            world.SetBlock(far, BlockRegistry.ClayKiln, trackChange: false);
+            Assert.That(StationProximity.ValidateClaim(world, Center, CraftingStation.ClayKiln), Is.True);
+            Assert.That(StationProximity.IsWithinRadius(Center, near), Is.True);
+            Assert.That(StationProximity.IsWithinRadius(Center, far), Is.False);
+            Assert.That(StationProximity.IsWithinRadius(Center, Center, -1), Is.False);
+            Assert.That(StationProximity.IsWithinRadius(
+                new BlockPosition(int.MinValue, 0, 0), new BlockPosition(int.MaxValue, 0, 0)), Is.False);
+        }
+
+        [Test]
         public void ScanNearbyFindsStationsWithinRadius()
         {
             world.SetBlock(new BlockPosition(8, 8, 10), BlockRegistry.ClayKiln, trackChange: false);

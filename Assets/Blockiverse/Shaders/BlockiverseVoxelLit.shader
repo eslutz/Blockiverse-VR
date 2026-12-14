@@ -27,13 +27,13 @@ Shader "Blockiverse/Voxel Lit"
         // mid-surface with different frequency and speed read as a seam, because the eye tracks
         // motion far more readily than tint. Brine previously ran at its own amplitude, frequency
         // and speed (0.020 / 1.05 / 0.90), which also left its mean surface 5 mm proud of
-        // freshwater — the levelling bias in BlockiverseVoxelLitInput.hlsl was added to hide that,
+        // freshwater â€” the levelling bias in BlockiverseVoxelLitInput.hlsl was added to hide that,
         // and with identical amplitudes it is now a no-op between these two. It stays, because it
         // is what keeps ANY future family from stepping against the others.
         //
         // Emberflow deliberately does NOT join them. It is molten rock, not water; barely moving
         // is the point, and it never shares a shoreline with a lake in a way that would show a
-        // seam. Per-family TINT (above) is untouched — the look was never the complaint.
+        // seam. Per-family TINT (above) is untouched â€” the look was never the complaint.
         _WaveFreshwater("Freshwater Wave", Vector) = (0.025, 0.90, 1.10, 8.0)
         _WaveBrine("Brine Wave", Vector) = (0.025, 0.90, 1.10, 8.0)
         _WaveEmberflow("Emberflow Wave", Vector) = (0.012, 0.45, 0.22, 3.0)
@@ -216,7 +216,7 @@ Shader "Blockiverse/Voxel Lit"
                 output.fogCoord = ComputeFogFactor(positionInputs.positionCS.z);
 
                 #if defined(_ADDITIONAL_LIGHTS_VERTEX)
-                    // VertexLighting must run in the vertex stage — that is the whole point of the
+                    // VertexLighting must run in the vertex stage â€” that is the whole point of the
                     // per-vertex path. The project ships Per Pixel, so this variant normally gets
                     // stripped; it exists so the shader still behaves if the pipeline is switched.
                     output.vertexLighting = VertexLighting(positionInputs.positionWS, output.normalWS);
@@ -249,25 +249,27 @@ Shader "Blockiverse/Voxel Lit"
                 // walls. That is the safe direction for the m_PrefilteringMode trap to fail in.
                 int shadowSliceIndex = GetAdditionalLightShadowParams(lightIndex).w;
 
+                half occlusion = emitterReach;
                 UNITY_BRANCH
-                if (shadowSliceIndex < 0)
-                    return emitterReach;
+                if (shadowSliceIndex >= 0)
+                {
+                    // The RAW shadow sample, deliberately not Light.shadowAttenuation. URP has already
+                    // mixed the fade into that one (MixRealtimeAndBakedShadows -> lerp(raw, 1, fade)
+                    // with no lightmaps here), so a fully shadowed texel reads back as `fade` rather
+                    // than 0. Crossfading two envelopes that have both been lifted by the same fade
+                    // reopens pixels that BOTH terms call occluded -- min(fade, 1 - fade) peaks at 0.5
+                    // mid-band, letting half the punctual light through a wall. Fetching the light
+                    // without the shadowMask overload leaves shadowAttenuation at 1, so this is the
+                    // only shadow sample taken, not a second one.
+                    half raw = AdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection);
 
-                // The RAW shadow sample, deliberately not Light.shadowAttenuation. URP has already
-                // mixed the fade into that one (MixRealtimeAndBakedShadows -> lerp(raw, 1, fade)
-                // with no lightmaps here), so a fully shadowed texel reads back as `fade` rather
-                // than 0. Crossfading two envelopes that have both been lifted by the same fade
-                // reopens pixels that BOTH terms call occluded -- min(fade, 1 - fade) peaks at 0.5
-                // mid-band, letting half the punctual light through a wall. Fetching the light
-                // without the shadowMask overload leaves shadowAttenuation at 1, so this is the
-                // only shadow sample taken, not a second one.
-                half raw = AdditionalLightRealtimeShadow(lightIndex, positionWS, lightDirection);
-
-                // Hand occlusion from the cube map to the bake exactly as URP retires the shadow:
-                // 0 fade is the map alone, 1 is the bake alone, and a pixel both agree is occluded
-                // stays occluded the whole way across.
-                half fade = GetAdditionalLightShadowFade(positionWS);
-                return lerp(raw, emitterReach, fade);
+                    // Hand occlusion from the cube map to the bake exactly as URP retires the shadow:
+                    // 0 fade is the map alone, 1 is the bake alone, and a pixel both agree is occluded
+                    // stays occluded the whole way across.
+                    half fade = GetAdditionalLightShadowFade(positionWS);
+                    occlusion = lerp(raw, emitterReach, fade);
+                }
+                return occlusion;
             }
 
             half3 AccumulatePunctual(Light light, half3 normalWS, half occlusion)
@@ -349,9 +351,9 @@ Shader "Blockiverse/Voxel Lit"
                 half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
 
                 // Vertex colour carries the baked per-face light data from VoxelLightSampler:
-                //   R = sky exposure (1 open sky .. 0 fully enclosed) — gates sun/moon/ambient so
+                //   R = sky exposure (1 open sky .. 0 fully enclosed) â€” gates sun/moon/ambient so
                 //       a cave stays dark at noon and a sealed room is dark;
-                //   G = emitter reach — 1 only if some emitter in range has clear line of sight
+                //   G = emitter reach â€” 1 only if some emitter in range has clear line of sight
                 //       to this face. It is the occluder for punctual lights that own no shadow
                 //       map (URP punctual attenuation is otherwise pure inverse-square with no
                 //       occlusion at all); see PunctualOcclusion for which lights it applies to;
@@ -571,7 +573,7 @@ Shader "Blockiverse/Voxel Lit"
             #pragma multi_compile_instancing
             // Directional and punctual shadow casters use different normal-bias formulas.
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-            // Only the cutout state matters here — water casts no shadow — so this is 2 variants,
+            // Only the cutout state matters here â€” water casts no shadow â€” so this is 2 variants,
             // not the 3 the ForwardLit pass needs.
             #pragma multi_compile_local _ _BLOCKIVERSE_CUTOUT
 
@@ -579,7 +581,7 @@ Shader "Blockiverse/Voxel Lit"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             #include "BlockiverseVoxelLitInput.hlsl"
 
-            // Engine globals set by ShadowUtils.SetupShadowCasterConstantBuffer — deliberately
+            // Engine globals set by ShadowUtils.SetupShadowCasterConstantBuffer â€” deliberately
             // outside UnityPerMaterial, exactly as URP's own ShadowCasterPass declares them.
             float3 _LightDirection;
             float3 _LightPosition;
@@ -645,7 +647,7 @@ Shader "Blockiverse/Voxel Lit"
                 UNITY_SETUP_INSTANCE_ID(input);
             #if defined(_BLOCKIVERSE_CUTOUT)
                 // Clip with the same threshold ForwardLit uses, or a lacy canopy casts the shadow
-                // of the solid cube it replaced — worse than the opaque leaves it is fixing.
+                // of the solid cube it replaced â€” worse than the opaque leaves it is fixing.
                 BlockiverseClipFoliage(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a);
             #endif
                 return 0;

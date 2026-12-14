@@ -73,29 +73,27 @@ namespace Blockiverse.Tests.PlayMode
             inventoryScreen.SetVisible(true, true);
 
             AssertScreenRendersText(inventoryScreen, "Hotbar 1 /");
-            AssertScreenRendersText(inventoryScreen, "Empty");
-            AssertScreenRendersText(craftingScreen, "Work Plank x6");
-            AssertScreenRendersText(craftingScreen, "Ready");
-            // The ratio renders on the stats panel now, not the action bar.
-            // The vitals panel was rebuilt around labelled meters (FPV HUD report, ADR 0010
-            // amendment 2026-08-25): each vital is a row carrying its own name, a current/max
-            // ratio and a proportional fill. The old single "Stable" state word it used to render
-            // no longer exists, so this asserts the shapes that replaced it — a ratio, and a row
-            // label proving the LocalizedString bindings resolved rather than leaving the row
-            // blank. Checking a vital OTHER than health, because health is what the ratio above
-            // already covers.
-            AssertScreenRendersText(stats, "100 / 100");
-            AssertScreenRendersText(stats, "Thirst");
+            Assert.That(inventoryScreen.Root.Q<Label>("bv-slot-name").text, Is.Empty);
+            Assert.That(inventoryScreen.Root.Q<Button>("bv-pack-slot-10"), Is.Not.Null);
+            AssertScreenRendersText(craftingScreen, "Work Plank");
+            AssertScreenRendersText(craftingScreen, "x6");
+            Assert.That(craftingScreen.Root.Q<Button>("bv-pin-recipe").text, Is.EqualTo("Pin"));
+            Assert.That(stats.Root.Q<Label>("bv-vital-health-value").text, Is.EqualTo("100"));
+            Assert.That(stats.Root.Q("bv-vital-stamina-fill"), Is.Not.Null);
+            Assert.That(FindScreenIncludingInactive<JournalPinController>().IsBound, Is.True);
+            Assert.That(FindScreenIncludingInactive<JournalClockController>().IsBound, Is.True);
         }
 
         static T FindScreenIncludingInactive<T>() where T : UiToolkitScreenController =>
-            UnityEngine.Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
+            UnityEngine.Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         [UnityTest]
         public IEnumerator BootSceneShowsDismissibleControllerMappingPopup()
         {
             string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            PlayerPrefs.DeleteKey(key);
+            string comfortKey = BlockiverseMenuController.ComfortScreenSeenPrefKey;
+            BlockiversePlayerStorage.DeleteKey(key);
+            BlockiversePlayerStorage.DeleteKey(comfortKey);
 
             try
             {
@@ -105,16 +103,21 @@ namespace Blockiverse.Tests.PlayMode
                 // a uGUI half through the coexistence window (the fallback popup had to exist and
                 // stay hidden); that half went with the uGUI menus.
                 BlockiverseMenuController menuController =
-                    UnityEngine.Object.FindFirstObjectByType<BlockiverseMenuController>(FindObjectsInactive.Include);
+                    UnityEngine.Object.FindAnyObjectByType<BlockiverseMenuController>(FindObjectsInactive.Include);
                 Assert.That(menuController, Is.Not.Null);
                 Assert.That(menuController.HasFrontend, Is.True,
                     "The generated Boot scene must register the UI Toolkit host as the menu frontend.");
+                Assert.That(menuController.IsActiveScreen(MenuActions.ComfortSettingsScreen), Is.True,
+                    "A clean profile must first offer comfort and hand settings.");
+                menuController.CloseComfortSettingsScreen();
+                yield return null;
+                Assert.That(BlockiversePlayerStorage.GetInt(comfortKey, 0), Is.EqualTo(1));
                 Assert.That(menuController.IsActiveScreen(MenuActions.ControllerMappingScreen), Is.True,
                     "First run must route to the controller-mapping screen.");
 
                 UiToolkitScreenController mappingScreen = null;
                 foreach (UiToolkitScreenController screen in UnityEngine.Object.FindObjectsByType<UiToolkitScreenController>(
-                    FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    FindObjectsInactive.Include))
                 {
                     if (screen.ScreenId == MenuActions.ControllerMappingScreen)
                         mappingScreen = screen;
@@ -129,11 +132,12 @@ namespace Blockiverse.Tests.PlayMode
 
                 Assert.That(mappingScreen.IsVisible, Is.False);
                 Assert.That(menuController.IsActiveScreen(MenuActions.TitleScreen), Is.True);
-                Assert.That(PlayerPrefs.GetInt(key, 0), Is.EqualTo(1));
+                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.EqualTo(1));
             }
             finally
             {
-                PlayerPrefs.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(comfortKey);
             }
         }
 
@@ -144,15 +148,21 @@ namespace Blockiverse.Tests.PlayMode
 
             yield return null;
 
-            XRUIInputModule uiInputModule = UnityEngine.Object.FindFirstObjectByType<XRUIInputModule>();
-            XRInteractionManager interactionManager = UnityEngine.Object.FindFirstObjectByType<XRInteractionManager>();
+            XRUIInputModule uiInputModule = UnityEngine.Object.FindAnyObjectByType<XRUIInputModule>();
+            XRInteractionManager interactionManager = UnityEngine.Object.FindAnyObjectByType<XRInteractionManager>();
 
             Assert.That(uiInputModule, Is.Not.Null, "EventSystem should use XRUIInputModule for tracked-device UI.");
             Assert.That(interactionManager, Is.Not.Null, "Scene should contain an XRInteractionManager.");
+            Assert.That(UnityEngine.Object.FindObjectsByType<EventSystem>(), Has.Length.EqualTo(1));
+            var managers = UnityEngine.Object.FindObjectsByType<XRInteractionManager>();
+            Assert.That(managers, Has.Length.EqualTo(1), string.Join(", ",
+                System.Array.ConvertAll(managers, m => $"{m.name} [{m.gameObject.scene.name}]")));
+            Assert.That(uiInputModule.GetComponent<EventSystem>(), Is.SameAs(EventSystem.current));
+            Assert.That(uiInputModule.gameObject.scene.name, Is.EqualTo(BootSceneName));
             Assert.That(uiInputModule.enableXRInput, Is.True);
             Assert.That(uiInputModule.enableMouseInput, Is.False);
             Assert.That(uiInputModule.enableTouchInput, Is.False);
-            var inputRig = UnityEngine.Object.FindFirstObjectByType<BlockiverseInputRig>();
+            var inputRig = UnityEngine.Object.FindAnyObjectByType<BlockiverseInputRig>();
             Assert.That(inputRig, Is.Not.Null);
             string toolHandMap = inputRig.ActiveToolHand == BlockiverseControllerRole.Left
                 ? BlockiverseInputActionNames.LeftHandMap : BlockiverseInputActionNames.RightHandMap;
@@ -190,7 +200,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rayInteractor.blockUIOnInteractableSelection, Is.False, controllerName);
             }
 
-            CreativeWorldManager worldManager = UnityEngine.Object.FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
+            CreativeWorldManager worldManager = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
             Assert.That(worldManager, Is.Not.Null);
             // Since the M8.5 menu gate, Boot deliberately generates the explorable
             // title mini-world (InitializeDefaultWorldOnAwake); the session itself

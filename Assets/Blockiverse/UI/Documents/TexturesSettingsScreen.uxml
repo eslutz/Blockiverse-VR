@@ -26,25 +26,30 @@
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-textures-content" class="hs-screen__content" mode="Vertical">
-            <engine:Label name="bv-textures-built-in-heading" picking-mode="Ignore" class="hs-secondary">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.built_in" />
-                </Bindings>
-            </engine:Label>
-            <engine:VisualElement name="bv-textures-built-in-list" class="hs-list" />
+            <engine:VisualElement class="journal-columns" picking-mode="Ignore">
+                <engine:VisualElement class="journal-column journal-column--first" picking-mode="Ignore">
+                    <engine:Label name="bv-textures-built-in-heading" picking-mode="Ignore" class="hs-heading">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.built_in" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:VisualElement name="bv-textures-built-in-list" class="hs-list" />
+                </engine:VisualElement>
+                <engine:VisualElement class="journal-column" picking-mode="Ignore">
+                    <engine:Label name="bv-textures-installed-heading" picking-mode="Ignore" class="hs-heading">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.installed_packs" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:VisualElement name="bv-textures-pack-list" class="hs-list" />
 
-            <engine:Label name="bv-textures-installed-heading" picking-mode="Ignore" class="hs-secondary">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.installed_packs" />
-                </Bindings>
-            </engine:Label>
-            <engine:VisualElement name="bv-textures-pack-list" class="hs-list" />
-
-            <engine:Label name="bv-textures-empty" picking-mode="Ignore" class="hs-secondary">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.no_packs" />
-                </Bindings>
-            </engine:Label>
+                    <engine:Label name="bv-textures-empty" picking-mode="Ignore" class="hs-body">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.textures.no_packs" />
+                        </Bindings>
+                    </engine:Label>
+                </engine:VisualElement>
+            </engine:VisualElement>
         </engine:ScrollView>
 
         <engine:VisualElement name="bv-textures-actions" class="hs-screen__footer">

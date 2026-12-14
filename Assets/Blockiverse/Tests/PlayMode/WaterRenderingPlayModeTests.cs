@@ -1,4 +1,5 @@
 using System.Collections;
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Voxel;
@@ -26,9 +27,13 @@ namespace Blockiverse.Tests.PlayMode
         float fogDensityBefore;
         FogMode fogModeBefore;
 
-        [SetUp]
-        public void SetUp()
+        [UnitySetUp]
+        public IEnumerator SetUp()
         {
+            // Fog and camera state belong to the active scene. The title world deliberately
+            // suppresses underwater feedback, so don't inherit it from a previous menu test.
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+
             // Batchmode starves wall-clock deltaTime, which would leave the blend frozen near zero
             // and make every assertion below a coin flip.
             Time.captureDeltaTime = 1.0f / 60.0f;
@@ -39,10 +44,11 @@ namespace Blockiverse.Tests.PlayMode
             fogModeBefore = RenderSettings.fogMode;
         }
 
-        [TearDown]
-        public void TearDown()
+        [UnityTearDown]
+        public IEnumerator TearDown()
         {
             Time.captureDeltaTime = 0.0f;
+            BlockiverseRuntimeState.Reset();
 
             if (managerObject != null)
                 Object.Destroy(managerObject);
@@ -53,6 +59,7 @@ namespace Blockiverse.Tests.PlayMode
             if (worldlessObject != null)
                 Object.Destroy(worldlessObject);
 
+            yield return null;
             RenderSettings.fog = fogWasEnabled;
             RenderSettings.fogColor = fogColorBefore;
             RenderSettings.fogDensity = fogDensityBefore;
@@ -108,6 +115,7 @@ namespace Blockiverse.Tests.PlayMode
             // ApplyCurrentLighting returns early with no clock or sun, and that is a real runtime
             // state: CreativeWorldManager.ConfigureEnvironmentServices bails the same way. If the
             // underwater branch sat below that guard, water would be perfectly clear there.
+            Color clear = RenderSettings.fogColor;
             BlockiverseWaterView waterView = CreateFixture(withLightingCycle: true, withClockAndSun: false);
 
             MoveEyeTo(WaterCellCentre());
@@ -118,6 +126,13 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(RenderSettings.fogDensity,
                 Is.EqualTo(ExpectedFreshwaterDensityAtFixtureDepth()).Within(0.001f),
                 "The clockless path must apply the same depth-ramped density as the normal one.");
+
+            MoveEyeTo(AirCellCentre());
+            yield return BlendTo(waterView, 0f);
+
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.Exponential));
+            Assert.That(RenderSettings.fogDensity, Is.EqualTo(EnvironmentLightingSolver.ClearAirDensity).Within(1e-6f));
+            Assert.That(RenderSettings.fogColor, Is.EqualTo(clear));
         }
 
         [UnityTest]
@@ -137,6 +152,40 @@ namespace Blockiverse.Tests.PlayMode
                 Is.EqualTo(BlockiverseWaterView.FogDensityFor(FluidFamily.Emberflow)).Within(0.001f),
                 "Being submerged in lava must be near-blinding at ANY depth — the ramp is a water model.");
             Assert.That(RenderSettings.fogColor.r, Is.GreaterThan(RenderSettings.fogColor.b));
+        }
+
+        [UnityTest]
+        public IEnumerator LosingTheTrackedViewDoesNotApplyUnderwaterFogToASpectator()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var water = CreateFixture(withLightingCycle: false);
+            Camera tracked = cameraObject.GetComponent<Camera>();
+            var spectator = new GameObject("Spectator");
+            try
+            {
+                var camera = spectator.AddComponent<Camera>();
+                spectator.transform.position = WaterCellCentre();
+                spectator.tag = "MainCamera";
+                camera.clearFlags = CameraClearFlags.Skybox;
+                MoveEyeTo(WaterCellCentre());
+                yield return BlendTo(water, 1f);
+                tracked.enabled = false;
+                yield return null;
+                yield return null;
+                Assert.That(tracked.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+                Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+                Assert.That(water.SubmergedBlend, Is.Zero);
+
+                spectator.transform.position = AirCellCentre();
+                tracked.enabled = true;
+                yield return BlendTo(water, 1f);
+                Assert.That(tracked.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
+                Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+            }
+            finally
+            {
+                Object.Destroy(spectator);
+            }
         }
 
         [UnityTest]
@@ -184,6 +233,32 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LosingTheWorldClearsTheViewAndMusicUntilRebound()
+        {
+            BlockiverseWaterView view = CreateFixture(withLightingCycle: false);
+            var music = cameraObject.AddComponent<BlockiverseMusicController>();
+            MoveEyeTo(WaterCellCentre());
+            yield return BlendTo(view, 1f);
+            Assert.That(music.CurrentContext, Is.Not.EqualTo(BlockiverseMusicContext.Menu));
+
+            worldlessObject = new GameObject("Other flooded world");
+            CreativeWorldManager unrelated = CreateWorldWithFluidColumns(worldlessObject);
+            Object.Destroy(managerObject);
+            yield return null;
+            cameraObject.SetActive(false);
+            cameraObject.SetActive(true);
+            yield return null;
+            Assert.That(view.SubmergedBlend, Is.Zero, "A second world must not take over the water view.");
+            Assert.That(view.EyeUnderwater, Is.False);
+            Assert.That(cameraObject.GetComponent<Camera>().clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+            Assert.That(music.CurrentContext, Is.EqualTo(BlockiverseMusicContext.Menu));
+
+            view.Configure(unrelated, cameraObject.GetComponent<Camera>());
+            yield return BlendTo(view, 1f);
+            Assert.That(view.EyeUnderwater, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator AManagerWithNoWorldClearsTheViewInTheSameFrame()
         {
             // The pre-first-world state: a CreativeWorldManager exists but has generated nothing.
@@ -215,12 +290,201 @@ namespace Blockiverse.Tests.PlayMode
                 "The camera clear must be handed back as soon as there is no world behind the view.");
         }
 
+        [UnityTest]
+        public IEnumerator DuckingInOneBlockOfWaterProducesLiveBubblesAboveTheBed()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            for (int x = 0; x <= 4; x++)
+            for (int z = 0; z <= 4; z++)
+            {
+                manager.World.SetBlock(new BlockPosition(x, 4, z), BlockRegistry.Graystone);
+                manager.World.SetBlock(new BlockPosition(x, 5, z), BlockRegistry.Freshwater);
+            }
+
+            MoveEyeTo(new Vector3(2.5f, 5.76f, 2.5f));
+            yield return BlendTo(view, 1f);
+            var bubbles = view.BubbleVolume;
+            var system = bubbles.GetComponent<ParticleSystem>();
+            system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            system.randomSeed = 421u;
+            system.Play(false);
+            yield return new WaitForSeconds(.85f);
+            var samples = new ParticleSystem.Particle[system.main.maxParticles];
+            int count = system.GetParticles(samples);
+            Assert.That(view.EyeUnderwater, Is.True);
+            Assert.That(bubbles.CurrentEmissionRate, Is.Positive);
+            Assert.That(system.isPlaying, Is.True);
+            Assert.That(count, Is.Positive, $"Empty at t={system.time} emitter={bubbles.transform.position}.");
+            int surviving = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var bubble = samples[i];
+                if (bubble.remainingLifetime <= 0f || bubble.position.y < 5f || bubble.position.y >= 6f)
+                    continue;
+                if (bubble.startLifetime - bubble.remainingLifetime > .12f)
+                    surviving++;
+            }
+            Assert.That(surviving, Is.Positive, $"{count} emitted but none survived. First at {samples[0].position} age {samples[0].startLifetime - samples[0].remainingLifetime}s.");
+            MoveEyeTo(new Vector3(2.5f, 6.3f, 2.5f));
+            yield return null;
+            yield return null;
+            Assert.That(bubbles.LiveCount, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator EyeThresholdDoesNotChatterAndBubblesStopOnPauseDisableAndDryLand()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var settings = cameraObject.AddComponent<BlockiverseFeedbackSettings>();
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            // A wide basin lets a stroke release bubbles ahead of the camera.
+            for (int x = 0; x <= 4; x++)
+            for (int z = 0; z <= 4; z++)
+            for (int y = 1; y < 6; y++)
+                manager.World.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Freshwater);
+
+            MoveEyeTo(new Vector3(1.5f, 5.98f, 1.5f));
+            yield return null;
+            Assert.That(view.EyeUnderwater, Is.False);
+            MoveEyeTo(new Vector3(1.5f, 5.9f, 1.5f));
+            yield return BlendTo(view, 1f);
+            MoveEyeTo(new Vector3(1.5f, 6.02f, 1.5f));
+            yield return null;
+            Assert.That(view.EyeUnderwater, Is.True);
+            MoveEyeTo(new Vector3(1.5f, 6.10f, 1.5f));
+            yield return null;
+            Assert.That(view.EyeUnderwater, Is.False);
+            Assert.That(view.BubbleVolume.CurrentEmissionRate, Is.Zero);
+
+            MoveEyeTo(WaterCellCentre());
+            yield return BlendTo(view, 1f);
+            yield return new WaitForSeconds(.75f);
+            var bubbles = view.BubbleVolume;
+            Assert.That(bubbles.CurrentEmissionRate, Is.EqualTo(BlockiverseBubbleVolume.MaxBubblesPerSecond).Within(.01f));
+            var before = bubbles.LiveCount;
+            view.EmitStroke();
+            Assert.That(bubbles.LiveCount, Is.GreaterThan(before));
+            Assert.That(bubbles.GetComponent<ParticleSystem>().main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+
+            settings.ReducedParticles = true;
+            yield return new WaitForSeconds(.4f);
+            Assert.That(bubbles.CurrentEmissionRate, Is.InRange(.1f, BlockiverseBubbleVolume.MaxBubblesPerSecond * .30f));
+            before = bubbles.LiveCount;
+            view.EmitStroke();
+            Assert.That(bubbles.LiveCount, Is.EqualTo(before));
+
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            yield return null;
+            Assert.That(bubbles.LiveCount, Is.Zero);
+            Assert.That(bubbles.CurrentEmissionRate, Is.Zero);
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            yield return new WaitForSeconds(.45f);
+            Assert.That(bubbles.CurrentEmissionRate, Is.GreaterThan(0f));
+            view.enabled = false;
+            Assert.That(bubbles.CurrentEmissionRate, Is.Zero);
+            Assert.That(bubbles.LiveCount, Is.Zero);
+            Assert.That(view.EyeDepthMeters, Is.Zero);
+            Assert.That(cameraObject.GetComponent<Camera>().clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+            view.enabled = true;
+            yield return BlendTo(view, 1f);
+            Assert.That(bubbles.CurrentEmissionRate, Is.GreaterThan(0f));
+            LoadWaterFreeWorld(manager);
+            yield return null;
+            Assert.That(bubbles.CurrentEmissionRate, Is.Zero);
+            Assert.That(bubbles.LiveCount, Is.Zero);
+            Assert.That(view.SubmergedBlend, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator SampledRainAndWadingRingsRespectWaterShelterComfortAndWorldTeardown()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            var view = CreateFixture(withLightingCycle: false);
+            var manager = managerObject.GetComponent<CreativeWorldManager>();
+            var world = manager.World;
+            var fresh = new Vector3(1.5f, 5.75f, 1.5f);
+            var brine = new Vector3(3.5f, 5.75f, 3.5f);
+            world.SetBlock(new BlockPosition(3, 5, 3), BlockRegistry.Brine);
+            var settings = cameraObject.AddComponent<BlockiverseFeedbackSettings>();
+            var material = new Material(Shader.Find("Sprites/Default"));
+            try
+            {
+                cameraObject.AddComponent<BlockiverseVfxPool>().ConfigureParticleMaterial(material);
+                worldlessObject = new GameObject("Rain sensor");
+                var volume = worldlessObject.AddComponent<BlockiverseWeatherVolume>();
+                volume.Configure(cameraObject.transform, material, null, null);
+                volume.SetPrecipitation(PrecipitationKind.Rain, 1f);
+                yield return null;
+                yield return null;
+                var sampler = worldlessObject.transform.Find("Weather Splash Sampler").GetComponent<ParticleSystem>();
+                var drop = new ParticleSystem.EmitParams
+                {
+                    position = fresh,
+                    velocity = Vector3.zero,
+                    startLifetime = 1f
+                };
+                sampler.Emit(drop, 1);
+                yield return null;
+                yield return null;
+                Assert.That(view.RippleCount, Is.EqualTo(1), "A real sampled drop must land at the fluid surface.");
+                Assert.That(sampler.particleCount, Is.Zero, "The drop must not splash again on the bed.");
+                volume.StopImmediately();
+                Assert.That(view.EmitSurfaceContact(brine, rain: true), Is.True);
+                Assert.That(view.EmitSurfaceContact(EmberflowCellCentre(), rain: true), Is.True);
+                Assert.That(view.EmitSurfaceContact(AirCellCentre(), rain: true), Is.False);
+                Assert.That(view.RippleCount, Is.EqualTo(2));
+
+                var rings = cameraObject.transform.Find("Surface Ripples").GetComponent<ParticleSystem>();
+                var live = new ParticleSystem.Particle[24];
+                Assert.That(rings.GetParticles(live), Is.EqualTo(2));
+                foreach (var ring in new[] { live[0], live[1] })
+                    Assert.That(ring.position.y, Is.InRange(5.95f, 6.025f));
+                Assert.That(rings.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+
+                world.SetBlock(new BlockPosition(1, 8, 1), BlockRegistry.Graystone);
+                view.EmitSurfaceContact(fresh, rain: true);
+                Assert.That(view.RippleCount, Is.EqualTo(2), "Rain reached a roofed pool.");
+                view.EmitSurfaceContact(fresh);
+                Assert.That(view.RippleCount, Is.EqualTo(3), "A step can still disturb water under a roof.");
+                settings.ReducedParticles = true;
+                yield return null;
+                view.EmitSurfaceContact(brine);
+                Assert.That(view.RippleCount, Is.Zero);
+                settings.ReducedParticles = false;
+                view.EmitSurfaceContact(brine);
+                Assert.That(view.RippleCount, Is.EqualTo(1));
+                yield return new WaitForSeconds(.6f);
+                Assert.That(view.RippleCount, Is.Zero);
+                view.EmitSurfaceContact(brine);
+                LoadWaterFreeWorld(manager);
+                yield return null;
+                Assert.That(view.RippleCount, Is.Zero);
+                var block = new MaterialPropertyBlock();
+                rings.GetComponent<ParticleSystemRenderer>().GetPropertyBlock(block);
+                var mask = block.GetTexture("_BaseMap");
+                Assert.That(mask, Is.Not.Null);
+                Object.Destroy(view);
+                yield return null;
+                yield return null;
+                Assert.That(rings == null && mask == null, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(material);
+            }
+        }
+
         BlockiverseWaterView CreateFixture(bool withLightingCycle, bool withClockAndSun = true)
         {
             managerObject = new GameObject("Water View World");
             CreativeWorldManager manager = CreateWorldWithFluidColumns(managerObject);
 
             cameraObject = new GameObject("Water View Camera");
+            if (Object.FindAnyObjectByType<AudioListener>() == null)
+                cameraObject.AddComponent<AudioListener>();
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.Skybox;
             MoveEyeTo(AirCellCentre());

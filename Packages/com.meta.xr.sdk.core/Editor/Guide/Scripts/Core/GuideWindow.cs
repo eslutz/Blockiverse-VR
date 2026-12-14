@@ -115,6 +115,9 @@ namespace Meta.XR.Guides.Editor
             public bool ShowAsUtility;
             public bool UseUIToolkit;
 
+            /// <summary>Closing the window counts as "Don't Show Again".</summary>
+            public bool DismissOnClose;
+
             public GuideOptions(GuideOptions options)
             {
                 ShowCloseButton = options.ShowCloseButton;
@@ -130,6 +133,7 @@ namespace Meta.XR.Guides.Editor
                 BottomMargin = options.BottomMargin;
                 ShowAsUtility = options.ShowAsUtility;
                 UseUIToolkit = options.UseUIToolkit;
+                DismissOnClose = options.DismissOnClose;
             }
         }
 
@@ -175,6 +179,8 @@ namespace Meta.XR.Guides.Editor
             if (ignoreDontShowAgainFlag || !DontShowAgain.Value)
             {
                 OnOpen(origin);
+                // Set together with OnOpen, before the display call: the window is committed to opening.
+                _wasShown = true;
                 if (_guideOptions.ShowAsUtility)
                 {
                     ShowUtility();
@@ -219,6 +225,24 @@ namespace Meta.XR.Guides.Editor
         }
 
 
+        // Only a window that was displayed can be dismissed. Serialized so it survives domain reloads.
+        // CreateGUI and OnGUI also set it: they only run for a displayed window, which covers a window
+        // restored from a layout or open across an SDK upgrade, where Show was never called.
+        [SerializeField] private bool _wasShown;
+
+        // Set when the window is closed by code rather than the developer (init failure, duplicate
+        // cleanup), so the close does not trigger DismissOnClose.
+        private bool _closedWithoutDismissal;
+
+        // Per session: a window restored from a layout is displayed without OnOpen, so it sent no PageOpen.
+        private bool _sentPageOpen;
+
+        internal void DestroyWithoutDismissal()
+        {
+            _closedWithoutDismissal = true;
+            DestroyImmediate(this);
+        }
+
         private void InitGuideItems(bool forceUpdate = false)
         {
             // Initialization, only once
@@ -239,6 +263,7 @@ namespace Meta.XR.Guides.Editor
             // If initialization failed, give up and close
             if (Items == null)
             {
+                _closedWithoutDismissal = true;
                 Close();
                 return;
             }
@@ -246,6 +271,8 @@ namespace Meta.XR.Guides.Editor
 
         private void CreateGUI()
         {
+            _wasShown = true;
+
             if (!_guideOptions.UseUIToolkit)
             {
                 return;
@@ -311,6 +338,7 @@ namespace Meta.XR.Guides.Editor
 
         internal void OnGUI()
         {
+            _wasShown = true;
             UpdateMinimumSize();
 
             if (_guideOptions.UseUIToolkit)
@@ -391,12 +419,24 @@ namespace Meta.XR.Guides.Editor
 
         private void OnDestroy()
         {
+            if (_guideOptions.DismissOnClose && _wasShown && !_closedWithoutDismissal)
+            {
+                DontShowAgain.SetValue(true);
+            }
+
             OnClose();
             OnWindowDestroy?.Invoke();
         }
 
         private void OnClose()
         {
+            Meta.XR.Editor.Notifications.Notification.Manager.ReleaseSnooze(this);
+
+            if (!_sentPageOpen)
+            {
+                return;
+            }
+
             var unifiedEvent = new UnifiedEventData(XR.Editor.UserInterface.Telemetry.FalcoEventName.PageClose)
             {
                 isEssential = false,
@@ -404,8 +444,6 @@ namespace Meta.XR.Guides.Editor
             };
             AddFalcoTelemetryMetadata(unifiedEvent, Origins.Self);
             unifiedEvent.Send();
-
-            Meta.XR.Editor.Notifications.Notification.Manager.ReleaseSnooze(this);
         }
 
         private void OnOpen(Origins origin)
@@ -417,6 +455,7 @@ namespace Meta.XR.Guides.Editor
             };
             AddFalcoTelemetryMetadata(unifiedEvent, origin);
             unifiedEvent.Send();
+            _sentPageOpen = true;
 
             Meta.XR.Editor.Notifications.Notification.Manager.RequestSnooze(this);
         }

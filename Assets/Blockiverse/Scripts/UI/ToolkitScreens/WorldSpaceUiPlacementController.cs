@@ -34,16 +34,20 @@ namespace Blockiverse.UI
         [SerializeField] float followSmoothingSeconds = BlockiversePanelPlacement.DefaultFollowSmoothingSeconds;
 
         Transform headset;
+        Transform followRig;
+        float previousRigHeight;
         BlockiverseComfortSettings comfortSettings;
         Pose worldFixedPose;
         bool hasWorldFixedPose;
         bool followGliding;
         float appliedUiScale = 1.0f;
+        Vector3? hudPosition;
 
         public BlockiversePanelPlacementMode PlacementMode => placementMode;
         public bool HasWorldFixedPose => hasWorldFixedPose;
         public Pose WorldFixedPose => worldFixedPose;
         public bool IsFollowGliding => followGliding;
+        internal Vector3? HudPosition => hudPosition;
 
         public void Configure(
             Transform headsetTransform,
@@ -61,9 +65,18 @@ namespace Blockiverse.UI
 
         public void ConfigureComfortSettings(BlockiverseComfortSettings settings) => comfortSettings = settings;
 
+        // Keep the HUD layout proportional while preserving viewing distance.
+        // Resizing only the surfaces makes adjacent panels overlap at large scales.
+        public void SetHudPosition(Vector3 localPosition)
+        {
+            hudPosition = localPosition;
+            ApplyScale();
+        }
+
         public void SetPlacementMode(BlockiversePanelPlacementMode mode)
         {
             placementMode = mode;
+            followRig = null;
             followGliding = false;
         }
 
@@ -93,6 +106,8 @@ namespace Blockiverse.UI
             {
                 if (recenter)
                     Recenter();
+                else if (followRig == null)
+                    TrackRigHeight(ResolveHeadset());
                 followGliding = false;
                 return;
             }
@@ -108,6 +123,8 @@ namespace Blockiverse.UI
                 return;
 
             ApplyPose(new Pose(source.transform.position, source.transform.rotation));
+            followRig = source.followRig;
+            previousRigHeight = source.previousRigHeight;
             ApplyScale();
         }
 
@@ -117,6 +134,8 @@ namespace Blockiverse.UI
             if (head == null)
                 return;
 
+            if (placementMode == BlockiversePanelPlacementMode.LazyFollow)
+                TrackRigHeight(head);
             Pose target = BlockiversePanelPlacement.FollowTargetPose(
                 head.position,
                 head.forward,
@@ -124,6 +143,13 @@ namespace Blockiverse.UI
                 horizontalOffsetMeters,
                 verticalOffsetMeters);
             ApplyPose(new Pose(target.position, target.rotation * Quaternion.Euler(pitchDegrees, 0f, 0f)));
+        }
+
+        void TrackRigHeight(Transform head)
+        {
+            var anchor = head != null ? head.GetComponentInParent<BlockiversePlayerRigAnchor>() : null;
+            followRig = anchor != null ? anchor.transform : null;
+            previousRigHeight = followRig != null ? followRig.position.y : 0f;
         }
 
         void LateUpdate()
@@ -138,6 +164,18 @@ namespace Blockiverse.UI
             Transform head = ResolveHeadset();
             if (head == null)
                 return;
+
+            // Flight, falling and negative swim buoyancy move the whole rig under the
+            // player. Preserve the ray target through that translation, independently
+            // of headset pitch, walk bob and physical motion inside the play space.
+            if (followRig != null)
+            {
+                float height = followRig.position.y;
+                float delta = height - previousRigHeight;
+                previousRigHeight = height;
+                if (delta != 0f)
+                    transform.position += Vector3.up * delta;
+            }
 
             Pose ideal = BlockiversePanelPlacement.FollowTargetPose(
                 head.position,
@@ -154,7 +192,8 @@ namespace Blockiverse.UI
                     head.forward,
                     distanceMeters,
                     followYawThresholdDegrees,
-                    followDistanceThresholdMeters))
+                    followDistanceThresholdMeters,
+                    verticalOffsetMeters))
             {
                 followGliding = true;
             }
@@ -166,7 +205,7 @@ namespace Blockiverse.UI
                 new Pose(transform.position, transform.rotation),
                 target,
                 followSmoothingSeconds,
-                Time.deltaTime);
+                Time.unscaledDeltaTime);
             ApplyPose(next);
 
             if (Vector3.Distance(next.position, target.position) < 0.01f &&
@@ -192,6 +231,8 @@ namespace Blockiverse.UI
         {
             appliedUiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
             transform.localScale = Vector3.one * (BasePanelScale * appliedUiScale);
+            if (hudPosition is Vector3 offset)
+                transform.localPosition = new Vector3(offset.x * appliedUiScale, offset.y * appliedUiScale, offset.z);
         }
 
         Transform ResolveHeadset()

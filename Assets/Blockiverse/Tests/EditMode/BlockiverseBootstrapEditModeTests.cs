@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -342,6 +341,163 @@ namespace Blockiverse.Tests.EditMode
                 + "reuse the fade-mixed Light.shadowAttenuation.");
         }
 
+        [TestCase("fixture-malformed-private-value")]
+        [TestCase("=fixture-malformed-private-value")]
+        [TestCase("ANDROID_KEY_PASSWORD=fixture-duplicate-private-value")]
+        public void AndroidSigningRejectsBadLinesWithoutEchoingSecrets(string line)
+        {
+            string config = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllLines(config, new[] { "# Test only", "ANDROID_KEY_PASSWORD=fixture-value", line });
+                var error = Assert.Throws<InvalidOperationException>(() =>
+                {
+                    using var signing = BlockiverseBuildSmoke.UseAndroidReleaseSigning(config);
+                });
+                Assert.That(error.Message.Contains("line 3"), Is.True);
+                Assert.That(error.ToString().Contains("fixture-"), Is.False);
+            }
+            finally
+            {
+                File.Delete(config);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AndroidSigningRestoresThePreviousKey(bool interrupted)
+        {
+            static string StoredPath()
+            {
+                using var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset"));
+                return settings.FindProperty("AndroidKeystoreName").stringValue;
+            }
+
+            string originalPath = StoredPath();
+            var before = (PlayerSettings.Android.useCustomKeystore, PlayerSettings.Android.keystoreName,
+                PlayerSettings.Android.keystorePass, PlayerSettings.Android.keyaliasName, PlayerSettings.Android.keyaliasPass);
+            string config = Path.GetTempFileName();
+            try
+            {
+                // Existing file only. The fixture never signs an APK or loads a real key.
+                File.WriteAllLines(config, new[]
+                {
+                    $"ANDROID_KEYSTORE_PATH={config}",
+                    "ANDROID_KEYSTORE_PASSWORD=fixture-store==",
+                    "ANDROID_KEY_ALIAS=fixture-alias",
+                    "ANDROID_KEY_PASSWORD=fixture-key=a",
+                });
+                void Build()
+                {
+                    using var signing = BlockiverseBuildSmoke.UseAndroidReleaseSigning(config);
+                    Assert.That(PlayerSettings.Android.useCustomKeystore, Is.True);
+                    Assert.That(PlayerSettings.Android.keystorePass == "fixture-store==", Is.True);
+                    Assert.That(PlayerSettings.Android.keyaliasName == "fixture-alias", Is.True);
+                    Assert.That(PlayerSettings.Android.keyaliasPass == "fixture-key=a", Is.True);
+                    if (interrupted)
+                        throw new OperationCanceledException();
+                }
+
+                if (interrupted)
+                    Assert.Throws<OperationCanceledException>(Build);
+                else
+                    Build();
+
+                // Compare as a boolean so no original value is included in NUnit output.
+                Assert.That(StoredPath() == originalPath, Is.True, "Stored keystore location changed.");
+                Assert.That(before == (PlayerSettings.Android.useCustomKeystore, PlayerSettings.Android.keystoreName,
+                    PlayerSettings.Android.keystorePass, PlayerSettings.Android.keyaliasName, PlayerSettings.Android.keyaliasPass),
+                    Is.True);
+            }
+            finally
+            {
+                File.Delete(config);
+                if (StoredPath() != originalPath)
+                {
+                    using var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset"));
+                    settings.FindProperty("AndroidKeystoreName").stringValue = originalPath;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                }
+                if (PlayerSettings.Android.keystorePass != before.keystorePass)
+                    PlayerSettings.Android.keystorePass = before.keystorePass;
+                if (PlayerSettings.Android.keyaliasName != before.keyaliasName)
+                    PlayerSettings.Android.keyaliasName = before.keyaliasName;
+                if (PlayerSettings.Android.keyaliasPass != before.keyaliasPass)
+                    PlayerSettings.Android.keyaliasPass = before.keyaliasPass;
+                if (PlayerSettings.Android.useCustomKeystore != before.useCustomKeystore)
+                    PlayerSettings.Android.useCustomKeystore = before.useCustomKeystore;
+            }
+        }
+
+        [Test]
+        public void BuildSettingsDoNotReferenceDeletedPackagesOrTemporaryAssets()
+        {
+            foreach (string name in EditorBuildSettings.GetConfigObjectNames())
+            {
+                Assert.That(EditorBuildSettings.TryGetConfigObject(name, out Object config) && config != null,
+                    Is.True, $"Unresolved build settings entry {name}");
+            }
+
+            Assert.That(EditorBuildSettings.TryGetConfigObject("com.unity.xr.arfoundation.simulation_settings",
+                out Object simulation), Is.True);
+            Assert.That(AssetDatabase.GetAssetPath(simulation),
+                Is.EqualTo("Assets/XR/Resources/XRSimulationRuntimeSettings.asset"));
+            foreach (Object asset in PlayerSettings.GetPreloadedAssets())
+            {
+                Assert.That(asset != null, Is.True, "A preloaded asset no longer exists.");
+                Assert.That(AssetDatabase.GetAssetPath(asset), Does.Not.StartWith("Assets/netcode-build-assets-temp/"));
+            }
+        }
+
+        [TestCase(BuildTarget.Android, false)]
+        [TestCase(BuildTarget.Android, true)]
+        [TestCase(BuildTarget.StandaloneLinux64, true)]
+        public void PlayerBuildSettingsSurviveSuccessAndFailure(BuildTarget target, bool interrupted)
+        {
+            Object[] before = PlayerSettings.GetPreloadedAssets();
+            string product = PlayerSettings.productName;
+            string version = PlayerSettings.bundleVersion;
+            int code = PlayerSettings.Android.bundleVersionCode;
+            Assert.That(before, Is.Not.Empty);
+            try
+            {
+                void SimulateBuildCallbacks()
+                {
+                    using var restore = BlockiverseBuildSmoke.PreservePlayerBuildSettings(target);
+                    PlayerSettings.SetPreloadedAssets(Array.Empty<Object>());
+                    PlayerSettings.productName = "Temporary Export Name";
+                    PlayerSettings.bundleVersion = "1.0.0-fixture";
+                    if (target == BuildTarget.Android)
+                        PlayerSettings.Android.bundleVersionCode = code == 1 ? 2 : 1;
+                    if (interrupted)
+                        throw new InvalidOperationException("Simulated interruption");
+                }
+
+                if (interrupted)
+                    Assert.That(Assert.Throws<InvalidOperationException>(SimulateBuildCallbacks).Message,
+                        Is.EqualTo("Simulated interruption"));
+                else
+                    SimulateBuildCallbacks();
+
+                Assert.That(PlayerSettings.GetPreloadedAssets(), Is.EqualTo(before));
+                Assert.That(PlayerSettings.productName, Is.EqualTo(product));
+                Assert.That(PlayerSettings.bundleVersion, Is.EqualTo(version));
+                Assert.That(PlayerSettings.Android.bundleVersionCode, Is.EqualTo(code));
+            }
+            finally
+            {
+                // Leave the developer's settings intact even if an assertion fails.
+                if (PlayerSettings.productName != product)
+                    PlayerSettings.productName = product;
+                if (!PlayerSettings.GetPreloadedAssets().SequenceEqual(before))
+                    PlayerSettings.SetPreloadedAssets(before);
+                if (PlayerSettings.bundleVersion != version)
+                    PlayerSettings.bundleVersion = version;
+                if (PlayerSettings.Android.bundleVersionCode != code)
+                    PlayerSettings.Android.bundleVersionCode = code;
+            }
+        }
+
         [Test]
         public void BootSceneIsFirstEnabledBuildScene()
         {
@@ -493,6 +649,7 @@ namespace Blockiverse.Tests.EditMode
 
             StringAssert.Contains("Either stick hold up: teleport aim, release to land", gameMenuBootstrapper);
             StringAssert.Contains("Support stick: move", gameMenuBootstrapper);
+            StringAssert.Contains("Support A/X, B/Y: previous, next hotbar slot", gameMenuBootstrapper);
             StringAssert.Contains("Dominant stick click: toggle block editing", gameMenuBootstrapper);
             StringAssert.Contains("Dominant primary button: jump / swim up", gameMenuBootstrapper);
             StringAssert.Contains("Dominant secondary button: crouch / swim down", gameMenuBootstrapper);
@@ -585,11 +742,8 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void ProjectOwnedScriptingDefinesArePresentOnBothTargets()
         {
-            // The project-owned defines must be present on both build targets. Whichever target is
-            // active when an editor hook runs used to decide where a define landed, so the two lists
-            // drifted and every invocation dirtied ProjectSettings. Package-managed defines
-            // (SENTIS_ANALYTICS_ENABLED, APP_UI_EDITOR_ONLY) are deliberately not asserted: their
-            // owners move them per active target, so the full lists are allowed to differ.
+            // The project-owned defines must be present on both targets. Packages
+            // may still set target-specific symbols, so the full lists can differ.
             Assert.That(File.Exists(PlayerProjectSettingsPath), Is.True);
             string settings = File.ReadAllText(PlayerProjectSettingsPath);
 
@@ -697,9 +851,9 @@ namespace Blockiverse.Tests.EditMode
         {
             string overlaySource = File.ReadAllText(PerformanceStatsOverlayPath);
 
-            StringAssert.Contains("#if !DEVELOPMENT_BUILD && !UNITY_EDITOR", overlaySource);
+            StringAssert.Contains("#if !DEBUG && !UNITY_EDITOR", overlaySource);
             StringAssert.Contains("enabled = false;", overlaySource);
-            StringAssert.Contains("#if DEVELOPMENT_BUILD || UNITY_EDITOR", overlaySource);
+            StringAssert.Contains("#if DEBUG || UNITY_EDITOR", overlaySource);
             StringAssert.Contains("void OnGUI()", overlaySource);
             Assert.That(overlaySource, Does.Not.Contain("Debug.isDebugBuild"));
         }
@@ -734,6 +888,31 @@ namespace Blockiverse.Tests.EditMode
             StringAssert.Contains("requiresSystemKeyboard: 1", projectConfig);
             Assert.That(bootstrapper, Does.Not.Contain("projectConfig.focusAware"),
                 "Meta XR now requires focus awareness by default; writing the obsolete field keeps compiler warnings alive.");
+        }
+
+        [Test]
+        public void QuestLauncherUsesIndependentAdaptiveLayers()
+        {
+            Assert.That(PlayerSettings.Android.iconSourceType, Is.EqualTo(AndroidIconSourceType.VectorDrawable));
+            var layers = new[]
+            {
+                PlayerSettings.Android.adaptiveIconVectorDrawableBackground,
+                PlayerSettings.Android.adaptiveIconVectorDrawableForeground,
+                PlayerSettings.Android.adaptiveIconVectorDrawableMonochrome
+            };
+            string[] names = { "background", "foreground", "monochrome" };
+            for (int i = 0; i < layers.Length; i++)
+            {
+                Assert.That(layers[i], Is.Not.Null);
+                Assert.That(layers[i].name, Is.EqualTo("blockiverse_launcher_" + names[i]));
+                var xml = new XmlDocument { XmlResolver = null };
+                xml.LoadXml(layers[i].text);
+                const string android = "http://schemas.android.com/apk/res/android";
+                Assert.That(xml.DocumentElement.Name, Is.EqualTo("vector"));
+                foreach (string side in new[] { "width", "height" })
+                    Assert.That(xml.DocumentElement.GetAttribute(side, android), Is.EqualTo("108dp"));
+                Assert.That(xml.GetElementsByTagName("path").Count, Is.GreaterThan(0));
+            }
         }
 
         [Test]
@@ -776,7 +955,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void AndroidManifestUsesSingleGameActivityEntry()
+        public void AndroidManifestUsesOneClassicActivityForQuestKeyboard()
         {
             Assert.That(File.Exists(AndroidManifestPath), Is.True);
 
@@ -806,7 +985,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(
                 activityNodes[0].Attributes["android:label"]?.Value,
                 Is.EqualTo("@string/app_name"),
-                "Quest shell quit and unknown-source surfaces should resolve the activity title to Blockiverse VR.");
+                "Quest shell quit and unknown-source surfaces should resolve the activity title to Blockiverse.");
 
             XmlNode supportedDevicesNode = manifest.SelectSingleNode(
                 "/manifest/application/meta-data[@android:name='com.oculus.supportedDevices']",
@@ -829,7 +1008,12 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(PlayerSettings.productName, Is.EqualTo(BlockiverseProject.ProductName));
             Assert.That(File.Exists(BlockiverseProject.AndroidAppStringsPath), Is.True);
-            Assert.That(File.ReadAllText(BlockiverseProject.AndroidAppStringsPath), Does.Contain(BlockiverseProject.ProductName));
+            var strings = new XmlDocument();
+            strings.Load(BlockiverseProject.AndroidAppStringsPath);
+            Assert.That(BlockiverseProject.DisplayName, Is.EqualTo("Blockiverse"));
+            foreach (string resource in new[] { "app_name", "game_view_content_description" })
+                Assert.That(strings.SelectSingleNode($"/resources/string[@name='{resource}']")?.InnerText,
+                    Is.EqualTo(BlockiverseProject.DisplayName), resource);
             Assert.That(File.Exists(BlockiverseProject.AndroidBrandingLibraryPath + "/AndroidManifest.xml"), Is.True);
             Assert.That(
                 File.ReadAllText(BlockiverseProject.AndroidBrandingLibraryPath + "/build.gradle"),
@@ -851,7 +1035,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void AndroidRuntimeTaskTitleUsesProductName()
+        public void AndroidRuntimeTaskTitleUsesDisplayName()
         {
             Assert.That(File.Exists(AndroidActivityTitleRuntimePath), Is.True,
                 "The Quest quit panel can read the live Android activity/task title even when the launcher manifest label is correct.");
@@ -861,7 +1045,7 @@ namespace Blockiverse.Tests.EditMode
 
             FieldInfo titleField = titleType.GetField("Title", BindingFlags.Public | BindingFlags.Static);
             Assert.That(titleField, Is.Not.Null);
-            Assert.That(titleField.GetRawConstantValue(), Is.EqualTo(BlockiverseProject.ProductName));
+            Assert.That(titleField.GetRawConstantValue(), Is.EqualTo(BlockiverseProject.DisplayName));
 
             string source = File.ReadAllText(AndroidActivityTitleRuntimePath);
             StringAssert.Contains("RuntimeInitializeOnLoadMethod", source);

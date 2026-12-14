@@ -21,16 +21,27 @@ namespace Blockiverse.Networking
 
         public static bool IsDay(float normalizedTime) => WorldConstants.IsDay(normalizedTime);
 
+        // The sky reaches the horizon at phase zero and peaks at 0.25.
+        // Keep the day counter and saved ticks on their own simulation timeline.
+        public static int ClockMinutes(float normalizedTime)
+        {
+            const int minutesPerDay = 24 * 60;
+            int minutes = Mathf.FloorToInt(Normalize(normalizedTime) * minutesPerDay);
+            return (minutes + 6 * 60) % minutesPerDay;
+        }
+
         [SerializeField] float dayLengthSeconds = DefaultDayLengthSeconds;
         [SerializeField] float normalizedTime = DefaultStartNormalizedTime;
         [SerializeField] float timeScale = 1.0f;
 
-        float tickAccumulator;
+        // The sub-tick remainder belongs to this timeline only. Derive the displayed
+        // phase from ticks on each frame to avoid accumulating a float error all day.
+        double tickAccumulator;
         long totalElapsedTicks;
-        // The time-of-day at tick 0. Every peer shares this constant (or the Configure'd value),
-        // so a normalized time restored from absolute ticks lands on the same phase the live
-        // clock would have reached — late joiners and loaded saves agree with the host/pre-save.
         float startNormalizedOffset = DefaultStartNormalizedTime;
+        float initialPhase;
+        float initialScale;
+        bool configured;
 
         public event Action<int> Ticked;
 
@@ -39,76 +50,95 @@ namespace Blockiverse.Networking
         public float TimeScale => timeScale;
         public long TotalElapsedTicks => totalElapsedTicks;
 
-        public void RestoreElapsedTicks(long ticks)
+        float ElapsedPhase
         {
-            totalElapsedTicks = ticks;
-            long ticksPerDay = (long)(dayLengthSeconds * WorldConstants.TicksPerSecond);
-            if (ticksPerDay > 0)
-                normalizedTime = Normalize(startNormalizedOffset + (float)((ticks % ticksPerDay) / (double)ticksPerDay));
+            get
+            {
+                double ticksPerDay = (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
+                return (float)(((totalElapsedTicks % ticksPerDay) + tickAccumulator) / ticksPerDay);
+            }
+        }
+
+        void Awake() => EnsureConfigured();
+
+        void EnsureConfigured()
+        {
+            if (!configured)
+                Configure(dayLengthSeconds, normalizedTime, timeScale);
         }
 
         public void Configure(float dayLengthSeconds, float startNormalizedTime, float timeScale)
         {
-            this.dayLengthSeconds = Mathf.Max(0.001f, dayLengthSeconds);
-            normalizedTime = Normalize(startNormalizedTime);
-            startNormalizedOffset = normalizedTime;
-            this.timeScale = timeScale;
+            this.dayLengthSeconds = float.IsFinite(dayLengthSeconds) ? Mathf.Max(0.001f, dayLengthSeconds) : DefaultDayLengthSeconds;
+            initialPhase = float.IsFinite(startNormalizedTime) ? Normalize(startNormalizedTime) : DefaultStartNormalizedTime;
+            initialScale = float.IsFinite(timeScale) ? Mathf.Max(0, timeScale) : 1f;
+            configured = true;
+            totalElapsedTicks = 0;
+            tickAccumulator = 0;
+            normalizedTime = startNormalizedOffset = initialPhase;
+            this.timeScale = initialScale;
         }
 
-        // Creative env control: jumps the time-of-day phase without touching elapsed ticks. The
-        // tick-0 offset shifts with it so RestoreElapsedTicks keeps reproducing this phase.
+        // A creative time jump or a frozen cycle is local to the world being edited.
+        public void ResetForWorld(long ticks)
+        {
+            EnsureConfigured();
+            startNormalizedOffset = initialPhase;
+            timeScale = initialScale;
+            RestoreElapsedTicks(ticks);
+        }
+
+        public void RestoreElapsedTicks(long ticks)
+        {
+            EnsureConfigured();
+            totalElapsedTicks = Math.Max(0L, ticks);
+            tickAccumulator = 0;
+            normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+        }
+
+        // Creative time jumps preserve simulation ticks, including the partial tick.
         public void SetNormalizedTime(float value)
         {
+            if (!float.IsFinite(value))
+                return;
+            EnsureConfigured();
             normalizedTime = Normalize(value);
-
-            long ticksPerDay = (long)(dayLengthSeconds * WorldConstants.TicksPerSecond);
-            if (ticksPerDay > 0)
-            {
-                float ticksFraction = (float)((totalElapsedTicks % ticksPerDay) / (double)ticksPerDay);
-                startNormalizedOffset = Normalize(normalizedTime - ticksFraction);
-            }
+            startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
         }
 
-        // Creative env control: speeds up or freezes the day cycle (0 pauses the clock).
         public void SetTimeScale(float value)
         {
-            timeScale = Mathf.Max(0.0f, value);
-        }
-
-        void Awake()
-        {
-            // A fresh clock (no elapsed ticks) defines its serialized start time as the tick-0
-            // phase, keeping NormalizedTime and TotalElapsedTicks mutually consistent from boot.
-            if (totalElapsedTicks == 0)
-                startNormalizedOffset = Normalize(normalizedTime);
+            EnsureConfigured();
+            if (float.IsFinite(value))
+                timeScale = Mathf.Max(0.0f, value);
         }
 
         public void Tick(float deltaSeconds)
         {
-            if (Mathf.Approximately(timeScale, 0.0f))
-                return;
-
-            normalizedTime = Normalize(normalizedTime + deltaSeconds * timeScale / dayLengthSeconds);
+            EnsureConfigured();
+            if (!Mathf.Approximately(timeScale, 0.0f))
+                SetNormalizedTime(normalizedTime + deltaSeconds * timeScale / dayLengthSeconds);
         }
 
         public void AdvanceRuntime(float deltaSeconds)
         {
-            if (BlockiverseRuntimeState.IsGamePaused)
+            if (BlockiverseRuntimeState.IsGamePaused || !(deltaSeconds > 0f))
                 return;
 
-            Tick(deltaSeconds);
+            EnsureConfigured();
+            if (Mathf.Approximately(timeScale, 0.0f))
+                return;
 
-            if (!Mathf.Approximately(timeScale, 0.0f))
-            {
-                tickAccumulator += deltaSeconds * timeScale * WorldConstants.TicksPerSecond;
-                int elapsed = (int)tickAccumulator;
-                if (elapsed > 0)
-                {
-                    tickAccumulator -= elapsed;
-                    totalElapsedTicks += elapsed;
-                    Ticked?.Invoke(elapsed);
-                }
-            }
+            double ticks = tickAccumulator + (double)deltaSeconds * timeScale * WorldConstants.TicksPerSecond;
+            if (ticks > int.MaxValue || totalElapsedTicks >= long.MaxValue - (long)ticks)
+                return;
+
+            int elapsed = (int)ticks;
+            tickAccumulator = ticks - elapsed;
+            totalElapsedTicks += elapsed;
+            normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+            if (elapsed > 0)
+                Ticked?.Invoke(elapsed);
         }
 
         void Update()

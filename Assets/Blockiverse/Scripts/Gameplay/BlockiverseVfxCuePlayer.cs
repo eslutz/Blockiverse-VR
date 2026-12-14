@@ -1,4 +1,5 @@
 using System;
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 using UnityEngine;
 
@@ -8,6 +9,7 @@ namespace Blockiverse.Gameplay
     public sealed class BlockiverseVfxCuePlayer : MonoBehaviour
     {
         [SerializeField] CreativeInteractionController interactionController;
+        SceneBinding<CreativeInteractionController> controllerBinding;
         [SerializeField] BlockiverseVfxPool pool;
         [SerializeField] BlockiverseFeedbackSettings feedbackSettings;
 
@@ -27,7 +29,7 @@ namespace Blockiverse.Gameplay
         public void Configure(CreativeInteractionController controller, BlockiverseVfxPool targetPool, BlockiverseFeedbackSettings settings)
         {
             Unsubscribe();
-            interactionController = controller;
+            controllerBinding.Assign(ref interactionController, controller);
             pool = targetPool;
             feedbackSettings = settings;
             Subscribe();
@@ -65,7 +67,7 @@ namespace Blockiverse.Gameplay
         public void PlayCue(BlockiverseVfxCue cue, Vector3 position, float scale)
         {
             EnsureReferences();
-            if (pool == null)
+            if (!isActiveAndEnabled || pool == null)
                 return;
 
             if (IsFlashCue(cue) && !AllowFlashEffects)
@@ -92,13 +94,12 @@ namespace Blockiverse.Gameplay
                 pool = GetComponent<BlockiverseVfxPool>();
             if (feedbackSettings == null)
                 feedbackSettings = GetComponent<BlockiverseFeedbackSettings>();
-            if (interactionController == null && Application.isPlaying)
-                interactionController = FindFirstObjectByType<CreativeInteractionController>();
+            controllerBinding.Resolve(this, ref interactionController);
         }
 
         void Subscribe()
         {
-            if (subscribed || interactionController == null)
+            if (!isActiveAndEnabled || subscribed || interactionController == null)
                 return;
 
             interactionController.BlockMutationApplied += OnBlockMutationApplied;
@@ -107,10 +108,8 @@ namespace Blockiverse.Gameplay
 
         void Unsubscribe()
         {
-            if (!subscribed || interactionController == null)
-                return;
-
-            interactionController.BlockMutationApplied -= OnBlockMutationApplied;
+            if (subscribed && interactionController != null)
+                interactionController.BlockMutationApplied -= OnBlockMutationApplied;
             subscribed = false;
         }
 

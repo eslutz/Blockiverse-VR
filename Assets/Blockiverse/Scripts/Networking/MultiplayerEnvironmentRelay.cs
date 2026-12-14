@@ -1,5 +1,4 @@
 using System;
-using Blockiverse.Core;
 using Blockiverse.Voxel;
 using Unity.Collections;
 using Unity.Netcode;
@@ -7,108 +6,87 @@ using UnityEngine;
 
 namespace Blockiverse.Networking
 {
+    // The owning NetworkManager survives a reconnect. NGO replaces its message dispatcher
+    // on every start, so subscribe to the lifetime of the client, including a second visit.
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(NetworkManager))]
     public sealed class MultiplayerEnvironmentRelay : MonoBehaviour
     {
         const string LightningStrikeMessage = "Blockiverse.Environment.LightningStrike";
+        const int StrikeBytes = 3 * sizeof(int);
 
-        [SerializeField] BlockiverseNetworkSession session;
-
-        NetworkManager subscribedNetworkManager;
-        bool messageHandlerRegistered;
+        NetworkManager manager;
+        CustomMessagingManager messages;
 
         public event Action<BlockPosition> LightningStruck;
 
         void OnEnable()
         {
+            manager = GetComponent<NetworkManager>();
+            manager.OnClientStarted += RegisterMessageHandler;
+            manager.OnClientStopped += OnClientStopped;
             RegisterMessageHandler();
         }
 
         void OnDisable()
         {
+            if (manager != null)
+            {
+                manager.OnClientStarted -= RegisterMessageHandler;
+                manager.OnClientStopped -= OnClientStopped;
+            }
             UnregisterMessageHandler();
-        }
-
-        void Update()
-        {
-            if (!messageHandlerRegistered)
-                RegisterMessageHandler();
+            manager = null;
         }
 
         public void BroadcastLightningStrike(BlockPosition strike)
         {
-            NetworkManager networkManager = session != null ? session.NetworkManager : NetworkManager.Singleton;
-            if (networkManager == null ||
-                !networkManager.IsListening ||
-                !networkManager.IsServer ||
-                networkManager.CustomMessagingManager == null)
-            {
+            if (manager == null || !manager.IsServer || !manager.IsListening ||
+                manager.ShutdownInProgress || manager.CustomMessagingManager == null)
                 return;
-            }
 
-            var writer = new FastBufferWriter(sizeof(int) * 3, Allocator.Temp);
-            try
+            var gate = GetComponent<BlockiverseServerAuthGate>();
+            using var writer = new FastBufferWriter(StrikeBytes, Allocator.Temp);
+            writer.WriteValueSafe(strike.X);
+            writer.WriteValueSafe(strike.Y);
+            writer.WriteValueSafe(strike.Z);
+            foreach (ulong clientId in manager.ConnectedClientsIds)
             {
-                writer.WriteValueSafe(strike.X);
-                writer.WriteValueSafe(strike.Y);
-                writer.WriteValueSafe(strike.Z);
+                if (clientId == manager.LocalClientId || (gate != null && !gate.IsClientAuthorized(clientId)))
+                    continue;
 
-                foreach (ulong clientId in networkManager.ConnectedClientsIds)
-                {
-                    if (clientId != networkManager.LocalClientId)
-                        networkManager.CustomMessagingManager.SendNamedMessage(LightningStrikeMessage, clientId, writer);
-                }
-            }
-            finally
-            {
-                writer.Dispose();
+                manager.CustomMessagingManager.SendNamedMessage(LightningStrikeMessage, clientId, writer);
             }
         }
 
         void RegisterMessageHandler()
         {
-            NetworkManager networkManager = session != null ? session.NetworkManager : NetworkManager.Singleton;
-            if (networkManager == null)
+            if (!manager.IsClient || manager.IsServer || manager.CustomMessagingManager == null ||
+                messages == manager.CustomMessagingManager)
                 return;
 
-            if (subscribedNetworkManager != null && subscribedNetworkManager != networkManager)
-                UnregisterMessageHandler();
-
-            if (messageHandlerRegistered || networkManager.CustomMessagingManager == null)
-                return;
-
-            subscribedNetworkManager = networkManager;
-            subscribedNetworkManager.CustomMessagingManager.RegisterNamedMessageHandler(
-                LightningStrikeMessage,
-                HandleLightningStrikeMessage);
-            messageHandlerRegistered = true;
+            UnregisterMessageHandler();
+            messages = manager.CustomMessagingManager;
+            messages.RegisterNamedMessageHandler(LightningStrikeMessage, HandleLightningStrikeMessage);
         }
+
+        void OnClientStopped(bool wasHost) => UnregisterMessageHandler();
 
         void UnregisterMessageHandler()
         {
-            if (!messageHandlerRegistered ||
-                subscribedNetworkManager == null ||
-                subscribedNetworkManager.CustomMessagingManager == null)
-            {
-                subscribedNetworkManager = null;
-                messageHandlerRegistered = false;
-                return;
-            }
-
-            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(LightningStrikeMessage);
-            subscribedNetworkManager = null;
-            messageHandlerRegistered = false;
+            messages?.UnregisterNamedMessageHandler(LightningStrikeMessage);
+            messages = null;
         }
 
         void HandleLightningStrikeMessage(ulong senderClientId, FastBufferReader reader)
         {
-            if (senderClientId != NetworkManager.ServerClientId)
+            if (senderClientId != NetworkManager.ServerClientId || !manager.IsConnectedClient || manager.ShutdownInProgress ||
+                reader.Length - reader.Position != StrikeBytes || !reader.TryBeginRead(StrikeBytes))
                 return;
 
             reader.ReadValueSafe(out int x);
             reader.ReadValueSafe(out int y);
             reader.ReadValueSafe(out int z);
-            
             LightningStruck?.Invoke(new BlockPosition(x, y, z));
         }
     }

@@ -42,7 +42,10 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
         public int drawcallCount = 0;
         public uint totalVertexCount = 0;
         public uint totalTriangleCount = 0;
-        public int MSAALevel = 0;
+        public const int MSAAUnavailable = -1;
+
+        /// <summary>MSAA level of the app's colour passes, or <c>MSAAUnavailable</c> when the capture carried no GPU render-stage data.</summary>
+        public int MSAALevel = MSAAUnavailable;
 
         public List<(GameObject, int)> meshVertArray = new List<(GameObject, int)>();
         public List<(Mesh, MeshRuntimeData)> meshAssetVertArray = new List<(Mesh, MeshRuntimeData)>();
@@ -112,9 +115,11 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
     static class UnityInsightsHelper
     {
         private const float kGPUTimeMax = 13.0f;
-        // this is suppose to be 13.888888888889
-        // though as perf capture cost some time, in general under 14 would be 72fps
-        private const float kCPUTimeMax = 14.0f;
+
+        // Leave main-thread headroom for render submission within a 72 Hz frame.
+        private const float kCPUTimeMax = 10.0f;
+
+        private const float kTopFrameTimeMax = 14.0f;
 
         private const float kHighBinning = 3.0f;
         private const float kALURunningThreashLow = 60.0f;
@@ -144,6 +149,20 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
                 RO.Util.DebugLog("Failed to get " + key + " from perf metrics");
             }
             return val;
+        }
+
+        /// <summary>
+        /// True when a MetricAPI stats node was built from at least one sample.
+        /// </summary>
+        /// <remarks>
+        /// MetricAPI emits <c>{"entries": 0, "mean": 0.0, ...}</c> for a metric it
+        /// could not measure, so a plain <c>mean</c> read cannot tell "the GPU did
+        /// no work" apart from "we captured nothing" (T275121743). Gate any display
+        /// of <c>mean</c> on this.
+        /// </remarks>
+        public static bool HasSamples(JSONObject statsNode)
+        {
+            return statsNode != null && statsNode["entries"] != null && statsNode["entries"].AsInt > 0;
         }
 
         public static float GetFloatVal(JSONObject jsonNode, string key)
@@ -615,16 +634,43 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
             }
         }
 
+        // Convert the frame interval to estimated busy time when the run ratio is available.
+        private static float MainThreadCpuTime(
+            JSONObject metrics, float mainThreadFrameTime, out bool ratioKnown)
+        {
+            float runRatio = GetFloatVal(
+                GetNodeVal(metrics, "main_thread_mid_frame_run_ratio"), "run_ratio");
+
+            ratioKnown = runRatio > 0.0f && runRatio <= 100.0f;
+            if (!ratioKnown)
+            {
+                return mainThreadFrameTime;
+            }
+
+            return mainThreadFrameTime * (runRatio / 100.0f);
+        }
+
         private static void Boundness(JSONObject metrics, List<string> insights, bool displayTimingInfo, bool aswOn)
         {
             float kASWMultipiler = aswOn ? 0.5f : 1.0f;
             const float kProfilerCostReduciton = 0.95f;
-            float appGpuRenderTime = GetFloatVal(GetNodeVal(metrics, "app_gpu_time"), "mean");
+            JSONObject appGpuNode = GetNodeVal(metrics, "app_gpu_time");
+            bool hasGpuData = HasSamples(appGpuNode);
+            float appGpuRenderTime = GetFloatVal(appGpuNode, "mean");
             float appFrameTime = GetFloatVal(GetNodeVal(metrics, "render_thread_frame_time"), "mean");
             float mainThreadFrameTime = GetFloatVal(GetNodeVal(metrics, "main_thread_frame_time"), "mean");
+            bool mainThreadCpuTimeKnown;
+            float mainThreadCpuTime =
+                MainThreadCpuTime(metrics, mainThreadFrameTime, out mainThreadCpuTimeKnown);
             int mainBufferMSAA = (int)GetFloatVal(GetNodeVal(metrics, "MSAA"), "mean");
-            bool gpuMaxExceeded = (appGpuRenderTime * kASWMultipiler) > kGPUTimeMax;
-            bool cpuMaxExceeded = (mainThreadFrameTime * kASWMultipiler) > kCPUTimeMax;
+
+            float mainThreadCpuReported = mainThreadCpuTime * kProfilerCostReduciton;
+
+            bool gpuMaxExceeded = hasGpuData && (appGpuRenderTime * kASWMultipiler) > kGPUTimeMax;
+
+            bool cpuMaxExceeded = mainThreadCpuTimeKnown
+                ? (mainThreadCpuReported * kASWMultipiler) > kCPUTimeMax
+                : (mainThreadCpuReported * kASWMultipiler) > kTopFrameTimeMax;
 
             string fpsStr = string.Format("FPS: {0:0.00}", 1000.0f / (appFrameTime * kASWMultipiler * kProfilerCostReduciton));
             if (aswOn)
@@ -645,13 +691,18 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
                 insights.Add(insight);
             }
 
-            insights.Add(string.Format("CPU: {0:0.00}ms", (appFrameTime * kProfilerCostReduciton)));
-            insights.Add(string.Format("GPU: {0:0.00}ms", appGpuRenderTime));
+            insights.Add(mainThreadCpuTimeKnown
+                ? string.Format("CPU: {0:0.00}ms", mainThreadCpuReported)
+                : string.Format("CPU: {0:0.00}ms (frame interval)", mainThreadCpuReported));
+            insights.Add(hasGpuData
+                ? string.Format("GPU: {0:0.00}ms", appGpuRenderTime)
+                : "GPU: no data");
 
             if (displayTimingInfo)
             {
-                insights.Add(string.Format("main thread time: {0:0.00} {1}", mainThreadFrameTime, " ms"));
-                if (appGpuRenderTime > 0.0f)
+                insights.Add(string.Format(
+                    "main thread frame interval: {0:0.00} {1}", mainThreadFrameTime, " ms"));
+                if (hasGpuData && appGpuRenderTime > 0.0f)
                 {
                     insights.Add(string.Format("gpu time: {0:0.00} {1}", appGpuRenderTime, " ms"));
                 }
@@ -694,7 +745,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
             float midFrameCPURunningTime = GetFloatVal(GetNodeVal(metrics, "main_thread_mid_frame_run_ratio"), "running_time");
 
             float topFrameTime = GetFloatVal(metrics, "top_main_thread_frame_time");
-            if (topFrameTime > kCPUTimeMax)
+            if (topFrameTime > kTopFrameTimeMax)
             {
                 insights.Add(string.Format("Top main thread frame time: {0:0.00} {1}", topFrameTime, " ms"));
 
@@ -895,7 +946,10 @@ namespace Meta.XR.RuntimeOptimizer.Editor.PerformanceInsight
 
             insights.drawcallCount = runtimeSnapshot["totalDrawcount"].AsInt;
             insights.totalTriangleCount = (uint)runtimeSnapshot["totalTriangleCount"].AsInt;
-            insights.MSAALevel = (int)GetFloatVal(GetNodeVal(runtimeMetrics, "MSAA"), "mean");
+            JSONObject msaaNode = GetNodeVal(runtimeMetrics, "MSAA");
+            insights.MSAALevel = HasSamples(msaaNode)
+                ? (int)GetFloatVal(msaaNode, "mean")
+                : InsightData.MSAAUnavailable;
 
             List<InsightTrigger> tiggers = GenerateTriggerts(insights.insightTriggersMap, runtimeMetrics, runtimeSnapshot);
             foreach (var trigger in tiggers)

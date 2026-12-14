@@ -41,10 +41,11 @@ MonoBehaviour:
   meshRendererLayer: 21
   overlayDepth: 10
   useOverlay: 1
-  inspectedDataEnabled: 0101
+  inspectedDataEnabled: 010101y
   inspectedDataAssets:
   - {fileID: 11400000, guid: 7d2b5c7a7c5e53542ab61e3e1f5a2785, type: 2}
   - {fileID: 11400000, guid: 168f7a776bb65884397aab8376e40c7d, type: 2}
+  - {fileID: 11400000, guid: e0c1f056aa2264b3aa9e78d1caf12193, type: 2}
   useCustomIntegrationConfig: 0
   customIntegrationConfigClassName: 
   hierarchyViewShowsPrivateMembers: 0
@@ -52,3 +53,6 @@ MonoBehaviour:
   toggleFollowTranslationButton: 0
   toggleFollowRotationButton: 0
   immersiveDebuggerToggleDisplayButton: 2
+  immersiveDebuggerToggleDisplayHandGesture: 2
+  useEyeGazePointing: 1
+  useMicrogestureScrolling: 1

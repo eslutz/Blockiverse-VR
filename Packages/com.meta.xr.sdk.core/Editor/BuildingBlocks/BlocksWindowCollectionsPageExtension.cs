@@ -129,6 +129,20 @@ namespace Meta.XR.BuildingBlocks.Editor
         {
             _collectionTags = BlocksContentManager.RemoteCollectionTags.ToList();
             RefreshCollectionBlockCounts();
+
+            // Remote collections can reference blocks from SDKs that aren't installed in this project
+            _collectionTags = _collectionTags
+                .Where(tag => tag == CustomTagBehaviors.AllBuildingBlocksCollection
+                              || (_collectionBlockCounts.TryGetValue(tag, out var count) && count > 0))
+                .ToList();
+
+            var selectedCollection = SelectedCollection.Value;
+            if (selectedCollection != null && !_collectionTags.Contains(selectedCollection.Tag))
+            {
+                SelectedCollection.Reset();
+                RefreshBlockList();
+            }
+
             ReturnToCollections(); // Refreshes the variables to set to current page
         }
 

@@ -93,6 +93,7 @@ public class OVRRuntimeSettings : OVRRuntimeAssetsBase
     }
 
     [SerializeField] private bool enableFaceTrackingVisemesOutput = false;
+
     public bool EnableFaceTrackingVisemesOutput
     {
         get => enableFaceTrackingVisemesOutput;
@@ -152,8 +153,57 @@ public class OVRRuntimeSettings : OVRRuntimeAssetsBase
 
     public bool QuestVisibilityMeshOverriden = false;
 
+    [SerializeField] private bool fovSimulationEnabled;
+    [Tooltip("Whether the 58 by 54 degree design area guideline is drawn in VR glasses field of view simulation.")]
+    [SerializeField] private bool fovSimulationDrawDesignAreaGuideline = true;
+
+    internal bool FovSimulationEnabled
+    {
+        get => fovSimulationEnabled;
+        set => fovSimulationEnabled = value;
+    }
+
+    internal bool FovSimulationDrawDesignAreaGuideline
+    {
+        get => fovSimulationDrawDesignAreaGuideline;
+        set => fovSimulationDrawDesignAreaGuideline = value;
+    }
+
 
 #if UNITY_EDITOR
+    internal static void SetAndroidFovSimulationEnabled(
+        OVRRuntimeSettings settings,
+        bool enabled,
+        string source)
+    {
+        if (settings == null)
+        {
+            return;
+        }
+
+        if (settings.FovSimulationEnabled == enabled)
+        {
+            return;
+        }
+
+        settings.FovSimulationEnabled = enabled;
+        CommitRuntimeSettings(settings);
+        OVRFovSimulationTelemetry.SendSettingChanged(source, enabled);
+    }
+
+    internal static void SetAndroidFovSimulationDrawDesignAreaGuideline(
+        OVRRuntimeSettings settings,
+        bool enabled)
+    {
+        if (settings == null || settings.FovSimulationDrawDesignAreaGuideline == enabled)
+        {
+            return;
+        }
+
+        settings.FovSimulationDrawDesignAreaGuideline = enabled;
+        CommitRuntimeSettings(settings);
+    }
+
     /// <summary>
     /// Returns the path to the OVRRuntimeSettings asset in the project as a string.
     /// </summary>

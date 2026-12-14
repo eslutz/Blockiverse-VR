@@ -94,9 +94,14 @@ namespace Blockiverse.Tests.EditMode
         [TestCase("work_plank", BlockiverseSurfaceFamily.Wood)]
         [TestCase("leafmoss", BlockiverseSurfaceFamily.Leaf)]
         [TestCase("snowpack", BlockiverseSurfaceFamily.Snow)]
-        // Hard, non-porous materials are indistinguishable underfoot.
-        [TestCase("clearpane_glass", BlockiverseSurfaceFamily.Stone)]
-        [TestCase("rustcore_ore", BlockiverseSurfaceFamily.Stone)]
+        [TestCase("loose_loam", BlockiverseSurfaceFamily.PackedEarth)]
+        [TestCase("pale_sand", BlockiverseSurfaceFamily.Sand)]
+        [TestCase("clearpane_glass", BlockiverseSurfaceFamily.Glass)]
+        [TestCase("rustcore_ore", BlockiverseSurfaceFamily.Metal)]
+        [TestCase("charred_log", BlockiverseSurfaceFamily.Wood)]
+        [TestCase("snow_block", BlockiverseSurfaceFamily.Snow)]
+        [TestCase("mirror_pane", BlockiverseSurfaceFamily.Glass)]
+        [TestCase("frostglass", BlockiverseSurfaceFamily.Glass)]
         public void BlocksMapToTheSurfaceTheySoundLikeUnderfoot(string canonicalId,
                                                                 BlockiverseSurfaceFamily expected)
         {
@@ -106,9 +111,59 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void FluidsResolveToTheWaterSurface()
+        public void ContactFollowsTheCenterUntilOnlyTheCapsuleEdgeHasSupport()
         {
-            foreach (BlockId fluid in new[] { BlockRegistry.Freshwater, BlockRegistry.Brine, BlockRegistry.Emberflow })
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
+            world.SetBlock(new BlockPosition(4, 3, 5), BlockRegistry.WorkPlank);
+            world.SetBlock(new BlockPosition(5, 3, 5), BlockRegistry.Graystone);
+
+            AssertContact(world, 4.99f, 5.5f, BlockiverseSurfaceFamily.Wood);
+            AssertContact(world, 5f, 5.5f, BlockiverseSurfaceFamily.Stone);
+            AssertContact(world, 5.01f, 5.5f, BlockiverseSurfaceFamily.Stone);
+            // The capsule is still supported by the plank. The plant ahead has no collision.
+            world.SetBlock(new BlockPosition(5, 3, 5), BlockRegistry.Reedgrass);
+            AssertContact(world, 5.08f, 5.5f, BlockiverseSurfaceFamily.Wood);
+            AssertContact(world, 5.12f, 6.12f, BlockiverseSurfaceFamily.Wood);
+            Assert.That(BlockiverseLocomotionFeedback.TryResolveSurface(world, Capsule(5.18f, 6.18f), out _), Is.False,
+                "A box probe would reach the corner, a circular footprint does not.");
+        }
+
+        [Test]
+        public void GroundCoverAndWadingChangeTheFirstStepAndClearWithoutCaching()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 2);
+            world.SetBlock(new BlockPosition(6, 3, 5), BlockRegistry.WorkPlank);
+            var cover = new BlockPosition(6, 4, 5);
+            foreach (var pair in new[]
+            {
+                (BlockRegistry.Freshwater, BlockiverseSurfaceFamily.Water),
+                (BlockRegistry.BrineFlow, BlockiverseSurfaceFamily.Water),
+                (BlockRegistry.Emberflow, BlockiverseSurfaceFamily.Wood),
+                (BlockRegistry.FallenLeaves, BlockiverseSurfaceFamily.Leaf),
+                (BlockRegistry.SnowLichen, BlockiverseSurfaceFamily.Snow),
+                (BlockRegistry.Air, BlockiverseSurfaceFamily.Wood)
+            })
+            {
+                world.SetBlock(cover, pair.Item1);
+                AssertContact(world, 6.5f, 5.5f, pair.Item2);
+            }
+        }
+
+        static Bounds Capsule(float x, float z) =>
+            new(new Vector3(x, 4.81f, z), new Vector3(0.4f, 1.6f, 0.4f));
+
+        static void AssertContact(VoxelWorld world, float x, float z, BlockiverseSurfaceFamily expected)
+        {
+            Assert.That(BlockiverseLocomotionFeedback.TryResolveSurface(world, Capsule(x, z), out var surface), Is.True);
+            Assert.That(surface, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void OnlyAqueousFluidsResolveToTheWaterSurface()
+        {
+            Assert.That(BlockiverseBlockFeedbackCues.SurfaceForBlock(BlockRegistry.Default, BlockRegistry.Emberflow),
+                Is.Not.EqualTo(BlockiverseSurfaceFamily.Water));
+            foreach (BlockId fluid in new[] { BlockRegistry.Freshwater, BlockRegistry.Brine, BlockRegistry.BrineFlow })
             {
                 Assert.That(BlockiverseBlockFeedbackCues.SurfaceForBlock(BlockRegistry.Default, fluid),
                     Is.EqualTo(BlockiverseSurfaceFamily.Water));

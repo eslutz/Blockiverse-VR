@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""WCAG contrast for the Hearthstone palette.
+"""Check both Field Journal palettes in the shipped USS, including disabled text."""
+from pathlib import Path
+import re
 
-Warm-on-warm is the direction's stated risk, so every foreground/background pair that ships has
-to be computed rather than eyeballed. 4.5:1 is the floor, including disabled text -- a control
-faded until it is unreadable reads as a rendering fault at 0.95 m, not as unavailable.
-"""
 
 def lin(c):
     c /= 255
@@ -20,57 +18,37 @@ def ratio(fg, bg):
     hi, lo = max(a, b), min(a, b)
     return (hi + 0.05) / (lo + 0.05)
 
-# Surfaces darkened from the direction sketch. Warm mid-tones need headroom above them, and a
-# darker panel also throws less light at the eye in an unlit cave.
-SURFACES = {
-    "panel":   "#2A241E",
-    "header":  "#1E1915",
-    "control": "#372F27",
-    "hover":   "#4A3F34",
-    "muted":   "#241F1A",
-    "void":    "#120F0B",
-    "ember":   "#E2703A",
-}
 
-# Signal colours are all earth pigments so they stay in the family: ember (action), moss
-# (confirmed), ochre (refused), oxide (rejected). Each ships in two values -- a fill and a
-# lighter text tone -- because the fill values are too dark to read as type on a dark panel.
-FOREGROUNDS = {
-    "ink":         "#EDE2D0",
-    "ink-soft":    "#CBB89B",
-    "dim":         "#B9A88F",
-    "disabled":    "#A5947C",
-    "ember-text":  "#F5A374",
-    "moss-text":   "#A3B472",
-    "ochre-text":  "#E0B475",
-    "oxide-text":  "#E08878",
-    "on-ember":    "#201408",
-}
+def palette(uss, selector):
+    block = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", uss)
+    if not block:
+        raise ValueError(f"Missing {selector}")
+    return dict(re.findall(r"--hs-([\w-]+):\s*(#[a-fA-F0-9]{6});", block[1]))
 
-PAIRS = [
-    ("ink", "panel"), ("ink", "header"), ("ink", "control"), ("ink", "hover"), ("ink", "muted"),
-    ("ink-soft", "panel"), ("ink-soft", "control"), ("ink-soft", "hover"),
-    ("dim", "panel"), ("dim", "header"), ("dim", "control"), ("dim", "void"),
-    ("disabled", "muted"), ("disabled", "panel"),
-    ("ember-text", "panel"), ("ember-text", "header"), ("ember-text", "void"), ("ember-text", "control"),
-    ("moss-text", "panel"), ("ochre-text", "panel"), ("oxide-text", "panel"),
-    ("moss-text", "header"), ("ochre-text", "header"), ("oxide-text", "header"),
-    ("on-ember", "ember"),
-]
 
-print(f"{'foreground':<10} on {'surface':<9} {'ratio':>6}   verdict")
-print("-" * 46)
-fails = []
-for f, s in PAIRS:
-    r = ratio(FOREGROUNDS[f], SURFACES[s])
-    ok = r >= 4.5
-    if not ok:
-        fails.append((f, s, r))
-    print(f"{f:<10} on {s:<9} {r:>6.2f}   {'ok' if ok else 'FAILS 4.5:1'}")
+def main():
+    path = Path(__file__).resolve().parents[2] / "Assets/Blockiverse/UI/Styles/Tokens.uss"
+    uss = path.read_text(encoding="utf-8")
+    pairs = [(fg, bg)
+             for fg in ("ink", "ink-soft", "dim", "accent", "moss-text", "oxide-text", "ochre-text")
+             for bg in ("panel", "control", "chip", "pressed", "hover")]
+    pairs += [("on-accent", "accent"), ("disabled", "muted"), ("ink", "selection")]
+    failed = False
+    for name, selector in (("Light", ":root"), ("Dark", ".journal-dark")):
+        colors = palette(uss, selector)
+        readings = [(ratio(colors[f], colors[s]), f, s) for f, s in pairs]
+        minimum, ink, paper = min(readings)
+        print(f"{name} | {len(pairs)} text pairs | lowest {minimum:.2f}:1 ({ink} on {paper})")
+        for value, fg, bg in readings:
+            if value < 4.5:
+                failed = True
+                print(f"FAIL {fg} on {bg} = {value:.2f}:1")
+        for meter in ("health", "stamina"):
+            if ratio(colors[meter], colors["chip"]) < 3:
+                failed = True
+                print(f"FAIL {meter} meter below 3:1 on chip")
+    return int(failed)
 
-if fails:
-    print("\nBelow the floor -- these need lightening before they ship:")
-    for f, s, r in fails:
-        print(f"  {f} on {s}: {r:.2f}")
-else:
-    print("\nEvery pair clears 4.5:1.")
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,13 +1,14 @@
 # Voxel Survival/Crafting Game Menu Specification
 
+This document defines the game menus, screen-to-screen flows, menu actions, UI state rules, and implementation-ready menu behavior for the voxel survival/crafting game.
+
 In Comfort → Controls & view, **Survival mining** selects **Swing** (default) or
 **Trigger**. Save this per player across worlds. Only Trigger shows **Toggle to Mine**.
 Preserve that preference when switching back to Swing. Show a strike prompt for Swing,
 a duration for Trigger and percentage progress for either method. Creative is unchanged.
 
-This document defines the game menus, screen-to-screen flows, menu actions, UI state rules, and implementation-ready menu behavior for the voxel survival/crafting game.
-
-The goal is to keep menus data-driven and easy to convert into game logic.
+This document includes target features and early wireframes. For the current Quest
+build the Field Journal requirements below take precedence over those examples.
 
 ---
 
@@ -27,6 +28,37 @@ The goal is to keep menus data-driven and easy to convert into game logic.
 - Confirmation dialogs should be used for destructive actions, including deleting worlds, dropping all items, overwriting saves, resetting settings, or quitting without saving.
 
 ---
+
+### 1.1 Field Journal on Quest
+
+- In Comfort, select **Light** (parchment and evergreen) or **Dark** (warm brown and
+  amber). Save that choice across sessions. The world clock never switches themes.
+  Use the same palette, Zilla Slab headings, Barlow text and rounded slots on every
+  route, including title, settings, inventory, crafting, storage and pause.
+- Keep ten hotbar positions centred on the original strip. Fit the compact health and
+  stamina panel entirely to its left. Align the day, time and biome panel with the left
+  edge of health. Match that inset at the rightmost edge of the recipe paper. Rotate
+  around its top right so the visible margin survives different ingredient counts.
+  Scale the panels and offsets together with the user's UI scale.
+- A slot shows the name of its current item while pointed at or focused. Clear it on
+  exit, loss of focus, page change and close. The active slot keeps a distinct border.
+  Selecting or holding an item must never create a permanent caption.
+- Preserve native XR rays and world interaction. Only active controls receive input.
+  The clock, status and pin have no colliders. A progress meter cannot accept input.
+- With two controllers, the support grip opens Screens. Turning the tracked
+  support wrist toward the player shows shortcuts to the four destinations.
+  The shortcuts and their collider disappear on tracking loss or when the player
+  enables **Use One Controller**. The chosen hand then owns the ray and item.
+  Grip with B or Y opens Screens. Grip with a
+  stick click pauses or goes back. Grip with horizontal stick movement turns, and
+  vertical movement cycles hotbar slots. Return the stick to centre between steps.
+  Grip with A or X toggles editing. Releasing a modifier during a turn cannot start
+  movement or a teleport.
+- In Teleport mode, hold the stick forward to aim and release to land.
+  The ground ring follows a valid destination across chunk boundaries. It
+  shows the space needed by the player’s collision capsule. A vertical face
+  or an overhang with too little headroom is invalid. The arc can pass through
+  grass and stop on water. An interrupted selection must not move the player.
 
 ## 2. Global UI Input Rules
 
@@ -462,21 +494,15 @@ uniquify clashing names (" (2)", " (3)", …); deleting opens the shared confirm
 
 **Purpose:** In-world overlay for survival, hotbar, crosshair, tool state, and contextual prompts.
 
-**Mockup:**
+**Quest layout** (the bottom row is one horizontal band)
 
 ```txt
-+------------------------------------------------------------+
-| Day 18  14:32                         Biome: Meadow        |
-|                                                            |
-|                         +                                  |
-|                                                            |
-|                                                            |
-| Target: Rosycopper Bloom                                   |
-| Tool: Knapped Flint Pickaxe    Mine Time: 2.0s              |
-|                                                            |
-| Health: ████████░░  Stamina: ██████░░░░  Heat: OK          |
-| [1]Pickaxe [2]Spade [3]Axe [4]Glowwick [5]Food [6]...    |
-+------------------------------------------------------------+
+[Day 18   14:32   Meadow]                       [Pinned recipe]
+                                                  Glass   1/1
+                                                  Tin     0/1
+
+[Health  ███████░]   [1] [2] [3] [4] [5] [6] [7] [8] [9] [10]
+[Stamina ██████░░]
 ```
 
 **HUD elements:**
@@ -535,13 +561,35 @@ uniquify clashing names (" (2)", " (3)", …); deleting opens the shared confirm
 | Return to Title | `pause.return_to_title_requested` | Confirms if unsaved changes exist; unloads world |
 | Quit Game | `pause.quit_requested` | Confirms if unsaved changes exist; exits app |
 
+**System interruptions**
+
+When Android pauses the app, an OpenXR session loses input focus or the wearer
+leaves, stop local control. Hide the hands, equipped item and both controller
+rays. Cancel pending teleports, including a release already accepted by the
+locomotion provider. If the gameplay HUD was open, show Pause. Keep an open
+menu or text field in place so the player can finish it.
+
+In a solo world, the pause route stops the world clock and gameplay simulation.
+A host or guest pauses only local actions. The shared clock and connection
+continue. A player coming back must release the active controls before the
+game accepts a fresh press. One-controller mode requires only the active hand.
+Resume the world explicitly from Pause. A loading transition keeps its own
+movement lock.
+
 ---
 
 ### 6.8 Inventory Menu
 
-**Purpose:** Manage hotbar, backpack, equipment, held items, and quick crafting.
+On Quest the backpack has 34 slots in pages of ten. The ten hotbar destinations stay
+visible. Select a backpack stack, select a hotbar destination and press **Swap**.
+**Hold** closes the menu and equips the selected stack. **Use** consumes one eligible
+item. **Drop One** releases one unit with its original properties. A pending transfer
+cannot be submitted twice. UI and in-world uses go through the same inventory model.
+For a tool with wear, the inventory preview reports remaining and maximum
+durability. A stackable item shows its count. Using a Clean Water Flask to
+drink or till dry soil leaves a Water Flask in the slot that held the full one.
 
-**Mockup:**
+**Extended equipment concept for future versions**
 
 ```txt
 +--------------------------------------------------------------------+
@@ -740,22 +788,11 @@ all — with a single slot, "pin" from any source is unambiguous and the missing
 mattering, because pinning something else is the removal. The §3 table's singular "tracked recipe
 materials" and the §6.6 HUD row's plural "requirements" are reconciled in favour of the singular.
 
-**Three entry points write the same slot:**
-
-| Source | Action |
-|---|---|
-| Crafting Menu | `crafting.toggle_pin_recipe` |
-| Campfire | `campfire.pin_recipe` |
-| Prep Board | `prep_board.pin_recipe` |
-
-A station recipe and a handcraft recipe therefore compete for one slot, and the rule is simply
-last-write-wins: whichever the player pinned most recently is the one shown. The overlay records
-which source the pinned recipe came from so it can label a station requirement — a recipe pinned
-at a campfire is not craftable by hand, and the HUD must not imply otherwise.
-
-`crafting.toggle_pin_recipe` is a toggle: pinning the recipe already in the slot clears it. The
-station actions are pin-only, because a station screen has no "currently pinned" affordance to
-toggle against; to clear from a station, pin something else or unpin from the Crafting Menu.
+The Crafting menu and the timed station page both toggle this same recipe slot. The
+station page uses the active recipe or its available output. Pinning the current
+recipe again clears it. Selecting a different recipe replaces the previous pin.
+Show the required station when a recipe cannot be made by hand. The Campfire and Prep
+Board concepts below use that same slot if added as separate screens.
 
 #### State and lifetime
 
@@ -763,7 +800,7 @@ toggle against; to clear from a station, pin something else or unpin from the Cr
 |---|---|---|
 | Authority | **Client-local** | A pin changes no world state, so host authority buys nothing. This is the same carve-out player vitals already have, and it keeps pinning off the survival command channel entirely. |
 | Persistence | **Session-only** | Not written to the save. Avoids touching the player save for a HUD convenience. |
-| On successful craft | **Auto-unpin** | Crafting the pinned recipe is the goal completing; leaving it pinned means the player must dismiss it manually every time. |
+| On successful craft or collection | **Auto-unpin** | Only the matching result clears the pin. |
 | On world unload | Cleared | Session state does not survive leaving the world. |
 
 Auto-unpin fires only when the **pinned** recipe is successfully crafted. Crafting anything else
@@ -784,8 +821,7 @@ the Crafting Menu already uses. There is no second source of truth for "can I ma
 |---|---|---|
 | (none) | `hud.recipe_pin_update` | Emitted when the pinned recipe or the player's inventory changes; refreshes the overlay |
 
-The overlay has no interactive elements of its own. Every state change comes from one of the
-three pin actions above or from an inventory update.
+The overlay accepts no pointer input. Refresh it when the pin or the inventory changes.
 
 #### Not the item pin
 
@@ -799,7 +835,12 @@ its own HUD cost and no action id of its own, which is what marked it as a lefto
 
 **Purpose:** Move items between player inventory and a container.
 
-**Mockup:**
+The Quest page shows twelve storage positions at a time with previous and next page
+controls. The ten hotbar slots let the player change the held stack. **Deposit Held**
+stores it. Selecting an occupied storage slot withdraws that stack. Reject a transfer
+when it cannot fit. Close when its block disappears or the player walks out of reach.
+
+**Extended container concept for future versions**
 
 ```txt
 +--------------------------------------------------------------------+
@@ -886,36 +927,21 @@ if craftProgress >= recipe.time:
 
 ### 6.13 Clay Kiln Menu
 
-**Purpose:** Smelt clay, glass, copper, tin-like ore, salt, and crystal dust.
+A Clay Kiln has **two** input slots, one fuel slot and one output. The second input
+supports recipes such as Clearpane Glass plus a Paletin Bar for a Mirror Pane.
 
-**Mockup:**
+| Action | Result |
+|---|---|
+| Select a hotbar slot | Change the held item without closing the station. |
+| Add Input or Add Fuel | Deposit one held item in the appropriate section. |
+| Point at an input and press the trigger | Withdraw that exact stack, preserving contents and durability. |
+| Take Input or Take Fuel | Withdraw the available stack into the player inventory if it fits. |
+| Collect | Take the finished output. |
+| Pin or Unpin | Change the single passive HUD recipe. |
+| Close | Leave the station running in the world. |
 
-```txt
-+------------------------------------------------------------+
-| Clay Kiln                                        [X Close] |
-+------------------------------------------------------------+
-| Input      [ Raw Rosycopper x2 ]                           |
-| Fuel       [ Embercoal x1       ]  Burn: ███████░ 61s      |
-| Output     [ Rosycopper Bar x1  ]                          |
-|                                                            |
-| Smelt Progress: █████░░░░░  7s / 12s                       |
-|                                                            |
-| Recipe: Raw Rosycopper x2 -> Rosycopper Bar x1             |
-+------------------------------------------------------------+
-| [ Add Fuel ] [ Take Output ] [ Recipe List ] [ Close ]     |
-+------------------------------------------------------------+
-```
-
-**Actions:**
-
-| Element | Action ID | Logic |
-|---|---|---|
-| Input slot | `kiln.set_input` | Accepts item matching kiln recipe |
-| Fuel slot | `kiln.set_fuel` | Accepts fuel item |
-| Output slot | `kiln.take_output` | Transfers output to player inventory |
-| Add Fuel | `kiln.quick_add_fuel` | Adds highest-priority fuel from inventory |
-| Recipe List | `kiln.open_recipe_list` | Opens Crafting Menu filtered to kiln recipes |
-| Close | `kiln.close` | Saves station state and returns to HUD |
+The host owns elapsed ticks. Show the remaining time and a read-only progress bar.
+Leaving the area or losing the station ends the active view.
 
 ---
 
@@ -1156,6 +1182,7 @@ see the bookmark-store rule in the networking ruleset.
 | Stop Session | `multiplayer.stop_session` | Host/client session active or disconnecting | Host attempts save-on-shutdown, then stops session; client disconnects. |
 | Address input | `multiplayer.set_address` | No active session | Updates pending join address (host:port accepted). |
 | Password input | `multiplayer.set_password` | No active session | Updates the pending join secret; a freshly typed password wins over a bookmarked one. |
+| Remember room passwords | `bv-lan-remember-passwords` | No active session | The label discloses plain text storage. Confirm turning this off to clear all saved room passwords and prevent future saves. Cancel or Back leaves them unchanged. |
 | Encrypted toggle | `multiplayer.toggle_encrypted` | No active session | Sets whether the pending join validates the server's TLS certificate. |
 | Close | `lan_multiplayer.close` | Always | Returns to previous screen. |
 
@@ -1172,9 +1199,36 @@ see the bookmark-store rule in the networking ruleset.
 | `disconnected` | `LAN session ended. Join again when the host is available.` |
 | `failed` | Show failure reason if available; otherwise `LAN session failed.` |
 
-Host shutdown save failures first keep the session alive; repeated failures allow the host to stop anyway with an explicit "without latest shutdown save" warning.
+A guest enters the HUD once both the world and the player's inventory have
+arrived from the host on this connection. The arrival order does not matter.
+Leaving the session clears the guest's local copy of the inventory, shared
+crate, selected slot and tracked item. The host retains the inventory for
+the same player on reconnect. The client remembers the slot number in
+memory until the destination changes or the game exits. On reconnect to
+the same host, port and transport, it reselects that slot after the first
+fresh inventory arrives. The other players only see a held item once the
+local rig reports hand tracking again.
+
+A refused login stays in LAN Multiplayer with a localized reason. Peer
+names and messages are shown as plain text. After a host disconnect,
+closing the reconnect screen returns to Title.
+
+The host may save a running shared world. Guests have no **Save Game** action.
+Return to Title waits for the local network session to stop before rebuilding
+the title world. A failed save keeps the current solo or hosted game open,
+even after retries. The separate **Stop** command allows a forced stop
+after repeated save failures and reports that the last save failed.
 
 Voice communication uses Meta Quest party chat. Blockiverse VR does not capture or transmit microphone audio in the LAN protocol.
+
+**Optional Quest invites ([#317](../plans/quest-social-sessions.md)).** Keep the LAN list and direct
+address entry usable without platform services. In enabled builds, eligible hosts may opt into an
+**Invite on Quest** action with **Same Wi-Fi required** beside it. Open the native invite panel.
+An eligible recipient confirms a world change before saving or disconnecting. A failed save,
+expired invite or cancelled switch preserves the current world. Child, offline and unresolved
+accounts retain normal LAN access with fallback presentation. These invite actions are hidden
+unless the build enables BLOCKIVERSE_QUEST_INVITES. Leave a running session through
+the usual save and quit flow before accepting an invitation in Multiplayer.
 
 ---
 
@@ -1597,15 +1651,17 @@ Routed world-space menus place themselves by game state, not per panel:
   height, and where the player has walked cannot move it. Walk away and it stays put,
   like a sign at spawn.
 - **Session state (in-world play):** pause, inventory, settings and other routed menus
-  use a **lazy follow**: they open in front of the player at head height with no pitch,
-  hold that pose while the head stays within a `followYawThreshold` (30°) cone and the
-  player stays within `followDistanceThreshold` (1.5 m), then glide (exponential
-  smoothing, `followSmoothing` 0.35 s) to a fresh pose in front of the player. Never
-  gaze-locked; navigating within a menu stack keeps the current pose.
-- The gameplay HUD (including the wrist menu) keeps its own hand/head attachment and is
-  not routed through this model. There is no separate quick block menu: an arbitrary
-  block/tool slot is picked directly on the hotbar strip via ray + trigger, or through
-  the block catalog reachable from the wrist menu.
+  use **lazy follow**. They open 0.95 m ahead and 0.38 m below the eyes at a
+  fixed 10° tilt. They retain this world pose inside a 30° yaw cone and 1.5 m
+  horizontal threshold. Virtual vertical movement moves the menu by the same
+  amount so a player can still point while swimming or flying. Small changes
+  in head height leave the target alone. A physical height change over 0.30 m
+  or crossing the yaw or horizontal threshold starts a smooth glide (0.35 s).
+  Navigation keeps the current pose and vertical reference across screens.
+- Gameplay strips follow the player's own head. Two-controller shortcuts
+  follow the support wrist. Hand and mode changes update them immediately.
+  Select a block or tool on the hotbar by pointing and pressing the trigger.
+  The Creative catalog is also available through **Screens → Blocks**.
 
 ### 10.2 Autosave Rules
 

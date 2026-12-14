@@ -1,4 +1,5 @@
 using System;
+using Blockiverse.Core;
 using System.Collections.Generic;
 using Blockiverse.Voxel;
 using UnityEngine;
@@ -49,7 +50,18 @@ namespace Blockiverse.Gameplay
         SwimStroke,
         SubmergedLoop,
         EmberflowLoop,
-        Landing
+        Landing,
+        WindLoop,
+        MoltenShore,
+        Quench,
+        Bandage,
+        // Keep existing serialized cue numbers stable.
+        UiSetting,
+        UiPage,
+        UiSlot,
+        UiSwap,
+        UiPin,
+        UiUnpin
     }
 
     /// <summary>
@@ -82,16 +94,23 @@ namespace Blockiverse.Gameplay
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(AudioSource))]
-    public sealed class BlockiverseAudioCuePlayer : MonoBehaviour
+    public sealed partial class BlockiverseAudioCuePlayer : MonoBehaviour
     {
         [SerializeField] AudioSource audioSource;
         [SerializeField] BlockiverseFeedbackSettings feedbackSettings;
         [SerializeField] CreativeInteractionController interactionController;
+        SceneBinding<CreativeInteractionController> controllerBinding;
         [SerializeField] AudioClip blockBreakClip;
         [SerializeField] AudioClip blockPlaceClip;
         [SerializeField] AudioClip uiSelectClip;
         [SerializeField] AudioClip uiConfirmClip;
         [SerializeField] AudioClip uiCancelClip;
+        [SerializeField] AudioClip uiSettingClip;
+        [SerializeField] AudioClip uiPageClip;
+        [SerializeField] AudioClip uiSlotClip;
+        [SerializeField] AudioClip uiSwapClip;
+        [SerializeField] AudioClip uiPinClip;
+        [SerializeField] AudioClip uiUnpinClip;
         [SerializeField] AudioClip[] footstepClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip inventoryOpenClip;
         [SerializeField] AudioClip inventoryCloseClip;
@@ -114,6 +133,7 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip thunderNearClip;
         [SerializeField] AudioClip thunderFarClip;
         [SerializeField] AudioClip snowWindLoopClip;
+        [SerializeField] AudioClip windLoopClip;
         [SerializeField] AudioClip caveAmbienceLoopClip;
         [SerializeField] AudioClip dayAmbienceLoopClip;
         [SerializeField] AudioClip nightAmbienceLoopClip;
@@ -121,11 +141,14 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip multiplayerLeaveClip;
         [SerializeField] AudioClip eatClip;
         [SerializeField] AudioClip drinkClip;
+        [SerializeField] AudioClip bandageClip;
         [SerializeField] AudioClip waterScoopClip;
         [SerializeField] AudioClip waterSplashClip;
-        [SerializeField] AudioClip swimStrokeClip;
+        [SerializeField] AudioClip[] swimStrokeClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip submergedLoopClip;
         [SerializeField] AudioClip emberflowLoopClip;
+        [SerializeField] AudioClip moltenShoreClip;
+        [SerializeField] AudioClip quenchClip;
         [SerializeField] AudioClip landingClip;
         // The Classic Block Sounds easter egg: the original synthesized cues,
         // kept alive so break/place can be switched back to how they used to sound.
@@ -142,11 +165,12 @@ namespace Blockiverse.Gameplay
 
         bool subscribed;
         int footstepClipIndex;
+        int swimStrokeIndex;
         int toolHitSoftIndex;
         int toolHitStoneIndex;
         AudioSource[] worldSpaceSources = Array.Empty<AudioSource>();
+        BlockiverseAudioCue[] spatialCues = Array.Empty<BlockiverseAudioCue>();
         int worldSpaceSourceIndex;
-        readonly Dictionary<BlockiverseAudioCue, AudioSource> loopSources = new();
         readonly Dictionary<BlockiverseSurfaceFamily, int> footstepSurfaceIndices = new();
 
         public event Action<BlockiverseAudioCue, AudioClip> CuePlayed;
@@ -158,7 +182,7 @@ namespace Blockiverse.Gameplay
         public void Configure(CreativeInteractionController controller)
         {
             Unsubscribe();
-            interactionController = controller;
+            controllerBinding.Assign(ref interactionController, controller);
             Subscribe();
         }
 
@@ -174,8 +198,15 @@ namespace Blockiverse.Gameplay
         // mix -- thunder, whose distance decides how loud it should be. It folds in inside
         // ResolveVolume rather than at the PlayOneShot call, so master volume, the category bus
         // and mute-all remain the single gate and a caller cannot scale its way past them.
-        public void PlayCue(BlockiverseAudioCue cue, float volumeScale)
+        public void PlayCue(BlockiverseAudioCue cue, float volumeScale) => PlayCue(cue, volumeScale, false);
+
+        public void PlaySwimStroke(bool headSubmerged) =>
+            PlayCue(BlockiverseAudioCue.SwimStroke, 1f, headSubmerged);
+
+        void PlayCue(BlockiverseAudioCue cue, float volumeScale, bool headSubmerged)
         {
+            if (!isActiveAndEnabled)
+                return;
             if (IsLoopCue(cue))
             {
                 StartLoop(cue);
@@ -183,15 +214,17 @@ namespace Blockiverse.Gameplay
             }
 
             EnsureReferences();
-            AudioClip clip = ResolveClip(cue);
-            if (clip == null || audioSource == null)
-                return;
-
+            // A muted stroke must not consume the next take in the rotation.
             float resolvedVolume = ResolveVolume(cue, volumeScale);
-            if (resolvedVolume <= 0f)
+            if (resolvedVolume <= 0f || audioSource == null)
                 return;
 
-            audioSource.PlayOneShot(clip, resolvedVolume);
+            AudioClip clip = ResolveClip(cue);
+            if (clip == null)
+                return;
+
+            if (!TryPlayEnvironmentalShot(cue, clip, volumeScale, resolvedVolume, headSubmerged))
+                audioSource.PlayOneShot(clip, resolvedVolume);
             CuePlayed?.Invoke(cue, clip);
         }
 
@@ -199,6 +232,8 @@ namespace Blockiverse.Gameplay
 
         public void PlayCueAt(BlockiverseAudioCue cue, Vector3 worldPosition, float scale)
         {
+            if (!isActiveAndEnabled)
+                return;
             if (IsLoopCue(cue))
             {
                 StartLoopAt(cue, worldPosition);
@@ -206,57 +241,22 @@ namespace Blockiverse.Gameplay
             }
 
             EnsureReferences();
-            AudioClip clip = ResolveClip(cue);
-            if (clip == null)
-                return;
-
             float resolvedVolume = ResolveVolume(cue) * Mathf.Clamp01(scale);
             if (resolvedVolume <= 0f)
                 return;
 
-            AudioSource source = ResolveWorldSpaceSource();
-            if (source == null)
+            AudioClip clip = ResolveClip(cue);
+            if (clip == null)
                 return;
 
-            source.transform.position = worldPosition;
-            ApplyAttenuation(source, MaxDistanceFor(cue));
-            source.PlayOneShot(clip, resolvedVolume);
-            CuePlayed?.Invoke(cue, clip);
-        }
-
-        public bool StartLoop(BlockiverseAudioCue cue)
-        {
-            return StartLoopInternal(cue, null);
-        }
-
-        public bool StartLoopAt(BlockiverseAudioCue cue, Vector3 worldPosition)
-        {
-            return StartLoopInternal(cue, worldPosition);
-        }
-
-        public bool StopLoop(BlockiverseAudioCue cue)
-        {
-            if (!loopSources.TryGetValue(cue, out AudioSource source))
-                return false;
-
-            loopSources.Remove(cue);
-            DestroyLoopSource(source);
-            return true;
-        }
-
-        public void StopAllLoops()
-        {
-            if (loopSources.Count == 0)
+            if (cue == BlockiverseAudioCue.Quench)
+            {
+                PlayQuench(worldPosition, clip, resolvedVolume);
+                CuePlayed?.Invoke(cue, clip);
                 return;
+            }
 
-            var cues = new List<BlockiverseAudioCue>(loopSources.Keys);
-            foreach (BlockiverseAudioCue cue in cues)
-                StopLoop(cue);
-        }
-
-        public bool IsLoopActive(BlockiverseAudioCue cue)
-        {
-            return loopSources.TryGetValue(cue, out AudioSource source) && source != null;
+            PlaySpatialClip(cue, clip, worldPosition, resolvedVolume);
         }
 
         public void ConfigureClip(BlockiverseAudioCue cue, AudioClip clip)
@@ -277,6 +277,24 @@ namespace Blockiverse.Gameplay
                     break;
                 case BlockiverseAudioCue.UiCancel:
                     uiCancelClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiSetting:
+                    uiSettingClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiPage:
+                    uiPageClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiSlot:
+                    uiSlotClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiSwap:
+                    uiSwapClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiPin:
+                    uiPinClip = clip;
+                    break;
+                case BlockiverseAudioCue.UiUnpin:
+                    uiUnpinClip = clip;
                     break;
                 case BlockiverseAudioCue.Footstep:
                     ConfigureFootstepClips(clip);
@@ -341,6 +359,9 @@ namespace Blockiverse.Gameplay
                 case BlockiverseAudioCue.ThunderFar:
                     thunderFarClip = clip;
                     break;
+                case BlockiverseAudioCue.WindLoop:
+                    windLoopClip = clip;
+                    break;
                 case BlockiverseAudioCue.SnowWindLoop:
                     snowWindLoopClip = clip;
                     break;
@@ -362,6 +383,9 @@ namespace Blockiverse.Gameplay
                 case BlockiverseAudioCue.Eat:
                     eatClip = clip;
                     break;
+                case BlockiverseAudioCue.Bandage:
+                    bandageClip = clip;
+                    break;
                 case BlockiverseAudioCue.Drink:
                     drinkClip = clip;
                     break;
@@ -372,10 +396,16 @@ namespace Blockiverse.Gameplay
                     waterSplashClip = clip;
                     break;
                 case BlockiverseAudioCue.SwimStroke:
-                    swimStrokeClip = clip;
+                    ConfigureSwimStrokeClips(clip);
                     break;
                 case BlockiverseAudioCue.SubmergedLoop:
                     submergedLoopClip = clip;
+                    break;
+                case BlockiverseAudioCue.MoltenShore:
+                    moltenShoreClip = clip;
+                    break;
+                case BlockiverseAudioCue.Quench:
+                    quenchClip = clip;
                     break;
                 case BlockiverseAudioCue.EmberflowLoop:
                     emberflowLoopClip = clip;
@@ -392,8 +422,16 @@ namespace Blockiverse.Gameplay
             footstepClipIndex = 0;
         }
 
+        public void ConfigureSwimStrokeClips(params AudioClip[] clips)
+        {
+            swimStrokeClips = clips ?? Array.Empty<AudioClip>();
+            swimStrokeIndex = 0;
+        }
+
         public bool HasClipForCue(BlockiverseAudioCue cue)
         {
+            if (cue == BlockiverseAudioCue.SwimStroke)
+                return CountAssigned(swimStrokeClips) > 0;
             if (cue == BlockiverseAudioCue.Footstep)
                 return CountAssignedFootstepClips() > 0 || CountAssignedSurfaceClips() > 0;
             if (cue == BlockiverseAudioCue.ToolHitSoft)
@@ -410,12 +448,32 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
-            // Cheap: at most a handful of loop sources, and only while any are
-            // active. Without it, volume changes do not reach a playing loop until
-            // it is stopped and restarted — barely noticeable with a 1.2 s synth
-            // bed, obvious with a 24 s recorded one.
-            if (loopSources.Count > 0)
-                RefreshLoopVolumes();
+            RefreshLoopVolumes(Time.unscaledDeltaTime);
+            RefreshEnvironmentalShots();
+            RefreshSpatialShots();
+            if (feedbackSettings != null && (feedbackSettings.MuteAll || feedbackSettings.MasterVolume <= 0f))
+            {
+                if (audioSource != null && audioSource.isPlaying)
+                    audioSource.Stop();
+                StopSpatialShots();
+            }
+        }
+
+        void RefreshSpatialShots()
+        {
+            for (int i = 0; i < worldSpaceSources.Length; i++)
+            {
+                var source = worldSpaceSources[i];
+                if (source != null && source.isPlaying)
+                    SetLevel(source, ResolveVolume(spatialCues[i]));
+            }
+        }
+
+        void StopSpatialShots()
+        {
+            foreach (var source in worldSpaceSources)
+                if (source != null && source.isPlaying)
+                    source.Stop();
         }
 
         void OnEnable()
@@ -427,6 +485,12 @@ namespace Blockiverse.Gameplay
         void OnDisable()
         {
             StopAllLoops();
+            StopThunder();
+            StopQuench();
+            StopWaterMotion();
+            StopSpatialShots();
+            if (audioSource != null)
+                audioSource.Stop();
             Unsubscribe();
         }
 
@@ -444,13 +508,12 @@ namespace Blockiverse.Gameplay
             if (feedbackSettings == null)
                 feedbackSettings = GetComponent<BlockiverseFeedbackSettings>();
 
-            if (interactionController == null && Application.isPlaying)
-                interactionController = FindFirstObjectByType<CreativeInteractionController>();
+            controllerBinding.Resolve(this, ref interactionController);
         }
 
         void Subscribe()
         {
-            if (subscribed || interactionController == null)
+            if (!isActiveAndEnabled || subscribed || interactionController == null)
                 return;
 
             interactionController.BlockMutationApplied += OnBlockMutationApplied;
@@ -459,10 +522,8 @@ namespace Blockiverse.Gameplay
 
         void Unsubscribe()
         {
-            if (!subscribed || interactionController == null)
-                return;
-
-            interactionController.BlockMutationApplied -= OnBlockMutationApplied;
+            if (subscribed && interactionController != null)
+                interactionController.BlockMutationApplied -= OnBlockMutationApplied;
             subscribed = false;
         }
 
@@ -483,6 +544,8 @@ namespace Blockiverse.Gameplay
 
         AudioClip ResolveClip(BlockiverseAudioCue cue)
         {
+            if (cue == BlockiverseAudioCue.SwimStroke)
+                return ResolveRotating(swimStrokeClips, ref swimStrokeIndex);
             if (cue == BlockiverseAudioCue.Footstep)
                 return ResolveFootstepClip();
 
@@ -554,14 +617,7 @@ namespace Blockiverse.Gameplay
             if (resolvedVolume <= 0f)
                 return;
 
-            AudioSource source = ResolveWorldSpaceSource();
-            if (source == null)
-                return;
-
-            source.transform.position = worldPosition;
-            ApplyAttenuation(source, MaxDistanceFor(cue));
-            source.PlayOneShot(clip, resolvedVolume);
-            CuePlayed?.Invoke(cue, clip);
+            PlaySpatialClip(cue, clip, worldPosition, resolvedVolume);
         }
 
         /// <summary>
@@ -579,14 +635,7 @@ namespace Blockiverse.Gameplay
             if (resolvedVolume <= 0f)
                 return;
 
-            AudioSource source = ResolveWorldSpaceSource();
-            if (source == null)
-                return;
-
-            source.transform.position = worldPosition;
-            ApplyAttenuation(source, MaxDistanceFor(BlockiverseAudioCue.Footstep));
-            source.PlayOneShot(clip, resolvedVolume);
-            CuePlayed?.Invoke(BlockiverseAudioCue.Footstep, clip);
+            PlaySpatialClip(BlockiverseAudioCue.Footstep, clip, worldPosition, resolvedVolume);
         }
 
         public AudioClip ResolveSurfaceFootstepClip(BlockiverseSurfaceFamily surface)
@@ -665,6 +714,12 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSelect => uiSelectClip,
                 BlockiverseAudioCue.UiConfirm => uiConfirmClip,
                 BlockiverseAudioCue.UiCancel => uiCancelClip,
+                BlockiverseAudioCue.UiSetting => uiSettingClip,
+                BlockiverseAudioCue.UiPage => uiPageClip,
+                BlockiverseAudioCue.UiSlot => uiSlotClip,
+                BlockiverseAudioCue.UiSwap => uiSwapClip,
+                BlockiverseAudioCue.UiPin => uiPinClip,
+                BlockiverseAudioCue.UiUnpin => uiUnpinClip,
                 BlockiverseAudioCue.InventoryOpen => inventoryOpenClip,
                 BlockiverseAudioCue.InventoryClose => inventoryCloseClip,
                 BlockiverseAudioCue.CraftSuccess => craftSuccessClip,
@@ -685,6 +740,7 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.RainHeavyLoop => rainHeavyLoopClip,
                 BlockiverseAudioCue.ThunderNear => thunderNearClip,
                 BlockiverseAudioCue.ThunderFar => thunderFarClip,
+                BlockiverseAudioCue.WindLoop => windLoopClip,
                 BlockiverseAudioCue.SnowWindLoop => snowWindLoopClip,
                 BlockiverseAudioCue.CaveAmbienceLoop => caveAmbienceLoopClip,
                 BlockiverseAudioCue.DayAmbienceLoop => dayAmbienceLoopClip,
@@ -693,11 +749,13 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.MultiplayerLeave => multiplayerLeaveClip,
                 BlockiverseAudioCue.Eat => eatClip,
                 BlockiverseAudioCue.Drink => drinkClip,
+                BlockiverseAudioCue.Bandage => bandageClip,
                 BlockiverseAudioCue.WaterScoop => waterScoopClip,
                 BlockiverseAudioCue.WaterSplash => waterSplashClip,
-                BlockiverseAudioCue.SwimStroke => swimStrokeClip,
                 BlockiverseAudioCue.SubmergedLoop => submergedLoopClip,
                 BlockiverseAudioCue.EmberflowLoop => emberflowLoopClip,
+                BlockiverseAudioCue.MoltenShore => moltenShoreClip,
+                BlockiverseAudioCue.Quench => quenchClip,
                 BlockiverseAudioCue.Landing => landingClip,
                 _ => null
             };
@@ -710,6 +768,12 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSelect or
                 BlockiverseAudioCue.UiConfirm or
                 BlockiverseAudioCue.UiCancel or
+                BlockiverseAudioCue.UiSetting or
+                BlockiverseAudioCue.UiPage or
+                BlockiverseAudioCue.UiSlot or
+                BlockiverseAudioCue.UiSwap or
+                BlockiverseAudioCue.UiPin or
+                BlockiverseAudioCue.UiUnpin or
                 BlockiverseAudioCue.InventoryOpen or
                 BlockiverseAudioCue.InventoryClose or
                 BlockiverseAudioCue.CraftSuccess or
@@ -721,11 +785,13 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.ThunderNear or
                 BlockiverseAudioCue.ThunderFar or
                 BlockiverseAudioCue.SnowWindLoop or
+                BlockiverseAudioCue.SubmergedLoop or
+                BlockiverseAudioCue.MoltenShore or
+                BlockiverseAudioCue.EmberflowLoop => BlockiverseAudioCategory.Weather,
+                BlockiverseAudioCue.WindLoop or
                 BlockiverseAudioCue.CaveAmbienceLoop or
                 BlockiverseAudioCue.DayAmbienceLoop or
-                BlockiverseAudioCue.NightAmbienceLoop or
-                BlockiverseAudioCue.SubmergedLoop or
-                BlockiverseAudioCue.EmberflowLoop => BlockiverseAudioCategory.Weather,
+                BlockiverseAudioCue.NightAmbienceLoop => BlockiverseAudioCategory.Ambience,
                 _ => BlockiverseAudioCategory.Effects
             };
         }
@@ -737,10 +803,12 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.RainLightLoop or
                 BlockiverseAudioCue.RainHeavyLoop or
                 BlockiverseAudioCue.SnowWindLoop or
+                BlockiverseAudioCue.WindLoop or
                 BlockiverseAudioCue.CaveAmbienceLoop or
                 BlockiverseAudioCue.DayAmbienceLoop or
                 BlockiverseAudioCue.NightAmbienceLoop or
                 BlockiverseAudioCue.SubmergedLoop or
+                BlockiverseAudioCue.MoltenShore or
                 BlockiverseAudioCue.EmberflowLoop;
         }
 
@@ -754,65 +822,12 @@ namespace Blockiverse.Gameplay
             return Mathf.Clamp01(volume * categoryVolume * Mathf.Clamp01(volumeScale));
         }
 
-        bool StartLoopInternal(BlockiverseAudioCue cue, Vector3? worldPosition)
-        {
-            if (!IsLoopCue(cue))
-                return false;
-
-            EnsureReferences();
-            AudioClip clip = ResolveClip(cue);
-            if (clip == null)
-                return false;
-
-            float resolvedVolume = ResolveVolume(cue);
-            if (resolvedVolume <= 0f)
-                return false;
-
-            if (loopSources.TryGetValue(cue, out AudioSource existingSource) && existingSource != null)
-            {
-                ApplyLoopSourceSettings(existingSource, cue, worldPosition);
-                return false;
-            }
-
-            AudioSource source = CreateLoopSource(cue);
-            source.clip = clip;
-            source.loop = true;
-            ApplyLoopSourceSettings(source, cue, worldPosition);
-            loopSources[cue] = source;
-            source.Play();
-            CuePlayed?.Invoke(cue, clip);
-            return true;
-        }
-
-        AudioSource CreateLoopSource(BlockiverseAudioCue cue)
-        {
-            GameObject sourceObject = new($"{cue} Loop Audio Source");
-            sourceObject.transform.SetParent(transform, worldPositionStays: false);
-            AudioSource source = sourceObject.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            return source;
-        }
-
-        void ApplyLoopSourceSettings(AudioSource source, BlockiverseAudioCue cue, Vector3? worldPosition)
-        {
-            source.volume = ResolveVolume(cue);
-            source.spatialBlend = worldPosition.HasValue ? 1f : 0f;
-            if (worldPosition.HasValue)
-            {
-                source.transform.position = worldPosition.Value;
-                ApplyAttenuation(source, MaxDistanceFor(cue));
-            }
-            else
-            {
-                source.transform.localPosition = Vector3.zero;
-            }
-        }
-
         // Ruleset §8 distance attenuation. Without this every spatial source runs
         // Unity's default logarithmic 1 m / 500 m curve, which puts a torch on the
         // far side of the world at an audible level and gives a block break no
         // sense of distance at all.
         const float DefaultMaxDistanceMeters = 12.0f;
+        public const float FootstepDistanceMeters = 8f;
 
         static void ApplyAttenuation(AudioSource source, float maxDistance)
         {
@@ -823,64 +838,48 @@ namespace Blockiverse.Gameplay
             source.dopplerLevel = 0f;
         }
 
-        static float MaxDistanceFor(BlockiverseAudioCue cue)
+        internal static float MaxDistanceFor(BlockiverseAudioCue cue)
         {
             return cue switch
             {
                 BlockiverseAudioCue.TorchLoop => 4.0f,
                 BlockiverseAudioCue.CampfireLoop => 10.0f,
+                BlockiverseAudioCue.MoltenShore or
+                BlockiverseAudioCue.Quench or
                 BlockiverseAudioCue.EmberflowLoop => 8.0f,
                 BlockiverseAudioCue.SubmergedLoop => 6.0f,
-                BlockiverseAudioCue.Footstep => 8.0f,
+                BlockiverseAudioCue.Footstep => FootstepDistanceMeters,
                 BlockiverseAudioCue.ContainerOpen or
                 BlockiverseAudioCue.ContainerClose => 8.0f,
                 _ => DefaultMaxDistanceMeters,
             };
         }
 
-        void RefreshLoopVolumes()
+        // One active clip per pool entry. A moved source must never carry
+        // multiple PlayOneShot tails from other players or old block positions.
+        void PlaySpatialClip(BlockiverseAudioCue cue, AudioClip clip, Vector3 position, float level)
         {
-            foreach (KeyValuePair<BlockiverseAudioCue, AudioSource> loopSource in loopSources)
-            {
-                if (loopSource.Value != null)
-                    loopSource.Value.volume = ResolveVolume(loopSource.Key);
-            }
-        }
-
-        int CountActiveLoopSources()
-        {
-            int count = 0;
-            foreach (AudioSource source in loopSources.Values)
-            {
-                if (source != null)
-                    count++;
-            }
-
-            return count;
-        }
-
-        static void DestroyLoopSource(AudioSource source)
-        {
-            if (source == null)
+            if (!isActiveAndEnabled)
                 return;
-
-            GameObject sourceObject = source.gameObject;
-            source.Stop();
-            if (Application.isPlaying)
-                Destroy(sourceObject);
-            else
-                DestroyImmediate(sourceObject);
-        }
-
-        AudioSource ResolveWorldSpaceSource()
-        {
             EnsureWorldSpaceSources();
-            if (worldSpaceSources.Length == 0)
-                return null;
-
-            AudioSource source = worldSpaceSources[worldSpaceSourceIndex % worldSpaceSources.Length];
-            worldSpaceSourceIndex = (worldSpaceSourceIndex + 1) % worldSpaceSources.Length;
-            return source;
+            int index = worldSpaceSourceIndex % worldSpaceSources.Length;
+            for (int i = 0; i < worldSpaceSources.Length; i++)
+            {
+                if (!worldSpaceSources[index].isPlaying)
+                    break;
+                index = (index + 1) % worldSpaceSources.Length;
+            }
+            worldSpaceSourceIndex = (index + 1) % worldSpaceSources.Length;
+            spatialCues[index] = cue;
+            var source = worldSpaceSources[index];
+            if (source.isPlaying)
+                source.Stop();
+            source.transform.position = position;
+            ApplyAttenuation(source, MaxDistanceFor(cue));
+            source.clip = clip;
+            SetLevel(source, level);
+            source.Play();
+            CuePlayed?.Invoke(cue, clip);
         }
 
         void EnsureWorldSpaceSources()
@@ -889,13 +888,21 @@ namespace Blockiverse.Gameplay
             if (worldSpaceSources != null && worldSpaceSources.Length == desiredCount)
                 return;
 
-            worldSpaceSources = new AudioSource[desiredCount];
-            for (int index = 0; index < desiredCount; index++)
+            int previous = worldSpaceSources.Length;
+            for (int i = desiredCount; i < previous; i++)
             {
-                GameObject sourceObject = new($"World Audio Source {index + 1:00}");
-                sourceObject.transform.SetParent(transform, worldPositionStays: false);
-                AudioSource source = sourceObject.AddComponent<AudioSource>();
-                source.playOnAwake = false;
+                if (worldSpaceSources[i] == null)
+                    continue;
+                if (Application.isPlaying)
+                    Destroy(worldSpaceSources[i].gameObject);
+                else
+                    DestroyImmediate(worldSpaceSources[i].gameObject);
+            }
+            Array.Resize(ref worldSpaceSources, desiredCount);
+            Array.Resize(ref spatialCues, desiredCount);
+            for (int index = previous; index < desiredCount; index++)
+            {
+                var source = CreateSource($"World Audio Source {index + 1:00}", WorldAudioRoot);
                 source.spatialBlend = 1f;
                 ApplyAttenuation(source, DefaultMaxDistanceMeters);
                 worldSpaceSources[index] = source;

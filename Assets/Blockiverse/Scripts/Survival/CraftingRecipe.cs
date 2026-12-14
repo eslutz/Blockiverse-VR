@@ -129,7 +129,7 @@ namespace Blockiverse.Survival
                 }
 
                 if (existing >= 0)
-                    aggregate[existing] = new ItemStack(ingredient.ItemId, aggregate[existing].Count + ingredient.Count);
+                    aggregate[existing] = new ItemStack(ingredient.ItemId, checked(aggregate[existing].Count + ingredient.Count));
                 else
                     aggregate.Add(ingredient);
             }

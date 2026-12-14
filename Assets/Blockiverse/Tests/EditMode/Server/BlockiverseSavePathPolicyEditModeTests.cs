@@ -93,6 +93,8 @@ namespace Blockiverse.Tests.EditMode.Server
             Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(Path.Combine(temporaryRoot + "-other", "world"), temporaryRoot), Is.False);
             Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(Path.Combine(temporaryRoot, "world"), temporaryRoot), Is.True);
             Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(temporaryRoot, temporaryRoot), Is.True);
+            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot(Path.Combine(temporaryRoot, "..", "other"), temporaryRoot), Is.False);
+            Assert.That(BlockiverseSavePathPolicy.IsUnderRoot("relative", temporaryRoot), Is.False);
         }
 
         [Test]

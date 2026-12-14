@@ -18,6 +18,17 @@
  * limitations under the License.
  */
 
+// Mirrors the OVR_REQUEST_TRACKING definition in OVRSpatialAnchor.cs. C# #define is
+// per-file, so this partial-class file needs its own copy: without it, the
+// [Conditional("OVR_REQUEST_TRACKING")] call sites below would strip even in dev
+// players. Keeps deprecated-path request logging outcome-identical to the historic
+// bare-DEVELOPMENT_BUILD behavior across the full Unity 6000 span.
+#if UNITY_ENABLE_CHECKS && !UNITY_EDITOR
+#define OVR_REQUEST_TRACKING
+#elif DEBUG && !UNITY_EDITOR
+#define OVR_REQUEST_TRACKING
+#endif
+
 using System;
 using System.Collections.Generic;
 using Unity.Collections;

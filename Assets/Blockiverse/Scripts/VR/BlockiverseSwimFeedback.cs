@@ -1,18 +1,12 @@
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.VR
 {
-    // Audio for being in water. Swimming shipped silent: the swim provider owns the only
-    // authoritative submersion state on the rig (feet/body/head sampled per frame), so this
-    // subscribes to its transitions rather than re-deriving "am I wet" from the world, which is
-    // how you end up with two systems disagreeing about it.
-    //
-    // Splash on entry, a submerged loop while the head is under, and a stroke cadence while
-    // actually moving. Emberflow is deliberately excluded from all three — lava is not water and
-    // must not splash like it; contact with it already has its own hurt cue. It gets its own
-    // loop instead, so standing in it is not silent.
+    // The provider owns submersion. Edge events trigger the entry splash,
+    // while current state drives loops even after a pause or audio restart.
     [DisallowMultipleComponent]
     public sealed class BlockiverseSwimFeedback : MonoBehaviour
     {
@@ -32,12 +26,8 @@ namespace Blockiverse.VR
         // ever having left the water.
         public const float ResplashLockoutSeconds = 1.5f;
 
-        // Backstop. The provider now applies BlockiverseSwimMotion.ResolveHeadSubmerged, so the
-        // Swimming/Surfaced line no longer strobes at source -- but stopping a loop destroys its
-        // AudioSource and starting one retriggers from sample zero, so the cost of a spurious
-        // toggle is high enough to be worth a second guard. This also covers the state being
-        // forced to Dry for reasons unrelated to the water, which ExitSwimming does whenever
-        // locomotion is suppressed.
+        // Allow a short release when crossing the surface. An explicit stop,
+        // scene change, or switch to molten fluid ends the water mix immediately.
         public const float SubmergedReleaseSeconds = 0.35f;
 
         // Anything faster than this in one frame is a teleport or a respawn, not motion: it would
@@ -53,46 +43,37 @@ namespace Blockiverse.VR
         float nextSplashAllowedTime;
         float submergedReleaseAt;
         bool subscribed;
-        bool submergedLoopActive;
-        bool submergedWanted;
-        bool emberflowLoopActive;
-        bool emberflowWanted;
+        bool suspended;
+        bool touchingEmberflow;
+        BlockiverseWaterView waterView;
+        VoxelWorld observedWorld;
 
-        // Exposed so the rig prefab test can prove the wiring survived a regeneration, the same
-        // way BlockiverseAudioCuePlayer exposes its own references.
         public BlockiverseSwimProvider SwimProvider => swimProvider;
         public BlockiverseAudioCuePlayer AudioCuePlayer => audioCuePlayer;
 
         public void Configure(BlockiverseSwimProvider provider, BlockiverseAudioCuePlayer cuePlayer)
         {
             Unsubscribe();
+            StopFeedback();
             swimProvider = provider;
             audioCuePlayer = cuePlayer;
-            Subscribe();
+            if (isActiveAndEnabled)
+                Subscribe();
         }
 
         void OnEnable()
         {
             ResolveReferences();
+            waterView = GetComponentInParent<BlockiverseWaterView>();
             lastPosition = transform.position;
+            suspended = false;
             Subscribe();
-
-            // Already underwater when enabled (scene reload, component re-enabled mid-dive): no
-            // further transition is coming, so sync to the current state rather than waiting.
-            if (swimProvider != null)
-            {
-                RequestSubmergedLoop(ShouldLoopSubmerged(swimProvider.State, swimProvider.Family));
-                RequestEmberflowLoop(swimProvider.Family == FluidFamily.Emberflow &&
-                                     swimProvider.State != SwimState.Dry);
-            }
         }
 
         void OnDisable()
         {
             Unsubscribe();
-            submergedWanted = false;
-            StopSubmergedLoop();
-            RequestEmberflowLoop(false);
+            StopFeedback();
         }
 
         void ResolveReferences()
@@ -101,7 +82,7 @@ namespace Blockiverse.VR
                 swimProvider = GetComponent<BlockiverseSwimProvider>() ?? GetComponentInParent<BlockiverseSwimProvider>();
 
             if (audioCuePlayer == null)
-                audioCuePlayer = GetComponent<BlockiverseAudioCuePlayer>() ?? FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+                audioCuePlayer = GetComponent<BlockiverseAudioCuePlayer>() ?? FindAnyObjectByType<BlockiverseAudioCuePlayer>();
         }
 
         void Subscribe()
@@ -126,117 +107,110 @@ namespace Blockiverse.VR
                 swimProvider.StateChanged -= OnSwimStateChanged;
         }
 
+        static bool InputActive => BlockiverseRuntimeState.AllowWorldInput && !BlockiverseRuntimeState.IsGamePaused;
+
         void OnSwimStateChanged(SwimState previous, SwimState next, FluidFamily family)
         {
-            if (audioCuePlayer == null)
-            {
-                RequestSubmergedLoop(false);
+            if (!InputActive || suspended || swimProvider == null || !swimProvider.isActiveAndEnabled)
                 return;
-            }
-
-            if (family == FluidFamily.Emberflow)
-            {
-                // Lava gets its own bed rather than water's. Closing the water loop matters here:
-                // the player may have waded straight from one fluid into the other.
-                RequestSubmergedLoop(false);
-                RequestEmberflowLoop(next != SwimState.Dry);
+            if (!ShouldSplash(previous, next, family) || Time.time < nextSplashAllowedTime)
                 return;
-            }
-
-            RequestEmberflowLoop(false);
-
-            if (ShouldSplash(previous, next, family) && Time.time >= nextSplashAllowedTime)
-            {
-                nextSplashAllowedTime = Time.time + ResplashLockoutSeconds;
-                // Scaled by how fast the player was descending as they went in, through the
-                // volumeScale the thunder work added: a slow wade off a ledge is not the same
-                // event as a drop from height, and loudness is the cue that says which. Scaling
-                // inside ResolveVolume keeps the mix sliders and mute as the single gate.
+            nextSplashAllowedTime = Time.time + ResplashLockoutSeconds;
+            nextStrokeTime = Time.time + StrokeIntervalSeconds;
+            if (waterView != null)
+                waterView.EmitEntrySplash();
+            if (audioCuePlayer != null && audioCuePlayer.isActiveAndEnabled)
                 audioCuePlayer.PlayCue(BlockiverseAudioCue.WaterSplash, EntrySplashScale(lastDescentSpeed));
-                nextStrokeTime = Time.time + StrokeIntervalSeconds;
-            }
-
-            RequestSubmergedLoop(ShouldLoopSubmerged(next, family));
         }
 
-        void Update()
+        void LateUpdate()
         {
             Vector3 position = transform.position;
             Vector3 delta = position - lastPosition;
             lastPosition = position;
+            var world = swimProvider != null ? swimProvider.World : null;
+            if (observedWorld != null && world != observedWorld)
+                StopFeedback();
+            observedWorld = world;
+            if (!InputActive || swimProvider == null || !swimProvider.isActiveAndEnabled || world == null)
+            {
+                if (!suspended)
+                    StopFeedback();
+                suspended = true;
+                return;
+            }
 
-            float frameSpeed = Time.deltaTime > 0.0f ? delta.magnitude / Time.deltaTime : 0.0f;
-            bool teleported = frameSpeed > TeleportSpeedThreshold;
+            if (suspended)
+            {
+                // Suppression resets the provider to dry. Regaining control
+                // underwater is not a second physical entry.
+                nextSplashAllowedTime = Time.time + ResplashLockoutSeconds;
+                nextStrokeTime = Time.time + StrokeIntervalSeconds;
+                suspended = false;
+            }
+            float dt = Time.deltaTime;
+            bool teleported = dt <= 0f || delta.sqrMagnitude > TeleportSpeedThreshold * TeleportSpeedThreshold * dt * dt;
+            lastDescentSpeed = teleported ? 0f : Mathf.Max(0f, -delta.y / dt);
 
-            // Tracked every frame, wet or dry, because the speed that matters for the entry splash
-            // is the one from the frame BEFORE the swim provider took over vertical motion — by the
-            // time the state flips, the fall is already over. A teleport is not a fall.
-            if (Time.deltaTime > 0.0f)
-                lastDescentSpeed = teleported ? 0.0f : Mathf.Max(0.0f, -delta.y / Time.deltaTime);
-
-            TickSubmergedLoop();
-            TickEmberflowLoop();
-
-            if (audioCuePlayer == null || swimProvider == null || !swimProvider.IsSwimming)
+            bool emberflow = swimProvider.Family == FluidFamily.Emberflow && swimProvider.State != SwimState.Dry;
+            bool audioEnabled = audioCuePlayer != null && audioCuePlayer.isActiveAndEnabled;
+            if (audioEnabled)
+                ReconcileLoops(emberflow);
+            if (emberflow || teleported || !swimProvider.IsSwimming || Time.time < nextStrokeTime)
                 return;
 
-            if (swimProvider.Family == FluidFamily.Emberflow || teleported)
+            // The passive sink and treading at rest are not strokes.
+            float threshold = StrokeMinimumSpeed * dt;
+            if (delta.x * delta.x + delta.z * delta.z < threshold * threshold)
                 return;
-
-            // Horizontal travel only. Vertical motion is sinking or rising, which is not a stroke,
-            // and testing total speed against the passive sink rate strokes forever while the
-            // player holds nothing at all.
-            float horizontalSpeed = Time.deltaTime > 0.0f
-                ? new Vector2(delta.x, delta.z).magnitude / Time.deltaTime
-                : 0.0f;
-
-            if (horizontalSpeed < StrokeMinimumSpeed || Time.time < nextStrokeTime)
-                return;
-
             nextStrokeTime = Time.time + StrokeIntervalSeconds;
-            audioCuePlayer.PlayCue(BlockiverseAudioCue.SwimStroke);
+            if (audioEnabled)
+                audioCuePlayer.PlaySwimStroke(swimProvider.Submersion.HeadSubmerged);
+            if (waterView != null && waterView.isActiveAndEnabled)
+                waterView.EmitStroke();
         }
 
-        // The loop is requested rather than switched, so a head bobbing across the surface does not
-        // destroy and recreate an AudioSource every frame.
-        void RequestSubmergedLoop(bool wanted)
+        void ReconcileLoops(bool emberflow)
         {
-            submergedWanted = wanted;
-
-            if (wanted)
+            if (touchingEmberflow != emberflow)
             {
-                submergedReleaseAt = 0.0f;
-                StartSubmergedLoop();
-                return;
+                audioCuePlayer.StopWaterMotion();
+                touchingEmberflow = emberflow;
             }
-
-            if (submergedLoopActive && submergedReleaseAt <= 0.0f)
+            bool underwater = ShouldLoopSubmerged(swimProvider.State, swimProvider.Family,
+                swimProvider.Submersion.HeadSubmerged);
+            if (underwater)
                 submergedReleaseAt = Time.time + SubmergedReleaseSeconds;
+            bool linger = !emberflow && Time.time < submergedReleaseAt &&
+                audioCuePlayer.IsLoopActive(BlockiverseAudioCue.SubmergedLoop);
+            SetLoop(BlockiverseAudioCue.SubmergedLoop, underwater || linger);
+            if (emberflow)
+                audioCuePlayer.StopLoop(BlockiverseAudioCue.MoltenShore);
+            SetLoop(BlockiverseAudioCue.EmberflowLoop, emberflow);
         }
 
-        void TickSubmergedLoop()
+        void SetLoop(BlockiverseAudioCue cue, bool wanted)
         {
-            // Still under and still silent: retry. StartLoop refuses while the resolved volume is
-            // zero, so diving with Mute All on, or with the master or weather slider at zero, fails
-            // to latch — and the loop is only ever requested on a state CHANGE, so without this the
-            // player would have to leave the water and come back before unmuting had any effect.
-            if (submergedWanted)
-            {
-                if (!submergedLoopActive)
-                    StartSubmergedLoop();
-
+            if (audioCuePlayer.IsLoopActive(cue) == wanted)
                 return;
-            }
-
-            if (!submergedLoopActive || submergedReleaseAt <= 0.0f)
-                return;
-
-            if (Time.time >= submergedReleaseAt)
-                StopSubmergedLoop();
+            if (wanted)
+                audioCuePlayer.StartLoop(cue);
+            else
+                audioCuePlayer.StopLoop(cue);
         }
 
-        // The decisions, as pure functions so they can be pinned in EditMode without a rig, an
-        // XR origin, or water — the same shape as BlockiverseSwimMotion's motion maths.
+        void StopFeedback()
+        {
+            observedWorld = null;
+            lastDescentSpeed = 0f;
+            touchingEmberflow = false;
+            submergedReleaseAt = nextStrokeTime = nextSplashAllowedTime = 0f;
+            if (audioCuePlayer == null)
+                return;
+            audioCuePlayer.StopLoop(BlockiverseAudioCue.SubmergedLoop);
+            audioCuePlayer.StopLoop(BlockiverseAudioCue.EmberflowLoop);
+            audioCuePlayer.StopWaterMotion();
+        }
 
         /// <summary>
         /// True when this transition is the player actually entering the water.
@@ -257,8 +231,9 @@ namespace Blockiverse.VR
         /// True while the head is under. This is the same line the underwater view switches on,
         /// so the sound changes at the moment the view does rather than a beat away from it.
         /// </summary>
-        public static bool ShouldLoopSubmerged(SwimState state, FluidFamily family) =>
-            state == SwimState.Swimming && family != FluidFamily.Emberflow;
+        public static bool ShouldLoopSubmerged(SwimState state, FluidFamily family, bool headSubmerged = false) =>
+            family != FluidFamily.Emberflow &&
+            (state == SwimState.Swimming || (state == SwimState.Wading && headSubmerged));
 
         // A step off a bank barely registers; a fall from height lands full. Floored so a
         // gentle entry is still audible rather than silently swallowed.
@@ -268,60 +243,6 @@ namespace Blockiverse.VR
             const float loudEntry = 6.0f;
             float t = Mathf.InverseLerp(quietEntry, loudEntry, descentSpeedMetersPerSecond);
             return Mathf.Lerp(0.45f, 1.0f, t);
-        }
-
-        // Emberflow needs no release dwell — there is no surface line to bob across, you are
-        // either standing in lava or you are not — but it does need the same retry as the
-        // submerged loop, and for the same reason: StartLoop refuses at zero resolved volume and
-        // nothing asks again until the swim state next changes.
-        void TickEmberflowLoop()
-        {
-            if (emberflowWanted && !emberflowLoopActive && audioCuePlayer != null)
-            {
-                emberflowLoopActive = audioCuePlayer.StartLoop(BlockiverseAudioCue.EmberflowLoop) ||
-                                      audioCuePlayer.IsLoopActive(BlockiverseAudioCue.EmberflowLoop);
-            }
-        }
-
-        void RequestEmberflowLoop(bool wanted)
-        {
-            emberflowWanted = wanted;
-
-            if (wanted == emberflowLoopActive || audioCuePlayer == null)
-                return;
-
-            if (wanted)
-            {
-                emberflowLoopActive = audioCuePlayer.StartLoop(BlockiverseAudioCue.EmberflowLoop) ||
-                                      audioCuePlayer.IsLoopActive(BlockiverseAudioCue.EmberflowLoop);
-                return;
-            }
-
-            emberflowLoopActive = false;
-            audioCuePlayer.StopLoop(BlockiverseAudioCue.EmberflowLoop);
-        }
-
-        void StartSubmergedLoop()
-        {
-            if (submergedLoopActive || audioCuePlayer == null)
-                return;
-
-            // Only latch when the player actually took it. StartLoop returns false when the cue
-            // has no clip or the volume resolves to zero; latching regardless would leave the dive
-            // silent and never retry.
-            submergedLoopActive = audioCuePlayer.StartLoop(BlockiverseAudioCue.SubmergedLoop) ||
-                                  audioCuePlayer.IsLoopActive(BlockiverseAudioCue.SubmergedLoop);
-        }
-
-        void StopSubmergedLoop()
-        {
-            submergedReleaseAt = 0.0f;
-
-            if (!submergedLoopActive)
-                return;
-
-            submergedLoopActive = false;
-            audioCuePlayer?.StopLoop(BlockiverseAudioCue.SubmergedLoop);
         }
     }
 }

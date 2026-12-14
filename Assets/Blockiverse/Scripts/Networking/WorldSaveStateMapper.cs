@@ -56,7 +56,7 @@ namespace Blockiverse.Networking
                     continue;
                 }
 
-                var inputs = new ItemStack[station.Inputs?.Length ?? 0];
+                var inputs = new ItemStack[Math.Min(station.Inputs?.Length ?? 0, SmeltingStationModel.InputSlotCountFor(stationType))];
                 for (int i = 0; i < inputs.Length; i++)
                     inputs[i] = FromSavedSlot(station.Inputs[i]);
 
@@ -66,7 +66,7 @@ namespace Blockiverse.Networking
                     inputs,
                     FromSavedSlot(station.Fuel),
                     FromSavedSlot(station.Output),
-                    string.IsNullOrEmpty(station.ActiveRecipeOutputId) ? ItemId.None : new ItemId(station.ActiveRecipeOutputId),
+                    string.IsNullOrWhiteSpace(station.ActiveRecipeOutputId) ? ItemId.None : new ItemId(station.ActiveRecipeOutputId),
                     station.ProgressTicks));
             }
 
@@ -75,17 +75,23 @@ namespace Blockiverse.Networking
 
         public static SavedContainerSlot ToSavedSlot(ItemStack stack) => new()
         {
-            CanonicalId = stack.IsEmpty ? string.Empty : stack.ItemId.Value,
+            CanonicalId = stack.ItemId.Value,
+            ContentId = stack.ContentId.Value,
             Count = stack.IsEmpty ? 0 : stack.Count,
             Durability = stack.IsEmpty ? 0 : stack.Durability
         };
 
-        public static ItemStack FromSavedSlot(SavedContainerSlot slot) =>
-            slot == null || string.IsNullOrEmpty(slot.CanonicalId) || slot.Count <= 0
-                ? ItemStack.Empty
-                : WithDurability(new ItemStack(new ItemId(slot.CanonicalId), slot.Count), slot.Durability);
+        public static ItemStack FromSavedSlot(SavedContainerSlot slot)
+        {
+            if (slot == null || string.IsNullOrWhiteSpace(slot.CanonicalId) ||
+                !ItemId.IsValidContentId(slot.ContentId) || slot.Durability < 0 || slot.Count <= 0)
+                return ItemStack.Empty;
 
-        static ItemStack WithDurability(ItemStack stack, int durability) =>
-            durability > 0 ? stack.WithDurability(durability) : stack;
+            var id = new ItemId(slot.CanonicalId);
+            if (!ItemRegistry.Default.TryGet(id, out var definition) || slot.Count > definition.MaxStackSize)
+                return ItemStack.Empty;
+            ItemId content = string.IsNullOrEmpty(slot.ContentId) ? ItemId.None : new ItemId(slot.ContentId);
+            return new ItemStack(id, slot.Count, content).WithDurability(slot.Durability);
+        }
     }
 }

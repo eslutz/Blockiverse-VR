@@ -26,6 +26,7 @@ namespace Blockiverse.Tests.EditMode
             "bv-audio-effects-volume",
             "bv-audio-ui-volume",
             "bv-audio-weather-volume",
+            "bv-audio-ambience-volume",
             "bv-audio-music-volume",
             "bv-audio-haptic-strength",
         };
@@ -152,6 +153,9 @@ namespace Blockiverse.Tests.EditMode
                 CreateAttachedWithSettings();
 
             controller.ApplyMasterVolume(0.25f);
+            Assert.That(settings.AmbienceVolume, Is.EqualTo(0.6f));
+            controller.ApplyAmbienceVolume(0.36f);
+            Assert.That(settings.AmbienceVolume, Is.EqualTo(0.36f).Within(1e-5f));
             controller.ApplyMusicVolume(0.05f);
             controller.ApplyHapticIntensity(0.4f);
 
@@ -228,7 +232,7 @@ namespace Blockiverse.Tests.EditMode
             // An ambient store (an open Boot scene in a local editor) would make the lookup
             // nondeterministic; batch runs execute in a clean scene where this always holds.
             Assume.That(
-                Object.FindFirstObjectByType<BlockiverseFeedbackSettings>(FindObjectsInactive.Include) == null,
+                Object.FindAnyObjectByType<BlockiverseFeedbackSettings>(FindObjectsInactive.Include) == null,
                 "a pre-existing BlockiverseFeedbackSettings would make lazy resolution ambiguous");
 
             AudioSettingsScreenController controller = CreateController();

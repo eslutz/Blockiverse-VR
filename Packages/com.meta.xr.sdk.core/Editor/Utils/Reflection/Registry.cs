@@ -24,21 +24,25 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Meta.XR.Compat;
 
 namespace Meta.XR.Editor.Reflection
 {
     /// <summary>
     /// Registry for managing reflection attribute lookups using assembly-capture approach.
     /// Provides efficient, targeted reflection scanning by leveraging Handle's captured creating assembly
-    /// instead of relying on problematic AppDomain.CurrentDomain.GetAssemblies() enumeration.
+    /// instead of relying on broad assembly enumeration (historically via
+    /// AppDomain.CurrentDomain.GetAssemblies(), now via OVRUnityObjectCompat.GetLoadedAssemblies()
+    /// wrapping Unity 6000.4+ API).
     /// </summary>
     /// <remarks>
-    /// This registry solves the critical issue where AppDomain.CurrentDomain.GetAssemblies() may not
-    /// return all loaded assemblies, especially in Unity Editor scenarios. Instead, it uses the
-    /// assembly captured at Handle construction time to perform targeted reflection scanning.
+    /// This registry solves the critical issue where broad enumeration via GetLoadedAssemblies()
+    /// (previously AppDomain) may not return all loaded assemblies, especially in Unity Editor
+    /// scenarios. Instead, it uses the assembly captured at Handle construction time to perform
+    /// targeted reflection scanning.
     ///
     /// Key improvements over the legacy approach:
-    /// - Assembly-specific scanning rather than broad AppDomain enumeration
+    /// - Assembly-specific scanning rather than broad enumeration
     /// - Per-assembly caching for improved performance on repeated access
     /// - Direct assembly targeting eliminates dependency on unreliable AppDomain state
     /// - Supports cross-assembly reflection via InternalsVisibleToAttribute
@@ -169,7 +173,7 @@ namespace Meta.XR.Editor.Reflection
         {
             try
             {
-                return Assembly.Load(assemblyName);
+                return OVRUnityObjectCompat.Load(assemblyName);
             }
             catch (System.Exception ex)
             {
@@ -236,8 +240,8 @@ namespace Meta.XR.Editor.Reflection
         /// 3. Matches the Handle instance against cached reflection data
         /// 4. Falls back to other allowed assemblies if needed
         ///
-        /// This approach eliminates the need for problematic AppDomain.CurrentDomain.GetAssemblies()
-        /// enumeration and provides reliable, efficient reflection attribute lookup.
+        /// This approach eliminates the need for broad GetLoadedAssemblies() enumeration and
+        /// provides reliable, efficient reflection attribute lookup.
         /// </remarks>
         public static ReflectionAttribute FindAttribute(Handle handle)
         {

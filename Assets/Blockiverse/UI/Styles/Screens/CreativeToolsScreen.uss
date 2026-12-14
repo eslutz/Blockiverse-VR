@@ -44,3 +44,6 @@
 #bv-status {
     flex-grow: 1;
 }
+
+#bv-cycle-row { flex-direction: column; align-items: stretch; }
+#bv-cycle-row .ctl-command { flex-basis: auto; margin-right: 0; }

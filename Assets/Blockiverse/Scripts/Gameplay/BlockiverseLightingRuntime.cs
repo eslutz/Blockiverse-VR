@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Blockiverse.Networking;
 
 namespace Blockiverse.Gameplay
@@ -7,12 +8,18 @@ namespace Blockiverse.Gameplay
     {
         public const string SunObjectName = "Blockiverse Sun";
 
-        public static BlockiverseLightingCycleController EnsureSceneLighting()
+        public static BlockiverseLightingCycleController EnsureSceneLighting(
+            CreativeWorldManager environment = null, BlockiverseLightingCycleController existing = null)
         {
-            GameObject sunObject = GameObject.Find(SunObjectName);
-
+            Scene scene = environment != null ? environment.gameObject.scene : SceneManager.GetActiveScene();
+            GameObject sunObject = existing != null && existing.gameObject.scene == scene
+                ? existing.gameObject : FindSun(scene);
             if (sunObject == null)
+            {
                 sunObject = new GameObject(SunObjectName);
+                if (scene.IsValid() && scene != sunObject.scene)
+                    SceneManager.MoveGameObjectToScene(sunObject, scene);
+            }
 
             sunObject.name = SunObjectName;
 
@@ -20,7 +27,9 @@ namespace Blockiverse.Gameplay
             if (sun == null)
                 sun = sunObject.AddComponent<Light>();
 
-            WorldTimeClock clock = sunObject.GetComponent<WorldTimeClock>();
+            WorldTimeClock clock = environment != null ? environment.GetComponent<WorldTimeClock>() : null;
+            if (clock == null)
+                clock = sunObject.GetComponent<WorldTimeClock>();
             if (clock == null)
                 clock = sunObject.AddComponent<WorldTimeClock>();
 
@@ -28,8 +37,20 @@ namespace Blockiverse.Gameplay
             if (controller == null)
                 controller = sunObject.AddComponent<BlockiverseLightingCycleController>();
 
-            controller.Configure(clock, sun);
+            controller.Configure(clock, sun, environment);
             return controller;
+        }
+
+        // Boot supplies the sun directly, also during Awake before the scene finishes loading.
+        // Runtime-created worlds can have identically named suns in other additive scenes.
+        static GameObject FindSun(Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded)
+                return null;
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.name == SunObjectName)
+                    return root;
+            return null;
         }
     }
 }

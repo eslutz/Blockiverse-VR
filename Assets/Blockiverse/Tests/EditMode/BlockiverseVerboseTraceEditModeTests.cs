@@ -28,7 +28,7 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseTrace.SetClockForTesting(() => 12.5d, () => 42);
             BlockiverseTrace.SetDiagnosticsDirectoryForTesting(diagnosticsDirectory);
             BlockiverseTrace.Enabled = true;
-            PlayerPrefs.DeleteKey(BlockiverseTrace.VerboseTracePlayerPrefsKey);
+            BlockiversePlayerStorage.DeleteKey(BlockiverseTrace.VerboseTracePlayerPrefsKey);
         }
 
         [TearDown]
@@ -41,7 +41,7 @@ namespace Blockiverse.Tests.EditMode
             }
 
             gameObjects.Clear();
-            PlayerPrefs.DeleteKey(BlockiverseTrace.VerboseTracePlayerPrefsKey);
+            BlockiversePlayerStorage.DeleteKey(BlockiverseTrace.VerboseTracePlayerPrefsKey);
             if (!string.IsNullOrEmpty(diagnosticsDirectory) && Directory.Exists(diagnosticsDirectory))
                 Directory.Delete(diagnosticsDirectory, recursive: true);
 
@@ -58,7 +58,7 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void RuntimeTraceCanBeEnabledWithPlayerPrefs()
         {
-            PlayerPrefs.SetInt(BlockiverseTrace.VerboseTracePlayerPrefsKey, 1);
+            BlockiversePlayerStorage.SetInt(BlockiverseTrace.VerboseTracePlayerPrefsKey, 1);
 
             Assert.That(BlockiverseTrace.ShouldEnableFromRuntimeFlag(), Is.True);
         }

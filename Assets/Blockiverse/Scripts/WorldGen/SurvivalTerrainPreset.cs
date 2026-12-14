@@ -56,12 +56,18 @@ namespace Blockiverse.WorldGen
         // transmitting them across the network.
         public IReadOnlyList<StructureContainerLoot> ContainerLoot => containerLoot;
 
-        public VoxelWorld Generate()
+        // Saves and late joiners rebuild the original seed, then replay the host's changes.
+        // Only a genuinely new world gets a supply pass, recorded as ordinary block edits.
+        public VoxelWorld Generate() => Generate(TerrainRevision.Original);
+        public VoxelWorld Generate(TerrainRevision revision) => GenerateCore(revision, newWorld: false);
+        public VoxelWorld GenerateNewWorld() => GenerateCore(TerrainRevision.SpacedVegetation, newWorld: true);
+
+        VoxelWorld GenerateCore(TerrainRevision revision, bool newWorld)
         {
             ValidateSettings();
             ValidateRegistry();
 
-            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed, revision);
             
             TerrainBiome[] biomeMap;
             using (s_BuildBiomeMapMarker.Auto())
@@ -103,7 +109,10 @@ namespace Blockiverse.WorldGen
 
             using (s_PlaceSparseVegetationMarker.Auto())
             {
-                PlaceSparseVegetation(world, surfaceHeights, biomeMap);
+                if (revision == TerrainRevision.Original)
+                    PlaceOriginalTrees(world, surfaceHeights, biomeMap);
+                else
+                    BiomeTreePlacement.Place(world, settings.SpawnPosition, surfaceHeights, biomeMap);
             }
 
             using (s_PlaceWildPlantsMarker.Auto())
@@ -126,13 +135,16 @@ namespace Blockiverse.WorldGen
 
             using (s_ApplySpawnSafetyMarker.Auto())
             {
-                ApplySpawnSafety(world);
+                ApplySpawnSafety(world, biomeMap);
             }
 
             using (s_PlaceEasterEggWatchpostMarker.Auto())
             {
                 PlaceEasterEggWatchpost(world);
             }
+
+            if (newWorld)
+                SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface);
 
             return world;
         }
@@ -640,7 +652,7 @@ namespace Blockiverse.WorldGen
         const int GroundCoverChanceSalt = 3583;
         const int GroundCoverPickSalt = 3593;
 
-        void PlaceSparseVegetation(VoxelWorld world, int[] surfaceHeights, TerrainBiome[] biomeMap)
+        void PlaceOriginalTrees(VoxelWorld world, int[] surfaceHeights, TerrainBiome[] biomeMap)
         {
             WorldBounds bounds = world.Bounds;
             var vegetation = new VegetationService();
@@ -679,11 +691,6 @@ namespace Blockiverse.WorldGen
                 }
             }
         }
-
-        // §9 species dispatch. Three carry mechanics beyond their silhouette, and all three need
-        // the WORLD rather than just a position, which is why they resolve here and not inside
-        // VegetationService.
-
 
         // Scatters single-block wild plants (berrybush, reedgrass, thornbrush, grain stalk) on the
         // surface by biome. These feed the harvest → regrowth loop (FarmingService owns berrybush;
@@ -873,7 +880,14 @@ namespace Blockiverse.WorldGen
             }
         }
 
-        void ApplySpawnSafety(VoxelWorld world)
+        BlockId SpawnSurface(TerrainBiome biome, int x, int z)
+        {
+            // Keep the local material and its footstep sound without putting ice under a new player.
+            BlockId surface = SelectSurfaceBlock(biome, x, z);
+            return surface == BlockRegistry.Frostglass ? BlockRegistry.SnowcapTurf : surface;
+        }
+
+        void ApplySpawnSafety(VoxelWorld world, TerrainBiome[] biomes)
         {
             BlockPosition spawn = settings.SpawnPosition;
             int floorY = spawn.Y - 1;
@@ -890,13 +904,16 @@ namespace Blockiverse.WorldGen
                     if (!IsColumnInBounds(x, z))
                         continue;
 
+                    TerrainBiome biome = world.TerrainRevision == TerrainRevision.Original
+                        ? TerrainBiome.Meadow
+                        : biomes[SurfaceIndex(x, z)];
                     for (int y = 0; y < floorY; y++)
                     {
-                        BlockId support = y >= floorY - 3 ? BlockRegistry.LooseLoam : BlockRegistry.Graystone;
+                        BlockId support = y >= floorY - 3 ? SelectSubsoilBlock(biome) : BlockRegistry.Graystone;
                         world.SetBlock(new BlockPosition(x, y, z), support, trackChange: false);
                     }
 
-                    world.SetBlock(new BlockPosition(x, floorY, z), BlockRegistry.MeadowTurf, trackChange: false);
+                    world.SetBlock(new BlockPosition(x, floorY, z), SpawnSurface(biome, x, z), trackChange: false);
 
                     for (int y = spawn.Y; y <= spawn.Y + SpawnHeadroom; y++)
                     {

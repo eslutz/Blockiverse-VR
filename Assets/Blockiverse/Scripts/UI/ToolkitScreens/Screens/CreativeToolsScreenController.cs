@@ -24,7 +24,7 @@ namespace Blockiverse.UI
     // during a network session — a refused slider is reverted BEFORE the refusal is reported.
     // Like the uGUI panel, this screen plays no feedback cues of its own.
     [UiToolkitScreen(MenuActions.CreativeToolsScreen, "Assets/Blockiverse/UI/Documents/CreativeToolsScreen.uxml",
-        1000, 1250, UiToolkitPlacementProfile.Menu)]
+        1140, 930, UiToolkitPlacementProfile.Menu)]
     public sealed class CreativeToolsScreenController : UiToolkitScreenController, IUiToolkitCreativeToolsScreen
     {
         const float DefaultCycleTimeScale = 1.0f;
@@ -192,12 +192,11 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            EnableSliderFeedback();
             RegisterClick(setCornerAButton, SetCornerA);
             RegisterClick(setCornerBButton, SetCornerB);
-            // Pick plays no cue here: a successful pick lands in hotbar.SelectBlock, which plays
-            // UiSelect itself — the same double-play the Catalog's entry grid had. A failed pick
-            // (aimed at air) stays silent, which reads as "nothing happened".
-            RegisterClick(pickButton, PickBlock, playCue: false);
+            // The hotbar plays UiSlot when a pick succeeds.
+            RegisterClick(pickButton, PickBlock, cue: null);
             RegisterClick(fillButton, FillRegion);
             RegisterClick(replaceButton, ReplaceRegion);
             RegisterClick(deleteButton, DeleteRegion);
@@ -207,9 +206,9 @@ namespace Blockiverse.UI
             RegisterClick(redoButton, RedoEdit);
             RegisterClick(spawnTreeButton, SpawnTree);
             RegisterClick(spawnRuinButton, SpawnRuin);
-            RegisterClick(toggleCycleButton, ToggleDayNightCycle);
-            RegisterClick(cycleWeatherButton, CycleWeather);
-            RegisterClick(closeButton, SubmitClose);
+            RegisterClick(toggleCycleButton, ToggleDayNightCycle, BlockiverseAudioCue.UiSetting);
+            RegisterClick(cycleWeatherButton, CycleWeather, BlockiverseAudioCue.UiSetting);
+            RegisterClick(closeButton, SubmitClose, BlockiverseAudioCue.UiCancel);
 
             timeOfDayChangedCallback = evt => ApplyTimeOfDay(evt.newValue);
             daySpeedChangedCallback = evt => ApplyTimeScale(evt.newValue);
@@ -275,23 +274,19 @@ namespace Blockiverse.UI
                 lastTarget = target;
         }
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         // Cue rides the click, never the handler: the handlers are the seams tests drive
         // directly, and they must not need an audio rig.
-        void RegisterClick(Button button, Action handler, bool playCue = true)
+        void RegisterClick(Button button, Action handler, BlockiverseAudioCue? cue = BlockiverseAudioCue.UiSelect)
         {
             if (button == null)
                 return;
 
-            EventCallback<ClickEvent> callback = playCue
-                ? _ =>
-                {
-                    BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
-                    handler();
-                }
-                : _ => handler();
+            EventCallback<ClickEvent> callback = _ =>
+            {
+                if (cue.HasValue)
+                    PlayUiFeedback(cue.Value);
+                handler();
+            };
             button.RegisterCallback(callback);
             registeredClicks.Add((button, callback));
         }
@@ -299,13 +294,13 @@ namespace Blockiverse.UI
         void ResolveReferences()
         {
             if (interactionController == null)
-                interactionController = BlockiverseSceneLookup.Find<CreativeInteractionController>(FindObjectsInactive.Include);
+                interactionController = FindWorldComponent<CreativeInteractionController>();
 
             if (worldManager == null)
-                worldManager = BlockiverseSceneLookup.Find<CreativeWorldManager>(FindObjectsInactive.Include);
+                worldManager = FindWorldComponent<CreativeWorldManager>();
 
             if (hotbar == null)
-                hotbar = BlockiverseSceneLookup.Find<CreativeHotbar>(FindObjectsInactive.Include);
+                hotbar = FindRigComponent<CreativeHotbar>();
         }
 
         void RenderHeadings()
@@ -321,7 +316,7 @@ namespace Blockiverse.UI
         public void RefreshEnvironmentControls()
         {
             if (worldManager == null)
-                worldManager = BlockiverseSceneLookup.Find<CreativeWorldManager>(FindObjectsInactive.Include);
+                worldManager = FindWorldComponent<CreativeWorldManager>();
 
             WorldTimeClock clock = worldManager != null ? worldManager.WorldTimeClock : null;
             if (clock != null)
@@ -765,7 +760,7 @@ namespace Blockiverse.UI
                 return false;
             }
 
-            Camera head = Camera.main;
+            Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
             return head != null && worldManager.IsPrecipitationSnowAt(head.transform.position);
         }
 

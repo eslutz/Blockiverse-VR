@@ -30,29 +30,25 @@ using TelemetryConstants = Meta.HandReadinessTool.Editor.HandReadinessTelemetryC
 namespace Meta.HandReadinessTool.Editor
 {
     /// <summary>
-    /// Source of the AI-path skill/prompt content consumed by
-    /// <see cref="KnowledgeLoader.BuildCompletePrompt"/>. Fetches a static JSON
-    /// asset at editor startup that mirrors the three local Knowledge files —
-    /// `Knowledge/SKILL.md` (system prompt) plus the two reference markdowns
-    /// under `Knowledge/references/`. When the remote fetch fails or the payload
-    /// is malformed the provider returns null/false and the loader falls back
-    /// to reading the bundled markdown files from disk.
+    /// Source of the remote Device Readiness skill consumed by
+    /// <see cref="KnowledgeLoader.PrepareSkillFolder"/>. Fetches a manifest at editor
+    /// startup that lists the skill's files by relative path; each file carries its
+    /// content inline or points to another remote asset. When the fetch fails or any
+    /// file is invalid the provider returns null and the loader falls back to the
+    /// bundled Knowledge folder.
     /// </summary>
     [InitializeOnLoad]
     internal static class HandReadinessPromptProvider
     {
-        private const ulong PromptContentId = 27108647752099792UL;
-        private const string CacheFileName = "hrt_prompt.json";
-        private const int SupportedSchemaVersion = 1;
+        // bb_content id of the remote skill manifest; 0 uses the bundled Knowledge folder.
+        // Bump when uploading a new manifest version.
+        // MUST stay static readonly (not const) so the `== 0UL` guard below isn't
+        // constant-folded into unreachable FetchAndSwap() under warnings-as-errors.
+        private static readonly ulong ManifestContentId = 39966242406307586UL;
+        private const string CacheFileName = "hrt_skill_manifest.json";
+        private const int SupportedSchemaVersion = 2;
 
-        private static string _systemPrompt;
-        private static Dictionary<string, RemoteReference> _references;
-
-        public struct RemoteReference
-        {
-            public string Heading;
-            public string Content;
-        }
+        private static Dictionary<string, string> _files;
 
         static HandReadinessPromptProvider()
         {
@@ -60,66 +56,73 @@ namespace Meta.HandReadinessTool.Editor
         }
 
         /// <summary>
-        /// Remote system prompt content. Null when the fetch has not yet
-        /// completed or failed — callers fall back to the on-disk SKILL.md.
+        /// Remote skill files keyed by relative path (always including `SKILL.md`), or
+        /// null when no remote manifest has loaded.
         /// </summary>
-        public static string GetSystemPrompt() => _systemPrompt;
-
-        /// <summary>
-        /// Returns the remote content for a reference by name (e.g.
-        /// `hand-tracking-patterns`), or null if no remote payload is loaded
-        /// or no entry exists for that name.
-        /// </summary>
-        public static string GetReferenceContent(string name)
-            => _references != null && _references.TryGetValue(name, out var r) ? r.Content : null;
-
-        /// <summary>
-        /// Returns the remote heading for a reference (rendered as `# {heading}`
-        /// in the assembled prompt) or null when no remote payload is loaded.
-        /// Callers should fall back to a hardcoded heading.
-        /// </summary>
-        public static string GetReferenceHeading(string name)
-            => _references != null && _references.TryGetValue(name, out var r) ? r.Heading : null;
+        public static IReadOnlyDictionary<string, string> GetFiles() => _files;
 
         private static void Initialize()
         {
+            if (ManifestContentId == 0UL)
+            {
+                return;
+            }
 #pragma warning disable CS4014
             FetchAndSwap();
 #pragma warning restore CS4014
         }
 
-        private static async Task FetchAndSwap()
+        private static async Task FetchAndSwap(bool clearCache = false)
         {
             try
             {
-                var result = await RemoteJsonContent<PromptPayload>.Create(CacheFileName, PromptContentId);
+                var result = await RemoteJsonContent<SkillManifest>.Create(
+                    CacheFileName, ManifestContentId, clearCache: clearCache);
                 if (!result.IsSuccess)
                 {
                     EmitFailure(TelemetryConstants.ErrorKind.PromptFetchFailed, result.ErrorMessage);
                     return;
                 }
 
-                var payload = result.Content;
-                if (payload.version != SupportedSchemaVersion)
+                var manifest = result.Content;
+                if (!TryValidateManifest(manifest, out var error))
                 {
-                    EmitFailure(
-                        TelemetryConstants.ErrorKind.PromptSchemaMismatch,
-                        $"version={payload.version}, expected={SupportedSchemaVersion}",
-                        payload.version);
+                    EmitFailure(TelemetryConstants.ErrorKind.PromptSchemaMismatch, error, manifest.version);
                     return;
                 }
 
-                if (string.IsNullOrEmpty(payload.systemPrompt))
+                var files = new Dictionary<string, string>();
+                foreach (var file in manifest.files)
                 {
-                    EmitFailure(TelemetryConstants.ErrorKind.PromptEmptySystem, null, payload.version);
-                    return;
+                    var content = file.content;
+                    if (string.IsNullOrEmpty(content))
+                    {
+                        var fetched = await RemoteJsonContent<SkillFileContent>.Create(
+                            $"hrt_skill_{file.contentId}.json", ulong.Parse(file.contentId),
+                            clearCache: clearCache);
+                        if (!fetched.IsSuccess || string.IsNullOrEmpty(fetched.Content.content))
+                        {
+                            EmitFailure(
+                                TelemetryConstants.ErrorKind.PromptFetchFailed,
+                                $"{file.path}: {fetched.ErrorMessage ?? "empty content"}",
+                                manifest.version);
+                            return;
+                        }
+                        content = fetched.Content.content;
+                    }
+                    if (content.Length > KnowledgeLoader.MaxFileChars)
+                    {
+                        EmitFailure(
+                            TelemetryConstants.ErrorKind.PromptSchemaMismatch,
+                            $"{file.path}: {content.Length} chars exceeds {KnowledgeLoader.MaxFileChars}",
+                            manifest.version);
+                        return;
+                    }
+                    files[file.path] = content;
                 }
 
-                var refs = BuildReferenceMap(payload.references);
-
-                _systemPrompt = payload.systemPrompt;
-                _references = refs;
-                EmitSuccess(payload.systemPrompt.Length, refs.Count, payload.version);
+                _files = files;
+                EmitSuccess(files[KnowledgeLoader.SkillFileName].Length, files.Count - 1, manifest.version);
             }
             catch (Exception ex)
             {
@@ -127,38 +130,60 @@ namespace Meta.HandReadinessTool.Editor
             }
         }
 
-        private static Dictionary<string, RemoteReference> BuildReferenceMap(PromptReference[] refs)
+        /// <summary>
+        /// Checks the manifest shape before anything is fetched or written.
+        /// </summary>
+        /// <remarks>
+        /// Requires the supported version, a bounded file count, unique safe relative
+        /// paths, a root `SKILL.md`, and inline content or a numeric content id for
+        /// every file.
+        /// </remarks>
+        internal static bool TryValidateManifest(SkillManifest manifest, out string error)
         {
-            var map = new Dictionary<string, RemoteReference>();
-            if (refs == null) return map;
-
-            foreach (var r in refs)
+            if (manifest.version != SupportedSchemaVersion)
             {
-                if (string.IsNullOrEmpty(r.name))
-                {
-                    Debug.LogWarning("[HRT] PromptProvider: skipping reference with missing name.");
-                    continue;
-                }
-                if (string.IsNullOrEmpty(r.content))
-                {
-                    Debug.LogWarning(
-                        $"[HRT] PromptProvider: skipping reference '{r.name}' with empty content.");
-                    continue;
-                }
-                map[r.name] = new RemoteReference
-                {
-                    Heading = r.heading ?? string.Empty,
-                    Content = r.content,
-                };
+                error = $"version={manifest.version}, expected={SupportedSchemaVersion}";
+                return false;
             }
-            return map;
+            if (manifest.files == null || manifest.files.Length == 0
+                || manifest.files.Length > KnowledgeLoader.MaxFileCount)
+            {
+                error = $"file count must be 1-{KnowledgeLoader.MaxFileCount}";
+                return false;
+            }
+
+            var paths = new HashSet<string>();
+            foreach (var file in manifest.files)
+            {
+                if (!KnowledgeLoader.IsValidSkillPath(file.path))
+                {
+                    error = $"invalid path '{file.path}'";
+                    return false;
+                }
+                if (!paths.Add(file.path))
+                {
+                    error = $"duplicate path '{file.path}'";
+                    return false;
+                }
+                if (string.IsNullOrEmpty(file.content) && !ulong.TryParse(file.contentId, out _))
+                {
+                    error = $"{file.path}: needs content or a numeric contentId";
+                    return false;
+                }
+            }
+
+            if (!paths.Contains(KnowledgeLoader.SkillFileName))
+            {
+                error = $"missing {KnowledgeLoader.SkillFileName}";
+                return false;
+            }
+
+            error = null;
+            return true;
         }
 
         private static void EmitSuccess(int systemPromptChars, int referenceCount, int schemaVersion)
         {
-            Debug.Log(
-                $"[HRT] PromptProvider: loaded remote prompt " +
-                $"(systemPrompt={systemPromptChars}c, references={referenceCount}, schema v{schemaVersion}).");
             HandReadinessTelemetry.SendEvent(
                 TelemetryConstants.FalcoEventName.PromptFetched,
                 evt =>
@@ -178,10 +203,6 @@ namespace Meta.HandReadinessTool.Editor
 
         private static void EmitFailure(string errorKind, string errorMessage, int? schemaVersion = null)
         {
-            Debug.Log(
-                $"[HRT] PromptProvider: remote fetch did not load prompt ({errorKind}" +
-                (string.IsNullOrEmpty(errorMessage) ? "" : $": {errorMessage}") +
-                ") — falling back to bundled SKILL.md and reference markdowns.");
             HandReadinessTelemetry.SendEvent(
                 TelemetryConstants.FalcoEventName.PromptFetched,
                 evt =>
@@ -204,19 +225,28 @@ namespace Meta.HandReadinessTool.Editor
         }
 
         [Serializable]
-        internal struct PromptPayload
+        internal struct SkillManifest
         {
             public int version;
-            public string systemPrompt;
-            public PromptReference[] references;
+            public SkillFile[] files;
         }
 
         [Serializable]
-        internal struct PromptReference
+        internal struct SkillFile
         {
-            public string name;
-            public string heading;
+            // Relative to the skill root with forward slashes, e.g. `references/gaze.md`.
+            public string path;
+            public string content;
+            // bb_content id of a `{ "content": "..." }` asset, read when `content` is empty.
+            // A string so 64-bit ids survive JSON tooling that parses numbers as doubles.
+            public string contentId;
+        }
+
+        [Serializable]
+        internal struct SkillFileContent
+        {
             public string content;
         }
+
     }
 }

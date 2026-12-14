@@ -78,6 +78,7 @@ namespace Meta.XR.BuildingBlocks.Editor
             {
                 Owner = Utils.ToolDescriptor,
                 Uid = "TutorialCompleted",
+                Label = "Tutorial Completed",
                 OldKey = "OVRProjectSetup.BuildingBlocksTutorialCompleted",
                 Default = false
             };
@@ -521,6 +522,14 @@ namespace Meta.XR.BuildingBlocks.Editor
                     GUILayout.EndHorizontal();
                     GUILayout.BeginHorizontal(Styles.GUIStyles.NoMargin);
                 }
+            }
+
+            if (columnIndex == 0 && lineIndex == 0)
+            {
+                EditorGUILayout.Space(Margin, false);
+                EditorGUILayout.LabelField(
+                    "No blocks to show. Try clearing your search or filters. Some blocks require an SDK that isn't installed in this project.",
+                    Styles.GUIStyles.SmallLabelStyle);
             }
 
             EditorGUILayout.EndHorizontal();

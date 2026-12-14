@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Oculus.Avatar2;
 using UnityEngine;
 
@@ -27,7 +28,67 @@ namespace Blockiverse.MetaAvatars
     /// </summary>
     public sealed class BlockiverseMetaAvatarEntity : OvrAvatarEntity
     {
+        readonly List<OvrAvatarRenderable> bodyParts = new();
+        AvatarLOD localLod;
+        Shader errorShader;
         bool loadEventsSubscribed;
+        public CAPI.ovrAvatar2LoadRequestFailure LastFailure { get; private set; }
+        public long LastResponseCode { get; private set; }
+        public CAPI.ovrAvatar2EntityViewFlags PresentationView =>
+            configuredMode == MetaAvatarPresentationMode.LocalFirstPerson
+                ? CAPI.ovrAvatar2EntityViewFlags.FirstPerson
+                : CAPI.ovrAvatar2EntityViewFlags.ThirdPerson;
+
+        internal bool IsMirrorCopy { get; set; }
+
+        protected override void OnRenderableCreated(OvrAvatarRenderable newRenderable)
+        {
+            base.OnRenderableCreated(newRenderable);
+            // Preserve controller meshes hidden by the SDK. Only the application's
+            // body meshes should be revealed when the fallback hands are retired.
+            if (!newRenderable.IsHidden)
+            {
+                bodyParts.Add(newRenderable);
+                newRenderable.IsHidden = !presentationVisible;
+            }
+            if (!IsMirrorCopy)
+                return;
+
+            // Avatar SDK creates new renderer objects for each model and LOD. A Unity
+            // child does not inherit its parent's layer when SetParent is called.
+            newRenderable.gameObject.layer = gameObject.layer;
+            if (newRenderable.rendererComponent != null)
+                newRenderable.rendererComponent.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        protected override void OnRenderableDisposed(OvrAvatarRenderable disposedRenderable)
+        {
+            bodyParts.Remove(disposedRenderable);
+            base.OnRenderableDisposed(disposedRenderable);
+        }
+
+        protected override void ConfigureEntity()
+        {
+            base.ConfigureEntity();
+            errorShader = Shader.Find("Hidden/InternalErrorShader");
+            SetActiveView(PresentationView);
+            if (configuredMode == MetaAvatarPresentationMode.LocalFirstPerson && AvatarLODManager.hasInstance)
+            {
+                // The XR camera is a sibling of the avatar. The SDK only auto-detects children.
+                localLod = AvatarLOD;
+                AvatarLODManager.Instance.firstPersonAvatarLod = localLod;
+            }
+        }
+
+        protected override void OnDestroyCalled()
+        {
+            if (!ReferenceEquals(localLod, null) && AvatarLODManager.hasInstance &&
+                ReferenceEquals(AvatarLODManager.Instance.firstPersonAvatarLod, localLod))
+                AvatarLODManager.Instance.firstPersonAvatarLod = null;
+            localLod = null;
+            bodyParts.Clear();
+            base.OnDestroyCalled();
+        }
 
         // Disable the default CreateEntity-on-Awake behavior so MetaHorizonAvatarProvider can
         // set _creationInfo flags and wire the InputManager before the entity is created.
@@ -38,7 +99,30 @@ namespace Blockiverse.MetaAvatars
         public bool IsRenderableReady =>
             IsCreated &&
             CurrentState >= AvatarState.DefaultAvatar &&
-            !IsApplyingModels;
+            !IsApplyingModels && GetActiveView() == PresentationView &&
+            GetActiveManifestation() == CAPI.ovrAvatar2EntityManifestationFlags.Full &&
+            HasDrawableParts();
+
+        bool HasDrawableParts()
+        {
+            // Visible is the native node selection. Renderer.isVisible would deadlock
+            // while the proxy is on screen or the user is looking away.
+            bool found = false;
+            foreach (var part in bodyParts)
+            {
+                if (part == null || !part.Visible)
+                    continue;
+                Renderer target = part.rendererComponent;
+                if (target == null)
+                    return false;
+                Material material = target.sharedMaterial;
+                Shader shader = material != null ? material.shader : null;
+                if (shader == null || shader == errorShader || !shader.isSupported)
+                    return false;
+                found = true;
+            }
+            return found;
+        }
 
         /// <summary>True from TryLoadUserAvatar until the SDK reports success or failure.</summary>
         public bool UserAvatarLoadInFlight { get; private set; }
@@ -59,11 +143,8 @@ namespace Blockiverse.MetaAvatars
         MetaAvatarPresentationMode configuredMode = MetaAvatarPresentationMode.RemoteThirdPerson;
 
         /// <summary>
-        /// Set presentation flags. View/manifestation/features apply to the native entity
-        /// only when staged before creation: this entity loads exactly one view's geometry
-        /// (per its render filters), so switching mode on a live entity would select a view
-        /// with nothing loaded and the avatar would silently vanish. A post-creation call
-        /// with the SAME mode is a harmless no-op; a different mode is refused.
+        /// Share render filters across every instance. The SDK caches the model
+        /// by identity, while the input source and active view belong to the instance.
         /// </summary>
         public void ConfigurePresentation(MetaAvatarPresentationMode mode, bool hideHeadForFirstPerson)
         {
@@ -79,33 +160,29 @@ namespace Blockiverse.MetaAvatars
                 {
                     Debug.LogWarning(
                         $"[BlockiverseMetaAvatarEntity] Refusing to switch presentation mode from {configuredMode} " +
-                        $"to {mode} on a created entity: only {configuredMode}'s view geometry is loaded.", this);
+                        $"to {mode} on a created entity. Recreate it to change the tracking source.", this);
                 }
                 return;
             }
 
             configuredMode = mode;
-            _creationInfo.renderFilters.viewFlags = isLocal
-                ? CAPI.ovrAvatar2EntityViewFlags.FirstPerson
-                : CAPI.ovrAvatar2EntityViewFlags.ThirdPerson;
-            _creationInfo.renderFilters.manifestationFlags = CAPI.ovrAvatar2EntityManifestationFlags.Full;
-            _creationInfo.renderFilters.quality = isLocal
-                ? CAPI.ovrAvatar2EntityQuality.Standard
-                : CAPI.ovrAvatar2EntityQuality.Light;
+            // Includes both views, Full body, all LODs/submeshes and Light quality.
+            _creationInfo.renderFilters = CAPI.OvrAvatar2_DefaultLoadFiltersFullManifestation;
+            SetActiveManifestation(_creationInfo.renderFilters.manifestationFlags);
             // Local avatars animate from live tracking (Preset_Default includes the
             // Animation feature); remote avatars are posed purely by ApplyStreamData.
             _creationInfo.features = isLocal
                 ? CAPI.ovrAvatar2EntityFeatures.Preset_Default
                 : CAPI.ovrAvatar2EntityFeatures.Preset_Remote;
 
+            if (!isLocal && InputManager != null)
+                SetInputManager(null);
             SetIsLocal(isLocal);
         }
 
         /// <summary>
-        /// Show or hide the avatar without touching the GameObject's active state. The SDK
-        /// only advances an entity's load pipeline while its behaviour is active, so
-        /// deactivating the object to hide a not-yet-ready avatar deadlocks the load; view
-        /// flags hide every primitive while updates keep running.
+        /// Keep the selected native view, pose processing and model loading active.
+        /// Hiding the whole view can suppress the very renderables we must inspect.
         /// </summary>
         public void SetPresentationVisible(bool visible)
         {
@@ -113,17 +190,16 @@ namespace Blockiverse.MetaAvatars
                 return;
 
             presentationVisible = visible;
-            if (!IsCreated)
-                return;
+            foreach (var renderable in bodyParts)
+                if (renderable != null)
+                    renderable.IsHidden = !visible;
 
-            SetActiveView(visible
-                ? _creationInfo.renderFilters.viewFlags
-                : CAPI.ovrAvatar2EntityViewFlags.None);
-
-            // Becoming visible is the other moment new renderers can be in play — a view-flag
-            // change brings geometry back that may have been built while hidden.
-            if (visible)
+            if (visible && IsCreated)
+            {
+                if (GetActiveView() != PresentationView)
+                    SetActiveView(PresentationView);
                 ApplyShadowCasting();
+            }
         }
 
         public bool CreateConfiguredEntity(OvrAvatarInputManagerBehavior inputManager = null)
@@ -139,14 +215,15 @@ namespace Blockiverse.MetaAvatars
             SubscribeLoadEvents();
             CreateEntity();
 
-            if (IsCreated && !presentationVisible)
-                SetActiveView(CAPI.ovrAvatar2EntityViewFlags.None);
-
             return IsCreated;
         }
 
         public void EnsureInputManager(OvrAvatarInputManagerBehavior inputManager = null)
         {
+            // A mirror or a peer can share a parent with the XRI rig. It must never
+            // bind to that rig's live input in place of its received pose stream.
+            if (configuredMode != MetaAvatarPresentationMode.LocalFirstPerson)
+                return;
             OvrAvatarInputManagerBehavior resolvedInputManager = inputManager ?? ResolveInputManager();
             if (resolvedInputManager != null)
                 SetInputManager(resolvedInputManager);
@@ -154,27 +231,31 @@ namespace Blockiverse.MetaAvatars
 
         public bool TryLoadUserAvatar(ulong userId)
         {
-            if (!IsCreated || userId == 0)
+            if (!IsCreated || userId == 0 || UserAvatarLoadInFlight)
                 return false;
 
             SubscribeLoadEvents();
+            LastFailure = CAPI.ovrAvatar2LoadRequestFailure.None;
+            LastResponseCode = 0;
             RequestedUserId = userId;
             _userId = userId;
 
-            // LoadUserWithFilters returns false — with no load request registered and
-            // therefore no failure event ever arriving — when the access token is invalid
-            // or the native call rejects immediately. The in-flight flag may only be set
-            // when a request actually exists, or the trackers wedge forever.
-            if (!LoadUserWithFilters(in _creationInfo.renderFilters))
-            {
-                UserAvatarLoadInFlight = false;
-                UserAvatarLoadFailed = true;
-                return false;
-            }
-
+            // A synchronous rejection has no later failure event. Mark the attempt
+            // before calling native code and roll it back if the request is rejected.
             UserAvatarLoadInFlight = true;
             UserAvatarLoadFailed = false;
-            return true;
+            try
+            {
+                if (LoadUserWithFilters(in _creationInfo.renderFilters))
+                    return true;
+            }
+            catch
+            {
+                AbandonUserAvatarLoadTracking();
+                throw;
+            }
+            AbandonUserAvatarLoadTracking();
+            return false;
         }
 
         /// <summary>
@@ -189,6 +270,16 @@ namespace Blockiverse.MetaAvatars
 
             UserAvatarLoadInFlight = false;
             UserAvatarLoadFailed = true;
+        }
+
+        public bool ConfirmUserModel(ulong expectedUser)
+        {
+            // The SDK fires OnUserAvatarLoadedEvent only on the initial transition.
+            if (expectedUser == 0 || RequestedUserId != expectedUser || UserAvatarLoadFailed ||
+                !HasUserAvatarModel || IsApplyingModels)
+                return false;
+            UserAvatarLoadInFlight = false;
+            return true;
         }
 
         public bool TryLoadPresetAvatar(string presetPath)
@@ -211,40 +302,24 @@ namespace Blockiverse.MetaAvatars
 
         void HandleUserAvatarLoaded(OvrAvatarEntity entity)
         {
-            UserAvatarLoadInFlight = false;
-            UserAvatarLoadFailed = false;
+            if (UserAvatarLoadInFlight)
+            {
+                UserAvatarLoadInFlight = false;
+                UserAvatarLoadFailed = false;
+                Debug.Log($"[Avatar] Model callback at {Time.realtimeSinceStartupAsDouble:0.00}s.", this);
+            }
             ApplyShadowCasting();
         }
 
         /// <summary>
-        /// Makes the avatar cast a shadow.
+        /// Keep renderer shadow flags correct across LOD changes. The SDK shaders
+        /// lack ShadowCaster passes, so the proxy provides the actual body shadow.
         /// </summary>
-        /// <remarks>
-        /// Eric's call (2026-08-24): the player's body should cast a shadow. The proxy body's
-        /// renderers are set at creation in BlockiverseNetworkAvatarRig, but this entity's meshes
-        /// are built by the SDK and default to whatever it chooses — so fixing only the proxy fixed
-        /// the body a player with a working Meta avatar does not have, and Eric still saw no
-        /// shadow. That is the same reach mistake as the keyboard hand suppression, made twice in
-        /// one session: there are two bodies, and a change has to reach whichever one is on screen.
-        ///
-        /// Re-applied on every load rather than once, because the SDK swaps geometry underneath us
-        /// — a preset loads first and the real likeness replaces it later, and each swap brings new
-        /// renderers that never saw the original pass.
-        ///
-        /// KNOWN NO-OP, kept deliberately. Eric reported no avatar shadow even after this ran, and
-        /// the reason is in Meta's shaders rather than here: Avatar-Meta, Cel-Avatar-Meta and
-        /// Style-2-Avatar-Meta declare ZERO ShadowCaster passes (com.meta.xr.sdk.avatars@402f13fd),
-        /// so a renderer set to cast is submitted to the shadow pass with no pass to draw. Avatars
-        /// skin on the GPU via skin-to-texture, so a stock ShadowCaster would emit the bind pose
-        /// anyway — omitting it was almost certainly intentional on Meta's side.
-        ///
-        /// The body shadow a player actually sees is cast by the proxy body in shadow-only mode;
-        /// see BlockiverseNetworkAvatarRig.ApplyFallbackRendererVisibility. This method stays
-        /// because it is free, correct in principle, and starts working by itself the day Meta adds
-        /// a shadow pass — but do NOT read its presence as "avatar shadows are handled".
-        /// </remarks>
         public void ApplyShadowCasting()
         {
+            if (IsMirrorCopy)
+                return;
+
             foreach (Renderer avatarRenderer in GetComponentsInChildren<Renderer>(includeInactive: true))
                 avatarRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
@@ -258,6 +333,10 @@ namespace Blockiverse.MetaAvatars
             if (!UserAvatarLoadInFlight || requestInfo.type != CAPI.ovrAvatar2LoadRequestType.User)
                 return;
 
+            Debug.LogWarning($"[Avatar] Model failure at {Time.realtimeSinceStartupAsDouble:0.00}s " +
+                $"({requestInfo.failedReason}, response {requestInfo.responseCode}).", this);
+            LastFailure = requestInfo.failedReason;
+            LastResponseCode = requestInfo.responseCode;
             UserAvatarLoadInFlight = false;
             UserAvatarLoadFailed = true;
         }

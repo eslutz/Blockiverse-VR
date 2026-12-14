@@ -17,5 +17,6 @@ MonoBehaviour:
   anchor: 0
   pivot: 0
   size: {x: 0, y: 0}
-  margin: {x: 6, y: 6}
-  spacing: 4
+  margin: {x: 8, y: 8}
+  spacing: 8
+  masks: 1

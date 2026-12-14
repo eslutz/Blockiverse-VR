@@ -121,9 +121,10 @@ silently defaulting.
 
 ### Server-side security posture is honest but not complete
 
-The approval payload (protocol v2: game version, world-save schema, registry hashes, signed with
-the compile-time default key) is untouched by everything below, so LAN hosts and unconfigured
-clients stay byte-identical to a build without the server work.
+The approval payload checks protocol v6, game version, world-save schema and registry
+hashes. The compiled-in key provides a compatibility check only. Clients and servers must
+update together. The v4 gameplay messages carry inventory actions, held item state,
+ground items, station and container visits, and authoritative feedback.
 
 ### Authentication and encryption: challenge-response, platform identity, ACME TLS
 
@@ -136,10 +137,12 @@ startup errors. This revision replaces that scheme outright; the gating came out
 connection approval is a single client-to-server message with no round trip, so a server nonce
 cannot reach the client before it. Instead, `BlockiverseServerAuthGate` (on the shared network
 stack, inert unless configured) sends a random 32-byte nonce on connect; the client answers
-HMAC-SHA256(secret, nonce ‖ clientId) from the multiplayer panel's password field (stored
-per-server in the bookmark file — plaintext by decision: it is a shared room key on a single-user
-device, and client-side encryption with a key stored beside it would be theatre). Verification is
-constant-time; failure, a wrong length, or silence past the deadline disconnects with a named
+HMAC-SHA256(secret, nonce ‖ clientId) from the multiplayer panel's password field.
+By default a successful join can save this shared room key in plain text in the local
+bookmark file. The December 2026 LAN preference discloses that choice. The player can
+remove saved passwords and turn off future storage without losing per-server trust
+settings. Verification is constant-time. Failure, a wrong length, or silence past the
+deadline disconnects with a named
 reason. Until a client is authorized, both syncs drop its inbound traffic and the late-join world
 snapshot is withheld — an unauthenticated connection must not download the world and then get
 kicked. The approval-payload HMAC stays on the default key precisely so approval still passes and
@@ -162,14 +165,18 @@ the server's private key on the client path, which made client TLS impossible by
 pinned per-bookmark CA (`tlsPinnedCaPem`) remains for private-CA operators, with the friction
 documented.
 
-Two further limitations are documented rather than fixed:
+**Inventory and access are separate decisions.** When a player access policy is active,
+the gate admits the player's bounded identity message before releasing world data. A
+client keeps its local GUID for access lists. Its 128-bit reconnect token is derived from
+a device-local random key and the address, port and transport mode. An upgrade retains
+the old token for destinations already bookmarked at first connection. The host indexes
+inventories with an HMAC derived from the token and GUID. Loading an older record
+recognizes its previous key, then subsequent saves use the derived key. Protect backups
+and old player files. A caller with the original token and GUID can still present them.
 
-- **Ordinary container contents are not host-authoritative.** `ContainerOpen` operates on the
-  client's own local `ContainerInventoryStore`; only the shared crate and death-drop crates go
-  through the host. A dedicated server makes this more visible than LAN play did.
-- **The server has no authoritative death state.** Vitals are per-peer local simulation by design,
-  so `DeathDropInventory` can only be mitigated with a notification window and cooldowns, not
-  properly validated.
+The host now owns placed container and station contents. It checks active visits, range,
+slot contents and inventory capacity and returns authoritative snapshots. Player health
+remains local, so death drops still rely on a notification window and cooldowns.
 
 ### Known losses on the server platform
 
@@ -181,6 +188,12 @@ crashes; the loss is invisible rather than loud. If server-side generation profi
 that bridge has to move to an assembly the server compiles.
 
 ### Operational shape
+
+The container runs with a writable home and XDG configuration directory beneath the
+persistent data mount. Keep its private admin socket accessible only to the operator.
+The Linux player build omits XR loaders and preloaded XR settings. Client settings are
+restored when the build completes. The bootstrap starts the listener after the network
+manager initializes. The release smoke test uses a saved world across two container runs.
 
 The tick source is `Update`-driven off `Time.deltaTime`, so the server pins
 `Application.targetFrameRate` and disables vsync; `WorldTimeClock` accumulates and emits whole ticks,

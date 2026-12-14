@@ -21,7 +21,6 @@
 #nullable enable
 
 using System;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using UnityEditor;
@@ -36,6 +35,93 @@ namespace Meta.XR.RuntimeOptimizer.Editor
     public partial class RuntimeOptimizerWindow
     {
         private const float kEmptyFrameThreshold = 0.01f;
+
+        private bool lastQuickPerfWasEmpty = false;
+
+        internal enum WhatIfFailureCause
+        {
+            Unknown,
+            DeviceAsleep,
+            GpuServiceRestarted,
+            GpuProfilingDisabled,
+            EmptyFrame,
+        }
+
+        // Causes are checked from most to least actionable. A null probe could not run and is never blamed.
+        internal static WhatIfFailureCause DiagnoseWhatIfFailure(
+            bool? deviceAsleep, bool gpuServiceRestarted, bool? gpuProfilingEnabled, bool frameWasEmpty)
+        {
+            if (deviceAsleep == true)
+            {
+                return WhatIfFailureCause.DeviceAsleep;
+            }
+            if (gpuServiceRestarted)
+            {
+                return WhatIfFailureCause.GpuServiceRestarted;
+            }
+            if (gpuProfilingEnabled == false)
+            {
+                return WhatIfFailureCause.GpuProfilingDisabled;
+            }
+            if (frameWasEmpty)
+            {
+                return WhatIfFailureCause.EmptyFrame;
+            }
+            return WhatIfFailureCause.Unknown;
+        }
+
+        internal static string BuildWhatIfFailureMessage(WhatIfFailureCause cause)
+        {
+            const string prefix = "Failed to get data from what if analysis: ";
+            switch (cause)
+            {
+                case WhatIfFailureCause.DeviceAsleep:
+                    return prefix + "the headset is asleep, so the frame has no data. " +
+                        "Wake the headset, press Launch to restart the app, then freeze a frame and run What If again.";
+                case WhatIfFailureCause.GpuServiceRestarted:
+                    return prefix + "the GPU profiling service restarted after this app started, so the app is no " +
+                        "longer instrumented. Press Launch to relaunch the app, then freeze a frame and run What If again.";
+                case WhatIfFailureCause.GpuProfilingDisabled:
+                    return prefix + "GPU profiling is not enabled on the headset. Enabling only reaches an app that " +
+                        "starts afterwards, so press Launch (not Reconnect) to relaunch it, then freeze a frame and run What If again.";
+                case WhatIfFailureCause.EmptyFrame:
+                    return prefix + "the frozen frame is empty (CPU, GPU and FPS read 0), which usually means the " +
+                        "headset slept or the app was idle. Unpause, keep the headset awake, freeze a frame again and run What If again.";
+                default:
+                    return prefix + "the headset returned no data. Press Launch to relaunch the app and try again. " +
+                        "If it keeps happening, attach `adb logcat -d` output (look for StartGpuProfiling) to the bug report.";
+            }
+        }
+
+        // OVRADBTool is not safe while the capture thread runs, and the device may have dropped.
+        private static bool? ProbeDevice(Func<bool?> probe)
+        {
+            if (CaptureTool.IsCaptureThreadRunning())
+            {
+                return null;
+            }
+
+            try
+            {
+                return probe();
+            }
+            catch (Exception e)
+            {
+                RO.Util.DebugLog("Device probe failed: " + e.Message);
+                return null;
+            }
+        }
+
+        // The periodic poll may not have run yet when What If fails, so compare the PID live as well.
+        private bool? GpuServiceRestartedSinceConnect()
+        {
+            string pidNow = CaptureTool.GpuServicePid();
+            if (string.IsNullOrEmpty(gpuServicePidAtConnect) || string.IsNullOrEmpty(pidNow))
+            {
+                return null;
+            }
+            return pidNow != gpuServicePidAtConnect;
+        }
 
         // Network connection management
         bool EnsureConnection()
@@ -448,39 +534,10 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             }
             lastSelectedInsight = InsightType.SCENE_INSIGHT;
 
-            var parsedMessage = message.Split(';');
-
-            if (parsedMessage.Length > 0 && parsedMessage[0].Trim().Equals("success", StringComparison.OrdinalIgnoreCase))
+            if (SceneDiagnosisPayload.IsSuccess(message))
             {
                 RO.RuntimeOptimizerPlugin.SendEvent("scene_diagnosis_data", InsightEventDataStr.ToJsonStr("success"));
-                foreach (var dataPoint in parsedMessage.Skip(1))
-                {
-                    if (!string.IsNullOrEmpty(dataPoint))
-                    {
-                        var properties = dataPoint.Split(',');
-                        var gameObjectPerformanceData = new RO.GameObjectPerformanceMetaData();
-                        foreach (var property in properties)
-                        {
-                            var keyValue = property.Split(':');
-                            var key = keyValue[0].Trim();
-                            var value = keyValue[1].Trim();
-                            switch (key)
-                            {
-                                case "GameObjectName":
-                                    gameObjectPerformanceData.GameObjectName = value;
-                                    break;
-                                case "CpuMainThreadTime":
-                                    // Only parse if value is not empty (for group mode individual GOs)
-                                    if (!string.IsNullOrEmpty(value))
-                                    {
-                                        gameObjectPerformanceData.CpuMainThreadTime = double.Parse(value);
-                                    }
-                                    break;
-                            }
-                        }
-                        gameObjectPerformanceDataList.Add(gameObjectPerformanceData);
-                    }
-                }
+                gameObjectPerformanceDataList.AddRange(SceneDiagnosisPayload.ParseDataPoints(message));
                 sortGameObjectDataListBy(ref gameObjectPerformanceDataList, sortingFilterSelection);
 
                 // Clear monitoring flags when What If analysis completes successfully
@@ -491,7 +548,11 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             {
                 // NOTE: Don't unfreeze automatically - let user control when to unfreeze
                 // StopHeadlock();
-                RO.Util.DebugLogError("Failed to get data from what if analysis");
+                RO.Util.DebugLogError(BuildWhatIfFailureMessage(DiagnoseWhatIfFailure(
+                    ProbeDevice(CaptureTool.TryIsDeviceAsleep),
+                    reportedGpuServiceRestart || ProbeDevice(GpuServiceRestartedSinceConnect) == true,
+                    ProbeDevice(CaptureTool.TryIsDetailedGPUServiceEnabled),
+                    lastQuickPerfWasEmpty)));
 
                 // Clear monitoring flags when What If analysis fails
                 isActivelyCapturing = false;
@@ -529,7 +590,8 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     quickPerfData.cpuFrameTime = quickPerfData.cpuFrameTime * (1.0f - kQuickPerfTolerenceCPUPercentage);
                     quickPerfData.gpuFrameTime = quickPerfData.gpuFrameTime * (1.0f - kQuickPerfTolerenceGPUPercentage);
 
-                    if (IsEmptyFrame(quickPerfData))
+                    lastQuickPerfWasEmpty = IsEmptyFrame(quickPerfData);
+                    if (lastQuickPerfWasEmpty)
                     {
                         RO.Util.DebugLogError("Empty frame detected: CPU and GPU frame times are near zero. Device may have entered sleep mode.");
 

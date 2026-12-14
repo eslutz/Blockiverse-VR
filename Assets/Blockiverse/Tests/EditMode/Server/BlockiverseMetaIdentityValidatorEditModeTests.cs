@@ -35,6 +35,13 @@ namespace Blockiverse.Tests.Server.EditMode
                 "{\"is_valid\": false}",
                 "{\"error\":{\"message\":\"bad nonce\"}}",
                 "{\"is_valid\": \"true\"}",
+                "{\"result\":{\"is_valid\":true}}",
+                "{\"error\":{},\"is_valid\":true}",
+                "{\"is_valid\":false,\"is_valid\":true}",
+                "{\"is_valid\":true",
+                "{\"is_valid\":true}{}",
+                "{\"is_valid\":1}",
+                "{\"is_valid\":true,\"value\":\"" + new string('a', 4096) + "\"}",
                 "",
                 null,
             })

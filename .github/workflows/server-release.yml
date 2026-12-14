@@ -22,15 +22,13 @@ on:
         required: true
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: server-release
   cancel-in-progress: false
 
 env:
-  UNITY_VERSION: 6000.6.11f1
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/blockiverse-server
 
 jobs:
@@ -40,28 +38,29 @@ jobs:
     outputs:
       version: ${{ steps.settings.outputs.version }}
       archive: ${{ steps.settings.outputs.archive }}
+      source_sha: ${{ steps.settings.outputs.source_sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           lfs: true
-
-      - name: Pull Git LFS assets
-        run: git lfs pull
+          persist-credentials: false
 
       # Its own cache key: the Library is per-target, so sharing the Android key would make the
       # two lanes evict each other on every run.
       - name: Restore Unity Library cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Library
-          key: unity-library-server-${{ runner.os }}-LinuxServer-6000.6.11f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
+          key: unity-library-server-${{ runner.os }}-LinuxServer-6000.7.0f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
           restore-keys: |
-            unity-library-server-${{ runner.os }}-LinuxServer-6000.6.11f1-
+            unity-library-server-${{ runner.os }}-LinuxServer-6000.7.0f1-
             unity-library-server-${{ runner.os }}-LinuxServer-
 
       - name: Compute server version
         id: settings
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           base_version="$(tr -d '[:space:]' < ProjectSettings/BlockiverseVersion.txt)"
           if ! printf '%s' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -69,14 +68,20 @@ jobs:
             exit 64
           fi
 
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            version="${{ github.event.inputs.version }}"
+          if [ -n "$REQUESTED_VERSION" ]; then
+            version="$REQUESTED_VERSION"
           elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             version="${GITHUB_REF_NAME#server-v}"
           else
             version="${base_version}-ci.run${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           fi
 
+          # A version is used in a Docker tag, artifact paths and Unity arguments.
+          if [[ ! "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9.-]+)?$ || ${#version} -gt 128 ]]; then
+            echo "Expected a numeric MAJOR.MINOR.PATCH with an optional prerelease suffix." >&2
+            exit 64
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "archive=blockiverse-server-${version}-linux-x86_64.tar.gz" >> "$GITHUB_OUTPUT"
 
@@ -91,14 +96,15 @@ jobs:
           df -h
 
       - name: Build server
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          containerRegistryImageVersion: '4'
-          unityVersion: 6000.6.11f1
+          cliVersion: v0.1.80
+          customImage: unityci/editor:ubuntu-6000.7.0f1-linux-il2cpp-4.0.0@sha256:69c206f754bb4822503555600208d1ce54e95465b87ca2232a876204b99bc121
+          unityVersion: 6000.7.0f1
           targetPlatform: StandaloneLinux64
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildLinuxServer
           versioning: None
@@ -131,14 +137,16 @@ jobs:
           ls -la staging/blockiverse-server
 
       - name: Create archive and checksum
+        env:
+          ARCHIVE: ${{ steps.settings.outputs.archive }}
         run: |
-          tar -czf "${{ steps.settings.outputs.archive }}" -C staging blockiverse-server
-          sha256sum "${{ steps.settings.outputs.archive }}" > "${{ steps.settings.outputs.archive }}.sha256"
-          cat "${{ steps.settings.outputs.archive }}.sha256"
+          tar -czf "$ARCHIVE" -C staging blockiverse-server
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          cat "$ARCHIVE.sha256"
 
       # The image job consumes exactly this, so both artifacts come from one build.
       - name: Upload build artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blockiverse-server-${{ steps.settings.outputs.version }}
           path: |
@@ -150,21 +158,25 @@ jobs:
   publish:
     name: Publish archive and container image
     needs: build
+    permissions:
+      contents: write
+      packages: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.inputs.ref || github.ref }}
+          ref: ${{ needs.build.outputs.source_sha }}
           lfs: false
+          persist-credentials: false
 
       - name: Download the built server
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: blockiverse-server-${{ needs.build.outputs.version }}
           path: artifact
 
       - name: Log in to ghcr.io
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -175,11 +187,14 @@ jobs:
       # `docker pull` with no tag an untested build -- with no signal that it had happened.
       - name: Decide image tags
         id: tags
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          IS_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/server-v') }}
         run: |
           {
             echo "tags<<TAGS_EOF"
-            echo "${IMAGE_NAME}:${{ needs.build.outputs.version }}"
-            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "${IMAGE_NAME}:${VERSION}"
+            if [ "$IS_RELEASE" = true ]; then
               echo "${IMAGE_NAME}:latest"
             else
               echo "Not a tag build: publishing the version tag only, leaving :latest alone." >&2
@@ -187,12 +202,13 @@ jobs:
             echo "TAGS_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Build and push the image
-        uses: docker/build-push-action@v6
+      - name: Build the local release image
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
-          push: true
+          load: true
           build-args: |
             SERVER_DIR=artifact/staging/blockiverse-server
           tags: ${{ steps.tags.outputs.tags }}
@@ -201,9 +217,24 @@ jobs:
             org.opencontainers.image.version=${{ needs.build.outputs.version }}
             org.opencontainers.image.licenses=LicenseRef-Blockiverse-Server-EULA
 
+      - name: Check two cold starts, admin access, save and clean shutdown
+        env:
+          IMAGE_ID: ${{ steps.image.outputs.imageid }}
+        run: |
+          python3 scripts/server/smoke-container.py "$IMAGE_ID"
+          bash scripts/server/smoke-installer.sh "$IMAGE_ID"
+
+      - name: Push the tested image
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then docker push "$tag"; fi
+          done <<< "$TAGS"
+
       - name: Publish the GitHub Release
         if: github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             artifact/${{ needs.build.outputs.archive }}

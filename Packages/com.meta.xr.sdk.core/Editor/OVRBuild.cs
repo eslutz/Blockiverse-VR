@@ -126,18 +126,21 @@ partial class OculusBuildApp : EditorWindow
 
     static bool? apkOutputSuccessful;
 
-    [MenuItem("Meta/Tools/OVR Build/OVR Build APK... %#k", false, 90000)]
+    [MenuItem("Window/Meta/Tools/OVR Build/OVR Build APK... %#k", false, 90000)]
     static void Init()
     {
         EditorWindow.GetWindow<OculusBuildApp>(false, "OVR Build APK", true);
         OnBuildComplete();
     }
 
-    [MenuItem("Meta/Tools/OVR Build/OVR Build APK And Run %k", false, 90001)]
+    [MenuItem("Window/Meta/Tools/OVR Build/OVR Build APK And Run %k", false, 90001)]
     static void InitAndRun()
     {
         var window = EditorWindow.GetWindow<OculusBuildApp>(false, "OVR Build APK", true);
-        isRunOnDevice = true; // make sure the "And Run" part of the menu name is true
+        // Only enable run on device if a device is actually connected; otherwise force build-only mode.
+        string deviceCheck;
+        bool hasDevice = CheckADBDevices(out deviceCheck) && !string.IsNullOrEmpty(deviceCheck);
+        isRunOnDevice = hasDevice; // make sure the "And Run" part of the menu name is true only when device present
         window.StartBuild();
     }
 
@@ -156,6 +159,10 @@ partial class OculusBuildApp : EditorWindow
         outputApkPath = EditorPrefs.GetString("OVRBuild_BuiltAPKPath", "");
 
         CheckADBDevices(out currConnectedDevice);
+        if (string.IsNullOrEmpty(currConnectedDevice))
+        {
+            isRunOnDevice = false;
+        }
     }
 
     private void OnDisable()
@@ -245,6 +252,10 @@ partial class OculusBuildApp : EditorWindow
             EditorGUILayout.Space(15f);
 
             EditorGUILayout.BeginHorizontal();
+            if (string.IsNullOrEmpty(currConnectedDevice))
+            {
+                isRunOnDevice = false;
+            }
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(currConnectedDevice)))
             {
                 isRunOnDevice = EditorGUILayout.Toggle("Install & Run on Device?", isRunOnDevice);
@@ -255,7 +266,13 @@ partial class OculusBuildApp : EditorWindow
             }
 
             if (GUILayout.Button("Refresh", GUILayout.Width(80)))
+            {
                 CheckADBDevices(out currConnectedDevice);
+                if (string.IsNullOrEmpty(currConnectedDevice))
+                {
+                    isRunOnDevice = false;
+                }
+            }
             EditorGUILayout.EndHorizontal();
 
             EditorUserBuildSettings.development = EditorGUILayout.Toggle(new GUIContent("Development Build?",
@@ -807,7 +824,8 @@ partial class OculusBuildApp : EditorWindow
             // Start the application on the device
             IncrementProgressBar("Launching application on device . . .");
 #if UNITY_2023_2_OR_NEWER
-            string playerActivityName = "\"" + applicationIdentifier + "/com.unity3d.player.UnityPlayerGameActivity\"";
+            string playerActivityName =
+                "\"" + applicationIdentifier + "/" + OVRManifestPreprocessor.LaunchActivityClassName + "\"";
 #elif UNITY_2019_3_OR_NEWER
             string playerActivityName = "\"" + applicationIdentifier + "/com.unity3d.player.UnityPlayerActivity\"";
 #else

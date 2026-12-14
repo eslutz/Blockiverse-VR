@@ -1,29 +1,67 @@
-# Store Submission Checklist
+# Store submission checklist
 
-Working documents for each item live in this folder. Items that require real hardware,
-a Meta account, or design assets are marked **(external)** and tracked as follow-ups.
-No Meta Developer Dashboard action, release-channel upload, tester invite, Data Use Checkup
-submission, or Submit for Review action is performed by this repository checklist.
+See the [private beta record](beta-readiness-2026-12-13.md) for the December 13
+dashboard evidence and release sequence. A checked item records the draft
+review. Recheck the signed build at release.
 
-- App metadata — `store-listing.md`
-- Short description — `store-listing.md`
-- Long description — `store-listing.md`
-- Screenshots — `screenshots.md`; final assets are **(external)** capture on Quest 3
-- Trailer or capture, if available — **(external)**
-- Comfort rating notes — `store-listing.md`
-- Privacy policy — `privacy-policy.md` (publish at a public URL)
-- Data usage declarations — `data-and-safety.md`
-- Age and child-safety review — `data-and-safety.md` + IARC questionnaire **(external)**
-- VRC checklist — `vrc-checklist.md`
-- Performance evidence — `../testing/performance/` (report per release) **(external capture)**
-- Content checklist — `vrc-checklist.md`
-- Store artwork — **(external)** icon, cover, hero image
-- Support email or site — `known-issues-and-support.md`
-- Known issues — `known-issues-and-support.md`
-- Release notes — `release-notes-template.md`
-- Ruleset/design consistency — `../rulesets/` and `../roadmap/blockiverse_vr_execution_plan.md`
-- Signed release APK from `main` — `.github/workflows/quest-alpha.yml` builds and
-  uploads a release-signed APK to Meta `alpha`; `.github/workflows/quest-promote.yml`
-  promotes the tested Meta build through `alpha -> beta`, `beta -> rc`, and
-  eventually `rc -> store` only after the `meta-store` environment approval
-  gate is approved
+## Configured
+
+- [x] [Blockiverse listing](store-listing.md) with Eric Slutz as developer
+  and publisher, Early Access enabled, Quest 3 and 3S, Touch controllers,
+  player modes, conservative comfort rating and reviewer notes.
+- [x] [Store artwork](screenshots.md), five gameplay screenshots, both sizes
+  of the layered tile and the Willow Quay 360° preview accepted in the draft.
+- [x] Active User ID, User profile, User age group and Avatars grants.
+- [x] Encrypted reporting form configured. Review reports in the dashboard.
+- [x] Private Beta with link access off, latest version required and build
+  notifications enabled. No members or current build.
+- [x] Protect main, required Actions checks, protected deployments and
+  environment reviewers for Beta, RC and Store.
+
+## Before external beta
+
+- [ ] Review [data disclosures](data-and-safety.md), publish the approved
+  [policy](privacy-policy.md) and [support changes](known-issues-and-support.md),
+  confirm support delivery and assign regular monitoring of reports.
+- [ ] Review the candidate diff, assets, large files and Unity metadata.
+  Repeat [CI](../../.github/workflows/quest-ci.yml) and the
+  [full test suites](../testing/README.md) against a clean revision.
+- [ ] Obtain authorization to integrate on main. A push there triggers the
+  [release-signed Alpha upload](../../.github/workflows/quest-alpha.yml).
+  Confirm the new version code, signing identity, package, device list,
+  permissions, security screens and build ID.
+- [ ] Address the device checks below. With approval,
+  [promote the tested build](../../.github/workflows/quest-promote.yml)
+  from Alpha to Beta. Confirm the same build ID before enrolling testers.
+  Check the [private Beta notes](beta-release-notes.md) against that build
+  before sending. Use the [release template](release-notes-template.md) for
+  future updates.
+- [ ] Keep [#317](../plans/quest-social-sessions.md) off in the initial build.
+  For a later invitation build, obtain owner approval of the
+  [access request](meta-access-review.md), Meta approval for both features
+  and a reviewed destination. Validate both devices before enabling the picker.
+
+## Quest 3 and 3S release checks
+
+- [ ] #320 Complete a session using only the left controller, then only the right.
+  Check physical reach, comfort, menu access, building, flight, swing mining,
+  Trigger mining and tracking recovery.
+- [ ] #340 Capture CPU and GPU frame times with the Mirror Pane visible and hidden
+  in solo and multiplayer. Check stereo framing and the signed-in full-body avatar.
+- [ ] #291 Confirm eligible personalized hands, mirror, remote model, late join,
+  reconnect, fallback and suspend or resume on the signed application.
+- [ ] #338 Follow the hardware checklist, including comfort, audio, thermal,
+  performance, save recovery and actual network discovery.
+  Attach [performance evidence](../testing/performance/) for the candidate.
+
+## Before public Store review
+
+- [ ] Obtain owner decisions on listing type, pricing, territories and timing.
+  Revisit positive ownership denials before enabling paid access.
+- [ ] Complete IARC and content review, advertising declaration, audience and
+  data handling responses. Review [VRCs](vrc-checklist.md) and the public URLs.
+- [ ] Compare the signed application with all draft art, claims and controls.
+  Replace inaccurate media. A trailer is optional.
+- [ ] With separate authorization, promote the same tested artifact through RC
+  and the Store environment gate. Verify the production draft build attachment
+  and reviewer instructions. Submission and publication are separate decisions.

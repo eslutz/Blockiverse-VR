@@ -41,11 +41,34 @@ namespace Meta.XR.Simulator.Editor
 
         private static void OnPlayModeStateChanged(PlayModeStateChange change)
         {
-            if (change == PlayModeStateChange.EnteredPlayMode)
+            if (change == PlayModeStateChange.ExitingEditMode)
+            {
+                if (_xrSimUtils.IsSimulatorActivated())
+                {
+                    if (XRSimUpdateGuard.CheckBeforeEnteringPlayMode(XRSimConstants.MetaOpenXrSimulationJsonPath))
+                    {
+                        EditorApplication.isPlaying = false;
+                    }
+                    else
+                    {
+                        XRSimUpdateGuard.SnapshotBeforeEnteringPlayMode(XRSimConstants.MetaOpenXrSimulationJsonPath);
+                    }
+                }
+            }
+            else if (change == PlayModeStateChange.EnteredPlayMode)
             {
                 // Verify activation state when entering play mode
                 // This ensures environment variables are properly set
                 _xrSimUtils.VerifyAndCorrectActivation();
+
+                if (_xrSimUtils.IsSimulatorActivated())
+                {
+                    XRSimUpdateGuard.RecordLoadedRuntime(XRSimConstants.MetaOpenXrSimulationJsonPath);
+                }
+                else
+                {
+                    XRSimUpdateGuard.DiscardSnapshot();
+                }
             }
         }
     }

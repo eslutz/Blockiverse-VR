@@ -14,6 +14,9 @@ Type=simple
 User=blockiverse
 Group=blockiverse
 WorkingDirectory=/opt/blockiverse-server
+UMask=0077
+Environment=HOME=/var/lib/blockiverse-server
+Environment=XDG_CONFIG_HOME=/var/lib/blockiverse-server/.config
 
 # -batchmode -nographics are required: there is no display, and without them the Unity player
 # looks for one and fails. Everything after them reaches the server's own option parser.
@@ -41,8 +44,10 @@ RestartSec=5
 # just loop, so let it stay down where the operator can see it.
 RestartPreventExitStatus=78
 
-# Hardening. The server needs exactly one writable directory and two socket families.
+# Allow private local administration, IPv4 and IPv6. Keep only the data directory writable.
 NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
 PrivateTmp=true
 PrivateDevices=true
 ProtectSystem=strict

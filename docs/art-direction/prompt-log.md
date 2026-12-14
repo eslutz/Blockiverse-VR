@@ -2,6 +2,52 @@
 
 Record generated asset provenance here.
 
+## 2026-12-13 — Blockiverse Store draft and launcher
+
+The [capture record](../store-submission/screenshots.md) separates illustrated
+cover art from game renders. The Store masters live in the private review
+folder. The project includes the runtime [launcher assets](../../Assets/Blockiverse/Art/Sprites/Branding/).
+
+OpenAI image generation produced the illustrated title treatment and matching
+covers. The wordmark brief called for the single word **BLOCKIVERSE** on
+transparent pixels, with parchment slab serifs, squared terminals, an evergreen
+outline and a restrained amber edge. The landscape composition combined that
+wordmark with the project’s sunlit voxel valley, river, workbench, trees,
+wildflowers and distant waterfall. The portrait companion retains the same
+scene with room for a square crop. The icon uses its single capital B over a
+simplified valley. Exclude unrelated brands, characters, secondary text and
+watermarks. Check the title at small sizes.
+
+The two spatial tile sizes use the launcher vector layers. The five gameplay
+images and Willow Quay panorama were rendered in Unity. No generated scenery
+was substituted for captured game frames. The desktop UI study meadow remains
+a review aid.
+
+## 2026-12-13 — Field Journal interaction sounds
+
+The 31 original mono cues come from [the score](../../scripts/audio/journal_score.py)
+and [the mix](../../scripts/audio/journal_mix.py). These are procedurally
+synthesized tones and noise. No recording library is needed to generate them.
+The default proposal uses paper and wood for most controls, glass for craft
+success and player presence, and distinct material contacts. Existing Unity
+asset IDs are retained. The [current manifest](../audio/audio-asset-manifest.md)
+takes precedence over the historical August provenance below. Rebuild and
+verify with `generate-journal.py --check`. Listening comfort on Quest remains
+a release check.
+
+## 2026-12-13 — Paletin Bar inventory correction
+
+Codex used OpenAI image generation to create a replacement for
+`Assets/Blockiverse/Art/Textures/Items/paletin_bar.png`. The brief called for
+a silver ingot with mint highlights, using the game's iron and bronze ingots
+and raw Paletin as visual references. The transparent 64 × 64 sprite keeps
+the existing Unity GUID. The equipped silhouette was regenerated from its
+alpha channel.
+
+The [production manifest](rollout-catalog.json) records the replacement hash
+and the previous output hash. The November approval receipt covers only the
+earlier dessert illustration. The new icon is available for visual review.
+
 ## 2026-11-30 — Full environment, tool and inventory rollout
 
 Eric approved the staged catalog for integration. Its 173 source images include the four pilot candidates. The generation recipes and local approval receipts record prompts, visual references and exclusions. The [production manifest](rollout-catalog.json) maps each of the 229 category and ID pairs to its source, Unity destination and output hash. One equipped tool supplies both a held model and its inventory render.

@@ -11,22 +11,20 @@ namespace Blockiverse.Gameplay
         // Never fully black out the scene from weather alone — keep a readable floor for VR comfort.
         public const float MinWeatherLightFactor = 0.35f;
 
-        // Runtime has no lunar cycle yet; assume a full moon so night weather still reads.
-        const int RuntimeMoonPhaseIndex = 4;
-
         // Returns a 0.35–1.0 multiplier for sun intensity and ambient colour. 1.0 = clear sky; lower
         // under cloud/precipitation/storm. Computed as the ratio of weather-penalised outdoor light to
         // the clear-sky light at the same time of day, so it isolates the weather contribution from
         // the day/night cycle the lighting controller already applies.
-        public static float WeatherLightFactor(float normalizedTime, EnvironmentState environment)
+        public static float WeatherLightFactor(float normalizedTime, EnvironmentState environment,
+            int moonPhaseIndex = EnvironmentLightComputer.FullMoonLightLevel)
         {
-            int baseSky = EnvironmentLightComputer.GetBaseSkyLight(normalizedTime, RuntimeMoonPhaseIndex);
+            int baseSky = EnvironmentLightComputer.GetBaseSkyLight(normalizedTime, moonPhaseIndex);
             if (baseSky <= 0)
                 return 1f; // nothing to dim (deep night handled by the day/night cycle)
 
             int withWeather = EnvironmentLightComputer.GetAmbientLight(
                 normalizedTime,
-                RuntimeMoonPhaseIndex,
+                moonPhaseIndex,
                 environment.CloudCoverage,
                 environment.PrecipitationIntensity,
                 environment.StormIntensity);

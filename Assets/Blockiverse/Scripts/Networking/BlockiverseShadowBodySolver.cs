@@ -56,10 +56,9 @@ namespace Blockiverse.Networking
 
     /// <summary>
     /// Builds a full block body — legs, torso, arms, hands, head — from the only three poses VR
-    /// tracking actually provides. The result exists purely to CAST A SHADOW (Eric's design,
-    /// 2026-08-24): with a Meta avatar you see the avatar and a block-body shadow that follows
-    /// your movements; with the proxy avatar you still see only block hands, but the shadow is
-    /// the same full block body.
+    /// tracking actually provides. Both avatar modes cast the same block-body shadow.
+    /// The visible peer and the mirror stand-in also use this pose.
+    /// First-person proxy rendering remains limited to the hands.
     /// </summary>
     /// <remarks>
     /// Why a dedicated body instead of the avatar itself casting: Meta's avatar shaders declare

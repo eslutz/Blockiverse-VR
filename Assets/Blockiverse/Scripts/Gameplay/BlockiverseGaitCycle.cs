@@ -23,6 +23,9 @@ namespace Blockiverse.Gameplay
         // tenth of the gait cycle. Firing the cue that fraction of a step early reads as a real
         // step; landing it exactly on the low point reads as slightly late.
         public const float DefaultFootfallLeadPhase = 0.1f;
+        // A fraction of a very slow step can be hundreds of milliseconds. Cap the
+        // anticipation at the ordinary walk interval so starting slowly stays in sync.
+        public const float MaxFootfallLeadSeconds = DefaultFootfallLeadPhase * DefaultStepLengthMeters / WalkSpeedMetersPerSecond;
         // Crossings past this rate are swallowed (audio ruleset: never faster than 0.18s per step).
         // This is a BACKSTOP, not the cadence model — see the stride scaling below. It only ever
         // thins the audio; the head bob reads the phase directly and cannot be rate-limited, which
@@ -76,9 +79,8 @@ namespace Blockiverse.Gameplay
         bool grounded;
         bool stepping;
         bool trackingPosition;
-        bool seeded;
 
-        /// <summary>Raised once per step, <see cref="FootfallLeadPhase"/> ahead of the bob trough.</summary>
+        /// <summary>Raised once per step, up to <see cref="FootfallLeadPhase"/> ahead of the bob trough.</summary>
         public event Action Footfall;
 
         public Func<bool> GroundedOverride { get; set; }
@@ -179,8 +181,14 @@ namespace Blockiverse.Gameplay
         void OnEnable()
         {
             ResolveReferences();
+            ResetMotion();
+        }
+
+        public void ResetMotion()
+        {
             trackingPosition = false;
-            seeded = false;
+            stepping = false;
+            speed = 0f;
         }
 
         void Update()
@@ -217,29 +225,19 @@ namespace Blockiverse.Gameplay
             speed = displaced ? 0f : rawSpeed;
             stepping = grounded && !displaced && !IsSuppressed && hasMoveIntent && speed > MinStepSpeed;
 
-            if (!seeded)
-            {
-                seeded = true;
-                ReseedFootfallIndex();
-            }
-
+            // Keep both phase and its last emitted index frozen through taps, air time,
+            // swimming and teleports. None of those movements consume walking distance.
             if (!stepping)
-            {
-                // The phase itself is never snapped: the bob reads it every frame, and a jump in
-                // phase is a jump in the camera. The frozen phase is what prevents a burst of stale
-                // cues when stepping resumes — travel while not stepping never advances it. The
-                // re-seed below is defence in depth: it pins the footfall index back to the phase
-                // in case a future change lets the two drift across a break. Merely stopping keeps
-                // both, so a tapped stick accumulates toward the next footfall.
-                if (!grounded || displaced || IsSuppressed)
-                    ReseedFootfallIndex();
-
                 return;
-            }
 
-            stepPhase += horizontal / ResolveStepLengthMeters(stepLengthMeters, speed);
+            float stride = ResolveStepLengthMeters(stepLengthMeters, speed);
+            stepPhase += horizontal / stride;
 
-            float index = Mathf.Floor(stepPhase + footfallLeadPhase);
+            // The audible crossing and visual trough use the same distance integral.
+            // A deceleration may move the predicted crossing back over the same
+            // heel strike. Never undo an already dispatched step.
+            float lead = Mathf.Min(footfallLeadPhase, speed * MaxFootfallLeadSeconds / stride);
+            float index = Mathf.Floor(stepPhase + lead);
             if (index > footfallIndex)
             {
                 footfallIndex = index;
@@ -252,11 +250,6 @@ namespace Blockiverse.Gameplay
                     Footfall?.Invoke();
                 }
             }
-            else if (index < footfallIndex)
-            {
-                // The lead was tuned down at runtime. Re-seed rather than fire a spurious cue.
-                footfallIndex = index;
-            }
 
             // float32 loses step-level precision once the phase reaches the hundreds of thousands
             // (a many-hour walking session). The bob only reads the fractional part and the index
@@ -267,11 +260,6 @@ namespace Blockiverse.Gameplay
                 stepPhase -= whole;
                 footfallIndex -= whole;
             }
-        }
-
-        void ReseedFootfallIndex()
-        {
-            footfallIndex = Mathf.Floor(stepPhase + footfallLeadPhase);
         }
 
         bool ResolveGrounded()

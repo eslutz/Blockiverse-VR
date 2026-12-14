@@ -17,6 +17,8 @@ namespace Blockiverse.MetaAvatars
         /// <summary>Maximum total bytes of a reassembled avatar stream frame.</summary>
         public const int MaxStreamBytes = 64 * 1024;
 
+        public const int MaxFragments = (MaxStreamBytes + MaxFragmentBytes - 1) / MaxFragmentBytes;
+
         public ulong SenderClientId;
         public double SentTime;
 
@@ -51,7 +53,7 @@ namespace Blockiverse.MetaAvatars
             Payload != null &&
             Payload.Length > 0 &&
             Payload.Length <= MaxFragmentBytes &&
-            FragmentCount >= 1 &&
+            double.IsFinite(SentTime) && FragmentCount >= 1 && FragmentCount <= MaxFragments &&
             FragmentIndex < FragmentCount;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -64,7 +66,12 @@ namespace Blockiverse.MetaAvatars
 
             int length = serializer.IsReader ? 0 : Mathf.Clamp(Payload?.Length ?? 0, 0, MaxFragmentBytes);
             serializer.SerializeValue(ref length);
-            length = Mathf.Clamp(length, 0, MaxFragmentBytes);
+            if (serializer.IsReader &&
+                (length < 0 || length > MaxFragmentBytes || !serializer.GetFastBufferReader().TryBeginRead(length)))
+            {
+                Payload = Array.Empty<byte>();
+                return;
+            }
 
             // Bulk-copy the payload instead of per-byte SerializeValue calls: fragments run
             // at 15 Hz, so the byte loop costs thousands of calls per message.

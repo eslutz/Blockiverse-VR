@@ -19,6 +19,7 @@
  */
 
 using Meta.XR.Editor.Id;
+using Meta.XR.Editor.Settings;
 using Meta.XR.Editor.ToolingSupport;
 
 namespace Meta.XR.Guides.Editor
@@ -39,6 +40,28 @@ namespace Meta.XR.Guides.Editor
         }
 
         internal abstract GuideWindow CreateWindow();
+
+        private UserBool _dismissed;
+
+        // Reads the same EditorPrefs key as GuideWindow.DontShowAgain without creating a window:
+        // the key is KeyPrefix.Owner.Id.Uid, and the window's Id is this populator's Id.
+        private UserBool Dismissed => _dismissed ??= new UserBool()
+        {
+            Owner = this,
+            Label = "Don't Show Again",
+            Uid = "DontShowAgain",
+            SendTelemetry = false,
+            Default = false
+        };
+
+        /// <summary>
+        /// True once the developer closed or finished this guide.
+        /// </summary>
+        internal bool IsDismissed => Dismissed.Value;
+
+        internal void ClearDismissed() => Dismissed.SetValue(false);
+
+        internal string DismissedKey => Dismissed.Key;
 
         /// <summary>
         /// Gets the unique identifier for this guided setup instance, derived from the concrete type name.

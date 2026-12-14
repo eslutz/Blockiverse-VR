@@ -94,6 +94,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
                 _backgroundStyle = value;
                 Background.Sprite = value.sprite;
                 Background.Color = value.color;
+                Background.PixelDensityMultiplier = value.pixelDensityMultiplier;
             }
         }
 

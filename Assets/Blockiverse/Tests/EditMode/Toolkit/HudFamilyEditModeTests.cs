@@ -153,12 +153,14 @@ namespace Blockiverse.Tests.EditMode
         // followed where the player stood but not where they looked, so anything off-centre left
         // the view the moment they turned. A floor-relative 1.55 read as eye-level-plus-1.55m
         // after the reparent, which is why every value here changed at once.
-        [TestCase(typeof(GameplayStatsController), 460, 250, -0.165f)]
+        [TestCase(typeof(GameplayStatsController), 192, 156, -0.300f)]
+        [TestCase(typeof(JournalClockController), 368, 80, 0.328f)]
+        [TestCase(typeof(JournalPinController), 364, 420, 0.158f)]
         [TestCase(typeof(HotbarStripController), 760, 92, -0.340f)]
         [TestCase(typeof(ViewAnchorController), 64, 64, 0f)]
-        [TestCase(typeof(GameplayDebugController), 520, 360, -0.02f)]
-        [TestCase(typeof(MiningProgressController), 400, 90, -0.16f)]
-        [TestCase(typeof(StatusToastController), 640, 120, 0.34f)]
+        [TestCase(typeof(GameplayDebugController), 520, 360, 0.100f)]
+        [TestCase(typeof(MiningProgressController), 400, 112, 0.096f)]
+        [TestCase(typeof(StatusToastController), 420, 138, 0.299f)]
         public void HudFamilyDeclaresTheSharedScreenIdAndHudProfile(Type controllerType, int width, int height, float hudLocalY)
         {
             var attribute = (UiToolkitScreenAttribute)Attribute.GetCustomAttribute(
@@ -227,7 +229,7 @@ namespace Blockiverse.Tests.EditMode
             var vitals = new PlayerVitals(currentHealth: 75);
             controller.Bind(vitals);
 
-            Assert.That(value.text, Is.EqualTo("75 / 100"));
+            Assert.That(value.text, Is.EqualTo("75"));
             Assert.That(FillPercentOf(fill), Is.EqualTo(75f).Within(0.01f));
             Assert.That(marker.text, Is.Empty, "An OK vital carries no marker.");
             Assert.That(row.ClassListContains("gs-vital--low"), Is.False);
@@ -236,14 +238,14 @@ namespace Blockiverse.Tests.EditMode
             // HealthChanged drives the refresh — no cadence tick exists in EditMode.
             vitals.ApplyDamage(30);
 
-            Assert.That(value.text, Is.EqualTo("45 / 100"));
+            Assert.That(value.text, Is.EqualTo("45"));
             Assert.That(marker.text, Is.Not.Empty, "Below half must carry a marker, not colour alone.");
             Assert.That(row.ClassListContains("gs-vital--low"), Is.True);
             Assert.That(fill.ClassListContains("gs-vital__fill--low"), Is.True);
 
             vitals.ApplyDamage(25);
 
-            Assert.That(value.text, Is.EqualTo("20 / 100"));
+            Assert.That(value.text, Is.EqualTo("20"));
             Assert.That(row.ClassListContains("gs-vital--critical"), Is.True);
             Assert.That(row.ClassListContains("gs-vital--low"), Is.False,
                 "Low and critical must be mutually exclusive, or two signals contradict each other.");
@@ -294,9 +296,15 @@ namespace Blockiverse.Tests.EditMode
             controller.Bind(new PlayerVitals(currentHealth: 75));
             controller.BindSurvivalVitals(new FakeSurvivalVitals { Hunger = 80, Thirst = 60, Stamina = 40 });
 
-            Assert.That(root.Q<Label>("bv-vital-hunger-value").text, Is.EqualTo("80 / 100"));
-            Assert.That(root.Q<Label>("bv-vital-thirst-value").text, Is.EqualTo("60 / 100"));
-            Assert.That(root.Q<Label>("bv-vital-stamina-value").text, Is.EqualTo("40 / 100"));
+            Assert.That(root.Q<Label>("bv-vital-hunger-value").text, Is.EqualTo("80"));
+            Assert.That(root.Q<Label>("bv-vital-thirst-value").text, Is.EqualTo("60"));
+            Assert.That(root.Q<Label>("bv-vital-stamina-value").text, Is.EqualTo("40"));
+            Assert.That(root.Q("bv-needs-alert").ClassListContains("gs-vital--absent"), Is.True,
+                "Healthy food and water readings must not crowd the compact panel.");
+            controller.BindSurvivalVitals(new FakeSurvivalVitals { Hunger = 80, Thirst = 21, Stamina = 40 });
+            Assert.That(root.Q("bv-needs-alert").ClassListContains("gs-vital--absent"), Is.False);
+            Assert.That(root.Q("bv-vital-hunger").ClassListContains("gs-vital--quiet"), Is.True);
+            Assert.That(root.Q("bv-vital-thirst").ClassListContains("gs-vital--critical"), Is.True);
 
             Assert.That(FillPercentOf(root.Q<VisualElement>("bv-vital-stamina-fill")),
                 Is.EqualTo(40f).Within(0.01f));

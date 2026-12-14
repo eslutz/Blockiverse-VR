@@ -129,12 +129,16 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
 
                     Assert.That(managerObject, Is.Not.Null,
                         $"{scenePath} must carry the bootstrapper-authored Avatar SDK manager.");
+                    Assert.That(scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<OvrAvatarManager>(true))
+                        .Count(), Is.EqualTo(1), "An old manager must never win discovery.");
                     Assert.That(managerObject.activeSelf, Is.False,
                         $"{scenePath}: the SDK manager must stay inactive so desktop tests never load avatar native libraries.");
 
                     var avatarManager = managerObject.GetComponent<OvrAvatarManager>();
                     Assert.That(avatarManager, Is.Not.Null);
                     Assert.That(managerObject.GetComponent<AvatarLODManager>(), Is.Not.Null);
+                    Assert.That(avatarManager.ovrLogLevel, Is.EqualTo(CAPI.ovrAvatar2LogLevel.Warn),
+                        "The SDK verbose load log contains an app-scoped identifier.");
 
                     // Shader manager: reaching Style-2-Avatar-Meta through serialized
                     // references is what includes the URP avatar shader in device builds.
@@ -142,12 +146,13 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
                     // (OnValidate auto-fill), so in-memory non-null checks alone would pass
                     // on a broken scene while the device build — which has no OnValidate —
                     // ships Shader.Find("Standard")/null compute shaders. The references
-                    // must therefore be PERSISTENT assets from the Meta package, and the
+                    // must therefore be persistent, adapted shader configurations, and the
                     // GPU-skinning shader GUIDs must be present in the serialized scene
                     // text itself.
                     Assert.That(avatarManager.ShaderManager, Is.Not.Null,
                         $"{scenePath}: OvrAvatarManager.ShaderManager must be wired; the runtime fallback " +
                         "resolves Shader.Find(\"Standard\"), which is stripped from URP Android builds.");
+                    string sceneText = System.IO.File.ReadAllText(scenePath);
                     var serializedShaderManager = new SerializedObject(avatarManager.ShaderManager);
                     foreach (string configurationField in new[]
                     {
@@ -164,15 +169,28 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
                         Assert.That(EditorUtility.IsPersistent(configuration), Is.True,
                             $"{scenePath}: {configurationField} must be a persistent asset, not a transient " +
                             "auto-generated configuration (whose shader is the stripped Built-in Standard).");
-                        Assert.That(
-                            AssetDatabase.GetAssetPath(configuration),
-                            Does.StartWith("Packages/com.meta.xr.sdk.avatars/"),
-                            $"{scenePath}: {configurationField} must come from the Meta Avatars package.");
+                        var config = (OvrAvatarShaderConfiguration)configuration;
+                        bool cel = configurationField == "CelShaderConfigurationInitializer";
+                        bool vertex = configurationField == "FastLoadConfigurationInitializer";
+                        string path = cel ? "Assets/Blockiverse/Shaders/AvatarOutline.bvavatar"
+                            : "Assets/Blockiverse/Shaders/AvatarStyle2.bvavatar";
+                        Assert.That(AssetDatabase.GetAssetPath(config), Is.EqualTo(path));
+                        Assert.That(config.Material, Is.Null);
+                        Assert.That(config.Shader, Is.Not.Null);
+                        Assert.That(config.Shader.name, Is.EqualTo(cel ? "Blockiverse/Avatar/Outline"
+                            : "Blockiverse/Avatar/Style2Meta"));
+                        Assert.That(AssetDatabase.GetAssetPath(config.Shader), Is.EqualTo(path));
+                        Assert.That(ShaderUtil.ShaderHasError(config.Shader), Is.False);
+                        Assert.That(config.KeywordsToEnable, Does.Contain(
+                            vertex ? "MATERIAL_MODE_VERTEX" : "MATERIAL_MODE_TEXTURE"));
+                        Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(
+                            config, out string guid, out long fileId), Is.True);
+                        Assert.That(sceneText, Does.Contain(
+                            $"{configurationField}: {{fileID: {fileId}, guid: {guid}, type: 3}}"));
                     }
 
                     Assert.That(managerObject.GetComponent<GpuSkinningConfiguration>(), Is.Not.Null);
 
-                    string sceneText = System.IO.File.ReadAllText(scenePath);
                     foreach ((string shaderName, string guid) in new[]
                     {
                         ("combine-morph-targets.shader", "bef2973cf0137a04fbdd59ed0bab09bc"),
@@ -199,7 +217,7 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
             // Newer Meta Core families have crashed here in Linux batchmode when
             // OVRPlugin reports an unsupported 0.0.0 wrapper version.
             Type updaterType = Type.GetType("OVRProjectSetupUpdater, Oculus.VR.Editor")
-                ?? AppDomain.CurrentDomain.GetAssemblies()
+                ?? UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
                     .Select(assembly => assembly.GetType("OVRProjectSetupUpdater"))
                     .FirstOrDefault(type => type != null);
             MethodInfo setupTemporaryRegistry = updaterType?.GetMethod(

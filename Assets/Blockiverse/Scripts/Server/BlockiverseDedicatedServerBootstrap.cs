@@ -30,7 +30,8 @@ namespace Blockiverse.Server
         [SerializeField] BlockiverseNetworkSession session;
         [SerializeField] MultiplayerWorldPersistence persistence;
         [SerializeField] MultiplayerSurvivalSync survivalSync;
-        [SerializeField] bool startOnAwake = true;
+        [UnityEngine.Serialization.FormerlySerializedAs("startOnAwake")]
+        [SerializeField] bool startAutomatically = true;
 
         BlockiverseServerOptions options;
         BlockiverseServerAdminConsole adminConsole;
@@ -38,12 +39,18 @@ namespace Blockiverse.Server
         float lastHeartbeat;
         bool stopping;
 
+        internal BlockiverseNetworkSession Session => session;
+        internal MultiplayerWorldPersistence Persistence => persistence;
+        internal MultiplayerSurvivalSync Survival => survivalSync;
         public BlockiverseServerOptions Options => options;
         public bool IsRunning { get; private set; }
 
-        void Awake()
+        // NGO registers message handlers and variable serializers at AfterSceneLoad.
+        // On a cold player launch Awake runs before those hooks. Start runs after them
+        // and after each network component has resolved dependencies and subscribed.
+        void Start()
         {
-            if (!startOnAwake)
+            if (!startAutomatically)
                 return;
 
             if (!Application.isBatchMode)
@@ -57,7 +64,19 @@ namespace Blockiverse.Server
                 return;
             }
 
-            StartServerFromEnvironment();
+            try
+            {
+                StartServerFromEnvironment();
+            }
+            catch (Exception exception)
+            {
+                // A process with no listener must exit so a service manager can recover.
+                // Environment and argument values can contain credentials.
+                BlockiverseLog.Error(BlockiverseLogCategory.Bootstrap,
+                    $"Dedicated server startup failed ({exception.GetType().Name}).");
+                adminConsole?.Stop();
+                Quit(1);
+            }
         }
 
         public void StartServerFromEnvironment()
@@ -117,18 +136,16 @@ namespace Blockiverse.Server
 
             ApplyRuntimeSettings();
 
+            // Install access checks before opening the listener. Start the console only once
+            // the server is actually running.
+            adminConsole = new BlockiverseServerAdminConsole(this, options);
             if (!ApplySessionConfiguration())
                 return;
 
             if (!StartSession())
                 return;
 
-            adminConsole = new BlockiverseServerAdminConsole(this, options);
             adminConsole.Start();
-
-            // Without this the allow/ban lists are decorative: the admin console would report a
-            // ban and the player would rejoin at once.
-            MultiplayerSurvivalSync.PlayerAccessCheck = adminConsole.AccessControl.IsAllowed;
             IsRunning = true;
         }
 
@@ -189,11 +206,11 @@ namespace Blockiverse.Server
                     return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 }
 
-                return BlockiverseServerOptionsResolver.ParseConfigText(File.ReadAllText(path), problems);
+                return BlockiverseServerOptionsResolver.ParseConfigText(ReadSettingsFile(path), problems);
             }
             catch (Exception exception)
             {
-                problems.Add($"could not read config file '{path}': {exception.Message}");
+                problems.Add($"could not read config file '{path}' ({exception.GetType().Name})");
                 return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
         }
@@ -228,9 +245,10 @@ namespace Blockiverse.Server
             // first sign is a failed autosave minutes later, or a lost world at shutdown.
             try
             {
-                string probe = Path.Combine(worldDirectory, ".write-probe");
-                File.WriteAllText(probe, "ok");
-                File.Delete(probe);
+                string probe = Path.Combine(worldDirectory, Path.GetRandomFileName());
+                using var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 1, FileOptions.DeleteOnClose);
+                stream.WriteByte(1);
             }
             catch (Exception exception)
             {
@@ -288,91 +306,100 @@ namespace Blockiverse.Server
         // carries on and binds the port anyway.
         bool ApplySessionConfiguration()
         {
-            ResolveReferences();
-
-            if (session != null)
+            if (session == null || persistence == null || persistence.WorldContext == null ||
+                persistence.gameObject != session.gameObject || survivalSync == null ||
+                survivalSync.gameObject != session.gameObject)
             {
-                // The secret deliberately does NOT become the approval-payload HMAC key. The
-                // approval payload is a single predictable message with no round trip: keying it
-                // with the secret is replayable, offline-attackable, and rejects every stock
-                // client before any better mechanism can run. The default key stays, approval
-                // passes, and the post-connect challenge gate (below) is what the secret feeds.
-                var networkConfig = new BlockiverseNetworkConfig(
-                    address: options.ListenAddress,
-                    listenAddress: options.ListenAddress,
-                    port: options.Port,
-                    maxPlayers: options.MaxPlayers,
-                    joinCode: null);
-
-                session.Configure(networkConfig);
-
-                if (options.TlsEnabled && !ApplyTransportSecurity())
-                    return false;
-
-                // The join secret is enforced post-connect by the challenge gate, not by the
-                // approval payload: approval has no round trip, so a static signature there would
-                // be replayable. The gate withholds world state until the challenge passes and
-                // disconnects clients that fail or stall.
-                var authGate = session.GetComponent<BlockiverseServerAuthGate>();
-                bool gateNeeded = !string.IsNullOrEmpty(options.Secret) || options.RequiresMetaIdentity;
-                if (authGate == null && gateNeeded)
-                {
-                    BlockiverseLog.Error(
-                        BlockiverseLogCategory.Bootstrap,
-                        "Authentication is configured but the network stack has no " +
-                        "BlockiverseServerAuthGate; refusing to run an open server the operator " +
-                        "believes is protected.");
-                    Quit(ExitConfigurationError);
-                    return false;
-                }
-
-                if (authGate != null)
-                {
-                    authGate.ConfigureServer(options.Secret, options.RequireSecret || !string.IsNullOrEmpty(options.Secret));
-
-                    if (options.RequiresMetaIdentity && !ConfigureMetaIdentity(authGate))
-                        return false;
-                }
+                BlockiverseLog.Error(BlockiverseLogCategory.Bootstrap,
+                    "The dedicated server scene needs one bound network session, inventory and persistent world.");
+                Quit(ExitConfigurationError);
+                return false;
             }
 
-            if (survivalSync != null)
-                survivalSync.ConfigureMaxStashedPlayers(options.MaxStashedPlayers);
+            // The secret deliberately does NOT become the approval-payload HMAC key. The
+            // approval payload is a single predictable message with no round trip: keying it
+            // with the secret is replayable, offline-attackable, and rejects every stock
+            // client before any better mechanism can run. The default key stays, approval
+            // passes, and the post-connect challenge gate (below) is what the secret feeds.
+            var networkConfig = new BlockiverseNetworkConfig(
+                address: options.ListenAddress,
+                listenAddress: options.ListenAddress,
+                port: options.Port,
+                maxPlayers: options.MaxPlayers,
+                joinCode: null);
+
+            session.Configure(networkConfig);
+
+            if (options.TlsEnabled && !ApplyTransportSecurity())
+                return false;
+
+            // The join secret is enforced post-connect by the challenge gate, not by the
+            // approval payload: approval has no round trip, so a static signature there would
+            // be replayable. The gate withholds world state until the challenge passes and
+            // disconnects clients that fail or stall.
+            var authGate = session.GetComponent<BlockiverseServerAuthGate>();
+            if (authGate == null)
+            {
+                BlockiverseLog.Error(BlockiverseLogCategory.Bootstrap,
+                    "Cannot start the dedicated server without its player admission components.");
+                Quit(ExitConfigurationError);
+                return false;
+            }
+
+            authGate.ConfigurePlayerAccess(adminConsole.AccessControl.IsAllowed);
+            authGate.ConfigureServer(options.Secret, options.RequireSecret || !string.IsNullOrWhiteSpace(options.Secret));
+            if (options.RequiresMetaIdentity && !ConfigureMetaIdentity(authGate))
+                return false;
+
+            survivalSync.ConfigureMaxStashedPlayers(options.MaxStashedPlayers);
 
             // Set before persistence subscribes so the first autosave already uses the operator's
             // cadence rather than the five-minute in-headset default.
             WorldSaveService.AutoSaveIntervalSeconds = options.AutoSaveSeconds;
 
-            if (persistence != null)
+            string savePath = Path.Combine(worldDirectory, MultiplayerWorldPersistence.DefaultSaveFileName);
+            // Set BEFORE Configure: host-start preparation creates the world, and it reads this.
+            persistence.FreshWorldOverride = new MultiplayerWorldPersistence.FreshWorldSpec
             {
-                string savePath = Path.Combine(worldDirectory, MultiplayerWorldPersistence.DefaultSaveFileName);
-                // worldManager stays null: MultiplayerWorldPersistence resolves the scene's
-                // IMultiplayerWorldContext itself, and the server scene has exactly one.
-                // Set BEFORE Configure: host-start preparation creates the world, and it reads this.
-                persistence.FreshWorldOverride = new MultiplayerWorldPersistence.FreshWorldSpec
-                {
-                    Preset = options.WorldPreset,
-                    Seed = options.WorldSeed,
-                    GameMode = string.Equals(options.GameMode, "creative", StringComparison.OrdinalIgnoreCase)
-                        ? WorldGameMode.Creative
-                        : WorldGameMode.Survival,
-                };
+                Preset = options.WorldPreset,
+                Seed = options.WorldSeed,
+                GameMode = string.Equals(options.GameMode, "creative", StringComparison.OrdinalIgnoreCase)
+                    ? WorldGameMode.Creative
+                    : WorldGameMode.Survival,
+            };
 
-                persistence.Configure(session, targetWorldManager: null, targetSavePath: savePath, targetWorldName: options.WorldName);
-            }
+            persistence.Configure(session, persistence.WorldContext, targetSavePath: savePath, targetWorldName: options.WorldName);
 
             return true;
+        }
+
+        // Config, certificates, keys and app secrets are small text files. Reject
+        // an accidental save archive or device path before passing it to a parser.
+        static string ReadSettingsFile(string path)
+        {
+            using var stream = File.OpenRead(path);
+            long length = stream.CanSeek ? stream.Length : -1;
+            if (length < 0 || length > 1024 * 1024)
+                throw new InvalidDataException("Expected a settings file of at most 1 MiB.");
+            var characters = new char[(int)length];
+            using var reader = new StreamReader(stream);
+            int count = reader.ReadBlock(characters, 0, characters.Length);
+            if (reader.Read() != -1)
+                throw new InvalidDataException("Settings file grew during startup.");
+            return new string(characters, 0, count);
         }
 
         bool ApplyTransportSecurity()
         {
             try
             {
+                string certificate = ReadSettingsFile(options.TlsCertificatePath);
                 session.ConfigureTransportSecurity(
                     enabled: true,
-                    serverCertificate: File.ReadAllText(options.TlsCertificatePath),
-                    serverPrivateKey: File.ReadAllText(options.TlsKeyPath),
+                    serverCertificate: certificate,
+                    serverPrivateKey: ReadSettingsFile(options.TlsKeyPath),
                     serverCommonName: options.TlsServerName,
-                    clientCaCertificate: File.ReadAllText(options.TlsCertificatePath));
+                    clientCaCertificate: certificate);
                 return true;
             }
             catch (Exception exception)
@@ -381,7 +408,7 @@ namespace Blockiverse.Server
                 // explicitly asked for encryption -- the worst possible failure mode.
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Bootstrap,
-                    $"Could not load TLS material: {exception.Message}. Refusing to start unencrypted.");
+                    $"Could not load TLS material ({exception.GetType().Name}). Refusing to start unencrypted.");
                 Quit(ExitConfigurationError);
                 return false;
             }
@@ -394,15 +421,13 @@ namespace Blockiverse.Server
             string appSecret;
             try
             {
-                appSecret = File.ReadAllText(options.MetaAppSecretPath).Trim();
+                appSecret = ReadSettingsFile(options.MetaAppSecretPath).Trim();
             }
             catch (Exception exception)
             {
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Bootstrap,
-                    $"Could not read the Meta app secret from '{options.MetaAppSecretPath}': " +
-                    $"{exception.Message}. Refusing to start with identity verification that " +
-                    "cannot run.");
+                    $"Could not read the Meta app secret ({exception.GetType().Name}). Check security.meta.app_secret_path.");
                 Quit(ExitConfigurationError);
                 return false;
             }
@@ -449,13 +474,6 @@ namespace Blockiverse.Server
                 BlockiverseLogCategory.Bootstrap,
                 $"Listening on {options.ListenAddress}:{options.Port}/udp for up to {options.MaxPlayers} player(s).");
             return true;
-        }
-
-        void ResolveReferences()
-        {
-            session ??= FindFirstObjectByType<BlockiverseNetworkSession>(FindObjectsInactive.Include);
-            persistence ??= FindFirstObjectByType<MultiplayerWorldPersistence>(FindObjectsInactive.Include);
-            survivalSync ??= FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
         }
 
         void Update()
@@ -549,7 +567,6 @@ namespace Blockiverse.Server
             if (!saveFailed)
                 WriteCleanShutdownMarker();
             IsRunning = false;
-            MultiplayerSurvivalSync.PlayerAccessCheck = null;
             adminConsole?.Stop();
             Quit(0);
         }

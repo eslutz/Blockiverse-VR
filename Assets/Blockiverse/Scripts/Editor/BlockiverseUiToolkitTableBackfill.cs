@@ -24,8 +24,7 @@ namespace Blockiverse.Editor
     // become genuinely translatable. This is the ADR's deferred "registry display names"
     // seam landing with the screens that consume it.
     //
-    // Idempotent: existing entries are updated in place, Smart stays off (no arguments in any
-    // of these), and re-runs are byte-stable because entries are written in key order.
+    // Re-run after editing this list. Named arguments use Smart formatting.
     public static class BlockiverseUiToolkitTableBackfill
     {
         const string TableName = "UI";
@@ -33,6 +32,166 @@ namespace Blockiverse.Editor
         // key → (english, translator comment)
         static readonly (string key, string english, string comment)[] Entries =
         {
+            ("ui.action.inventory.swap", "Swap with slot {slot}",
+                "Button. Replace the chosen hotbar slot with the selected backpack stack. Slot numbers start at one."),
+            ("ui.journal.backpack", "BACKPACK",
+                "Section above the paged backpack."),
+            ("ui.journal.hotbar", "HOTBAR",
+                "Section above the ten destination slots."),
+            ("ui.journal.handcraft", "Handcraft",
+                "Button to see the crafting list."),
+            ("ui.journal.needs", "Hunger {hunger}   ·   Thirst {thirst}",
+                "Current hunger and thirst in the inventory. Higher is better."),
+            ("ui.journal.durability", "Durability {current} / {maximum}",
+                "Tool wear in the inventory preview. Current and maximum durability points."),
+            ("ui.journal.select", "Choose a backpack slot to swap",
+                "Instruction beside the backpack. Choose one of the round slots first."),
+            ("ui.journal.no_space", "No backpack slots",
+                "Empty state for an inventory consisting entirely of the hotbar."),
+            ("ui.journal.day", "Day {day}  ·  {time}",
+                "Current world day and in-game time, for worlds without biomes."),
+            ("ui.journal.day_biome", "Day {day}  ·  {time}  ·  {biome}",
+                "Current world day, in-game time and biome, aligned over the health meter."),
+            ("ui.journal.pinned", "PINNED RECIPE",
+                "Passive recipe tracker above the right edge of the hotbar."),
+            ("ui.journal.pin", "Pin",
+                "Show this recipe on the HUD."),
+            ("ui.journal.unpin", "Unpin",
+                "Clear this recipe from the HUD."),
+            ("ui.journal.pin_station", "Pin Recipe",
+                "Track the selected station recipe in the same slot as a handcraft recipe."),
+            ("ui.journal.have_need", "{have} / {need}",
+                "Quantity of an ingredient held and quantity required to make the recipe."),
+            ("ui.journal.materials", "MATERIALS   ·   HAVE / NEED",
+                "Title over the recipe requirements."),
+            ("ui.journal.craft_count", "Craft ×{count}",
+                "Craft once. The number is the output count of one craft."),
+            ("ui.journal.pinned_item", "Pinned · {name}",
+                "Name of the one recipe shown on the HUD."),
+            ("ui.journal.no_pin", "No pinned recipe",
+                "Nothing is tracked in the HUD slot."),
+            ("ui.journal.station", "Requires {station}",
+                "The recipe must be made at this station."),
+            ("ui.journal.ready", "Ready to craft",
+                "All recipe materials and tools are present."),
+            ("ui.journal.missing", "Gather missing materials",
+                "At least one required ingredient is missing."),
+            ("ui.journal.output_blocked", "Make room for the result",
+                "The inventory cannot hold the crafted item or a byproduct."),
+            ("ui.journal.access_unverified", "Quest access unverified.\nLocal play is available.",
+                "On the title cover after a platform or access check fails. Keep two short lines."),
+            ("ui.journal.no_reply", "No reply yet. Check your inventory.",
+                "The client did not receive the host response to a craft or repair in time."),
+            ("ui.journal.collect", "Collect to complete",
+                "A timed station has finished the pinned recipe."),
+            ("ui.journal.vital", "{count}",
+                "Compact meter value. The bar indicates the fraction of the maximum."),
+            ("ui.journal.world", "{name}\n{mode} · Day {day}",
+                "World name on the first line. Keep mode and day together on the second."),
+            ("ui.journal.mode_day", "{mode} · Day {day}",
+                "Play mode and current day when a world name is unavailable."),
+            ("ui.generated.comfort.place_modifier_toggle", "Toggle Grip to Use",
+                "Tap grip to keep the place and use modifier active."),
+            ("ui.value.weather_state.falling_as_snow", "falling as snow",
+                "Weather detail for rain below freezing."),
+            ("ui.status.inventory.waiting", "Waiting for the host…",
+                "Pending inventory change on a LAN client."),
+            ("ui.status.inventory.failed", "Inventory change declined",
+                "The host rejected a swap, drop or use."),
+            ("ui.status.inventory.not_needed", "Already full. Item kept.",
+                "All meters restored by this item are already full. The item stays in inventory."),
+            ("ui.status.inventory.unconfirmed", "No reply yet. Check the slots.",
+                "No host response before the timeout."),
+            ("ui.generated.crate.hint", "Choose a stack to take it",
+                "Hint above the twelve shared crate slots."),
+            ("ui.journal.light", "Light",
+                "Parchment journal."),
+            ("ui.journal.dark", "Dark",
+                "Amber journal."),
+            ("ui.journal.theme", "Journal",
+                "Heading for light and dark options."),
+            ("ui.journal.left", "Left",
+                "Controller hand."),
+            ("ui.journal.right", "Right",
+                "Controller hand."),
+            ("ui.journal.hand", "Dominant hand",
+                "Primary controller in two-hand mode."),
+            ("ui.journal.single_hand", "Controller hand",
+                "Active hand in one-controller mode."),
+            ("ui.journal.snap", "Snap",
+                "Comfort turning method."),
+            ("ui.journal.smooth", "Smooth",
+                "Continuous turning method."),
+            ("ui.journal.basics", "Quick settings",
+                "First comfort page."),
+            ("ui.journal.motion", "Movement",
+                "Movement and swimming options."),
+            ("ui.journal.controls", "Controls & view",
+                "Button toggles and view options."),
+            ("ui.journal.swim", "Swimming",
+                "Settings group."),
+            ("ui.journal.angle", "Snap angle",
+                "Snap turn amount."),
+            ("ui.journal.degrees", "{0}°",
+                "Quick snap turn button, angle in degrees."),
+            ("ui.mining.method", "Survival mining", "Survival mining method label."),
+            ("ui.mining.swing", "Swing", "Survival mining swing label."),
+            ("ui.mining.trigger", "Trigger", "Survival mining trigger label."),
+            ("ui.mining.prompt", "Mine · Swing to strike", "Survival mining prompt label."),
+            ("ui.journal.mine", "Mine · {0} s",
+                "Hold time in seconds for the current block and tool."),
+            ("ui.journal.no_drop", "No drops with this tool",
+                "The block can be broken but will not yield ore."),
+            ("ui.journal.pickaxe", "Tier {0} pickaxe for drops",
+                "Minimum pickaxe tier needed to collect this ore."),
+            ("ui.journal.no_worlds", "No saved worlds yet",
+                "Heading for the first world in the load menu."),
+            ("ui.generated.crate.storage", "Storage",
+                "Title of the storage container opened in the world."),
+            ("ui.status.crate.stored", "Items stay in this container.",
+                "Status when looking at a container placed in the world."),
+            ("ui.status.crate.tools", "This rack holds tools only.",
+                "Restriction shown when looking at a tool rack and on refusal."),
+            ("ui.status.transfer.stored", "Stack stored",
+                "Confirmation after placing a stack into a container."),
+            ("ui.status.transfer.taken", "Moved to inventory",
+                "Confirmation after taking a stack out of storage or a smelting station."),
+            ("ui.status.transfer.collected", "Output collected",
+                "Confirmation after taking the finished product from a smelting station."),
+            ("ui.journal.smelting", "Smelting · {0} s",
+                "Whole seconds remaining until the current kiln or forge operation finishes."),
+            ("ui.journal.output_ready", "Ready to collect",
+                "A completed smelting recipe can be picked up."),
+            ("ui.generated.audio_feedback.ambience_volume", "Ambience Volume",
+                "Optional day, night, wind and cave background sound level."),
+            ("ui.lan.remember_passwords", "Remember room passwords on this device (plain text)",
+                "LAN preference. Turning it off asks for confirmation before clearing saved room keys."),
+            ("ui.lan.clear_passwords_prompt", "Clear all saved Blockiverse room passwords and stop saving new ones? Your server list will stay.",
+                "Confirmation for clearing all locally saved server passwords."),
+            ("ui.lan.clear_passwords", "Clear passwords",
+                "Confirm password removal. Keeps bookmarks and connection settings."),
+            ("ui.status.lan.clear_passwords_failed", "Could not update saved room passwords. Your setting is unchanged.",
+                "Could not safely read or write the local server bookmark file."),
+            ("ui.status.lan.rejected.player_hello_required", "Player setup timed out. Try joining again.",
+                "The server did not receive the player profile during sign-in."),
+            ("ui.status.lan.rejected.secret_required", "This room needs a password. Enter it and try again.",
+                "A password is required to sign in to this server."),
+            ("ui.status.lan.rejected.secret_rejected", "The room password was declined. Check it and try again.",
+                "The password challenge failed. Never include the password."),
+            ("ui.status.lan.rejected.identity_required", "This server requires a verified Meta account. Sign in and try again.",
+                "The server requires proof of player identity."),
+            ("ui.status.lan.rejected.identity_rejected", "The server could not verify your account. Sign in again.",
+                "The account or proof supplied to the server failed verification."),
+            ("ui.status.lan.rejected.banned", "This server has blocked your account. Contact its administrator.",
+                "Server-specific ban. Avoid implying a platform ban."),
+            ("ui.status.lan.invalid_address", "Enter a server address. If you add a port, use a number from 1 to 65535.",
+                "Invalid network address before the first connection attempt."),
+            ("ui.action.inventory.drop_one", "Drop One",
+                "Drop one unit of the selected hotbar item within reach of the player."),
+            ("ui.action.inventory.hold", "Hold",
+                "Return to the world holding the selected hotbar item."),
+            ("ui.action.inventory.use", "Use",
+                "Use one serving of the selected food, drink or healing item."),
             ("ui.action.lan.host", "Host",
                 "LAN multiplayer screen: button that starts hosting a LAN session (verb, imperative). The uGUI panel hard-coded this label unlocalized."),
             ("ui.action.lan.join", "Join",
@@ -53,16 +212,16 @@ namespace Blockiverse.Editor
                 "Accessibility toggle label on the audio settings screen. Softens bright flashing effects such as lightning; adjective + noun describing the resulting mode."),
             ("ui.generated.audio_feedback.reduced_particles", "Reduced Particles",
                 "Accessibility/comfort toggle label on the audio settings screen. Lowers particle effect density; adjective + noun describing the resulting mode."),
-            ("ui.mining.method", "Survival mining", "Survival mining method label."),
-            ("ui.mining.swing", "Swing", "Survival mining swing label."),
-            ("ui.mining.trigger", "Trigger", "Survival mining trigger label."),
-            ("ui.mining.prompt", "Mine · Swing to strike", "Survival mining prompt label."),
             ("ui.generated.comfort.control_options", "Control Options",
                 "Group heading on the comfort screen for input-style options (handedness, mining input, sprint/crouch toggle modes)."),
             ("ui.generated.comfort.crouch_toggle", "Click To Toggle Crouch",
                 "Toggle label: stick-click toggles crouch on/off instead of the default click-and-hold. Independent of the sprint setting."),
             ("ui.generated.comfort.glide_motion", "Glide Motion",
                 "Toggle label: smooth/continuous stick locomotion mode. One half of a radio pair with Teleport."),
+            ("ui.generated.comfort.single_controller", "Use One Controller",
+                "Enable all actions on one controller. See Controls for grip combinations."),
+            ("ui.generated.comfort.single_left", "Use Left Controller",
+                "Select left instead of right in one-controller mode."),
             ("ui.generated.comfort.left_handed", "Left-Handed",
                 "Toggle label: makes the left controller the dominant hand. Off = right-handed."),
             ("ui.generated.comfort.motion_vignette", "Motion Vignette",
@@ -107,6 +266,8 @@ namespace Blockiverse.Editor
                 "Toggle label: enables a quick 180-degree turn gesture (stick pulled back)."),
             ("ui.generated.comfort.turning", "Turning",
                 "Group heading on the comfort screen for the turn controls (smooth turn, snap turn angle, turn-around)."),
+            ("ui.generated.comfort.dark_journal", "Dark Journal",
+                "Comfort switch. On uses warm brown and amber. Off uses parchment and evergreen. Independent of the time of day."),
             ("ui.generated.comfort.ui_scale", "UI Scale",
                 "Slider label: size multiplier for the world-space menu panels (0.85-1.35)."),
             ("ui.generated.comfort.view_comfort", "View Comfort",
@@ -131,9 +292,10 @@ namespace Blockiverse.Editor
                 "LAN multiplayer screen: heading above the bookmark rows (servers previously joined, most recent first, rejoinable in one tap). The rows themselves are addresses/nicknames and stay unlocalized."),
             ("ui.status.blocks.none_selected", "No block",
                 "Empty-hotbar selected-block line on the creative hotbar. uGUI hard-coded the literal 'No block'."),
-            ("ui.toolkit.controller_map.body",
-                "Dominant trigger: press UI / break\nDominant grip: place / use\nSupport grip: blocks menu\nMenu: pause\nDominant stick: snap turn\nDominant stick click: toggle block editing\nDominant primary button: jump / swim up\nDominant secondary button: crouch / swim down\nSupport stick: move\nSupport stick click: sprint\nEither stick hold up: teleport aim, release to land",
-                "Canonical 11-line controller mapping copy, byte-equal to ControllerMappingText in the bootstrapper. Shared by the controller-mapping and controls screens. Keep the line structure; each line is 'control: action'."),
+            ("ui.toolkit.controller_map.body", BlockiverseProjectBootstrapper.ControllerMappingText,
+                "Two-controller controls reference. Preserve the eleven lines."),
+            ("ui.toolkit.controller_map.single", BlockiverseProjectBootstrapper.SingleControllerMappingText,
+                "One-controller controls reference. A and B refer to right, X and Y to left. Preserve the eleven lines."),
             ("ui.value.canonical.balanced", "Balanced",
                 "New World starting-biome value label; humanize-fallback parity for canonical id 'balanced'."),
             ("ui.value.canonical.creative", "Creative",
@@ -216,6 +378,17 @@ namespace Blockiverse.Editor
         [MenuItem("Blockiverse/Localization/Backfill UI Toolkit Entries")]
         public static void Apply()
         {
+            UpdateEnglishEntries(addMissingOnly: false);
+            AssetDatabase.SaveAssets();
+        }
+
+        // Regenerating a menu should never ship a new key as its visible label, or
+        // overwrite existing hand-edited English copy. Only explicit backfill updates
+        // existing values. The menu generator saves assets once after generation.
+        internal static void EnsureEntries() => UpdateEnglishEntries(addMissingOnly: true);
+
+        static void UpdateEnglishEntries(bool addMissingOnly)
+        {
             StringTableCollection collection = LocalizationEditorSettings.GetStringTableCollection(TableName);
 
             if (collection == null)
@@ -238,17 +411,21 @@ namespace Blockiverse.Editor
                     entry = table.AddEntry(key, value);
                     added++;
                 }
+                else if (addMissingOnly)
+                    continue;
 
                 entry.Value = value;
-                // None of these carries arguments; Smart stays off like every migrated entry.
-                entry.IsSmart = false;
+                // New formatted Journal strings use named arguments, e.g. {slot}.
+                entry.IsSmart = value.Contains("{");
                 EnsureComment(entry.SharedEntry, commentText);
             }
+
+            if (addMissingOnly && added == 0)
+                return;
 
             EditorUtility.SetDirty(table);
             EditorUtility.SetDirty(table.SharedData);
             EditorUtility.SetDirty(collection);
-            AssetDatabase.SaveAssets();
 
             BlockiverseLog.Info(
                 BlockiverseLogCategory.Bootstrap,

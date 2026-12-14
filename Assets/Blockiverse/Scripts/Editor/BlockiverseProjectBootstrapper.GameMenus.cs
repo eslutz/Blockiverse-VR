@@ -7,25 +7,34 @@ namespace Blockiverse.Editor
 {
     public static partial class BlockiverseProjectBootstrapper
     {
-        // The canonical controller-mapping copy. The shipped text now lives in the UI Toolkit
-        // ControllerMapping document, but this const stays here — and in this file — because
-        // BlockiverseBootstrapEditModeTests.GeneratedControllerMappingMentionsBothTeleportSticks
-        // reads this path off disk and asserts five of these lines verbatim, and
-        // ControlsScreensEditModeTests names it as the source the document is checked against.
-        // Retiring it means repointing both tests at the UXML, not deleting it here.
-        const string ControllerMappingText =
+        // Shared by both controls screens via BlockiverseUiToolkitTableBackfill.
+        internal const string ControllerMappingText =
             "Dominant trigger: UI / Creative break / Trigger mining\n" +
             "Survival: strike blocks or switch to Trigger in Comfort\n" +
-            "Dominant grip: place / use\n" +
-            "Support grip: blocks menu\n" +
-            "Menu: pause\n" +
-            "Dominant stick: snap turn\n" +
+            "Grip: pick up nearby. Grip + trigger: use / place\n" +
+            "Support grip: Screens. Menu: pause / back\n" +
+            "Support A/X, B/Y: previous, next hotbar slot\n" +
+            "Dominant stick: turn\n" +
             "Dominant stick click: toggle block editing\n" +
-            "Dominant primary button: jump / swim up\n" +
-            "Dominant secondary button: crouch / swim down\n" +
-            "Support stick: move\n" +
-            "Support stick click: sprint\n" +
+            "Dominant primary button: jump / swim up / fly up\n" +
+            "Dominant secondary button: crouch / swim down / fly down\n" +
+            "Support stick: move. Click to sprint\n" +
+            "Double-tap jump: toggle creative flight\n" +
             "Either stick hold up: teleport aim, release to land";
+
+        internal const string SingleControllerMappingText =
+            "Trigger: UI / Creative break / Trigger mining\n" +
+            "Survival: strike blocks or switch to Trigger in Comfort\n" +
+            "Grip: pick up nearby. Grip + trigger: use / place\n" +
+            "Stick: move. Click to sprint\n" +
+            "Teleport: push stick up, release to land\n" +
+            "A / X: jump or rise. Double-tap for creative flight\n" +
+            "B / Y: crouch or descend\n" +
+            "Grip + stick left / right: turn\n" +
+            "Grip + stick up / down: cycle hotbar\n" +
+            "Grip + stick click: pause / back\n" +
+            "Grip + A / X: toggle block editing\n" +
+            "Grip + B / Y: screens / blocks / inventory";
 
         // What is left of the routed-menu generator after the uGUI panels went. Everything this
         // used to build now lives in UI Toolkit (EnsureUiToolkitMenus), but the two components
@@ -41,13 +50,16 @@ namespace Blockiverse.Editor
                 return;
 
             BlockiverseMenuController controller = EnsureComponent<BlockiverseMenuController>(rig);
-            EnsureComponent<BlockiverseWorldSessionController>(rig);
+            var session = EnsureComponent<BlockiverseWorldSessionController>(rig);
+            SetSerializedReference(session, "menuController", controller);
 
             // Hardware Menu is routed by the controller at runtime (it adds the listener itself in
             // ResolveRuntimeReferences). A previously generated rig may have serialized a
             // persistent listener for the same handler, which would fire it twice per press.
             if (inputRig != null)
             {
+                SetSerializedReference(controller, "serializedInputRig", inputRig);
+                SetSerializedReference(session, "serializedInputRig", inputRig);
                 RemovePersistentListeners(inputRig.MenuPressed, controller, nameof(BlockiverseMenuController.OnMenuPressed));
                 EditorUtility.SetDirty(inputRig);
             }

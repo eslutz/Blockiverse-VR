@@ -44,7 +44,7 @@ namespace Meta.XR
         uiName: "Meta XR Feature",
         desc: "Meta XR Feature for OpenXR, enables Meta features for Quest devices",
         version: "0.0.1",
-        targetApiVersion: "1.1.45",
+        targetApiVersion: "1.1.54",
         extensions: new[]
         {
             "XR_KHR_vulkan_enable",
@@ -82,7 +82,6 @@ namespace Meta.XR
             "XR_FB_scene_capture",
             "XR_FB_face_tracking",
             "XR_FB_face_tracking2",
-            "XR_FB_eye_tracking",
             "XR_FB_eye_tracking_social",
             "XR_FB_body_tracking",
             "XR_META_body_tracking_full_body",
@@ -106,7 +105,7 @@ namespace Meta.XR
             "XR_FB_composition_layer_depth_test",
             "XR_FB_haptic_amplitude_envelope",
             "XR_FB_haptic_pcm",
-            "XR_EXTX1_haptic_parametric",
+            "XR_EXT_haptic_parametric",
             "XR_META_local_dimming",
             "XR_META_hand_tracking_wide_motion_mode",
             "XR_EXT_hand_tracking_data_source",
@@ -174,7 +173,7 @@ namespace Meta.XR
         public struct OpenXRCommand
         {
             public OpenXRNativeFuncs.xrApplyHapticFeedback xrApplyHapticFeedback;
-            public OpenXRNativeFuncs.xrHapticParametricGetPropertiesEXTX1 xrHapticParametricGetPropertiesEXTX1;
+            public OpenXRNativeFuncs.xrHapticParametricGetPropertiesEXT xrHapticParametricGetPropertiesEXT;
             public OpenXRNativeFuncs.xrGetDeviceSampleRateFB xrGetDeviceSampleRateFB;
             public OpenXRNativeFuncs.xrResumeSimultaneousHandsAndControllersTrackingMETA xrResumeSimultaneousHandsAndControllersTrackingMETA;
             public OpenXRNativeFuncs.xrPauseSimultaneousHandsAndControllersTrackingMETA xrPauseSimultaneousHandsAndControllersTrackingMETA;
@@ -210,6 +209,7 @@ namespace Meta.XR
             public OpenXRNativeFuncs.xrRequestSceneCaptureFB xrRequestSceneCaptureFB;
             public OpenXRNativeFuncs.xrAgenticRegisterExternalToolMETAX1 xrAgenticRegisterExternalToolMETAX1;
             public OpenXRNativeFuncs.xrSetColorSpaceFB xrSetColorSpaceFB;
+            public OpenXRNativeFuncs.xrSetHandTrackingFrequencyHintMETA xrSetHandTrackingFrequencyHintMETA;
         }
 
         /// <summary>
@@ -231,6 +231,11 @@ namespace Meta.XR
 
         // Matches the logging style we use in OVRPlugin
         private const string LogPrefix = "[" + nameof(MetaXRFeature) + "]: {0} ";
+
+        private const string NoHeadMountedDisplayWarning =
+            "[" + nameof(MetaXRFeature) + "]: No XR device is available (xrGetSystem returned "
+            + nameof(XrResult.ErrorFormFactorUnavailable) + "). Running without VR. If a headset is "
+            + "connected, check that it is awake, worn, and that Link or Air Link is connected.";
 
         /// <summary>
         /// For detecting when the user has mounted or unmounted the headset.
@@ -254,6 +259,7 @@ namespace Meta.XR
         private bool _agenticExternalToolEnabled = false;
         private bool _displayRefreshRateEnabled = false;
         private bool _colorSpaceEnabled = false;
+        private bool _handTrackingFrequencyHintEnabled = false;
 
         // Supported booleans that hold information about if a feature is supported after calling xrGetSystemProperties.
         private bool _parametricHapticsSupported = false;
@@ -396,7 +402,7 @@ namespace Meta.XR
 
         protected override void BindFunctionPointers()
         {
-            _parametricHapticsEnabled = OpenXRRuntime.IsExtensionEnabled("XR_EXTX1_haptic_parametric");
+            _parametricHapticsEnabled = OpenXRRuntime.IsExtensionEnabled("XR_EXT_haptic_parametric");
             _hapticPcmEnabled = OpenXRRuntime.IsExtensionEnabled("XR_FB_haptic_pcm");
             _hapticsAmplitudeEnvelopeEnabled = OpenXRRuntime.IsExtensionEnabled("XR_FB_haptic_amplitude_envelope");
             _simultaneousHandsAndControllersEnabled = OpenXRRuntime.IsExtensionEnabled("XR_META_simultaneous_hands_and_controllers");
@@ -414,28 +420,40 @@ namespace Meta.XR
 #endif
             _displayRefreshRateEnabled = OpenXRRuntime.IsExtensionEnabled("XR_FB_display_refresh_rate");
             _colorSpaceEnabled = OpenXRRuntime.IsExtensionEnabled("XR_FB_color_space");
+            _handTrackingFrequencyHintEnabled = OpenXRRuntime.IsExtensionEnabled("XR_META_hand_tracking_frequency_hint");
 
             unsafe
             {
                 if (GetInstanceDelegate<OpenXRNativeFuncs.xrGetSystem>(nameof(OpenXRNativeFuncs.xrGetSystem), out var xrGetSystem).IsSuccess() &&
                     GetInstanceDelegate<OpenXRNativeFuncs.xrGetSystemProperties>(nameof(OpenXRNativeFuncs.xrGetSystemProperties), out var xrGetSystemProperties).IsSuccess())
                 {
-                    if (xrGetSystem(Instance, new XrSystemGetInfo
+                    // XR_ERROR_FORM_FACTOR_UNAVAILABLE is the spec-correct result when the runtime is
+                    // present but no head-mounted display is connected, which is the normal state for
+                    // an Editor play session with no headset. Report it as a warning instead of an
+                    // error: it still signals an unhealthy Link or runtime when one is attached, but
+                    // a no-VR run is not a failure and must not dirty the console.
+                    var getSystemResult = xrGetSystem(Instance, new XrSystemGetInfo
                     {
                         Type = XrSystemGetInfo.StructureType,
                         FormFactor = XrFormFactor.HeadMountedDisplay,
                     }, out var systemId)
-                        .OrLogFormat(LogPrefix + nameof(xrGetSystem))
-                        .IsSuccess())
+                        .OrLogFormatUnless(LogPrefix + nameof(xrGetSystem), XrResult.ErrorFormFactorUnavailable);
+
+                    if (getSystemResult == XrResult.ErrorFormFactorUnavailable)
+                    {
+                        Debug.LogWarning(NoHeadMountedDisplayWarning);
+                    }
+
+                    if (getSystemResult.IsSuccess())
                     {
                         var systemProperties = new XrSystemProperties
                         {
                             Type = XrSystemProperties.StructureType,
                         };
 
-                        var hapticsParametricProperties = new XrSystemHapticParametricPropertiesEXTX1
+                        var hapticsParametricProperties = new XrSystemHapticParametricPropertiesEXT
                         {
-                            Type = XrSystemHapticParametricPropertiesEXTX1.StructureType,
+                            Type = XrSystemHapticParametricPropertiesEXT.StructureType,
                             SupportsParametricHaptics = false
                         };
 
@@ -465,6 +483,7 @@ namespace Meta.XR
                             Unsafe.InsertFirst(&systemProperties, &colorSpaceProperties);
                         }
 
+
                         if (xrGetSystemProperties(Instance, systemId, ref systemProperties)
                             .OrLogFormat(LogPrefix + nameof(xrGetSystemProperties))
                             .IsSuccess())
@@ -489,7 +508,7 @@ namespace Meta.XR
             }
 
             GetInstanceDelegate(nameof(_command.xrApplyHapticFeedback), out _command.xrApplyHapticFeedback);
-            GetInstanceDelegate(nameof(_command.xrHapticParametricGetPropertiesEXTX1), out _command.xrHapticParametricGetPropertiesEXTX1);
+            GetInstanceDelegate(nameof(_command.xrHapticParametricGetPropertiesEXT), out _command.xrHapticParametricGetPropertiesEXT);
             GetInstanceDelegate(nameof(_command.xrGetDeviceSampleRateFB), out _command.xrGetDeviceSampleRateFB);
             GetInstanceDelegate(nameof(_command.xrResumeSimultaneousHandsAndControllersTrackingMETA), out _command.xrResumeSimultaneousHandsAndControllersTrackingMETA);
             GetInstanceDelegate(nameof(_command.xrPauseSimultaneousHandsAndControllersTrackingMETA), out _command.xrPauseSimultaneousHandsAndControllersTrackingMETA);
@@ -498,6 +517,7 @@ namespace Meta.XR
             GetInstanceDelegate(nameof(_command.xrGetDisplayRefreshRateFB), out _command.xrGetDisplayRefreshRateFB);
             GetInstanceDelegate(nameof(_command.xrRequestDisplayRefreshRateFB), out _command.xrRequestDisplayRefreshRateFB);
             GetInstanceDelegate(nameof(_command.xrSetColorSpaceFB), out _command.xrSetColorSpaceFB);
+            GetInstanceDelegate(nameof(_command.xrSetHandTrackingFrequencyHintMETA), out _command.xrSetHandTrackingFrequencyHintMETA);
             BindSpatialEntityFunctionPointers();
         }
 
@@ -525,7 +545,14 @@ namespace Meta.XR
 #if UNITY_EDITOR && UNITY_OPENXR_BOOT_CONFIG
     internal class MetaXRBootConfig : OpenXRFeatureBuildHooks
     {
-        public override int callbackOrder => 1;
+        // Must run after every other OpenXRFeatureBuildHooks: boot config entries are last-writer-wins,
+        // and Unity's SpaceWarpFeatureBuildHooks (callbackOrder 2) also writes "xr-meta-enabled", setting
+        // it from its own feature state. On Unity 6000.0.x that feature carries no [OpenXRFeature]
+        // attribute, so it is pruned from the feature list, GetFeature<SpaceWarpFeature>() returns null,
+        // and it would otherwise clobber our "true" with "false".
+        // The value is deliberately far above the highest hook we ship alongside (XR Hands'
+        // ModifyAndroidManifest is at 10); MetaXRBootConfigRegressionTests enforces that we stay last.
+        public override int callbackOrder => 100;
         public override Type featureType => typeof(MetaXRFeature);
 
         protected override void OnPostGenerateGradleAndroidProjectExt(string path) {}

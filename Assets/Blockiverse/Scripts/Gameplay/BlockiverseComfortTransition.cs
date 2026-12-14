@@ -15,12 +15,16 @@ namespace Blockiverse.Gameplay
         [SerializeField] float holdSeconds = DefaultHoldSeconds;
 
         Coroutine transitionRoutine;
+        GameObject ownedOverlay;
 
         public bool IsTransitioning => transitionRoutine != null;
         public CanvasGroup FadeGroup => fadeGroup;
 
         public void Configure(CanvasGroup targetFadeGroup, float targetFadeSeconds = DefaultFadeSeconds, float targetHoldSeconds = DefaultHoldSeconds)
         {
+            CancelTransition();
+            if (fadeGroup != targetFadeGroup)
+                ReleaseOwnedOverlay();
             fadeGroup = targetFadeGroup;
             fadeSeconds = Mathf.Max(0.0f, targetFadeSeconds);
             holdSeconds = Mathf.Max(0.0f, targetHoldSeconds);
@@ -31,8 +35,7 @@ namespace Blockiverse.Gameplay
             if (rig == null || !Application.isPlaying)
                 return false;
 
-            BlockiverseComfortTransition transition = rig.GetComponent<BlockiverseComfortTransition>() ??
-                FindFirstObjectByType<BlockiverseComfortTransition>(FindObjectsInactive.Include);
+            var transition = rig.GetComponent<BlockiverseComfortTransition>();
             if (transition == null || !transition.isActiveAndEnabled)
                 return false;
 
@@ -40,12 +43,45 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
+        void OnDisable() => CancelTransition();
+
+        void OnDestroy() => ReleaseOwnedOverlay();
+
+        void CancelTransition()
+        {
+            if (transitionRoutine == null)
+                return;
+            StopCoroutine(transitionRoutine);
+            transitionRoutine = null;
+            HideOverlay(fadeGroup);
+        }
+
+        void HideOverlay(CanvasGroup group)
+        {
+            if (group == null)
+                return;
+            group.alpha = 0f;
+            if (group.gameObject != gameObject)
+                group.gameObject.SetActive(false);
+        }
+
+        void ReleaseOwnedOverlay()
+        {
+            if (ownedOverlay == null)
+                return;
+            if (Application.isPlaying)
+                Destroy(ownedOverlay);
+            else
+                DestroyImmediate(ownedOverlay);
+            ownedOverlay = null;
+        }
+
         public void MoveRig(Transform rig, Vector3 position, float yawDegrees)
         {
             if (rig == null)
                 return;
 
-            if (!Application.isPlaying)
+            if (!Application.isPlaying || !isActiveAndEnabled)
             {
                 ApplyRigMove(rig, position, yawDegrees);
                 return;
@@ -59,28 +95,24 @@ namespace Blockiverse.Gameplay
 
         IEnumerator MoveRigRoutine(Transform rig, Vector3 position, float yawDegrees)
         {
-            CanvasGroup group = EnsureFadeGroup();
-            if (group == null)
-            {
-                ApplyRigMove(rig, position, yawDegrees);
-                transitionRoutine = null;
-                yield break;
-            }
-
+            CanvasGroup group = EnsureFadeGroup(rig);
             group.gameObject.SetActive(true);
             yield return FadeTo(group, 1.0f);
-            ApplyRigMove(rig, position, yawDegrees);
+            if (rig != null)
+                ApplyRigMove(rig, position, yawDegrees);
 
-            if (holdSeconds > 0.0f)
+            if (group != null && holdSeconds > 0.0f)
                 yield return new WaitForSecondsRealtime(holdSeconds);
 
             yield return FadeTo(group, 0.0f);
-            group.gameObject.SetActive(false);
+            HideOverlay(group);
             transitionRoutine = null;
         }
 
         IEnumerator FadeTo(CanvasGroup group, float targetAlpha)
         {
+            if (group == null)
+                yield break;
             float startAlpha = group.alpha;
             if (fadeSeconds <= 0.0f)
             {
@@ -89,44 +121,55 @@ namespace Blockiverse.Gameplay
             }
 
             float elapsed = 0.0f;
-            while (elapsed < fadeSeconds)
+            while (group != null && elapsed < fadeSeconds)
             {
                 elapsed += Time.unscaledDeltaTime;
                 group.alpha = Mathf.Lerp(startAlpha, targetAlpha, Mathf.Clamp01(elapsed / fadeSeconds));
                 yield return null;
             }
 
-            group.alpha = targetAlpha;
+            if (group != null)
+                group.alpha = targetAlpha;
         }
 
-        CanvasGroup EnsureFadeGroup()
+        CanvasGroup EnsureFadeGroup(Transform rig)
         {
-            if (fadeGroup != null)
+            if (fadeGroup != null && ownedOverlay == null)
                 return fadeGroup;
 
-            Camera targetCamera = Camera.main;
-            GameObject canvasObject = new("Comfort Fade Overlay");
-            Canvas canvas = canvasObject.AddComponent<Canvas>();
+            // A camera can be replaced while the rig persists. Rebind on each transition.
+            var targetCamera = BlockiverseRigPlacement.ResolveHeadCamera(rig);
+            if (ownedOverlay == null)
+            {
+                ownedOverlay = new GameObject("Comfort Fade Overlay", typeof(Canvas));
+                ownedOverlay.transform.SetParent(transform, false);
+            }
+
+            Canvas canvas = ownedOverlay.GetComponent<Canvas>();
             if (targetCamera != null)
             {
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = targetCamera;
-                canvas.planeDistance = 0.05f;
+                float near = targetCamera.nearClipPlane;
+                canvas.planeDistance = near + Mathf.Min(0.01f, (targetCamera.farClipPlane - near) * 0.5f);
             }
             else
             {
+                canvas.worldCamera = null;
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             }
 
+            if (fadeGroup != null)
+                return fadeGroup;
             canvas.sortingOrder = short.MaxValue;
 
-            CanvasGroup group = canvasObject.AddComponent<CanvasGroup>();
+            CanvasGroup group = ownedOverlay.AddComponent<CanvasGroup>();
             group.alpha = 0.0f;
             group.interactable = false;
             group.blocksRaycasts = false;
 
             GameObject imageObject = new("Fade");
-            imageObject.transform.SetParent(canvasObject.transform, false);
+            imageObject.transform.SetParent(ownedOverlay.transform, false);
             RectTransform imageRect = imageObject.AddComponent<RectTransform>();
             imageRect.anchorMin = Vector2.zero;
             imageRect.anchorMax = Vector2.one;
@@ -136,7 +179,7 @@ namespace Blockiverse.Gameplay
             image.color = Color.black;
             image.raycastTarget = false;
 
-            canvasObject.SetActive(false);
+            ownedOverlay.SetActive(false);
             fadeGroup = group;
             return fadeGroup;
         }
@@ -144,6 +187,7 @@ namespace Blockiverse.Gameplay
         static void ApplyRigMove(Transform rig, Vector3 position, float yawDegrees)
         {
             rig.SetPositionAndRotation(position, Quaternion.Euler(0.0f, yawDegrees, 0.0f));
+            BlockiverseRigPlacement.NotifyRelocation(rig);
         }
     }
 }

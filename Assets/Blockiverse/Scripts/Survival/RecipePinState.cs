@@ -11,6 +11,7 @@ namespace Blockiverse.Survival
         Crafting,
         Campfire,
         PrepBoard,
+        SmeltingStation,
     }
 
     // One ingredient line of the pinned recipe, as the HUD shows it.
@@ -139,10 +140,17 @@ namespace Blockiverse.Survival
 
             into.Clear();
 
-            if (!HasPin || inventory == null)
+            if (!HasPin || !recipeBook.TryGetByOutput(PinnedOutputId, out CraftingRecipe recipe))
                 return 0;
+            return GetRequirements(recipe, inventory, into);
+        }
 
-            if (!recipeBook.TryGetByOutput(PinnedOutputId, out CraftingRecipe recipe))
+        public static int GetRequirements(CraftingRecipe recipe, Inventory inventory, List<RecipePinRequirement> into)
+        {
+            if (into == null)
+                throw new ArgumentNullException(nameof(into));
+            into.Clear();
+            if (recipe == null || inventory == null)
                 return 0;
 
             IReadOnlyList<ItemStack> ingredients = recipe.AggregatedIngredients;

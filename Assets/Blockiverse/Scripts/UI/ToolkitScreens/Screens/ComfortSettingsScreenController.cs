@@ -24,7 +24,7 @@ namespace Blockiverse.UI
         MenuActions.ComfortSettingsScreen,
         "Assets/Blockiverse/UI/Documents/ComfortSettingsScreen.uxml",
         1090,
-        1346,
+        786,
         UiToolkitPlacementProfile.Menu)]
     public sealed class ComfortSettingsScreenController : UiToolkitScreenController
     {
@@ -38,12 +38,10 @@ namespace Blockiverse.UI
         const string MoveSpeedKey = "ui.generated.comfort.move_speed";
         const string WalkHeadBobKey = "ui.generated.comfort.walk_head_bob";
         const string TurningKey = "ui.generated.comfort.turning";
-        const string SmoothTurnKey = "ui.generated.comfort.smooth_turn";
-        const string SnapTurnKey = "ui.generated.comfort.snap_turn";
         const string TurnAroundKey = "ui.generated.comfort.turn_around";
         const string SmoothTurnSpeedKey = "ui.generated.comfort.smooth_turn_speed";
         const string ControlOptionsKey = "ui.generated.comfort.control_options";
-        const string LeftHandedKey = "ui.generated.comfort.left_handed";
+        const string SingleControllerKey = "ui.generated.comfort.single_controller";
         const string ToggleToMineKey = "ui.generated.comfort.toggle_to_mine";
         const string SprintToggleKey = "ui.generated.comfort.sprint_toggle";
         const string CrouchToggleKey = "ui.generated.comfort.crouch_toggle";
@@ -72,16 +70,19 @@ namespace Blockiverse.UI
         Toggle glideToggle;
         Toggle teleportToggle;
         Toggle glideBobToggle;
-        Toggle smoothTurnToggle;
+        JournalChoice smoothTurnToggle;
         Toggle turnAroundToggle;
-        Toggle leftHandToggle;
-        JournalChoice miningChoice;
+        JournalChoice leftHandToggle;
+        Toggle singleControllerToggle;
+        JournalChoice singleLeftToggle;
         Toggle toggleToMineToggle;
         Toggle sprintToggleToggle;
         Toggle crouchToggleToggle;
         Toggle placeModifierToggleToggle;
         Toggle vignetteToggle;
         Toggle viewAnchorToggle;
+        JournalChoice miningChoice;
+        JournalChoice darkJournalToggle;
         Toggle realPlayerHeightToggle;
         Toggle swimPassiveSinkToggle;
         Toggle swimVignetteToggle;
@@ -102,12 +103,16 @@ namespace Blockiverse.UI
         Label swimSpeedValueLabel;
 
         Button heightResetButton;
+        readonly Button[] tabs = new Button[3];
+        readonly VisualElement[] pages = new VisualElement[3];
+        static readonly int[] PresetAngles = { 30, 45, 60 };
+        readonly Button[] presets = new Button[PresetAngles.Length];
+        VisualElement presetRow;
+        EventCallback<ClickEvent> changeTab;
+        EventCallback<ClickEvent> selectAngle;
 
         BlockiverseComfortSettings settings;
         IBlockiverseHeightReset heightReset;
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         EventCallback<ChangeEvent<bool>> onGlideChanged;
         EventCallback<ChangeEvent<bool>> onTeleportChanged;
         EventCallback<ChangeEvent<bool>> onToggleChanged;
@@ -132,6 +137,16 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
 
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                tabs[i] = Require<Button>(root, "bv-comfort-tab-" + i, ref allFound);
+                pages[i] = Require<VisualElement>(root, "bv-comfort-page-" + i, ref allFound);
+            }
+            presetRow = Require<VisualElement>(root, "bv-comfort-presets", ref allFound);
+            for (int i = 0; i < presets.Length; i++)
+                presets[i] = Require<Button>(root, "bv-comfort-snap-" + PresetAngles[i], ref allFound);
+            SelectPage(0);
+
             titleLabel = Require<Label>(root, "bv-comfort-title", ref allFound);
             closeButton = Require<Button>(root, "bv-comfort-close", ref allFound);
             movementHeading = Require<Label>(root, "bv-comfort-movement-heading", ref allFound);
@@ -143,16 +158,19 @@ namespace Blockiverse.UI
             glideToggle = Require<Toggle>(root, "bv-comfort-glide", ref allFound);
             teleportToggle = Require<Toggle>(root, "bv-comfort-teleport", ref allFound);
             glideBobToggle = Require<Toggle>(root, "bv-comfort-glide-bob", ref allFound);
-            smoothTurnToggle = Require<Toggle>(root, "bv-comfort-smooth-turn", ref allFound);
+            smoothTurnToggle = Require<JournalChoice>(root, "bv-comfort-smooth-turn", ref allFound);
             turnAroundToggle = Require<Toggle>(root, "bv-comfort-turn-around", ref allFound);
-            leftHandToggle = Require<Toggle>(root, "bv-comfort-left-hand", ref allFound);
-            miningChoice = Require<JournalChoice>(root, "bv-comfort-mining", ref allFound);
+            leftHandToggle = Require<JournalChoice>(root, "bv-comfort-left-hand", ref allFound);
+            singleControllerToggle = Require<Toggle>(root, "bv-comfort-single-controller", ref allFound);
+            singleLeftToggle = Require<JournalChoice>(root, "bv-comfort-single-left", ref allFound);
             toggleToMineToggle = Require<Toggle>(root, "bv-comfort-toggle-to-mine", ref allFound);
             sprintToggleToggle = Require<Toggle>(root, "bv-comfort-sprint-toggle", ref allFound);
             placeModifierToggleToggle = Require<Toggle>(root, "bv-comfort-place-modifier-toggle", ref allFound);
             crouchToggleToggle = Require<Toggle>(root, "bv-comfort-crouch-toggle", ref allFound);
             vignetteToggle = Require<Toggle>(root, "bv-comfort-vignette", ref allFound);
             viewAnchorToggle = Require<Toggle>(root, "bv-comfort-view-anchor", ref allFound);
+            miningChoice = Require<JournalChoice>(root, "bv-comfort-mining", ref allFound);
+            darkJournalToggle = Require<JournalChoice>(root, "bv-comfort-dark-journal", ref allFound);
             realPlayerHeightToggle = Require<Toggle>(root, "bv-comfort-real-height", ref allFound);
             swimPassiveSinkToggle = Require<Toggle>(root, "bv-comfort-swim-sink", ref allFound);
             swimVignetteToggle = Require<Toggle>(root, "bv-comfort-swim-vignette", ref allFound);
@@ -175,7 +193,7 @@ namespace Blockiverse.UI
             heightResetButton = Require<Button>(root, "bv-comfort-height-reset", ref allFound);
 
             if (settings == null)
-                settings = BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(FindObjectsInactive.Include);
+                settings = FindRigComponent<BlockiverseComfortSettings>();
 
             ApplyStaticLabels();
             RefreshFromSettings();
@@ -188,11 +206,10 @@ namespace Blockiverse.UI
             onGlideChanged ??= changeEvent => ApplyGlideToggled(changeEvent.newValue);
             onTeleportChanged ??= changeEvent => ApplyTeleportToggled(changeEvent.newValue);
             onToggleChanged ??= _ => ApplyOtherControlsWithFeedback();
-            onSliderChanged ??= _ => ApplyOtherControlsWithFeedback();
-            // Both take the plain click: close is navigation, and the height reset's outcome
-            // is felt (the world shifts) rather than heard, so without this it was silent.
-            onCloseClicked ??= _ => { PlayFeedback(BlockiverseAudioCue.UiSelect); RequestClose(); };
-            onHeightResetClicked ??= _ => { PlayFeedback(BlockiverseAudioCue.UiSelect); ResetPlayerHeight(); };
+            onSliderChanged ??= _ => ApplyOtherControls();
+            EnableSliderFeedback();
+            onCloseClicked ??= _ => { PlayFeedback(BlockiverseAudioCue.UiCancel); RequestClose(); };
+            onHeightResetClicked ??= _ => { PlayFeedback(BlockiverseAudioCue.UiSetting); ResetPlayerHeight(); };
 
             RegisterToggle(glideToggle, onGlideChanged);
             RegisterToggle(teleportToggle, onTeleportChanged);
@@ -200,22 +217,17 @@ namespace Blockiverse.UI
             RegisterToggle(smoothTurnToggle, onToggleChanged);
             RegisterToggle(turnAroundToggle, onToggleChanged);
             RegisterToggle(leftHandToggle, onToggleChanged);
-            RegisterToggle(miningChoice, onToggleChanged);
+            RegisterToggle(singleControllerToggle, onToggleChanged);
+            RegisterToggle(singleLeftToggle, onToggleChanged);
             RegisterToggle(toggleToMineToggle, onToggleChanged);
             RegisterToggle(sprintToggleToggle, onToggleChanged);
             RegisterToggle(crouchToggleToggle, onToggleChanged);
 
-            // Registered 2026-08-25. This toggle shipped resolved, labelled and clickable but
-            // wired to nothing: its value is only written by ApplyOtherControlsWithFeedback, which
-            // fires when some OTHER control changes, and the Close button does not push settings.
-            // A player who opened Comfort, flipped only this, and closed lost the setting silently.
-            // Registered 2026-08-25. This toggle shipped resolved, labelled and clickable but
-            // wired to nothing: its value is only written by ApplyOtherControlsWithFeedback, which
-            // fires when some OTHER control changes, and the Close button does not push settings.
-            // A player who opened Comfort, flipped only this, and closed lost the setting silently.
             RegisterToggle(placeModifierToggleToggle, onToggleChanged);
             RegisterToggle(vignetteToggle, onToggleChanged);
             RegisterToggle(viewAnchorToggle, onToggleChanged);
+            RegisterToggle(miningChoice, onToggleChanged);
+            RegisterToggle(darkJournalToggle, onToggleChanged);
             RegisterToggle(realPlayerHeightToggle, onToggleChanged);
             RegisterToggle(swimPassiveSinkToggle, onToggleChanged);
             RegisterToggle(swimVignetteToggle, onToggleChanged);
@@ -228,6 +240,21 @@ namespace Blockiverse.UI
             RegisterSlider(uiScaleSlider, onSliderChanged);
             RegisterSlider(swimSpeedSlider, onSliderChanged);
 
+            changeTab ??= evt =>
+            {
+                SelectPage(System.Array.IndexOf(tabs, evt.currentTarget as Button));
+                PlayFeedback(BlockiverseAudioCue.UiPage);
+            };
+            selectAngle ??= evt =>
+            {
+                int index = System.Array.IndexOf(presets, evt.currentTarget as Button);
+                if (index >= 0)
+                    snapTurnSlider.value = PresetAngles[index];
+            };
+            foreach (Button tab in tabs)
+                RegisterButton(tab, changeTab);
+            foreach (Button preset in presets)
+                RegisterButton(preset, selectAngle);
             RegisterButton(closeButton, onCloseClicked);
             RegisterButton(heightResetButton, onHeightResetClicked);
 
@@ -246,13 +273,16 @@ namespace Blockiverse.UI
             UnregisterToggle(smoothTurnToggle, onToggleChanged);
             UnregisterToggle(turnAroundToggle, onToggleChanged);
             UnregisterToggle(leftHandToggle, onToggleChanged);
-            UnregisterToggle(miningChoice, onToggleChanged);
+            UnregisterToggle(singleControllerToggle, onToggleChanged);
+            UnregisterToggle(singleLeftToggle, onToggleChanged);
             UnregisterToggle(toggleToMineToggle, onToggleChanged);
             UnregisterToggle(sprintToggleToggle, onToggleChanged);
             UnregisterToggle(crouchToggleToggle, onToggleChanged);
             UnregisterToggle(placeModifierToggleToggle, onToggleChanged);
             UnregisterToggle(vignetteToggle, onToggleChanged);
             UnregisterToggle(viewAnchorToggle, onToggleChanged);
+            UnregisterToggle(miningChoice, onToggleChanged);
+            UnregisterToggle(darkJournalToggle, onToggleChanged);
             UnregisterToggle(realPlayerHeightToggle, onToggleChanged);
             UnregisterToggle(swimPassiveSinkToggle, onToggleChanged);
             UnregisterToggle(swimVignetteToggle, onToggleChanged);
@@ -265,6 +295,10 @@ namespace Blockiverse.UI
             UnregisterSlider(uiScaleSlider, onSliderChanged);
             UnregisterSlider(swimSpeedSlider, onSliderChanged);
 
+            foreach (Button tab in tabs)
+                UnregisterButton(tab, changeTab);
+            foreach (Button preset in presets)
+                UnregisterButton(preset, selectAngle);
             UnregisterButton(closeButton, onCloseClicked);
             UnregisterButton(heightResetButton, onHeightResetClicked);
 
@@ -274,6 +308,11 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            presetRow = null;
+            System.Array.Clear(tabs, 0, tabs.Length);
+            System.Array.Clear(pages, 0, pages.Length);
+            System.Array.Clear(presets, 0, presets.Length);
+            placeModifierToggleToggle = null;
             titleLabel = null;
             closeButton = null;
             movementHeading = null;
@@ -288,12 +327,15 @@ namespace Blockiverse.UI
             smoothTurnToggle = null;
             turnAroundToggle = null;
             leftHandToggle = null;
-            miningChoice = null;
+            singleControllerToggle = null;
+            singleLeftToggle = null;
             toggleToMineToggle = null;
             sprintToggleToggle = null;
             crouchToggleToggle = null;
             vignetteToggle = null;
             viewAnchorToggle = null;
+            miningChoice = null;
+            darkJournalToggle = null;
             realPlayerHeightToggle = null;
             swimPassiveSinkToggle = null;
             swimVignetteToggle = null;
@@ -319,16 +361,47 @@ namespace Blockiverse.UI
         // The uGUI panel synced only at Awake/configure time; re-syncing on every routed show
         // additionally covers settings changed while the screen was hidden (persistence load,
         // another session surface) without any behavioural cost — push-down never notifies.
-        protected override void OnShown() => RefreshFromSettings();
+        void RefreshControllerOptions()
+        {
+            if (leftHandToggle != null)
+                leftHandToggle.style.display = settings.SingleControllerEnabled ? DisplayStyle.None : DisplayStyle.Flex;
+            if (toggleToMineToggle != null)
+                toggleToMineToggle.style.display = settings.MiningMethod == SurvivalMiningMethod.Trigger ? DisplayStyle.Flex : DisplayStyle.None;
+            if (singleLeftToggle != null)
+                singleLeftToggle.style.display = settings.SingleControllerEnabled ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        public void SelectPage(int index)
+        {
+            if (index < 0 || index >= pages.Length)
+                return;
+            for (int i = 0; i < pages.Length; i++)
+            {
+                tabs[i]?.EnableInClassList("hs-button--selected", index == i);
+                if (pages[i] != null)
+                    pages[i].style.display = index == i ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
+        protected override void OnShown()
+        {
+            SelectPage(0);
+            RefreshFromSettings();
+        }
 
         public void RequestClose() => DispatchAction(MenuActions.ComfortSettingsClose);
 
         public void ResetPlayerHeight()
         {
-            if (heightReset == null)
-                ResolveHeightReset();
-
-            heightReset?.ResetHeight();
+            // A wrist panel can be reparented. Prefer its owning menu to its current parent.
+            var target = heightReset;
+            if (target == null || (target is Object receiver && receiver == null))
+            {
+                var menu = MenuController;
+                target = menu != null ? menu.GetComponentInChildren<IBlockiverseHeightReset>(true)
+                    : GetComponentInParent<IBlockiverseHeightReset>(true);
+            }
+            target?.ResetHeight();
         }
 
         // Glide and Teleport are a radio pair: selecting one deselects the other, and
@@ -351,7 +424,7 @@ namespace Blockiverse.UI
                 teleportToggle?.SetValueWithoutNotify(true);
             }
 
-            PlayFeedback(BlockiverseAudioCue.UiSelect);
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
         }
 
         public void ApplyTeleportToggled(bool isOn)
@@ -370,12 +443,18 @@ namespace Blockiverse.UI
                 glideToggle?.SetValueWithoutNotify(true);
             }
 
-            PlayFeedback(BlockiverseAudioCue.UiSelect);
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
         }
 
-        // Faithful port of the uGUI shared handler: any non-locomotion change copies every
-        // present widget value into settings and plays one UiSelect.
         public void ApplyOtherControlsWithFeedback()
+        {
+            if (settings == null)
+                return;
+            ApplyOtherControls();
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
+        }
+
+        void ApplyOtherControls()
         {
             if (settings == null)
                 return;
@@ -399,30 +478,20 @@ namespace Blockiverse.UI
 
             if (leftHandToggle != null)
             {
-                BlockiverseControllerRole previousHand = settings.DominantHand;
+                settings.SingleControllerEnabled = singleControllerToggle?.value == true;
+                settings.SingleControllerHand = singleLeftToggle?.value == true
+                    ? BlockiverseControllerRole.Left
+                    : BlockiverseControllerRole.Right;
+                RefreshControllerOptions();
 
                 settings.DominantHand = leftHandToggle.value
                     ? BlockiverseControllerRole.Left
                     : BlockiverseControllerRole.Right;
 
-                // The wrist menu is parented to the SUPPORT hand, which is the opposite of this
-                // one. Swapping handedness moves the aiming ray to the other controller, so a menu
-                // left on the old hand becomes unpointable — and it is the primary route into
-                // inventory. Nothing else re-parents it: the host attaches rig panels once at Start.
-                if (settings.DominantHand != previousHand)
-                {
-                    BlockiverseSceneLookup
-                        .Find<UiToolkitMenuHost>(FindObjectsInactive.Include)
-                        ?.ReattachWristPanels();
-                }
             }
 
             if (toggleToMineToggle != null)
                 settings.ToggleToMineEnabled = toggleToMineToggle.value;
-            if (miningChoice != null)
-                settings.MiningMethod = miningChoice.value ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
-            if (toggleToMineToggle != null)
-                toggleToMineToggle.style.display = settings.MiningMethod == SurvivalMiningMethod.Trigger ? DisplayStyle.Flex : DisplayStyle.None;
 
             if (realPlayerHeightToggle != null)
                 settings.RealPlayerHeightEnabled = realPlayerHeightToggle.value;
@@ -455,6 +524,11 @@ namespace Blockiverse.UI
 
             if (viewAnchorToggle != null)
                 settings.ViewAnchorEnabled = viewAnchorToggle.value;
+            if (miningChoice != null)
+                settings.MiningMethod = miningChoice.value ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
+            RefreshControllerOptions();
+            if (darkJournalToggle != null)
+                settings.DarkJournal = darkJournalToggle.value;
 
             if (glideBobToggle != null)
                 settings.GlideStyle = glideBobToggle.value ? GlideStyle.Bobbing : GlideStyle.Smooth;
@@ -466,7 +540,6 @@ namespace Blockiverse.UI
                 settings.UiScale = uiScaleSlider.value;
 
             RefreshSliderValueLabels();
-            PlayFeedback(BlockiverseAudioCue.UiSelect);
         }
 
         // Push-down: mirrors current settings into the widgets without triggering callbacks.
@@ -480,11 +553,11 @@ namespace Blockiverse.UI
 
                 smoothTurnToggle?.SetValueWithoutNotify(settings.SmoothTurnEnabled);
                 turnAroundToggle?.SetValueWithoutNotify(settings.SnapTurnAroundEnabled);
+                singleControllerToggle?.SetValueWithoutNotify(settings.SingleControllerEnabled);
+                singleLeftToggle?.SetValueWithoutNotify(settings.SingleControllerHand == BlockiverseControllerRole.Left);
+                RefreshControllerOptions();
                 leftHandToggle?.SetValueWithoutNotify(settings.DominantHand == BlockiverseControllerRole.Left);
                 toggleToMineToggle?.SetValueWithoutNotify(settings.ToggleToMineEnabled);
-                miningChoice?.SetValueWithoutNotify(settings.MiningMethod == SurvivalMiningMethod.Trigger);
-                if (toggleToMineToggle != null)
-                    toggleToMineToggle.style.display = settings.MiningMethod == SurvivalMiningMethod.Trigger ? DisplayStyle.Flex : DisplayStyle.None;
                 realPlayerHeightToggle?.SetValueWithoutNotify(settings.RealPlayerHeightEnabled);
                 sprintToggleToggle?.SetValueWithoutNotify(settings.SprintToggleEnabled);
                 placeModifierToggleToggle?.SetValueWithoutNotify(settings.PlaceModifierToggleEnabled);
@@ -494,6 +567,8 @@ namespace Blockiverse.UI
                 swimClimbOutToggle?.SetValueWithoutNotify(settings.SwimClimbOutEnabled);
                 vignetteToggle?.SetValueWithoutNotify(settings.VignetteEnabled);
                 viewAnchorToggle?.SetValueWithoutNotify(settings.ViewAnchorEnabled);
+                miningChoice?.SetValueWithoutNotify(settings.MiningMethod == SurvivalMiningMethod.Trigger);
+                darkJournalToggle?.SetValueWithoutNotify(settings.DarkJournal);
                 glideBobToggle?.SetValueWithoutNotify(settings.GlideStyle == GlideStyle.Bobbing);
 
                 moveSpeedSlider?.SetValueWithoutNotify(settings.ContinuousMoveSpeed);
@@ -510,6 +585,17 @@ namespace Blockiverse.UI
         void ApplyStaticLabels()
         {
             SetText(titleLabel, UiText.Get(TitleKey));
+            string left = UiText.Get("ui.journal.left");
+            string right = UiText.Get("ui.journal.right");
+            leftHandToggle?.Configure(UiText.Get("ui.journal.hand"), left, right, true);
+            singleLeftToggle?.Configure(UiText.Get("ui.journal.single_hand"), left, right, true);
+            miningChoice?.Configure(UiText.Get("ui.mining.method"), UiText.Get("ui.mining.swing"), UiText.Get("ui.mining.trigger"));
+            darkJournalToggle?.Configure(UiText.Get("ui.journal.theme"), UiText.Get("ui.journal.light"), UiText.Get("ui.journal.dark"));
+            smoothTurnToggle?.Configure(string.Empty, UiText.Get("ui.journal.snap"), UiText.Get("ui.journal.smooth"));
+            SetFieldLabel(snapTurnSlider, "ui.journal.angle");
+            for (int i = 0; i < presets.Length; i++)
+                if (presets[i] != null)
+                    presets[i].text = UiText.Format("ui.journal.degrees", PresetAngles[i]);
             SetLabel(movementHeading, MovementModeKey);
             SetLabel(turningHeading, TurningKey);
             SetLabel(controlOptionsHeading, ControlOptionsKey);
@@ -519,10 +605,8 @@ namespace Blockiverse.UI
             SetFieldLabel(glideToggle, GlideMotionKey);
             SetFieldLabel(teleportToggle, TeleportKey);
             SetFieldLabel(glideBobToggle, WalkHeadBobKey);
-            SetFieldLabel(smoothTurnToggle, SmoothTurnKey);
             SetFieldLabel(turnAroundToggle, TurnAroundKey);
-            SetFieldLabel(leftHandToggle, LeftHandedKey);
-            miningChoice?.Configure(UiText.Get("ui.mining.method"), UiText.Get("ui.mining.swing"), UiText.Get("ui.mining.trigger"));
+            SetFieldLabel(singleControllerToggle, SingleControllerKey);
             SetFieldLabel(toggleToMineToggle, ToggleToMineKey);
             SetFieldLabel(sprintToggleToggle, SprintToggleKey);
             SetFieldLabel(placeModifierToggleToggle, PlaceModifierToggleKey);
@@ -535,7 +619,6 @@ namespace Blockiverse.UI
             SetFieldLabel(swimClimbOutToggle, SwimClimbOutKey);
 
             SetFieldLabel(moveSpeedSlider, MoveSpeedKey);
-            SetFieldLabel(snapTurnSlider, SnapTurnKey);
             SetFieldLabel(smoothTurnSpeedSlider, SmoothTurnSpeedKey);
             SetFieldLabel(vignetteStrengthSlider, VignetteStrengthKey);
             SetFieldLabel(uiScaleSlider, UiScaleKey);
@@ -550,6 +633,15 @@ namespace Blockiverse.UI
             // Identifiers these are not — but the uGUI panel had no value readouts at all, so
             // the format is new presentation: invariant decimals with the precision each range
             // needs, in hs-figures so the digits column-align.
+            if (smoothTurnToggle != null && snapTurnSlider != null && smoothTurnSpeedSlider != null && presetRow != null)
+            {
+                bool smooth = smoothTurnToggle.value;
+                presetRow.style.display = smooth ? DisplayStyle.None : DisplayStyle.Flex;
+                snapTurnSlider.parent.style.display = smooth ? DisplayStyle.None : DisplayStyle.Flex;
+                smoothTurnSpeedSlider.parent.style.display = smooth ? DisplayStyle.Flex : DisplayStyle.None;
+                for (int i = 0; i < presets.Length; i++)
+                    presets[i]?.EnableInClassList("hs-button--selected", Mathf.RoundToInt(snapTurnSlider.value) == PresetAngles[i]);
+            }
             SetFigure(moveSpeedValueLabel, moveSpeedSlider, "0.0");
             SetFigure(snapTurnValueLabel, snapTurnSlider, "0");
             SetFigure(smoothTurnSpeedValueLabel, smoothTurnSpeedSlider, "0");
@@ -640,25 +732,7 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale) => ApplyStaticLabels();
 
-        // The height-reset implementation lives in Blockiverse.VR, which this assembly does
-        // not reference; resolve through the Core interface the same way BlockiverseUiFeedback
-        // resolves haptics.
-        void ResolveHeightReset()
-        {
-            MonoBehaviour[] behaviours =
-                BlockiverseSceneLookup.FindAll<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-
-            foreach (MonoBehaviour behaviour in behaviours)
-            {
-                if (behaviour is IBlockiverseHeightReset resolved)
-                {
-                    heightReset = resolved;
-                    return;
-                }
-            }
-        }
-
         void PlayFeedback(BlockiverseAudioCue cue) =>
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
     }
 }

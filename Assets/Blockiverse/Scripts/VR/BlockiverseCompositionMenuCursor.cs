@@ -110,7 +110,7 @@ namespace Blockiverse.VR
             if (inputRig == null)
                 return null;
 
-            return inputRig.ActiveToolHand == BlockiverseControllerRole.Left
+            return inputRig.ActiveUiHand == BlockiverseControllerRole.Left
                 ? inputRig.LeftInteractionRay
                 : inputRig.RightInteractionRay;
         }

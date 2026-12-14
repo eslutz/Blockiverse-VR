@@ -65,7 +65,7 @@ namespace Blockiverse.Voxel
         VeryHard = 3
     }
 
-    // How the chunk mesher emits a block's geometry (vegetation ruleset §4a.2). Plain enum with
+    // How the chunk mesher emits a block's geometry (vegetation ruleset Â§4a.2). Plain enum with
     // no UnityEngine dependency: this assembly is engine-free so world generation can run off the
     // main thread and be tested with plain NUnit.
     public enum BlockRenderShape
@@ -80,11 +80,11 @@ namespace Blockiverse.Voxel
         // A single quad laid just above the cell floor, for flat groundcover that reads as ground
         // texture rather than silhouette (moss, lichen, leaf litter).
         //
-        // These draw through the same alpha-tested foliage material as Cross. §4a.2 asks for an
+        // These draw through the same alpha-tested foliage material as Cross. Â§4a.2 asks for an
         // opaque, un-clipped path, and the difference is real but purely a cost one: a decal tile
         // is fully opaque, so clip(1 - 0.5) never discards and the output is already correct. The
         // waste is the alpha test disabling early-Z for geometry that never needed it, which a
-        // second non-clipping submesh on the foliage mesh would recover. Deferred deliberately —
+        // second non-clipping submesh on the foliage mesh would recover. Deferred deliberately â€”
         // it is an optimisation, not a correctness fix.
         Decal = 3,
     }
@@ -119,7 +119,7 @@ namespace Blockiverse.Voxel
                 throw new ArgumentException("Block names must be non-empty.", nameof(name));
 
             if (emissiveLight < 0 || emissiveLight > 15)
-                throw new ArgumentOutOfRangeException(nameof(emissiveLight), "Emissive light must be 0–15.");
+                throw new ArgumentOutOfRangeException(nameof(emissiveLight), "Emissive light must be 0â€“15.");
 
             if (harvestTierMin < 0)
                 throw new ArgumentOutOfRangeException(nameof(harvestTierMin), "Harvest tier min must be non-negative.");
@@ -139,7 +139,7 @@ namespace Blockiverse.Voxel
             IsPassable = isPassable;
             DecaysWithoutSupport = decaysWithoutSupport;
             LightTransmission = lightTransmission < 0f ? 0f : (lightTransmission > 1f ? 1f : lightTransmission);
-            // Canonical mining hardness (voxel_survival_ruleset §2/§3). When not specified
+            // Canonical mining hardness (voxel_survival_ruleset Â§2/Â§3). When not specified
             // explicitly, derive a representative value from the hardness class.
             Hardness = hardness >= 0f ? hardness : HardnessFromClass(hardnessClass);
         }
@@ -161,31 +161,36 @@ namespace Blockiverse.Voxel
         public string DisplayKey => $"block.{CanonicalId}.name";
         public string Name { get; }
         public BlockCategory Category { get; }
-        // Properties that used to be one flag, and must not be re-conflated (§4a.1). Each is read
+        // Properties that used to be one flag, and must not be re-conflated (Â§4a.1). Each is read
         // only by the system that means it:
         //
-        //   IsSolid       — the general "substantial block" flag; the default the others inherit.
-        //   OccludesFaces — hides a neighbour's face. Read ONLY by the mesher.
-        //   BlocksLight   — stops skylight and emitter line-of-sight. Read ONLY by the lighting.
-        //   IsPassable    — whether an entity is stopped. None of the above implies it; collision
+        //   IsSolid       â€” the general "substantial block" flag; the default the others inherit.
+        //   OccludesFaces â€” hides a neighbour's face. Read ONLY by the mesher.
+        //   BlocksLight   â€” stops skylight and emitter line-of-sight. Read ONLY by the lighting.
+        //   IsPassable    â€” whether an entity is stopped. None of the above implies it; collision
         //                   is the physics layer the renderer assigns, not a flag.
         //
         // Leaves are why the middle two are separate, and are the only block that differs today:
         // a canopy must hide NO faces (so the alpha gaps reveal its own interior and it reads as
         // volume rather than a hollow shell) while still blocking light (so the forest floor stays
-        // shaded and Pinewild keeps the dense, shaded identity §13.2 gives it, and so a torch does
+        // shaded and Pinewild keeps the dense, shaded identity Â§13.2 gives it, and so a torch does
         // not shine through a tree). One flag cannot answer both; conflating them is the same
         // mistake IsSolid made, one level up.
         public bool IsSolid { get; }
         public bool OccludesFaces { get; }
         public bool BlocksLight { get; }
         public bool IsRenderable { get; }
-        // Geometry emitted for this block (§4a.2).
+        // Geometry emitted for this block (Â§4a.2).
         public BlockRenderShape RenderShape { get; }
-        // Rendered but never obstructs movement (§4a.4). Enforced by putting the block's geometry
+        // Rendered but never obstructs movement (Â§4a.4). Enforced by putting the block's geometry
         // on a dedicated physics layer, because scene queries used for grounding ignore
         // per-collider exclusion lists.
         public bool IsPassable { get; }
+
+        // Match the ground mesh emitted by ChunkMeshBuilder. Glass and mirrors let light
+        // through but still stop a capsule or a hand. Plants and water have separate meshes.
+        public bool HasGroundCollider => IsRenderable && !IsPassable && Category != BlockCategory.Fluid &&
+            (RenderShape == BlockRenderShape.Cube || RenderShape == BlockRenderShape.CutoutCube);
 
         /// <summary>This block is removed by a support/decay sweep when it loses whatever holds it
         /// up. Only leafmoss does today, but the mutation gate needs to ask the question without
@@ -201,7 +206,7 @@ namespace Blockiverse.Voxel
         /// left under a tree was ambient. Real canopies are gappy. A leaf layer at 0.45 still
         /// shades the ground properly while letting enough through to see by.
         ///
-        /// 0 means a true opaque blocker (stone, a roof) — light stops dead.</summary>
+        /// 0 means a true opaque blocker (stone, a roof) â€” light stops dead.</summary>
         public float LightTransmission { get; }
         public int EmissiveLight { get; }
         public BlockHardnessClass HardnessClass { get; }
@@ -231,7 +236,7 @@ namespace Blockiverse.Voxel
         public static readonly BlockId Glowwick             = new(11);
         public static readonly BlockId StorageCrate         = new(12);
 
-        // ── Canonical terrain blocks ─────────────────────────────────────────
+        // â”€â”€ Canonical terrain blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId Worldroot            = new(13);
         public static readonly BlockId Deepmantle           = new(14);
         public static readonly BlockId DarkSlate            = new(15);
@@ -239,7 +244,7 @@ namespace Blockiverse.Voxel
         public static readonly BlockId WhiteLimestone       = new(17);
         public static readonly BlockId BlackBasalt          = new(18);
 
-        // ── Canonical soil/surface blocks ────────────────────────────────────
+        // â”€â”€ Canonical soil/surface blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId DryTurf              = new(19);
         public static readonly BlockId SnowcapTurf          = new(20);
         public static readonly BlockId Rootsoil             = new(21);
@@ -250,17 +255,17 @@ namespace Blockiverse.Voxel
         public static readonly BlockId Snowpack             = new(26);
         public static readonly BlockId Frostglass           = new(27);
 
-        // ── Canonical vegetation blocks ──────────────────────────────────────
+        // â”€â”€ Canonical vegetation blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId Thornbrush           = new(28);
         public static readonly BlockId Reedgrass            = new(29);
 
-        // ── Canonical crafted blocks ─────────────────────────────────────────
+        // â”€â”€ Canonical crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId WorkPlank            = new(30);
         public static readonly BlockId CutstoneBlock        = new(31);
         public static readonly BlockId FiredBrickBlock      = new(32);
         public static readonly BlockId ClearpaneGlass       = new(33);
 
-        // ── Canonical resource nodes ─────────────────────────────────────────
+        // â”€â”€ Canonical resource nodes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId SurfacePebbles       = new(34);
         public static readonly BlockId FlintyShingle        = new(35);
         public static readonly BlockId PaletinThread        = new(36);
@@ -274,33 +279,33 @@ namespace Blockiverse.Voxel
         public static readonly BlockId UmbraliteNode        = new(44);
         public static readonly BlockId StaropalGeode        = new(45);
 
-        // ── Canonical station blocks ─────────────────────────────────────────
+        // â”€â”€ Canonical station blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId Campfire             = new(46);
         public static readonly BlockId ClayKiln             = new(47);
         public static readonly BlockId BellowsForge         = new(48);
         public static readonly BlockId PrepBoard            = new(49);
         public static readonly BlockId MendBench            = new(50);
 
-        // ── Light-emitting crafted blocks ────────────────────────────────────
+        // â”€â”€ Light-emitting crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId LumenLamp            = new(51);
         public static readonly BlockId SparkFlare           = new(52);
 
-        // ── Farming / tilling blocks ─────────────────────────────────────────
+        // â”€â”€ Farming / tilling blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId TendedSoil            = new(53);
 
-        // ── Crop growth stages (S0 = existing GrainStalk/Berrybush/Reedgrass)
+        // â”€â”€ Crop growth stages (S0 = existing GrainStalk/Berrybush/Reedgrass)
         public static readonly BlockId GrainStalk_S1        = new(54);
         public static readonly BlockId GrainStalk_S2        = new(55);
         public static readonly BlockId Berrybush_S1         = new(56);
         public static readonly BlockId Berrybush_S2         = new(57);
         public static readonly BlockId Reedgrass_S1         = new(58);
 
-        // ── Sapling growth stages (S2 triggers full-tree placement) ──────────
+        // â”€â”€ Sapling growth stages (S2 triggers full-tree placement) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId Sapling              = new(59);
         public static readonly BlockId Sapling_S1           = new(60);
         public static readonly BlockId Sapling_S2           = new(61);
 
-        // ── Additional crop growth stages (full canonical stage counts, §11.2) ─
+        // â”€â”€ Additional crop growth stages (full canonical stage counts, Â§11.2) â”€
         public static readonly BlockId GrainStalk_S3        = new(62);
         public static readonly BlockId GrainStalk_S4        = new(63);
         public static readonly BlockId Berrybush_S3         = new(64);
@@ -309,14 +314,14 @@ namespace Blockiverse.Voxel
         public static readonly BlockId Reedgrass_S2         = new(67);
         public static readonly BlockId Reedgrass_S3         = new(68);
 
-        // ── Crafted/decorative blocks needed by M6-F containers and axe strip-log output ─
+        // â”€â”€ Crafted/decorative blocks needed by M6-F containers and axe strip-log output â”€
         public static readonly BlockId SmoothBranchwood     = new(69);
         public static readonly BlockId ReedBasket           = new(70);
         public static readonly BlockId ToolRack             = new(71);
         public static readonly BlockId PantryJar            = new(72);
         public static readonly BlockId DeepLocker           = new(73);
 
-        // ── Fluids (§5.4): permanent sources plus the flowing cells the flow simulation
+        // â”€â”€ Fluids (Â§5.4): permanent sources plus the flowing cells the flow simulation
         // spreads from them (FluidFlowService). Flow cells render with the source's tile.
         public static readonly BlockId Freshwater           = new(74);
         public static readonly BlockId Brine                = new(75);
@@ -329,7 +334,7 @@ namespace Blockiverse.Voxel
         // (issue #340), the chunk mesh renders the frame tile like any other block.
         public static readonly BlockId MirrorPane           = new(81);
 
-        // ── Canonical vegetation additions (voxel_biome_vegetation_ruleset §4) ───────────────
+        // â”€â”€ Canonical vegetation additions (voxel_biome_vegetation_ruleset Â§4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         public static readonly BlockId DrygrassTuft         = new(82);
         public static readonly BlockId MeadowTuft           = new(83);
         public static readonly BlockId WildflowerCluster    = new(84);
@@ -341,7 +346,7 @@ namespace Blockiverse.Voxel
         public static readonly BlockId MossCarpet           = new(90);
         public static readonly BlockId SnowLichen           = new(91);
         public static readonly BlockId FallenLeaves         = new(92);
-        // §3 lists these two as already-defined Survival blocks. They were not; they are added here.
+        // Â§3 lists these two as already-defined Survival blocks. They were not; they are added here.
         public static readonly BlockId CharredLog           = new(93);
         public static readonly BlockId SnowBlock            = new(94);
 
@@ -352,18 +357,18 @@ namespace Blockiverse.Voxel
         {
             var registry = new BlockRegistry();
 
-            // ── Preserved blocks (atlas tiles exist, IsRenderable: true) ─────
+            // â”€â”€ Preserved blocks (atlas tiles exist, IsRenderable: true) â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Air,                "air",                "Air",                  BlockCategory.Air,      isSolid: false, isRenderable: false));
             registry.Register(new BlockDefinition(MeadowTurf,         "meadow_turf",        "Meadow Turf",          BlockCategory.Terrain,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(LooseLoam,           "loose_loam",         "Loose Loam",           BlockCategory.Terrain,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(Graystone,           "graystone",          "Graystone",            BlockCategory.Terrain,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium, harvestTierMin: 1));
-            registry.Register(new BlockDefinition(BranchwoodLog,       "branchwood_log",     "Branchwood Log",       BlockCategory.Organic,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
+            registry.Register(new BlockDefinition(BranchwoodLog,       "branchwood_log",     "Branchwood Log",       BlockCategory.Organic,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium, hardness: 1.6f));
             registry.Register(new BlockDefinition(SmoothBranchwood,    "smooth_branchwood",  "Smooth Branchwood",    BlockCategory.Organic,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Medium));
             // Leaves need all three answers to differ: solid (you do not fall through a canopy),
             // cutout-cube geometry, and non-occluding so the alpha gaps reveal the canopy's own
             // interior faces instead of a hollow shell.
             registry.Register(new BlockDefinition(Leafmoss,            "leafmoss",           "Leafmoss",             BlockCategory.Organic,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.CutoutCube, occludesFaces: false, decaysWithoutSupport: true, lightTransmission: 0.45f));
-            // Natural cave light, emissive 7 (voxel_world_environment_effects.md §5.3, voxel_survival_ruleset.md §12.1).
+            // Natural cave light, emissive 7 (voxel_world_environment_effects.md Â§5.3, voxel_survival_ruleset.md Â§12.1).
             registry.Register(new BlockDefinition(LumenQuartzCluster,  "lumen_quartz_cluster","Lumen Quartz Cluster", BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 3, emissiveLight: 7));
             registry.Register(new BlockDefinition(EmbercoalSeam,       "embercoal_seam",     "Embercoal Seam",       BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 2));
             registry.Register(new BlockDefinition(RosycopperBloom,     "rosycopper_bloom",   "Rosycopper Bloom",     BlockCategory.Resource, isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,   harvestTierMin: 2));
@@ -377,7 +382,7 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(DeepLocker,          "deep_locker",        "Deep Locker",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 5));
             registry.Register(new BlockDefinition(Bedroll,             "bedroll",            "Bedroll",              BlockCategory.Crafted,  isSolid: false, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
 
-            // ── Additional canonical terrain (atlas tiles generated) ─────────
+            // â”€â”€ Additional canonical terrain (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Worldroot,    "worldroot",     "Worldroot",     BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.VeryHard, harvestTierMin: int.MaxValue, hardness: float.PositiveInfinity));
             registry.Register(new BlockDefinition(Deepmantle,   "deepmantle",    "Deepmantle",    BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.VeryHard, harvestTierMin: 5));
             registry.Register(new BlockDefinition(DarkSlate,    "dark_slate",    "Dark Slate",    BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Medium,   harvestTierMin: 1));
@@ -385,7 +390,7 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(WhiteLimestone,"white_limestone","White Limestone",BlockCategory.Terrain, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium,  harvestTierMin: 1));
             registry.Register(new BlockDefinition(BlackBasalt,  "black_basalt",  "Black Basalt",  BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Hard,     harvestTierMin: 3));
 
-            // ── Additional canonical soil/surface (atlas tiles generated) ────
+            // â”€â”€ Additional canonical soil/surface (atlas tiles generated) â”€â”€â”€â”€
             registry.Register(new BlockDefinition(DryTurf,       "dry_turf",       "Dry Turf",       BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(SnowcapTurf,   "snowcap_turf",   "Snowcap Turf",   BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(Rootsoil,      "rootsoil",       "Rootsoil",       BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
@@ -396,18 +401,18 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(Snowpack,      "snowpack",       "Snowpack",       BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(Frostglass,    "frostglass",     "Frostglass",     BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
 
-            // ── Additional canonical vegetation (atlas tiles generated) ──────
+            // â”€â”€ Additional canonical vegetation (atlas tiles generated) â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Thornbrush, "thornbrush", "Thornbrush", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
-            registry.Register(new BlockDefinition(Reedgrass,  "reedgrass",  "Reedgrass",  BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
+            registry.Register(new BlockDefinition(Reedgrass,  "reedgrass",  "Reedgrass",  BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true, hardness: 0.1f));
 
-            // ── Additional canonical crafted (atlas tiles generated) ─────────
+            // â”€â”€ Additional canonical crafted (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(WorkPlank,     "work_plank",     "Work Plank",     BlockCategory.Crafted, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(CutstoneBlock, "cutstone_block", "Cutstone Block", BlockCategory.Crafted, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(FiredBrickBlock, "fired_brick_block", "Fired Brick Block", BlockCategory.Crafted, isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, harvestTierMin: 1, hardness: 2.6f));
             registry.Register(new BlockDefinition(ClearpaneGlass,"clearpane_glass","Clearpane Glass",BlockCategory.Crafted, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft,  harvestTierMin: 1));
             registry.Register(new BlockDefinition(MirrorPane,    "mirror_pane",    "Mirror Pane",    BlockCategory.Crafted, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft,  harvestTierMin: 1, hardness: 0.4f));
 
-            // ── Additional canonical resource nodes (atlas tiles generated) ──
+            // â”€â”€ Additional canonical resource nodes (atlas tiles generated) â”€â”€
             registry.Register(new BlockDefinition(SurfacePebbles,   "surface_pebbles",   "Surface Pebbles",   BlockCategory.Resource, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(FlintyShingle,    "flinty_shingle",    "Flinty Shingle",    BlockCategory.Resource, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft));
             registry.Register(new BlockDefinition(PaletinThread,    "paletin_thread",    "Paletin Thread",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 2));
@@ -419,24 +424,24 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(Berrybush,        "berrybush",         "Berrybush",         BlockCategory.Organic,  isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(GrainStalk,       "grain_stalk",       "Grain Stalk",       BlockCategory.Organic,  isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(UmbraliteNode,    "umbralite_node",    "Umbralite Node",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 5));
-            // Faint natural deep light, emissive 5 (§5.3 / §12.1).
+            // Faint natural deep light, emissive 5 (Â§5.3 / Â§12.1).
             registry.Register(new BlockDefinition(StaropalGeode,    "staropal_geode",    "Staropal Geode",    BlockCategory.Resource, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 6, emissiveLight: 5));
 
-            // ── Additional canonical stations (atlas tiles generated) ────────
+            // â”€â”€ Additional canonical stations (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Campfire,     "campfire",      "Campfire",      BlockCategory.Station, isSolid: false, isRenderable: true, emissiveLight: 12));
             registry.Register(new BlockDefinition(ClayKiln,     "clay_kiln",     "Clay Kiln",     BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(BellowsForge, "bellows_forge", "Bellows Forge", BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(PrepBoard,    "prep_board",    "Prep Board",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
             registry.Register(new BlockDefinition(MendBench,    "mend_bench",    "Mend Bench",    BlockCategory.Station, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Medium));
 
-            // ── Light-emitting crafted blocks ────────────────────────────────
+            // â”€â”€ Light-emitting crafted blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(LumenLamp,  "lumen_lamp",   "Lumen Lamp",  BlockCategory.Crafted, isSolid: true,  isRenderable: true, emissiveLight: 14));
             registry.Register(new BlockDefinition(SparkFlare, "spark_flare",  "Spark Flare", BlockCategory.Crafted, isSolid: false, isRenderable: true, emissiveLight: 15));
 
-            // ── Farming / tilling blocks ─────────────────────────────────────
+            // â”€â”€ Farming / tilling blocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(TendedSoil,     "tended_soil",    "Tended Soil",    BlockCategory.Terrain, isSolid: true,  isRenderable: true, hardnessClass: BlockHardnessClass.Soft));
 
-            // ── Crop growth stages (stage 0 = existing GrainStalk/Berrybush/Reedgrass) ─
+            // â”€â”€ Crop growth stages (stage 0 = existing GrainStalk/Berrybush/Reedgrass) â”€
             registry.Register(new BlockDefinition(GrainStalk_S1, "grain_stalk_s1", "Grain Stalk S1", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(GrainStalk_S2, "grain_stalk_s2", "Grain Stalk S2", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(GrainStalk_S3, "grain_stalk_s3", "Grain Stalk S3", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
@@ -446,16 +451,16 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(Berrybush_S3,  "berrybush_s3",   "Berrybush S3",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(Berrybush_S4,  "berrybush_s4",   "Berrybush S4",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(Berrybush_S5,  "berrybush_s5",   "Berrybush S5",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
-            registry.Register(new BlockDefinition(Reedgrass_S1,  "reedgrass_s1",   "Reedgrass S1",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
-            registry.Register(new BlockDefinition(Reedgrass_S2,  "reedgrass_s2",   "Reedgrass S2",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
-            registry.Register(new BlockDefinition(Reedgrass_S3,  "reedgrass_s3",   "Reedgrass S3",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
+            registry.Register(new BlockDefinition(Reedgrass_S1,  "reedgrass_s1",   "Reedgrass S1",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true, hardness: 0.1f));
+            registry.Register(new BlockDefinition(Reedgrass_S2,  "reedgrass_s2",   "Reedgrass S2",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true, hardness: 0.1f));
+            registry.Register(new BlockDefinition(Reedgrass_S3,  "reedgrass_s3",   "Reedgrass S3",   BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true, hardness: 0.1f));
 
-            // ── Sapling growth stages ─────────────────────────────────────────
+            // â”€â”€ Sapling growth stages â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Sapling,    "sapling",    "Sapling",    BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(Sapling_S1, "sapling_s1", "Sapling S1", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(Sapling_S2, "sapling_s2", "Sapling S2", BlockCategory.Organic, isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Soft, renderShape: BlockRenderShape.Cross, isPassable: true));
 
-            // ── Fluids (§5.4): non-solid, light-passable, not harvestable. Sources are
+            // â”€â”€ Fluids (Â§5.4): non-solid, light-passable, not harvestable. Sources are
             // permanent; flow cells are spread/retracted by the flow simulation. Emberflow glows.
             registry.Register(new BlockDefinition(Freshwater,     "freshwater",      "Freshwater",      BlockCategory.Fluid, isSolid: false, isRenderable: true));
             registry.Register(new BlockDefinition(Brine,          "brine",           "Brine",           BlockCategory.Fluid, isSolid: false, isRenderable: true));
@@ -464,7 +469,7 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(BrineFlow,      "brine_flow",      "Flowing Brine",   BlockCategory.Fluid, isSolid: false, isRenderable: true));
             registry.Register(new BlockDefinition(EmberflowFlow,  "emberflow_flow",  "Flowing Emberflow", BlockCategory.Fluid, isSolid: false, isRenderable: true, emissiveLight: 9));
 
-            // ── Canonical vegetation additions (voxel_biome_vegetation_ruleset §4/§4a) ────────
+            // â”€â”€ Canonical vegetation additions (voxel_biome_vegetation_ruleset Â§4/Â§4a) â”€â”€â”€â”€â”€â”€â”€â”€
             // Cross-quad plants: rendered, walked through, harvested with a Sickle.
             registry.Register(new BlockDefinition(DrygrassTuft,      "drygrass_tuft",      "Drygrass Tuft",      BlockCategory.Organic, isSolid: false, isRenderable: true, hardness: 0.1f, renderShape: BlockRenderShape.Cross, isPassable: true));
             registry.Register(new BlockDefinition(MeadowTuft,        "meadow_tuft",        "Meadow Tuft",        BlockCategory.Organic, isSolid: false, isRenderable: true, hardness: 0.1f, renderShape: BlockRenderShape.Cross, isPassable: true));
@@ -696,6 +701,13 @@ namespace Blockiverse.Voxel
 
     public readonly struct WorldBounds : IEquatable<WorldBounds>
     {
+        // Imported saves and network snapshots must fit the live dense block array.
+        // The largest Quest preset is 512 x 128 x 512. Allow taller, narrower worlds
+        // within the same cell budget without multiplying untrusted dimensions first.
+        public static bool FitsRuntimeBudget(int width, int height, int depth) =>
+            width > 0 && width <= 512 && depth > 0 && depth <= 512 &&
+            height > 0 && height <= 256 && width * height * depth <= 512 * 128 * 512;
+
         public WorldBounds(int width, int height, int depth)
         {
             if (width <= 0)

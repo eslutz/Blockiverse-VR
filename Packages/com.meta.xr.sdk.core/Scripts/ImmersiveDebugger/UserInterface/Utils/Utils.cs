@@ -36,7 +36,10 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         {
             string output = Regex.Replace(input, @"([a-z])([A-Z])", "$1 $2");
             output = Regex.Replace(output, @"([A-Z]+)([A-Z][a-z])", "$1 $2");
-            output = output.Replace("_", " ");
+            output = output.Replace("_", " ").Trim();
+            if (output.Length == 0)
+                return output;
+
             output = char.ToUpper(output[0]) + output.Substring(1);
 
             if (output.Length > characterLimit)

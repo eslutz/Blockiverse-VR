@@ -446,7 +446,7 @@ namespace Blockiverse.UI
         void DiscoverComfortSettings()
         {
             if (comfortSettings == null && Application.isPlaying)
-                comfortSettings = FindFirstObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
+                comfortSettings = FindAnyObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
         }
 
         float ResolvePanelScale()
@@ -461,7 +461,7 @@ namespace Blockiverse.UI
         bool ShouldShowOnStart()
         {
             return string.IsNullOrEmpty(showOnStartPlayerPrefsKey) ||
-                   PlayerPrefs.GetInt(showOnStartPlayerPrefsKey, 0) == 0;
+                   BlockiversePlayerStorage.GetInt(showOnStartPlayerPrefsKey, 0) == 0;
         }
 
         void ApplyDefaultStartGateKey()
@@ -478,8 +478,8 @@ namespace Blockiverse.UI
             if (string.IsNullOrEmpty(showOnStartPlayerPrefsKey))
                 return;
 
-            PlayerPrefs.SetInt(showOnStartPlayerPrefsKey, 1);
-            PlayerPrefs.Save();
+            BlockiversePlayerStorage.SetInt(showOnStartPlayerPrefsKey, 1);
+            BlockiversePlayerStorage.Save();
         }
 
         void SubscribeHotbarSelectionFeedback()
@@ -511,7 +511,7 @@ namespace Blockiverse.UI
             if (!playAudio && !playHaptic)
                 return;
 
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue, playAudio, playHaptic);
+            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue, playAudio, playHaptic, this);
         }
     }
 }

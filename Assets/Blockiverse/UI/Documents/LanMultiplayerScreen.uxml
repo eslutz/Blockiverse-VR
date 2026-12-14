@@ -46,29 +46,35 @@
             </engine:VisualElement>
 
             <engine:Toggle name="bv-lan-encryption" class="hs-field" />
+            <engine:Toggle name="bv-lan-remember-passwords" class="hs-field" />
 
-            <engine:Label name="bv-lan-discovery-status" class="hs-caption" picking-mode="Ignore" />
-            <engine:Button name="bv-lan-discovery-slot-1" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-discovery-slot-2" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-discovery-slot-3" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-discovery-slot-4" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-
-            <!--
-                Saved servers (the bookmark store): every server previously joined, most recent
-                first, so rejoining a dedicated server across the internet — which discovery can
-                never find — is one tap. Rows are runtime-populated identifiers (nickname/address),
-                so no bindings; the whole section hides when the store is empty. Heading text comes
-                from ui.generated.lan.saved_servers via UiText.
-            -->
-            <engine:Label name="bv-lan-bookmark-heading" class="hs-heading" picking-mode="Ignore" style="display: none;" />
-            <engine:Button name="bv-lan-bookmark-slot-1" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-bookmark-slot-2" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-bookmark-slot-3" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
-            <engine:Button name="bv-lan-bookmark-slot-4" class="hs-button hs-figures lan-discovery-slot" style="display: none;" />
+            <engine:VisualElement class="journal-columns" picking-mode="Ignore">
+                <engine:VisualElement class="journal-column journal-column--first" picking-mode="Ignore">
+                    <engine:Label name="bv-lan-discovery-status" class="hs-caption" picking-mode="Ignore" />
+                    <engine:Button name="bv-lan-discovery-slot-1" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-discovery-slot-2" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-discovery-slot-3" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-discovery-slot-4" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                </engine:VisualElement>
+                <engine:VisualElement class="journal-column" picking-mode="Ignore">
+                    <!--
+                        Saved servers (the bookmark store): every server previously joined, most recent
+                        first, so rejoining a dedicated server across the internet — which discovery can
+                        never find — is one tap. Rows are runtime-populated identifiers (nickname/address),
+                        so no bindings; the whole section hides when the store is empty. Heading text comes
+                        from ui.generated.lan.saved_servers via UiText.
+                    -->
+                    <engine:Label name="bv-lan-bookmark-heading" class="hs-heading" picking-mode="Ignore" style="display: none;" />
+                    <engine:Button name="bv-lan-bookmark-slot-1" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-bookmark-slot-2" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-bookmark-slot-3" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                    <engine:Button name="bv-lan-bookmark-slot-4" class="hs-button hs-figures lan-discovery-slot" enable-rich-text="false" style="display: none;" />
+                </engine:VisualElement>
+            </engine:VisualElement>
         </engine:ScrollView>
 
         <engine:VisualElement name="bv-lan-footer" class="hs-screen__footer" picking-mode="Ignore">
-            <engine:Label name="bv-lan-status" class="hs-status" picking-mode="Ignore" />
+            <engine:Label name="bv-lan-status" enable-rich-text="false" class="hs-status" picking-mode="Ignore" />
         </engine:VisualElement>
     </engine:VisualElement>
 </engine:UXML>

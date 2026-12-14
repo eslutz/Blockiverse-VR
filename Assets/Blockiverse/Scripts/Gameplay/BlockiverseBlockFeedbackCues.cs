@@ -21,9 +21,7 @@ namespace Blockiverse.Gameplay
         Snow
     }
 
-    // What the player is standing on. Coarser than the material family because a footstep does not
-    // need to distinguish quartz from granite — both read as "hard stone" underfoot. Water is a
-    // surface here but never a material family, since fluids are not broken or placed.
+    // Serialized on the XR rig. Append values to keep existing clip assignments stable.
     public enum BlockiverseSurfaceFamily
     {
         Soil,
@@ -32,7 +30,11 @@ namespace Blockiverse.Gameplay
         Wood,
         Leaf,
         Snow,
-        Water
+        Water,
+        PackedEarth,
+        Sand,
+        Glass,
+        Metal
     }
 
     public static class BlockiverseBlockFeedbackCues
@@ -74,6 +76,7 @@ namespace Blockiverse.Gameplay
             ["flinty_shingle"] = BlockiverseMaterialFamily.GravelSand,
 
             // Wood — hollow knock and splinter
+            ["charred_log"] = BlockiverseMaterialFamily.Wood,
             ["branchwood_log"] = BlockiverseMaterialFamily.Wood,
             ["smooth_branchwood"] = BlockiverseMaterialFamily.Wood,
             ["work_plank"] = BlockiverseMaterialFamily.Wood,
@@ -121,6 +124,8 @@ namespace Blockiverse.Gameplay
             ["umbralite_node"] = BlockiverseMaterialFamily.OreMetal,
 
             // Snow — soft compaction, no ring
+            ["snow_block"] = BlockiverseMaterialFamily.Snow,
+            ["snow_lichen"] = BlockiverseMaterialFamily.Snow,
             ["snowpack"] = BlockiverseMaterialFamily.Snow,
             ["snowcap_turf"] = BlockiverseMaterialFamily.Snow,
         };
@@ -158,13 +163,23 @@ namespace Blockiverse.Gameplay
         }
 
         /// <summary>
-        /// What this block sounds like underfoot. Fluids resolve to <see cref="BlockiverseSurfaceFamily.Water"/>;
-        /// hard non-porous materials collapse onto Stone because a boot cannot tell them apart.
+        /// The heel contact may differ from the block's mining sound. Emberflow has
+        /// its own proximity sound and must never trigger a puddle splash.
         /// </summary>
         public static BlockiverseSurfaceFamily SurfaceForBlock(BlockRegistry registry, BlockId block)
         {
-            if (FluidBlocks.IsFluid(block))
-                return BlockiverseSurfaceFamily.Water;
+            if (FluidBlocks.TryGetFamily(block, out FluidFamily fluid))
+                return fluid == FluidFamily.Emberflow ? BlockiverseSurfaceFamily.Stone : BlockiverseSurfaceFamily.Water;
+
+            if (block == BlockRegistry.PaleSand || block == BlockRegistry.ShellgritBed)
+                return BlockiverseSurfaceFamily.Sand;
+            if (block == BlockRegistry.LooseLoam || block == BlockRegistry.Rootsoil ||
+                block == BlockRegistry.TendedSoil || block == BlockRegistry.Claybed || block == BlockRegistry.RiverSilt)
+                return BlockiverseSurfaceFamily.PackedEarth;
+            if (block == BlockRegistry.BellowsForge)
+                return BlockiverseSurfaceFamily.Metal;
+            if (block == BlockRegistry.EmbercoalSeam)
+                return BlockiverseSurfaceFamily.Stone;
 
             return FamilyForBlock(registry, block) switch
             {
@@ -173,7 +188,8 @@ namespace Blockiverse.Gameplay
                 BlockiverseMaterialFamily.Wood => BlockiverseSurfaceFamily.Wood,
                 BlockiverseMaterialFamily.Leaf => BlockiverseSurfaceFamily.Leaf,
                 BlockiverseMaterialFamily.Snow => BlockiverseSurfaceFamily.Snow,
-                // Stone, Glass, Crystal, and OreMetal are all hard underfoot.
+                BlockiverseMaterialFamily.Glass or BlockiverseMaterialFamily.Crystal => BlockiverseSurfaceFamily.Glass,
+                BlockiverseMaterialFamily.OreMetal => BlockiverseSurfaceFamily.Metal,
                 _ => BlockiverseSurfaceFamily.Stone,
             };
         }

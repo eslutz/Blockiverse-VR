@@ -25,6 +25,8 @@ namespace Blockiverse.UI
         public const float DefaultFollowYawThresholdDegrees = 30.0f;
         public const float DefaultFollowDistanceThresholdMeters = 1.5f;
         public const float DefaultFollowSmoothingSeconds = 0.35f;
+        // Ignore small postural movements. A seated/standing change needs a fresh anchor.
+        public const float FollowHeightThresholdMeters = 0.30f;
         // RETIRED as the title fixture's geometry (2.0 m out, 1.4 m up, no pitch). Eric reported
         // (2026-08-24) that the title menu sat at a pleasing distance and tilt but every screen he
         // navigated to was "further away and straight up and down" — because the title panel is
@@ -89,8 +91,12 @@ namespace Blockiverse.UI
             Vector3 headForward,
             float distance,
             float yawThresholdDegrees,
-            float distanceThresholdMeters)
+            float distanceThresholdMeters,
+            float verticalOffsetMeters = 0f)
         {
+            if (Mathf.Abs(headPosition.y + verticalOffsetMeters - currentPanelPose.position.y) > FollowHeightThresholdMeters)
+                return true;
+
             Vector3 headFlat = Vector3.ProjectOnPlane(headForward, Vector3.up);
             Vector3 panelFlat = Vector3.ProjectOnPlane(currentPanelPose.rotation * Vector3.forward, Vector3.up);
             if (headFlat.sqrMagnitude > Mathf.Epsilon && panelFlat.sqrMagnitude > Mathf.Epsilon)

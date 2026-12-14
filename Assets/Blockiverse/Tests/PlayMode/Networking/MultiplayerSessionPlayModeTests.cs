@@ -43,7 +43,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
             AssertSceneHasUiInputSystem();
 
@@ -82,7 +82,20 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       hostSession.NetworkManager.ConnectedClientsIds.Count == 2,
                 "Client screen did not connect to host.");
 
+            var clientWorld = clientSession.GetComponent<MultiplayerChunkAuthoritySync>();
+            Assert.That(clientWorld, Is.Not.Null);
+            if (!clientSession.HasInitialClientState)
+            {
+                clientMenu.RefreshStatus();
+                Assert.That(clientMenuController.IsActiveScreen(MenuActions.GameplayHudScreen), Is.False);
+                StringAssert.Contains("Joining LAN session", LanStatusText(clientMenu));
+            }
+            yield return WaitFor(() => clientSession.HasInitialClientState,
+                "Transport connected, but the host did not send a world and inventory.");
+            Assert.That(clientWorld.HasHostGenerationSnapshotForSession, Is.True);
+            Assert.That(clientSession.GetComponent<MultiplayerSurvivalSync>().HasHostInventorySnapshotForSession, Is.True);
             clientMenu.RefreshStatus();
+            Assert.That(LanStatusText(clientMenu), Does.Not.Contain($":{port}:{port}"));
             Assert.That(clientMenu.ResolveJoinAddress(),
                 Is.EqualTo($"{BlockiverseNetworkConfig.DefaultAddress}:{port}"));
             StringAssert.Contains("Connected to LAN session", LanStatusText(clientMenu));
@@ -95,6 +108,18 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             hostMenu.RefreshStatus();
             StringAssert.Contains("LAN session stopped", LanStatusText(hostMenu));
+            yield return WaitFor(() => hostMenuController.IsActiveScreen(MenuActions.TitleScreen) &&
+                clientMenuController.IsActiveScreen(MenuActions.TitleScreen),
+                "The host and client must leave their gameplay roots after network shutdown.");
+            // The detached LAN fixture has no Update. Tick the same status refresh
+            // as the live hidden screen once the manager has finished shutdown.
+            clientMenu.RefreshStatus();
+            Assert.That(clientMenuController.IsActiveScreen(MenuActions.LanMultiplayerScreen), Is.True);
+            clientMenuController.CloseLanMultiplayerScreen();
+            clientMenu.RefreshStatus();
+            yield return null;
+            Assert.That(clientMenuController.IsActiveScreen(MenuActions.TitleScreen), Is.True);
+            Assert.That(clientMenuController.Router.AllowWorldInput, Is.False);
         }
 
         [UnityTest]
@@ -102,7 +127,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
             Assert.That(hostSession.NetworkManager.NetworkConfig.PlayerPrefab, Is.Not.Null);
             Assert.That(hostSession.NetworkManager.NetworkConfig.NetworkTransport, Is.Not.Null);
@@ -149,10 +174,91 @@ namespace Blockiverse.Tests.Networking.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator GuestDropAndPickupRequireALivePoseAndResumeWithTracking()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var settings = new WorldGenerationSettings(width: 32, height: 16, depth: 32,
+                chunkSize: 16, seed: 7801, groundHeight: 4);
+            var serverWorld = CreateSurvivalWorldManager("Drop host", settings);
+            var guestWorld = CreateSurvivalWorldManager("Drop guest", settings);
+            var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, serverWorld), serverWorld);
+            var client = ConfigureSurvivalSync(guest, ConfigureChunkSync(guest, guestWorld), guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.HasInitialClientState, "Missing initial world or inventory.");
+            ulong id = guest.LocalClientId;
+            var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
+            var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
+            var origin = CreateTrackingSource("Guest tracking", new Vector3(12, 11, 12), Quaternion.identity);
+            try
+            {
+                var offset = new GameObject("Camera Offset").transform;
+                offset.SetParent(origin.transform, false);
+                var eye = new GameObject("Main Camera").transform;
+                eye.SetParent(offset, false);
+                eye.localPosition = new Vector3(.5f, 1.65f, .5f);
+                client.ConfigureLocalTrackedHead(eye);
+                yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var head) &&
+                                           IsClose(head, eye.position), "Host did not receive the bound head.");
+                Assert.That(owner.TrackingRoot, Is.SameAs(origin.transform));
+
+                var inventory = server.GetInventory(id);
+                var logs = new ItemStack(ItemId.BranchwoodLog, 3);
+                inventory.SetSlot(0, logs);
+                client.LocalInventory.SetSlot(0, logs);
+                bool Answered(SurvivalCommandResult request) => !client.LastCommandResult.PendingHostValidation &&
+                    client.LastCommandResult.RequestId == request.RequestId;
+                var drop = client.TrySubmitDropOne(0, out bool sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(drop), "Initial drop unanswered.");
+                Assert.That(client.LastCommandResult.Accepted, Is.True, client.LastCommandResult.FailureReason.ToString());
+                yield return WaitFor(() => client.VisibleGroundItems.Count == 1 &&
+                    client.LocalInventory.GetSlot(0).Count == 2, "Guest did not receive the first drop.");
+                long item = client.VisibleGroundItems[0].Id;
+                owner.enabled = false;
+                yield return WaitFor(() => copy.IsPoseStale, "Host still had valid tracking.");
+                var pickup = client.TrySubmitPickup(item, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(pickup), "Pickup unanswered during tracking loss.");
+                Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                drop = client.TrySubmitDropOne(0, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(drop), "Drop unanswered during tracking loss.");
+                Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2));
+                Assert.That(server.GroundItems.Count, Is.EqualTo(1));
+
+                owner.enabled = true;
+                yield return WaitFor(() => copy.HasFreshRemotePose, "Tracking did not recover.");
+                pickup = client.TrySubmitPickup(item, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(pickup), "Pickup unanswered after tracking resumed.");
+                Assert.That(client.LastCommandResult.Accepted, Is.True);
+                yield return WaitFor(() => client.LocalInventory.GetSlot(0).Count == 3 &&
+                    client.VisibleGroundItems.Count == 0, "Guest inventory did not recover.");
+                drop = client.TrySubmitDropOne(0, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => Answered(drop), "Drop unanswered after tracking resumed.");
+                Assert.That(client.LastCommandResult.Accepted, Is.True);
+                Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2));
+                Assert.That(server.GroundItems.Count, Is.EqualTo(1));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(origin);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EquippedToolReplicatesFromTheHostInventoryThroughLateJoinAndDespawn()
         {
             yield return LoadMultiplayerTestScene();
-            var host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             var guest = CreateClientSession(host);
             var observer = CreateClientSession(host);
             var config = CreateTestNetworkConfig(NextPort());
@@ -193,7 +299,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Transform grip = remote.transform.Find("Equipped Tool Grip");
             Assert.That(IsClose(grip.position, remote.LeftHandAnchor.position), Is.True);
             Assert.That(grip.GetChild(0).localPosition, Is.EqualTo(Vector3.zero));
-            Assert.That(grip.GetChild(0).localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(Vector3.Dot(grip.GetChild(0).up, remote.LeftHandAnchor.forward), Is.GreaterThan(.999f));
             Assert.That(grip.GetChild(0).localScale, Is.EqualTo(Vector3.one));
             var ownerRig = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
             Assert.That(ownerRig.transform.Find("Equipped Tool Grip"), Is.Null,
@@ -205,9 +311,43 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(() => !remote.EquippedToolIsLeft && grip.Find("flint_spade") != null,
                 "Slot/hand switch was not presented.");
             Assert.That(IsClose(grip.position, remote.RightHandAnchor.position), Is.True);
+            Assert.That(Vector3.Dot(grip.Find("flint_spade").up, remote.RightHandAnchor.forward), Is.GreaterThan(.999f));
             Assert.That(grip.childCount, Is.EqualTo(1));
 
-            authority.ClearSlot(4); // The same mutation made when the last durability point is used.
+            // The network-only scene starts without the local VR catalog. Joining before
+            // the presentation is ready must not leave the observer empty-handed.
+            authority.SetSlot(4, ItemRegistry.Default.CreateItemStack(ItemId.FieldBandage));
+            yield return WaitFor(() => remote.EquippedToolId == ItemId.FieldBandage.Value,
+                "The guest's bandage selection did not reach the observer.");
+            yield return null;
+            var art = observer.gameObject.AddComponent<BlockiverseItemIconLibrary>();
+            Texture2D white = Texture2D.whiteTexture;
+            Sprite sprite = Sprite.Create(white, new Rect(0, 0, white.width, white.height), new Vector2(.5f, .5f));
+            try
+            {
+                art.Configure(new[] { ItemId.FieldBandage.Value }, new[] { sprite });
+                yield return WaitFor(() => grip.Find(ItemId.FieldBandage.Value) != null,
+                    "Late artwork did not restore presentation of the current item.", 3f);
+                Transform item = grip.Find(ItemId.FieldBandage.Value);
+                Quaternion rightPose = item.localRotation;
+                guestSurvival.SetLocalToolHand(left: true, tracked: true);
+                yield return WaitFor(() => remote.EquippedToolIsLeft && IsClose(grip.position, remote.LeftHandAnchor.position),
+                    "The item did not follow the player's other hand.");
+                Assert.That(grip.Find(ItemId.FieldBandage.Value), Is.SameAs(item));
+                Assert.That(Quaternion.Angle(rightPose, item.localRotation), Is.GreaterThan(40f),
+                    "The grip pose is handed even if the item did not change.");
+                Assert.That(grip.childCount, Is.EqualTo(1));
+                UnityEngine.Object.Destroy(item.gameObject);
+                yield return null;
+                yield return WaitFor(() => grip.Find(ItemId.FieldBandage.Value) != null,
+                    "The item was not recovered after its presentation was lost.", 3f);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(sprite);
+            }
+
+            authority.ClearSlot(4); // The same mutation made on consuming the last item.
             yield return WaitFor(() => remote.EquippedToolId == null && grip.childCount == 0,
                 "A broken or removed tool remained equipped.");
             guestSurvival.SetSelectedHotbarSlot(2);
@@ -217,18 +357,30 @@ namespace Blockiverse.Tests.Networking.PlayMode
             guestSurvival.SetLocalToolHand(left: true, tracked: true);
             yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Tracking recovery failed.");
 
+            MeshRenderer peerBody = AssertTrackedPeer(remote);
             ownerRig.enabled = false;
             yield return WaitFor(() => remote.IsPoseStale && grip.childCount == 0, "A stale pose left a floating tool.");
+            Assert.That(peerBody.gameObject.activeInHierarchy, Is.False);
+            Assert.That(remote.ShadowBodyRoot.gameObject.activeInHierarchy, Is.False);
+            yield return WaitFor(() => onHost.IsPoseStale, "Host kept the old head.");
+            Assert.That(host.TryResolvePlayerHeadWorldPosition(guestId, out _), Is.False);
             ownerRig.enabled = true;
+            yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guestId, out _),
+                "Fresh poses did not restore the guest's reach.");
             yield return WaitFor(() => !remote.IsPoseStale && grip.Find("flint_pickaxe") != null,
                 "Fresh poses did not restore the equipped tool.");
+            Assert.That(AssertTrackedPeer(remote), Is.SameAs(peerBody));
 
             guest.StopSession();
-            yield return WaitFor(() => remote == null && grip == null && !guest.NetworkManager.IsListening,
+            yield return WaitFor(() => remote == null && peerBody == null && grip == null && !guest.NetworkManager.IsListening,
                 "The departing guest left its equipped object behind.");
             Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(() => guest.NetworkManager.IsConnectedClient && guest.LocalClientId != guestId,
                 "Guest did not reconnect with a new connection id.");
+            yield return WaitFor(() => guest.HasInitialClientState, "Reconnect never received a fresh inventory.");
+            Assert.That(guestSurvival.SelectedHotbarSlotIndex, Is.EqualTo(2));
+            Assert.That(guestSurvival.LocalToolHandTracked, Is.False);
+            guestSurvival.SetLocalToolHand(left: true, tracked: true);
             ulong rejoinedId = guest.LocalClientId;
             yield return WaitFor(() => observer.NetworkManager.SpawnManager.SpawnedObjectsList.Any(
                                      o => o.IsPlayerObject && o.OwnerClientId == rejoinedId),
@@ -242,7 +394,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         public IEnumerator DedicatedServerReplicatesEquippedToolsWithoutRequestingClientPresentation()
         {
             yield return LoadMultiplayerTestScene();
-            var server = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            var server = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             var player = CreateClientSession(server);
             var observer = CreateClientSession(server);
             var config = CreateTestNetworkConfig(NextPort());
@@ -302,6 +454,16 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "The observer did not render the dedicated server's equipped state.", 15f);
                 Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
                 Assert.That(serverRig.transform.Find("Equipped Tool Grip"), Is.Null);
+                Assert.That(serverRig.ShadowBodyRoot, Is.Null, "A server-only player built a shadow body.");
+                Assert.That(serverRig.IsUsingFallbackProxy, Is.False);
+                Assert.That(serverRig.FallbackRenderersVisible, Is.False);
+                Assert.That(serverRig.FallbackRoot.gameObject.activeInHierarchy, Is.False);
+                Assert.That(serverRig.HeadAnchor, Is.Not.Null);
+                Assert.That(serverRig.LeftHandAnchor, Is.Not.Null);
+                Assert.That(serverRig.RightHandAnchor, Is.Not.Null);
+                Assert.That(serverRig.HasFreshRemotePose, Is.True, "Presentation suppression lost pose tracking.");
+                Assert.That(observerRig.ShadowBodyRoot, Is.Not.Null);
+                Assert.That(observerRig.FallbackRenderersVisible, Is.True);
             }
             finally
             {
@@ -321,7 +483,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -421,6 +583,32 @@ namespace Blockiverse.Tests.Networking.PlayMode
                               expectedHostLeftHand,
                               expectedHostRightHand),
                     "Fallback proxy avatar poses did not synchronize between owners and remote copies.");
+                var body = AssertTrackedPeer(hostCopyOfClientAvatar);
+                AssertTrackedPeer(clientCopyOfHostAvatar);
+                Assert.That(clientOwnerAvatar.FallbackRenderersVisible, Is.False);
+                Assert.That(hostOwnerAvatar.FallbackRenderersVisible, Is.False);
+
+                // A ready Meta entity takes over, a silent stream restores the block body,
+                // and resumed tracking must move the mesh without allocating a second one.
+                var mesh = body.GetComponent<MeshFilter>().sharedMesh;
+                var before = mesh.vertices;
+                clientRightSource.transform.position += Vector3.up * .35f;
+                yield return WaitFor(() => hostCopyOfClientAvatar.RightHandAnchor.localPosition.y >
+                    expectedClientRightHand.position.y + .3f, "The new grip pose did not arrive.");
+                Assert.That(mesh.vertices.Zip(before, Vector3.Distance).Max(), Is.GreaterThan(.28f));
+                Assert.That(body.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(mesh));
+
+                // Exercise readiness transitions in one frame. The real presenter
+                // reasserts the unavailable desktop account on each update.
+                hostCopyOfClientAvatar.SetMetaAvatarAvailable(true);
+                Assert.That(body.gameObject.activeInHierarchy, Is.False);
+                Assert.That(hostCopyOfClientAvatar.ShadowBodyRoot.gameObject.activeInHierarchy, Is.True);
+                hostCopyOfClientAvatar.SetStreamStale(true);
+                Assert.That(AssertTrackedPeer(hostCopyOfClientAvatar), Is.SameAs(body));
+                hostCopyOfClientAvatar.SetStreamStale(false);
+                Assert.That(body.gameObject.activeInHierarchy, Is.False);
+                hostCopyOfClientAvatar.SetMetaAvatarAvailable(false);
+                Assert.That(AssertTrackedPeer(hostCopyOfClientAvatar), Is.SameAs(body));
             }
             finally
             {
@@ -438,7 +626,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
             LanMultiplayerScreenController hostMenu = CreateLanScreen("Host LAN Screen", hostSession);
 
@@ -481,7 +669,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             // shown by the host from router state instead, so the equivalent guarantee is that
             // the screen is still bound and still repainting its status after the session died.
             Assert.That(clientMenu.IsBound, Is.True,
-                "The LAN screen must survive the session ending — it is the reconnect surface.");
+                "The LAN screen must survive the session ending â€” it is the reconnect surface.");
             StringAssert.Contains("LAN session ended because the host disconnected", LanStatusText(clientMenu));
             StringAssert.Contains($"Use Join to reconnect to {BlockiverseNetworkConfig.DefaultAddress}:{port}", LanStatusText(clientMenu));
             string lowerStatusText = LanStatusText(clientMenu).ToLowerInvariant();
@@ -502,6 +690,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSession.CurrentState == BlockiverseConnectionState.ConnectedClient &&
                       hostSession.NetworkManager.ConnectedClientsIds.Count == 2,
                 "Client screen did not reconnect after the LAN host restarted.");
+            yield return WaitFor(() => clientSession.HasInitialClientState,
+                "The restarted host did not send a fresh world and inventory.");
 
             clientMenu.RefreshStatus();
             Assert.That(clientMenu.IsShowingSessionEndedMessage, Is.False);
@@ -513,7 +703,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -548,7 +738,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -589,7 +779,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return LoadMultiplayerTestScene();
 
             string savePath = CreateTempSavePath();
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -635,6 +825,24 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Host did not register the client's persistent player identity.");
 
                 ulong clientId = clientSession.NetworkManager.LocalClientId;
+                var guestStorage = ConfigurePersistence(clientSession, clientWorldManager, CreateTempSavePath());
+                Assert.That(guestStorage.SaveCurrentMultiplayerWorld(), Is.False);
+                Assert.That(guestStorage.LastFailureReason, Is.Not.Empty);
+                Assert.That(Directory.Exists(guestStorage.SavePath), Is.False);
+                hostSurvivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
+                var menu = CreateMenuController("Host save menu");
+                var lan = CreateLanScreen("Host save screen", hostSession, menu);
+                lan.RefreshStatus();
+                menu.OnMenuPressed();
+                Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
+                menu.DispatchAction(MenuActions.PauseSaveGame);
+                var manualSave = new WorldSaveService().Load(savePath);
+                Assert.That(manualSave.Success, Is.True, manualSave.Error);
+                Assert.That(manualSave.CreateInventory().GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 2)));
+                Assert.That(hostSession.NetworkManager.IsHost, Is.True);
+                menu.OnMenuPressed();
+                Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+
                 hostSurvivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 3));
                 hostSurvivalSync.SelectedHotbarSlotIndex = 0;
                 hostSurvivalSync.GetInventory(clientId).SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
@@ -734,7 +942,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             string savePath = CreateTempSavePath();
             DeleteIfExists(savePath);
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             CreativeWorldManager worldManager = CreateCreativeWorldManager(
@@ -783,7 +991,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return LoadMultiplayerTestScene();
 
             string savePath = CreateTempSavePath();
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             CreativeWorldManager worldManager = CreateCreativeWorldManager("Host Mismatched Save World");
@@ -826,7 +1034,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             LanMultiplayerScreenController hostMenu = CreateLanScreen("Host LAN Screen", hostSession);
@@ -904,7 +1112,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -965,6 +1173,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       observerWorldManager.World.Seed == hostWorldManager.World.Seed &&
                       observerWorldManager.World.GetBlock(stalePosition) == BlockRegistry.LooseLoam,
                 "Connected clients did not replace local generation with the host-owned world snapshot.");
+            yield return WaitForTrackedGuest(hostSession, clientSession);
 
             BlockMutationResult requestResult = clientSync.TrySubmitMutation(
                 editPosition,
@@ -1142,7 +1351,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession lateJoinSession = CreateClientSession(hostSession);
@@ -1281,7 +1490,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -1365,7 +1574,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientSync.Diagnostics.PendingMutationRequestCount == 0,
                 "Client did not clear the pending request after an out-of-reach rejection.");
 
-            // A block right next to the player must still be editable — the check has to reject
+            // A block right next to the player must still be editable â€” the check has to reject
             // the impossible edit without breaking ordinary building.
             clientSync.TrySubmitMutation(
                 nearPosition,
@@ -1386,7 +1595,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Client did not stop after the reach check.");
         }
 
-        // The recovery path from ruleset §7.5: a client that misses one delta is stuck one
+        // The recovery path from ruleset Â§7.5: a client that misses one delta is stuck one
         // sequence behind forever without it, because every later delta buffers against a gap
         // that nothing will ever fill.
         [UnityTest]
@@ -1394,7 +1603,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -1433,7 +1642,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Client did not receive the world snapshot before the resync check.");
 
             // Disabling the sync unregisters its message handlers, so the next delta is delivered
-            // by the transport and then dropped with nowhere to go — the same observable state as
+            // by the transport and then dropped with nowhere to go â€” the same observable state as
             // a host-side handler that threw.
             clientSync.enabled = false;
             yield return null;
@@ -1491,7 +1700,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -1581,7 +1790,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -1660,9 +1869,22 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(clientSurvival.TimedOutCommandRequestCount, Is.GreaterThan(0));
             Assert.That(clientSurvival.PendingCommandRequestCount, Is.Zero);
 
-            // And the client can act again once the backlog drains.
-            clientSurvival.TrySubmitHarvest(new BlockPosition(1, 5, 1), out bool sentAfterDrain);
+            // Wrap while the first 64 requests can still receive late replies.
+            var counter = typeof(MultiplayerSurvivalSync).GetField("nextCommandRequestId",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(counter, Is.Not.Null);
+            counter.SetValue(clientSurvival, uint.MaxValue);
+            var last = clientSurvival.TrySubmitHarvest(new BlockPosition(1, 5, 1), out bool sentAfterDrain);
             Assert.That(sentAfterDrain, Is.True, "The client should be able to act again after the backlog clears.");
+            Assert.That(last.RequestId, Is.EqualTo(uint.MaxValue));
+            var wrapped = clientSurvival.TrySubmitHarvest(new BlockPosition(2, 5, 1), out bool wrappedSent);
+            Assert.That(wrappedSent, Is.True);
+            Assert.That(wrapped.RequestId, Is.GreaterThan((uint)MultiplayerSurvivalSync.MaxPendingCommandRequests));
+            counter.SetValue(clientSurvival, wrapped.RequestId);
+            var next = clientSurvival.TrySubmitHarvest(new BlockPosition(3, 5, 1), out bool nextSent);
+            Assert.That(nextSent, Is.True);
+            Assert.That(next.RequestId, Is.Not.EqualTo(wrapped.RequestId));
+            Assert.That(clientSurvival.PendingCommandRequestCount, Is.EqualTo(3));
 
             Assert.That(hostSurvival, Is.Not.Null);
 
@@ -1683,7 +1905,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -1770,7 +1992,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "Late feedback must carry the position the command was for, not the world origin.");
 
                 // Without this the test passes on a rejected harvest too, and the thing it exists to
-                // protect — SurvivalVitalsRuntime.OnCommandFeedback charging harvest stamina — only
+                // protect â€” SurvivalVitalsRuntime.OnCommandFeedback charging harvest stamina â€” only
                 // runs for an accepted one. A rejection would satisfy every other assertion here.
                 Assert.That(feedbackResult.Accepted, Is.True,
                     "The late reply must be the accepted harvest, not a rejection that happens to feed back. "
@@ -1802,7 +2024,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(host, Is.Not.Null);
 
             BlockiverseNetworkSession guestA = CreateClientSession(host);
@@ -1843,11 +2065,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 //
                 // Guest A is the one to stop, deliberately. B joined last, so B knows about A only
                 // because HandleConnectionEvent seeded B's set from ConnectionEventData.PeerClientIds
-                // — Netcode announces nothing for peers who were already present. Nothing else reads
+                // â€” Netcode announces nothing for peers who were already present. Nothing else reads
                 // that seeded set: stopping B instead would exercise A's set, which was filled by an
                 // ordinary PeerConnected, and the seeding could then be deleted outright with every
                 // test still green. The shipped symptom would be seat-dependent and horrible to
-                // reproduce — the last player to join never sees anyone who preceded them leave.
+                // reproduce â€” the last player to join never sees anyone who preceded them leave.
                 guestA.StopSession();
                 yield return WaitFor(
                     () => log.Host.Departures.Count > 0 && log.GuestB.Departures.Count > 0,
@@ -1874,7 +2096,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(host, Is.Not.Null);
 
             BlockiverseNetworkSession guestA = CreateClientSession(host);
@@ -1914,7 +2136,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 // OnClientDisconnectFromServer removes a guest from ConnectedClientIds BEFORE
                 // broadcasting its departure, so the guest disconnected first is structurally
                 // incapable of hearing anything, and by the time the second goes there is nobody
-                // left to tell. Exactly one seat — whichever Netcode disconnects second — receives
+                // left to tell. Exactly one seat â€” whichever Netcode disconnects second â€” receives
                 // the broadcast, and it is still processing messages when it does: TransportDisconnect
                 // drains the incoming queue before handling the disconnect, deliberately
                 // (NetworkConnectionManager.cs, "so that we get everything from the server
@@ -1936,13 +2158,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
         // The regression that produced this whole change: a join the host REFUSES is disconnected
         // by Netcode through the ordinary server disconnect path, so the host announced that a
         // player left who had never arrived. Covered against the live session here, not only
-        // against BlockiversePeerPresence in isolation — the helper was never where the bug was.
+        // against BlockiversePeerPresence in isolation â€” the helper was never where the bug was.
         [UnityTest]
         public IEnumerator AJoinRefusedByTheHostAnnouncesNothing()
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession host = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(host, Is.Not.Null);
 
             BlockiverseNetworkSession refusedGuest = CreateClientSession(host);
@@ -2063,7 +2285,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession firstClientSession = CreateClientSession(hostSession);
@@ -2107,6 +2329,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 () => firstClientSync.HasHostGenerationSnapshotForSession &&
                       competingClientSync.HasHostGenerationSnapshotForSession,
                 "Clients did not receive host generation snapshots for conflict handling.");
+            yield return WaitForTrackedGuest(hostSession, firstClientSession);
+            yield return WaitForTrackedGuest(hostSession, competingClientSession);
 
             BlockMutationResult winningRequest = firstClientSync.TrySubmitMutation(
                 new BlockMutationRequest(
@@ -2159,7 +2383,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2190,6 +2414,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(
                 () => clientSync.HasHostGenerationSnapshotForSession,
                 "Client did not receive host generation snapshot before latency simulation.");
+            yield return WaitForTrackedGuest(hostSession, clientSession);
 
             SimulatorUtility.Parameters hostSimulator = ApplyTransportSimulator(hostSession, packetDelayMs: 100, packetDropInterval: 0, randomSeed: 5100);
             SimulatorUtility.Parameters clientSimulator = ApplyTransportSimulator(clientSession, packetDelayMs: 100, packetDropInterval: 0, randomSeed: 5101);
@@ -2228,7 +2453,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2277,6 +2502,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 () => clientSync.HasHostGenerationSnapshotForSession &&
                       observerSync.HasHostGenerationSnapshotForSession,
                 "Clients did not receive host generation snapshots before packet-loss simulation.");
+            yield return WaitForTrackedGuest(hostSession, clientSession);
 
             SimulatorUtility.Parameters hostSimulator = ApplyTransportSimulator(hostSession, packetDelayMs: 0, packetDropInterval: 5, randomSeed: 6200);
             SimulatorUtility.Parameters clientSimulator = ApplyTransportSimulator(clientSession, packetDelayMs: 0, packetDropInterval: 5, randomSeed: 6201);
@@ -2324,7 +2550,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession firstClientSession = CreateClientSession(hostSession);
@@ -2381,6 +2607,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       firstClientSurvivalSync.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
                       secondClientSurvivalSync.Diagnostics.ReceivedInventorySnapshotCount > 0,
                 "Clients did not receive host-owned survival and world snapshots.");
+            yield return WaitForTrackedGuest(hostSession, firstClientSession);
+            yield return WaitForTrackedGuest(hostSession, secondClientSession);
 
             SurvivalCommandResult timberHarvest = firstClientSurvivalSync.TrySubmitHarvest(
                 timberPosition,
@@ -2403,10 +2631,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
             hostCommandTime += 100.0d;
 
             // Embercoal Seam requires a tier-2 Pickaxe (Flint); a tier-1 Reedwood tool cannot mine
-            // ores per the survival ruleset (§3, §7.1). Harvest validation is server-authoritative:
+            // ores per the survival ruleset (Â§3, Â§7.1). Harvest validation is server-authoritative:
             // the host reads the equipped tool from its own copy of the client's inventory at the
             // supplied slot, so the client's claimed stack is ignored. Seed the host-authoritative
-            // inventory with the tool and reference it by slot — the client passes no claimed item.
+            // inventory with the tool and reference it by slot â€” the client passes no claimed item.
             ulong firstClientId = firstClientChunkSync.CurrentBoundary.LocalClientId;
             const int coalToolSlotIndex = 9;
             hostSurvivalSync.GetInventory(firstClientId).SetSlot(
@@ -2428,7 +2656,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             hostCommandTime += 100.0d;
 
             // Craft is server-authoritative: Work Plank is the canonical handcraft recipe
-            // (branchwood_log ×1 → work_plank ×6, §9.1) and is achievable from the harvested log.
+            // (branchwood_log Ã—1 â†’ work_plank Ã—6, Â§9.1) and is achievable from the harvested log.
             SurvivalCommandResult craftPlanks = firstClientSurvivalSync.TrySubmitCraft(
                 ItemId.WorkPlank,
                 CraftingStation.BuildTable,
@@ -2470,8 +2698,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Host did not grant timber before crate transfer.");
 
             SurvivalCommandResult depositTimber = firstClientSurvivalSync.TrySubmitCrateDeposit(
-                ItemId.BranchwoodLog,
-                1,
+                FindSlotWith(firstClientSurvivalSync.LocalInventory, ItemId.BranchwoodLog),
+                new ItemStack(ItemId.BranchwoodLog, 1),
                 out bool depositSentToHost);
 
             Assert.That(depositSentToHost, Is.True);
@@ -2484,8 +2712,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Shared crate deposit did not sync to both clients.");
 
             SurvivalCommandResult withdrawTimber = secondClientSurvivalSync.TrySubmitCrateWithdraw(
-                ItemId.BranchwoodLog,
-                1,
+                FindSlotWith(secondClientSurvivalSync.SharedCrateInventory, ItemId.BranchwoodLog),
+                new ItemStack(ItemId.BranchwoodLog, 1),
                 out bool withdrawSentToHost);
 
             Assert.That(withdrawSentToHost, Is.True);
@@ -2497,7 +2725,36 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       secondClientSurvivalSync.SharedCrateInventory.CountOf(ItemId.BranchwoodLog) == 0,
                 "Shared crate withdrawal did not update the withdrawing client and crate mirrors.");
 
-            Assert.That(hostSurvivalSync.Diagnostics.AcceptedHarvestCount, Is.EqualTo(3));
+            // A full backpack on an authorized client must not make resources disappear.
+            // Both clients see the same owner-reserved drop even though neither added it.
+            hostCommandTime += 100d;
+            Inventory full = hostSurvivalSync.GetInventory(firstClientChunkSync.CurrentBoundary.LocalClientId);
+            for (int i = 0; i < full.SlotCount; i++)
+            {
+                var occupied = new ItemStack(ItemId.Graystone, 1);
+                full.SetSlot(i, occupied);
+                firstClientSurvivalSync.LocalInventory.SetSlot(i, occupied);
+            }
+            hostWorldManager.World.SetBlock(timberPosition, BlockRegistry.BranchwoodLog);
+            firstClientWorldManager.World.SetBlock(timberPosition, BlockRegistry.BranchwoodLog);
+            secondClientWorldManager.World.SetBlock(timberPosition, BlockRegistry.BranchwoodLog);
+            var overflow = firstClientSurvivalSync.TrySubmitHarvest(timberPosition, out bool sentOverflow);
+            Assert.That(sentOverflow, Is.True);
+            yield return WaitFor(
+                () => !firstClientSurvivalSync.IsAwaitingHost(overflow.RequestId) &&
+                      firstClientSurvivalSync.VisibleGroundItems.Count == 1 &&
+                      secondClientSurvivalSync.VisibleGroundItems.Count == 1 &&
+                      firstClientWorldManager.World.GetBlock(timberPosition) == BlockRegistry.Air &&
+                      secondClientWorldManager.World.GetBlock(timberPosition) == BlockRegistry.Air,
+                "The full inventory did not spill the harvest to both peers.");
+            Assert.That(firstClientSurvivalSync.LastCommandResult.Accepted, Is.True);
+            Assert.That(hostSurvivalSync.GroundItems.Count, Is.EqualTo(1));
+            var spill = firstClientSurvivalSync.VisibleGroundItems[0];
+            Assert.That(spill.ItemId, Is.EqualTo(ItemId.BranchwoodLog.Value));
+            Assert.That(secondClientSurvivalSync.VisibleGroundItems[0].Id, Is.EqualTo(spill.Id));
+            Assert.That(full.CountOf(ItemId.BranchwoodLog), Is.Zero);
+            Assert.That(firstClientSurvivalSync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.Zero);
+            Assert.That(hostSurvivalSync.Diagnostics.AcceptedHarvestCount, Is.EqualTo(4));
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedCraftCount, Is.EqualTo(1));
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedCrateTransferCount, Is.EqualTo(2));
             Assert.That(firstClientSurvivalSync.PendingCommandRequestCount, Is.Zero);
@@ -2509,7 +2766,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2548,6 +2805,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Client did not receive host-owned survival and world snapshots.");
 
             // Seed the host-authoritative copy of the client's inventory with a placeable block item.
+            yield return WaitForTrackedGuest(hostSession, clientSession);
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
             const int blockSlotIndex = 0;
             hostSurvivalSync.GetInventory(clientId).SetSlot(blockSlotIndex, new ItemStack(ItemId.BranchwoodLog, 2));
@@ -2576,7 +2834,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2615,6 +2873,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Client did not receive host-owned survival and world snapshots.");
 
             // Seed the host-authoritative copy of the client's inventory with an Axe in a slot.
+            yield return WaitForTrackedGuest(hostSession, clientSession);
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
             const int axeSlotIndex = 0;
             hostSurvivalSync.GetInventory(clientId).SetSlot(axeSlotIndex, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(10));
@@ -2642,7 +2901,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2652,7 +2911,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 6113, groundHeight: 2));
 
             var kilnPosition = new BlockPosition(2, 4, 2);
+            var otherKiln = new BlockPosition(7, 4, 2);
             hostWorldManager.World.SetBlock(kilnPosition, BlockRegistry.ClayKiln);
+            hostWorldManager.World.SetBlock(otherKiln, BlockRegistry.ClayKiln);
 
             MultiplayerChunkAuthoritySync hostChunkSync = ConfigureChunkSync(hostSession, hostWorldManager);
             MultiplayerChunkAuthoritySync clientChunkSync = ConfigureChunkSync(clientSession, clientWorldManager);
@@ -2682,23 +2943,63 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             // Seed the host-authoritative copy of the client's inventory with smelting materials.
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
+            var origin = new GameObject("Kiln tracking origin").transform;
+            origin.SetParent(clientSession.transform, false);
+            origin.position = new Vector3(2.5f, 3f, 3.5f);
+            var eye = new GameObject("Kiln visitor").transform;
+            eye.SetParent(origin, false);
+            eye.localPosition = Vector3.up * 1.6f;
+            clientSurvivalSync.ConfigureLocalTrackedHead(eye);
+            bool HostSeesVisitor() => hostSession.TryResolvePlayerHeadWorldPosition(clientId, out var head) &&
+                                      IsClose(head, eye.position);
+            yield return WaitFor(HostSeesVisitor, "Host did not receive the visitor's head pose.");
+
+            // Both kilns are inside the longer block ray. Only the first is inside the station radius.
+            var farOpen = clientSurvivalSync.TrySubmitStationOpen(otherKiln, out bool farSent);
+            Assert.That(farSent, Is.True);
+            yield return WaitFor(
+                () => clientSurvivalSync.LastCommandResult.RequestId == farOpen.RequestId &&
+                      !clientSurvivalSync.LastCommandResult.PendingHostValidation,
+                "Distant kiln open was not acknowledged.");
+            Assert.That(clientSurvivalSync.LastCommandResult.Accepted, Is.False,
+                "A nearby kiln must not grant access to another kiln outside the station radius.");
+            Assert.That(clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount, Is.Zero);
+
             Inventory clientInventoryOnHost = hostSurvivalSync.GetInventory(clientId);
             clientInventoryOnHost.SetSlot(0, new ItemStack(ItemId.ClayLump, 2));
             clientInventoryOnHost.SetSlot(1, new ItemStack(ItemId.Embercoal, 1));
 
             // Client deposits input + fuel; the host derives the station from the world block and
             // moves the items out of its authoritative copy of the inventory.
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool beforeOpen).Accepted, Is.False);
+            Assert.That(beforeOpen, Is.False);
+            bool stationOpened = false;
+            clientSurvivalSync.StationOpenRequested += (at, type) =>
+                stationOpened = at.Equals(kilnPosition) && type == CraftingStation.ClayKiln;
+            SurvivalCommandResult open = clientSurvivalSync.TrySubmitStationOpen(kilnPosition, out bool openSent);
+            Assert.That(openSent, Is.True);
+            Assert.That(stationOpened, Is.False);
+            yield return WaitFor(
+                () => clientSurvivalSync.LastCommandResult.RequestId == open.RequestId &&
+                      !clientSurvivalSync.LastCommandResult.PendingHostValidation,
+                "Kiln open was not acknowledged.");
+            Assert.That(clientSurvivalSync.LastCommandResult.Accepted, Is.True,
+                clientSurvivalSync.LastCommandResult.FailureReason.ToString());
+            yield return WaitFor(
+                () => stationOpened && clientSurvivalSync.LocalInventory.CountOf(ItemId.ClayLump) == 2,
+                "The client never received the host-approved kiln view.");
+
             clientSurvivalSync.TrySubmitStationDepositInput(kilnPosition, ItemId.ClayLump, 2, out bool inputSent);
             Assert.That(inputSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 1 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 2 &&
                       clientInventoryOnHost.CountOf(ItemId.ClayLump) == 0,
                 "Station input deposit was not host-validated.");
 
             clientSurvivalSync.TrySubmitStationDepositFuel(kilnPosition, ItemId.Embercoal, 1, out bool fuelSent);
             Assert.That(fuelSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 2 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 3 &&
                       clientInventoryOnHost.CountOf(ItemId.Embercoal) == 0,
                 "Station fuel deposit was not host-validated.");
 
@@ -2708,10 +3009,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
 
             // Client collects the output into its inventory via the host.
+            yield return WaitFor(() =>
+                clientSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln).Output.Equals(hostStation.Output),
+                "Smelting output was not replicated.");
             clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool collectSent);
             Assert.That(collectSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 3 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
                       clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1,
                 "Station collect did not deliver the output to the client inventory.");
@@ -2720,6 +3024,42 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount, Is.GreaterThan(0),
                 "Client should mirror station state from host snapshots.");
             Assert.That(clientSurvivalSync.PendingCommandRequestCount, Is.Zero);
+
+            clientSurvivalSync.CloseStation(kilnPosition);
+            yield return WaitFor(() => clientSurvivalSync.PendingCommandRequestCount == 0, "Station close was not acknowledged.");
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool afterClose).Accepted, Is.False);
+            Assert.That(afterClose, Is.False);
+
+            // The host keeps simulating a closed kiln without streaming its contents.
+            int received = clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount;
+            Assert.That(hostStation.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
+            Assert.That(hostStation.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1)), Is.True);
+            hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
+            Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
+            stationOpened = false;
+            clientSurvivalSync.TrySubmitStationOpen(kilnPosition, out _);
+            yield return WaitFor(() => stationOpened, "Reopening did not create a fresh station view.");
+            Assert.That(clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount, Is.EqualTo(received + 1));
+            Assert.That(clientSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln).Output,
+                Is.EqualTo(hostStation.Output));
+
+            bool removed = false;
+            clientSurvivalSync.StationRemoved += at => removed |= at.Equals(kilnPosition);
+            origin.position += 5.0f * Vector3.right;
+            yield return WaitFor(HostSeesVisitor, "Host did not receive the departing pose.");
+            yield return WaitFor(() => removed, "Walking to a different kiln left the original open.");
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool left).Accepted, Is.False);
+            Assert.That(left, Is.False);
+            origin.position -= 5.0f * Vector3.right;
+            yield return WaitFor(HostSeesVisitor, "Host did not receive the returning pose.");
+            stationOpened = removed = false;
+            clientSurvivalSync.TrySubmitStationOpen(kilnPosition, out _);
+            yield return WaitFor(() => stationOpened, "Could not resume the kiln visit after returning.");
+            hostWorldManager.World.SetBlock(kilnPosition, BlockRegistry.Air);
+            hostSurvivalSync.TickStations(1);
+            yield return WaitFor(() => removed, "Removing an open kiln left its client view active.");
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool missing).Accepted, Is.False);
+            Assert.That(missing, Is.False);
         }
 
         [UnityTest]
@@ -2727,7 +3067,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2772,9 +3112,38 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ItemStack consumed = ItemStack.Empty;
             clientSurvivalSync.ConsumableConsumed += item => consumed = item;
 
+            var clientVitals = clientSession.GetComponent<SurvivalVitalsRuntime>();
+            clientVitals.Configure(clientSurvivalSync, clientWorldManager);
+            clientVitals.ResetVitalsToFull();
+            clientSurvivalSync.LocalInventory.SetSlot(bandageSlot, new ItemStack(ItemId.FieldBandage, 2));
+            var unneeded = clientSurvivalSync.TrySubmitUseConsumable(out bool fullSent, bandageSlot);
+            Assert.That(unneeded.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.NoConsumableBenefit));
+            Assert.That(fullSent, Is.False);
+            Assert.That(clientSurvivalSync.PendingCommandRequestCount, Is.Zero);
+            Assert.That(clientInventoryOnHost.GetSlot(bandageSlot).Count, Is.EqualTo(2));
+
+            // The loopback scene intentionally has no player rig or saved pose.
+            clientVitals.RestorePlayerSaveState(new SavedPlayerState
+            {
+                Health = 65, Hunger = 50, Thirst = 50, Stamina = 100
+            });
+
+            // A stale page must refresh without applying the new stack's effects.
+            clientSurvivalSync.LocalInventory.SetSlot(bandageSlot, new ItemStack(ItemId.BerryCluster, 2));
+            SurvivalCommandResult stale = clientSurvivalSync.TrySubmitUseConsumable(out bool staleSent, bandageSlot);
+            Assert.That(staleSent, Is.True);
+            yield return WaitFor(() => !clientSurvivalSync.IsAwaitingHost(stale.RequestId) &&
+                clientSurvivalSync.LocalInventory.GetSlot(bandageSlot).ItemId == ItemId.FieldBandage,
+                "A stale consumable action did not refresh the client.");
+            Assert.That(consumed.IsEmpty, Is.True);
+            Assert.That(clientInventoryOnHost.GetSlot(bandageSlot).Count, Is.EqualTo(2));
+
             SurvivalCommandResult use = clientSurvivalSync.TrySubmitUseConsumable(out bool useSent, bandageSlot);
             Assert.That(useSent, Is.True);
             Assert.That(use.CommandKind, Is.EqualTo(SurvivalCommandKind.UseConsumable));
+            SurvivalCommandResult repeated = clientSurvivalSync.TrySubmitUseConsumable(out bool repeatedSent, bandageSlot);
+            Assert.That(repeatedSent, Is.False, "Do not spend another bandage before the first effect lands.");
+            Assert.That(repeated.RequestId, Is.EqualTo(use.RequestId));
 
             yield return WaitFor(
                 () => hostSurvivalSync.Diagnostics.AcceptedConsumableCount == 1 &&
@@ -2784,7 +3153,33 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Consumable use was not host-validated and mirrored to the client.");
 
             Assert.That(consumed, Is.EqualTo(new ItemStack(ItemId.FieldBandage, 1)));
+            Assert.That(clientVitals.HealthView.CurrentHealth, Is.EqualTo(90));
             Assert.That(clientSurvivalSync.PendingCommandRequestCount, Is.Zero);
+
+            // A reusable vessel stays in hand even with an earlier empty slot
+            // and another full flask of the same kind.
+            const int drinkSlot = 7;
+            ItemStack drink = new(ItemId.CleanWaterFlask, 1);
+            foreach (Inventory inv in new[] { clientInventoryOnHost, clientSurvivalSync.LocalInventory })
+            {
+                inv.ClearSlot(1);
+                inv.SetSlot(3, drink);
+                inv.SetSlot(drinkSlot, drink);
+            }
+            consumed = ItemStack.Empty;
+            clientSurvivalSync.SetSelectedHotbarSlot(drinkSlot);
+            SurvivalCommandResult sip = clientSurvivalSync.TrySubmitUseConsumable(out bool sipSent);
+            Assert.That(sipSent, Is.True);
+            yield return WaitFor(() => !clientSurvivalSync.IsAwaitingHost(sip.RequestId) &&
+                consumed.Equals(drink) && !clientSurvivalSync.LocalInventory.GetSlot(drinkSlot).Equals(drink),
+                "The drink was never confirmed.");
+            Assert.That(clientSurvivalSync.SelectedHotbarSlotIndex, Is.EqualTo(drinkSlot));
+            foreach (Inventory inv in new[] { clientInventoryOnHost, clientSurvivalSync.LocalInventory })
+            {
+                Assert.That(inv.GetSlot(drinkSlot), Is.EqualTo(new ItemStack(ItemId.WaterFlask, 1)));
+                Assert.That(inv.GetSlot(1).IsEmpty, Is.True);
+                Assert.That(inv.GetSlot(3), Is.EqualTo(drink));
+            }
         }
 
         [UnityTest]
@@ -2792,7 +3187,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2806,7 +3201,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var waterPosition = new BlockPosition(3, 4, 2);
             var pourPosition = waterPosition;
             hostWorldManager.World.SetBlock(soilPosition, BlockRegistry.LooseLoam);
-            // §11.1: tilling requires freshwater within reach (or a clean water flask). Place a
+            // Â§11.1: tilling requires freshwater within reach (or a clean water flask). Place a
             // source beside the soil on the host (the till is validated against the host world).
             hostWorldManager.World.SetBlock(waterPosition, BlockRegistry.Freshwater);
 
@@ -2838,6 +3233,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             // Seed the host-authoritative copy of the client's inventory: tiller, seed, worn tool
             // and its repair material.
+            yield return WaitForTrackedGuest(hostSession, clientSession);
             ulong clientId = clientChunkSync.CurrentBoundary.LocalClientId;
             Inventory clientInventoryOnHost = hostSurvivalSync.GetInventory(clientId);
             clientInventoryOnHost.SetSlot(0, new ItemStack(ItemId.ReedwoodTiller, 1).WithDurability(10));
@@ -2846,7 +3242,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clientInventoryOnHost.SetSlot(3, new ItemStack(ItemId.FlintyShingle, 2));
             clientInventoryOnHost.SetSlot(4, new ItemStack(ItemId.EmptyBucket, 1));
 
-            // Till: loose_loam → tended_soil, host-validated against the held Tiller (§11.1).
+            // Till: loose_loam â†’ tended_soil, host-validated against the held Tiller (Â§11.1).
             clientSurvivalSync.TrySubmitTill(soilPosition, out bool tillSent, equippedSlotIndex: 0);
             Assert.That(tillSent, Is.True);
             yield return WaitFor(
@@ -2856,7 +3252,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Till did not convert the soil authoritatively and spend tiller durability.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedTillCount, Is.EqualTo(1));
 
-            // Plant: meadow_seed → grain_stalk above the tended soil, consuming one seed (§11.2).
+            // Plant: meadow_seed â†’ grain_stalk above the tended soil, consuming one seed (Â§11.2).
             clientSurvivalSync.TrySubmitPlantSeed(soilPosition, out bool plantSent, equippedSlotIndex: 1);
             Assert.That(plantSent, Is.True);
             yield return WaitFor(
@@ -2866,7 +3262,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Plant did not place the crop authoritatively and consume a seed.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedPlantCount, Is.EqualTo(1));
 
-            // Fill: empty_bucket + freshwater source -> freshwater_bucket, source removed (§631).
+            // Fill: empty_bucket + freshwater source -> freshwater_bucket, source removed (Â§631).
             clientSurvivalSync.TrySubmitFillBucket(waterPosition, out bool fillSent, equippedSlotIndex: 4);
             Assert.That(fillSent, Is.True);
             yield return WaitFor(
@@ -2877,7 +3273,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "FillBucket did not scoop the source and mirror the filled bucket.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedBucketCount, Is.EqualTo(1));
 
-            // Pour: freshwater_bucket -> freshwater source block, bucket returned empty (§631/§731).
+            // Pour: freshwater_bucket -> freshwater source block, bucket returned empty (Â§631/Â§731).
             SurvivalCommandResult pourBucket = clientSurvivalSync.TrySubmitPourBucket(pourPosition, out bool pourSent, equippedSlotIndex: 4);
             Assert.That(pourSent, Is.True);
             yield return WaitFor(
@@ -2896,8 +3292,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "PourBucket did not place the source and return an empty bucket.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedBucketCount, Is.EqualTo(2));
 
-            // Repair requires standing at a Mend Bench (§10.7). The client's avatar is spawned, so
-            // the host resolves its position and validates the claim against the world — place a
+            // Repair requires standing at a Mend Bench (Â§10.7). The client's avatar is spawned, so
+            // the host resolves its position and validates the claim against the world â€” place a
             // Mend Bench at that resolved block position so the proximity check passes.
             NetworkObject clientAvatarOnHost = GetPlayerObject(hostSession.NetworkManager, clientId);
             Vector3 avatarPosition = clientAvatarOnHost.transform.position;
@@ -2908,7 +3304,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Mathf.Clamp(Mathf.FloorToInt(avatarPosition.z), 0, hostBounds.Depth - 1));
             hostWorldManager.World.SetBlock(benchPosition, BlockRegistry.MendBench);
 
-            // Repair: +25% of the Flint Pickaxe's 90 max (23), consuming one flinty_shingle (§10.7).
+            // Repair: +25% of the Flint Pickaxe's 90 max (23), consuming one flinty_shingle (Â§10.7).
             clientSurvivalSync.TrySubmitRepair(out bool repairSent, toolSlotIndex: 2);
             Assert.That(repairSent, Is.True);
             yield return WaitFor(
@@ -2926,9 +3322,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return LoadMultiplayerTestScene();
 
             const string playerGuidKey = "Blockiverse.PlayerGuid";
-            PlayerPrefs.DeleteKey(playerGuidKey);
+            BlockiversePlayerStorage.DeleteKey(playerGuidKey);
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             BlockiverseNetworkSession clientSession = CreateClientSession(hostSession);
@@ -2993,7 +3389,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
             finally
             {
-                PlayerPrefs.DeleteKey(playerGuidKey);
+                BlockiversePlayerStorage.DeleteKey(playerGuidKey);
             }
         }
 
@@ -3241,8 +3637,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 survivalSync.SharedCrateInventory.SetSlot(0, new ItemStack(ItemId.ReedFiber, 1));
 
                 SurvivalCommandResult result = survivalSync.TrySubmitCrateWithdraw(
-                    ItemId.ReedFiber,
-                    2,
+                    0,
+                    new ItemStack(ItemId.ReedFiber, 2),
                     out bool requestSentToHost);
 
                 AssertRejectedLocalCommand(result, requestSentToHost, SurvivalCommandFailureReason.SharedCrateEmpty);
@@ -3424,8 +3820,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 hostInventory.SetSlot(0, wornTool);
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitCrateDeposit(
-                    ItemId.ReedwoodAxe,
-                    1,
+                    0,
+                    wornTool,
                     out bool depositSentToHost);
 
                 Assert.That(depositSentToHost, Is.False);
@@ -3438,8 +3834,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(survivalSync.SharedCrateInventory.GetSlot(crateSlot), Is.EqualTo(wornTool));
 
                 SurvivalCommandResult withdraw = survivalSync.TrySubmitCrateWithdraw(
-                    ItemId.ReedwoodAxe,
-                    1,
+                    crateSlot,
+                    wornTool,
                     out bool withdrawSentToHost);
 
                 Assert.That(withdrawSentToHost, Is.False);
@@ -3475,7 +3871,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 survivalSync.Configure(null, chunkSync, worldManager);
 
                 Inventory hostInventory = survivalSync.GetInventory(NetworkManager.ServerClientId);
-                hostInventory.SetSlot(0, wornTool);
+                hostInventory.SetSlot(0, new ItemStack(ItemId.ReedwoodAxe, 1));
+                hostInventory.SetSlot(2, wornTool);
+                survivalSync.SelectedHotbarSlotIndex = 2;
 
                 SurvivalCommandResult deposit = survivalSync.TrySubmitStationDepositInput(
                     stationPosition,
@@ -3486,7 +3884,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(requestSentToHost, Is.False);
                 Assert.That(deposit.Accepted, Is.True);
                 Assert.That(deposit.Item, Is.EqualTo(wornTool));
-                Assert.That(hostInventory.GetSlot(0).IsEmpty, Is.True);
+                Assert.That(hostInventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1)));
+                Assert.That(hostInventory.GetSlot(2).IsEmpty, Is.True);
 
                 SmeltingStationModel station = survivalSync.GetOrCreateStationModel(stationPosition, CraftingStation.ClayKiln);
                 Assert.That(station.GetInput(0), Is.EqualTo(wornTool));
@@ -3697,7 +4096,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             yield return LoadMultiplayerTestScene();
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
             CreativeWorldManager hostWorldManager = CreateCreativeWorldManager("Host Panel Routing World");
@@ -3717,7 +4116,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             hostSurvivalSync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
             hostSurvivalSync.SelectedHotbarSlotIndex = 0;
 
-            // Crafting screen → authoritative TrySubmitCraft (Work Plank: branchwood_log ×1 → ×6, §9.1).
+            // Crafting screen â†’ authoritative TrySubmitCraft (Work Plank: branchwood_log Ã—1 â†’ Ã—6, Â§9.1).
             CraftingScreenController craftingPanel = CreateDetachedScreen<CraftingScreenController>("Test Crafting Screen");
             craftingPanel.ConfigureSurvivalSync(hostSurvivalSync);
             craftingPanel.Bind(CraftingRecipeBook.CreateDefault(itemRegistry), hostSurvivalSync.LocalInventory, itemRegistry, CraftingStation.BuildTable);
@@ -3727,7 +4126,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "Crafting screen should craft through the authoritative sync into the shared inventory.");
             Assert.That(hostSurvivalSync.Diagnostics.AcceptedCraftCount, Is.EqualTo(1));
 
-            // Crate screen → authoritative deposit/withdraw of the held item (the remaining branchwood_log).
+            // Crate screen â†’ authoritative deposit/withdraw of the held item (the remaining branchwood_log).
             CrateScreenController cratePanel = CreateDetachedScreen<CrateScreenController>("Test Crate Screen");
             cratePanel.Bind(hostSurvivalSync, itemRegistry);
 
@@ -3783,7 +4182,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             try
             {
                 Assert.DoesNotThrow(
-                    () => result = survivalSync.TrySubmitCrateDeposit(new ItemId("unknown_item_test_9999"), 1, out requestSentToHost));
+                    () => result = survivalSync.TrySubmitCrateDeposit(0, new ItemStack(new ItemId("unknown_item_test_9999"), 1), out requestSentToHost));
                 Assert.That(requestSentToHost, Is.False);
                 Assert.That(result.Accepted, Is.False);
                 Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
@@ -3801,11 +4200,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
             try
             {
-                foreach (NetworkManager manager in UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsSortMode.None))
+                foreach (NetworkManager manager in UnityEngine.Object.FindObjectsByType<NetworkManager>())
                     ShutdownManagerSafely(manager);
 
                 yield return WaitFor(
-                    () => UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsSortMode.None)
+                    () => UnityEngine.Object.FindObjectsByType<NetworkManager>()
                         .All(manager => manager == null || !manager.IsListening),
                     "Network managers did not stop during test cleanup.",
                     timeoutSeconds: 3.0f);
@@ -3815,7 +4214,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 // Destruction and temp-save cleanup must run even when a shutdown throws or the
                 // wait above times out, otherwise a NetworkManager that was shut down but never
                 // destroyed (or vice versa) leaks into the next test.
-                foreach (NetworkManager manager in UnityEngine.Object.FindObjectsByType<NetworkManager>(FindObjectsSortMode.None))
+                foreach (NetworkManager manager in UnityEngine.Object.FindObjectsByType<NetworkManager>())
                 {
                     ShutdownManagerSafely(manager);
                     DestroyManagerSafely(manager);
@@ -3883,11 +4282,135 @@ namespace Blockiverse.Tests.Networking.PlayMode
             while (!operation.isDone)
                 yield return null;
 
-            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindFirstObjectByType<BlockiverseNetworkSession>();
-            CreativeWorldManager worldManager = UnityEngine.Object.FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
+            BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            CreativeWorldManager worldManager = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
 
             if (hostSession != null && worldManager != null)
                 ConfigurePersistence(hostSession, worldManager, CreateTempSavePath());
+        }
+
+        [UnityTest]
+        public IEnumerator MutationAuthoritySurvivesAnIdleTickButNotAnotherWorldOrManager()
+        {
+            yield return LoadMultiplayerTestScene();
+            var session = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var first = CreateCreativeWorldManager("Authority first");
+            var second = CreateCreativeWorldManager("Authority second");
+            try
+            {
+                var chunks = ConfigureChunkSync(session, first);
+                var previous = chunks.MutationAuthority;
+                chunks.TickEnvironmentResync(0.1f);
+                Assert.That(chunks.MutationAuthority, Is.SameAs(previous));
+                var settings = first.Settings;
+                var registry = first.Registry;
+                first.InitializeGeneratedWorld(new GeneratedCreativeWorld(
+                    registry, settings, new FlatBuilderPreset(registry, settings).Generate(),
+                    CreativeWorldGenerationPreset.FlatCreative));
+                var afterRebuild = chunks.MutationAuthority;
+                Assert.That(afterRebuild, Is.Not.SameAs(previous));
+                Assert.That(afterRebuild.IsBoundTo(first.World, registry, chunks.CurrentBoundary), Is.True);
+                Assert.That(afterRebuild.IsBoundTo(first.World, registry,
+                    ChunkAuthorityBoundary.ForClient(2, 0)), Is.False);
+                chunks.Configure(session, second);
+                Assert.That(chunks.MutationAuthority, Is.Not.SameAs(afterRebuild));
+                Assert.That(chunks.MutationAuthority.IsBoundTo(second.World, second.Registry, chunks.CurrentBoundary), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(first.gameObject);
+                UnityEngine.Object.DestroyImmediate(second.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MissingTerrainCannotReplaceAHostSaveOnPauseOrShutdown()
+        {
+            yield return LoadMultiplayerTestScene();
+            var session = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var original = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>();
+            string path = CreateTempSavePath();
+            var persistence = ConfigurePersistence(session, original, path);
+            session.Configure(CreateTestNetworkConfig(NextPort()));
+            var unloaded = new GameObject("Uninitialized replacement");
+            unloaded.SetActive(false);
+            var replacement = unloaded.AddComponent<CreativeWorldManager>();
+            replacement.InitializeDefaultWorldOnAwake = false;
+            try
+            {
+                Assert.That(session.StartHost(), Is.True);
+                yield return WaitFor(() => session.NetworkManager.IsHost, "Host did not start.");
+                var inventory = session.GetComponent<MultiplayerSurvivalSync>().LocalInventory;
+                var saved = new ItemStack(ItemId.BranchwoodLog, 3);
+                inventory.SetSlot(0, saved);
+                Assert.That(persistence.SaveCurrentMultiplayerWorld(), Is.True, persistence.LastFailureReason);
+                inventory.SetSlot(0, ItemStack.Empty);
+                persistence.Configure(session, replacement, path, "playmode-multiplayer");
+
+                persistence.SendMessage("OnApplicationPause", true);
+                Assert.That(persistence.LastApplicationPauseSaveAttempted, Is.True);
+                Assert.That(persistence.LastApplicationPauseSaveSucceeded, Is.False);
+                Assert.That(replacement.World, Is.Null);
+                Assert.That(persistence.SaveCurrentMultiplayerWorld(), Is.False);
+                LogAssert.Expect(LogType.Error, new Regex("Failed to save multiplayer host world before shutdown .*reason=world-unavailable"));
+                Assert.That(session.TryStopWithSave(), Is.False);
+                Assert.That(persistence.LastShutdownSaveSucceeded, Is.False);
+                Assert.That(session.NetworkManager.IsHost, Is.True);
+                Assert.That(replacement.World, Is.Null);
+                var disk = new WorldSaveService().Load(path);
+                Assert.That(disk.Success, Is.True, disk.Error);
+                Assert.That(disk.CreateInventory().GetSlot(0), Is.EqualTo(saved));
+            }
+            finally
+            {
+                persistence.Configure(session, original, path, "playmode-multiplayer");
+                session.StopSession();
+                UnityEngine.Object.DestroyImmediate(unloaded);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator DestroyedHostWorldCannotStartOrTakeAnotherLoadedWorld()
+        {
+            yield return LoadMultiplayerTestScene();
+            var session = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            session.Configure(CreateTestNetworkConfig(NextPort()));
+            var neighbor = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>();
+            var original = neighbor.World;
+            var temporary = CreateCreativeWorldManager("Unloaded host world");
+            var persistence = ConfigurePersistence(session, temporary, CreateTempSavePath());
+            UnityEngine.Object.DestroyImmediate(temporary.gameObject);
+            LogAssert.Expect(LogType.Error, new Regex("Failed to initialize fresh multiplayer host world .*reason=world-unavailable"));
+            Assert.That(session.StartHost(), Is.False);
+            Assert.That(persistence.LastFailureReason, Does.Contain("host world is unavailable"));
+            Assert.That(session.NetworkManager.IsListening, Is.False);
+            Assert.That(neighbor.World, Is.SameAs(original));
+            Assert.That(Directory.Exists(persistence.SavePath) || File.Exists(persistence.SavePath), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator DestroyedWorldDropsWriteAccessUntilExplicitRebind()
+        {
+            yield return LoadMultiplayerTestScene();
+            var session = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var neighbor = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>();
+            var temporary = CreateCreativeWorldManager("Removed world");
+            var chunks = ConfigureChunkSync(session, temporary);
+            var survival = ConfigureSurvivalSync(session, chunks, temporary);
+            Assert.That(survival.CanUseCreativeMode, Is.True);
+            UnityEngine.Object.DestroyImmediate(temporary.gameObject);
+            Assert.That(survival.CanUseCreativeMode, Is.False);
+            var input = new BlockMutationRequest(0, new BlockPosition(1, 1, 1), BlockRegistry.Air);
+            var denied = chunks.TrySubmitMutation(input, out var applied, out bool sent);
+            Assert.That(denied.Accepted || sent, Is.False);
+            Assert.That(denied.RejectionReason, Is.EqualTo(BlockMutationRejectionReason.WorldInputBlocked));
+            Assert.That(applied, Is.Null);
+
+            neighbor.SetGameMode(WorldGameMode.Creative);
+            ConfigureChunkSync(session, neighbor);
+            ConfigureSurvivalSync(session, chunks, neighbor);
+            Assert.That(survival.CanUseCreativeMode, Is.True);
         }
 
         static BlockiverseNetworkSession CreateClientSession(BlockiverseNetworkSession hostSession)
@@ -3956,8 +4479,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         static GameObject CreateMainCamera(string name, Vector3 position)
         {
             foreach (Camera camera in UnityEngine.Object.FindObjectsByType<Camera>(
-                FindObjectsInactive.Include,
-                FindObjectsSortMode.None))
+                FindObjectsInactive.Include))
             {
                 if (camera != null && camera.CompareTag("MainCamera"))
                     camera.tag = "Untagged";
@@ -4013,7 +4535,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(method, Is.Not.Null);
             return (SurvivalCommandResult)method.Invoke(
                 sync,
-                new object[] { clientId, 0u, commandKind, position, itemId, count, false });
+                new object[] { clientId, 0u, commandKind, position, 0, new ItemStack(itemId, count), count, false, 0u });
         }
 
         static Dictionary<ulong, bool> KnownCrouchStates(MultiplayerSurvivalSync sync)
@@ -4117,7 +4639,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
         // The LAN screen additionally needs its real element tree, because these tests assert
         // the status copy the player reads. It comes from the shipped UXML through AttachForTest,
-        // the same seam the EditMode screen tests use — dispatching real ClickEvents would need
+        // the same seam the EditMode screen tests use â€” dispatching real ClickEvents would need
         // a live panel, so the button verbs are called directly.
         static LanMultiplayerScreenController CreateLanScreen(
             string name,
@@ -4127,7 +4649,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             LanMultiplayerScreenController screen = CreateDetachedScreen<LanMultiplayerScreenController>(name);
             screen.AttachForTest(LoadUiDocument(LanScreenDocumentPath).Instantiate());
             Assert.That(screen.IsBound, Is.True,
-                "LanMultiplayerScreen.uxml did not bind — every status assertion would silently no-op.");
+                "LanMultiplayerScreen.uxml did not bind â€” every status assertion would silently no-op.");
 
             if (menuController != null)
                 screen.ConfigureHost(CreateMenuHost(menuController));
@@ -4140,7 +4662,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         {
 #if UNITY_EDITOR
             VisualTreeAsset tree = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(documentPath);
-            Assert.That(tree, Is.Not.Null, $"{documentPath} did not load — the document path drifted.");
+            Assert.That(tree, Is.Not.Null, $"{documentPath} did not load â€” the document path drifted.");
             return tree;
 #else
             // UXML documents are not under Resources, so a player build cannot reach one by path.
@@ -4207,7 +4729,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 File.Delete(path);
         }
 
-        // Settles for a fixed number of frames, for asserting that something did NOT happen —
+        // Settles for a fixed number of frames, for asserting that something did NOT happen â€”
         // WaitFor cannot express that, because a condition that is already true returns at once.
         static IEnumerator WaitForFrames(int frames)
         {
@@ -4222,6 +4744,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
             while (Time.realtimeSinceStartup < until)
                 yield return null;
         }
+
+        // Initial world/inventory snapshots travel separately from the owner's pose. Wait for
+        // the host's first valid sample before testing an action which requires physical reach.
+        static IEnumerator WaitForTrackedGuest(BlockiverseNetworkSession host, BlockiverseNetworkSession guest) =>
+            WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guest.LocalClientId, out _),
+                "Host did not receive the guest's first pose.");
 
         static IEnumerator WaitFor(Func<bool> condition, string failureMessage, float timeoutSeconds = 5.0f)
         {
@@ -4268,6 +4796,22 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             Assert.That(playerObject, Is.Not.Null);
             Assert.That(playerObject.OwnerClientId, Is.EqualTo(clientId));
+        }
+
+        static MeshRenderer AssertTrackedPeer(BlockiverseNetworkAvatarRig rig)
+        {
+            Assert.That(rig.HasFreshRemotePose && rig.FallbackRenderersVisible, Is.True);
+            var visible = rig.FallbackRoot.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled).ToArray();
+            Assert.That(visible, Has.Length.EqualTo(1), "A peer must have a single tracked block mesh.");
+            var body = visible[0];
+            Assert.That(body.GetComponent<Collider>(), Is.Null);
+            Assert.That(body.shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+            Assert.That(body.sharedMaterial.mainTexture, Is.Not.Null);
+            var mesh = body.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.bounds.Contains(rig.HeadAnchor.localPosition), Is.True);
+            Assert.That(mesh.bounds.Contains(rig.RightHandAnchor.localPosition), Is.True);
+            Assert.That(mesh.normals.Length, Is.EqualTo(mesh.vertexCount));
+            return body;
         }
 
         static void AssertFallbackAvatarExists(NetworkManager networkManager, ulong clientId)
@@ -4360,7 +4904,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
         static void AssertSceneHasUiInputSystem()
         {
-            EventSystem[] eventSystems = UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
+            EventSystem[] eventSystems = UnityEngine.Object.FindObjectsByType<EventSystem>();
 
             Assert.That(eventSystems, Has.Length.EqualTo(1));
             // VR UI now uses XRI's tracked-device input module (a BaseInputModule) instead of the

@@ -21,7 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
+using Meta.XR.Compat;
 using Meta.XR.Telemetry;
 using UnityEditor;
 using UnityEngine;
@@ -49,7 +49,7 @@ namespace Meta.XR.MultiplayerBlocks.Fusion.Editor
         {
             try
             {
-                Assembly.Load(assemblyName);
+                OVRUnityObjectCompat.Load(assemblyName);
                 ProcessSymbolsForAllBuildTargets(defineSymbols =>
                 {
                     if (defineSymbols.Contains(symbol)) return false;

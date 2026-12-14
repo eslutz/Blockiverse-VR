@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net.Http;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Threading.Tasks;
 using Blockiverse.Core;
 
@@ -21,6 +24,7 @@ namespace Blockiverse.Server
     {
         public const string ValidationEndpoint = "https://graph.oculus.com/user_nonce_validate";
 
+        const int MaxResponseBytes = 4096;
         readonly string appAccessToken;
         readonly Func<string, IReadOnlyDictionary<string, string>, Task<string>> postAsync;
 
@@ -62,7 +66,7 @@ namespace Blockiverse.Server
             {
                 ["access_token"] = appAccessToken,
                 ["nonce"] = nonce,
-                ["user_id"] = metaUserId.ToString(),
+                ["user_id"] = metaUserId.ToString(CultureInfo.InvariantCulture),
             };
 
             Task.Run(async () =>
@@ -77,7 +81,7 @@ namespace Blockiverse.Server
                 {
                     BlockiverseLog.Warning(
                         BlockiverseLogCategory.Networking,
-                        $"Meta identity validation failed for user {metaUserId}: {exception.Message}");
+                        $"Meta identity validation failed ({exception.GetType().Name}).");
                 }
 
                 completed(valid);
@@ -90,22 +94,36 @@ namespace Blockiverse.Server
         /// </summary>
         public static bool ParseIsValid(string responseBody)
         {
-            if (string.IsNullOrWhiteSpace(responseBody))
+            if (string.IsNullOrWhiteSpace(responseBody) || responseBody.Length > MaxResponseBytes)
                 return false;
 
-            // Tolerant of whitespace, intolerant of everything else: an error payload, a
-            // quoted "true", or a truncated body must all fail.
-            string compact = responseBody.Replace(" ", string.Empty)
-                .Replace("\n", string.Empty).Replace("\r", string.Empty).Replace("\t", string.Empty);
-            return compact.Contains("\"is_valid\":true");
+            try
+            {
+                var result = JObject.Parse(responseBody, new JsonLoadSettings
+                {
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                });
+                return result["error"] == null && result["is_valid"]?.Type == JTokenType.Boolean &&
+                       result.Value<bool>("is_valid");
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
         }
 
-        static readonly HttpClient SharedClient = new() { Timeout = TimeSpan.FromSeconds(10) };
+        // The form carries a server-only token. Never follow redirects with these credentials.
+        static readonly HttpClient SharedClient = new(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+            MaxResponseContentBufferSize = MaxResponseBytes
+        };
 
         static async Task<string> PostWithHttpClient(string url, IReadOnlyDictionary<string, string> fields)
         {
             using var content = new FormUrlEncodedContent(fields);
             using HttpResponseMessage response = await SharedClient.PostAsync(url, content).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         }
     }

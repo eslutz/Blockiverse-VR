@@ -38,7 +38,7 @@ namespace Meta.XR.MetaWand.Editor
         public int ModelSize;
         public bool SearchInAssetDatabase;
         public int AudioLength;
-        public IReadOnlyCollection<Asset> Assets;
+        public List<Asset> Assets;
     }
 
     [Serializable]

@@ -20,6 +20,14 @@
 
 using UnityEngine;
 
+// Resources assets can outlive an SDK upgrade. Ignore every saved DevAgent field in players,
+// including enabled, the remote endpoint, both tokens and the voice configuration reference.
+#if UNITY_EDITOR
+using DevAgentField = UnityEngine.SerializeField;
+#else
+using DevAgentField = System.NonSerializedAttribute;
+#endif
+
 namespace Meta.XR.ImmersiveDebugger.DevAgent
 {
     /// <summary>
@@ -65,7 +73,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
 
         [Header("Enable")]
         [Tooltip("Enable the AI Assistant panel in Immersive Debugger.")]
-        [SerializeField] private bool enabled = false;
+        [DevAgentField] private bool enabled = false;
 
         internal bool Enabled
         {
@@ -74,8 +82,8 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         }
 
         [Header("AgentBridge Remote Server")]
-        [Tooltip("IP address of the Unity Editor running AgentBridge.")]
-        [SerializeField] private string serverAddress = "";
+        [Tooltip("Fallback IP address of the Unity Editor running AgentBridge. Runtime clients try ADB reverse first.")]
+        [DevAgentField] private string serverAddress = "";
         internal string ServerAddress
         {
             get => serverAddress;
@@ -83,36 +91,30 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         }
 
         [Tooltip("Port number for the AgentBridge Remote Server.")]
-        [SerializeField] private int serverPort = 48735;
+        [DevAgentField] private int serverPort = 48735;
         internal int ServerPort
         {
             get => serverPort;
             set => serverPort = value;
         }
 
-        internal bool HasValidConnectionSettings =>
-            !string.IsNullOrWhiteSpace(serverAddress) && serverPort > 0;
-
-        [Header("MCP Bridge")]
-        [Tooltip("Port number for the MCP Bridge HTTP server (default: 48736).")]
-        [SerializeField] private int mcpServerPort = 48736;
-        internal int McpServerPort
-        {
-            get => mcpServerPort;
-            set => mcpServerPort = value;
-        }
-
-        /// <summary>
-        /// Access token for MCP Bridge. Shared with AgentBridge (same token).
-        /// </summary>
-        internal string McpAccessToken => accessToken;
+        internal bool HasValidConnectionSettings => serverPort > 0;
 
         [Header("Voice Input")]
+        [Tooltip("Use the Meta Voice SDK (Wit.ai) for voice input instead of on-device System speech " +
+            "recognition. Off by default (System speech is used). Requires the com.meta.xr.sdk.voice package.")]
+        [DevAgentField] private bool useVoiceSdkForInput = false;
+        internal bool UseVoiceSdkForInput
+        {
+            get => useVoiceSdkForInput;
+            set => useVoiceSdkForInput = value;
+        }
+
         [Tooltip("Optional: Assign your own WitConfiguration asset (Assets > Create > Wit > Configuration) " +
             "for higher rate limits and custom intents/entities. If left empty, a built-in demo Wit.ai app " +
             "is used automatically — it supports basic speech-to-text but has limited request quotas and " +
             "no custom voice commands. Create a free app at https://wit.ai for more heavy usage.")]
-        [SerializeField] private ScriptableObject witConfiguration;
+        [DevAgentField] private ScriptableObject witConfiguration;
         internal ScriptableObject WitConfiguration
         {
             get => witConfiguration;
@@ -122,7 +124,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         [Tooltip("Optional: paste a Wit.ai Client Access Token (from your app's Settings at https://wit.ai) to " +
             "use your own Wit app for dictation instead of the shared demo token — higher request quota. " +
             "Ignored if a WitConfiguration asset is assigned above.")]
-        [SerializeField] private string witClientAccessToken = "";
+        [DevAgentField] private string witClientAccessToken = "";
         internal string WitClientAccessToken
         {
             get => witClientAccessToken;
@@ -130,7 +132,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         }
 
         [Tooltip("Controller button used for push-to-talk voice input (when using controllers).")]
-        [SerializeField] private OVRInput.Button pushToTalkButton = OVRInput.Button.One;
+        [DevAgentField] private OVRInput.Button pushToTalkButton = OVRInput.Button.One;
         internal OVRInput.Button PushToTalkButton
         {
             get => pushToTalkButton;
@@ -139,7 +141,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
 
         [Tooltip("Hand pinch gesture used for push-to-talk voice input (when using hand tracking). " +
             "Middle Finger Pinch is recommended to avoid conflict with the index pinch used for UI interaction.")]
-        [SerializeField] private HandPinchGesture handPushToTalkGesture = HandPinchGesture.MiddleFingerPinch;
+        [DevAgentField] private HandPinchGesture handPushToTalkGesture = HandPinchGesture.MiddleFingerPinch;
         internal HandPinchGesture HandPushToTalkGesture
         {
             get => handPushToTalkGesture;
@@ -147,7 +149,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         }
 
         [Tooltip("Enable delayed release for better dictation timing.")]
-        [SerializeField] private bool enableDelayedRelease = true;
+        [DevAgentField] private bool enableDelayedRelease = true;
         internal bool EnableDelayedRelease
         {
             get => enableDelayedRelease;
@@ -155,7 +157,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
         }
 
         [Tooltip("Delay in seconds before releasing push-to-talk.")]
-        [SerializeField] private float releaseDelay = 0.8f;
+        [DevAgentField] private float releaseDelay = 0.8f;
         internal float ReleaseDelay
         {
             get => releaseDelay;
@@ -164,7 +166,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
 
         [Header("AgentBridge Authentication")]
         [Tooltip("Access token for connecting to the Remote Agent Server.")]
-        [SerializeField] private string accessToken = "";
+        [DevAgentField] private string accessToken = "";
         internal string AccessToken => accessToken;
 
         /// <summary>

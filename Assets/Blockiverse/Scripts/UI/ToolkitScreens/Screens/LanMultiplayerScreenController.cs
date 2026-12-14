@@ -33,8 +33,8 @@ namespace Blockiverse.UI
     [UiToolkitScreen(
         MenuActions.LanMultiplayerScreen,
         "Assets/Blockiverse/UI/Documents/LanMultiplayerScreen.uxml",
-        1100,
-        946,
+        1170,
+        896,
         UiToolkitPlacementProfile.Menu)]
     public sealed class LanMultiplayerScreenController : UiToolkitScreenController
     {
@@ -68,6 +68,13 @@ namespace Blockiverse.UI
             public const string LastDisconnect = "ui.status.lan.last_disconnect";
             public const string AgePolicyNotice = "ui.status.lan.age_policy_notice";
             public const string Failed = "ui.status.lan.failed";
+            public const string RejectedPlayerHelloRequired = "ui.status.lan.rejected.player_hello_required";
+            public const string RejectedSecretRequired = "ui.status.lan.rejected.secret_required";
+            public const string RejectedSecretRejected = "ui.status.lan.rejected.secret_rejected";
+            public const string RejectedIdentityRequired = "ui.status.lan.rejected.identity_required";
+            public const string RejectedIdentityRejected = "ui.status.lan.rejected.identity_rejected";
+            public const string RejectedBanned = "ui.status.lan.rejected.banned";
+            public const string InvalidAddress = "ui.status.lan.invalid_address";
             public const string RejectedProtocolMismatch = "ui.status.lan.rejected.protocol_mismatch";
             public const string RejectedGameVersionMismatch = "ui.status.lan.rejected.game_version_mismatch";
             public const string RejectedBlockRegistryMismatch = "ui.status.lan.rejected.block_registry_mismatch";
@@ -92,23 +99,39 @@ namespace Blockiverse.UI
             public const string JoinAction = "ui.action.lan.join";
             public const string StopAction = "ui.action.lan.stop";
             public const string EncryptionToggle = "ui.generated.lan.encryption_toggle";
+            public const string RememberPasswords = "ui.lan.remember_passwords";
+            public const string ClearPasswordsPrompt = "ui.lan.clear_passwords_prompt";
+            public const string ClearPasswords = "ui.lan.clear_passwords";
+            public const string ClearPasswordsFailed = "ui.status.lan.clear_passwords_failed";
+            public const string Cancel = "ui.action.confirm.cancel";
         }
 
         [SerializeField] BlockiverseNetworkSession session;
         [SerializeField] BlockiverseWorldSessionController worldSessionController;
         [SerializeField] BlockiverseLanDiscovery discovery;
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         TextField addressField;
+        string pendingServer;
+        string pendingPassword;
+        bool pendingTls;
+        BlockiverseServerAuthGate pendingAuth;
+        IReadOnlyList<BlockiverseServerBookmark> savedServers = Array.Empty<BlockiverseServerBookmark>();
         TextField secretField;
         Toggle encryptionToggle;
+        Toggle rememberPasswordsToggle;
         Button hostButton;
+        Button inviteButton;
+        Button cancelInviteButton;
+        string displayedLobby;
+        BlockiverseDiscoveredSession displayedHost;
+        bool showingInvites;
+        string inviteAddress;
         Button joinButton;
         Button reconnectButton;
         Button stopButton;
         Button closeButton;
         Label statusLabel;
+        string statusMessage;
+        bool displayedProfileAvailable;
         Label discoveryStatusLabel;
         readonly List<Button> discoveryButtons = new();
 
@@ -126,6 +149,16 @@ namespace Blockiverse.UI
         bool discoveryListening;
         float nextSessionSearchTime;
         BlockiverseConnectionState lastDisplayedState;
+
+        // The transport connects before the dedicated server has checked the room
+        // password and player policy. The host withholds the world until admission.
+        // Keep the joining controls, status and world input on the same boundary.
+        BlockiverseConnectionState DisplayState =>
+            session.CurrentState == BlockiverseConnectionState.ConnectedClient &&
+            !session.HasInitialClientState
+                ? BlockiverseConnectionState.StartingClient
+                : session.CurrentState;
+
         NetworkSessionMode lastDisplayedMode;
         string lastDisplayedDisconnectReason = string.Empty;
         bool lastAppliedCanStart;
@@ -148,20 +181,13 @@ namespace Blockiverse.UI
         {
             if (session != targetSession)
             {
+                ClearPendingBookmark();
                 enteredGameplayForCurrentSession = false;
                 sessionEndedRouteRequested = false;
             }
 
             session = targetSession;
             RefreshStatus();
-        }
-
-        public void ConfigureFeedback(
-            BlockiverseAudioCuePlayer targetAudioCuePlayer,
-            IBlockiverseInteractionHaptics targetInteractionHaptics)
-        {
-            audioCuePlayer = targetAudioCuePlayer;
-            interactionHaptics = targetInteractionHaptics;
         }
 
         public void ConfigureWorldSessionController(BlockiverseWorldSessionController controller)
@@ -211,8 +237,17 @@ namespace Blockiverse.UI
 
             addressField = Require<TextField>(root, "bv-lan-address", ref allFound);
             secretField = Require<TextField>(root, "bv-lan-secret", ref allFound);
+            if (secretField != null)
+                secretField.isPasswordField = true;
             encryptionToggle = Require<Toggle>(root, "bv-lan-encryption", ref allFound);
+            rememberPasswordsToggle = Require<Toggle>(root, "bv-lan-remember-passwords", ref allFound);
+            rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
             hostButton = Require<Button>(root, "bv-lan-host", ref allFound);
+            if (hostButton != null && QuestInvites.Platform != null)
+            {
+                inviteButton = InviteControl(hostButton, "bv-quest-invite");
+                cancelInviteButton = InviteControl(hostButton, "bv-quest-dismiss");
+            }
             joinButton = Require<Button>(root, "bv-lan-join", ref allFound);
             reconnectButton = Require<Button>(root, "bv-lan-reconnect", ref allFound);
             stopButton = Require<Button>(root, "bv-lan-stop", ref allFound);
@@ -238,6 +273,11 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            if (inviteButton != null)
+            {
+                inviteButton.clicked += UseInvite;
+                cancelInviteButton.clicked += CancelInvite;
+            }
             if (hostButton != null)
                 hostButton.clicked += StartLanHost;
 
@@ -253,6 +293,9 @@ namespace Blockiverse.UI
             if (closeButton != null)
                 closeButton.clicked += OnCloseClicked;
 
+            addressField?.RegisterValueChangedCallback(AddressChanged);
+            encryptionToggle?.RegisterValueChangedCallback(TransportChanged);
+            rememberPasswordsToggle?.RegisterValueChangedCallback(RememberPasswordsChanged);
             RegisterDiscoveryCallbacks();
             RegisterBookmarkCallbacks();
 
@@ -264,6 +307,11 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            if (inviteButton != null)
+            {
+                inviteButton.clicked -= UseInvite;
+                cancelInviteButton.clicked -= CancelInvite;
+            }
             if (hostButton != null)
                 hostButton.clicked -= StartLanHost;
 
@@ -279,6 +327,9 @@ namespace Blockiverse.UI
             if (closeButton != null)
                 closeButton.clicked -= OnCloseClicked;
 
+            addressField?.UnregisterValueChangedCallback(AddressChanged);
+            encryptionToggle?.UnregisterValueChangedCallback(TransportChanged);
+            rememberPasswordsToggle?.UnregisterValueChangedCallback(RememberPasswordsChanged);
             UnregisterDiscoveryCallbacks();
             UnregisterBookmarkCallbacks();
 
@@ -291,11 +342,13 @@ namespace Blockiverse.UI
             addressField = null;
             secretField = null;
             encryptionToggle = null;
+            rememberPasswordsToggle = null;
             hostButton = null;
             joinButton = null;
             reconnectButton = null;
             stopButton = null;
             closeButton = null;
+            statusMessage = null;
             statusLabel = null;
             discoveryStatusLabel = null;
             discoveryButtons.Clear();
@@ -308,6 +361,7 @@ namespace Blockiverse.UI
         // on them would leave a UDP receive loop running for the whole session.
         protected override void OnShown()
         {
+            rememberPasswordsToggle?.SetValueWithoutNotify(BlockiverseServerBookmarkStore.RememberPasswords);
             // The store may have gained entries since the screen last showed, and it exists
             // independently of discovery (its whole point is servers discovery cannot find).
             RefreshBookmarkList();
@@ -325,19 +379,113 @@ namespace Blockiverse.UI
 
         protected override void OnHidden()
         {
+            secretField?.SetValueWithoutNotify(string.Empty);
             StopDiscoveryListening();
         }
 
         void OnDestroy()
         {
+            ClearPendingBookmark();
             StopDiscoveryListening();
 
             if (discovery != null)
                 discovery.DiscoveredSessionsChanged -= RefreshDiscoveryList;
         }
 
+        static Button InviteControl(Button host, string name)
+        {
+            var row = host.parent;
+            var button = row.Q<Button>(name);
+            if (button == null)
+            {
+                button = new Button { name = name };
+                button.AddToClassList("hs-button");
+                button.AddToClassList("lan-command");
+                row.Insert(row.IndexOf(host), button);
+            }
+            button.style.display = DisplayStyle.None;
+            return button;
+        }
+
+        void RefreshInvites()
+        {
+            if (inviteButton == null || !IsVisible) return;
+            var invites = discovery != null ? discovery.Invites : null;
+            ComputeControlState(out bool offline, out _);
+            bool host = invites?.CanHost == true;
+            bool guest = offline && invites?.Pending != null;
+            bool show = host || guest;
+            bool leaveFirst = !offline && !host && invites?.Pending != null;
+            if (!show && !leaveFirst && !showingInvites) return;
+            showingInvites = show || leaveFirst;
+            hostButton.style.display = show ? DisplayStyle.None : DisplayStyle.Flex;
+            inviteButton.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            bool cancel = guest || (host && (invites.Lobby != null || invites.Busy));
+            cancelInviteButton.style.display = cancel ? DisplayStyle.Flex : DisplayStyle.None;
+            reconnectButton.style.display = cancel ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!show)
+            {
+                if (leaveFirst && discoveryStatusLabel != null)
+                    discoveryStatusLabel.text = "Quest invite waiting. Save and exit before joining.";
+                else
+                    RefreshDiscoveryList();
+                return;
+            }
+            int slot = guest ? invites.Match(DiscoveredSessions, Time.realtimeSinceStartupAsDouble) : -1;
+            displayedLobby = guest ? invites.Pending : null;
+            if (slot >= 0 && !displayedHost.Equals(DiscoveredSessions[slot]))
+            {
+                displayedHost = DiscoveredSessions[slot];
+                inviteAddress = $"Quest invite · {displayedHost.Address}:{displayedHost.Port} · Same Wi-Fi required";
+            }
+            if (slot < 0) displayedHost = default;
+            inviteButton.text = guest ? "Join invite" : invites.Busy ? "Opening…" : "Invite on Quest";
+            inviteButton.SetEnabled(guest ? slot >= 0 : !invites.Busy);
+            cancelInviteButton.text = guest ? "Decline" : "Stop invites";
+            if (discoveryStatusLabel != null)
+                discoveryStatusLabel.text = guest
+                    ? slot < 0 ? "No unique open host. Check Wi-Fi or join manually."
+                        : inviteAddress
+                    : invites.Failed ? "Invites unavailable. Use LAN or retry." : "Same Wi-Fi required";
+        }
+
+        void UseInvite()
+        {
+            if (discovery == null) return;
+            var invites = discovery.Invites;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (displayedLobby == null)
+            {
+                invites.Invite(now);
+                return;
+            }
+            ComputeControlState(out bool offline, out _);
+            int slot = invites.Match(DiscoveredSessions, now);
+            if (!offline || slot < 0 || displayedLobby != invites.Pending ||
+                !displayedHost.Equals(DiscoveredSessions[slot])) return;
+            invites.Dismiss();
+            JoinDiscoveredSession(slot);
+        }
+
+        void CancelInvite()
+        {
+            if (discovery == null) return;
+            if (displayedLobby == null) discovery.Invites.Stop();
+            else discovery.Invites.Dismiss();
+        }
+
         void Update()
         {
+            RefreshInvites();
+            TryCompleteBookmark();
+            // Ownership and age can resolve while the connection state is unchanged.
+            // Reformat the existing message so a pending error is not replaced.
+            if (IsVisible && statusMessage != null)
+            {
+                bool available = BlockiverseMetaSocialPolicy.CanUseMetaSocialFeature;
+                if (displayedProfileAvailable != available)
+                    UpdateStatusText(available);
+            }
             if (session == null)
             {
                 DiscoverSession();
@@ -346,7 +494,7 @@ namespace Blockiverse.UI
                 return;
             }
 
-            if (lastDisplayedState != session.CurrentState ||
+            if (lastDisplayedState != DisplayState ||
                 lastDisplayedMode != session.CurrentMode ||
                 lastDisplayedDisconnectReason != session.LastDisconnectReason)
             {
@@ -398,7 +546,6 @@ namespace Blockiverse.UI
             }
 
             string address = ResolveJoinAddress();
-            LastJoinAddress = address;
             JoinSessionInternal(address);
         }
 
@@ -418,6 +565,8 @@ namespace Blockiverse.UI
                 return;
             }
 
+            if (!string.Equals(ResolveJoinAddress(), LastJoinAddress, StringComparison.OrdinalIgnoreCase))
+                SetDestination(LastJoinAddress);
             JoinSessionInternal(LastJoinAddress);
         }
 
@@ -439,20 +588,26 @@ namespace Blockiverse.UI
 
         void JoinSessionInternal(string address)
         {
-            if (!TrySuspendSinglePlayerSessionForMultiplayer())
-                return;
-
             // The field carries "host" or "host:port". A dedicated server on a non-default port is
             // unreachable otherwise, and one field is one pass with the system keyboard rather
             // than two, which matters in a headset.
-            if (!BlockiverseServerAddress.TryParse(address, out BlockiverseServerAddress parsed))
+            if (session == null)
             {
-                SetStatus(UiText.Format(
-                    Keys.JoinFailed, address, PortText(session.Config.Port), DescribeSessionState()));
+                SetStatus(UiText.Get(Keys.Unavailable));
                 PlayFeedback(BlockiverseAudioCue.UiCancel);
-                RefreshStatus();
                 return;
             }
+
+            if (!BlockiverseServerAddress.TryParse(address, out BlockiverseServerAddress parsed))
+            {
+                SetStatus(UiText.Get(Keys.InvalidAddress));
+                statusLabel?.EnableInClassList("hs-status--rejected", true);
+                PlayFeedback(BlockiverseAudioCue.UiCancel);
+                return;
+            }
+
+            if (!TrySuspendSinglePlayerSessionForMultiplayer())
+                return;
 
             // Applied before StartClient: the transport reads the port from the session config.
             // Always update to parsed.Port, INCLUDING the default inferred for a host-only address.
@@ -460,7 +615,12 @@ namespace Blockiverse.UI
             if (parsed.Port != session.Config.Port)
                 session.Configure(session.Config.WithPort(parsed.Port));
 
+            LastJoinAddress = address;
             address = parsed.Host;
+            ClearPendingBookmark();
+            pendingServer = parsed.ToString();
+            pendingPassword = TypedSecretOrNull();
+            pendingAuth = session.GetComponent<BlockiverseServerAuthGate>();
             ApplySecurityForJoin(parsed);
             bool started = session.StartClient(address);
             SetStatus(started
@@ -470,22 +630,43 @@ namespace Blockiverse.UI
                     address,
                     PortText(session.Config.Port),
                     DescribeSessionState()));
-            // Remembered only on a successful start, so a typo never enters the list. The typed
-            // secret is stored with the bookmark (null when the field is empty, which preserves a
-            // previously stored one rather than wiping it on a plain re-join).
-            if (started)
-            {
-                BlockiverseServerBookmarkStore.Remember(
-                    parsed.ToString(),
-                    secret: string.IsNullOrEmpty(TypedSecretOrNull()) ? null : TypedSecretOrNull(),
-                    useTls: encryptionToggle != null ? encryptionToggle.value : (bool?)null);
-                // The remembered list changed order (or gained a row); the saved-servers rows
-                // must reflect it before the player next looks at them.
-                RefreshBookmarkList();
-            }
+            if (!started)
+                ClearPendingBookmark();
 
             PlayFeedback(started ? BlockiverseAudioCue.UiConfirm : BlockiverseAudioCue.UiCancel);
             RefreshStatus();
+        }
+
+        // A transport start says nothing about admission. The world snapshot
+        // only arrives after the host has accepted this client's credentials.
+        void TryCompleteBookmark()
+        {
+            if (pendingServer == null)
+                return;
+            if (session == null ||
+                session.CurrentState is not (BlockiverseConnectionState.StartingClient or
+                                             BlockiverseConnectionState.ConnectedClient))
+            {
+                ClearPendingBookmark();
+                return;
+            }
+            if (!session.HasInitialClientState)
+                return;
+
+            BlockiverseServerBookmarkStore.Remember(pendingServer,
+                secret: pendingAuth != null && pendingAuth.AnsweredSecretChallenge ? pendingPassword : null,
+                useTls: pendingTls);
+            ClearPendingBookmark();
+            RefreshBookmarkList();
+        }
+
+        void ClearPendingBookmark()
+        {
+            if (pendingAuth != null)
+                pendingAuth.ConfigureClientSecret(null);
+            pendingServer = null;
+            pendingPassword = null;
+            pendingAuth = null;
         }
 
         // Servers this player has joined before, most recent first. LAN discovery cannot find a
@@ -513,8 +694,84 @@ namespace Blockiverse.UI
             if (encryptionToggle != null)
                 encryptionToggle.SetValueWithoutNotify(servers[index].useTls);
 
-            LastJoinAddress = address;
             JoinSessionInternal(address);
+        }
+
+        void AddressChanged(ChangeEvent<string> evt) => ResetSecurityFields(evt.newValue);
+
+        void RememberPasswordsChanged(ChangeEvent<bool> evt)
+        {
+            bool previous = BlockiverseServerBookmarkStore.RememberPasswords;
+            if (evt.newValue == previous)
+                return;
+
+            // The prompt may be dismissed with Back, without invoking a callback.
+            // Keep showing the committed value until the file has been updated.
+            rememberPasswordsToggle.SetValueWithoutNotify(previous);
+            if (evt.newValue)
+            {
+                ApplyPasswordPreference(true);
+                return;
+            }
+
+            if (MenuController != null)
+                MenuController.RequestConfirm(UiText.Get(Keys.ClearPasswordsPrompt), UiText.Get(Keys.ClearPasswords),
+                    UiText.Get(Keys.Cancel), accepted =>
+                    {
+                        if (accepted && this != null && rememberPasswordsToggle != null)
+                            ApplyPasswordPreference(false);
+                    });
+        }
+
+        void ApplyPasswordPreference(bool remember)
+        {
+            if (!BlockiverseServerBookmarkStore.TrySetRememberPasswords(remember))
+            {
+                SetStatus(UiText.Get(Keys.ClearPasswordsFailed));
+                PlayFeedback(BlockiverseAudioCue.UiCancel);
+                return;
+            }
+
+            rememberPasswordsToggle.SetValueWithoutNotify(remember);
+            if (!remember)
+                secretField?.SetValueWithoutNotify(string.Empty);
+            RefreshBookmarkList();
+            // Clearing saved passwords was already confirmed by the dialog.
+            if (remember)
+                PlayFeedback(BlockiverseAudioCue.UiSetting);
+        }
+
+        void TransportChanged(ChangeEvent<bool> evt)
+        {
+            // A password prefilled for a protected endpoint must not follow a downgrade.
+            PlayFeedback(BlockiverseAudioCue.UiSetting);
+            if (!evt.newValue)
+                secretField?.SetValueWithoutNotify(string.Empty);
+        }
+
+        void SetDestination(string address)
+        {
+            if (addressField != null)
+                addressField.SetValueWithoutNotify(address);
+            ResetSecurityFields(address);
+        }
+
+        void ResetSecurityFields(string address)
+        {
+            // Never carry a typed or prefilled password to a different host. Match
+            // the saved transport preference without reading disk on each keystroke.
+            secretField?.SetValueWithoutNotify(string.Empty);
+            if (encryptionToggle == null || !BlockiverseServerAddress.TryParse(address, out var parsed))
+                return;
+
+            foreach (BlockiverseServerBookmark entry in savedServers)
+            {
+                if (entry != null && parsed.Matches(entry.address))
+                {
+                    encryptionToggle.SetValueWithoutNotify(entry.useTls);
+                    return;
+                }
+            }
         }
 
         string TypedSecretOrNull()
@@ -532,13 +789,15 @@ namespace Blockiverse.UI
         {
             BlockiverseServerBookmark bookmark = BlockiverseServerBookmarkStore.Find(parsed.ToString());
 
-            var authGate = session.GetComponent<BlockiverseServerAuthGate>();
-            if (authGate != null)
-                authGate.ConfigureClientSecret(TypedSecretOrNull() ?? bookmark?.secret ?? string.Empty);
-
             bool useTls = encryptionToggle != null
                 ? encryptionToggle.value
                 : bookmark != null && bookmark.useTls;
+            pendingTls = useTls;
+            if (pendingAuth != null)
+            {
+                string remembered = bookmark != null && bookmark.useTls == useTls ? bookmark.secret : null;
+                pendingAuth.ConfigureClientSecret(pendingPassword ?? remembered ?? string.Empty);
+            }
             string serverName = !string.IsNullOrWhiteSpace(bookmark?.tlsServerName)
                 ? bookmark.tlsServerName.Trim()
                 : parsed.Host;
@@ -600,10 +859,8 @@ namespace Blockiverse.UI
             string joinTarget = discovered.Port != 0
                 ? $"{discovered.Address}:{PortText(discovered.Port)}"
                 : discovered.Address;
-            if (addressField != null)
-                addressField.SetValueWithoutNotify(joinTarget);
+            SetDestination(joinTarget);
 
-            LastJoinAddress = joinTarget;
             JoinSessionInternal(joinTarget);
         }
 
@@ -692,7 +949,8 @@ namespace Blockiverse.UI
         // which are pre-stringified invariant and deliberately unlocalized.
         public void RefreshBookmarkList()
         {
-            IReadOnlyList<BlockiverseServerBookmark> servers = BlockiverseServerBookmarkStore.Load();
+            savedServers = BlockiverseServerBookmarkStore.Load();
+            IReadOnlyList<BlockiverseServerBookmark> servers = savedServers;
             ComputeControlState(out bool canStart, out _);
             int visibleCount = 0;
 
@@ -713,10 +971,11 @@ namespace Blockiverse.UI
                 visibleCount++;
                 // "Nickname — address" when the operator named the server; the bare address
                 // otherwise (Remember defaults the nickname to the address).
+                string address = BlockiverseNetworkDisplayText.SingleLine(bookmark.address, 96);
                 button.text = !string.IsNullOrWhiteSpace(bookmark.nickname) &&
                     !string.Equals(bookmark.nickname, bookmark.address, StringComparison.OrdinalIgnoreCase)
-                    ? bookmark.nickname + " — " + bookmark.address
-                    : bookmark.address;
+                    ? BlockiverseNetworkDisplayText.SingleLine(bookmark.nickname, 32) + " — " + address
+                    : address;
             }
 
             if (bookmarkHeadingLabel != null)
@@ -825,6 +1084,7 @@ namespace Blockiverse.UI
 
         public void RefreshStatus()
         {
+            TryCompleteBookmark();
             ApplyPlaceholders();
 
             if (session == null)
@@ -843,7 +1103,7 @@ namespace Blockiverse.UI
             TryEnterGameplayForConnectedSession();
             EnsureSessionEndedMenuAvailable();
             RefreshControls();
-            lastDisplayedState = session.CurrentState;
+            lastDisplayedState = DisplayState;
             lastDisplayedMode = session.CurrentMode;
             lastDisplayedDisconnectReason = session.LastDisconnectReason;
         }
@@ -853,7 +1113,7 @@ namespace Blockiverse.UI
             if (session == null)
                 return UiText.Get(Keys.Unavailable);
 
-            return session.CurrentState switch
+            return DisplayState switch
             {
                 BlockiverseConnectionState.StartingHost => UiText.Get(Keys.StartingHost),
                 BlockiverseConnectionState.Hosting => session.LastStopRequestSucceeded
@@ -864,11 +1124,11 @@ namespace Blockiverse.UI
                     : DescribeStopSessionResult(wasActive: true),
                 BlockiverseConnectionState.StartingClient => UiText.Format(
                     Keys.Joining,
-                    ResolveJoinAddress(),
+                    DescribeJoinHost(),
                     PortText(session.Config.Port)),
                 BlockiverseConnectionState.ConnectedClient => UiText.Format(
                     Keys.Connected,
-                    ResolveJoinAddress(),
+                    DescribeJoinHost(),
                     PortText(session.Config.Port)),
                 BlockiverseConnectionState.Disconnecting => DescribeStoppingState(),
                 BlockiverseConnectionState.Disconnected => DescribeDisconnectedState(),
@@ -888,11 +1148,11 @@ namespace Blockiverse.UI
             {
                 return string.IsNullOrWhiteSpace(session.LastDisconnectReason)
                     ? UiText.Get(Keys.StopFailed)
-                    : UiText.Format(Keys.StopFailedWithReason, session.LastDisconnectReason);
+                    : UiText.Format(Keys.StopFailedWithReason, DescribeDisconnectReason(session.LastDisconnectReason));
             }
 
             if (session.LastStopForcedAfterPreparationFailure)
-                return UiText.Format(Keys.StoppingWithoutShutdownSave, session.LastDisconnectReason);
+                return UiText.Format(Keys.StoppingWithoutShutdownSave, DescribeDisconnectReason(session.LastDisconnectReason));
 
             return wasActive
                 ? UiText.Get(Keys.Stopping)
@@ -902,19 +1162,24 @@ namespace Blockiverse.UI
         string DescribeStoppingState()
         {
             if (session != null && session.LastStopForcedAfterPreparationFailure)
-                return UiText.Format(Keys.StoppingWithoutShutdownSave, session.LastDisconnectReason);
+                return UiText.Format(Keys.StoppingWithoutShutdownSave, DescribeDisconnectReason(session.LastDisconnectReason));
 
             return UiText.Get(Keys.Stopping);
         }
 
         string DescribeDisconnectedState()
         {
+            // A successful transport connection can still be refused by the room.
+            string refusal = RejectionKey(session.LastDisconnectReason);
+            if (refusal != null)
+                return UiText.Get(refusal);
+
             if (!IsShowingSessionEndedMessage)
                 return DescribeUnableToReachHostState();
 
             string reconnectMessage = UiText.Format(
                 Keys.HostDisconnected,
-                ResolveJoinAddress(),
+                DescribeJoinHost(),
                 PortText(session.Config.Port));
 
             return string.IsNullOrWhiteSpace(session.LastDisconnectReason)
@@ -929,7 +1194,7 @@ namespace Blockiverse.UI
         {
             string retryMessage = UiText.Format(
                 Keys.UnableToReach,
-                ResolveJoinAddress(),
+                DescribeJoinHost(),
                 PortText(session.Config.Port));
 
             return string.IsNullOrWhiteSpace(session.LastDisconnectReason)
@@ -938,6 +1203,15 @@ namespace Blockiverse.UI
                     Keys.LastDisconnect,
                     retryMessage,
                     DescribeDisconnectReason(session.LastDisconnectReason));
+        }
+
+        string DescribeJoinHost()
+        {
+            // Localized status templates already include the port. Preserve IPv6
+            // brackets and keep the reconnect destination stable while typing.
+            return BlockiverseServerAddress.TryParse(LastJoinAddress ?? ResolveJoinAddress(), out var server)
+                ? server.DisplayHost
+                : BlockiverseNetworkConfig.DefaultAddress;
         }
 
         string DescribeHostJoinAddresses()
@@ -959,36 +1233,39 @@ namespace Blockiverse.UI
             return DescribeDisconnectReason(session.LastDisconnectReason);
         }
 
-        // Turns a Netcode disconnect reason into player-facing text. A refused join arrives as a
-        // BlockiverseJoinRejectionReason name, which says something actionable ("both headsets
-        // need the same build") rather than an enum the player cannot act on. Anything else — a
-        // transport error, a host-side message — passes through unchanged.
+        // Match the exact protocol names. Unknown peer messages remain plain text.
+        static string RejectionKey(string reason)
+        {
+            return reason?.Trim() switch
+            {
+                BlockiverseServerAuthGate.ReasonPlayerHelloRequired => Keys.RejectedPlayerHelloRequired,
+                BlockiverseServerAuthGate.ReasonSecretRequired => Keys.RejectedSecretRequired,
+                BlockiverseServerAuthGate.ReasonSecretRejected => Keys.RejectedSecretRejected,
+                BlockiverseServerAuthGate.ReasonIdentityRequired => Keys.RejectedIdentityRequired,
+                BlockiverseServerAuthGate.ReasonIdentityRejected => Keys.RejectedIdentityRejected,
+                BlockiverseServerAuthGate.ReasonBanned => Keys.RejectedBanned,
+                nameof(BlockiverseJoinRejectionReason.ProtocolMismatch) => Keys.RejectedProtocolMismatch,
+                nameof(BlockiverseJoinRejectionReason.GameVersionMismatch) => Keys.RejectedGameVersionMismatch,
+                nameof(BlockiverseJoinRejectionReason.BlockRegistryMismatch) => Keys.RejectedBlockRegistryMismatch,
+                nameof(BlockiverseJoinRejectionReason.ItemRegistryMismatch) => Keys.RejectedItemRegistryMismatch,
+                nameof(BlockiverseJoinRejectionReason.RecipeRegistryMismatch) => Keys.RejectedRecipeRegistryMismatch,
+                nameof(BlockiverseJoinRejectionReason.UnsupportedWorldVersion) => Keys.RejectedUnsupportedWorldVersion,
+                nameof(BlockiverseJoinRejectionReason.SessionFull) => Keys.RejectedSessionFull,
+                nameof(BlockiverseJoinRejectionReason.InvalidJoinPayload) => Keys.RejectedInvalidJoinPayload,
+                _ => null,
+            };
+        }
+
         public static string DescribeDisconnectReason(string disconnectReason)
         {
-            if (string.IsNullOrWhiteSpace(disconnectReason))
-                return string.Empty;
-
-            if (!Enum.TryParse(disconnectReason.Trim(), out BlockiverseJoinRejectionReason rejectionReason))
-                return disconnectReason;
-
-            return rejectionReason switch
-            {
-                BlockiverseJoinRejectionReason.ProtocolMismatch => UiText.Get(Keys.RejectedProtocolMismatch),
-                BlockiverseJoinRejectionReason.GameVersionMismatch => UiText.Get(Keys.RejectedGameVersionMismatch),
-                BlockiverseJoinRejectionReason.BlockRegistryMismatch => UiText.Get(Keys.RejectedBlockRegistryMismatch),
-                BlockiverseJoinRejectionReason.ItemRegistryMismatch => UiText.Get(Keys.RejectedItemRegistryMismatch),
-                BlockiverseJoinRejectionReason.RecipeRegistryMismatch => UiText.Get(Keys.RejectedRecipeRegistryMismatch),
-                BlockiverseJoinRejectionReason.UnsupportedWorldVersion => UiText.Get(Keys.RejectedUnsupportedWorldVersion),
-                BlockiverseJoinRejectionReason.SessionFull => UiText.Get(Keys.RejectedSessionFull),
-                BlockiverseJoinRejectionReason.InvalidJoinPayload => UiText.Get(Keys.RejectedInvalidJoinPayload),
-                _ => disconnectReason,
-            };
+            string key = RejectionKey(disconnectReason);
+            return key != null ? UiText.Get(key) : BlockiverseNetworkDisplayText.SingleLine(disconnectReason, 96);
         }
 
         void SetStatus(string message)
         {
-            if (statusLabel != null)
-                statusLabel.text = AppendAgePolicyNotice(message);
+            statusMessage = message;
+            UpdateStatusText(BlockiverseMetaSocialPolicy.CanUseMetaSocialFeature);
 
             UpdateStatusTone();
         }
@@ -1008,7 +1285,7 @@ namespace Blockiverse.UI
 
             if (session != null)
             {
-                switch (session.CurrentState)
+                switch (DisplayState)
                 {
                     case BlockiverseConnectionState.Hosting:
                     case BlockiverseConnectionState.ConnectedClient:
@@ -1023,7 +1300,7 @@ namespace Blockiverse.UI
                         failed = true;
                         break;
                     case BlockiverseConnectionState.Disconnected:
-                        failed = IsShowingSessionEndedMessage;
+                        failed = IsShowingSessionEndedMessage || RejectionKey(session.LastDisconnectReason) != null;
                         break;
                 }
             }
@@ -1033,16 +1310,15 @@ namespace Blockiverse.UI
             statusLabel.EnableInClassList("hs-status--rejected", failed);
         }
 
-        static string AppendAgePolicyNotice(string message)
+        void UpdateStatusText(bool profileAvailable)
         {
-            if (BlockiverseMetaSocialPolicy.CanUseMetaSocialFeature)
-                return message;
-
-            return UiText.Format(Keys.AgePolicyNotice, message);
+            displayedProfileAvailable = profileAvailable;
+            if (statusLabel != null)
+                statusLabel.text = profileAvailable
+                    ? statusMessage
+                    : UiText.Format(Keys.AgePolicyNotice, statusMessage);
         }
 
-        // Ports and player counts are identifiers on the wire: pre-stringified invariant so
-        // 7999 can never render as "7,999" in any locale.
         static string PortText(ushort port) => port.ToString(CultureInfo.InvariantCulture);
 
         // ── Control gating ───────────────────────────────────────────────────────────
@@ -1076,6 +1352,9 @@ namespace Blockiverse.UI
 
             if (addressField != null)
                 addressField.SetEnabled(canStart);
+            secretField?.SetEnabled(canStart);
+            encryptionToggle?.SetEnabled(canStart);
+            rememberPasswordsToggle?.SetEnabled(canStart);
 
             // Bookmark rows share the join gate: rejoining is meaningless mid-session.
             foreach (Button button in bookmarkButtons)
@@ -1110,7 +1389,7 @@ namespace Blockiverse.UI
             if (session == null)
                 return;
 
-            if (!IsGameplaySessionState(session.CurrentState))
+            if (!IsGameplaySessionState(DisplayState))
             {
                 enteredGameplayForCurrentSession = false;
                 return;
@@ -1124,7 +1403,7 @@ namespace Blockiverse.UI
                 return;
 
             enteredGameplayForCurrentSession = true;
-            controller.EnterGameplay();
+            controller.EnterMultiplayerGameplay(session);
         }
 
         static bool IsGameplaySessionState(BlockiverseConnectionState state)
@@ -1145,29 +1424,18 @@ namespace Blockiverse.UI
 
             BlockiverseMenuController controller = MenuController;
 
-            if (enteredGameplayForCurrentSession)
-            {
-                if (controller != null)
-                {
-                    controller.ShowTitleScreen();
-                    sessionEndedRouteRequested = true;
-                    DiscoverWorldSessionController();
-                    if (worldSessionController != null)
-                        worldSessionController.TrySuspendActiveSessionForMultiplayer(out _);
-                }
-            }
-            else if (controller != null && controller.ShowLanMultiplayerScreen())
-            {
-                sessionEndedRouteRequested = true;
-            }
+            // Wait for the old world and its HUD to leave the stack. Closing
+            // the reconnect screen must always land on a usable title screen.
+            if (controller == null || controller.InMultiplayerGameplay)
+                return;
+
+            sessionEndedRouteRequested = true;
+            controller.ShowLanMultiplayerScreen();
         }
 
         void OnCloseClicked()
         {
-            // Close is plain navigation: the plain click. Every other button on this screen cues
-            // by OUTCOME (UiConfirm on a session starting, UiCancel on failure), which is why
-            // this was the one silent button here.
-            PlayFeedback(BlockiverseAudioCue.UiSelect);
+            PlayFeedback(BlockiverseAudioCue.UiCancel);
 
             // Same routing the bootstrapper wires for the uGUI close button: a persistent
             // listener on BlockiverseMenuController, not an action id through HandleAction.
@@ -1193,6 +1461,9 @@ namespace Blockiverse.UI
 
             if (encryptionToggle != null)
                 encryptionToggle.label = UiText.Get(Keys.EncryptionToggle);
+
+            if (rememberPasswordsToggle != null)
+                rememberPasswordsToggle.label = UiText.Get(Keys.RememberPasswords);
 
             if (bookmarkHeadingLabel != null)
                 bookmarkHeadingLabel.text = UiText.Get(Keys.SavedServers);
@@ -1224,7 +1495,7 @@ namespace Blockiverse.UI
                 return;
 
             nextSessionSearchTime = Time.unscaledTime + 1.0f;
-            session = FindFirstObjectByType<BlockiverseNetworkSession>(FindObjectsInactive.Include);
+            session = FindNetworkComponent<BlockiverseNetworkSession>();
         }
 
         void DiscoverWorldSessionController()
@@ -1232,7 +1503,7 @@ namespace Blockiverse.UI
             if (worldSessionController != null || !Application.isPlaying)
                 return;
 
-            worldSessionController = FindFirstObjectByType<BlockiverseWorldSessionController>(FindObjectsInactive.Include);
+            worldSessionController = FindRigComponent<BlockiverseWorldSessionController>();
         }
 
         void DiscoverDiscovery()
@@ -1240,12 +1511,12 @@ namespace Blockiverse.UI
             if (discovery != null || !Application.isPlaying)
                 return;
 
-            discovery = FindFirstObjectByType<BlockiverseLanDiscovery>(FindObjectsInactive.Include);
+            discovery = FindNetworkComponent<BlockiverseLanDiscovery>();
         }
 
         void PlayFeedback(BlockiverseAudioCue cue)
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
         }
     }
 }

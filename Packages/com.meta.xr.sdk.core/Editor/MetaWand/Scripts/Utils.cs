@@ -23,7 +23,6 @@ using System.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Threading.Tasks;
 using Meta.XR.Editor.Id;
 using Meta.XR.Editor.ToolingSupport;
@@ -62,12 +61,18 @@ namespace Meta.XR.MetaWand.Editor
             OnClickDelegate = ShowAssetLibrary,
             IsStatusMenuItemDarker = true,
             Experimental = true,
-            DrawExperimentalInStatusMenu = true,
             EnableRampUp = true
         };
         public static void ShowAssetLibrary(Origins origin) => AssetLibraryWindow.ShowWindow(origin);
 
         private static string _cacheFilePath;
+        private static string _legacyCacheFilePath;
+
+        /// <summary>
+        /// Current cache path - JSON format. Renamed from "cache" to "cache.json" for clarity and
+        /// to avoid confusion with legacy BinaryFormatter file after full swap in Unity 6000+ line.
+        /// Fully JSON-only - no BinaryFormatter dependency.
+        /// </summary>
         public static string CacheFilePath
         {
             get
@@ -79,8 +84,27 @@ namespace Meta.XR.MetaWand.Editor
 
                 var directory = Path.Combine(XR.Editor.UserInterface.Utils.MetaTempFilePath, Constants.CacheDir);
                 Directory.CreateDirectory(directory);
-                _cacheFilePath = Path.Combine(directory, "cache");
+                _cacheFilePath = Path.Combine(directory, "cache.json");
                 return _cacheFilePath;
+            }
+        }
+
+        /// <summary>
+        /// Legacy binary cache path ("cache") - kept only for cleanup. Old BinaryFormatter files
+        /// are no longer read; they are deleted on ClearCache / first launch after upgrade.
+        /// </summary>
+        private static string LegacyCacheFilePath
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(_legacyCacheFilePath))
+                {
+                    return _legacyCacheFilePath;
+                }
+
+                var directory = Path.Combine(XR.Editor.UserInterface.Utils.MetaTempFilePath, Constants.CacheDir);
+                _legacyCacheFilePath = Path.Combine(directory, "cache");
+                return _legacyCacheFilePath;
             }
         }
 
@@ -107,7 +131,7 @@ namespace Meta.XR.MetaWand.Editor
                         "Cancel"))
                 {
                     Application.OpenURL(
-                        "https://developers.meta.com/horizon/documentation/unity/ts-odh-getting-started/");
+                        "https://developers.meta.com/vr/documentation/unity/ts-mqdh-getting-started/");
                 }
             }
 
@@ -115,42 +139,100 @@ namespace Meta.XR.MetaWand.Editor
             unifiedEvent.Send();
         }
 
-        public static T ReadFromCache<T>() =>
-            !File.Exists(CacheFilePath) ? default : FromByteArray<T>(File.ReadAllBytes(CacheFilePath));
-
-        public static async Task WriteToCache<T>(T content) =>
-            await File.WriteAllBytesAsync(CacheFilePath, ToByteArray(content));
-
-        private static byte[] ToByteArray<T>(T content)
+        /// <summary>
+        /// Reads cached session data from JSON file at CacheFilePath.
+        /// Fully JSON-only implementation - no BinaryFormatter.
+        /// APIs used (JsonUtility.FromJson, File.ReadAllText) are available in entire Unity 6000.0+ line
+        /// (verified: ProjectVersion 6000.0.66f2 minimum, package.json unity: 6000.0, existing usages in
+        /// RemoteContentDownloader, WelcomeContentManager, etc.).
+        /// </summary>
+        public static T ReadFromCache<T>() where T : class
         {
-            if (content == null)
-            {
-                return null;
-            }
-
-            using var memoryStream = new MemoryStream();
-            var formatter = new BinaryFormatter();
-            formatter.Serialize(memoryStream, content);
-            return memoryStream.ToArray();
-        }
-
-        private static T FromByteArray<T>(byte[] byteArray)
-        {
-            if (byteArray == null)
+            if (!File.Exists(CacheFilePath))
             {
                 return default;
             }
 
-            using var memoryStream = new MemoryStream(byteArray);
-            var formatter = new BinaryFormatter();
-            return (T)formatter.Deserialize(memoryStream);
+            try
+            {
+                var json = File.ReadAllText(CacheFilePath);
+                if (string.IsNullOrEmpty(json))
+                {
+                    return default;
+                }
+
+                var data = JsonUtility.FromJson<T>(json);
+                return data;
+            }
+            catch (Exception)
+            {
+                // JSON parse failed or corrupted file - clear and return default
+                // No longer attempting BinaryFormatter fallback per full swap decision for 6000.0+ line
+                try
+                {
+                    ClearCache();
+                }
+                catch (Exception)
+                {
+                    // Ignore clear errors
+                }
+
+                return default;
+            }
+        }
+
+        /// <summary>
+        /// Writes content as pretty-printed JSON to CacheFilePath (cache.json).
+        /// Uses File.WriteAllTextAsync which exists in Unity 6000 .NET (NET Standard 2.1+ / .NET 8 runtime)
+        /// and is already used in RemoteContentDownloader.cs, OVRDumpBuildInfo.cs, etc.
+        /// Synchronous fallback: File.WriteAllText exists since .NET 1.0; async version available from
+        /// .NET Standard 2.1 onward, which Unity 6000 supports.
+        /// </summary>
+        public static async Task WriteToCache<T>(T content)
+        {
+            if (content == null)
+            {
+                ClearCache();
+                return;
+            }
+
+            var directory = Path.GetDirectoryName(CacheFilePath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            // JsonUtility.ToJson with prettyPrint=true exists since Unity 5.3, available in all 6000.x
+            var json = JsonUtility.ToJson(content, true);
+            await File.WriteAllTextAsync(CacheFilePath, json);
         }
 
         public static void ClearCache()
         {
-            if (File.Exists(CacheFilePath))
+            try
             {
-                File.Delete(CacheFilePath);
+                if (File.Exists(CacheFilePath))
+                {
+                    File.Delete(CacheFilePath);
+                }
+            }
+            catch (Exception)
+            {
+                // Ignore delete errors
+            }
+
+            // Cleanup legacy BinaryFormatter cache file ("cache") if present from pre-JSON version
+            // This ensures old binary files don't linger after upgrade to cache.json
+            try
+            {
+                if (File.Exists(LegacyCacheFilePath))
+                {
+                    File.Delete(LegacyCacheFilePath);
+                }
+            }
+            catch (Exception)
+            {
+                // Ignore
             }
         }
 

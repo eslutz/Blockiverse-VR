@@ -1,10 +1,20 @@
 using System.Collections.Generic;
+using Blockiverse.Networking;
 using Blockiverse.Persistence;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.UI
 {
+    // World interactions need a live domain model before the router reveals a screen.
+    public interface IWorldStorageFrontend
+    {
+        bool BindStation(MultiplayerSurvivalSync sync, BlockPosition position, CraftingStation type);
+        bool BindContainer(MultiplayerSurvivalSync sync, BlockPosition position, Inventory items);
+        bool IsContainerOpenAt(BlockPosition position);
+    }
+
     // The seam between BlockiverseMenuController and the menu presentation layer (ADR 0010:
     // the UI Toolkit host). The controller keeps owning the router, action handling, first-run
     // flows and domain commands; every outward state push goes through this interface and every

@@ -18,7 +18,7 @@ namespace Blockiverse.Networking
         {
             BlockRegistry registry = BlockRegistry.Default;
             WorldGenerationSettings settings = WorldGenerationSettings.CreateDefaultSurvivalLite(seed);
-            return GenerateWorld(CreativeWorldGenerationPreset.SurvivalLite, registry, settings);
+            return GenerateSurvival(registry, settings, newWorld: true);
         }
 
         public static GeneratedCreativeWorld GenerateNewWorld(
@@ -49,7 +49,7 @@ namespace Blockiverse.Networking
 
             WorldGenerationSettings settings = WorldGenerationSettings.CreateSurvivalTerrain(
                 width, SurvivalWorldHeight, depth, WorldConstants.ChunkSize, seed);
-            return GenerateWorld(CreativeWorldGenerationPreset.SurvivalLite, registry, settings);
+            return GenerateSurvival(registry, settings, newWorld: true);
         }
 
         public static CreativeWorldGenerationPreset GenerationPresetForId(string presetId)
@@ -78,16 +78,25 @@ namespace Blockiverse.Networking
                         settings,
                         new FlatBuilderPreset(registry, settings).Generate(),
                         CreativeWorldGenerationPreset.FlatCreative);
+                case CreativeWorldGenerationPreset.SurvivalLite:
+                    return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.Original);
+                case CreativeWorldGenerationPreset.SurvivalSpacedVegetation:
+                    return GenerateSurvival(registry, settings, newWorld: false, TerrainRevision.SpacedVegetation);
                 default:
-                    var survivalPreset = new SurvivalTerrainPreset(registry, settings);
-                    VoxelWorld world = survivalPreset.Generate();
-                    return new GeneratedCreativeWorld(
-                        registry,
-                        settings,
-                        world,
-                        CreativeWorldGenerationPreset.SurvivalLite,
-                        survivalPreset.ContainerLoot);
+                    throw new ArgumentOutOfRangeException(nameof(preset));
             }
+        }
+
+        static GeneratedCreativeWorld GenerateSurvival(
+            BlockRegistry registry, WorldGenerationSettings settings, bool newWorld,
+            TerrainRevision revision = TerrainRevision.SpacedVegetation)
+        {
+            var terrain = new SurvivalTerrainPreset(registry, settings);
+            VoxelWorld world = newWorld ? terrain.GenerateNewWorld() : terrain.Generate(revision);
+            var preset = world.TerrainRevision == TerrainRevision.SpacedVegetation
+                ? CreativeWorldGenerationPreset.SurvivalSpacedVegetation
+                : CreativeWorldGenerationPreset.SurvivalLite;
+            return new GeneratedCreativeWorld(registry, settings, world, preset, terrain.ContainerLoot);
         }
 
         // The renderer only keeps nearby chunks live; generation and persistence remain full-world.
@@ -130,9 +139,25 @@ namespace Blockiverse.Networking
                     return GenerateWorld(CreativeWorldGenerationPreset.FlatCreative, registry, flatSettings);
             }
 
+            spawnPosition ??= SurvivalSpawnResolver.ResolveOriginalTerrain(data.Seed, data.Width, data.Height, data.Depth);
             WorldGenerationSettings settings = WorldGenerationSettings.CreateSurvivalTerrain(
                 data.Width, data.Height, data.Depth, data.ChunkSize, data.Seed, spawnPosition);
-            return GenerateWorld(CreativeWorldGenerationPreset.SurvivalLite, registry, settings);
+            return GenerateSurvival(registry, settings, newWorld: false, data.TerrainRevision);
+        }
+
+        // The world spawn anchors terrain generation and respawns. The returning player
+        // may be many chunks away. Bake the saved feet and their neighbours after applying
+        // edits, before gravity and swimming get their first frame.
+        public static BlockPosition ResumeRegion(WorldGenerationSettings settings, SavedPlayerState player)
+        {
+            if (player == null)
+                return settings.SpawnPosition;
+
+            var feet = new BlockPosition(
+                (int)Math.Floor(player.PositionX),
+                (int)Math.Floor(player.PositionY),
+                (int)Math.Floor(player.PositionZ));
+            return settings.Bounds.Contains(feet) ? feet : settings.SpawnPosition;
         }
 
         static BlockPosition? ResolveSavedSpawnPosition(WorldSaveData data)
@@ -141,58 +166,5 @@ namespace Blockiverse.Networking
                 ? new BlockPosition(data.SpawnX, data.SpawnY, data.SpawnZ)
                 : null;
         }
-
-        /* Searches outward from the world center for a dry-land column of the requested starting
-        // biome ("balanced" accepts any biome). Columns below sea level flood with fluid (§5.4),
-        // so the spawn prefers terrain at or above it rather than terraforming an island into a
-        // lake. Pure seed math via SurvivalBiomeResolver, so the search agrees with what the
-        // generator will build.
-        static BlockPosition? FindSpawnForBiome(
-            int seed,
-            int width,
-            int height,
-            int depth,
-            int groundHeight,
-            string startingBiome)
-        {
-            int target = SurvivalBiomeResolver.BiomeIndexForCanonicalId(startingBiome);
-
-            var resolver = new SurvivalBiomeResolver(seed, height);
-            int centerX = width / 2;
-            int centerZ = depth / 2;
-            const int edgeMargin = 8;
-            const int step = 4;
-
-            bool Matches(int x, int z) =>
-                (target < 0 || resolver.BiomeIndexAt(x, z) == target) &&
-                resolver.SurfaceHeight(x, z) >= groundHeight;
-
-            if (Matches(centerX, centerZ))
-                return null; // center already matches — keep the default spawn
-
-            int maxRadius = Math.Max(width, depth);
-            for (int radius = step; radius < maxRadius; radius += step)
-            {
-                for (int dx = -radius; dx <= radius; dx += step)
-                {
-                    for (int dz = -radius; dz <= radius; dz += step)
-                    {
-                        // Ring only — interior radii were already covered.
-                        if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius)
-                            continue;
-
-                        int x = centerX + dx;
-                        int z = centerZ + dz;
-                        if (x < edgeMargin || x >= width - edgeMargin || z < edgeMargin || z >= depth - edgeMargin)
-                            continue;
-
-                        if (Matches(x, z))
-                            return new BlockPosition(x, groundHeight + 1, z);
-                    }
-                }
-            }
-
-            return null; // no dry match in this seed — fall back to the center spawn
-        }*/
     }
 }

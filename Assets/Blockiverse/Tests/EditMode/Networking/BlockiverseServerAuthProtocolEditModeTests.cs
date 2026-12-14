@@ -1,10 +1,81 @@
+using System;
 using Blockiverse.Networking;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
 using NUnit.Framework;
 
 namespace Blockiverse.Tests.Networking.EditMode
 {
     public sealed class BlockiverseServerAuthProtocolEditModeTests
     {
+        [Test]
+        public void IncompleteRequiredGateConfigurationIsRejected()
+        {
+            var target = new GameObject("Admission");
+            try
+            {
+                var gate = target.AddComponent<BlockiverseServerAuthGate>();
+                Assert.Throws<ArgumentException>(() => gate.ConfigureServer(" ", true));
+                Assert.Throws<ArgumentNullException>(() => gate.ConfigureIdentityRequirement(true, null));
+                Assert.Throws<ArgumentOutOfRangeException>(() => gate.ConfigureServer("", false, float.NaN));
+                Assert.Throws<ArgumentNullException>(() => gate.ConfigurePlayerAccess(null));
+                gate.ConfigurePlayerAccess(_ => true);
+                Assert.That(gate.IsClientAuthorized(1), Is.False, "Admission waits for the player's hello.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(target);
+            }
+        }
+
+        [Test]
+        public void EveryTruncatedChallengeAndResponseIsRejectedWithoutReadingPastTheEnd()
+        {
+            using var challenge = new FastBufferWriter(BlockiverseJoinWireCodec.ChallengeBytes, Allocator.Temp);
+            challenge.WriteValueSafe(BlockiverseJoinWireCodec.SecretRequired | BlockiverseJoinWireCodec.IdentityRequired);
+            challenge.WriteValueSafe(BlockiverseServerAuthProtocol.NonceBytes);
+            challenge.WriteBytesSafe(BlockiverseServerAuthProtocol.CreateNonce());
+            using var response = new FastBufferWriter(BlockiverseJoinWireCodec.MaxResponseBytes, Allocator.Temp);
+            response.WriteValueSafe(BlockiverseServerAuthProtocol.ResponseBytes);
+            response.WriteBytesSafe(new byte[BlockiverseServerAuthProtocol.ResponseBytes]);
+            response.WriteValueSafe(true);
+            response.WriteValueSafe(42UL);
+            response.WriteValueSafe(new string('n', BlockiverseJoinWireCodec.MaxIdentityNonceChars));
+            Assert.That(response.Length, Is.EqualTo(BlockiverseJoinWireCodec.MaxResponseBytes));
+            using var valid = new FastBufferReader(response, Allocator.Temp);
+            Assert.That(BlockiverseJoinWireCodec.TryReadResponse(valid, out _, out ulong id, out string proof), Is.True);
+            Assert.That(id, Is.EqualTo(42UL));
+            Assert.That(proof.Length, Is.EqualTo(BlockiverseJoinWireCodec.MaxIdentityNonceChars));
+
+            byte[] challengeBytes = challenge.ToArray();
+            byte[] responseBytes = response.ToArray();
+            for (int i = 1; i < challengeBytes.Length; ++i)
+            {
+                using var part = new FastBufferReader(challengeBytes, Allocator.Temp, i);
+                Assert.That(BlockiverseJoinWireCodec.TryReadChallenge(part, out _, out _), Is.False);
+            }
+            for (int i = 1; i < responseBytes.Length; ++i)
+            {
+                using var part = new FastBufferReader(responseBytes, Allocator.Temp, i);
+                Assert.That(BlockiverseJoinWireCodec.TryReadResponse(part, out _, out _, out _), Is.False);
+            }
+        }
+
+        [TestCase(-1)]
+        [TestCase(int.MaxValue)]
+        [TestCase(257)]
+        public void IdentityProofLengthIsBoundedBeforeAllocation(int length)
+        {
+            using var response = new FastBufferWriter(32, Allocator.Temp);
+            response.WriteValueSafe(0);
+            response.WriteValueSafe(true);
+            response.WriteValueSafe(42UL);
+            response.WriteValueSafe(length);
+            using var reader = new FastBufferReader(response, Allocator.Temp);
+            Assert.That(BlockiverseJoinWireCodec.TryReadResponse(reader, out _, out _, out _), Is.False);
+        }
+
         [Test]
         public void CorrectSecretVerifies()
         {

@@ -31,17 +31,18 @@ using UnityEditor;
 using UnityEditor.Callbacks;
 using System;
 using System.IO;
+using Meta.XR.Compat;
 
 [InitializeOnLoad]
 class OVREngineConfigurationUpdater
 {
     private const string prefName = "OVREngineConfigurationUpdater_Enabled";
-    private const string menuItemName = "Meta/Options/Use Required Project Settings";
+    private const string menuItemName = "Window/Meta/Options/Use Required Project Settings";
     private const string androidAssetsPath = "Assets/Plugins/Android/assets";
     private const string androidManifestPath = "Assets/Plugins/Android/AndroidManifest.xml";
     static bool setPrefsForUtilities;
 
-    [MenuItem(menuItemName)]
+    [MenuItem(menuItemName, false, 3300)]
     static void ToggleUtilities()
     {
         setPrefsForUtilities = !setPrefsForUtilities;
@@ -64,7 +65,6 @@ class OVREngineConfigurationUpdater
 
         set { PlayerPrefs.SetInt(dashSupportEnableConfirmedKey, value ? 1 : 0); }
     }
-
 
     static OVREngineConfigurationUpdater()
     {
@@ -143,7 +143,7 @@ class OVREngineConfigurationUpdater
 #pragma warning restore 618
             return;
 
-        var mgrs = GameObject.FindObjectsByType<OVRManager>(FindObjectsSortMode.None);
+        var mgrs = OVRUnityObjectCompat.FindObjectsByType<OVRManager>();
         for (int i = 0; i < mgrs.Length; ++i)
         {
             if (mgrs[i].isActiveAndEnabled)

@@ -1,0 +1,8 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
+    <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air" picking-mode="Ignore">
+        <engine:VisualElement name="bv-clock" class="hs-paper jc-strip" picking-mode="Ignore">
+            <bv:JournalSymbol name="bv-day-symbol" class="jc-symbol" symbol="Sun" picking-mode="Ignore" />
+            <engine:Label name="bv-day-time" class="hs-body hs-semibold jc-time" picking-mode="Ignore" />
+        </engine:VisualElement>
+    </engine:VisualElement>
+</engine:UXML>

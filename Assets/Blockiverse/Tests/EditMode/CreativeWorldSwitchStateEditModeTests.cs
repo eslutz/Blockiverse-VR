@@ -108,6 +108,28 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void FreshWorldDropsFrozenCreativeTimeButHonorsItsConfiguredClock()
+        {
+            CreativeWorldManager manager = CreateRoot("World Manager").AddComponent<CreativeWorldManager>();
+            ConfigureWorldManager(manager);
+            WorldTimeClock clock = manager.gameObject.AddComponent<WorldTimeClock>();
+            clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, startNormalizedTime: 0.215f, timeScale: 1.5f);
+            manager.InitializeGeneratedWorld(CreativeWorldManager.CreateDefaultGeneratedWorld(seed: 25));
+            Assert.That(manager.WorldTimeClock, Is.SameAs(clock));
+            Assert.That(manager.Presentation.LightingClock, Is.SameAs(clock));
+            clock.SetNormalizedTime(0.78f);
+            clock.SetTimeScale(0);
+            clock.RestoreElapsedTicks(0);
+            Assert.That(clock.NormalizedTime, Is.EqualTo(0.78f).Within(0.0001f),
+                "A correction within the same world should retain manual time of day.");
+
+            manager.InitializeGeneratedWorld(CreativeWorldManager.CreateDefaultGeneratedWorld(seed: 26));
+            Assert.That(clock.TimeScale, Is.EqualTo(1.5f));
+            Assert.That(clock.NormalizedTime, Is.EqualTo(0.215f).Within(0.0001f));
+            Assert.That(clock.TotalElapsedTicks, Is.Zero);
+        }
+
+        [Test]
         public void SurvivalWorldDeniesPauseModeToggleIntoCreative()
         {
             CreativeWorldManager manager = CreateWorldManagerWithEmptyWorld(WorldGameMode.Survival);

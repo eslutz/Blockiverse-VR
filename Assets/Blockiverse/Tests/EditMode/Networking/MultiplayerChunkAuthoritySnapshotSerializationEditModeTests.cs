@@ -12,8 +12,31 @@ namespace Blockiverse.Tests.Networking.EditMode
 {
     public sealed class MultiplayerChunkAuthoritySnapshotSerializationEditModeTests
     {
-        [Test]
-        public void WorldSnapshotHeaderRoundTripsSpawnPosition()
+        [TestCase(-1, 0)]
+        [TestCase(2, 0)]
+        [TestCase(1, -4)]
+        [TestCase(1, 1)]
+        public void RejectsUnknownModeOrWrongHeaderSize(int mode, int sizeDifference)
+        {
+            var header = new MultiplayerChunkAuthoritySync.WorldSnapshotHeader(
+                CreativeWorldGenerationPreset.SurvivalLite, 32, 16, 32, 16, 4404, 5,
+                new BlockPosition(16, 6, 16), 1u, 0, gameMode: (WorldGameMode)mode);
+            using var writer = new FastBufferWriter(MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes + 1, Allocator.Temp);
+            var output = writer;
+            MultiplayerChunkAuthoritySync.WriteWorldSnapshotHeader(ref output, header);
+            Assert.That(writer.Length, Is.EqualTo(MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes));
+            if (sizeDifference > 0)
+                writer.WriteValueSafe((byte)0);
+            var bytes = writer.ToArray();
+            System.Array.Resize(ref bytes, MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes + sizeDifference);
+            using var reader = new FastBufferReader(bytes, Allocator.Temp);
+            var input = reader;
+            Assert.That(MultiplayerChunkAuthoritySync.TryReadWorldSnapshotHeader(ref input, out _), Is.False);
+        }
+
+        [TestCase(WorldGameMode.Survival)]
+        [TestCase(WorldGameMode.Creative)]
+        public void WorldSnapshotHeaderRoundTripsSpawnPositionAndMode(WorldGameMode mode)
         {
             var expected = new MultiplayerChunkAuthoritySync.WorldSnapshotHeader(
                 CreativeWorldGenerationPreset.SurvivalLite,
@@ -27,7 +50,8 @@ namespace Blockiverse.Tests.Networking.EditMode
                 hostDeltaSequence: 9u,
                 changedBlockCount: 3,
                 snapshotId: 17u,
-                batchCount: 1);
+                batchCount: 1,
+                gameMode: mode);
 
             var writer = new FastBufferWriter(MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes, Allocator.Temp);
             try
@@ -39,6 +63,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                     bool read = MultiplayerChunkAuthoritySync.TryReadWorldSnapshotHeader(ref reader, out MultiplayerChunkAuthoritySync.WorldSnapshotHeader actual);
 
                     Assert.That(read, Is.True);
+                    Assert.That(actual.GameMode, Is.EqualTo(mode));
                     Assert.That(actual.GenerationPreset, Is.EqualTo(expected.GenerationPreset));
                     Assert.That(actual.Width, Is.EqualTo(expected.Width));
                     Assert.That(actual.Height, Is.EqualTo(expected.Height));
@@ -156,8 +181,12 @@ namespace Blockiverse.Tests.Networking.EditMode
             }
         }
 
-        [Test]
-        public void EnvironmentSnapshotHandlerRestoresWeatherRngAndWorldTimeForClientLockstep()
+        [TestCase(true, false, false)]
+        [TestCase(false, false, false)]
+        [TestCase(false, true, false)]
+        [TestCase(false, false, true)]
+        public void EnvironmentSnapshotHandlerRestoresWeatherRngAndWorldTimeForClientLockstep(
+            bool worldReady, bool disconnectedBeforeReady, bool reboundBeforeReady)
         {
             var clockObject = new GameObject("Environment Snapshot World Time Clock");
             var worldObject = new GameObject("Environment Snapshot Creative World");
@@ -194,6 +223,9 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.Configure(null, manager);
                 SetBoundary(sync, ChunkAuthorityBoundary.ForClient(localClientId: 2, hostClientId: 0));
 
+                if (worldReady)
+                    FinishGeneration(sync);
+
                 var snapshot = new MultiplayerChunkAuthoritySync.EnvironmentSnapshotState(
                     WeatherState.HeavySnow,
                     weatherTicks: 3210,
@@ -221,6 +253,39 @@ namespace Blockiverse.Tests.Networking.EditMode
                 finally
                 {
                     writer.Dispose();
+                }
+
+                if (!worldReady)
+                {
+                    Assert.That(sync.Diagnostics.AppliedEnvironmentSnapshotCount, Is.Zero,
+                        "Do not apply a new session's sky to the previous world while terrain is generating.");
+                    Assert.That(manager.WorldTimeClock.TotalElapsedTicks, Is.Zero);
+                    if (disconnectedBeforeReady)
+                    {
+                        MethodInfo stopped = typeof(MultiplayerChunkAuthoritySync).GetMethod(
+                            "HandleClientStopped", BindingFlags.NonPublic | BindingFlags.Instance);
+                        Assert.That(stopped, Is.Not.Null);
+                        stopped.Invoke(sync, new object[] { false });
+                    }
+
+                    if (reboundBeforeReady)
+                    {
+                        sync.Configure(null, null);
+                        sync.Configure(null, manager);
+                        SetBoundary(sync, ChunkAuthorityBoundary.ForClient(localClientId: 2, hostClientId: 0));
+                    }
+
+                    manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(
+                        registry, settings, new FlatBuilderPreset(registry, settings).Generate(),
+                        CreativeWorldGenerationPreset.SurvivalLite));
+                    FinishGeneration(sync);
+                    if (disconnectedBeforeReady || reboundBeforeReady)
+                    {
+                        Assert.That(sync.Diagnostics.AppliedEnvironmentSnapshotCount, Is.Zero);
+                        Assert.That(manager.WorldTimeClock.TotalElapsedTicks, Is.Zero);
+                        Assert.That(manager.GetWeatherSyncState().Ticks, Is.Zero);
+                        return;
+                    }
                 }
 
                 WeatherSyncState restored = manager.GetWeatherSyncState();
@@ -366,6 +431,14 @@ namespace Blockiverse.Tests.Networking.EditMode
             Material material = new(Shader.Find("Sprites/Default"));
             material.mainTexture = atlasTexture;
             return material;
+        }
+
+        static void FinishGeneration(MultiplayerChunkAuthoritySync sync)
+        {
+            MethodInfo finish = typeof(MultiplayerChunkAuthoritySync).GetMethod(
+                "CompleteGenerationSnapshot", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.That(finish, Is.Not.Null);
+            finish.Invoke(sync, null);
         }
 
         static void SetBoundary(MultiplayerChunkAuthoritySync sync, ChunkAuthorityBoundary boundary)

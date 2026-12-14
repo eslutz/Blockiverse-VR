@@ -13,7 +13,6 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -110,6 +109,7 @@ namespace Blockiverse.Editor
             EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
             EnsureXrRigCreativeFlight(rig, inputRig);
+            EnsureComponent<BlockiverseEquippedToolPresenter>(rig);
             EnsureXrRigFeedback(rig, inputRig);
             EnsureXrRigGameMenus(rig, inputRig);
             return rig;
@@ -191,6 +191,7 @@ namespace Blockiverse.Editor
             EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
             EnsureXrRigCreativeFlight(rig, inputRig);
+            EnsureComponent<BlockiverseEquippedToolPresenter>(rig);
             EnsureXrRigFeedback(rig, inputRig);
             EnsureXrRigGameMenus(rig, inputRig);
             RemoveMissingScriptComponents(rig);
@@ -343,7 +344,7 @@ namespace Blockiverse.Editor
             rayOrigin ??= controller.transform;
 
             GameObject interactionRayObject = EnsureChild(controller.transform, InteractionRayName);
-            interactionRayObject.layer = controller.layer;
+            interactionRayObject.layer = BlockiverseProject.InteractionLayerIndex;
             interactionRayObject.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             interactionRayObject.SetActive(true);
 
@@ -382,6 +383,7 @@ namespace Blockiverse.Editor
             teleportRay.uiPressInput = MakeUnusedButtonReader(teleportRay.uiPressInput, "UI Press");
             teleportRay.uiScrollInput = MakeVector2Reader(teleportRay.uiScrollInput, "UI Scroll", null);
             ConfigureLineVisual(teleportRayObject, pointerMaterial);
+            ConfigureLandingRing(teleportRayObject, pointerMaterial);
             teleportRayObject.SetActive(false);
             EditorUtility.SetDirty(teleportRay);
 
@@ -390,6 +392,33 @@ namespace Blockiverse.Editor
             EditorUtility.SetDirty(mediator);
 
             return interactionRay;
+        }
+
+        // XRI positions and hides this child with the actual valid hit. One
+        // world-space footprint shows the space the player needs on arrival.
+        static void ConfigureLandingRing(GameObject arc, Material pointerMaterial)
+        {
+            var marker = EnsureChild(arc.transform, "Landing Ring");
+            marker.layer = arc.layer;
+            marker.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            marker.SetActive(false);
+            var ring = EnsureComponent<LineRenderer>(marker);
+            BlockiverseRayDefaults.ConfigureLineVisual(ring, null, pointerMaterial, PointerLineColor);
+            ring.useWorldSpace = false;
+            ring.loop = true;
+            ring.startWidth = ring.endWidth = .032f;
+            ring.positionCount = 32;
+            for (int i = 0; i < ring.positionCount; ++i)
+            {
+                float angle = i * (2f * Mathf.PI / ring.positionCount);
+                ring.SetPosition(i, new Vector3(
+                    BlockiverseInputRig.BodyRadiusMeters * Mathf.Cos(angle), .025f,
+                    BlockiverseInputRig.BodyRadiusMeters * Mathf.Sin(angle)));
+            }
+            var line = arc.GetComponent<XRInteractorLineVisual>();
+            line.reticle = marker;
+            EditorUtility.SetDirty(line);
+            EditorUtility.SetDirty(ring);
         }
 
         static void ConfigureLineVisual(GameObject rayObject, Material pointerMaterial)
@@ -499,6 +528,7 @@ namespace Blockiverse.Editor
             // all and left the surviving UI Toolkit inventory and crafting screens with no icons.
             // Nothing would have failed loudly; the icons would just be missing.
             EnsureItemIconLibrary(rig);
+            EnsureComponent<BlockiverseGroundItemPresenter>(rig);
 
             MetaHorizonAvatarProvider avatarProvider = EnsureComponent<MetaHorizonAvatarProvider>(rig);
             BlockiverseMetaAvatarPresenter avatarPresenter = EnsureComponent<BlockiverseMetaAvatarPresenter>(rig);
@@ -702,6 +732,7 @@ namespace Blockiverse.Editor
             CreativeInteractionController controller = null)
         {
             BlockiverseFeedbackSettings feedbackSettings = EnsureComponent<BlockiverseFeedbackSettings>(rig);
+            feedbackSettings.AmbienceVolume = BlockiverseFeedbackSettings.DefaultAmbienceVolume;
 
             BlockiverseAudioCuePlayer audioCuePlayer = EnsureComponent<BlockiverseAudioCuePlayer>(rig);
             ConfigureGeneratedAudioClips(audioCuePlayer);
@@ -730,7 +761,13 @@ namespace Blockiverse.Editor
             // Survival command + multiplayer presence cues, and the weather/ambience driver —
             // both discover their runtime dependencies (sync, world manager) on enable.
             SurvivalFeedbackBridge survivalFeedback = EnsureComponent<SurvivalFeedbackBridge>(rig);
+            SetSerializedReference(survivalFeedback, "audioCuePlayer", audioCuePlayer);
+            SetSerializedReference(survivalFeedback, "vfxCuePlayer", vfxCuePlayer);
             WeatherFeedbackController weatherFeedback = EnsureComponent<WeatherFeedbackController>(rig);
+            Shader lightningShader = Shader.Find(LightningBoltView.ShaderName);
+            if (lightningShader == null)
+                throw new System.InvalidOperationException("The Blockiverse lightning shader is missing.");
+            weatherFeedback.Configure(audioCuePlayer, vfxCuePlayer, boltShader: lightningShader);
 
             // The sparse music bed: generated tracks per context (menu/day/night/cave).
             BlockiverseMusicController musicController = EnsureComponent<BlockiverseMusicController>(rig);
@@ -754,8 +791,7 @@ namespace Blockiverse.Editor
             locomotionFeedback.Configure(
                 rig.GetComponent<CharacterController>(),
                 audioCuePlayer,
-                gaitCycle,
-                UnityEngine.Object.FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include));
+                gaitCycle);
             EditorUtility.SetDirty(locomotionFeedback);
 
             // Water audio hangs off the swim provider's state machine, which is the only
@@ -767,6 +803,8 @@ namespace Blockiverse.Editor
 
             // Comfort + feedback settings persist across launches (PlayerPrefs).
             BlockiverseSettingsPersistence settingsPersistence = EnsureComponent<BlockiverseSettingsPersistence>(rig);
+            SetSerializedReference(settingsPersistence, "comfortSettings", rig.GetComponent<BlockiverseComfortSettings>());
+            SetSerializedReference(settingsPersistence, "feedbackSettings", feedbackSettings);
             EditorUtility.SetDirty(settingsPersistence);
             BlockiverseDominantHandResolver dominantHandResolver = EnsureComponent<BlockiverseDominantHandResolver>(rig);
             dominantHandResolver.Configure(rig.GetComponent<BlockiverseComfortSettings>());
@@ -796,6 +834,11 @@ namespace Blockiverse.Editor
         {
             foreach ((BlockiverseAudioCue cue, string assetName) in AudioCueAssets)
                 audioCuePlayer.ConfigureClip(cue, LoadAudioClip(assetName));
+
+            audioCuePlayer.ConfigureSwimStrokeClips(
+                LoadAudioClip("swim_stroke"),
+                LoadAudioClip("swim_stroke_02"),
+                LoadAudioClip("swim_stroke_03"));
 
             var materialBanks = new BlockiverseMaterialBank[MaterialAudioAssets.Length];
             for (int index = 0; index < MaterialAudioAssets.Length; index++)

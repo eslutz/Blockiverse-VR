@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Blockiverse.Core;
 using Blockiverse.Networking;
 
 namespace Blockiverse.Gameplay
@@ -77,6 +78,7 @@ namespace Blockiverse.Gameplay
 
         [SerializeField] BlockiverseFeedbackSettings feedbackSettings;
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
         [SerializeField] AudioClip menuTrackClip;
         [SerializeField] AudioClip dayTrackClip;
         [SerializeField] AudioClip nightTrackClip;
@@ -119,6 +121,7 @@ namespace Blockiverse.Gameplay
         void OnEnable()
         {
             rng ??= new System.Random();
+            nextPollTime = 0f;
             EnsureMusicSource();
             DiscoverDependencies();
             currentContext = BlockiverseMusicContext.None;
@@ -128,12 +131,22 @@ namespace Blockiverse.Gameplay
         void OnDisable()
         {
             if (musicSource != null)
+            {
                 musicSource.Stop();
+                musicSource.clip = null;
+            }
+            switchFadeEndTime = float.NegativeInfinity;
             currentContext = BlockiverseMusicContext.None;
         }
 
         void Update()
         {
+            // A track can end during the duck, or on the very frame we discover a
+            // new context. Settle it first so the long gap cannot overwrite the
+            // shorter wait selected by UpdateContext.
+            if (musicSource != null && !musicSource.isPlaying && musicSource.clip != null)
+                FinishTrack();
+
             if (Time.time >= nextPollTime)
             {
                 nextPollTime = Time.time + PollIntervalSeconds;
@@ -147,25 +160,29 @@ namespace Blockiverse.Gameplay
             {
                 UpdatePlayingTrack();
             }
-            else if (musicSource.clip != null)
-            {
-                // The track ran out on its own — rest through a long gap before the next one.
-                musicSource.clip = null;
-                nextTrackTime = Time.time + BlockiverseMusicScheduling.RollGapSeconds(rng);
-            }
             else if (Time.time >= nextTrackTime)
             {
                 TryStartTrack();
             }
         }
 
+        void FinishTrack()
+        {
+            bool changing = !float.IsNegativeInfinity(switchFadeEndTime);
+            musicSource.clip = null;
+            switchFadeEndTime = float.NegativeInfinity;
+            nextTrackTime = Time.time + (changing
+                ? BlockiverseMusicScheduling.FirstTrackDelaySeconds
+                : BlockiverseMusicScheduling.RollGapSeconds(rng));
+        }
+
         void UpdateContext()
         {
             DiscoverDependencies();
 
-            bool worldActive = worldManager != null && worldManager.World != null;
+            bool worldActive = !BlockiverseRuntimeState.InTitleWorld && worldManager != null && worldManager.World != null;
             BlockiverseMusicContext resolved = BlockiverseMusicScheduling.ResolveContext(
-                worldActive, worldActive && IsHeadUnderground(), ResolveNormalizedTime());
+                worldActive, worldActive && IsInCave(), ResolveNormalizedTime());
 
             if (resolved == currentContext)
                 return;
@@ -177,7 +194,8 @@ namespace Blockiverse.Gameplay
             {
                 // Duck the stale context's track out quickly; the regular scheduler then starts
                 // the new context's track after a short lead-in.
-                switchFadeEndTime = Time.time + BlockiverseMusicScheduling.SwitchFadeOutSeconds;
+                if (float.IsNegativeInfinity(switchFadeEndTime))
+                    switchFadeEndTime = Time.time + BlockiverseMusicScheduling.SwitchFadeOutSeconds;
             }
             else
             {
@@ -201,9 +219,7 @@ namespace Blockiverse.Gameplay
                 if (switchFade <= 0.0f)
                 {
                     musicSource.Stop();
-                    musicSource.clip = null;
-                    switchFadeEndTime = float.NegativeInfinity;
-                    nextTrackTime = Time.time + BlockiverseMusicScheduling.FirstTrackDelaySeconds;
+                    FinishTrack();
                     return;
                 }
             }
@@ -237,12 +253,11 @@ namespace Blockiverse.Gameplay
                 ? worldManager.WorldTimeClock.NormalizedTime
                 : 0.25f;
 
-        // Underground = no sky above the head cell, the shared sky-map answer the ambience driver
-        // also uses (CreativeWorldManager.IsHeadUnderground).
-        bool IsHeadUnderground()
+        bool IsInCave()
         {
-            Camera head = Camera.main;
-            return head != null && worldManager.IsHeadUnderground(head.transform.position);
+            Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
+            return head != null && head.isActiveAndEnabled && WeatherExposure.Sample(worldManager.World,
+                CreativeInteractionController.ToBlockPosition(head.transform.position)).IsCave;
         }
 
         void EnsureMusicSource()
@@ -265,8 +280,7 @@ namespace Blockiverse.Gameplay
             if (!Application.isPlaying)
                 return;
 
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
 
             if (feedbackSettings == null)
                 feedbackSettings = GetComponent<BlockiverseFeedbackSettings>();

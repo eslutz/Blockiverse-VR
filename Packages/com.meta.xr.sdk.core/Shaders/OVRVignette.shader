@@ -6,6 +6,7 @@
         [Enum(UnityEngine.Rendering.BlendMode)]_BlendSrc ("Blend Source", Int) = 1
         [Enum(UnityEngine.Rendering.BlendMode)]_BlendDst ("Blend Destination", Int) = 0
         [Toggle]_ZWrite ("Z Write", Int) = 0
+        [Enum(UnityEngine.Rendering.CompareFunction)]_ZTest ("ZTest", Int) = 4
         _StencilRef ("Stencil Ref", Int) = 0
         [Enum(UnityEngine.Rendering.StencilOp)]_StencilOp ("Stencil Op", Int) = 0
         _ColorMask ("Color Mask", Int) = 15
@@ -17,7 +18,7 @@
         Pass
         {
             Blend [_BlendSrc] [_BlendDst]
-            ZTest Always
+            ZTest [_ZTest]
             ZWrite [_ZWrite]
             Cull Off
             ColorMask [_ColorMask]

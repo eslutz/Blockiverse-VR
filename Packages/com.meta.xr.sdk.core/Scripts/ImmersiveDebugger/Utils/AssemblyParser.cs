@@ -23,10 +23,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Meta.XR.Util;
 using UnityEngine;
 using Assembly = System.Reflection.Assembly;
+using Meta.XR.Compat;
 #if UNITY_EDITOR
 using Meta.XR.Editor.Callbacks;
 using Meta.XR.Editor.Reflection;
@@ -57,8 +59,11 @@ namespace Meta.XR.ImmersiveDebugger.Utils
         private static Func<bool> _enabledDelegate = GetImmersiveDebuggerEnabled;
         public static bool Enabled => _enabledDelegate.Invoke();
 
-        private static Assembly[] GetAllAssemblies() => AppDomain.CurrentDomain.GetAssemblies();
-        private static Func<Assembly[]> _assembliesDelegate = GetAllAssemblies;
+        private static System.Collections.Generic.IReadOnlyList<Assembly> GetAllAssemblies()
+        {
+            return OVRUnityObjectCompat.GetLoadedAssemblies();
+        }
+        private static Func<System.Collections.Generic.IReadOnlyList<Assembly>> _assembliesDelegate = GetAllAssemblies;
 
         private static RuntimeSettings _prebakedRuntimeSettings;
 
@@ -124,14 +129,18 @@ namespace Meta.XR.ImmersiveDebugger.Utils
             _assembliesParsed = false;
             _types.Clear();
             _prebakedRuntimeSettings = !ignorePrebakedAsset ? RuntimeSettings.Instance : null;
-            await Task.Run(LoadAssembliesAsync);
+            // Snapshot on the main thread: on 6000.4+ GetLoadedAssemblies() resolves to
+            // UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies(), a UnityEngine API
+            // with main-thread affinity. Capturing here keeps the background scan to pure
+            // System.Reflection work.
+            var assemblies = _assembliesDelegate.Invoke();
+            await Task.Run(() => LoadAssembliesAsync(assemblies));
             OnAssemblyParsed?.Invoke(_types);
             _assembliesParsed = true;
         }
 
-        private static Task LoadAssembliesAsync()
+        private static Task LoadAssembliesAsync(System.Collections.Generic.IReadOnlyList<Assembly> assemblies)
         {
-            var assemblies = _assembliesDelegate.Invoke();
             foreach (Assembly assembly in assemblies)
             {
 #if UNITY_EDITOR

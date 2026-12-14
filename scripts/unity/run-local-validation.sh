@@ -10,7 +10,9 @@ APK_PATH="${1:-/tmp/blockiverse-vr-development.apk}"
 
 cd "$PROJECT_ROOT"
 
-bash -n scripts/unity/*.sh
+for script in scripts/unity/*.sh; do
+  bash -n "$script"
+done
 scripts/unity/run-tests.sh
 scripts/unity/build-development-apk.sh "$APK_PATH"
 

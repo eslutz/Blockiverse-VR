@@ -1,78 +1,159 @@
-<engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" editor-extension-mode="False">
-    <!--
-        Survival inventory screen (screen id inventory), UI Toolkit port of the generated
-        SurvivalInventoryPanel: ten paged slots (hotbar page first), hotbar selection, prev/next
-        paging, Close. Slot count labels, the hotbar readout and the page label are dynamic text
-        rendered by InventoryScreenController through UiText, so they carry no static literals.
-        Slot icons are plain VisualElements whose backgroundImage the controller sets from
-        BlockiverseItemIconLibrary sprites. The pager glyphs are non-lexical and need no
-        localization binding. Slot element names are 1-based to match the generated uGUI
-        panel's "Slot N" children.
-    -->
+<engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
-        <engine:VisualElement name="bv-header" class="hs-screen__header" picking-mode="Ignore">
-            <engine:Label name="bv-title" text="Inventory" picking-mode="Ignore" class="hs-screen__title">
+        <engine:VisualElement name="bv-header" class="hs-screen__header inv-row" picking-mode="Ignore">
+            <engine:Label name="bv-title" text="Inventory" class="hs-screen__title" picking-mode="Ignore">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.survival.inventory" />
                 </Bindings>
             </engine:Label>
-            <engine:Label name="bv-hotbar-label" picking-mode="Ignore" class="hs-secondary hs-figures" />
-        </engine:VisualElement>
-
-        <engine:VisualElement name="bv-content" class="hs-screen__content inv-grid" picking-mode="Ignore">
-            <engine:Button name="bv-slot-1" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-1-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-1-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-2" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-2-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-2-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-3" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-3-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-3-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-4" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-4-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-4-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-5" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-5-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-5-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-6" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-6-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-6-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-7" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-7-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-7-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-8" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-8-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-8-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-9" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-9-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-9-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-            <engine:Button name="bv-slot-10" class="hs-button inv-slot">
-                <engine:VisualElement name="bv-slot-10-icon" picking-mode="Ignore" class="inv-slot__icon" />
-                <engine:Label name="bv-slot-10-label" picking-mode="Ignore" class="hs-figures inv-slot__count" />
-            </engine:Button>
-        </engine:VisualElement>
-
-        <engine:VisualElement name="bv-pager" class="inv-pager" picking-mode="Ignore">
-            <engine:Button name="bv-prev-page" text="&lt;" class="hs-button inv-pager__cycle" />
-            <engine:Label name="bv-page-label" picking-mode="Ignore" class="hs-secondary hs-figures inv-pager__label" />
-            <engine:Button name="bv-next-page" text="&gt;" class="hs-button inv-pager__cycle" />
-        </engine:VisualElement>
-
-        <engine:VisualElement name="bv-footer" class="hs-screen__footer" picking-mode="Ignore">
-            <engine:Button name="bv-close" text="Close" class="hs-button inv-close">
+            <engine:Label name="bv-needs" class="hs-caption" picking-mode="Ignore" />
+            <engine:Button name="bv-close" text="Close" class="hs-button">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />
                 </Bindings>
+            </engine:Button>
+        </engine:VisualElement>
+        <engine:VisualElement name="bv-content" class="hs-screen__content inv-row" picking-mode="Ignore">
+            <engine:VisualElement class="inv-pages" picking-mode="Ignore">
+                <engine:Label name="bv-backpack-heading" text="BACKPACK" class="hs-kicker" picking-mode="Ignore">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.backpack" />
+                    </Bindings>
+                </engine:Label>
+                <engine:VisualElement class="inv-grid" picking-mode="Ignore">
+                    <engine:Button name="bv-pack-slot-1" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-1-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-1-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-2" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-2-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-2-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-3" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-3-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-3-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-4" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-4-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-4-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-5" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-5-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-5-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-6" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-6-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-6-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-7" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-7-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-7-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-8" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-8-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-8-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-9" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-9-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-9-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                    <engine:Button name="bv-pack-slot-10" class="hs-slot inv-slot" focusable="true" picking-mode="Position">
+                        <engine:VisualElement name="bv-pack-slot-10-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                        <engine:Label name="bv-pack-slot-10-label" picking-mode="Ignore" class="hs-slot__count" />
+                        <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+                    </engine:Button>
+                </engine:VisualElement>
+                <engine:VisualElement name="bv-pager" class="inv-row" picking-mode="Ignore">
+                    <engine:Button name="bv-prev-page" text="&lt;" class="hs-button inv-pager__cycle" />
+                    <engine:Label name="bv-page-label" picking-mode="Ignore" class="hs-secondary hs-figures" />
+                    <engine:Button name="bv-next-page" text="&gt;" class="hs-button inv-pager__cycle" />
+                </engine:VisualElement>
+            </engine:VisualElement>
+            <engine:VisualElement class="hs-detail inv-detail" picking-mode="Ignore">
+                <engine:VisualElement name="bv-item-preview" class="inv-preview" picking-mode="Ignore" />
+                <engine:Label name="bv-item-count" class="hs-body" picking-mode="Ignore" />
+                <engine:Button name="bv-swap" class="hs-button hs-button--primary" />
+                <engine:VisualElement name="bv-item-actions" class="inv-row" picking-mode="Ignore">
+                    <engine:Button name="bv-hold-use" class="hs-button hs-button--primary inv-action" />
+                    <engine:Button name="bv-drop-one" text="Drop One" class="hs-button inv-action inv-action--last">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.action.inventory.drop_one" />
+                        </Bindings>
+                    </engine:Button>
+                </engine:VisualElement>
+                <engine:Label name="bv-swap-hint" class="hs-caption" picking-mode="Ignore" />
+            </engine:VisualElement>
+        </engine:VisualElement>
+        <engine:VisualElement class="inv-row" picking-mode="Ignore">
+            <engine:Label name="bv-hotbar-label" picking-mode="Ignore" class="hs-kicker hs-figures" />
+            <engine:VisualElement class="journal-name-cell" picking-mode="Ignore">
+                <engine:Label name="bv-slot-name" picking-mode="Ignore" class="hs-slot-name" />
+            </engine:VisualElement>
+            <engine:Button name="bv-handcraft" text="Handcraft" class="hs-button">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.handcraft" />
+                </Bindings>
+            </engine:Button>
+        </engine:VisualElement>
+        <engine:VisualElement class="inv-row inv-belt" picking-mode="Ignore">
+            <engine:Button name="bv-slot-1" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-1-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-1-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-2" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-2-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-2-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-3" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-3-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-3-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-4" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-4-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-4-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-5" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-5-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-5-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-6" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-6-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-6-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-7" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-7-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-7-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-8" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-8-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-8-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-9" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-9-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-9-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
+            </engine:Button>
+            <engine:Button name="bv-slot-10" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">
+                <engine:VisualElement name="bv-slot-10-icon" picking-mode="Ignore" class="hs-slot__icon" />
+                <engine:Label name="bv-slot-10-label" picking-mode="Ignore" class="hs-slot__count" />
+                <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
             </engine:Button>
         </engine:VisualElement>
     </engine:VisualElement>

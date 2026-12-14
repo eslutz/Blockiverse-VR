@@ -4,16 +4,8 @@ using UnityEngine;
 namespace Blockiverse.Gameplay
 {
     // Bubbles rising past a submerged player.
-    //
-    // Underwater had fog and a camera-clear swap and nothing else, so being under the surface read
-    // as "the screen went blue" rather than as being in water. Bubbles are the cheapest cue that
-    // sells it: they establish which way is up, they give the water a sense of depth and motion,
-    // and they only exist while the player is actually under.
-    //
-    // Built like the precipitation volume and for the same reason: ONE continuous emitter in WORLD
-    // simulation space, following the head in position only. World space is what lets bubbles rise
-    // PAST the player instead of travelling with them, and taking position without rotation is what
-    // stops a snap turn dragging the whole column around.
+    // A world-space column rises past the viewer. Its particles stay put when
+    // the head or the XR origin turns.
     [DisallowMultipleComponent]
     public sealed class BlockiverseBubbleVolume : MonoBehaviour
     {
@@ -21,14 +13,14 @@ namespace Blockiverse.Gameplay
         // wide column reads as a curtain rather than as something coming off you.
         public const float VolumeWidthMeters = 2.6f;
         public const float VolumeDepthMeters = 2.6f;
-        public const float SpawnDepthMeters = 2.2f;
+        public const float SpawnDepthMeters = 1.05f;
 
         public const float MaxBubblesPerSecond = 14.0f;
         public const float RiseSpeedMetersPerSecond = 0.75f;
 
         // Long enough to travel well past the head from below, so they read as continuous rather
         // than as popping into existence at eye level.
-        public const float LifetimeSeconds = 5.5f;
+        public const float LifetimeSeconds = 4.2f;
 
         public const float RampSeconds = 0.6f;
 
@@ -36,60 +28,123 @@ namespace Blockiverse.Gameplay
         // the same cheerful stream freshwater gets.
         public const float EmberflowRateScale = 0.35f;
 
+        const int Capacity = 96;
+        const float SpawnBandThickness = .40f;
+        readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[Capacity];
         ParticleSystem particles;
-        ParticleSystemRenderer particleRenderer;
         Transform head;
-        Sprite bubbleSprite;
-        MaterialPropertyBlock propertyBlock;
+        CreativeWorldManager worldManager;
+        Texture2D bubbleTexture;
         float targetRate;
         float currentRate;
-        FluidFamily activeFamily = FluidFamily.Freshwater;
+        bool reduced;
+        FluidFamily activeFamily;
+        bool leftStroke;
 
         public float CurrentEmissionRate => currentRate;
+        public int LiveCount => particles != null ? particles.particleCount : 0;
 
-        public void Configure(Transform headTransform, Material particleMaterial, Sprite sprite)
+        public void Configure(Transform headTransform, Material particleMaterial, CreativeWorldManager manager)
         {
+            if (headTransform != head || worldManager != manager)
+                StopImmediately();
             head = headTransform;
-            bubbleSprite = sprite;
+            worldManager = manager;
             EnsureParticles(particleMaterial);
         }
 
-        // `submergedBlend` is the water view's 0..1, so bubbles fade in with the rest of the
-        // underwater treatment rather than snapping on at the waterline.
-        public void SetSubmerged(float submergedBlend, FluidFamily family)
+        public void SetSubmerged(float submergedBlend, FluidFamily family, bool reduceParticles = false)
         {
-            submergedBlend = Mathf.Clamp01(submergedBlend);
-
+            if (submergedBlend <= 0f || family != activeFamily || (reduceParticles && !reduced))
+                StopImmediately();
             if (family != activeFamily)
             {
                 activeFamily = family;
                 ApplyFamily(family);
             }
 
-            float scale = family == FluidFamily.Emberflow ? EmberflowRateScale : 1.0f;
-            targetRate = MaxBubblesPerSecond * submergedBlend * scale;
+            reduced = reduceParticles;
+            float scale = family == FluidFamily.Emberflow ? EmberflowRateScale : 1f;
+            targetRate = MaxBubblesPerSecond * Mathf.Clamp01(submergedBlend) * scale * (reduced ? .25f : 1f);
         }
+
+        public void Stroke()
+        {
+            if (particles == null || head == null || targetRate <= 0f || reduced || activeFamily == FluidFamily.Emberflow)
+                return;
+            // Alternate sides outside the central sightline. Leave the burst in
+            // the water when the player moves away.
+            leftStroke = !leftStroke;
+            var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, forward);
+            Vector3 origin = head.position + forward * 1.05f + right * (leftStroke ? -.40f : .40f) - Vector3.up * .38f;
+            for (int i = 0; i < 6; i++)
+            {
+                var particle = new ParticleSystem.EmitParams
+                {
+                    position = origin + forward * (i * .05f) + right * (.08f * Mathf.Sin(i * 2f)),
+                    velocity = Vector3.up * (.5f + i * .066f) - forward * .15f,
+                    startSize = .035f + i * .008f,
+                    startLifetime = 1.4f
+                };
+                particles.Emit(particle, 1);
+            }
+        }
+
+        public void StopImmediately()
+        {
+            currentRate = targetRate = 0f;
+            if (particles == null || (particles.isStopped && particles.particleCount == 0))
+                return;
+            var emission = particles.emission;
+            emission.rateOverTime = 0f;
+            particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        void OnDisable() => StopImmediately();
+
+        void OnDestroy() => AtmosphericParticleMask.Release(bubbleTexture);
 
         void LateUpdate()
         {
-            if (particles == null)
+            if (particles == null || targetRate <= 0f)
                 return;
-
-            if (head != null)
-                transform.position = head.position;
-
-            currentRate = Mathf.MoveTowards(
-                currentRate, targetRate, (MaxBubblesPerSecond / RampSeconds) * Time.deltaTime);
-
-            ParticleSystem.EmissionModule emission = particles.emission;
+            if (head == null || worldManager == null || worldManager.World == null)
+            {
+                StopImmediately();
+                return;
+            }
+            // Keep the emitter above the bed even when the listener ducks in
+            // one block of water. Otherwise all bubbles spawn inside terrain
+            // and the family check removes every one on the next frame.
+            Vector3 eye = head.position;
+            float bottom = Mathf.Floor(eye.y);
+            if (worldManager.TryGetFluidFamilyAt(new Vector3(eye.x, bottom - .5f, eye.z), out var below) &&
+                below == activeFamily)
+                bottom -= 1f;
+            float minimum = bottom + .05f + SpawnBandThickness * .5f + SpawnDepthMeters;
+            transform.position = new Vector3(eye.x, Mathf.Max(eye.y, minimum), eye.z);
+            currentRate = Mathf.MoveTowards(currentRate, targetRate, (MaxBubblesPerSecond / RampSeconds) * Time.deltaTime);
+            var emission = particles.emission;
             emission.rateOverTime = currentRate;
+            if (!particles.isPlaying)
+                particles.Play(false);
 
-            bool shouldPlay = currentRate > 0.01f;
-
-            if (shouldPlay && !particles.isPlaying)
-                particles.Play();
-            else if (!shouldPlay && particles.isPlaying)
-                particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmitting);
+            // Pop at the real surface or a solid boundary. Do not let a large
+            // billboard intersect either eye. A single fixed buffer covers all bubbles.
+            int count = particles.GetParticles(buffer);
+            bool changed = false;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 point = buffer[i].position;
+                if ((eye - point).sqrMagnitude >= .45f * .45f &&
+                    worldManager.TryGetFluidFamilyAt(point, out var family) && family == activeFamily)
+                    continue;
+                buffer[i].remainingLifetime = -1f;
+                changed = true;
+            }
+            if (changed)
+                particles.SetParticles(buffer, count);
         }
 
         void ApplyFamily(FluidFamily family)
@@ -103,9 +158,9 @@ namespace Blockiverse.Gameplay
             {
                 // Bright and lightly tinted by the fluid they are rising through, so they read
                 // against the fog rather than disappearing into it.
-                FluidFamily.Brine => new Color(0.78f, 0.95f, 0.92f, 0.62f),
+                FluidFamily.Brine => new Color(0.78f, 0.95f, 0.92f, 0.90f),
                 FluidFamily.Emberflow => new Color(1.0f, 0.72f, 0.42f, 0.55f),
-                _ => new Color(0.82f, 0.93f, 1.0f, 0.60f),
+                _ => new Color(0.82f, 0.93f, 1.0f, 0.90f),
             };
 
             main.startSpeed = family == FluidFamily.Emberflow
@@ -118,29 +173,29 @@ namespace Blockiverse.Gameplay
             if (particles != null)
                 return;
 
-            // NOT `??`. The null-coalescing operator uses plain reference equality, which bypasses
-            // UnityEngine.Object's overloaded == -- so a destroyed-or-missing component comes back
-            // as a "fake null" that ?? happily accepts, AddComponent never runs, and the first
-            // module write throws "Do not create your own module instances".
-            ParticleSystem existing = gameObject.GetComponent<ParticleSystem>();
-            particles = existing != null ? existing : gameObject.AddComponent<ParticleSystem>();
-
+            particles = GetComponent<ParticleSystem>();
+            if (particles == null)
+                particles = gameObject.AddComponent<ParticleSystem>();
+            particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             ParticleSystem.MainModule main = particles.main;
             main.playOnAwake = false;
             main.loop = true;
+            // The small emitter starts below and often just behind both eyes.
+            // Simulate the bounded stream until it rises into the frustum.
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
             // WORLD. In Local space every bubble is welded to the rig and rises with the player
             // rather than past them, which is the opposite of the cue.
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 120;
+            main.maxParticles = Capacity;
             main.gravityModifier = 0.0f;
             main.startLifetime = LifetimeSeconds;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.075f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.034f, 0.085f);
 
             ParticleSystem.ShapeModule shape = particles.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(VolumeWidthMeters, 0.4f, VolumeDepthMeters);
+            shape.scale = new Vector3(VolumeWidthMeters, VolumeDepthMeters, SpawnBandThickness);
             shape.position = new Vector3(0.0f, -SpawnDepthMeters, 0.0f);
             // Straight up. The default cone fires along local +Z, i.e. sideways.
             shape.rotation = new Vector3(-90.0f, 0.0f, 0.0f);
@@ -156,8 +211,7 @@ namespace Blockiverse.Gameplay
             noise.strength = 0.22f;
             noise.frequency = 0.6f;
 
-            particleRenderer = gameObject.GetComponent<ParticleSystemRenderer>();
-
+            var particleRenderer = gameObject.GetComponent<ParticleSystemRenderer>();
             if (particleRenderer != null)
             {
                 if (particleMaterial != null)
@@ -168,20 +222,17 @@ namespace Blockiverse.Gameplay
                 particleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 particleRenderer.receiveShadows = false;
 
-                if (bubbleSprite != null && bubbleSprite.texture != null)
-                {
-                    propertyBlock ??= new MaterialPropertyBlock();
-                    propertyBlock.Clear();
-                    particleRenderer.GetPropertyBlock(propertyBlock);
-                    propertyBlock.SetTexture(BaseMapId, bubbleSprite.texture);
-                    propertyBlock.SetTexture(MainTexId, bubbleSprite.texture);
-                    particleRenderer.SetPropertyBlock(propertyBlock);
-                }
+                bubbleTexture = AtmosphericParticleMask.Create(AtmosphericParticleMask.Shape.Bubble);
+                var block = new MaterialPropertyBlock();
+                block.SetTexture(BaseMapId, bubbleTexture);
+                block.SetTexture(MainTexId, bubbleTexture);
+                particleRenderer.SetPropertyBlock(block);
             }
-
             ApplyFamily(activeFamily);
         }
 
+        // One small, mip-filtered faceted ring. A soft body, a bright inner
+        // edge and an off-centre glint read as air against both rock and sky.
         static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
     }

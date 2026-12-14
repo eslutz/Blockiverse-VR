@@ -12,15 +12,17 @@ namespace Blockiverse.Networking
             ushort port,
             string hostName,
             int playerCount,
-            int maxPlayers)
+            int maxPlayers, string lobby = null)
         {
             Address = address;
             Port = port;
             HostName = hostName;
             PlayerCount = playerCount;
             MaxPlayers = maxPlayers;
+            Lobby = lobby;
         }
 
+        public string Lobby { get; }
         /// <summary>The host's IPv4 address, taken from the packet source rather than its contents.</summary>
         public string Address { get; }
 
@@ -68,17 +70,23 @@ namespace Blockiverse.Networking
             int playerCount,
             int maxPlayers,
             string hostName,
-            string joinCode)
+            string joinCode, string lobby = null)
         {
             string body = string.Join(
                 Separator.ToString(),
                 Magic,
-                ProtocolVersion.ToString(CultureInfo.InvariantCulture),
+                lobby == null ? ProtocolVersion.ToString(CultureInfo.InvariantCulture) : "2",
                 gamePort.ToString(CultureInfo.InvariantCulture),
                 playerCount.ToString(CultureInfo.InvariantCulture),
                 maxPlayers.ToString(CultureInfo.InvariantCulture),
                 SanitizeHostName(hostName));
 
+            if (lobby != null)
+            {
+                if (!QuestInvites.Valid(lobby))
+                    throw new ArgumentException(nameof(lobby));
+                body += Separator + lobby;
+            }
             string signature = BlockiverseLanPayloadSigning.ComputeSignatureBase64(body, joinCode);
             return Encoding.UTF8.GetBytes(body + Separator + signature);
         }
@@ -102,24 +110,16 @@ namespace Blockiverse.Networking
             if (string.IsNullOrWhiteSpace(sourceAddress))
                 return false;
 
-            string text;
-            try
-            {
-                text = Encoding.UTF8.GetString(payload);
-            }
-            catch (ArgumentException)
-            {
+            if (!BlockiverseLanPayloadSigning.TryDecode(payload, out string text))
                 return false;
-            }
 
             string[] parts = text.Split(Separator);
-            if (parts.Length != PartCount ||
-                parts[0] != Magic ||
-                parts[1] != ProtocolVersion.ToString(CultureInfo.InvariantCulture))
+            bool extended = parts.Length == PartCount + 1 && parts[1] == "2" && QuestInvites.Valid(parts[6]);
+            if (parts[0] != Magic || (!extended && (parts.Length != PartCount || parts[1] != "1")))
                 return false;
 
-            string body = string.Join(Separator.ToString(), parts, 0, FieldCount);
-            if (!BlockiverseLanPayloadSigning.VerifySignatureBase64(body, joinCode, parts[FieldCount]))
+            string body = string.Join(Separator.ToString(), parts, 0, parts.Length - 1);
+            if (!BlockiverseLanPayloadSigning.VerifySignatureBase64(body, joinCode, parts[parts.Length - 1]))
                 return false;
 
             if (!ushort.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out ushort gamePort) ||
@@ -139,7 +139,7 @@ namespace Blockiverse.Networking
                 gamePort,
                 SanitizeHostName(parts[5]),
                 playerCount,
-                maxPlayers);
+                maxPlayers, extended ? parts[6] : null);
             return true;
         }
 
@@ -149,22 +149,8 @@ namespace Blockiverse.Networking
         /// </summary>
         public static string SanitizeHostName(string hostName)
         {
-            if (string.IsNullOrWhiteSpace(hostName))
-                return "LAN Host";
-
-            var builder = new StringBuilder(MaxHostNameLength);
-            foreach (char character in hostName.Trim())
-            {
-                if (builder.Length >= MaxHostNameLength)
-                    break;
-
-                if (character == Separator || char.IsControl(character))
-                    continue;
-
-                builder.Append(character);
-            }
-
-            return builder.Length == 0 ? "LAN Host" : builder.ToString();
+            string name = BlockiverseNetworkDisplayText.SingleLine(hostName, MaxHostNameLength, Separator);
+            return name.Length == 0 ? "LAN Host" : name;
         }
     }
 }

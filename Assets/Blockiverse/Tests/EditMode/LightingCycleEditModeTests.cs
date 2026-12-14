@@ -95,6 +95,58 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(72)]
+        [TestCase(90)]
+        [TestCase(120)]
+        public void FullDayAtDisplayRateStaysAlignedWithTheSavedClock(int frequency)
+        {
+            var host = new GameObject("Day Clock");
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+                WorldTimeClock clock = host.AddComponent<WorldTimeClock>();
+                const float start = 0.22f;
+                clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, start, 1f);
+                float frame = 1f / frequency;
+                int frames = frequency * (int)WorldTimeClock.DefaultDayLengthSeconds;
+                for (int i = 0; i < frames; i++)
+                    clock.AdvanceRuntime(frame);
+
+                float beforeSave = clock.NormalizedTime;
+                Assert.That(beforeSave, Is.EqualTo(start).Within(0.000001f));
+                clock.RestoreElapsedTicks(clock.TotalElapsedTicks);
+                Assert.That(clock.NormalizedTime, Is.EqualTo(beforeSave).Within(1.01f / WorldConstants.TicksPerDay));
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void RestoringAbsoluteTimeDiscardsPreviousPartialTick()
+        {
+            var host = new GameObject("Fractional Clock");
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+                WorldTimeClock clock = host.AddComponent<WorldTimeClock>();
+                clock.Configure(1200f, 0.25f, 1f);
+                clock.AdvanceRuntime(0.04f);
+                clock.RestoreElapsedTicks(9123);
+                clock.AdvanceRuntime(0.025f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(9123));
+                clock.AdvanceRuntime(0.025f);
+                Assert.That(clock.TotalElapsedTicks, Is.EqualTo(9124));
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public void WorldTimeClockRestoreElapsedTicksZeroReturnsStartPhase()
         {
@@ -419,8 +471,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void ExactlyOneEmitterOwnsTheShadowSlotSoTheShaderCanTrustTheSliceIndex()
+        [TestCase(28, 28)]
+        [TestCase(2, 1)]
+        public void ExactlyOneEmitterOwnsTheShadowSlotSoTheShaderCanTrustTheSliceIndex(int x, int z)
         {
             // The voxel shader picks an occlusion term per light: a real shadow map for a light
             // that owns a shadow slice, the baked per-face emitterReach gate for one that does
@@ -432,8 +485,8 @@ namespace Blockiverse.Tests.EditMode
             var host = new GameObject("Glowwick Light Manager");
             host.transform.position = Vector3.zero;
 
-            var nearPosition = new BlockPosition(2, 2, 2);
-            var farPosition = new BlockPosition(28, 2, 28);
+            var nearPosition = new BlockPosition(1, 2, 2);
+            var farPosition = new BlockPosition(x, 2, z);
 
             try
             {

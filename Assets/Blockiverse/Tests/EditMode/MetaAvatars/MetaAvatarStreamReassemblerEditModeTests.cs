@@ -106,6 +106,23 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
         }
 
         [Test]
+        public void RejectsImpossibleFragmentCountsAndLateCompletedFramesIncludingAcrossWrap()
+        {
+            var receiver = new MetaAvatarStreamReassembler();
+            var fragment = new MetaAvatarStreamMessage(Sender, 1d, uint.MaxValue, 0, ushort.MaxValue, MakePattern(21));
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.False);
+            fragment.FragmentCount = 1;
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.True);
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.False);
+            fragment.FrameSequence = 0;
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.True);
+            fragment.FrameSequence = uint.MaxValue;
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.False);
+            receiver.Forget(Sender);
+            Assert.That(receiver.TryReassemble(fragment, out _, out _), Is.True);
+        }
+
+        [Test]
         public void FragmentOfNullOrEmptyReturnsZero()
         {
             var output = new List<MetaAvatarStreamMessage>();

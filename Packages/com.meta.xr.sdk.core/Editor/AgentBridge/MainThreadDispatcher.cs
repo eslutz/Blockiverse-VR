@@ -38,6 +38,9 @@ namespace Meta.XR.AI.AgentBridge
         private static readonly object _lock = new object();
         private static bool _started;
 
+        /// <summary>True when called on the editor's main thread.</summary>
+        internal static bool IsMainThread => UnityEditorInternal.InternalEditorUtility.CurrentThreadIsMainThread();
+
         static MainThreadDispatcher()
         {
             // Only hook into the editor update loop if the master toggle is enabled.
@@ -118,6 +121,26 @@ namespace Meta.XR.AI.AgentBridge
 
             resetEvent.Wait();
             return result;
+        }
+
+        /// <summary>
+        /// Run every queued action now. Main thread only; does nothing elsewhere.
+        /// </summary>
+        /// <returns>False when called off the main thread, where nothing ran.</returns>
+        /// <remarks>
+        /// The queue drains on <see cref="EditorApplication.update"/>, which stops while the editor is
+        /// minimized, whereas awaited continuations still run. Code that reads state providers update through
+        /// the queue (conversation messages, errors, session ids) flushes first so it sees every update.
+        /// </remarks>
+        internal static bool Flush()
+        {
+            if (!IsMainThread)
+            {
+                return false;
+            }
+
+            Update();
+            return true;
         }
 
         /// <summary>

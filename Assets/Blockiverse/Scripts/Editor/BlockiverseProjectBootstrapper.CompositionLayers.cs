@@ -142,7 +142,7 @@ namespace Blockiverse.Editor
 
             SetObjectLayer(controller, 0);
             SetObjectLayer(controller.Find(ControllerRayOriginName), 0);
-            SetObjectLayer(controller.Find(InteractionRayName), 0);
+            SetObjectLayer(controller.Find(InteractionRayName), BlockiverseProject.InteractionLayerIndex);
             SetObjectLayer(controller.Find(TeleportRayName), 0);
         }
 

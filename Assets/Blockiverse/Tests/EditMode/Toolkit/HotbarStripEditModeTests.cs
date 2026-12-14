@@ -259,7 +259,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
 
             // Bound directly via reflection rather than left to OnAwake's BindFromScene. The full
             // EditMode suite runs many fixtures in one shared domain, and BlockiverseSceneLookup.Find
-            // returns whichever MultiplayerSurvivalSync FindFirstObjectByType happens to enumerate
+            // returns whichever MultiplayerSurvivalSync FindAnyObjectByType happens to enumerate
             // first — a leftover instance from an unrelated fixture that has not been torn down.
             // These tests target the CurrentMode check inside Refresh()/Cycle(), not scene discovery,
             // so binding the exact instance this fixture created is what makes them deterministic.

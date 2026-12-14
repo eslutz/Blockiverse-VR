@@ -9,10 +9,8 @@
 #   the run reports green with a silently smaller suite. Totals do not catch it reliably either,
 #   because a change that adds cases can net out an assembly that vanished.
 #
-#   Three EditMode assemblies are small enough (MetaPlatform 8, MetaAvatars 16, SurvivalHealth 28)
-#   to disappear without visibly moving an ~880 total. The assembly NAME set is the invariant that
-#   survives that; per-assembly counts catch the narrower case of one test class failing to compile
-#   while its assembly survives.
+#   Small assemblies can disappear without visibly changing the total. Compare the
+#   assembly names as well as the number of cases actually included in the report.
 #
 # Assembly names are stable across branches and are asserted by default. Case COUNTS are
 # branch-specific (a feature branch legitimately adds tests), so they are compared only against a
@@ -53,47 +51,72 @@ EXPECTED_ASSEMBLIES = {
 }
 
 
-def read_suites(results_dir: Path, platform: str):
-    path = results_dir / f"{platform}.xml"
-    if not path.exists():
-        return None, path
+def read_suites(path: Path, platform: str, filtered: bool):
     root = ET.parse(path).getroot()
-    suites = {
-        s.get("name"): int(s.get("testcasecount") or 0)
-        for s in root.iter("test-suite")
-        if s.get("type") == "Assembly"
-    }
-    totals = {k: root.get(k) for k in ("total", "passed", "failed")}
-    return (suites, totals), path
+    marker = root.find("./test-suite/properties/property[@name='platform']")
+    if root.tag != "test-run" or marker is None or marker.get("value") != platform:
+        raise ValueError(f"expected a {platform} NUnit report")
+    cases = root.findall(".//test-case")
+    passed = sum(c.get("result") == "Passed" for c in cases)
+    if root.get("result") != "Passed" or root.get("failed") != "0" or not passed:
+        raise ValueError(f"no passing run (result={root.get('result')}, passed={passed}, failed={root.get('failed')})")
+    if int(root.get("total", "-1")) != len(cases) or int(root.get("passed", "-1")) != passed:
+        raise ValueError("NUnit totals do not match recorded cases")
+
+    suites = {}
+    for suite in root.iter("test-suite"):
+        if suite.get("type") != "Assembly":
+            continue
+        name = suite.get("name")
+        # Unity reports the whole assembly's testcasecount even when the filter
+        # includes only a single method. Count the cases in the XML instead.
+        actual = len(suite.findall(".//test-case"))
+        if not name or name in suites or actual == 0:
+            raise ValueError(f"invalid, empty or duplicate assembly {name!r}")
+        if not filtered and actual != int(suite.get("testcasecount", "-1")):
+            raise ValueError(f"incomplete assembly {name} ({actual} recorded). Use a full run for discovery.")
+        suites[name] = actual
+    if sum(suites.values()) != len(cases):
+        raise ValueError("NUnit cases outside the test assemblies")
+    return suites, len(cases), passed
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(add_help=True)
+    parser = argparse.ArgumentParser()
     parser.add_argument("--results-dir", default="TestResults/Unity")
+    parser.add_argument("--report", nargs=2, metavar=("PLATFORM", "PATH"), help="validate one specific report")
+    parser.add_argument("--filtered", action="store_true", help="check a filtered report without full discovery")
     parser.add_argument("--record", action="store_true", help="write current counts as a baseline")
     parser.add_argument("--against", metavar="FILE", help="baseline file to compare counts against")
     parser.add_argument("--exact", action="store_true", help="counts must match the baseline exactly")
     args = parser.parse_args()
 
-    if args.exact and not args.against:
-        print("--exact requires --against FILE", file=sys.stderr)
-        return 2
+    if args.exact and (not args.against or args.record):
+        parser.error("--exact requires --against FILE and cannot record a new baseline")
+    if args.filtered and not args.report:
+        parser.error("--filtered requires --report PLATFORM PATH")
+    if args.report and (args.against or args.record or args.report[0] not in EXPECTED_ASSEMBLIES):
+        parser.error("--report requires EditMode or PlayMode and cannot be used with baselines")
 
     results_dir = Path(args.results_dir)
+    reports = ([(args.report[0], Path(args.report[1]))] if args.report else
+               [(name, results_dir / f"{name}.xml") for name in ("EditMode", "PlayMode")])
     observed, failures = {}, []
 
-    for platform in ("EditMode", "PlayMode"):
-        result, path = read_suites(results_dir, platform)
-        if result is None:
-            print(f"{platform}: {path} not found — did the test run produce results?", file=sys.stderr)
+    for platform, path in reports:
+        if not path.is_file():
+            print(f"{platform}: {path} not found. Did the test run produce results?", file=sys.stderr)
             return 66
-
-        suites, totals = result
+        try:
+            suites, total, passed = read_suites(path, platform, args.filtered)
+        except (OSError, ET.ParseError, ValueError) as error:
+            print(f"{path}: {error}", file=sys.stderr)
+            return 1
         observed[platform] = suites
+        print(f"\n{platform}  total={total} passed={passed} assemblies={len(suites)}")
+        if args.filtered:
+            return 0
         expected = EXPECTED_ASSEMBLIES[platform]
-
-        print(f"\n{platform}  total={totals['total']} passed={totals['passed']} "
-              f"failed={totals['failed']}  assemblies={len(suites)}")
 
         for name in sorted(expected | set(suites)):
             if name not in suites:
@@ -104,13 +127,13 @@ def main() -> int:
             else:
                 print(f"      {suites[name]:>4}  {name}")
 
-    if args.record:
+    if args.record and not failures:
         target = Path(args.against) if args.against else results_dir / "suite-baseline.json"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(observed, indent=2, sort_keys=True) + "\n")
         print(f"\nRecorded baseline -> {target}")
 
-    elif args.against:
+    elif args.against and not args.record:
         baseline_path = Path(args.against)
         if not baseline_path.exists():
             print(f"\nbaseline {baseline_path} not found; record one with --record --against FILE",
@@ -121,7 +144,9 @@ def main() -> int:
             for name, want in expected_counts.items():
                 got = observed.get(platform, {}).get(name)
                 if got is None:
-                    continue  # already reported as missing above
+                    if name not in EXPECTED_ASSEMBLIES.get(platform, set()):
+                        failures.append(f"{platform}: missing baseline assembly {name}")
+                    continue
                 if got < want:
                     failures.append(
                         f"{platform}: {name} has {got} cases, baseline {want} "

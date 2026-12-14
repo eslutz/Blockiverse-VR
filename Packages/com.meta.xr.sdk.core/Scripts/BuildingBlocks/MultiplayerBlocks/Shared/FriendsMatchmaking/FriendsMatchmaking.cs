@@ -42,7 +42,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
     /// <remarks>
     /// <para>The player's Group Presence is set
     /// automatically based on the callbacks provided by the <see cref="CustomMatchmaking"/> Building Block.
-    /// For more information please visit: https://developers.meta.com/horizon/documentation/unity/ps-group-presence-overview</para>
+    /// For more information please visit: https://developers.meta.com/vr/documentation/unity/ps-group-presence-overview</para>
     /// <para>Upon <see cref="Awake"/> this component looks for available friend requests and automatically joins them.</para>
     /// <para>These behaviours may be modified by creating a class that inherits from this one and overriding the protected virtual members.</para>
     /// </remarks>
@@ -107,9 +107,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
 
         private void Awake()
         {
-#pragma warning disable CS0618 // Type or member is obsolete
-            _customMatchmaking = FindObjectOfType<CustomMatchmaking>();
-#pragma warning restore CS0618 // Type or member is obsolete
+            _customMatchmaking = FindAnyObjectByType<CustomMatchmaking>();
 
             if (_customMatchmaking == null)
             {
@@ -153,7 +151,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
         /// </summary>
         /// <param name="inviteOptions">Optional parameter indicating the desired options for launching
         /// the Friends Invite Panel.</param>
-        /// <remarks>More information available in https://developers.meta.com/horizon/documentation/unity/ps-invite-overview.</remarks>
+        /// <remarks>More information available in https://developers.meta.com/vr/documentation/unity/ps-invite-overview.</remarks>
         /// <returns>A task you should await for and receive a <see cref="Message"/> with the information on the result of the request.</returns>
         public Task<Message<InvitePanelResultInfo>> LaunchFriendsInvitePanelAsync(InviteOptions inviteOptions = null)
         {
@@ -188,7 +186,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
         /// </summary>
         /// <param name="rosterOptions">Optional parameter indicating the desired options for launching
         /// the Roster Panel.</param>
-        /// <remarks>More information available in https://developers.meta.com/horizon/documentation/unity/ps-roster.</remarks>
+        /// <remarks>More information available in https://developers.meta.com/vr/documentation/unity/ps-roster.</remarks>
         /// <returns>A task you should await for and receive a <see cref="Message"/> with the information on the result of the request.</returns>
         public Task<Message> LaunchRosterPanelAsync(RosterOptions rosterOptions = null)
         {

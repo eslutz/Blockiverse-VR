@@ -552,11 +552,13 @@ namespace Meta.XR.AI.AgentBridge
         /// On Windows, asynchronously verifies the inbound rule exists for the current bridge ports and,
         /// if not, logs a single actionable hint pointing the user at the "Configure" button. Never
         /// elevates and never prompts — safe to call from server start (main thread). No-ops once the rule
-        /// is known configured this session.
+        /// is known configured this session, and when this machine has no local network address (the
+        /// settings panel hides the "Configure" button then).
         /// </summary>
         internal static void WarnIfNotConfigured()
         {
-            if (!IsSupported || _cachedStatus == FirewallRuleStatus.Configured || _warnedMissingThisSession)
+            if (!IsSupported || _cachedStatus == FirewallRuleStatus.Configured || _warnedMissingThisSession
+                || NetworkUtilities.GetLocalNetworkAddress() == NetworkUtilities.LoopbackAddress)
             {
                 return;
             }
@@ -582,8 +584,8 @@ namespace Meta.XR.AI.AgentBridge
                 MarshalToMainThread(() => UnityEngine.Debug.LogWarning(
                     $"{LogPrefix} No inbound firewall rule found for ports {portList}. " +
                     "Devices on your network (e.g., a Quest headset) may be unable to reach the AI Tools " +
-                    "servers. Open 'Meta > AI Tools' (or Preferences > Meta XR > AI Tools) and click " +
-                    "'Configure' under Windows Firewall to fix this once."));
+                    "servers. Open Preferences > Meta XR > AI Tools and click 'Configure' under " +
+                    "Windows Firewall to fix this once."));
             });
         }
 

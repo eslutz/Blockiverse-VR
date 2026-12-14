@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -35,9 +36,20 @@ namespace Blockiverse.UI
 
         UIDocument document;
         VisualElement screenRoot;
-        UiToolkitMenuHost host;
+        VisualElement documentRoot;
+        [SerializeField] UiToolkitMenuHost host;
         bool visible;
         bool acceptsInput;
+        bool darkJournal;
+        JournalSlotNames slotNames;
+
+        private protected JournalSlotNames SlotNames => slotNames ??= new JournalSlotNames();
+
+        internal void ApplyJournalTheme(bool dark)
+        {
+            darkJournal = dark;
+            screenRoot?.EnableInClassList("journal-dark", dark);
+        }
 
         public const string ScreenRootElementName = "bv-screen-root";
 
@@ -57,6 +69,70 @@ namespace Blockiverse.UI
         protected BlockiverseMenuController MenuController => host != null ? host.MenuController : null;
 
         public void ConfigureHost(UiToolkitMenuHost menuHost) => host = menuHost;
+
+        BlockiverseAudioCuePlayer audioCuePlayer;
+        IBlockiverseInteractionHaptics interactionHaptics;
+        BlockiverseMenuController feedbackOwner;
+        bool explicitFeedback;
+
+        public void ConfigureFeedback(BlockiverseAudioCuePlayer targetAudioCuePlayer,
+            IBlockiverseInteractionHaptics targetInteractionHaptics)
+        {
+            audioCuePlayer = targetAudioCuePlayer;
+            interactionHaptics = targetInteractionHaptics;
+            explicitFeedback = targetAudioCuePlayer != null || targetInteractionHaptics != null;
+        }
+
+        JournalSliderFeedback sliderFeedback;
+
+        protected void EnableSliderFeedback()
+        {
+            sliderFeedback ??= new JournalSliderFeedback();
+            sliderFeedback.Bind(Root, PlaySliderFeedback);
+        }
+
+        void PlaySliderFeedback()
+        {
+            if (AcceptsInput)
+                PlayUiFeedback(BlockiverseAudioCue.UiSetting);
+        }
+
+        protected void PlayUiFeedback(BlockiverseAudioCue cue)
+        {
+            var menu = MenuController;
+            if (!ReferenceEquals(feedbackOwner, menu))
+            {
+                feedbackOwner = menu;
+                if (!explicitFeedback)
+                {
+                    audioCuePlayer = null;
+                    interactionHaptics = null;
+                }
+            }
+            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue,
+                owner: menu != null ? menu : this);
+        }
+
+        // Child Awake can precede host Awake, and HUD panels move under the camera or wrist.
+        // Keep a reference to the owner across both. Standalone panels have no generated host.
+        protected T FindRigComponent<T>() where T : Component =>
+            MenuController != null ? MenuController.GetComponentInChildren<T>(true)
+                : BlockiverseSceneLookup.Find<T>(FindObjectsInactive.Include);
+
+        protected T FindNetworkComponent<T>() where T : Component
+        {
+            var network = MenuController != null ? MenuController.BoundNetwork : null;
+            return network != null ? network.GetComponent<T>()
+                : BlockiverseSceneLookup.Find<T>(FindObjectsInactive.Include);
+        }
+
+        protected T FindWorldComponent<T>() where T : Component
+        {
+            var session = MenuController != null ? MenuController.GetComponent<BlockiverseWorldSessionController>() : null;
+            var world = session != null ? session.BoundWorld : null;
+            return world != null ? world.GetComponent<T>()
+                : BlockiverseSceneLookup.Find<T>(FindObjectsInactive.Include);
+        }
 
         protected void DispatchAction(string actionId)
         {
@@ -102,6 +178,11 @@ namespace Blockiverse.UI
             bool wasVisible = visible;
             visible = value;
             acceptsInput = acceptsInputNow && value;
+            if (!acceptsInput)
+            {
+                slotNames?.Clear();
+                sliderFeedback?.Clear();
+            }
 
             if (screenRoot != null)
                 screenRoot.style.display = value ? DisplayStyle.Flex : DisplayStyle.None;
@@ -111,7 +192,18 @@ namespace Blockiverse.UI
             if (value && !wasVisible)
                 OnShown();
             else if (!value && wasVisible)
+            {
+                // A hidden UIDocument stays on its panel, with its scheduler running.
+                if (screenRoot != null)
+                {
+                    foreach (var field in screenRoot.Query<TextField>().Build())
+                    {
+                        ToolkitKeyboardField.CancelPending(field);
+                        field.Blur();
+                    }
+                }
                 OnHidden();
+            }
         }
 
         // EditMode test seam: UIDocument never builds rootVisualElement outside Play mode, so
@@ -160,7 +252,7 @@ namespace Blockiverse.UI
 
             ScrollView scroll = screenRoot.Q<ScrollView>();
 
-            if (scroll != null)
+            if (scroll != null && scroll.resolvedStyle.display != DisplayStyle.None)
             {
                 scrolls = true;
                 float viewport = scroll.contentViewport.layout.height;
@@ -198,6 +290,9 @@ namespace Blockiverse.UI
 
             foreach (VisualElement child in screenRoot.Children())
             {
+                if (child.resolvedStyle.position == Position.Absolute ||
+                    child.resolvedStyle.display == DisplayStyle.None)
+                    continue;
                 if (!float.IsNaN(child.layout.height))
                     needed += child.layout.height + child.resolvedStyle.marginTop + child.resolvedStyle.marginBottom;
             }
@@ -228,33 +323,27 @@ namespace Blockiverse.UI
                     root.styleSheets.Add(sheet);
             }
 
-            // One handler on the root rather than one per button: a pointer click must not leave
-            // focus behind.
-            //
-            // A ray click focuses the button and nothing ever takes that focus away, so
-            // `.hs-button:focus` keeps rendering — Eric cycled an option on the New World screen
-            // and the arrow stayed depressed and outlined as though it were still selected. On a
-            // desktop that persistence is correct (it is where the keyboard is), but a VR ray is a
-            // pointer: pressing a thing is not the same as parking on it.
-            //
-            // Focus styling itself stays. It is the only affordance a gamepad or keyboard user
-            // has, and ADR 0010 §8 fixes its colour deliberately (bone, never ember). This clears
-            // focus only when a POINTER caused it.
-            root.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
-
-            // Every text field in the tree, not a per-screen opt-in. The keyboard only reopening
-            // once is a property of how UI Toolkit reads focus on a headset, so it applies to any
-            // field that ever ships — making each screen remember to opt in guarantees the next
-            // one forgets. Attach is idempotent, and the tree is rebuilt on every attach, so
-            // handlers cannot accumulate.
-            foreach (TextField field in root.Query<TextField>().Build())
-                ToolkitKeyboardField.Attach(field);
-
             AttachTo(root);
 
             // Re-apply the current visibility to the freshly built tree, or a panel hidden
             // before a rebuild comes back visible.
             SetVisible(visible, acceptsInput);
+        }
+
+        // UI Toolkit has no :focus-within. Bubble focus events from a text
+        // input or slider thumb to the nearest field and outline its full target.
+        static void OnFieldFocusIn(FocusInEvent evt) => SetFieldFocus(evt.target as VisualElement, true);
+        static void OnFieldFocusOut(FocusOutEvent evt) => SetFieldFocus(evt.target as VisualElement, false);
+
+        static void SetFieldFocus(VisualElement element, bool value)
+        {
+            for (; element != null; element = element.parent)
+            {
+                if (!element.ClassListContains("hs-field"))
+                    continue;
+                element.EnableInClassList("hs-field--focused", value);
+                break;
+            }
         }
 
         static void ClearPointerFocusAfterClick(ClickEvent evt)
@@ -280,7 +369,15 @@ namespace Blockiverse.UI
         {
             UnregisterIfRegistered();
 
+            documentRoot = root;
+            documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
+            documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
+            documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
+            foreach (TextField field in documentRoot.Query<TextField>().Build())
+                ToolkitKeyboardField.Attach(field);
+
             screenRoot = root.Q<VisualElement>(ScreenRootElementName) ?? root;
+            ApplyJournalTheme(darkJournal);
             IsBound = OnAttach(root);
             AttachCount++;
 
@@ -314,6 +411,17 @@ namespace Blockiverse.UI
             if (CallbackRegistrationBalance == 0)
                 return;
 
+            if (documentRoot != null)
+            {
+                documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
+                documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);
+                documentRoot.UnregisterCallback<FocusOutEvent>(OnFieldFocusOut);
+                foreach (TextField field in documentRoot.Query<TextField>().Build())
+                    ToolkitKeyboardField.Detach(field);
+                documentRoot = null;
+            }
+            sliderFeedback?.Unbind();
+            slotNames?.Unbind();
             OnUnregisterCallbacks();
             CallbackRegistrationBalance--;
         }

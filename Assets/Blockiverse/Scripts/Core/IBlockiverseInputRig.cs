@@ -6,6 +6,10 @@ namespace Blockiverse.Core
     public interface IBlockiverseInputRig
     {
         bool LocomotionSuppressed { get; set; }
+        bool InputSuspended { get; }
+        bool CreativeFlightLocomotionActive { get; }
+        void RestoreCreativeFlight(bool flying);
+        bool IsUiPressHeld { get; }
         UnityEvent MenuPressed { get; }
 
         // Support grip. Opens the gameplay-screens hub (Inventory/Crafting/Shared Crate/Blocks) —
@@ -13,6 +17,7 @@ namespace Blockiverse.Core
         // toggled the Creative quick block menu, retired once the catalog screen covered the same
         // job from the wrist menu.
         UnityEvent ScreensPressed { get; }
+        bool CanUseSupportWrist { get; }
         UnityEvent BreakPressed { get; }
 
         // Hotbar slot cycling, bound to the support hand's two face buttons — the only gameplay

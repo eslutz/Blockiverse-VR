@@ -8,8 +8,8 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
-UNITY_EDITOR="${UNITY_EDITOR:-/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity}"
+# shellcheck source=scripts/unity/editor-path.sh
+source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
 RESULTS_DIR="${UNITY_TEST_RESULTS_DIR:-$PROJECT_ROOT/TestResults/Unity}"
 TEST_PLATFORM="all"
 TEST_FILTER=""
@@ -107,14 +107,14 @@ case "$TEST_PLATFORM" in
     ;;
 esac
 
-if [ -n "$RESULTS_NAME" ] && [[ "$RESULTS_NAME" == *"/"* ]]; then
+if [ -n "$RESULTS_NAME" ] && [[ ! "$RESULTS_NAME" =~ ^[[:alnum:]_][[:alnum:]_.-]*$ ]]; then
   die "--results-name must be a filename slug, not a path."
 fi
 
 if [ ! -x "$UNITY_EDITOR" ]; then
   {
     echo "Unity editor not found or not executable: $UNITY_EDITOR"
-    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity $EDITOR_VERSION with Android Build Support."
+    echo "Install Unity Hub, then install Unity $EDITOR_VERSION with Android Build Support."
     echo "Set UNITY_EDITOR to the Unity executable path if it is installed elsewhere."
   } >&2
   exit 127
@@ -122,7 +122,28 @@ fi
 
 mkdir -p "$RESULTS_DIR"
 
-run_test_platform() {
+# Meta XR 210 ships the optional operator layer next to the editor plugin.
+# Let the Windows loader find it when this checkout already opts in to the layer.
+case "$(uname -s)" in
+  MINGW*|MSYS*)
+    layer_dir="$PROJECT_ROOT/Packages/com.meta.xr.sdk.core/Editor/MetaXROperator/x64"
+    if [[ -f "$layer_dir/XrApiLayer_METAX_operator.json" ]] &&
+       grep -q 'name: XR_APILAYER_METAX_operator' "$PROJECT_ROOT/Assets/XR/Settings/OpenXR Package Settings.asset"; then
+      export XR_API_LAYER_PATH="$(cygpath -w "$layer_dir")${XR_API_LAYER_PATH:+;$XR_API_LAYER_PATH}"
+    fi
+    ;;
+esac
+
+python_bin=""
+for candidate in python3 python; do
+  if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1; then
+    python_bin="$candidate"
+    break
+  fi
+done
+[ -n "$python_bin" ] || die "Python 3.6+ is required to verify Unity test reports."
+
+report_path() {
   local platform="$1"
   local results_file="$RESULTS_DIR/${platform}.xml"
 
@@ -134,6 +155,13 @@ run_test_platform() {
     fi
   fi
 
+  printf '%s' "$results_file"
+}
+
+run_test_platform() {
+  local platform="$1"
+  local results_file
+  results_file="$(report_path "$platform")"
   local unity_args=(
     "$UNITY_EDITOR"
     -batchmode
@@ -141,10 +169,14 @@ run_test_platform() {
     -runTests
     -testPlatform "$platform"
     -testResults "$results_file"
+    # The default Performance Testing callback also writes TestResults.xml in
+    # the shared player profile. The CLI callback writes only this run's file.
+    -perfTestResults "${results_file%.xml}-performance.json"
     -logFile -
   )
 
-  if [ "$platform" = "EditMode" ] || [ "${UNITY_PLAYMODE_NOGRAPHICS:-0}" = "1" ]; then
+  if { [ "$platform" = EditMode ] && [ "${UNITY_EDITMODE_NOGRAPHICS:-1}" = 1 ]; } ||
+     { [ "$platform" = PlayMode ] && [ "${UNITY_PLAYMODE_NOGRAPHICS:-0}" = 1 ]; }; then
     unity_args+=(-nographics)
   fi
 
@@ -153,14 +185,29 @@ run_test_platform() {
   fi
 
   "${unity_args[@]}"
+  local check=(--report "$platform" "$results_file")
+  if [ -n "$TEST_FILTER" ]; then
+    check+=(--filtered)
+  fi
+  "$python_bin" "$PROJECT_ROOT/scripts/unity/check-test-suites.py" "${check[@]}"
 }
 
-case "$TEST_PLATFORM" in
-  EditMode|PlayMode)
-    run_test_platform "$TEST_PLATFORM"
-    ;;
-  all)
-    run_test_platform EditMode
-    run_test_platform PlayMode
-    ;;
-esac
+platforms=("$TEST_PLATFORM")
+if [ "$TEST_PLATFORM" = "all" ]; then
+  platforms=(EditMode PlayMode)
+fi
+
+# Invalidate both reports up front. If EditMode fails before PlayMode starts,
+# the old PlayMode XML must not look like the result of this invocation.
+for platform in "${platforms[@]}"; do
+  report="$(report_path "$platform")"
+  perf="${report%.xml}-performance.json"
+  for output in "$report" "$perf" "$perf.tmp"; do
+    if [ -f "$output" ]; then
+      mv -- "$output" "$output.previous"
+    fi
+  done
+done
+for platform in "${platforms[@]}"; do
+  run_test_platform "$platform"
+done

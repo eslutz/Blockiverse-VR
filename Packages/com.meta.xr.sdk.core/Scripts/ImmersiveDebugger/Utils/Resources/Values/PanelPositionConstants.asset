@@ -22,4 +22,4 @@ MonoBehaviour:
   - ValueName: PanelDefaultZ
     Value: 0.01
   - ValueName: PanelSpacing
-    Value: 0.9
+    Value: 1.03

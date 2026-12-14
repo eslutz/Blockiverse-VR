@@ -16,7 +16,7 @@
         "Meta.XR.MultiplayerBlocks.Shared",
         "Oculus.Interaction.OVR.Editor",
         "Oculus.Interaction.Editor",
-        "Unity.Netcode.Editor",
+        "Unity.Netcode.GameObjects.Editor",
         "Meta.XR.Movement.Networking.Editor",
         "Meta.XR.Movement.Networking.NGO"
     ],

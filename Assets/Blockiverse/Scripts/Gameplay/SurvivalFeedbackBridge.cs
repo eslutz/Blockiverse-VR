@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
@@ -14,36 +15,21 @@ namespace Blockiverse.Gameplay
     public sealed class SurvivalFeedbackBridge : MonoBehaviour
     {
         [SerializeField] MultiplayerSurvivalSync survivalSync;
-        [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<MultiplayerSurvivalSync> syncBinding;
         [SerializeField] SurvivalVitalsRuntime vitalsRuntime;
+        SceneBinding<SurvivalVitalsRuntime> vitalsBinding;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
+        SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
         [SerializeField] BlockiverseVfxCuePlayer vfxCuePlayer;
+        SceneBinding<BlockiverseVfxCuePlayer> vfxBinding;
         [SerializeField] BlockiverseSubtitleToastPanel toastPanel;
+        SceneBinding<BlockiverseSubtitleToastPanel> toastBinding;
 
-        BlockiverseNetworkSession session;
-
-        // A harvest's cue has to sound like the block that was removed, but command feedback is
-        // raised AFTER the authoritative mutation has already replaced the cell with air, so
-        // reading the world at that point yields air and the material-aware banks never fire.
-        // These remember what each removal took away, keyed by where.
-        //
-        // Bounded and consumed on read: an entry that is never claimed (a mutation with no command
-        // feedback behind it — a remote player's edit, world simulation) must not accumulate, and
-        // must not still be sitting there to answer for a later break at the same position.
-        // A ring rather than a dictionary plus an eviction queue: those are one bounded
-        // structure split in two, and keeping only one half maintained is how a consumed entry
-        // leaves a stale id queued that can later evict a live record for the same position.
-        // Thirty-two linear comparisons cost nothing at the rate blocks break.
-        const int MaxRememberedRemovals = 32;
-        readonly (BlockPosition position, BlockId block)[] removedBlocks =
-            new (BlockPosition, BlockId)[MaxRememberedRemovals];
-        readonly bool[] removedBlockUsed = new bool[MaxRememberedRemovals];
-        int nextRemovalSlot;
-        VoxelWorld subscribedWorld;
+        [SerializeField] BlockiverseNetworkSession session;
+        SceneBinding<BlockiverseNetworkSession> sessionBinding;
 
         bool subscribedToNetworking;
         bool subscribedToSync;
-        bool subscribedToLoot;
         bool subscribedToVitals;
 
         public void ConfigureVitalsFeedback(
@@ -51,14 +37,15 @@ namespace Blockiverse.Gameplay
             BlockiverseAudioCuePlayer cuePlayer)
         {
             UnsubscribeVitals();
-            vitalsRuntime = runtime;
-            audioCuePlayer = cuePlayer;
-            SubscribeVitals();
+            vitalsBinding.Assign(ref vitalsRuntime, runtime);
+            audioBinding.Assign(ref audioCuePlayer, cuePlayer);
+            if (isActiveAndEnabled)
+                SubscribeVitals();
         }
 
         public void ConfigureToastPanel(BlockiverseSubtitleToastPanel panel)
         {
-            toastPanel = panel;
+            toastBinding.Assign(ref toastPanel, panel);
         }
 
         void OnEnable()
@@ -77,26 +64,18 @@ namespace Blockiverse.Gameplay
             if (!Application.isPlaying)
                 return;
 
-            if (survivalSync == null)
-                survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+            syncBinding.Resolve(this, ref survivalSync, FindObjectsInactive.Include);
 
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
 
-            if (vitalsRuntime == null)
-                vitalsRuntime = FindFirstObjectByType<SurvivalVitalsRuntime>(FindObjectsInactive.Include);
+            vitalsBinding.Resolve(this, ref vitalsRuntime, FindObjectsInactive.Include);
 
-            if (audioCuePlayer == null)
-                audioCuePlayer = FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+            audioBinding.Resolve(this, ref audioCuePlayer);
 
-            if (vfxCuePlayer == null)
-                vfxCuePlayer = FindFirstObjectByType<BlockiverseVfxCuePlayer>();
+            vfxBinding.Resolve(this, ref vfxCuePlayer);
 
-            if (toastPanel == null)
-                toastPanel = FindFirstObjectByType<BlockiverseSubtitleToastPanel>(FindObjectsInactive.Include);
+            toastBinding.Resolve(this, ref toastPanel, FindObjectsInactive.Include);
 
-            if (session == null)
-                session = FindFirstObjectByType<BlockiverseNetworkSession>(FindObjectsInactive.Include);
+            sessionBinding.Resolve(this, ref session, FindObjectsInactive.Include);
         }
 
         void Subscribe()
@@ -106,14 +85,6 @@ namespace Blockiverse.Gameplay
                 survivalSync.CommandFeedback += OnCommandFeedback;
                 subscribedToSync = true;
             }
-
-            if (worldManager != null && !subscribedToLoot)
-            {
-                worldManager.ContainerLooted += OnContainerLooted;
-                subscribedToLoot = true;
-            }
-
-            SubscribeWorld();
 
             SubscribeVitals();
 
@@ -130,12 +101,6 @@ namespace Blockiverse.Gameplay
             if (survivalSync != null && subscribedToSync)
                 survivalSync.CommandFeedback -= OnCommandFeedback;
             subscribedToSync = false;
-
-            if (worldManager != null && subscribedToLoot)
-                worldManager.ContainerLooted -= OnContainerLooted;
-            subscribedToLoot = false;
-
-            UnsubscribeWorld();
 
             UnsubscribeVitals();
 
@@ -174,27 +139,29 @@ namespace Blockiverse.Gameplay
             subscribedToVitals = false;
         }
 
-        // CreativeWorldManager replaces the VoxelWorld instance on a new world, a load, and a
-        // multiplayer join. Re-checking here rather than only when feedback arrives is what makes
-        // the listener live before the first mutation instead of one command behind it — the first
-        // harvest in a session is exactly the one that would otherwise have gone unrecorded.
-        // A reference comparison per frame; SubscribeWorld returns immediately when nothing moved.
-        void Update()
-        {
-            SubscribeWorld();
-        }
-
         void OnCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
             Vector3 worldCenter = new(position.X + 0.5f, position.Y + 0.5f, position.Z + 0.5f);
 
             switch (result.CommandKind)
             {
+                case SurvivalCommandKind.PickupItem:
+                case SurvivalCommandKind.DropItem:
+                    if (result.Accepted)
+                        audioCuePlayer?.PlayCue(result.CommandKind == SurvivalCommandKind.PickupItem
+                            ? BlockiverseAudioCue.PickupItem : BlockiverseAudioCue.UiSwap);
+                    else
+                    {
+                        audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
+                        if (result.FailureReason == SurvivalCommandFailureReason.InventoryFull &&
+                            result.CommandKind == SurvivalCommandKind.PickupItem)
+                            ShowToast(SubtitleKeys.InventoryFull);
+                    }
+                    break;
                 case SurvivalCommandKind.HarvestResource:
                     if (result.Accepted)
                     {
-                        PlayBlockCue(BlockiverseAudioCue.BlockBreak, position, worldCenter);
-                        audioCuePlayer?.PlayCue(BlockiverseAudioCue.PickupItem);
+                        PlayBlockCue(BlockiverseAudioCue.BlockBreak, result.AffectedBlock, worldCenter);
                         vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockBreakDust, worldCenter);
                         vfxCuePlayer?.PlayCue(BlockiverseVfxCue.ResourceSpark, worldCenter);
                     }
@@ -210,9 +177,11 @@ namespace Blockiverse.Gameplay
                 case SurvivalCommandKind.PlaceBlock:
                     if (result.Accepted)
                     {
-                        PlayBlockCue(BlockiverseAudioCue.BlockPlace, position, worldCenter);
+                        PlayBlockCue(BlockiverseAudioCue.BlockPlace, result.AffectedBlock, worldCenter);
                         vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockPlacePuff, worldCenter);
                     }
+                    else
+                        audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
                     break;
 
                 case SurvivalCommandKind.StripLog:
@@ -223,115 +192,25 @@ namespace Blockiverse.Gameplay
                         audioCuePlayer?.PlayCueAt(BlockiverseAudioCue.ToolHitSoft, worldCenter);
                         vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockChipBurst, worldCenter);
                     }
+                    else
+                        audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
                     break;
 
                 case SurvivalCommandKind.UseConsumable:
                     if (result.Accepted)
                         audioCuePlayer?.PlayCue(ConsumeCueFor(result.Item.ItemId));
+                    else
+                        audioCuePlayer?.PlayCue(BlockiverseAudioCue.ToolWrong);
                     break;
             }
         }
 
-        // Plays a block cue using the family of the block actually at that position.
-        // The harvest case reads the world AFTER the mutation, so an emptied cell
-        // reads as Air; the generic cue is the right answer there rather than
-        // guessing at what used to be present.
-        void SubscribeWorld()
-        {
-            VoxelWorld world = worldManager != null ? worldManager.World : null;
-            if (ReferenceEquals(world, subscribedWorld))
-                return;
-
-            UnsubscribeWorld();
-
-            if (world == null)
-                return;
-
-            world.BlockChanged += OnWorldBlockChanged;
-            subscribedWorld = world;
-        }
-
-        void UnsubscribeWorld()
-        {
-            if (subscribedWorld != null)
-                subscribedWorld.BlockChanged -= OnWorldBlockChanged;
-
-            subscribedWorld = null;
-            ForgetRemovedBlocks();
-        }
-
-        void OnWorldBlockChanged(BlockChange change)
-        {
-            if (change.NewBlock != BlockRegistry.Air || change.PreviousBlock == BlockRegistry.Air)
-                return;
-
-            // Overwrite in place when this position is already remembered, so repeated breaks at
-            // one spot cannot crowd out the rest of the ring.
-            for (int index = 0; index < removedBlocks.Length; index++)
-            {
-                if (removedBlockUsed[index] && removedBlocks[index].position.Equals(change.Position))
-                {
-                    removedBlocks[index] = (change.Position, change.PreviousBlock);
-                    return;
-                }
-            }
-
-            removedBlocks[nextRemovalSlot] = (change.Position, change.PreviousBlock);
-            removedBlockUsed[nextRemovalSlot] = true;
-            nextRemovalSlot = (nextRemovalSlot + 1) % MaxRememberedRemovals;
-        }
-
-        bool TryTakeRemovedBlock(BlockPosition position, out BlockId block)
-        {
-            for (int index = 0; index < removedBlocks.Length; index++)
-            {
-                if (!removedBlockUsed[index] || !removedBlocks[index].position.Equals(position))
-                    continue;
-
-                block = removedBlocks[index].block;
-                removedBlockUsed[index] = false;
-                return true;
-            }
-
-            block = default;
-            return false;
-        }
-
-        void ForgetRemovedBlocks()
-        {
-            for (int index = 0; index < removedBlockUsed.Length; index++)
-                removedBlockUsed[index] = false;
-
-            nextRemovalSlot = 0;
-        }
-
-        // Resolves the material a cue should sound like. For a break the cell is already air by the
-        // time feedback arrives, so the removal record answers it; for a placement the cell holds
-        // the new block and reading the world is right. On a client the two orderings both work:
-        // if the delta has landed the record is there, and if it has not the world still holds the
-        // old block.
-        bool TryResolveCueBlock(BlockiverseAudioCue cue, BlockPosition position, out BlockId block)
-        {
-            if (cue == BlockiverseAudioCue.BlockBreak && TryTakeRemovedBlock(position, out block))
-                return true;
-
-            VoxelWorld world = worldManager != null ? worldManager.World : null;
-            if (world != null && world.Bounds.Contains(position))
-            {
-                block = world.GetBlock(position);
-                return block != BlockRegistry.Air;
-            }
-
-            block = default;
-            return false;
-        }
-
-        void PlayBlockCue(BlockiverseAudioCue cue, BlockPosition position, Vector3 worldCenter)
+        void PlayBlockCue(BlockiverseAudioCue cue, BlockId block, Vector3 worldCenter)
         {
             if (audioCuePlayer == null)
                 return;
 
-            if (TryResolveCueBlock(cue, position, out BlockId block))
+            if (block != BlockRegistry.Air)
             {
                 audioCuePlayer.PlayMaterialCueAt(
                     cue,
@@ -350,20 +229,13 @@ namespace Blockiverse.Gameplay
             audioCuePlayer?.PlayCue(BlockiverseAudioCue.WaterScoop);
         }
 
-        // Drinks get the drink cue, everything else edible gets the eat cue.
         static BlockiverseAudioCue ConsumeCueFor(ItemId itemId)
         {
+            if (itemId == ItemId.FieldBandage)
+                return BlockiverseAudioCue.Bandage;
             return itemId == ItemId.CleanWaterFlask
                 ? BlockiverseAudioCue.Drink
                 : BlockiverseAudioCue.Eat;
-        }
-
-        // Structure-loot grant: a broken crate dumped its contents into the player (§3 loot loop).
-        void OnContainerLooted(BlockPosition position)
-        {
-            Vector3 worldCenter = new(position.X + 0.5f, position.Y + 0.5f, position.Z + 0.5f);
-            audioCuePlayer?.PlayCueAt(BlockiverseAudioCue.ContainerOpen, worldCenter);
-            audioCuePlayer?.PlayCue(BlockiverseAudioCue.PickupItem);
         }
 
         // The session raises these only for remote peers whose presence actually changed, so a

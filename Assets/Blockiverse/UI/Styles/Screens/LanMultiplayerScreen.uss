@@ -34,7 +34,7 @@
 }
 
 .lan-secret {
-    width: 30%;
+    width: 44%;
     flex-shrink: 0;
     margin-left: var(--hs-space-3);
 }
@@ -56,4 +56,14 @@
 
 #bv-lan-status {
     flex-grow: 1;
+}
+
+#bv-lan-discovery-status {
+    font-size: var(--hs-type-body);
+    min-height: 45px;
+    -unity-text-align: middle-left;
+}
+.lan-discovery-slot {
+    font-size: var(--hs-type-body);
+    white-space: normal;
 }

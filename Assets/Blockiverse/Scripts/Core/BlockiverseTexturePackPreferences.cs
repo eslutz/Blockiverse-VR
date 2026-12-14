@@ -42,23 +42,23 @@ namespace Blockiverse.Core
         /// </summary>
         public static string Token
         {
-            get => BlockiverseTextureSelection.NormalizeToken(PlayerPrefs.GetString(TokenPrefsKey, string.Empty));
+            get => BlockiverseTextureSelection.NormalizeToken(BlockiversePlayerStorage.GetString(TokenPrefsKey, string.Empty));
             set
             {
                 string normalized = BlockiverseTextureSelection.NormalizeToken(value);
                 if (string.Equals(normalized, Token, System.StringComparison.Ordinal))
                     return;   // Avoid a disk write per frame if a slider-ish caller re-sets it.
 
-                PlayerPrefs.SetString(TokenPrefsKey, normalized);
-                PlayerPrefs.Save();
+                BlockiversePlayerStorage.SetString(TokenPrefsKey, normalized);
+                BlockiversePlayerStorage.Save();
             }
         }
 
         /// <summary>Drops the stored preference. Test hook and a plausible "reset settings" action.</summary>
         public static void Clear()
         {
-            PlayerPrefs.DeleteKey(TokenPrefsKey);
-            PlayerPrefs.Save();
+            BlockiversePlayerStorage.DeleteKey(TokenPrefsKey);
+            BlockiversePlayerStorage.Save();
         }
     }
 }

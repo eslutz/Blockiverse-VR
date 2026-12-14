@@ -21,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Meta.XR.Compat;
 using Meta.XR.Editor.UserInterface;
 using UnityEditor;
 using UnityEngine;
@@ -114,14 +115,14 @@ internal static class OVRProjectSetupUtils
         };
     }
 
-    public static bool IsCoreModuleLoaded => IsCoreModuleLoadedImpl(AppDomain.CurrentDomain.GetAssemblies);
+    public static bool IsCoreModuleLoaded => IsCoreModuleLoadedImpl(OVRUnityObjectCompat.GetLoadedAssemblies);
 
     /// <summary>
     /// Internal implementation that accepts a delegate for testability.
-    /// In production, pass <c>AppDomain.CurrentDomain.GetAssemblies</c>.
+    /// In production, pass <c>OVRUnityObjectCompat.GetLoadedAssemblies</c>.
     /// In tests, pass a mock that simulates assembly reload race conditions.
     /// </summary>
-    internal static bool IsCoreModuleLoadedImpl(Func<System.Reflection.Assembly[]> getAssemblies)
+    internal static bool IsCoreModuleLoadedImpl(Func<System.Collections.Generic.IReadOnlyList<System.Reflection.Assembly>> getAssemblies)
     {
         try
         {

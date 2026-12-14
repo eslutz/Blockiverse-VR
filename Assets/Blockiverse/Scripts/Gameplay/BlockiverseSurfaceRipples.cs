@@ -1,0 +1,92 @@
+using Blockiverse.Voxel;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Blockiverse.Gameplay
+{
+    /// <summary>
+    /// A single short-lived ring system shared by rain, shallow steps and
+    /// surface strokes. The water mesh has no collider. Resolve the first
+    /// fluid cell a sampled drop actually reaches, before it hits the bed.
+    /// </summary>
+    sealed class BlockiverseSurfaceRipples
+    {
+        readonly ParticleSystem rings;
+        readonly Texture2D mask;
+        public int Count => rings != null ? rings.particleCount : 0;
+
+        public BlockiverseSurfaceRipples(Transform parent, Material material)
+        {
+            var host = new GameObject("Surface Ripples");
+            host.transform.SetParent(parent, false);
+            rings = host.AddComponent<ParticleSystem>();
+            rings.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = rings.main;
+            main.playOnAwake = false;
+            main.maxParticles = 24;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            var emission = rings.emission;
+            emission.enabled = false;
+            var shape = rings.shape;
+            shape.enabled = false;
+            var size = rings.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, .14f, 1f, 1f));
+            var color = rings.colorOverLifetime;
+            color.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(.68f, .47f),
+                    new GradientAlphaKey(0f, 1f) });
+            color.color = gradient;
+
+            var renderer = host.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+            renderer.sortingOrder = 1;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            mask = AtmosphericParticleMask.Create(AtmosphericParticleMask.Shape.Ripple);
+            var block = new MaterialPropertyBlock();
+            block.SetTexture("_BaseMap", mask);
+            block.SetTexture("_MainTex", mask);
+            renderer.SetPropertyBlock(block);
+        }
+
+        public void Clear()
+        {
+            if (rings != null && (rings.isPlaying || rings.particleCount != 0))
+                rings.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        public void Release()
+        {
+            AtmosphericParticleMask.Release(mask);
+            if (rings != null)
+                Object.Destroy(rings.gameObject);
+        }
+
+        public void Emit(Vector3 point, int surfaceY, FluidFamily family, bool rain)
+        {
+            // Approximate the near-field freshwater/brine wave at impact
+            // (BlockiverseVoxelLitInput.hlsl). The small bias covers the
+            // residual slope and crest motion during a ring's brief life.
+            float t = Time.timeSinceLevelLoad * 1.10f;
+            float wave = .0125f * (Mathf.Sin(point.x * .90f + t) +
+                Mathf.Sin(point.z * (.90f * .83f) + t * 1.17f));
+            point.y = FluidSubmersion.SurfaceWorldY(surfaceY) - .025f + wave + .014f;
+            var particle = new ParticleSystem.EmitParams
+            {
+                position = point,
+                velocity = Vector3.zero,
+                startColor = family == FluidFamily.Brine
+                    ? new Color(.73f, 1f, .94f, .74f) : new Color(.84f, .94f, 1f, .77f),
+                startSize = rain ? .40f : .65f,
+                startLifetime = rain ? .38f : .4f
+            };
+            rings.Emit(particle, 1);
+        }
+    }
+}

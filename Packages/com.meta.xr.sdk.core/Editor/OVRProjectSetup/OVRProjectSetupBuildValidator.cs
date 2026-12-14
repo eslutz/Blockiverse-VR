@@ -44,16 +44,29 @@ internal class OVRProjectSetupBuildValidator : IPreprocessBuildWithReport
 
         OVRProjectSetup.UpdateTasks(buildTargetGroup, onCompleted: OnUpdated(reportOutputPath));
 
-        // Log telemetry for ALL rules (including conditionally invalid ones)
+        // Log telemetry for all rules, except tasks hidden from the generic Project Setup Tool.
         foreach (var task in OVRProjectSetup.Registry.GetTasks(buildTargetGroup))
         {
+            if (!OVRProjectSetup.IsTaskVisibleInProjectSetupTool(task))
+            {
+                continue;
+            }
+
             var unifiedEvent = new OVRPlugin.UnifiedEventData(OVRTelemetryConstants.Editor.FalcoEventName.FeaturesInScene)
             {
                 isEssential = OVRPlugin.Bool.False,
                 productType = OVRPlugin.ProductType.Editor,
                 result = task.IsDone(buildTargetGroup) ? OVRPlugin.UnifiedEventResult.SUCCESS : OVRPlugin.UnifiedEventResult.FAIL
             };
-            unifiedEvent.SetMetadata(OVRTelemetryConstants.Editor.FalcoEventName.FeatureActive, task.GetLogMessage(buildTargetGroup));
+            // Feature-adoption rules log a stable, DS-queryable identifier instead of their
+            // verbose, reword-prone description. Every other rule keeps logging its description:
+            // the alternative, task.Uid, is a hash of that same description, so it forks on a
+            // reword exactly like the description does -- only unreadably.
+            var featureLabel =
+                Meta.XR.Editor.FeatureActiveRules.TryGetFeatureIdentifier(task, out var featureIdentifier)
+                    ? featureIdentifier
+                    : task.GetLogMessage(buildTargetGroup);
+            unifiedEvent.SetMetadata(OVRTelemetryConstants.Editor.FalcoEventName.FeatureActive, featureLabel);
             unifiedEvent.Send();
         }
 
@@ -85,6 +98,7 @@ internal class OVRProjectSetupBuildValidator : IPreprocessBuildWithReport
     private static void ValidateTask(OVRConfigurationTask task, BuildTargetGroup buildTargetGroup)
     {
         if (task.IsIgnored(buildTargetGroup)
+            || !OVRProjectSetup.IsTaskVisibleInProjectSetupTool(task)
             || task.Level.GetValue(buildTargetGroup) != OVRProjectSetup.TaskLevel.Required
             || task.IsDone(buildTargetGroup))
         {

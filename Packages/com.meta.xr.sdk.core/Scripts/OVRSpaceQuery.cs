@@ -142,7 +142,7 @@ internal static class OVRSpaceQuery
         if (groupUuid == Guid.Empty)
         {
             result = Result.Failure_InvalidParameter;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
             why = $"Guid value {groupUuid:P} is not a valid Group UUID.";
 #endif
         }
@@ -214,7 +214,7 @@ internal static class OVRSpaceQuery
             query.FilterType != SpaceQueryFilterType.Group)
         {
             result = Result.Failure_InvalidOperation;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
             why = $"SpaceQueryFilterType.{query.FilterType} does not support secondary filtering by anchor Uuids.";
 #endif
             return PostProcessQuery(ref query, result, why);
@@ -225,7 +225,7 @@ internal static class OVRSpaceQuery
             if (query.IdInfo.NumIds >= query.MaxQuerySpaces)
             {
                 result = Result.Failure_InvalidParameter;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
                 why = $"You may only fetch up to {query.MaxQuerySpaces} anchors per {query.FilterType} query.";
 #endif
                 return PostProcessQuery(ref query, result, why);

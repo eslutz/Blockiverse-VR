@@ -107,18 +107,18 @@ namespace Blockiverse.MetaAvatars
                 partial.Reset(fragment);
                 _partialBySender[fragment.SenderClientId] = partial;
             }
-            else if (fragment.FrameSequence > partial.FrameSequence)
+            else if (unchecked((int)(fragment.FrameSequence - partial.FrameSequence)) > 0)
             {
                 // Newer frame: abandon the incomplete previous one (tolerates lost fragments).
                 partial.Reset(fragment);
             }
-            else if (fragment.FrameSequence < partial.FrameSequence)
+            else if (fragment.FrameSequence != partial.FrameSequence)
             {
                 // Stale fragment from a frame we've already moved past.
                 return false;
             }
 
-            if (fragment.FragmentCount != partial.FragmentCount)
+            if (partial.ReceivedCount == partial.FragmentCount || fragment.FragmentCount != partial.FragmentCount)
                 return false;
 
             if (fragment.FragmentIndex >= partial.FragmentCount)
@@ -150,8 +150,9 @@ namespace Blockiverse.MetaAvatars
             complete = result;
             sentTime = partial.SentTime;
 
-            // Drop the completed partial so the next frame starts clean.
-            _partialBySender.Remove(fragment.SenderClientId);
+            // Retain the sequence and small tracking arrays so late duplicates cannot
+            // rewind a completed frame. Release its payloads immediately.
+            Array.Clear(partial.Fragments, 0, partial.FragmentCount);
             return true;
         }
 

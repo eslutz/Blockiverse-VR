@@ -84,11 +84,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             _debugInterface = owner as DebugInterface;
             if (_debugInterface == null)
             {
-#if UNITY_2022_1_OR_NEWER
-                _debugInterface = FindFirstObjectByType<DebugInterface>(FindObjectsInactive.Include);
-#else
-                _debugInterface = FindObjectOfType<DebugInterface>(true);
-#endif
+                _debugInterface = FindAnyObjectByType<DebugInterface>(FindObjectsInactive.Include);
             }
 
             var div = Append<Flex>("div");
@@ -125,16 +121,19 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             // Category Scroll View
             _categoryScrollView = _categoryDiv.Append<ScrollView>("categories");
             _categoryScrollView.LayoutStyle = Style.Load<LayoutStyle>("CategoriesScrollView");
+            _categoryScrollView.PreserveAbsolutePosition = true;
             CategoryFlex.LayoutStyle = Style.Load<LayoutStyle>("InspectorCategoryFlex");
 
             // Hierarchy Scroll View
             _hierarchyScrollView = _categoryDiv.Append<ScrollView>("categories");
             _hierarchyScrollView.LayoutStyle = Style.Load<LayoutStyle>("CategoriesScrollView");
+            _hierarchyScrollView.PreserveAbsolutePosition = true;
             HierarchyFlex.LayoutStyle = Style.Load<LayoutStyle>("InspectorCategoryFlex");
 
             // Main scroll view
             _scrollView = div.Append<ScrollView>("main");
             _scrollView.LayoutStyle = Style.Load<LayoutStyle>("PanelScrollView");
+            _scrollView.PreserveAbsolutePosition = true;
             Flex.LayoutStyle = Style.Load<LayoutStyle>("InspectorMainFlex");
 
             SelectCategoryMode();
@@ -206,6 +205,22 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             {
                 _categoriesIcon.State = false;
             }
+        }
+
+        /// <summary>
+        /// Hands the panel's current transparency to a controller that has just been created.
+        /// Transparency is pushed by a one-shot recursive walk when the user toggles it, so anything
+        /// built afterwards — hierarchy rows appear as the tree is populated or expanded — would
+        /// otherwise stay opaque until the next toggle.
+        /// </summary>
+        private void ApplyCurrentTransparency(Controller controller)
+        {
+            if (_debugInterface == null || controller == null)
+            {
+                return;
+            }
+
+            _debugInterface.SetTransparencyRecursive(controller, Transparent);
         }
 
         protected override void OnTransparencyChanged()
@@ -285,6 +300,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             inspector.InstanceHandle = instanceHandle;
 
             registry.Add(instanceHandle, inspector);
+            ApplyCurrentTransparency(inspector);
 
             _scrollView.Progress = previousScroll;
 
@@ -345,7 +361,12 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             }
             else
             {
-                if (instanceHandle.Instance is not Component)
+                // Decide by Type, not by Instance. Instance is already null here when the object was
+                // destroyed, and "null is not Component" is true — so a destroyed COMPONENT used to take
+                // this hierarchy-only branch even though it was registered down the inspector branch,
+                // and its inspector was never removed (a destroyed object still listed in the panel).
+                // Type survives destruction, so it routes both kinds out the same way they came in.
+                if (!IsComponentHandle(instanceHandle))
                 {
                     // Special case for when the instance is actually not a component
                     // This can happen when it's the GameObject or a Scene, coming from the hierarchy view.
@@ -364,6 +385,15 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
                 registry?.Remove(instanceHandle);
                 RemoveInspector(category, inspector);
             }
+        }
+
+        /// <summary>
+        /// Whether a handle owns an inspector (components do) or only a hierarchy row (GameObjects and
+        /// Scenes, which reach the panel through the hierarchy view).
+        /// </summary>
+        private static bool IsComponentHandle(InstanceHandle instanceHandle)
+        {
+            return instanceHandle.Type != null && typeof(Component).IsAssignableFrom(instanceHandle.Type);
         }
 
         private void RemoveInspector(Category category, Inspector inspector)
@@ -539,6 +569,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             button.Label.Callback = () => SelectHierarchyItemButton(button);
             button.Foldout.Callback = () => ToggleFoldItem(button);
             _items[item] = button;
+            ApplyCurrentTransparency(button);
             return button;
         }
 

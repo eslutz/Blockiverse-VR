@@ -44,7 +44,7 @@ using static OVRInput;
 /// If the pattern is not found in the cache, a warning is logged.
 ///
 /// To customize and play back haptic events, please refer to <a href="https://developer.oculus.com/resources/haptics-overview/">
-/// Meta Haptics Studio</a> and the <a href="https://developers.meta.com/horizon/documentation/unity/unity-haptics-sdk/">
+/// Meta Haptics Studio</a> and the <a href="https://developers.meta.com/vr/documentation/unity/unity-haptics-sdk/">
 /// Meta XR Haptics SDK</a> for Unity.
 /// </remarks>
 public static class SystemHaptics
@@ -211,7 +211,7 @@ public static class SystemHaptics
             }
             vibration.Transients = transientsList.ToArray();
 
-            // Provide default values for rendering range (see XR_EXTX1_haptic_parametric specs for details).
+            // Provide default values for rendering range (see XR_EXT_haptic_parametric specs for details).
             vibration.MinFrequencyHz = (float)OVRPlugin.HapticsConstants.ParametricHapticsUnspecifiedFrequency;
             vibration.MaxFrequencyHz = (float)OVRPlugin.HapticsConstants.ParametricHapticsUnspecifiedFrequency;
 

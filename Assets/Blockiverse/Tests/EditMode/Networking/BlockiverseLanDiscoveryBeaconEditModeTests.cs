@@ -72,6 +72,21 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void BeaconRequiresTheOriginalUtf8AndCanonicalSignature()
+        {
+            const string address = "192.168.1.9";
+            byte[] payload = BlockiverseLanDiscoveryBeacon.Encode(7777, 1, 2, "\ufffd", JoinCode);
+            Assert.That(BlockiverseLanDiscoveryBeacon.TryDecode(payload, address, JoinCode, out _), Is.True);
+            string text = Encoding.UTF8.GetString(payload);
+            byte[] invalidText = Encoding.UTF8.GetBytes(text.Replace("\ufffd", "~"));
+            invalidText[System.Array.IndexOf(invalidText, (byte)'~')] = 0xff;
+
+            Assert.That(BlockiverseLanDiscoveryBeacon.TryDecode(invalidText, address, JoinCode, out _), Is.False);
+            Assert.That(BlockiverseLanDiscoveryBeacon.TryDecode(
+                Encoding.UTF8.GetBytes(text + "\n"), address, JoinCode, out _), Is.False);
+        }
+
+        [Test]
         public void MalformedAndOversizedBeaconsAreRejected()
         {
             Assert.That(BlockiverseLanDiscoveryBeacon.TryDecode(null, "192.168.1.9", JoinCode, out _), Is.False);

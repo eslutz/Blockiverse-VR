@@ -15,8 +15,10 @@ namespace Blockiverse.Networking
 
     public enum CreativeWorldGenerationPreset
     {
-        SurvivalLite,
-        FlatCreative
+        // Serialized in the late join header. Existing IDs always reconstruct their original baseline.
+        SurvivalLite = 0,
+        FlatCreative = 1,
+        SurvivalSpacedVegetation = 2
     }
 
     public readonly struct WeatherSyncState
@@ -86,6 +88,8 @@ namespace Blockiverse.Networking
         string CurrentWeatherState { get; }
         CreativeWorldGenerationPreset GenerationPreset { get; }
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
+        void BindLootRecipient(MultiplayerSurvivalSync sync);
+        void ReleaseLootRecipient(MultiplayerSurvivalSync sync);
         void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world, CreativeWorldGenerationPreset generationPreset, IReadOnlyList<StructureContainerLoot> containerLoot = null);
         void InitializeDefaultWorld();
         void RestoreWeatherSyncState(WeatherSyncState sync, bool preserveForNextWorldInitialization = false);
@@ -94,7 +98,7 @@ namespace Blockiverse.Networking
         ContainerInventoryStore GetOrCreateContainerStore();
         void NotifyContainerLooted(BlockPosition position);
         void FillSaveExtras(WorldSaveExtras extras);
-        void RestoreContainerStore(IEnumerable<(BlockPosition position, IEnumerable<(string itemId, int count, int durability)> items)> savedContainers);
+        void RestoreContainerStore(IEnumerable<(BlockPosition position, IEnumerable<ItemStack> items)> savedContainers);
         void RestoreSimulationState(WorldSaveData data);
         void RestoreWorldTimeTicks(long totalElapsedTicks);
         // Takes a texture TOKEN: a built-in set id, or `pack:<id>` for a user-supplied pack.

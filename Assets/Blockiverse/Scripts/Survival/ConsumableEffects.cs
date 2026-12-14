@@ -19,6 +19,33 @@ namespace Blockiverse.Survival
         public const int TrailRationHungerRestore = 55;
         public const int TrailRationStaminaRestore = 10;
 
+        // Preview and apply share the same restore values. A drink or a prepared
+        // meal can still help when just one of its affected meters is depleted.
+        static (int hunger, int thirst, int stamina) Restores(ItemId item)
+        {
+            if (item == ItemId.CleanWaterFlask) return (0, CleanWaterThirstRestore, CleanWaterStaminaRestore);
+            if (item == ItemId.BerryCluster) return (BerryClusterHungerRestore, BerryClusterThirstRestore, 0);
+            if (item == ItemId.GrainBundle) return (GrainBundleHungerRestore, 0, 0);
+            if (item == ItemId.BerryMash) return (BerryMashHungerRestore, BerryMashThirstRestore, 0);
+            if (item == ItemId.Flatbread) return (FlatbreadHungerRestore, 0, 0);
+            if (item == ItemId.CookedMorsel) return (CookedMorselHungerRestore, 0, 0);
+            if (item == ItemId.TrailRation) return (TrailRationHungerRestore, 0, TrailRationStaminaRestore);
+            return default;
+        }
+
+        public static bool WouldBenefit(ItemId itemId, PlayerVitals health, SurvivalVitals vitals)
+        {
+            if (health.IsDead)
+                return false;
+            if (itemId == ItemId.FieldBandage)
+                return health.CurrentHealth < health.MaxHealth;
+
+            var effect = Restores(itemId);
+            return (effect.hunger > 0 && vitals.Hunger < vitals.Max) ||
+                   (effect.thirst > 0 && vitals.Thirst < vitals.Max) ||
+                   (effect.stamina > 0 && vitals.Stamina < vitals.Max);
+        }
+
         // Applies the consumable's effect; returns false when the item has no known effect.
         public static bool TryApply(ItemId itemId, PlayerVitals vitals, SurvivalVitals survivalVitals)
         {
@@ -28,53 +55,11 @@ namespace Blockiverse.Survival
                 return true;
             }
 
-            if (itemId == ItemId.CleanWaterFlask)
-            {
-                survivalVitals.Drink(CleanWaterThirstRestore);
-                survivalVitals.RecoverStamina(CleanWaterStaminaRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.BerryCluster)
-            {
-                survivalVitals.Eat(BerryClusterHungerRestore);
-                survivalVitals.Drink(BerryClusterThirstRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.GrainBundle)
-            {
-                survivalVitals.Eat(GrainBundleHungerRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.BerryMash)
-            {
-                survivalVitals.Eat(BerryMashHungerRestore);
-                survivalVitals.Drink(BerryMashThirstRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.Flatbread)
-            {
-                survivalVitals.Eat(FlatbreadHungerRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.CookedMorsel)
-            {
-                survivalVitals.Eat(CookedMorselHungerRestore);
-                return true;
-            }
-
-            if (itemId == ItemId.TrailRation)
-            {
-                survivalVitals.Eat(TrailRationHungerRestore);
-                survivalVitals.RecoverStamina(TrailRationStaminaRestore);
-                return true;
-            }
-
-            return false;
+            var effect = Restores(itemId);
+            if (effect.hunger > 0) survivalVitals.Eat(effect.hunger);
+            if (effect.thirst > 0) survivalVitals.Drink(effect.thirst);
+            if (effect.stamina > 0) survivalVitals.RecoverStamina(effect.stamina);
+            return effect != default;
         }
     }
 }

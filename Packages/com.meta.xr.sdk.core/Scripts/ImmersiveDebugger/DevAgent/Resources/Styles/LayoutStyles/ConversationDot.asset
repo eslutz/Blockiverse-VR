@@ -16,6 +16,6 @@ MonoBehaviour:
   layout: 0
   anchor: 0
   pivot: 0
-  size: {x: 4, y: 4}
+  size: {x: 6, y: 6}
   margin: {x: 2, y: 6}
   spacing: 0

@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using Meta.XR.Editor.Id;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -31,6 +32,12 @@ namespace Meta.XR.Editor.UserInterface.RLDS
         public bool Invisible { get; set; }
         public TextureContent LeftIcon { get; set; }
         public TextureContent RightIcon { get; set; }
+
+        /// <summary>
+        /// Label logged with click telemetry instead of the button text. Set it when the text is
+        /// user data, such as a command that contains a project path.
+        /// </summary>
+        public string TelemetryLabel { get; set; }
 
         private readonly GUIStyle _containerStyle;
         private readonly ButtonStyle _buttonStyle;
@@ -175,8 +182,9 @@ namespace Meta.XR.Editor.UserInterface.RLDS
                 _button,
                 GetType().Name,
                 _action.Id,
-                _action.Label,
-                _action.Origin,
+                TelemetryLabel ?? _action.Label,
+                // Unknown defers to the enclosing telemetry scope's origin.
+                _action.Origin == Origins.Unknown ? (Origins?)null : _action.Origin,
                 _action.OriginData?.Id,
                 actionData: _action.ActionData?.Id);
         }

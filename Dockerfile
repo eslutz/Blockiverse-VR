@@ -7,7 +7,7 @@
 # Build locally with:
 #   scripts/unity/build-linux-server.sh
 #   docker build --build-arg SERVER_DIR=Builds/LinuxServer -t blockiverse-server .
-FROM debian:bookworm-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # The Unity Linux dedicated-server player links only against the glibc family -- verified with the
 # ELF NEEDED entries: libc, libm, libgcc_s, libanl and the loader. No X11 and no GL, because the
@@ -25,7 +25,7 @@ RUN apt-get update \
 # Unprivileged by construction. The world directory is the only thing the server writes, and a
 # server reachable from the internet should not be running as root over it.
 RUN groupadd --gid 10001 blockiverse \
- && useradd --uid 10001 --gid 10001 --home-dir /opt/blockiverse --no-create-home blockiverse
+ && useradd --uid 10001 --gid 10001 --home-dir /data --no-create-home blockiverse
 
 ARG SERVER_DIR=Builds/LinuxServer
 
@@ -49,8 +49,8 @@ COPY scripts/server/blockiverse-server-admin.sh /usr/local/bin/blockiverse-serve
 RUN chmod +x /usr/local/bin/blockiverse-server-admin
 
 RUN chmod +x ./BlockiverseServer \
- && mkdir -p /data \
- && chown -R blockiverse:blockiverse /opt/blockiverse /data
+ && mkdir -p -m 0700 /data \
+ && chown blockiverse:blockiverse /data
 
 # The world. Mount something durable here or you lose it with the container.
 VOLUME ["/data"]
@@ -60,19 +60,20 @@ EXPOSE 7777/udp
 
 USER blockiverse
 
-ENV BLOCKIVERSE_WORLD_DIR=/data \
+ENV HOME=/data \
+    XDG_CONFIG_HOME=/data/.config \
+    BLOCKIVERSE_WORLD_DIR=/data \
     BLOCKIVERSE_SERVER_LISTEN_ADDRESS=0.0.0.0 \
-    BLOCKIVERSE_LOG_FORMAT=text \
-    BLOCKIVERSE_ADMIN_SOCKET=/data/admin.sock
+    BLOCKIVERSE_LOG_FORMAT=text
 
 # A UDP game port has nothing to probe and the admin socket needs a client, so the server touches
 # a heartbeat file every 10s and the check reads its age. Stale means the main loop has stopped
 # even if the process is technically alive, which is the failure a PID check would miss.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD test -f /data/.heartbeat \
-   && [ $(( $(date +%s) - $(date -r /data/.heartbeat +%s) )) -lt 60 ] || exit 1
+  CMD test -f "$BLOCKIVERSE_WORLD_DIR/.heartbeat" \
+   && [ $(( $(date +%s) - $(date -r "$BLOCKIVERSE_WORLD_DIR/.heartbeat" +%s) )) -lt 60 ] || exit 1
 
 # -batchmode -nographics: there is no display, and without them the player looks for one.
 # Arguments after these reach the server's own option parser, so `docker run ... --server-port 7788`
 # works as an operator expects.
-ENTRYPOINT ["./BlockiverseServer", "-batchmode", "-nographics"]
+ENTRYPOINT ["./BlockiverseServer", "-batchmode", "-nographics", "-logFile", "-"]

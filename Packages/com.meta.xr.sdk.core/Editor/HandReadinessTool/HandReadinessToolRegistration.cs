@@ -39,8 +39,8 @@ namespace Meta.HandReadinessTool.Editor
         // changes the ramp-up key and drops the tool from the menu. Relabel the
         // user-facing menu entry via DisplayName instead.
         private const string ToolName = "Hands readiness";
-        private const string DisplayLabel = "Hands optimizer";
-        private const string MenuDescription = "Optimize your project for hands-only Meta experiences";
+        private const string DisplayLabel = "Device Readiness Check";
+        private const string DefaultMenuDescription = "Get your project ready for Meta VR Glasses";
 
         internal static readonly TextureContent StatusIcon = TextureContent.CreateContent(
             "icon_hand_tracking.png",
@@ -51,19 +51,31 @@ namespace Meta.HandReadinessTool.Editor
         {
             Name = ToolName,
             DisplayName = DisplayLabel,
-            MenuDescription = MenuDescription,
+            MenuDescription = DefaultMenuDescription,
             Icon = StatusIcon,
             Order = 5,
             AddToStatusMenu = true,
             MenuCategory = MenuCategory.Tools,
             AddToMenu = true,
             CanBeNew = true,
+            DrawExperimentalInStatusMenu = true,
             EnableRampUp = true,
             OnClickDelegate = _ => HandReadinessToolWindow.ShowWindow(),
         };
 
         static HandReadinessToolRegistration()
         {
+            UpdateMenuDescription();
+            HandReadinessScreenContentProvider.OnContentChanged += UpdateMenuDescription;
+        }
+
+        // The screen copy arrives after this descriptor is built, so the menu row picks
+        // up the remote description when it loads.
+        private static void UpdateMenuDescription()
+        {
+            ToolDescriptor.MenuDescription = HandReadinessScreenContentProvider.Get(
+                "statusMenu.description", DefaultMenuDescription);
+            ToolRegistry.NotifyStatusChanged(ToolDescriptor);
         }
     }
 }

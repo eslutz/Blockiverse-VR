@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Voxel;
@@ -38,64 +39,111 @@ namespace Blockiverse.VR
         // cave threshold pops both hands between two brightnesses in a single frame.
         public const float BlendSeconds = 0.15f;
 
+        sealed class Hand
+        {
+            public Transform Anchor;
+            public Renderer Renderer;
+            public Color BaseColor;
+            public MaterialPropertyBlock Original;
+            public float Target = 1f;
+            public float Light = 1f;
+
+            public void Release()
+            {
+                if (Renderer != null && Original != null)
+                    Renderer.SetPropertyBlock(Original.isEmpty ? null : Original);
+                Anchor = null;
+                Renderer = null;
+                Original = null;
+                Target = Light = 1f;
+            }
+        }
+
         BlockiverseNetworkAvatarRig avatarRig;
-        CreativeWorldManager worldManager;
-        Renderer leftHandRenderer;
-        Renderer rightHandRenderer;
-        MaterialPropertyBlock propertyBlock;
-        Color baseColor = Color.white;
-        bool baseColorResolved;
+        [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
+        readonly Hand left = new();
+        readonly Hand right = new();
+        MaterialPropertyBlock tint;
+        VoxelWorld sampledWorld;
         float nextSampleTime;
-        float leftLight = 1.0f;
-        float rightLight = 1.0f;
+        float nextLookup;
 
-        public float LeftHandLight => leftLight;
-
-        public float RightHandLight => rightLight;
+        public float LeftHandLight => left.Light;
+        public float RightHandLight => right.Light;
 
         public void Configure(BlockiverseNetworkAvatarRig rig, CreativeWorldManager manager)
         {
             if (rig != null)
                 avatarRig = rig;
             if (manager != null)
-                worldManager = manager;
+                worldBinding.Assign(ref worldManager, manager);
+            nextSampleTime = 0f;
+        }
+
+        void OnDisable()
+        {
+            left.Release();
+            right.Release();
+            sampledWorld = null;
+            nextSampleTime = nextLookup = 0f;
         }
 
         void LateUpdate()
         {
-            ResolveReferences();
+            float now = Time.unscaledTime;
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
+            if (avatarRig == null && now >= nextLookup)
+            {
+                nextLookup = now + 1f;
+                avatarRig = GetComponentInParent<BlockiverseNetworkAvatarRig>();
+            }
 
-            if (avatarRig == null)
-                return;
-
-            bool sample = Time.time >= nextSampleTime;
-
+            VoxelWorld world = worldManager != null ? worldManager.World : null;
+            bool sample = now >= nextSampleTime || !ReferenceEquals(sampledWorld, world);
             if (sample)
-                nextSampleTime = Time.time + SampleIntervalSeconds;
-
-            leftLight = Advance(leftLight, avatarRig.LeftHandAnchor, ref leftHandRenderer, sample);
-            rightLight = Advance(rightLight, avatarRig.RightHandAnchor, ref rightHandRenderer, sample);
+            {
+                nextSampleTime = now + SampleIntervalSeconds;
+                sampledWorld = world;
+            }
+            Advance(left, avatarRig != null ? avatarRig.LeftHandAnchor : null, sample, Time.unscaledDeltaTime);
+            Advance(right, avatarRig != null ? avatarRig.RightHandAnchor : null, sample, Time.unscaledDeltaTime);
         }
 
-        float Advance(float current, Transform anchor, ref Renderer handRenderer, bool sample)
+        // Approach 90% of the sampled change in BlendSeconds at any refresh rate.
+        public static float BlendLight(float current, float target, float deltaSeconds)
         {
+            if (current == target || !(deltaSeconds > 0f))
+                return current;
+            float next = Mathf.Lerp(current, target, 1f - Mathf.Exp(-2.302585f * deltaSeconds / BlendSeconds));
+            return Mathf.Abs(next - target) < 0.001f ? target : next;
+        }
+
+        void Advance(Hand hand, Transform anchor, bool sample, float deltaSeconds)
+        {
+            if (hand.Anchor != anchor || (hand.Renderer == null && hand.Original != null))
+            {
+                hand.Release();
+                sample = true;
+            }
+
             if (anchor == null)
-                return current;
-
-            if (handRenderer == null)
-                handRenderer = anchor.GetComponentInChildren<Renderer>(includeInactive: true);
-
-            if (handRenderer == null)
-                return current;
+                return;
 
             if (sample)
             {
-                float target = SampleLightAt(anchor.position);
-                current = Mathf.Lerp(current, target, Mathf.Clamp01(SampleIntervalSeconds / BlendSeconds));
+                hand.Anchor = anchor;
+                if (hand.Renderer == null)
+                    hand.Renderer = anchor.GetComponentInChildren<Renderer>(includeInactive: true);
+                if (hand.Renderer != null)
+                    hand.Target = SampleLightAt(anchor.position);
             }
 
-            ApplyTint(handRenderer, current);
-            return current;
+            if (hand.Renderer == null || hand.Light == hand.Target)
+                return;
+
+            hand.Light = BlendLight(hand.Light, hand.Target, deltaSeconds);
+            ApplyTint(hand);
         }
 
         float SampleLightAt(Vector3 worldPosition)
@@ -119,39 +167,24 @@ namespace Blockiverse.VR
             return Mathf.Max(light, MinimumHandLight);
         }
 
-        void ApplyTint(Renderer handRenderer, float light)
+        void ApplyTint(Hand hand)
         {
-            if (!baseColorResolved)
+            if (hand.Original == null)
             {
-                Material shared = handRenderer.sharedMaterial;
-
-                if (shared != null)
-                {
-                    baseColor = shared.HasProperty(BaseColorId) ? shared.GetColor(BaseColorId) : shared.color;
-                    baseColorResolved = true;
-                }
+                hand.Original = new MaterialPropertyBlock();
+                hand.Renderer.GetPropertyBlock(hand.Original);
+                Material shared = hand.Renderer.sharedMaterial;
+                hand.BaseColor = shared == null ? Color.white
+                    : shared.HasProperty(BaseColorId) ? shared.GetColor(BaseColorId) : shared.color;
             }
 
-            propertyBlock ??= new MaterialPropertyBlock();
-            propertyBlock.Clear();
-            handRenderer.GetPropertyBlock(propertyBlock);
-
-            var tinted = new Color(baseColor.r * light, baseColor.g * light, baseColor.b * light, baseColor.a);
-            propertyBlock.SetColor(BaseColorId, tinted);
-            propertyBlock.SetColor(ColorId, tinted);
-            handRenderer.SetPropertyBlock(propertyBlock);
-        }
-
-        void ResolveReferences()
-        {
-            if (avatarRig == null)
-                avatarRig = GetComponentInParent<BlockiverseNetworkAvatarRig>() ??
-                            FindFirstObjectByType<BlockiverseNetworkAvatarRig>(FindObjectsInactive.Include);
-
-            // Read live, never cached past a frame: New World and Load replace the VoxelWorld
-            // instance whole, and a stale world would light the hands from the old cave.
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
+            tint ??= new MaterialPropertyBlock();
+            hand.Renderer.GetPropertyBlock(tint);
+            Color color = hand.BaseColor * hand.Light;
+            color.a = hand.BaseColor.a;
+            tint.SetColor(BaseColorId, color);
+            tint.SetColor(ColorId, color);
+            hand.Renderer.SetPropertyBlock(tint);
         }
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");

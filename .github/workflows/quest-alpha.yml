@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Trusted branch, tag, or commit to publish to Meta ALPHA
+        description: Commit from main history to publish to Meta ALPHA
         required: false
         type: string
         default: main
@@ -28,11 +28,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  META_AGE_GROUP: ${{ vars.META_AGE_GROUP || 'TEENS_AND_ADULTS' }}
+  # Never infer a different audience when the repository variable is unavailable.
+  META_AGE_GROUP: ${{ vars.META_AGE_GROUP }}
 
 jobs:
   alpha:
     name: Build and upload Alpha APK
+    if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment:
       name: meta-alpha
@@ -43,29 +45,43 @@ jobs:
       meta_build_id: ${{ steps.upload.outputs.meta_build_id }}
     steps:
       - name: Check out trusted source
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.sha }}
           fetch-depth: 0
           lfs: true
+          persist-credentials: false
 
-      - name: Pull Git LFS assets
-        run: git lfs pull
+      # Deployment rules restrict the workflow ref. The optional checkout
+      # ref also needs checking before any project code receives credentials.
+      - name: Verify candidate belongs to trusted main history
+        run: |
+          if ! git merge-base --is-ancestor HEAD "$GITHUB_SHA"; then
+            echo "::error::The selected revision must be an ancestor of the protected main commit that started this run."
+            exit 1
+          fi
 
-      - name: Restore Unity Library cache
-        uses: actions/cache@v4
+      # Pull requests can read caches on the base branch. Keep generated Gradle
+      # files and all signing intermediates outside the cache.
+      - name: Cache public Unity packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: Library
-          key: unity-library-alpha-${{ runner.os }}-6000.6.11f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
-          restore-keys: |
-            unity-library-alpha-${{ runner.os }}-6000.6.11f1-
-            unity-library-alpha-${{ runner.os }}-
+          path: Library/PackageCache
+          key: unity-packages-alpha-${{ runner.os }}-6000.7.0f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
 
       - name: Compute Alpha build settings
         id: settings
         env:
           VERSION_NAME_OVERRIDE: ${{ inputs.version_name }}
         run: |
+          case "$META_AGE_GROUP" in
+            TEENS_AND_ADULTS|MIXED_AGES|CHILDREN) ;;
+            *)
+              echo "META_AGE_GROUP must be TEENS_AND_ADULTS, MIXED_AGES, or CHILDREN." >&2
+              exit 65
+              ;;
+          esac
+
           base_version="$(tr -d '[:space:]' < ProjectSettings/BlockiverseVersion.txt)"
           if ! printf '%s' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "ProjectSettings/BlockiverseVersion.txt must contain MAJOR.MINOR.PATCH without a leading v." >&2
@@ -78,6 +94,10 @@ jobs:
             version_name="$VERSION_NAME_OVERRIDE"
           else
             version_name="${base_version}-alpha.run${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.${short_sha}"
+          fi
+          if [[ ! "$version_name" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9.-]+)?([+][A-Za-z0-9.-]+)?$ || ${#version_name} -gt 128 ]]; then
+            echo "Expected a SemVer Android version name of at most 128 characters." >&2
+            exit 64
           fi
           version_code="$(( $(date -u +%s) - 1577836800 ))"
           apk_filename="BlockiverseVR-${version_name}-alpha.apk"
@@ -101,8 +121,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           umask 077
-          mkdir -p .ci-secrets
+          for var in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            value="${!var}"
+            if [[ -z "$value" || "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+              echo "::error::$var must be a nonempty single line."
+              exit 1
+            fi
+          done
+          unset value
+          mkdir .ci-secrets
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > .ci-secrets/blockiverse-release.keystore
+          test -s .ci-secrets/blockiverse-release.keystore
           {
             printf 'ANDROID_KEYSTORE_PATH=%s\n' ".ci-secrets/blockiverse-release.keystore"
             printf 'ANDROID_KEYSTORE_PASSWORD=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
@@ -124,14 +153,15 @@ jobs:
           df -h
 
       - name: Build release-signed Android APK
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          containerRegistryImageVersion: '4'
-          unityVersion: 6000.6.11f1
+          cliVersion: v0.1.80
+          customImage: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
+          unityVersion: 6000.7.0f1
           targetPlatform: Android
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildReleaseAndroid
           versioning: None
@@ -140,6 +170,10 @@ jobs:
             -blockiverseBuildVersionName ${{ steps.settings.outputs.version_name }}
             -blockiverseBuildVersionCode ${{ steps.settings.outputs.version_code }}
             -blockiverseSigningConfigPath .ci-secrets/release-signing.env
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f -- .ci-secrets/blockiverse-release.keystore .ci-secrets/release-signing.env
 
       - name: Verify APK and write release notes
         env:
@@ -169,10 +203,12 @@ jobs:
           OVR_PLATFORM_UTIL_LINUX_SHA256: ${{ vars.OVR_PLATFORM_UTIL_LINUX_SHA256 }}
           OVR_PLATFORM_UTIL_LINUX_URL: ${{ vars.OVR_PLATFORM_UTIL_LINUX_URL }}
         run: |
-          curl -fsSL "$OVR_PLATFORM_UTIL_LINUX_URL" -o "$RUNNER_TEMP/ovr-platform-util"
-          if [ -n "$OVR_PLATFORM_UTIL_LINUX_SHA256" ]; then
-            echo "${OVR_PLATFORM_UTIL_LINUX_SHA256}  ${RUNNER_TEMP}/ovr-platform-util" | sha256sum -c -
+          if [[ ! "$OVR_PLATFORM_UTIL_LINUX_SHA256" =~ ^[0-9A-Fa-f]{64}$ ]]; then
+            echo "A verified Meta platform utility SHA-256 is required." >&2
+            exit 65
           fi
+          curl --proto '=https' --proto-redir '=https' -fsSL -o "$RUNNER_TEMP/ovr-platform-util" -- "$OVR_PLATFORM_UTIL_LINUX_URL"
+          printf '%s  %s\n' "$OVR_PLATFORM_UTIL_LINUX_SHA256" "$RUNNER_TEMP/ovr-platform-util" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/ovr-platform-util"
           "$RUNNER_TEMP/ovr-platform-util" version
 
@@ -187,16 +223,9 @@ jobs:
           VERSION_CODE: ${{ steps.settings.outputs.version_code }}
           VERSION_NAME: ${{ steps.settings.outputs.version_name }}
         run: |
-          case "$META_AGE_GROUP" in
-            TEENS_AND_ADULTS|MIXED_AGES|CHILDREN) ;;
-            *)
-              echo "META_AGE_GROUP must be TEENS_AND_ADULTS, MIXED_AGES, or CHILDREN." >&2
-              exit 65
-              ;;
-          esac
-
           notes="$(cat "${ARTIFACT_DIR}/release-notes.md")"
-          output_path="${ARTIFACT_DIR}/meta-upload-output.txt"
+          output_path="$RUNNER_TEMP/meta-upload-output.txt"
+          trap 'rm -f -- "$output_path"' EXIT
           summary_path="${ARTIFACT_DIR}/meta-upload-summary.json"
 
           echo "Running ovr-platform-util upload-quest-build --channel alpha --apk ${ARTIFACT_DIR}/${APK_FILENAME}"
@@ -207,26 +236,27 @@ jobs:
             --apk "${ARTIFACT_DIR}/${APK_FILENAME}" \
             --channel alpha \
             --notes "$notes" \
-            --disable-progress-bar true 2>&1 | tee "$output_path"
+            --disable-progress-bar true >"$output_path" 2>&1
 
-          meta_build_id="$(
-            sed -nE 's/.*[Bb]uild[ _-]?[Ii][Dd][^0-9A-Za-z_-]*([0-9A-Za-z_-]+).*/\1/p' "$output_path" | head -n 1
-          )"
-          if [ -z "$meta_build_id" ]; then
-            meta_build_id="$(
-              sed -nE 's/.*"build[_-]?id"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/ip' "$output_path" | head -n 1
-            )"
-          fi
-
-          export meta_build_id summary_path
+          export output_path summary_path
           python3 - <<'PY'
           import json
           import os
+          import re
+          from pathlib import Path
+
+          log = Path(os.environ["output_path"]).read_text(encoding="utf-8", errors="replace")
+          ids = set(re.findall(r'(?i)\bbuild[ _-]?id\b["\s]*[:=]?\s*"?([a-z0-9][a-z0-9_-]{0,127})(?![a-z0-9_-])', log))
+          if len(ids) != 1:
+              raise SystemExit("Upload returned no unambiguous Meta build ID. Check the channel before retrying.")
+          build_id = ids.pop()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              print(f"meta_build_id={build_id}", file=handle)
 
           summary = {
               "action": "upload",
               "channel": "alpha",
-              "meta_build_id": os.environ.get("meta_build_id", ""),
+              "meta_build_id": build_id,
               "source_sha": os.environ["SOURCE_SHA"],
               "version_name": os.environ["VERSION_NAME"],
               "version_code": os.environ["VERSION_CODE"],
@@ -236,10 +266,8 @@ jobs:
               handle.write("\n")
           PY
 
-          echo "meta_build_id=${meta_build_id}" >> "$GITHUB_OUTPUT"
-
       - name: Upload Alpha artifact bundle
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blockiverse-alpha-${{ steps.settings.outputs.version_name }}
           path: ${{ steps.settings.outputs.artifact_dir }}/

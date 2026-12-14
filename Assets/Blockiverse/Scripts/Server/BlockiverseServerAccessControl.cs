@@ -15,8 +15,8 @@ namespace Blockiverse.Server
     public sealed class BlockiverseServerAccessControl
     {
         readonly BlockiverseServerOptions options;
-        readonly HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase);
-        readonly HashSet<string> banned = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> allowed = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> banned = new(StringComparer.OrdinalIgnoreCase);
         DateTime allowlistStamp;
         DateTime banlistStamp;
 
@@ -32,7 +32,8 @@ namespace Blockiverse.Server
         // on it. Checked in that order so a ban always wins over an allowlist entry.
         public bool IsAllowed(string playerId)
         {
-            Reload();
+            if (!Reload())
+                return false;
 
             if (string.IsNullOrEmpty(playerId))
                 return !HasAllowlist;
@@ -50,95 +51,116 @@ namespace Blockiverse.Server
         /// </summary>
         public bool IsBanned(string playerId)
         {
-            Reload();
-            return !string.IsNullOrEmpty(playerId) && banned.Contains(playerId);
+            return !Reload() || (!string.IsNullOrEmpty(playerId) && banned.Contains(playerId));
         }
 
-        public string Ban(string playerId)
+        public string Ban(string playerId) => ChangeBan(playerId, true);
+        public string Unban(string playerId) => ChangeBan(playerId, false);
+
+        string ChangeBan(string playerId, bool ban)
         {
-            if (string.IsNullOrWhiteSpace(playerId))
-                return "usage: ban <playerId>";
+            if (string.IsNullOrWhiteSpace(playerId) || playerId.Contains('\n') ||
+                playerId.Contains('\r') || playerId.TrimStart().StartsWith("#", StringComparison.Ordinal))
+                return ban ? "usage: ban <playerId>" : "usage: unban <playerId>";
 
-            if (string.IsNullOrEmpty(options.BanlistPath))
-                return "no security.banlist_path is configured; nothing to write to";
-
-            banned.Add(playerId);
-            return Persist(options.BanlistPath, banned, out string failure)
-                ? $"banned {playerId}"
-                : $"could not write the ban list: {failure}";
-        }
-
-        public string Unban(string playerId)
-        {
-            if (string.IsNullOrWhiteSpace(playerId))
-                return "usage: unban <playerId>";
-
-            if (string.IsNullOrEmpty(options.BanlistPath))
+            string path = options.BanlistPath;
+            if (string.IsNullOrEmpty(path))
                 return "no security.banlist_path is configured";
 
-            if (!banned.Remove(playerId))
-                return $"{playerId} was not banned";
-
-            return Persist(options.BanlistPath, banned, out string failure)
-                ? $"unbanned {playerId}"
-                : $"could not write the ban list: {failure}";
-        }
-
-        void Reload()
-        {
-            ReloadInto(options.AllowlistPath, allowed, ref allowlistStamp);
-            ReloadInto(options.BanlistPath, banned, ref banlistStamp);
-        }
-
-        static void ReloadInto(string path, HashSet<string> target, ref DateTime stamp)
-        {
-            if (string.IsNullOrEmpty(path))
-                return;
-
+            // Re-read before changing the file, including recent manual edits. Commit the
+            // in-memory decision only after the replacement has succeeded.
+            playerId = playerId.Trim();
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                if (!File.Exists(path))
+                var lines = new List<string>();
+                var next = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (File.Exists(path))
                 {
-                    target.Clear();
-                    return;
+                    foreach (string raw in File.ReadLines(path))
+                    {
+                        string value = raw.Trim();
+                        if (value.Length == 0 || value.StartsWith("#", StringComparison.Ordinal))
+                            lines.Add(raw);
+                        else if (!string.Equals(value, playerId, StringComparison.OrdinalIgnoreCase) && next.Add(value))
+                            lines.Add(raw);
+                    }
+                }
+                if (ban)
+                {
+                    lines.Add(playerId);
+                    next.Add(playerId);
                 }
 
+                File.WriteAllLines(temporary, lines);
+                if (File.Exists(path))
+                    File.Replace(temporary, path, null);
+                else
+                    File.Move(temporary, path);
+
+                banned = next;
+                banlistStamp = default;
+                return ban ? $"banned {playerId}" : $"unbanned {playerId}";
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                return $"could not write the ban list ({error.GetType().Name})";
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(temporary))
+                        File.Delete(temporary);
+                }
+                catch (Exception error) when (IsStorageError(error))
+                {
+                    BlockiverseLog.Warning(BlockiverseLogCategory.Networking, "Could not clean up a temporary ban list.");
+                }
+            }
+        }
+
+        bool Reload() =>
+            ReloadInto(options.AllowlistPath, ref allowed, ref allowlistStamp) &&
+            ReloadInto(options.BanlistPath, ref banned, ref banlistStamp);
+
+        static bool IsStorageError(Exception error) => error is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException or System.Security.SecurityException;
+
+        static bool ReloadInto(string path, ref HashSet<string> target, ref DateTime stamp)
+        {
+            if (string.IsNullOrEmpty(path))
+                return true;
+            try
+            {
+                // File.Exists also returns false on permission errors. Distinguish those from
+                // a missing file, and never clear the live rules before the read completes.
+                File.GetAttributes(path);
                 DateTime written = File.GetLastWriteTimeUtc(path);
                 if (written == stamp)
-                    return;
+                    return true;
 
-                stamp = written;
-                target.Clear();
-                foreach (string raw in File.ReadAllLines(path))
+                var next = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string raw in File.ReadLines(path))
                 {
                     string line = raw.Trim();
                     if (line.Length > 0 && !line.StartsWith("#", StringComparison.Ordinal))
-                        target.Add(line);
+                        next.Add(line);
                 }
-            }
-            catch (Exception exception)
-            {
-                // An unreadable list must not silently become an empty one: on an allowlist that
-                // would open the server, which is the opposite of what the operator asked for.
-                BlockiverseLog.Error(
-                    BlockiverseLogCategory.Networking,
-                    $"Could not read access list '{path}': {exception.Message}. Keeping the previous contents.");
-            }
-        }
-
-        static bool Persist(string path, HashSet<string> values, out string failureReason)
-        {
-            failureReason = null;
-            try
-            {
-                var lines = new List<string>(values);
-                lines.Sort(StringComparer.OrdinalIgnoreCase);
-                File.WriteAllLines(path, lines);
+                stamp = written;
+                target = next;
                 return true;
             }
-            catch (Exception exception)
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
             {
-                failureReason = exception.Message;
+                stamp = default;
+                target.Clear();
+                return true;
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                BlockiverseLog.Error(BlockiverseLogCategory.Networking,
+                    $"Could not read an access list ({error.GetType().Name}). Refusing joins until it is readable.");
                 return false;
             }
         }

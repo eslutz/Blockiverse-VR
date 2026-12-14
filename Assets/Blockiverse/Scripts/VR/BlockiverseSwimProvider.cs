@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Voxel;
 using UnityEngine;
@@ -24,7 +25,7 @@ namespace Blockiverse.VR
 
         // Mid-torso. Crouch and Use My Real Height both change the capsule, so this is taken as a
         // fraction of the live capsule rather than as a fixed offset.
-        const float BodySampleCapsuleFraction = 0.55f;
+        const float BodySampleCapsuleFraction = FluidSubmersion.BodySampleCapsuleFraction;
 
         // How fast the shore lift travels. Brisk enough not to feel like being winched, slow
         // enough to read as climbing rather than teleporting.
@@ -35,6 +36,7 @@ namespace Blockiverse.VR
 
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
         [SerializeField] GravityProvider gravityProvider;
         [SerializeField] BlockiverseGaitCycle gaitCycle;
         [SerializeField] Transform headTransform;
@@ -46,6 +48,7 @@ namespace Blockiverse.VR
         bool registeredAsGravityController;
         bool vignetteEngaged;
         float verticalVelocity;
+        bool justTeleported;
 
         // Null means "use the controller's own defaults", which BlockiverseVignetteSettingsDriver
         // keeps pinned to the player's comfort aperture every frame -- the same contract the move,
@@ -63,14 +66,21 @@ namespace Blockiverse.VR
         // path can change the state without announcing it.
         public event System.Action<SwimState, SwimState, FluidFamily> StateChanged;
 
+        FluidFamily lastFamily;
+
         void SetState(SwimState next)
         {
-            if (next == State)
+            // Crossing directly between water and emberflow can leave depth unchanged.
+            if (next == State && lastFamily == Submersion.Family)
                 return;
 
             SwimState previous = State;
             State = next;
+            lastFamily = Submersion.Family;
             ApplyGroundedOverride();
+            if (BlockiverseSwimMotion.OwnsVerticalMotion(previous) != IsSwimming &&
+                TryGetComponent(out BlockiverseLocomotionFeedback feedback))
+                feedback.ResetLanding();
             StateChanged?.Invoke(previous, next, Submersion.Family);
         }
 
@@ -91,6 +101,7 @@ namespace Blockiverse.VR
         public FluidSubmersionState Submersion { get; private set; }
 
         public FluidFamily Family => Submersion.Family;
+        public VoxelWorld World => worldManager != null ? worldManager.World : null;
 
         // True in the states where this provider owns vertical motion and gravity is locked off.
         public bool IsSwimming => BlockiverseSwimMotion.OwnsVerticalMotion(State);
@@ -135,7 +146,7 @@ namespace Blockiverse.VR
             if (rig != null)
                 inputRig = rig;
             if (manager != null)
-                worldManager = manager;
+                worldBinding.Assign(ref worldManager, manager);
             if (gravity != null)
                 gravityProvider = gravity;
             if (gait != null)
@@ -181,14 +192,25 @@ namespace Blockiverse.VR
             base.OnDisable();
         }
 
+        internal void NotifyTeleport()
+        {
+            justTeleported = true;
+            verticalVelocity = 0f;
+            headSubmergedHeld = false;
+        }
+
         void Update()
         {
             ResolveDependencies();
+            bool teleported = justTeleported;
+            justTeleported = false;
 
             // Precedence: suppressed locomotion and creative flight both outrank swimming, and both
             // must hand gravity back rather than silently keeping it locked.
             if (inputRig != null && (inputRig.LocomotionSuppressed || inputRig.CreativeFlightLocomotionActive))
             {
+                Submersion = default;
+                SetState(SwimState.Dry);
                 ExitSwimming();
                 return;
             }
@@ -200,7 +222,7 @@ namespace Blockiverse.VR
             // Captured BEFORE SetState, because the plunge below needs the speed the player
             // arrived with and this is the last frame gravity still owns them.
             bool wasSwimming = IsSwimming;
-            float arrivalVerticalVelocity = ReadControllerVerticalVelocity();
+            float arrivalVerticalVelocity = teleported ? 0f : ReadControllerVerticalVelocity();
 
             SetState(BlockiverseSwimMotion.ResolveState(Submersion, lastFeetCellY));
 
@@ -464,7 +486,8 @@ namespace Blockiverse.VR
                 headSubmerged: headSubmerged,
                 hasSurface: sampled.HasSurface,
                 surfaceCellY: sampled.SurfaceCellY,
-                fluidBelowFeet: sampled.FluidBelowFeet);
+                fluidBelowFeet: sampled.FluidBelowFeet,
+                supportedByShelf: sampled.SupportedByShelf);
         }
 
         FluidSubmersionState SampleSubmersion()
@@ -488,7 +511,9 @@ namespace Blockiverse.VR
                 : body;
 
             lastFeetCellY = feet.Y;
-            FluidSubmersionState sampled = FluidSubmersion.Sample(world, feet, body, head);
+            FluidSubmersionState sampled = FluidSubmersion.Sample(world, feet, body, head,
+                capsuleX: ground.x, capsuleBaseY: ground.y, capsuleZ: ground.z,
+                radius: controller.radius, skinWidth: controller.skinWidth);
             return ApplyHeadHysteresis(sampled, headTransform != null ? headTransform.position.y : float.MinValue);
         }
 
@@ -548,8 +573,7 @@ namespace Blockiverse.VR
 
             // Read live, never cached past a frame: New World and Load replace the VoxelWorld
             // instance whole, and a stale world would keep reporting the old lake.
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>();
+            worldBinding.Resolve(this, ref worldManager);
 
             if (headTransform == null && Camera.main != null)
                 headTransform = Camera.main.transform;

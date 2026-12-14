@@ -46,15 +46,21 @@ namespace Blockiverse.Persistence
             if (string.IsNullOrEmpty(name))
                 return "world";
 
-            var builder = new StringBuilder(name.Length);
-            foreach (char character in name)
-                builder.Append(IsSafeFileNameChar(character) ? character : '_');
+            // Leave room for numeric suffixes, region subdirectories and atomic temp files
+            // on Windows. The manifest keeps the unmodified display name.
+            int length = Math.Min(name.Length, 80);
+            var builder = new StringBuilder(length);
+            for (int i = 0; i < length; i++)
+                builder.Append(IsSafeFileNameChar(name[i]) ? name[i] : '_');
 
             string sanitized = builder.ToString().Trim();
             if (string.IsNullOrEmpty(sanitized) || sanitized == "." || sanitized == "..")
                 return "world";
 
-            return sanitized;
+            string device = sanitized.Split('.')[0].TrimEnd().ToUpperInvariant();
+            bool numberedDevice = device.Length == 4 && device[3] >= '1' && device[3] <= '9' &&
+                (device.StartsWith("COM", StringComparison.Ordinal) || device.StartsWith("LPT", StringComparison.Ordinal));
+            return numberedDevice || device is "CON" or "NUL" or "AUX" or "PRN" ? "_" + sanitized : sanitized;
         }
 
         static string NormalizeDisplayWorldName(string name)

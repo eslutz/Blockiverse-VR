@@ -176,7 +176,7 @@ namespace Blockiverse.Survival
             // any future replay/save use). The default falls back to a wall-clock seed; this is safe
             // because harvest rolls are host-authoritative (only the host rolls, then broadcasts an
             // inventory snapshot), so clients never need to reproduce the host's roll locally.
-            rngState = rngSeed == 0 ? (uint)Math.Abs(Environment.TickCount) | 1u : rngSeed;
+            rngState = rngSeed == 0 ? unchecked((uint)Environment.TickCount) | 1u : rngSeed;
         }
 
         public BlockHarvestResult TryHarvest(VoxelWorld world, Inventory inventory, BlockPosition position, ItemStack equippedItem, int equippedSlotIndex = -1)
@@ -314,6 +314,12 @@ namespace Blockiverse.Survival
             long worldTick,
             string droppedByPlayerId)
         {
+            if (!groundItems.CanAcceptDrops(inventory, result.Drops, dropX, dropY, dropZ, worldTick, droppedByPlayerId))
+            {
+                return BlockHarvestResult.Failure(BlockHarvestFailureReason.InventoryFull,
+                    result.BlockId, result.Drop, result.UsedTool, result.EffectiveTool, result.WorkRequired);
+            }
+
             world.SetBlock(position, BlockRegistry.Air);
 
             foreach (ItemStack drop in result.Drops)
@@ -321,8 +327,9 @@ namespace Blockiverse.Survival
                 if (drop.IsEmpty)
                     continue;
 
-                if (!inventory.TryAddAll(drop))
-                    groundItems.Spawn(drop, dropX, dropY, dropZ, worldTick, droppedByPlayerId);
+                ItemStack remainder = inventory.Add(drop);
+                if (!remainder.IsEmpty)
+                    groundItems.Spawn(remainder, dropX, dropY, dropZ, worldTick, droppedByPlayerId);
             }
 
             if (equippedSlotIndex >= 0 && equippedItem.Durability > 0)
@@ -358,58 +365,20 @@ namespace Blockiverse.Survival
                 return true;
             }
 
-            return rule.HarvestTierMin <= 0 || toolTier >= rule.HarvestTierMin;
+            // Survival rules 6.2: an under-tier or wrong-class tool can still
+            // break a node, but the node yields no resource.
+            return rule.HarvestTierMin <= 0 ||
+                (usedTool == rule.EffectiveTool && toolTier >= rule.HarvestTierMin);
         }
 
-        bool CanAddStacks(Inventory inventory, IReadOnlyList<ItemStack> stacks)
+        static bool CanAddStacks(Inventory inventory, IReadOnlyList<ItemStack> stacks)
         {
-            var required = new Dictionary<ItemId, int>();
-            for (int i = 0; i < stacks.Count; i++)
-            {
-                ItemStack stack = stacks[i];
-                if (stack.IsEmpty)
-                    continue;
-
-                required.TryGetValue(stack.ItemId, out int existing);
-                required[stack.ItemId] = existing + stack.Count;
-            }
-
-            if (required.Count == 0)
+            if (stacks.Count == 0)
                 return true;
+            if (stacks.Count == 1)
+                return stacks[0].IsEmpty || inventory.GetAvailableCapacity(stacks[0]) >= stacks[0].Count;
 
-            int emptySlots = 0;
-            for (int slot = 0; slot < inventory.SlotCount; slot++)
-            {
-                ItemStack existing = inventory.GetSlot(slot);
-                if (existing.IsEmpty)
-                {
-                    emptySlots++;
-                    continue;
-                }
-
-                if (!required.TryGetValue(existing.ItemId, out int remaining) || remaining <= 0)
-                    continue;
-
-                int available = itemRegistry.Get(existing.ItemId).MaxStackSize - existing.Count;
-                if (available <= 0)
-                    continue;
-
-                remaining = Math.Max(0, remaining - available);
-                required[existing.ItemId] = remaining;
-            }
-
-            int neededEmptySlots = 0;
-            foreach (KeyValuePair<ItemId, int> entry in required)
-            {
-                int remaining = entry.Value;
-                if (remaining <= 0)
-                    continue;
-
-                int maxStackSize = itemRegistry.Get(entry.Key).MaxStackSize;
-                neededEmptySlots += (remaining + maxStackSize - 1) / maxStackSize;
-            }
-
-            return neededEmptySlots <= emptySlots;
+            return inventory.CountOverflowStacks(stacks) == 0;
         }
 
         ItemStack[] RollDrops(BlockHarvestRule rule, HarvestToolKind usedTool)
@@ -497,8 +466,7 @@ namespace Blockiverse.Survival
 
             int workRequired = rule.GetMineTicks(usedTool, toolTier);
             bool allowDrops = AllowsResourceDrops(rule, usedTool, toolTier);
-            ItemStack[] previewDrops = allowDrops ? MaxDropsForTool(rule, usedTool) : Array.Empty<ItemStack>();
-            if (!allowGroundDrops && !CanAddStacks(inventory, previewDrops))
+            if (allowDrops && !allowGroundDrops && !CanAddStacks(inventory, MaxDropsForTool(rule, usedTool)))
             {
                 return BlockHarvestResult.Failure(
                     BlockHarvestFailureReason.InventoryFull,

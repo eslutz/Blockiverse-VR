@@ -1,5 +1,7 @@
 using Oculus.Avatar2;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
 
 namespace Blockiverse.MetaAvatars
 {
@@ -55,6 +57,11 @@ namespace Blockiverse.MetaAvatars
         // No dedicated hand-tracking (finger pose); controller shapes come from the input
         // control state via the animation system.
         public override OvrAvatarHandTrackingPoseProviderBase HandTrackingProvider => null;
+
+        public bool HasUsableTracking => isActiveAndEnabled && trackingOrigin != null &&
+            BlockiverseXriInputTrackingDelegate.HasPose(headSource, InputSystem.GetDevice<XRHMD>()) &&
+            (BlockiverseXriInputTrackingDelegate.HasPose(leftHandSource, XRController.leftHand) ||
+             BlockiverseXriInputTrackingDelegate.HasPose(rightHandSource, XRController.rightHand));
 
         public Transform TrackingOrigin => trackingOrigin;
         public Transform HeadSource => headSource;

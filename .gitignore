@@ -492,6 +492,8 @@ crashlytics-build.properties
 ### Blockiverse local/generated files ###
 .env
 .env.*
+/.blockiverse-server.conf
+/world/
 *.keystore
 *.jks
 *.p12
@@ -502,6 +504,7 @@ worktrees/
 .tmp/
 .utmp/
 .ci-artifacts/
+/.ci-secrets/
 coverage/
 TestResults/
 
@@ -554,3 +557,10 @@ docs/superpowers/
 
 # Meta XR Operator project-level agent skills are local developer tooling.
 /.claude/skills/
+
+# Meta SDK generates per-machine telemetry identifiers during Editor startup.
+/Assets/#Meta/
+/Assets/#Meta.meta
+
+# Per-machine Unity CLI server and session preferences.
+/ProjectSettings/Packages/com.unity.pipeline/EditorPipelineConfig.json

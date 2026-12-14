@@ -255,7 +255,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 blockMaterial = CreateBlockAtlasMaterial(out atlasTexture);
-                VoxelWorldRenderer renderer = worldObject.AddComponent<VoxelWorldRenderer>();
+                VoxelWorldRenderer renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(worldObject);
                 renderer.Configure(world, registry, blockMaterial, -1);
 
                 CreativeHotbar hotbar = hotbarObject.AddComponent<CreativeHotbar>();

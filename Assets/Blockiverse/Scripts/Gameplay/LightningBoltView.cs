@@ -24,9 +24,7 @@ namespace Blockiverse.Gameplay
         // Where the bolt comes from, in blocks above the struck surface.
         public const float CloudHeightBlocks = 42.0f;
 
-        // Impact glow, in blocks across. Localised on purpose: a full-height glow billboard would
-        // be the single most expensive thing on a tile GPU, and it is the same trap that ruled out
-        // the stretched-sprite bolt.
+        // Radius of the small half-disc centred on the struck block.
         public const float ImpactGlowRadiusBlocks = 1.6f;
 
         const int GradientWidth = 64;
@@ -44,6 +42,8 @@ namespace Blockiverse.Gameplay
         MeshRenderer meshRenderer;
         Material material;
         Texture2D gradient;
+        public const string ShaderName = "Blockiverse/Lightning";
+        Shader boltShader;
         MaterialPropertyBlock propertyBlock;
         Transform head;
         float elapsed = float.MaxValue;
@@ -59,8 +59,10 @@ namespace Blockiverse.Gameplay
         // because Camera.main resolves to whichever tagged camera the engine finds first, and in a
         // scene with more than one -- a loaded Boot scene alongside a test rig, say -- the bolt
         // would silently face the wrong one.
-        public void Configure(Transform headTransform)
+        public void Configure(Transform headTransform, Shader shader = null)
         {
+            if (shader != null)
+                boltShader = shader;
             if (headTransform != null)
                 head = headTransform;
         }
@@ -70,6 +72,12 @@ namespace Blockiverse.Gameplay
         // enough pixels to survive rasterisation.
         public void Strike(Vector3 footPosition, int seed, float distance, bool reducedParticles)
         {
+            // The generated rig serializes the reference for the player build.
+            // Editor tests can construct the view without a bootstrapped rig.
+            if (boltShader == null)
+                boltShader = Shader.Find(ShaderName);
+            if (boltShader == null)
+                return;
             EnsureResources();
 
             transform.position = footPosition;
@@ -104,9 +112,19 @@ namespace Blockiverse.Gameplay
             mesh.RecalculateBounds();
 
             elapsed = 0.0f;
+            FaceHead();
             meshRenderer.enabled = true;
             ApplyFade();
         }
+
+        public void CancelStrike()
+        {
+            elapsed = float.MaxValue;
+            if (meshRenderer != null)
+                meshRenderer.enabled = false;
+        }
+
+        void OnDisable() => CancelStrike();
 
         void LateUpdate()
         {
@@ -129,10 +147,10 @@ namespace Blockiverse.Gameplay
         {
             if (head == null)
             {
-                if (Camera.main == null)
+                Camera main = Camera.main;
+                if (main == null)
                     return;
-
-                head = Camera.main.transform;
+                head = main.transform;
             }
 
             Vector3 toHead = head.position - transform.position;
@@ -155,10 +173,7 @@ namespace Blockiverse.Gameplay
             float alpha = t < 0.6f ? 1.0f : 1.0f - (t - 0.6f) / 0.4f;
 
             propertyBlock ??= new MaterialPropertyBlock();
-            propertyBlock.Clear();
-            meshRenderer.GetPropertyBlock(propertyBlock);
-            propertyBlock.SetColor(BaseColorId, new Color(1.0f, 1.0f, 1.0f, alpha));
-            propertyBlock.SetColor(ColorId, new Color(1.0f, 1.0f, 1.0f, alpha));
+            propertyBlock.SetFloat(OpacityId, alpha);
             meshRenderer.SetPropertyBlock(propertyBlock);
         }
 
@@ -185,15 +200,15 @@ namespace Blockiverse.Gameplay
 
             vertices[v] = new Vector3(-radius, 0.0f, 0.0f);
             vertices[v + 1] = new Vector3(radius, 0.0f, 0.0f);
-            vertices[v + 2] = new Vector3(-radius, radius * 2.0f, 0.0f);
-            vertices[v + 3] = new Vector3(radius, radius * 2.0f, 0.0f);
+            vertices[v + 2] = new Vector3(-radius, radius, 0.0f);
+            vertices[v + 3] = new Vector3(radius, radius, 0.0f);
 
-            // Both edges sample the ramp's soft outer end, so the quad reads as a bloom rather
-            // than as a rectangle with a bright bar down the middle.
-            uvs[v] = new Vector2(0.0f, 0.0f);
-            uvs[v + 1] = new Vector2(1.0f, 0.0f);
-            uvs[v + 2] = new Vector2(0.0f, 1.0f);
-            uvs[v + 3] = new Vector2(1.0f, 1.0f);
+            // Keep normal ribbon coordinates in [0,1] and reserve [2,3]
+            // for height above the impact. The shader fades this quad radially.
+            uvs[v] = new Vector2(0f, 2f);
+            uvs[v + 1] = new Vector2(1f, 2f);
+            uvs[v + 2] = new Vector2(0f, 3f);
+            uvs[v + 3] = new Vector2(1f, 3f);
 
             indices[indexCount] = v;
             indices[indexCount + 1] = v + 2;
@@ -206,7 +221,11 @@ namespace Blockiverse.Gameplay
             indexCount += 6;
         }
 
-        static float ResolveVerticalFov() => Camera.main != null ? Camera.main.fieldOfView : 90.0f;
+        float ResolveVerticalFov()
+        {
+            Camera viewer = head != null ? head.GetComponent<Camera>() : Camera.main;
+            return viewer != null ? viewer.fieldOfView : 90f;
+        }
 
         void EnsureResources()
         {
@@ -228,30 +247,13 @@ namespace Blockiverse.Gameplay
                     filterMode = FilterMode.Bilinear
                 };
                 gradient.SetPixels(LightningBoltGeometry.BuildGradientPixels(GradientWidth));
-                gradient.Apply();
+                gradient.Apply(updateMipmaps: false, makeNoLongerReadable: true);
             }
 
             if (material == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
-                material = new Material(shader) { name = "Lightning Bolt" };
-
-                // Additive: lightning adds light to whatever is behind it, and additive blending
-                // needs no sorting, which matters for a mesh whose own forks overlap.
-                material.SetOverrideTag("RenderType", "Transparent");
-                material.renderQueue = (int)RenderQueue.Transparent;
-                SetFloatIfPresent(material, "_Surface", 1.0f);
-                SetFloatIfPresent(material, "_Blend", 1.0f);
-                SetFloatIfPresent(material, "_SrcBlend", (float)BlendMode.SrcAlpha);
-                SetFloatIfPresent(material, "_DstBlend", (float)BlendMode.One);
-                SetFloatIfPresent(material, "_ZWrite", 0.0f);
-                SetFloatIfPresent(material, "_Cull", (float)CullMode.Off);
-                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-
-                if (material.HasProperty(BaseMapId))
-                    material.SetTexture(BaseMapId, gradient);
-                if (material.HasProperty(MainTexId))
-                    material.SetTexture(MainTexId, gradient);
+                material = new Material(boltShader) { name = "Lightning Bolt" };
+                material.SetTexture(RampId, gradient);
             }
 
             if (meshRenderer == null)
@@ -275,12 +277,6 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        static void SetFloatIfPresent(Material target, string property, float value)
-        {
-            if (target.HasProperty(property))
-                target.SetFloat(property, value);
-        }
-
         void OnDestroy()
         {
             if (mesh != null)
@@ -291,9 +287,7 @@ namespace Blockiverse.Gameplay
                 Destroy(gradient);
         }
 
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        static readonly int ColorId = Shader.PropertyToID("_Color");
-        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
-        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        static readonly int RampId = Shader.PropertyToID("_Ramp");
+        static readonly int OpacityId = Shader.PropertyToID("_Opacity");
     }
 }

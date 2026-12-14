@@ -16,10 +16,10 @@ MonoBehaviour:
   layout: 3
   anchor: 0
   pivot: 0
-  size: {x: 256, y: 0}
+  size: {x: 288, y: 0}
   margin: {x: 0, y: 0}
   useBottomRightMargin: 1
-  bottomRightMargin: {x: 0, y: 38}
+  bottomRightMargin: {x: 0, y: 46}
   spacing: 0
   masks: 0
   adaptHeight: 0

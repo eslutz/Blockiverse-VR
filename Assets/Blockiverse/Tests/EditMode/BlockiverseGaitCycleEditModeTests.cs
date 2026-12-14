@@ -17,7 +17,6 @@ namespace Blockiverse.Tests.EditMode
         [SetUp]
         public void SetUp()
         {
-            // The gait gates on AllowWorldInput, which defaults to false outside a running session.
             BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
         }
 
@@ -62,6 +61,46 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(phasesAtFootfall, Is.Not.Empty);
             foreach (float phase in phasesAtFootfall)
                 Assert.That(phase, Is.InRange(expected, expected + phasePerFrame + 0.0001f));
+        }
+
+        [TestCase(0.12f)]
+        [TestCase(0.5f)]
+        [TestCase(1.8f)]
+        [TestCase(3.96f)]
+        [TestCase(8.8f)]
+        public void EachHeelStrikePrecedesOneTroughByAtMostAWalkLead(float speed)
+        {
+            (GameObject rig, BlockiverseGaitCycle gait) = CreateGait();
+            float stride = BlockiverseGaitCycle.ResolveStepLengthMeters(gait.StepLengthMeters, speed);
+            var leads = new List<float>();
+            gait.Footfall += () => leads.Add(Mathf.DeltaAngle(gait.BobPhase01 * 360f, 0f) / 360f * stride / speed);
+            int frames = Mathf.RoundToInt(4f * stride / speed / FrameSeconds);
+            for (int i = 0; i < frames; i++)
+            {
+                rig.transform.position += Vector3.forward * (speed * FrameSeconds);
+                gait.Advance(FrameSeconds);
+            }
+
+            Assert.That(leads, Has.Count.EqualTo(4));
+            foreach (float lead in leads)
+                Assert.That(lead, Is.InRange(-FrameSeconds, BlockiverseGaitCycle.MaxFootfallLeadSeconds + 0.0001f));
+        }
+
+        [Test]
+        public void SlowingBeforeTheTroughCannotRetriggerAnAnnouncedFootfall()
+        {
+            (GameObject rig, BlockiverseGaitCycle gait) = CreateGait();
+            int hits = 0;
+            gait.Footfall += () => hits++;
+            Walk(rig, gait, 11);
+            Assert.That(hits, Is.EqualTo(1));
+            for (int i = 0; i < 40; i++)
+            {
+                rig.transform.position += Vector3.forward * 0.002f;
+                gait.Advance(FrameSeconds);
+            }
+            Assert.That(gait.BobPhase01, Is.LessThan(0.1f));
+            Assert.That(hits, Is.EqualTo(1));
         }
 
         [Test]

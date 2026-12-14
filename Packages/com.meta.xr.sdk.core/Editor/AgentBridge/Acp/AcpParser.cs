@@ -33,6 +33,35 @@ namespace Meta.XR.AI.AgentBridge.Acp
     internal static class AcpParser
     {
         /// <summary>
+        /// Track open tool calls from ACP <c>tool_call</c> and <c>tool_call_update</c> notifications so the
+        /// stall watchdog waits while a tool runs.
+        /// </summary>
+        internal static void TrackToolCalls(SessionUpdateParams update, AgentActivityMonitor monitor)
+        {
+            var updateType = update.UpdateType;
+            if (updateType != "tool_call" && updateType != "tool_call_update")
+            {
+                return;
+            }
+
+            var toolCallId = update.Update["toolCallId"]?.ToString() ?? string.Empty;
+            switch (update.Update["status"]?.ToString())
+            {
+                case "completed":
+                case "failed":
+                    monitor.ToolFinished(toolCallId);
+                    break;
+                case "pending":
+                case "in_progress":
+                    monitor.ToolStarted(toolCallId);
+                    break;
+                case null when updateType == "tool_call":
+                    monitor.ToolStarted(toolCallId);
+                    break;
+            }
+        }
+
+        /// <summary>
         /// Converts an ACP session/update notification into a ConversationInfo.
         /// Used by GeminiCliService to map ACP streaming updates to the shared conversation model.
         /// </summary>
@@ -87,20 +116,30 @@ namespace Meta.XR.AI.AgentBridge.Acp
                         var toolCallId = update.Update["toolCallId"]?.ToString() ?? "";
                         var title = update.Update["title"]?.ToString() ?? "Tool call";
                         var kind = update.Update["kind"]?.ToString();
-                        var status = update.Update["status"]?.ToString();
 
-                        var formattedContent = $"[{title}]";
-                        if (!string.IsNullOrEmpty(status))
+                        // Map the ACP tool "kind" to a label the HRT status line renders nicely:
+                        // FormatAIToolActivity turns "[Read] (foo.cs)" into "Reading foo.cs" and shows
+                        // the parenthesized title verbatim for unmapped kinds.
+                        var toolLabel = kind switch
                         {
-                            formattedContent += $" {status}";
-                        }
+                            "read" => "Read",
+                            "edit" => "Edit",
+                            "execute" => "Bash",
+                            "search" => "Grep",
+                            _ => string.IsNullOrEmpty(kind) ? "Tool" : kind
+                        };
+
+                        // "kind" is optional, so a title that launches a shell is summarized whatever its kind.
+                        var shownTitle = kind == "execute" || ConversationStreamParser.IsShellInvocation(title)
+                            ? ConversationStreamParser.FormatShellCommand(title) ?? title
+                            : title;
 
                         return new ConversationStreamParser.ConversationInfo
                         {
                             HasContent = true,
                             MessageType = "tool_use",
-                            Content = formattedContent,
-                            ToolName = title,
+                            Content = $"[{toolLabel}] ({shownTitle})",
+                            ToolName = toolLabel,
                             MessageId = $"acp_tool_{toolCallId}",
                             IsStreaming = false,
                             IsDelta = false
@@ -183,11 +222,27 @@ namespace Meta.XR.AI.AgentBridge.Acp
                     }
 
                     case "usage_update":
-                        // Log usage but don't create a conversation message
-                        var inputTokens = update.Update["inputTokens"]?.ToObject<int?>();
-                        var outputTokens = update.Update["outputTokens"]?.ToObject<int?>();
+                    {
+                        // Surface usage (no conversation message) so the service can
+                        // accumulate it per caller. ACP reports cumulative input/output
+                        // tokens for the turn.
+                        var inputTokens = update.Update["inputTokens"]?.ToObject<int?>() ?? 0;
+                        var outputTokens = update.Update["outputTokens"]?.ToObject<int?>() ?? 0;
                         Log.Info($"ACP usage: input={inputTokens}, output={outputTokens}");
-                        return null;
+                        if (inputTokens == 0 && outputTokens == 0)
+                        {
+                            return null;
+                        }
+                        return new ConversationStreamParser.ConversationInfo
+                        {
+                            HasContent = false,
+                            Usage = new UsageTotals
+                            {
+                                InputTokens = inputTokens,
+                                OutputTokens = outputTokens
+                            }
+                        };
+                    }
 
                     default:
                         Log.Info($"ACP: Unhandled session update type: {updateType}");

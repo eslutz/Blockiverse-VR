@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 7304802037864853859}
   - component: {fileID: 4189121618780559820}
   - component: {fileID: 1816240429878975860}
+  - component: {fileID: 7868669135384457060}
   m_Layer: 0
   m_Name: BlockiverseNetworkManager
   m_TagString: Untagged
@@ -93,6 +94,7 @@ MonoBehaviour:
     Prefabs:
       NetworkPrefabsLists: []
     TickRate: 30
+    AutoConfigureSnapshotSize: 1
     ClientConnectionBufferTimeout: 10
     ConnectionApproval: 1
     ConnectionData: 
@@ -132,8 +134,8 @@ MonoBehaviour:
     port: 7777
     maxPlayers: 2
     joinCode: blockiverse-lan
-  networkManager: {fileID: 0}
-  unityTransport: {fileID: 0}
+  networkManager: {fileID: 7599022737421249666}
+  unityTransport: {fileID: 6370293459788310778}
   useEncryptedTransport: 0
   transportServerCommonName: blockiverse-lan
   serverCertificatePem: 
@@ -151,7 +153,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a4cb8dc27e554c8ba6ce8e90e0477f2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseNetworkBootstrap
-  session: {fileID: 0}
+  session: {fileID: 9132188728343531670}
 --- !u!114 &4340109983338920945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -164,7 +166,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d2e4a91c6b34f8aa0d5e1f2b3c4d5e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.SurvivalVitalsRuntime
-  survivalSync: {fileID: 0}
+  survivalSync: {fileID: 6306791826706361041}
   worldManager: {fileID: 0}
   characterController: {fileID: 0}
 --- !u!114 &2462214665471144563
@@ -180,8 +182,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.EnvironmentDynamicsController
   worldManager: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
-  environmentRelay: {fileID: 0}
+  chunkAuthoritySync: {fileID: 4217372812379613015}
+  environmentRelay: {fileID: 7868669135384457060}
 --- !u!114 &4217372812379613015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -194,7 +196,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da27c9816fee7406abf6558b7aeec55a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerChunkAuthoritySync
-  session: {fileID: 0}
+  session: {fileID: 9132188728343531670}
+  worldManagerObject: {fileID: 0}
 --- !u!114 &6306791826706361041
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -207,8 +210,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8844f0be637444a2aab888c0cf0b357d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerSurvivalSync
-  session: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
+  session: {fileID: 9132188728343531670}
+  chunkAuthoritySync: {fileID: 4217372812379613015}
+  worldManagerObject: {fileID: 0}
 --- !u!114 &7304802037864853859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -221,10 +225,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21195eb6b1dc448e1ad1afad067fbb6d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerWorldPersistence
-  session: {fileID: 0}
+  session: {fileID: 9132188728343531670}
   worldManagerObject: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
-  survivalSync: {fileID: 0}
+  chunkAuthoritySync: {fileID: 4217372812379613015}
+  survivalSync: {fileID: 6306791826706361041}
   vitalsRuntimeObject: {fileID: 0}
   saveFileName: multiplayer-world.vxlworld
   worldName: Multiplayer World
@@ -240,7 +244,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: af92738cc77c04d6da045ba2342c03ba, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseLanDiscovery
-  session: {fileID: 0}
+  session: {fileID: 9132188728343531670}
   discoveryPort: 7778
   broadcastWhileHosting: 1
 --- !u!114 &1816240429878975860
@@ -255,4 +259,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9af59afbdffa42f9bd7196de8b56cc9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseServerAuthGate
-  session: {fileID: 0}
+  session: {fileID: 9132188728343531670}
+--- !u!114 &7868669135384457060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2707583939126641716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1044d46ac2eb4877a16b977311bee26, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerEnvironmentRelay

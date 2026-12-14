@@ -1,0 +1,22 @@
+/* The pivot is the outer corner, independent of how many rows are shown. */
+.jp-card {
+    display: none;
+    align-self: flex-end;
+    width: 352px;
+    padding: 12px 14px;
+    border-top-color: var(--hs-accent);
+    border-top-width: 8px;
+    transform-origin: 100% 0%;
+    rotate: 2deg;
+}
+.jp-heading {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--hs-space-2);
+}
+.jp-symbol {
+    width: 23px;
+    height: 23px;
+    margin-right: var(--hs-space-2);
+    color: var(--hs-accent);
+}

@@ -1,7 +1,9 @@
+using Blockiverse.Networking;
+using Oculus.Avatar2;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 #if UNITY_ANDROID && !UNITY_EDITOR
-using Oculus.Avatar2;
+using Blockiverse.MetaPlatform;
 #endif
 
 namespace Blockiverse.MetaAvatars
@@ -17,29 +19,28 @@ namespace Blockiverse.MetaAvatars
     /// studio camera sees only this layer, and the main camera culls it.
     ///
     /// The entity itself exists only on device, like every avatar entity in this project;
-    /// in the editor the mirror renders the studio backdrop color.
+    /// a separate block mesh follows the same tracked body until a Horizon pose is ready.
     /// </summary>
     public sealed class BlockiverseMirrorAvatarView : MonoBehaviour
     {
         public const int TextureSize = 512;
         const float StreamRecordRateHz = 24.0f;
         const float StreamStaleSeconds = 3.0f;
-        const float PresenterSearchIntervalSeconds = 1.0f;
-        const float CameraFieldOfViewDegrees = 60.0f;
+        public const float CameraFieldOfViewDegrees = 60.0f;
 
         Camera studioCamera;
+        AvatarLODManager registeredLodManager;
         RenderTexture texture;
         Transform entityRoot;
-        BlockiverseMetaAvatarPresenter localPresenter;
-        float nextPresenterSearchTime;
-        float nextRecordTime;
-        float lastStreamAppliedTime = float.NegativeInfinity;
         bool mirrorActive;
-
+        bool needsBackdrop;
+        bool showingPose;
+        TrackedBlockBody blockBody;
+        float nextRecordTime;
 #if UNITY_ANDROID && !UNITY_EDITOR
-        BlockiverseMetaAvatarEntity entity;
-        ulong requestedLikenessUserId;
-        float nextLikenessAttemptTime;
+        BlockiverseMetaAvatarPresenter localPresenter;
+        MetaHorizonAvatarProvider loopback;
+        float lastStreamAppliedTime = float.NegativeInfinity;
 #endif
 
         public RenderTexture Texture => texture;
@@ -80,6 +81,8 @@ namespace Blockiverse.MetaAvatars
             studioCamera.fieldOfView = CameraFieldOfViewDegrees;
             studioCamera.nearClipPlane = 0.05f;
             studioCamera.farClipPlane = 30.0f;
+            studioCamera.allowHDR = false;
+            studioCamera.allowMSAA = false;
             studioCamera.targetTexture = texture;
             studioCamera.enabled = false;
             studioCamera.stereoTargetEye = StereoTargetEyeMask.None;
@@ -87,6 +90,7 @@ namespace Blockiverse.MetaAvatars
             UniversalAdditionalCameraData cameraData = studioCamera.GetUniversalAdditionalCameraData();
             if (cameraData != null)
             {
+                cameraData.allowXRRendering = false;
                 cameraData.renderShadows = false;
                 cameraData.renderPostProcessing = false;
                 cameraData.antialiasing = AntialiasingMode.None;
@@ -96,18 +100,11 @@ namespace Blockiverse.MetaAvatars
             entityRootObject.layer = studioLayer;
             entityRootObject.transform.SetParent(transform, false);
             entityRoot = entityRootObject.transform;
-
 #if UNITY_ANDROID && !UNITY_EDITOR
-            // Same staged-creation pattern as MetaHorizonAvatarProvider: inactive while the
-            // creation flags are set, then activated for SDK setup. Remote-style entity —
-            // posed purely by ApplyStreamData.
-            var entityObject = new GameObject("Mirror Avatar Entity");
-            entityObject.layer = studioLayer;
-            entityObject.SetActive(false);
-            entityObject.transform.SetParent(entityRoot, false);
-            entity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
-            entity.ConfigurePresentation(MetaAvatarPresentationMode.RemoteThirdPerson, hideHeadForFirstPerson: false);
-            entityObject.SetActive(true);
+            // Reuse the remote provider, including manager readiness, the age gate,
+            // entitlement, load timeouts and retry policy. It owns the SDK entity.
+            loopback = entityRootObject.AddComponent<MetaHorizonAvatarProvider>();
+            loopback.IsMirrorCopy = true;
 #endif
         }
 
@@ -117,109 +114,111 @@ namespace Blockiverse.MetaAvatars
                 return;
 
             mirrorActive = active;
-            RefreshVisibility();
+            UpdateLodCamera();
+            needsBackdrop = active;
+            showingPose = false;
+            studioCamera.enabled = false;
+            nextRecordTime = 0f;
+            if (blockBody != null)
+                blockBody.gameObject.SetActive(false);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            localPresenter = null;
+            loopback.SetEntityVisible(false);
+            lastStreamAppliedTime = float.NegativeInfinity;
+#endif
         }
 
-        /// <summary>Drive one frame of the active mirror. The pose is the loopback entity
-        /// root in studio space (already reflected by the caller).</summary>
-        public void TickMirror(Vector3 entityStudioPosition, Quaternion entityStudioRotation)
+        /// <summary>The caller supplies the reflected pose in studio space in LateUpdate.
+        /// Keep the previous texture between samples, including the static editor backdrop.</summary>
+        public void TickMirror(Vector3 entityStudioPosition, Quaternion entityStudioRotation,
+            BlockiverseNetworkAvatarRig localRig = null)
         {
-            if (!mirrorActive)
+            if (!mirrorActive || !isActiveAndEnabled)
                 return;
 
-            entityRoot.SetPositionAndRotation(entityStudioPosition, entityStudioRotation);
-
+            UpdateLodCamera();
             float now = Time.unscaledTime;
-            if (localPresenter == null && now >= nextPresenterSearchTime)
-            {
-                nextPresenterSearchTime = now + PresenterSearchIntervalSeconds;
-                localPresenter = FindLocalFirstPersonPresenter();
-            }
-
-            if (localPresenter != null && now >= nextRecordTime)
-            {
-                nextRecordTime = now + 1.0f / StreamRecordRateHz;
-                FeedLoopbackEntity(now);
-            }
-
-            RefreshVisibility();
-        }
-
-        void FeedLoopbackEntity(float now)
-        {
+            bool sample = now >= nextRecordTime;
+            if (sample)
+                nextRecordTime = now + 1f / StreamRecordRateHz;
+            bool poseUpdated = false;
+            bool visible = false;
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (entity == null)
-                return;
-
-            if (!entity.IsCreated)
+            var presenter = localRig != null && localRig.isActiveAndEnabled
+                ? BlockiverseMetaAvatarPresenter.LocalFor(localRig.transform) : null;
+            if (localPresenter != presenter)
             {
-                if (OvrAvatarManager.hasInstance && OvrAvatarManager.initialized)
-                    entity.CreateConfiguredEntity();
-                return;
+                localPresenter = presenter;
+                lastStreamAppliedTime = float.NegativeInfinity;
             }
-
-            EnsureLikeness();
-
-            if (localPresenter.TryRecordLocalStream(out byte[] streamData) &&
-                streamData != null && streamData.Length > 0)
+            if (BlockiverseMetaPlatformRuntime.CanUseProfile && localPresenter != null &&
+                localPresenter.TryGetLocalMetaUserId(out var userId))
             {
-                entity.SetIsLocal(false);
-                if (entity.ApplyStreamData(streamData))
+                if (loopback.RemoteUserId != userId)
+                    lastStreamAppliedTime = float.NegativeInfinity;
+                if (sample && FeedLoopbackEntity(userId))
+                {
+                    entityRoot.SetPositionAndRotation(entityStudioPosition, entityStudioRotation);
                     lastStreamAppliedTime = now;
+                    poseUpdated = true;
+                }
+
+                visible = now - lastStreamAppliedTime < StreamStaleSeconds && loopback.IsAvatarReady;
             }
-#else
-            _ = now;
+            else
+            {
+                lastStreamAppliedTime = float.NegativeInfinity;
+            }
+
+            // Do not deactivate the SDK object. It must keep advancing the load pipeline.
+            loopback.SetEntityVisible(visible);
 #endif
+            bool fallback = !visible && localRig != null && localRig.isActiveAndEnabled &&
+                localRig.ShadowBodyRoot != null && localRig.ShadowBodyRoot.gameObject.activeInHierarchy &&
+                localRig.TrackedBody.Head.LocalScale.y > 0f;
+            bool wasFallback = blockBody != null && blockBody.gameObject.activeSelf;
+            if (fallback && (sample || !wasFallback))
+            {
+                if (blockBody == null)
+                    blockBody = TrackedBlockBody.CreateForMirror(transform);
+                blockBody.Apply(localRig.TrackedBody, entityStudioPosition, entityStudioRotation);
+                poseUpdated = true;
+            }
+            if (fallback != wasFallback)
+                blockBody.gameObject.SetActive(fallback);
+
+            studioCamera.enabled = needsBackdrop || visible != showingPose || fallback != wasFallback
+                || poseUpdated || !texture.IsCreated();
+            showingPose = visible;
+            needsBackdrop = false;
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        void EnsureLikeness()
+        bool FeedLoopbackEntity(ulong userId)
         {
-            // Show the player's real avatar in the mirror once the platform chain has
-            // resolved it; until then (or for accounts that never resolve — child policy
-            // keeps the token chain from running at all) the default avatar stands in.
-            if (requestedLikenessUserId != 0 ||
-                Time.unscaledTime < nextLikenessAttemptTime ||
-                !OvrAvatarEntitlement.AccessTokenIsValid() ||
-                localPresenter == null ||
-                !localPresenter.TryGetLocalMetaUserId(out ulong userId))
-            {
+            loopback.ConfigureRemoteUserAvatar(userId);
+            loopback.TickProvider();
+            return localPresenter.TryRecordLocalStream(out byte[] streamData)
+                && loopback.TryApplyStreamData(streamData);
+        }
+#endif
+
+        // The manager can start after the mirror or be replaced between sessions.
+        // Never instantiate it to register a camera for a block-only mirror.
+        void UpdateLodCamera()
+        {
+            var next = mirrorActive && isActiveAndEnabled && AvatarLODManager.hasInstance
+                ? AvatarLODManager.Instance : null;
+            if (registeredLodManager == next)
                 return;
-            }
-
-            nextLikenessAttemptTime = Time.unscaledTime + 10.0f;
-            if (entity.TryLoadUserAvatar(userId))
-                requestedLikenessUserId = userId;
-        }
-#endif
-
-        void RefreshVisibility()
-        {
-            bool streamFresh = Time.unscaledTime - lastStreamAppliedTime < StreamStaleSeconds;
-
-            if (studioCamera != null)
-                studioCamera.enabled = mirrorActive;
-
-#if UNITY_ANDROID && !UNITY_EDITOR
-            // Hide via view flags, never by deactivating the entity's GameObject: the SDK
-            // only advances an inactive entity's load pipeline once reactivated, so a
-            // deactivated not-yet-loaded entity could never become showable.
-            entity?.SetPresentationVisible(mirrorActive && streamFresh);
-#else
-            _ = streamFresh;
-#endif
+            if (registeredLodManager != null)
+                registeredLodManager.RemoveExtraCamera(studioCamera);
+            registeredLodManager = next;
+            if (registeredLodManager != null)
+                registeredLodManager.AddExtraCamera(studioCamera, affectsLod: true, affectsCulling: true);
         }
 
-        static BlockiverseMetaAvatarPresenter FindLocalFirstPersonPresenter()
-        {
-            foreach (BlockiverseMetaAvatarPresenter presenter in FindObjectsByType<BlockiverseMetaAvatarPresenter>())
-            {
-                if (presenter.PresentationMode == MetaAvatarPresentationMode.LocalFirstPerson)
-                    return presenter;
-            }
-
-            return null;
-        }
+        void OnDisable() => SetMirrorActive(false);
 
         void OnDestroy()
         {

@@ -75,6 +75,11 @@ namespace Blockiverse.Tests.EditMode
         sealed class FakeInputRig : IBlockiverseInputRig
         {
             public bool LocomotionSuppressed { get; set; }
+            public bool CreativeFlightLocomotionActive { get; private set; }
+            public void RestoreCreativeFlight(bool flying) => CreativeFlightLocomotionActive = flying;
+            public bool CanUseSupportWrist => false;
+            public bool InputSuspended { get; set; }
+            public bool IsUiPressHeld { get; set; }
             public UnityEngine.Events.UnityEvent MenuPressed { get; } = new();
             public UnityEngine.Events.UnityEvent ScreensPressed { get; } = new();
             public UnityEngine.Events.UnityEvent BreakPressed { get; } = new();
@@ -519,7 +524,7 @@ namespace Blockiverse.Tests.EditMode
         public void FirstRunRoutesControllerMappingOnlyWhileTheScreenIsRegisteredAndUnseen()
         {
             string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            PlayerPrefs.DeleteKey(key);
+            BlockiversePlayerStorage.DeleteKey(key);
 
             try
             {
@@ -539,7 +544,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(controller.Router.ScreenDepth, Is.EqualTo(1),
                     "On first launch the mapping screen IS the root; the title menu must not sit under it as a poppable route.");
 
-                PlayerPrefs.SetInt(key, 1);
+                BlockiversePlayerStorage.SetInt(key, 1);
 
                 (BlockiverseMenuController seenController, _) = CreateHostedController();
                 StartBehaviour(seenController);
@@ -548,7 +553,7 @@ namespace Blockiverse.Tests.EditMode
             }
             finally
             {
-                PlayerPrefs.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(key);
             }
         }
 

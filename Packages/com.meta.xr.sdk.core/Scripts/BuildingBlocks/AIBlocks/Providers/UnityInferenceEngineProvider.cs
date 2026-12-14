@@ -47,7 +47,7 @@ namespace Meta.XR.BuildingBlocks.AIBlocks
     /// </summary>
     /// <remarks>
     /// See the "Model Conversion, Serialization, and Quantization" guide in the docs for preparing .sentis assets:
-    /// https://developers.meta.com/horizon/documentation/unity/unity-ai-unity-inference-engine
+    /// https://developers.meta.com/vr/documentation/unity/unity-ai-unity-inference-engine
     /// </remarks>
     [CreateAssetMenu(menuName = "Meta/AI/Provider Assets/On-Device/Unity Inference Engine")]
     public sealed class UnityInferenceEngineProvider : AIProviderBase, IObjectDetectionTask, IChatTask, IImageSegmentationTask

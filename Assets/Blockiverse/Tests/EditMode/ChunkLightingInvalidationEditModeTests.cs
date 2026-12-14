@@ -1,0 +1,154 @@
+using System.Collections.Generic;
+using System.Linq;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Blockiverse.Tests.EditMode
+{
+    public sealed class ChunkLightingInvalidationEditModeTests
+    {
+        [Test]
+        public void SurfacePlacementStopsAtOpaqueFloorAndEqualLightSwapStaysLocal()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(96, 96, 96), 16, 17);
+            world.SetBlock(new BlockPosition(56, 71, 56), BlockRegistry.Graystone);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry),
+                new VoxelEmitterIndex(world, registry));
+            var surface = new BlockPosition(56, 72, 56);
+            world.SetBlock(surface, BlockRegistry.Graystone);
+            var chunks = queue.DrainDirtyChunks();
+            Assert.That(chunks.Any(c => c.Y < 3), Is.False, "Sky probes cannot reach bedrock through the floor.");
+            Assert.That(chunks.Count, Is.LessThanOrEqualTo(6));
+            Assert.That(chunks, Does.Contain(new ChunkCoordinate(3, 3, 3)), "Entrance immediately below the edit.");
+            Assert.That(chunks, Does.Contain(new ChunkCoordinate(4, 4, 3)), "Horizontal cave probe.");
+
+            world.SetBlock(surface, BlockRegistry.MeadowTurf);
+            CollectionAssert.AreEquivalent(new[] { world.GetChunkCoordinate(surface) }, queue.DrainDirtyChunks());
+        }
+
+        [Test]
+        public void EmitterOcclusionAndWaterWallReachAboveTheEditedChunk()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(48, 48, 48), 8, 17);
+            world.SetBlock(new BlockPosition(12, 13, 12), BlockRegistry.SparkFlare);
+            var queue = new ChunkRebuildQueue(world, new VoxelSkyLightMap(world, registry),
+                new VoxelEmitterIndex(world, registry));
+
+            world.SetBlock(new BlockPosition(15, 15, 15), BlockRegistry.Graystone);
+            Assert.That(queue.DrainDirtyChunks(), Does.Contain(new ChunkCoordinate(2, 3, 2)));
+            world.SetBlock(new BlockPosition(12, 13, 12), BlockRegistry.Air);
+            Assert.That(queue.DrainDirtyChunks(), Does.Contain(new ChunkCoordinate(2, 3, 2)));
+
+            world.SetBlock(new BlockPosition(16, 16, 15), BlockRegistry.Freshwater);
+            queue.DrainDirtyChunks();
+            world.SetBlock(new BlockPosition(15, 15, 15), BlockRegistry.Freshwater);
+            queue.DrainDirtyChunks();
+            world.SetBlock(new BlockPosition(15, 15, 15), BlockRegistry.Brine);
+            Assert.That(queue.DrainDirtyChunks(), Does.Contain(new ChunkCoordinate(2, 2, 1)),
+                "The upper wall UV mask depends on the lower fluid family across the seam.");
+        }
+
+        [Test]
+        public void IncrementalMeshesMatchFullBakesAcrossSkyShaftCanopyFluidAndEmitterEdits()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            // Partial edge chunks, two storeys, an open shaft and a canopy across chunk boundaries.
+            var world = new VoxelWorld(new WorldBounds(25, 37, 27), 8, 23);
+            for (int x = 0; x < world.Bounds.Width; x++)
+            for (int z = 0; z < world.Bounds.Depth; z++)
+            {
+                world.SetBlock(new BlockPosition(x, 2, z), BlockRegistry.Graystone, false);
+                if (x != 15 || z != 15)
+                    world.SetBlock(new BlockPosition(x, 22, z), BlockRegistry.Graystone, false);
+                if ((3 * x + 7 * z) % 13 == 0)
+                    world.SetBlock(new BlockPosition(x, 3, z), BlockRegistry.MeadowTuft, false);
+            }
+            for (int x = 11; x < 20; x++)
+                world.SetBlock(new BlockPosition(x, 25, 15), BlockRegistry.Leafmoss, false);
+            world.SetBlock(new BlockPosition(16, 8, 15), BlockRegistry.Freshwater, false);
+            world.SetBlock(new BlockPosition(18, 14, 17), BlockRegistry.Leafmoss, false);
+            var sky = new VoxelSkyLightMap(world, registry);
+            var lights = new VoxelEmitterIndex(world, registry);
+            var queue = new ChunkRebuildQueue(world, sky, lights);
+
+            Snapshot[] Bake(ChunkCoordinate c, VoxelSkyLightMap map, VoxelEmitterIndex index)
+            {
+                var solid = ChunkMeshBuilder.Build(world, registry, c, out var fluid, out var plants, map, index);
+                return new[] { new Snapshot(solid), new Snapshot(fluid), new Snapshot(plants) };
+            }
+
+            var actual = new Dictionary<ChunkCoordinate, Snapshot[]>();
+            for (int x = 0; x * world.ChunkSize < world.Bounds.Width; x++)
+            for (int y = 0; y * world.ChunkSize < world.Bounds.Height; y++)
+            for (int z = 0; z * world.ChunkSize < world.Bounds.Depth; z++)
+            {
+                var c = new ChunkCoordinate(x, y, z);
+                actual[c] = Bake(c, sky, lights);
+            }
+
+            void Edit(int x, int y, int z, BlockId id)
+            {
+                world.SetBlock(new BlockPosition(x, y, z), id);
+                foreach (var c in queue.DrainDirtyChunks())
+                    actual[c] = Bake(c, sky, lights);
+                var newSky = new VoxelSkyLightMap(world, registry);
+                var newLights = new VoxelEmitterIndex(world, registry);
+                foreach (var pair in actual)
+                {
+                    var expected = Bake(pair.Key, newSky, newLights);
+                    for (int i = 0; i < expected.Length; i++)
+                        if (!pair.Value[i].Matches(expected[i]))
+                            Assert.Fail($"Stale mesh {i} in {pair.Key} after edit ({x},{y},{z}) to {id}.");
+                }
+            }
+
+            Edit(15, 22, 15, BlockRegistry.Leafmoss);
+            Edit(15, 23, 15, BlockRegistry.Leafmoss);
+            Edit(15, 22, 15, BlockRegistry.Graystone);
+            Edit(15, 22, 15, BlockRegistry.ClearpaneGlass);
+            Edit(15, 25, 15, BlockRegistry.Air);
+            Edit(15, 23, 15, BlockRegistry.Air);
+            Edit(15, 7, 15, BlockRegistry.Freshwater);
+            Edit(15, 7, 15, BlockRegistry.Brine);
+            Edit(14, 6, 14, BlockRegistry.SparkFlare);
+            Edit(16, 10, 15, BlockRegistry.Graystone);
+            Edit(16, 10, 15, BlockRegistry.Leafmoss);
+            Edit(16, 10, 15, BlockRegistry.Air);
+            Edit(14, 6, 14, BlockRegistry.Glowwick);
+            Edit(14, 6, 14, BlockRegistry.Air);
+            Edit(24, 23, 26, BlockRegistry.Emberflow);
+            Edit(24, 23, 26, BlockRegistry.Air);
+        }
+
+        // The mesher returns pooled views. Retaining them directly would compare
+        // each new bake with itself and hide missed invalidations.
+        sealed class Snapshot
+        {
+            readonly Vector3[] vertices;
+            readonly int[] triangles;
+            readonly int[] cutouts;
+            readonly Vector2[] uv;
+            readonly Vector2[] fluid;
+            readonly Color[] light;
+
+            public Snapshot(ChunkMeshData mesh)
+            {
+                vertices = mesh.Vertices.ToArray();
+                triangles = mesh.Triangles.ToArray();
+                cutouts = mesh.CutoutTriangles?.ToArray() ?? System.Array.Empty<int>();
+                uv = mesh.Uvs.ToArray();
+                fluid = mesh.FluidVertexData?.ToArray() ?? System.Array.Empty<Vector2>();
+                light = mesh.Colors.ToArray();
+            }
+
+            public bool Matches(Snapshot other) =>
+                vertices.SequenceEqual(other.vertices) && triangles.SequenceEqual(other.triangles)
+                && cutouts.SequenceEqual(other.cutouts) && uv.SequenceEqual(other.uv)
+                && fluid.SequenceEqual(other.fluid) && light.SequenceEqual(other.light);
+        }
+    }
+}

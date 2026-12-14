@@ -20,6 +20,8 @@
 
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -36,11 +38,40 @@ namespace Meta.HandReadinessTool.Editor.UI
     /// <summary>
     /// Project description input screen — "Tell us about your project."
     /// Only shown on the AI path; the prior CheckType screen routes Standard
-    /// users straight to Scanning. Renders an "Active service provider" line
-    /// when AgentBridge is on, or the upsell unit when it is off.
+    /// users straight to Scanning. Renders the selected provider's validation
+    /// state when AgentBridge is on, or the upsell unit when it is off.
     /// </summary>
     public static class ProjectDescriptionScreen
     {
+        internal enum ProviderValidationDisplayState
+        {
+            Checking,
+            Valid,
+            Invalid,
+            Error,
+            NotChecked,
+            Unavailable,
+        }
+
+        private const int ProviderValidationTimeoutMilliseconds = 40000;
+        private const int ProviderValidationMaxAttempts = 3;
+        internal const string ProviderValidationTimedOutMessage =
+            "Provider validation timed out. Select the provider again to retry.";
+
+        // A UIToolkit text element stops rendering past ~16K characters (a single text mesh hits
+        // the 65,535-vertex / 16-bit index limit) — text beyond it is present but invisible. The
+        // whole field (typed prose + any uploaded file) is capped at this: maxLength blocks
+        // typing past it, and an upload that would overflow it is rejected.
+        private const int MaxDescriptionChars = 16000;
+
+        // Reject before reading so a huge file can't block the main thread in File.ReadAllText;
+        // the character cap above is the real limit. Decimal MB matches FormatFileSize ("1 MB").
+        private const long MaxUploadBytes = 1 * 1_000_000;
+
+        // The OS file picker's extension filter is only a hint the user can bypass
+        // ("All files"), so the selection is re-checked against this allowlist.
+        private static readonly string[] AllowedUploadExtensions = { "txt", "md", "json" };
+
         /// <summary>Creates the project description input screen UI with a text area, file upload, and AI provider state.</summary>
         /// <param name="projectDescription">The initial project description text to display.</param>
         /// <param name="onDescriptionChanged">Callback invoked with the updated text whenever the description changes.</param>
@@ -80,7 +111,7 @@ namespace Meta.HandReadinessTool.Editor.UI
             var headerSection = new VisualElement();
             headerSection.style.paddingBottom = RLDSConstants.Spacing.Size2XL;
 
-            var heading = new Label("Tell us about your project");
+            var heading = new Label("Tell us about your project (Optional)");
             heading.AddToClassList(RLDSConstants.Typography.Heading2);
             heading.style.marginBottom = RLDSConstants.Spacing.Size4XS;
             heading.style.whiteSpace = WhiteSpace.Normal;
@@ -95,7 +126,12 @@ namespace Meta.HandReadinessTool.Editor.UI
             innerCol.Add(headerSection);
 
             var textField = new TextField();
+            // Named so UI automation can target the description field directly.
+            textField.name = "hrt-description-field";
             textField.multiline = true;
+            // Hard-cap total input so typing (and paste) can't push the field past the render
+            // limit; uploads are separately checked against the same budget before insertion.
+            textField.maxLength = MaxDescriptionChars;
             textField.value = projectDescription ?? "";
 #if UNITY_6000_0_OR_NEWER
             textField.textEdition.placeholder =
@@ -108,15 +144,13 @@ namespace Meta.HandReadinessTool.Editor.UI
                 onDescriptionChanged?.Invoke(evt.newValue);
             });
 
-            // Fixed-height scroll box: long descriptions scroll within the field
-            // (scrollbar + mouse wheel) rather than growing the whole section.
+            // Fixed-height scroll box: long descriptions scroll within it rather than growing
+            // the section. The content container must NOT flex-grow — that caps it to the
+            // viewport and clips long content with no way to scroll to the hidden part.
             var textAreaBox = new ScrollView(ScrollViewMode.Vertical);
             textAreaBox.verticalScrollerVisibility = ScrollerVisibility.Auto;
             textAreaBox.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
             textAreaBox.AddToClassList(HandReadinessStyles.Description.TextareaBox);
-            // Let the field fill the box height: the scroll content stretches to
-            // the viewport when short, and overflows (scrolls) when long.
-            textAreaBox.contentContainer.style.flexGrow = 1;
             textAreaBox.Add(textField);
 
             var contentSection = new VisualElement();
@@ -140,6 +174,10 @@ namespace Meta.HandReadinessTool.Editor.UI
             fileCardContainer.style.marginBottom = RLDSConstants.Spacing.SizeSM;
             fileCardContainer.style.display = DisplayStyle.None;
 
+            // The exact text block inserted by the most recent upload, so a later upload or
+            // card removal can replace/remove just that block without touching user-typed text.
+            string previousUploadBlock = null;
+
             var uploadButton = new UnityEngine.UIElements.Button(() =>
             {
                 string path = EditorUtility.OpenFilePanel("Select File", "", "txt,md,json");
@@ -154,25 +192,107 @@ namespace Meta.HandReadinessTool.Editor.UI
                 }
                 catch { /* file metadata read may fail — that's tracked below as part of the read error */ }
 
+                void SendUploadRejected(string errorKind, string errorMessage)
+                {
+                    HandReadinessTelemetry.SendEvent(
+                        HandReadinessTelemetryConstants.FalcoEventName.ProjectDescriptionFileUploaded,
+                        evt =>
+                        {
+                            evt.SetMetadata(HandReadinessTelemetryConstants.AnnotationType.Success, false);
+                            evt.SetMetadata(
+                                HandReadinessTelemetryConstants.AnnotationType.FileExtension,
+                                extForTelemetry);
+                            evt.SetMetadata(
+                                HandReadinessTelemetryConstants.AnnotationType.FileSizeBytes,
+                                fileSizeForTelemetry);
+                            evt.SetMetadata(
+                                HandReadinessTelemetryConstants.AnnotationType.ErrorKind,
+                                errorKind);
+                            evt.SetMetadata(
+                                HandReadinessTelemetryConstants.AnnotationType.ErrorMessage,
+                                errorMessage);
+                        });
+                }
+
+                // Re-validate the actual selection: the picker's filter is only a hint on some platforms.
+                if (Array.IndexOf(AllowedUploadExtensions, extForTelemetry) < 0)
+                {
+                    EditorUtility.DisplayDialog(
+                        "Unsupported file type",
+                        "Only .txt, .md, and .json files are supported. Please choose a different file.",
+                        "OK");
+                    SendUploadRejected(
+                        HandReadinessTelemetryConstants.ErrorKind.UnsupportedFormat,
+                        "unsupported_format");
+                    return;
+                }
+
+                // Validate size before reading: an empty file gives the AI no context,
+                // and a huge file would freeze the Editor when read into memory below.
+                if (fileSizeForTelemetry == 0)
+                {
+                    EditorUtility.DisplayDialog(
+                        "Empty file",
+                        "The selected file is empty. Please upload a file with content.",
+                        "OK");
+                    SendUploadRejected(HandReadinessTelemetryConstants.ErrorKind.FileEmpty, "empty_file");
+                    return;
+                }
+                if (fileSizeForTelemetry > MaxUploadBytes)
+                {
+                    EditorUtility.DisplayDialog(
+                        "File too large",
+                        $"File size exceeds the maximum limit of {FormatFileSize(MaxUploadBytes)}. " +
+                        "Please upload a smaller file.",
+                        "OK");
+                    SendUploadRejected(HandReadinessTelemetryConstants.ErrorKind.FileTooLarge, "file_too_large");
+                    return;
+                }
+
                 try
                 {
                     string fileContent = File.ReadAllText(path);
                     string fileName = Path.GetFileName(path);
                     long fileSize = new FileInfo(path).Length;
 
-                    string currentText = textField.value;
-                    if (!string.IsNullOrEmpty(currentText))
-                        currentText += "\n\n--- Uploaded from: " + fileName + " ---\n\n";
-                    currentText += fileContent;
+                    // A new upload replaces the previous block so the single file card always
+                    // matches the description content, rather than silently concatenating files.
+                    string baseText = textField.value;
+                    if (!string.IsNullOrEmpty(previousUploadBlock) && baseText.Contains(previousUploadBlock))
+                        baseText = baseText.Replace(previousUploadBlock, "");
 
+                    string separator = string.IsNullOrEmpty(baseText) ? "" : "\n\n";
+                    string uploadBlock = separator + "--- Uploaded from: " + fileName + " ---\n\n" + fileContent;
+                    string currentText = baseText + uploadBlock;
+
+                    // Reject rather than truncate: the whole field must stay under the render
+                    // limit, and silently dropping part of the file would send the AI less than
+                    // the user believes they attached.
+                    if (currentText.Length > MaxDescriptionChars)
+                    {
+                        EditorUtility.DisplayDialog(
+                            "File too large",
+                            $"Adding this file would exceed the {MaxDescriptionChars:N0}-character limit for the " +
+                            "project description. Please upload a smaller file or shorten your description.",
+                            "OK");
+                        SendUploadRejected(HandReadinessTelemetryConstants.ErrorKind.FileTooLarge, "file_too_large");
+                        return;
+                    }
+
+                    previousUploadBlock = uploadBlock;
                     textField.value = currentText;
                     onDescriptionChanged?.Invoke(currentText);
 
                     fileCardContainer.Clear();
                     fileCardContainer.Add(CreateFileCard(fileName, fileSize, () =>
                     {
-                        textField.value = "";
-                        onDescriptionChanged?.Invoke("");
+                        // Remove only the uploaded block, preserving any user-typed text.
+                        string remaining = textField.value;
+                        if (!string.IsNullOrEmpty(previousUploadBlock) && remaining.Contains(previousUploadBlock))
+                            remaining = remaining.Replace(previousUploadBlock, "");
+                        previousUploadBlock = null;
+                        textField.value = remaining;
+                        onDescriptionChanged?.Invoke(remaining);
                         fileCardContainer.style.display = DisplayStyle.None;
 
                         HandReadinessTelemetry.SendEvent(
@@ -253,9 +373,17 @@ namespace Meta.HandReadinessTool.Editor.UI
             aiSection.style.paddingTop = RLDSConstants.Spacing.SizeMD;
             aiSection.style.paddingBottom = RLDSConstants.Spacing.SizeMD;
 
+            var backButton = HandReadinessResources.CreateBackButton("Back", onBack);
+            var nextButton = HandReadinessResources.CreateNextButton("Next", onNext);
+            // The project description is optional — Next stays enabled even when empty.
+
             if (AgentBridgeSettings.IsEnabled)
             {
-                BuildActiveProviderRow(aiSection);
+                // An AI scan with a provider that failed validation can only fail, so the user
+                // fixes the provider first (or goes Back to choose the Standard check).
+                BuildActiveProviderRow(
+                    aiSection,
+                    state => HandReadinessResources.SetButtonEnabled(nextButton, CanProceed(state)));
                 onUseAIChanged?.Invoke(true);
             }
             else
@@ -267,47 +395,283 @@ namespace Meta.HandReadinessTool.Editor.UI
             scrollView.Add(innerCol);
             container.Add(scrollView);
 
-            var backButton = HandReadinessResources.CreateBackButton("Back", onBack);
-            var nextButton = HandReadinessResources.CreateNextButton("Next", onNext);
-            HandReadinessResources.SetButtonEnabled(nextButton, !string.IsNullOrWhiteSpace(projectDescription));
-
-            textField.RegisterValueChangedCallback(evt =>
-            {
-                HandReadinessResources.SetButtonEnabled(nextButton, !string.IsNullOrWhiteSpace(evt.newValue));
-            });
-
             container.Add(HandReadinessResources.CreateFooter(backButton, nextButton));
 
             return container;
         }
 
         /// <summary>
-        /// Renders an "Active service provider: {name}" line with a green check icon
-        /// when a provider is initialized. No-op when no provider is set, since the
-        /// AI scan would still fall through to AgentBridge's provider-resolution at
-        /// runtime — we just don't have a name to show yet.
+        /// Renders the active AI service provider and the result of validating it. Validation
+        /// runs each time the row is attached and whenever the selected provider changes; the
+        /// row shows only what the latest run returned, never an earlier cached result. A
+        /// failed result is also re-checked when the window regains focus, since the usual fix
+        /// happens in another window and doesn't change the selected provider.
         /// </summary>
-        private static void BuildActiveProviderRow(VisualElement aiSection)
+        private static void BuildActiveProviderRow(
+            VisualElement aiSection,
+            Action<ProviderValidationDisplayState> onStateChanged)
         {
-            AgentBridgeAPI.EnsureServiceInitialized();
-            var providerName = AgentBridgeAPI.GetCurrentServiceName();
-            if (string.IsNullOrEmpty(providerName) || providerName == "None") return;
-
             var providerRow = new VisualElement();
             providerRow.style.flexDirection = FlexDirection.Row;
             providerRow.style.alignItems = Align.Center;
+            providerRow.style.display = DisplayStyle.None;
+            var validationGeneration = 0;
+            var shownState = ProviderValidationDisplayState.NotChecked;
+
+            void RefreshProvider()
+            {
+                var generation = ++validationGeneration;
+                _ = RefreshProviderValidationAsync(
+                    providerRow,
+                    () => providerRow.panel != null && generation == validationGeneration,
+                    state =>
+                    {
+                        shownState = state;
+                        onStateChanged?.Invoke(state);
+                    });
+            }
+
+            void OnSelectedServiceChanged(string _)
+            {
+                MainThreadDispatcher.ExecuteOnMainThread(() =>
+                {
+                    if (providerRow.panel != null)
+                    {
+                        RefreshProvider();
+                    }
+                });
+            }
+
+            void OnRecheckRequested()
+            {
+                if (providerRow.panel != null && IsFailedState(shownState))
+                {
+                    RefreshProvider();
+                }
+            }
+
+            providerRow.RegisterCallback<AttachToPanelEvent>(
+                evt =>
+                {
+                    AgentBridgeSettings.SelectedServiceChanged -= OnSelectedServiceChanged;
+                    AgentBridgeSettings.SelectedServiceChanged += OnSelectedServiceChanged;
+                    FailedProviderRecheckRequested -= OnRecheckRequested;
+                    FailedProviderRecheckRequested += OnRecheckRequested;
+                    RefreshProvider();
+                });
+            providerRow.RegisterCallback<DetachFromPanelEvent>(
+                evt =>
+                {
+                    AgentBridgeSettings.SelectedServiceChanged -= OnSelectedServiceChanged;
+                    FailedProviderRecheckRequested -= OnRecheckRequested;
+                    validationGeneration++;
+                });
+            aiSection.Add(providerRow);
+        }
+
+        private static event Action FailedProviderRecheckRequested;
+
+        /// <summary>Re-validates the provider row if it currently shows a failed result.</summary>
+        internal static void RecheckFailedProvider() => FailedProviderRecheckRequested?.Invoke();
+
+        /// <summary>Whether the user can continue to the scan while the provider row shows <paramref name="state"/>.</summary>
+        /// <remarks>
+        /// Only a definite "Not valid" blocks. A validation error is often a timeout on a CLI that
+        /// works but starts slowly, and blocking it would strand users with a working provider.
+        /// </remarks>
+        internal static bool CanProceed(ProviderValidationDisplayState state) =>
+            state != ProviderValidationDisplayState.Invalid;
+
+        private static bool IsFailedState(ProviderValidationDisplayState state) =>
+            state == ProviderValidationDisplayState.Invalid || state == ProviderValidationDisplayState.Error;
+
+        // Runs on the main thread; Unity's synchronization context resumes each await there.
+        private static async Task RefreshProviderValidationAsync(
+            VisualElement providerRow,
+            Func<bool> isLatestRefresh,
+            Action<ProviderValidationDisplayState> onStateShown)
+        {
+            string providerName = null;
+
+            void Show(ProviderValidationDisplayState state, string statusDetail = null)
+            {
+                RenderActiveProviderRow(providerRow, providerName, state, statusDetail);
+                onStateShown(state);
+            }
+
+            try
+            {
+                AgentBridgeAPI.EnsureServiceInitialized();
+                if (!isLatestRefresh())
+                {
+                    return;
+                }
+                var service = AgentBridgeManager.GetCurrentService();
+                providerName = service?.ServiceName;
+                if (string.IsNullOrEmpty(providerName) || providerName == "None")
+                {
+                    HideProviderRow(providerRow);
+                    onStateShown(ProviderValidationDisplayState.Unavailable);
+                    return;
+                }
+                if (!(service is IServiceValidation validationService))
+                {
+                    Show(ProviderValidationDisplayState.Unavailable);
+                    return;
+                }
+
+                Show(ProviderValidationDisplayState.Checking);
+                var result = await ValidateProviderAsync(validationService);
+                if (!isLatestRefresh())
+                {
+                    return;
+                }
+                Show(ToDisplayState(result.Status), result.Message);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                if (isLatestRefresh())
+                {
+                    Show(ProviderValidationDisplayState.Error, ex.Message);
+                }
+            }
+        }
+
+        internal static async Task<ValidationResult> ValidateProviderAsync(
+            IServiceValidation validationService)
+        {
+            ValidationResult result = default;
+            for (var attempt = 0; attempt < ProviderValidationMaxAttempts; attempt++)
+            {
+                using var timeoutCancellation = new CancellationTokenSource();
+                result = await AwaitProviderValidationAsync(
+                    validationService.ValidateConfigurationAsync(),
+                    Task.Delay(ProviderValidationTimeoutMilliseconds, timeoutCancellation.Token),
+                    timeoutCancellation.Cancel);
+                if (!ShouldRetryProviderValidation(result, validationService.CurrentValidationResult))
+                {
+                    break;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// CLI services return an Error without validating when another caller (e.g. the
+        /// AgentBridge settings page) holds their validation lock past the queue timeout. The
+        /// service then still reports Validating, so the run is retried rather than shown as a
+        /// failure or replaced with the service's earlier result. A timed-out run also leaves
+        /// the service Validating, but retrying it would only queue behind the hung run.
+        /// </summary>
+        internal static bool ShouldRetryProviderValidation(
+            ValidationResult result,
+            ValidationResult currentResult)
+        {
+            return result.Status == ValidationStatus.Error &&
+                result.Message != ProviderValidationTimedOutMessage &&
+                currentResult.Status == ValidationStatus.Validating;
+        }
+
+        internal static async Task<ValidationResult> AwaitProviderValidationAsync(
+            Task<ValidationResult> validationTask,
+            Task timeoutTask,
+            Action cancelTimeout)
+        {
+            var completedTask = await Task.WhenAny(validationTask, timeoutTask);
+            if (completedTask == validationTask)
+            {
+                cancelTimeout?.Invoke();
+                return await validationTask;
+            }
+
+            _ = validationTask.ContinueWith(
+                t => Debug.LogException(t.Exception),
+                TaskContinuationOptions.OnlyOnFaulted);
+            return ValidationResult.Error(ProviderValidationTimedOutMessage);
+        }
+
+        internal static void RenderActiveProviderRow(
+            VisualElement providerRow,
+            string providerName,
+            ProviderValidationDisplayState state,
+            string statusDetail = null)
+        {
+            providerRow.Clear();
+            if (string.IsNullOrWhiteSpace(providerName) || providerName == "None")
+            {
+                providerRow.style.display = DisplayStyle.None;
+                return;
+            }
+            providerRow.style.display = DisplayStyle.Flex;
+
+            var iconName = state switch
+            {
+                ProviderValidationDisplayState.Valid => "icon_check_circle",
+                ProviderValidationDisplayState.Invalid => "icon_priority_high",
+                ProviderValidationDisplayState.Error => "icon_priority_high",
+                _ => "icon_priority_medium",
+            };
+            var iconClass = state switch
+            {
+                ProviderValidationDisplayState.Valid => HandReadinessStyles.Icon.ThemedPositive,
+                ProviderValidationDisplayState.Invalid => HandReadinessStyles.Icon.ThemedNegative,
+                ProviderValidationDisplayState.Error => HandReadinessStyles.Icon.ThemedNegative,
+                _ => HandReadinessStyles.Icon.ThemedSecondary,
+            };
+            var statusLabel = state switch
+            {
+                ProviderValidationDisplayState.Valid => "Valid",
+                ProviderValidationDisplayState.Invalid => "Not valid",
+                ProviderValidationDisplayState.Error => "Validation error",
+                ProviderValidationDisplayState.Checking => "Checking",
+                ProviderValidationDisplayState.NotChecked => "Not checked",
+                _ => "Validation unavailable",
+            };
 
             var providerIcon = HandReadinessResources.CreateTintableIcon(
-                "icon_check_circle", RLDSConstants.IconSize.SizeXS);
-            providerIcon.AddToClassList(HandReadinessStyles.Icon.ThemedPositive);
+                iconName, RLDSConstants.IconSize.SizeXS);
+            providerIcon.AddToClassList(iconClass);
             providerIcon.style.marginRight = RLDSConstants.Spacing.Size2XS;
             providerRow.Add(providerIcon);
 
-            var providerLabel = new Label($"Active service provider: {providerName}");
+            var providerLabel = new Label($"AI service provider: {providerName} — {statusLabel}");
             providerLabel.AddToClassList(RLDSConstants.Typography.Tiny);
+            if (!string.IsNullOrEmpty(statusDetail))
+            {
+                providerLabel.tooltip = statusDetail;
+            }
             providerRow.Add(providerLabel);
 
-            aiSection.Add(providerRow);
+            var isFailed = IsFailedState(state);
+            var changeLink = new Label(isFailed ? "Open AI Tools" : "Change");
+            changeLink.AddToClassList(RLDSConstants.Typography.Tiny);
+            changeLink.AddToClassList(HandReadinessStyles.Text.Link);
+            changeLink.style.marginLeft = RLDSConstants.Spacing.SizeXS;
+            changeLink.tooltip = isFailed
+                ? "Fix the AI agent or choose another in Meta XR AI Tools setup."
+                : "Choose another AI agent in Meta XR AI Tools setup.";
+            changeLink.RegisterCallback<ClickEvent>(_ =>
+                AgentBridgeUtils.OpenWizardAction?.Invoke(Origins.GuidedSetup));
+            providerRow.Add(changeLink);
+        }
+
+        private static void HideProviderRow(VisualElement providerRow)
+        {
+            providerRow.Clear();
+            providerRow.style.display = DisplayStyle.None;
+        }
+
+        internal static ProviderValidationDisplayState ToDisplayState(ValidationStatus status)
+        {
+            return status switch
+            {
+                ValidationStatus.Valid => ProviderValidationDisplayState.Valid,
+                ValidationStatus.Invalid => ProviderValidationDisplayState.Invalid,
+                ValidationStatus.Error => ProviderValidationDisplayState.Error,
+                ValidationStatus.Validating => ProviderValidationDisplayState.Checking,
+                _ => ProviderValidationDisplayState.NotChecked,
+            };
         }
 
         /// <summary>
@@ -368,6 +732,7 @@ namespace Meta.HandReadinessTool.Editor.UI
                             isEssential: true);
                         AgentBridgeUtils.ToolDescriptor.OnClickDelegate?.Invoke(Origins.ProjectSettings);
                     },
+                    Origin = Origins.GuidedSetup,
                 },
                 RLDSConstants.ButtonVariant.Secondary, RLDSConstants.ButtonSize.Small).Build();
             openSettingsBtn.style.alignSelf = Align.FlexStart;

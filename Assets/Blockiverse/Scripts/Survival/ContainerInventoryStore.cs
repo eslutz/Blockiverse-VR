@@ -13,6 +13,18 @@ namespace Blockiverse.Survival
     {
         public const int DefaultContainerSlotCount = 24;
 
+        public static bool IsContainerBlock(BlockId block) => SlotCountFor(block) != 0;
+
+        public static int SlotCountFor(BlockId block)
+        {
+            if (block == BlockRegistry.StorageCrate) return DefaultContainerSlotCount;
+            if (block == BlockRegistry.ReedBasket) return 8;
+            if (block == BlockRegistry.ToolRack) return 6;
+            if (block == BlockRegistry.PantryJar) return 12;
+            if (block == BlockRegistry.DeepLocker) return 48;
+            return 0;
+        }
+
         readonly Dictionary<BlockPosition, Inventory> containers = new();
         readonly ItemRegistry itemRegistry;
         readonly int slotCount;
@@ -35,11 +47,21 @@ namespace Blockiverse.Survival
             containers.TryGetValue(position, out Inventory inv) ? inv : null;
 
         // Returns the container at a position, creating an empty one if absent.
-        public Inventory GetOrCreate(BlockPosition position)
+        public Inventory GetOrCreate(BlockPosition position) => GetOrCreate(position, slotCount);
+
+        public Inventory GetOrCreate(BlockPosition position, BlockId block)
+        {
+            int size = SlotCountFor(block);
+            if (size == 0)
+                throw new ArgumentException("A storage block is required.", nameof(block));
+            return GetOrCreate(position, size);
+        }
+
+        Inventory GetOrCreate(BlockPosition position, int size)
         {
             if (!containers.TryGetValue(position, out Inventory inv))
             {
-                inv = new Inventory(itemRegistry, slotCount, hotbarSlotCount: 0);
+                inv = new Inventory(itemRegistry, size, hotbarSlotCount: 0);
                 containers[position] = inv;
             }
             return inv;
@@ -104,6 +126,9 @@ namespace Blockiverse.Survival
             if (!containers.TryGetValue(position, out Inventory source))
                 return true; // nothing to transfer
 
+            if (ReferenceEquals(source, target))
+                return false;
+
             bool fullyEmptied = true;
             for (int i = 0; i < source.SlotCount; i++)
             {
@@ -111,22 +136,9 @@ namespace Blockiverse.Survival
                 if (stack.IsEmpty)
                     continue;
 
-                int canAccept = target.GetAvailableCapacity(stack.ItemId);
-                if (canAccept >= stack.Count)
-                {
-                    target.TryAddAll(stack);
-                    source.SetSlot(i, ItemStack.Empty);
-                }
-                else if (canAccept > 0)
-                {
-                    target.TryAddAll(new ItemStack(stack.ItemId, canAccept).WithDurability(stack.Durability));
-                    source.SetSlot(i, new ItemStack(stack.ItemId, stack.Count - canAccept).WithDurability(stack.Durability));
-                    fullyEmptied = false;
-                }
-                else
-                {
-                    fullyEmptied = false;
-                }
+                ItemStack remainder = target.Add(stack);
+                source.SetSlot(i, remainder);
+                fullyEmptied &= remainder.IsEmpty;
             }
 
             if (fullyEmptied)

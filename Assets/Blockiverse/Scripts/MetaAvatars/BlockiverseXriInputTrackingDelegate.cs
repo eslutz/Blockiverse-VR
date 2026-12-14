@@ -1,5 +1,8 @@
 using Oculus.Avatar2;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using InputTrackingState = UnityEngine.XR.InputTrackingState;
 
 namespace Blockiverse.MetaAvatars
 {
@@ -30,24 +33,36 @@ namespace Blockiverse.MetaAvatars
             this.rightHand = rightHand;
         }
 
+        // The driver preserves its last Transform when OpenXR loses a grip or the
+        // HMD is suspended. Use the tracking bits as well as the object's lifetime.
+        internal static bool Tracked(TrackedDevice device)
+        {
+            const InputTrackingState pose = InputTrackingState.Position | InputTrackingState.Rotation;
+            return device != null && device.added && device.enabled && device.isTracked.isPressed &&
+                ((InputTrackingState)device.trackingState.ReadValue() & pose) == pose;
+        }
+
+        internal static bool HasPose(Transform source, TrackedDevice device) =>
+            source != null && source.gameObject.activeInHierarchy && Tracked(device);
+
         public override bool GetRawInputTrackingState(out OvrAvatarInputTrackingState inputTrackingState)
         {
             inputTrackingState = default;
 
-            if (trackingOrigin == null || head == null)
+            if (trackingOrigin == null || !HasPose(head, InputSystem.GetDevice<XRHMD>()))
                 return false;
 
             inputTrackingState.headsetActive = true;
             inputTrackingState.headset = ToTrackingSpace(trackingOrigin, head);
 
-            if (leftHand != null)
+            if (HasPose(leftHand, XRController.leftHand))
             {
                 inputTrackingState.leftControllerActive = true;
                 inputTrackingState.leftControllerVisible = true;
                 inputTrackingState.leftController = ToTrackingSpace(trackingOrigin, leftHand);
             }
 
-            if (rightHand != null)
+            if (HasPose(rightHand, XRController.rightHand))
             {
                 inputTrackingState.rightControllerActive = true;
                 inputTrackingState.rightControllerVisible = true;

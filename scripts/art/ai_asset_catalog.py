@@ -152,11 +152,19 @@ def rig_sprite_guids(root: Path) -> dict[str, str]:
     rig = read(root, RIG)
     library = re.search(r"(?m)^  m_EditorClassIdentifier: [^\n]*\bBlockiverseItemIconLibrary\n(.*?)(?=^---|\Z)",
                         rig, re.S)
-    if not library or "\n  sprites:" not in library[1]:
+    if not library:
         return {}
-    item_rows, sprite_rows = library[1].split("\n  sprites:", 1)
-    ids = re.findall(r"(?m)^  - ([a-z0-9_]+)$", item_rows)
-    guids = [re.search(r"guid: ([0-9a-f]{32})", row) for row in re.findall(r"(?m)^  - (.+)$", sprite_rows)]
+
+    def rows(field: str) -> list[str]:
+        # Other serialized arrays (including held-item silhouettes) use
+        # the same list indentation. Only read this field's adjacent rows.
+        block = re.search(rf"(?m)^  {field}:\n((?:  - [^\n]+(?:\n|\Z))*)", library[1])
+        return [line[4:] for line in block[1].splitlines()] if block else []
+
+    ids = rows("itemIds")
+    guids = [re.search(r"\bguid: ([0-9a-f]{32})\b", row) for row in rows("sprites")]
+    if any(not re.fullmatch(r"[a-z0-9_]+", item_id) for item_id in ids):
+        raise ValueError("The XR rig item icon library has an invalid item ID")
     if len(ids) != len(guids) or len(set(ids)) != len(ids):
         raise ValueError("The XR rig item icon library has misaligned or duplicate entries")
     return {item_id: guid[1] for item_id, guid in zip(ids, guids) if guid}

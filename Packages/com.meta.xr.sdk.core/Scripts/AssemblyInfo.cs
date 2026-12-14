@@ -53,3 +53,10 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("meta.xr.ai.mcpbridge.editor")]
 [assembly: InternalsVisibleTo("Meta.XR.Editor.BuildingBlocks.AIBlocks")]
 [assembly: InternalsVisibleTo("Meta.XR.HandReadinessTool.Editor")]
+[assembly: InternalsVisibleTo("Meta.XR.FovSimulator")]
+[assembly: InternalsVisibleTo("Meta.XR.Editor.Reflection")]
+[assembly: InternalsVisibleTo("Meta.XR.MultiplayerBlocks.Shared")]
+[assembly: InternalsVisibleTo("Meta.XR.MultiplayerBlocks.Fusion.Editor")]
+[assembly: InternalsVisibleTo("Meta.XR.RuntimeOptimizer")]
+[assembly: InternalsVisibleTo("meta.xr.ai.agentbridge.editor")]
+

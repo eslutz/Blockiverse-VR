@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Blockiverse.Survival
 {
-    // Runtime model for a timed smelting station — Clay Kiln (1 input slot) or Bellows Forge (3)
+    // Runtime model for a timed smelting station — Clay Kiln (2 input slots) or Bellows Forge (3)
     // (voxel_survival_menus §8.4, voxel_survival_ruleset §8/§9.3/§9.4). Holds input/fuel/output
     // slots and a tick-driven craft: a craft begins when the inputs satisfy a station recipe and the
     // fuel can power its duration; the fuel is consumed up front and progress advances over ticks,
@@ -17,12 +17,12 @@ namespace Blockiverse.Survival
         public static bool IsTimedStation(CraftingStation station) =>
             station == CraftingStation.ClayKiln || station == CraftingStation.BellowsForge;
 
-        // Canonical input slot count per timed station (§8.4: kiln 1, forge 3).
+        // Canonical input slot count per timed station (two kiln ingredients, three forge ingredients).
         public static int InputSlotCountFor(CraftingStation station)
         {
             if (!IsTimedStation(station))
                 throw new ArgumentException("Only timed stations (kiln/forge) have input slots.", nameof(station));
-            return station == CraftingStation.BellowsForge ? MaxInputSlots : 1;
+            return station == CraftingStation.BellowsForge ? MaxInputSlots : 2;
         }
 
         readonly CraftingStation stationType;
@@ -85,7 +85,9 @@ namespace Blockiverse.Survival
             if (stack.IsEmpty)
                 return false;
 
-            int max = itemRegistry.Get(stack.ItemId).MaxStackSize;
+            if (!itemRegistry.TryGet(stack.ItemId, out ItemDefinition definition))
+                return false;
+            int max = definition.MaxStackSize;
             if (stack.Count > max)
                 return false;
 
@@ -116,7 +118,8 @@ namespace Blockiverse.Survival
         // that is empty or already holds the same fuel with room in the stack.
         public bool TryDepositFuel(ItemStack stack)
         {
-            if (stack.IsEmpty || !SmeltingModel.IsFuel(stack.ItemId))
+            if (stack.IsEmpty || !SmeltingModel.IsFuel(stack.ItemId) ||
+                !itemRegistry.TryGet(stack.ItemId, out ItemDefinition definition) || stack.Count > definition.MaxStackSize)
                 return false;
 
             if (Fuel.IsEmpty)
@@ -129,8 +132,7 @@ namespace Blockiverse.Survival
             if (!Fuel.CanStackWith(stack))
                 return false;
 
-            int max = itemRegistry.Get(stack.ItemId).MaxStackSize;
-            if (Fuel.Count + stack.Count > max)
+            if (Fuel.Count > definition.MaxStackSize - stack.Count)
                 return false;
 
             Fuel = Fuel.WithCount(Fuel.Count + stack.Count);
@@ -147,7 +149,7 @@ namespace Blockiverse.Survival
             return collected;
         }
 
-        public bool TryWithdrawInput(ItemId itemId, int count, out ItemStack withdrawn)
+        public bool TryWithdrawInput(ItemId itemId, int count, out ItemStack withdrawn, int inputIndex = -1)
         {
             withdrawn = ItemStack.Empty;
 
@@ -157,7 +159,7 @@ namespace Blockiverse.Survival
             for (int i = 0; i < inputs.Length; i++)
             {
                 ItemStack slot = inputs[i];
-                if (slot.IsEmpty || slot.ItemId != itemId || slot.Count < count)
+                if ((inputIndex != -1 && inputIndex != i) || slot.IsEmpty || slot.ItemId != itemId || slot.Count < count)
                     continue;
 
                 withdrawn = slot.WithCount(count);
@@ -229,8 +231,13 @@ namespace Blockiverse.Survival
 
             Fuel = fuel;
             Output = output;
-            ActiveRecipe = activeRecipe;
-            ProgressTicks = activeRecipe != null ? Math.Max(0, progressTicks) : 0;
+            // A save or mirror can outlive a recipe edit. Do not complete a different
+            // recipe or advance a job whose ingredients or output space are missing.
+            bool valid = activeRecipe != null && activeRecipe.RequiredStation == stationType &&
+                activeRecipe.TimeTicks > 0 && progressTicks >= 0 && progressTicks < activeRecipe.TimeTicks &&
+                InputsSatisfy(activeRecipe) && CanReceiveOutput(activeRecipe.Output);
+            ActiveRecipe = valid ? activeRecipe : null;
+            ProgressTicks = valid ? progressTicks : 0;
             ContentVersion++;
         }
 
@@ -337,11 +344,11 @@ namespace Blockiverse.Survival
         {
             if (Output.IsEmpty)
                 return true;
-            if (Output.ItemId != output.ItemId)
+            if (!Output.CanStackWith(output))
                 return false;
 
             int max = itemRegistry.Get(output.ItemId).MaxStackSize;
-            return Output.Count + output.Count <= max;
+            return Output.Count <= max - output.Count;
         }
 
         ItemStack MergeOutput(ItemStack current, ItemStack addition)

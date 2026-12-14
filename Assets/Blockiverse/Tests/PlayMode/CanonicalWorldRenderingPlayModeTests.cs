@@ -24,7 +24,7 @@ namespace Blockiverse.Tests.PlayMode
                 try
                 {
                     sourceMaterial = CreateAuthoredAtlasMaterial(out atlasTexture);
-                    VoxelWorldRenderer renderer = root.AddComponent<VoxelWorldRenderer>();
+                    VoxelWorldRenderer renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(root);
 
                     renderer.Configure(generated.World, generated.Registry, sourceMaterial, layer: -1);
 

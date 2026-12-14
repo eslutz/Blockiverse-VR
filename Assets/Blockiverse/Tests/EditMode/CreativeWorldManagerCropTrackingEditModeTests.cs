@@ -441,9 +441,9 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(manager.ContainerStore.Contains(GeneratedContainerPos), Is.True);
                 Assert.That(manager.ContainerStore.GetOrNull(GeneratedContainerPos).CountOf(ItemId.ReedFiber), Is.EqualTo(5));
 
-                var savedContainers = new List<(BlockPosition position, IEnumerable<(string itemId, int count, int durability)> items)>
+                var savedContainers = new List<(BlockPosition position, IEnumerable<ItemStack> items)>
                 {
-                    (SavedContainerPos, new (string itemId, int count, int durability)[] { (ItemId.StoutPole.Value, 2, 0) })
+                    (SavedContainerPos, new[] { new ItemStack(ItemId.StoutPole, 2) })
                 };
                 manager.RestoreContainerStore(savedContainers);
 
@@ -465,6 +465,18 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(manager.ContainerStore.Contains(SavedContainerPos), Is.False);
                 Assert.That(lootEvents, Is.EqualTo(1));
                 Assert.That(lootedPosition, Is.EqualTo(SavedContainerPos));
+
+                world.SetBlock(GeneratedContainerPos, BlockRegistry.ReedBasket);
+                var legacy = new ItemStack[24];
+                legacy[23] = new ItemStack(ItemId.StoutPole, 3);
+                savedContainers.Clear();
+                savedContainers.Add((GeneratedContainerPos, legacy));
+                manager.RestoreContainerStore(savedContainers);
+                Assert.That(manager.ContainerStore.GetOrNull(GeneratedContainerPos).GetSlot(23), Is.EqualTo(legacy[23]));
+                savedContainers.Clear();
+                savedContainers.Add((GeneratedContainerPos, new[] { legacy[23] }));
+                manager.RestoreContainerStore(savedContainers);
+                Assert.That(manager.ContainerStore.GetOrNull(GeneratedContainerPos).SlotCount, Is.EqualTo(8));
 
                 manager.RestoreContainerStore(null);
                 Assert.That(manager.ContainerStore.Count, Is.EqualTo(0));

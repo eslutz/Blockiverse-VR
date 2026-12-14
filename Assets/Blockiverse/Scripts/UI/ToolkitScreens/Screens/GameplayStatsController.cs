@@ -9,52 +9,10 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // The vitals readout of the gameplay HUD (matrix row 21; uGUI: SurvivalHealthPanel bound by
-    // SurvivalHudController).
-    //
-    // Split out of GameplayHudController so the readout and the action bar can sit at opposite
-    // edges of vision — they shared one panel parked dead centre, which Eric reported as making
-    // things hard to see.
-    //
-    // ── Meters, not a sentence (FPV HUD report, ADR 0010 amendment 2026-08-25) ─
-    //
-    // This used to be a health bar plus one caption: "Stable — 80/60/40". The report asks for
-    // vitals a player can read WITHOUT reading, so each of the four is now a row carrying its
-    // state in four channels at once: an ASCII marker, the word, the number, and a filled bar.
-    // The level is computed ONCE per row and drives all four, which is what makes it impossible
-    // for them to disagree — and what keeps the warning legible for a player who cannot separate
-    // ochre from oxide.
-    //
-    // ── The two behaviours the port must not lose (matrix §4 items 15 and 16) ─
-    //
-    //  - Every write is gated on the last-displayed VALUES, never on locale. Text assignment
-    //    allocates in retained mode and this panel is visible the whole session, so an ungated
-    //    refresh is a permanent per-frame cost. A locale change with unchanged vitals must
-    //    therefore invalidate the cache explicitly or the previous language stays on screen.
-    //  - Hunger, thirst and stamina tick without events (only health has one), so they refresh on
-    //    the same 0.5 s cadence SurvivalHudController used.
-    //
-    // NonInteractive: nothing here is clickable, so it generates no collider and cannot intercept
-    // the XRI ray.
-    //
-    // ── Placement: lower-LEFT, per the FPV report ────────────────────────────
-    //
-    // The report's composition table says "Vitals | Lower-left or lower-peripheral cluster". This
-    // panel was originally at X +0.40 / Y +0.14 — 20 deg RIGHT of centre and 7 deg ABOVE eye level,
-    // which is close to the opposite corner from what the report asks for. Live validation in the
-    // simulator flagged the whole persistent HUD as clumped in front of the view, and Eric
-    // confirmed it; this was the clearest single contradiction.
-    //
-    // Now 16-35 deg left, 2-15 deg below: out of the central cone the report wants left as world,
-    // and far enough from the hotbar band (15-19 deg below) to clear it by 4 mm.
-    //
-    // The 460x250 SIZE is deliberately unchanged. A smaller box was the obvious way to fit it
-    // further left, but live validation confirmed the vitals ratio renders on one line at this size
-    // with the widened 130 px value box, under both daylight and a night+snow transition. Shrinking
-    // it would risk re-breaking the wrapping defect that widening just fixed, for no gain the extra
-    // horizontal offset does not already give.
+    // The bottom 76 units are always aligned with the fixed ten-slot belt.
+    // Food and water warnings grow upwards without displacing either main meter.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/GameplayStats.uxml",
-        460, 250, UiToolkitPlacementProfile.Hud, HudLocalX = -0.55f, HudLocalY = -0.165f, HudLocalZ = 1.10f, NonInteractive = true)]
+        192, 156, UiToolkitPlacementProfile.Hud, HudLocalX = -0.492f, HudLocalY = -0.300f, HudPitchDegrees = 0f, NonInteractive = true)]
     public sealed class GameplayStatsController : UiToolkitScreenController
     {
         public const float VitalsRefreshIntervalSeconds = 0.5f;
@@ -85,7 +43,6 @@ namespace Blockiverse.UI
 
         static class Keys
         {
-            public const string Ratio = "ui.value.vitals_ratio";
             public const string MarkerLow = "ui.screen.vitals.marker.low";
             public const string MarkerCritical = "ui.screen.vitals.marker.critical";
         }
@@ -102,6 +59,8 @@ namespace Blockiverse.UI
         readonly VitalLevel[] lastLevels = new VitalLevel[RowCount];
         readonly bool[] lastLevelValid = new bool[RowCount];
 
+        VisualElement alerts;
+        VisualElement meters;
         SurvivalVitalsRuntime vitalsRuntime;
         IPlayerVitalsView vitals;
         ISurvivalVitalsView survivalVitals;
@@ -162,8 +121,10 @@ namespace Blockiverse.UI
             if (rows[0] == null)
                 return;
 
+            meters?.EnableInClassList("gs-vital--absent", vitals == null);
             if (vitals == null)
             {
+                alerts?.EnableInClassList("gs-vital--absent", true);
                 for (int i = 0; i < RowCount; i++)
                     ClearRow(i);
 
@@ -171,23 +132,7 @@ namespace Blockiverse.UI
                 return;
             }
 
-            // Creative has health and nothing else. Hiding rather than emptying is the only honest
-            // rendering: an unbound meter draws as empty, which reads as starvation.
-            //
-            // `survivalVitals != null` alone is not the mode check it looks like:
-            // SurvivalVitalsRuntime.SurvivalVitalsView always returns a live instance regardless of
-            // mode — switching to Creative stops TICKING it, it does not remove it — so a Creative
-            // session would render hunger/thirst/stamina from stale/default values instead of
-            // hiding the rows. Gated on IsSurvivalModeActive too when a runtime is bound; a test
-            // seam binding survivalVitals directly (no runtime, no scene) has nothing to gate on and
-            // is trusted, matching BindSurvivalVitals's existing test-first contract.
-            // `survivalVitals != null` alone is not the mode check it looks like:
-            // SurvivalVitalsRuntime.SurvivalVitalsView always returns a live instance regardless of
-            // mode — switching to Creative stops TICKING it, it does not remove it — so a Creative
-            // session would render hunger/thirst/stamina from stale/default values instead of
-            // hiding the rows. Gated on IsSurvivalModeActive too when a runtime is bound; a test
-            // seam binding survivalVitals directly (no runtime, no scene) has nothing to gate on and
-            // is trusted, matching BindSurvivalVitals's existing test-first contract.
+            // A live runtime still exposes a vitals instance while in Creative.
             bool survivalPresent = survivalVitals != null &&
                 (vitalsRuntime == null || vitalsRuntime.IsSurvivalModeActive);
 
@@ -203,12 +148,21 @@ namespace Blockiverse.UI
             ApplyRow((int)Row.Health, vitals.CurrentHealth, vitals.MaxHealth);
 
             if (!survivalPresent)
+            {
+                alerts?.EnableInClassList("gs-vital--absent", true);
                 return;
+            }
 
             int max = survivalVitals.Max;
             ApplyRow((int)Row.Hunger, survivalVitals.Hunger, max);
             ApplyRow((int)Row.Thirst, survivalVitals.Thirst, max);
             ApplyRow((int)Row.Stamina, survivalVitals.Stamina, max);
+
+            bool foodOk = lastLevels[(int)Row.Hunger] == VitalLevel.Ok;
+            bool waterOk = lastLevels[(int)Row.Thirst] == VitalLevel.Ok;
+            alerts?.EnableInClassList("gs-vital--absent", foodOk && waterOk);
+            rows[(int)Row.Hunger]?.EnableInClassList("gs-vital--quiet", foodOk);
+            rows[(int)Row.Thirst]?.EnableInClassList("gs-vital--quiet", waterOk);
         }
 
         void ApplyRow(int index, int current, int max)
@@ -226,7 +180,7 @@ namespace Blockiverse.UI
                 lastMaxima[index] = max;
 
                 if (values[index] != null)
-                    values[index].text = UiText.Format(Keys.Ratio, current, max);
+                    values[index].text = UiText.Get("ui.journal.vital", ("count", current));
 
                 if (fills[index] != null)
                 {
@@ -278,6 +232,8 @@ namespace Blockiverse.UI
         protected override bool OnAttach(VisualElement root)
         {
             bool allFound = true;
+            alerts = Require<VisualElement>(root, "bv-needs-alert", ref allFound);
+            meters = Require<VisualElement>(root, "bv-compact-meters", ref allFound);
 
             for (int i = 0; i < RowCount; i++)
             {
@@ -309,6 +265,7 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            alerts = meters = null;
             for (int i = 0; i < RowCount; i++)
             {
                 rows[i] = null;
@@ -343,7 +300,7 @@ namespace Blockiverse.UI
         // BindValidationState). Re-run on every show so a replaced runtime instance rebinds.
         void BindFromScene()
         {
-            SurvivalVitalsRuntime runtime = BlockiverseSceneLookup.Find<SurvivalVitalsRuntime>(FindObjectsInactive.Include);
+            SurvivalVitalsRuntime runtime = FindNetworkComponent<SurvivalVitalsRuntime>();
 
             if (runtime == null)
                 return;

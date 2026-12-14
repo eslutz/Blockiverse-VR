@@ -440,7 +440,6 @@ namespace Blockiverse.Gameplay
             GenerationPreset = generatedWorld.GenerationPreset;
             World = generatedWorld.World;
             pendingContainerLoot = generatedWorld.ContainerLoot;
-            pendingWorldTimeTicks = 0;
             ConfigureWorldRuntime(settings, authoritySyncOverride, deferInitialRendererRebuild);
 
             // ConfigureWorldRuntime queues the full world rebuild; eagerly bake the spawn
@@ -521,6 +520,9 @@ namespace Blockiverse.Gameplay
             // The flow sim is bound to the world it was configured on; drop it now so a stale
             // instance never reacts to the replacement world's edits (it is recreated at the end
             // of this method once the clock is known).
+            weatherService = null;
+            vegetationService = null;
+            farmingService = null;
             fluidFlowService = null;
 
             // Same reasoning, and cleared here rather than beside its rebuild below because the
@@ -551,7 +553,11 @@ namespace Blockiverse.Gameplay
                 subscribedWorld = World;
             }
 
-            worldTimeClock = FindFirstObjectByType<WorldTimeClock>();
+            worldTimeClock = Presentation?.LightingClock;
+            if (worldTimeClock == null)
+                worldTimeClock = GetComponent<WorldTimeClock>();
+            if (worldTimeClock == null)
+                worldTimeClock = BlockiverseSceneLookup.Find<WorldTimeClock>();
             if (worldTimeClock == null)
                 return;
 
@@ -570,7 +576,7 @@ namespace Blockiverse.Gameplay
             // seed in the generation snapshot) resolve identical biomes and stay in growth lockstep.
             // Only the survival terrain preset has biomes; flat/void worlds keep the null resolver
             // cleared at the top of this method and fall back to the temperate default.
-            if (settings != null && World != null && GenerationPreset == CreativeWorldGenerationPreset.SurvivalLite)
+            if (settings != null && World != null && GenerationPreset != CreativeWorldGenerationPreset.FlatCreative)
             {
                 biomeResolver = new SurvivalBiomeResolver(settings.Seed, World.Bounds.Height);
                 // The seed rides along because Windbranch bends downwind and the wind is
@@ -590,15 +596,9 @@ namespace Blockiverse.Gameplay
                 pendingWeatherSync = null;
             }
 
-            if (pendingWorldTimeTicks.HasValue)
-            {
-                worldTimeClock.RestoreElapsedTicks(pendingWorldTimeTicks.Value);
-                pendingWorldTimeTicks = null;
-            }
+            worldTimeClock.ResetForWorld(pendingWorldTimeTicks ?? 0L);
+            pendingWorldTimeTicks = null;
 
-            // Configured after any pending clock restore so the flow phase aligns with the
-            // synced absolute tick — late joiners then step fluids at the same world ticks
-            // as the host.
             fluidFlowService = new FluidFlowService();
             fluidFlowService.Configure(World, settings != null ? settings.Seed : World.Seed, CurrentWorldTick);
         }
@@ -648,7 +648,7 @@ namespace Blockiverse.Gameplay
             // and only the world-owning peer (offline/host) may grant loot — on clients this handler
             // also fires for replicated deltas, where granting locally would duplicate items that the
             // host has already attributed to the breaking player (see ProcessHostHarvest).
-            if (IsContainerBlock(change.PreviousBlock) && !IsContainerBlock(b) && containerStore != null)
+            if (ContainerInventoryStore.IsContainerBlock(change.PreviousBlock) && change.PreviousBlock != b && containerStore != null)
             {
                 bool ownsWorld = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
                 Inventory lootDestination = ActivePlayerInventory;
@@ -664,13 +664,6 @@ namespace Blockiverse.Gameplay
             block == BlockRegistry.GrainStalk || block == BlockRegistry.Reedgrass || block == BlockRegistry.Thornbrush;
 
         // Blocks that carry per-position container contents.
-        static bool IsContainerBlock(BlockId block) =>
-            block == BlockRegistry.StorageCrate ||
-            block == BlockRegistry.ReedBasket ||
-            block == BlockRegistry.ToolRack ||
-            block == BlockRegistry.PantryJar ||
-            block == BlockRegistry.DeepLocker;
-
         long CurrentWorldTick => worldTimeClock != null ? worldTimeClock.TotalElapsedTicks : 0L;
 
         // ── Container contents (structure loot crates) ───────────────────────
@@ -705,39 +698,25 @@ namespace Blockiverse.Gameplay
             return containerStore;
         }
 
-        // The inventory that receives loot when a player breaks a container. Set by the survival
-        // runtime (the active player's inventory). Null disables auto-loot.
-        // An explicitly set inventory wins; otherwise the local player's survival inventory is
-        // resolved on demand.
-        //
-        // The explicit registration used to be made by SurvivalHudController.Bind, because the
-        // survival HUD happened to hold the inventory reference. That put a gameplay rule —
-        // breaking a crate fills the breaker's inventory — inside a menu component, where it was
-        // the sole caller of SetActivePlayerInventory in the repository and would have vanished
-        // silently with the uGUI menus, leaving containers to delete their contents. Resolving it
-        // here makes the rule independent of which UI stack is present.
-        //
-        // Deliberately resolved per use rather than cached at bind time: LocalInventory is itself
-        // computed from the local client id, and the old code had to re-push it from a
-        // LocalInventoryChanged handler every time the sync swapped instances. Looking it up when
-        // a container actually breaks has no such staleness to repair. The search is skipped
-        // entirely once something sets the inventory explicitly, and only ever runs on a container
-        // break, so the cost does not sit on any hot path.
+        // The survival session can replace LocalInventory when its client id changes.
+        // Read that property at the moment of looting, only from this world's bound session.
         public Inventory ActivePlayerInventory =>
             activePlayerInventory ?? ResolveLocalSurvivalInventory();
 
         public void SetActivePlayerInventory(Inventory inventory) => activePlayerInventory = inventory;
 
-        MultiplayerSurvivalSync survivalSyncForLoot;
+        [SerializeField] MultiplayerSurvivalSync survivalSyncForLoot;
 
-        Inventory ResolveLocalSurvivalInventory()
+        Inventory ResolveLocalSurvivalInventory() =>
+            survivalSyncForLoot != null ? survivalSyncForLoot.LocalInventory : null;
+
+        void IMultiplayerWorldContext.BindLootRecipient(MultiplayerSurvivalSync sync) =>
+            survivalSyncForLoot = sync;
+
+        void IMultiplayerWorldContext.ReleaseLootRecipient(MultiplayerSurvivalSync sync)
         {
-            // Cached once found; retried while absent, because the sync is spawned by Netcode and
-            // may not exist yet the first time a container breaks in a session.
-            if (survivalSyncForLoot == null)
-                survivalSyncForLoot = FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-
-            return survivalSyncForLoot != null ? survivalSyncForLoot.LocalInventory : null;
+            if (ReferenceEquals(survivalSyncForLoot, sync))
+                survivalSyncForLoot = null;
         }
 
         // Persistence sets this while applying a save so loaded crate-removal deltas don't dump loot
@@ -750,7 +729,7 @@ namespace Blockiverse.Gameplay
 
         // Moves all contents from the container at a position into the target inventory. Returns true
         // when the container was fully emptied. Safe to call on a position with no container. Used by
-        // the break-to-loot path; a future container-open UI can reuse it or read ContainerStore.
+        // the break-to-loot path. Open storage views use the host's ContainerStore.
         // Fires when a broken container's contents were granted to the active player (feedback
         // layers play the open/pickup cues from it).
         public event Action<BlockPosition> ContainerLooted;
@@ -775,14 +754,31 @@ namespace Blockiverse.Gameplay
 
         // Replaces the live container store with saved contents on load (saved state is authoritative
         // over regenerated loot, so emptied crates stay empty across reloads).
-        public void RestoreContainerStore(IEnumerable<(BlockPosition position, IEnumerable<(string itemId, int count, int durability)> items)> savedContainers)
+        public void RestoreContainerStore(IEnumerable<(BlockPosition position, IEnumerable<ItemStack> items)> savedContainers)
         {
             containerStore = new ContainerInventoryStore(ContainerItemRegistry);
             if (savedContainers == null)
                 return;
 
-            foreach ((BlockPosition position, IEnumerable<(string itemId, int count, int durability)> items) in savedContainers)
-                containerStore.Populate(position, items);
+            foreach ((BlockPosition position, IEnumerable<ItemStack> items) in savedContainers)
+            {
+                // Earlier saves stored compact lists. More than 24 entries identify
+                // a death cache even if the old writer omitted its empty slots.
+                var slots = items as IReadOnlyList<ItemStack> ??
+                    (items != null ? new List<ItemStack>(items) : Array.Empty<ItemStack>());
+                BlockId block = World != null && World.Bounds.Contains(position) ? World.GetBlock(position) : BlockRegistry.Air;
+                int capacity = ContainerInventoryStore.SlotCountFor(block);
+                if (capacity == 0)
+                    capacity = ContainerInventoryStore.DefaultContainerSlotCount;
+                if (capacity == ContainerInventoryStore.DefaultContainerSlotCount && slots.Count > capacity)
+                    capacity = Inventory.DefaultSlotCount;
+                // Keep every existing slot when an older save used a larger storage layout.
+                int size = Math.Max(slots.Count, capacity);
+                var container = new Inventory(ContainerItemRegistry, size, hotbarSlotCount: 0);
+                for (int i = 0; i < slots.Count; i++)
+                    container.SetSlot(i, slots[i]);
+                containerStore.Set(position, container);
+            }
         }
 
         void OnWorldTick(int ticks)

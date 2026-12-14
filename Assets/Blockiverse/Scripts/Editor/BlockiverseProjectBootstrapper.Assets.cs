@@ -13,7 +13,6 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -55,7 +54,11 @@ namespace Blockiverse.Editor
         static void EnsureInteractionMaterials()
         {
             EnsureGeneratedUiControlSprites();
-            EnsureMaterial(BlockiverseProject.PointerLineMaterialPath, PointerLineColor, preferUnlit: true);
+            // The native XRI line stops at its first hit. Draw its tip after
+            // UI Toolkit in the same pass so the page never hides the target.
+            Material pointer = EnsureMaterial(BlockiverseProject.PointerLineMaterialPath, PointerLineColor, preferUnlit: true);
+            ConfigureTransparentUnlit(pointer, priority: 10);
+            EditorUtility.SetDirty(pointer);
             EnsureFluidAtlasTiles();
             EnsureBlockItemIcons();
             EnsureBlockTextureMaterial();
@@ -463,8 +466,19 @@ namespace Blockiverse.Editor
             if (particleShader != null && material.shader != particleShader)
                 material.shader = particleShader;
 
+            ConfigureTransparentUnlit(material, priority: 0);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        // URP validates material queues from the surface and priority on
+        // import. An opaque material with an explicit overlay queue falls
+        // back to Geometry the next time the editor opens.
+        static void ConfigureTransparentUnlit(Material material, int priority)
+        {
             material.SetOverrideTag("RenderType", "Transparent");
-            material.renderQueue = (int)RenderQueue.Transparent;
+            material.renderQueue = (int)RenderQueue.Transparent + priority;
+            SetMaterialFloatIfPresent(material, "_QueueOffset", priority);
 
             SetMaterialFloatIfPresent(material, "_Surface", 1.0f);
             SetMaterialFloatIfPresent(material, "_Blend", 0.0f);
@@ -478,8 +492,6 @@ namespace Blockiverse.Editor
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.DisableKeyword("_ALPHATEST_ON");
             material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            EditorUtility.SetDirty(material);
-            return material;
         }
 
         static Shader FindShader(bool preferUnlit)

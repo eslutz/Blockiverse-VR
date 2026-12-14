@@ -35,6 +35,13 @@ namespace Blockiverse.Networking
         FillBucket,
         PourBucket,
         DeathDropInventory,
+        SwapSlots,
+        DropItem,
+        PickupItem,
+        ContainerDeposit,
+        ContainerWithdraw,
+        ContainerClose,
+        StationClose,
         MiningSwing
     }
 
@@ -74,7 +81,9 @@ namespace Blockiverse.Networking
         // Appended, so existing values keep their ordinals on the wire.
         // A death drop was requested again inside the cooldown. The server has no authoritative
         // death state to validate against, so this bounds the request rather than judging it.
-        DeathDropCooldown
+        DeathDropCooldown,
+        // Local feedback only. A peer owns its own vitals, including when joining a host.
+        NoConsumableBenefit
     }
 
     public readonly struct SurvivalCommandResult
@@ -88,7 +97,8 @@ namespace Blockiverse.Networking
             uint requestId,
             ItemStack item,
             BlockHarvestFailureReason harvestFailureReason,
-            CraftingFailureReason craftingFailureReason)
+            CraftingFailureReason craftingFailureReason,
+            BlockId affectedBlock = default)
         {
             Accepted = accepted;
             PendingHostValidation = pendingHostValidation;
@@ -99,6 +109,7 @@ namespace Blockiverse.Networking
             Item = item;
             HarvestFailureReason = harvestFailureReason;
             CraftingFailureReason = craftingFailureReason;
+            AffectedBlock = affectedBlock;
         }
 
         public bool Accepted { get; }
@@ -111,10 +122,15 @@ namespace Blockiverse.Networking
         public BlockHarvestFailureReason HarvestFailureReason { get; }
         public CraftingFailureReason CraftingFailureReason { get; }
 
+        // The item dropped by a block can have a different material, or there may be
+        // no drop at all. Carry the actual edit across both orders of delta and reply.
+        public BlockId AffectedBlock { get; }
+
         public static SurvivalCommandResult Accept(
             SurvivalCommandKind commandKind,
             uint requestId,
-            ItemStack item = default)
+            ItemStack item = default,
+            BlockId affectedBlock = default)
         {
             return new SurvivalCommandResult(
                 accepted: true,
@@ -125,7 +141,8 @@ namespace Blockiverse.Networking
                 requestId,
                 item,
                 BlockHarvestFailureReason.None,
-                CraftingFailureReason.None);
+                CraftingFailureReason.None,
+                affectedBlock);
         }
 
         public static SurvivalCommandResult RequestSent(SurvivalCommandKind commandKind, uint requestId)
@@ -254,15 +271,13 @@ namespace Blockiverse.Networking
     public sealed partial class MultiplayerSurvivalSync : MonoBehaviour
     {
         const string CommandRequestMessage = "Blockiverse.Survival.CommandRequest";
-        const string StationSnapshotMessage = "Blockiverse.Survival.StationSnapshot";
         const string CommandResultMessage = "Blockiverse.Survival.CommandResult";
         const string InventorySnapshotMessage = "Blockiverse.Survival.InventorySnapshot";
         const string SharedCrateSnapshotMessage = "Blockiverse.Survival.SharedCrateSnapshot";
+        const string InventoryReadyMessage = "Blockiverse.Survival.InventoryReady";
         const string PlayerHelloMessage = "Blockiverse.Survival.PlayerHello";
         const string PlayerCrouchStateMessage = "Blockiverse.Survival.PlayerCrouchState";
-        const string PlayerGuidPrefKey = "Blockiverse.PlayerGuid";
-        const string PlayerSecretPrefKey = "Blockiverse.PlayerSecret";
-        const int CommandRequestMessageBytes = 128;
+        const int CommandRequestMessageBytes = sizeof(uint) + sizeof(int) + 2 * SurvivalSyncWireCodec.MaxSlotBytes;
 
         /// <summary>Maximum unanswered survival commands before new ones are refused (ruleset §14).</summary>
         public const int MaxPendingCommandRequests = 64;
@@ -285,14 +300,12 @@ namespace Blockiverse.Networking
         /// command can legitimately wait on host-side station work.
         /// </summary>
         public const float PendingCommandRequestTimeoutSeconds = 5.0f;
-        const int CommandResultMessageBytes = 128;
-        const int StationSnapshotMessageBytes = 512;
-        const int StationRemovedSnapshotType = -1;
-        const int InventorySnapshotMessageBytes = 4096;
+        const int CommandResultMessageBytes = 64 + 2 * SurvivalSyncWireCodec.MaxSlotBytes;
+        const int InventorySnapshotMessageBytes = 8 + Inventory.DefaultSlotCount * SurvivalSyncWireCodec.MaxSlotBytes;
         const int PlayerHelloMessageBytes = 192;
         const int PlayerCrouchStateMessageBytes = 1;
         static readonly NetworkDelivery InventorySnapshotDelivery = NetworkDelivery.ReliableFragmentedSequenced;
-        const int SharedCrateSlotCount = 12;
+        public const int SharedCrateSlotCount = Inventory.SharedCrateSlotCount;
         const int MaxNetworkPlayerGuidChars = 64;
         const int MaxNetworkPlayerSecretChars = 64;
         const double HostHarvestRateGraceSeconds = 0.15d;
@@ -302,9 +315,17 @@ namespace Blockiverse.Networking
 
         [SerializeField] BlockiverseNetworkSession session;
         [SerializeField] MultiplayerChunkAuthoritySync chunkAuthoritySync;
-        IMultiplayerWorldContext worldManager;
+        [SerializeField] MonoBehaviour worldManagerObject;
+        MultiplayerWorldReference worldReference;
+        IMultiplayerWorldContext worldManager => worldReference.Resolve(worldManagerObject);
 
         readonly Dictionary<ulong, Inventory> inventoriesByClientId = new();
+        readonly HashSet<ulong> waitingForAuthorization = new();
+        readonly HashSet<ulong> inventoryReadyClients = new();
+        bool sentHello;
+
+        // Cumulative diagnostics also include earlier connections. The join UI needs this session.
+        public bool HasHostInventorySnapshotForSession { get; private set; }
         readonly Dictionary<ulong, string> playerIdentityKeysByClientId = new();
         // Inventories held for disconnected players so a reconnect reclaims them. The key is
         // supplied by the CLIENT (its PlayerHello identity), so without a bound a peer can grow
@@ -394,8 +415,7 @@ namespace Blockiverse.Networking
                 return false;
             }
 
-            // The key is "{guid}_{secret}"; only the guid is the operator-facing identity, and the
-            // secret is a bearer token that must never be printed or written to a ban file.
+            // Only the guid identifies a player to the operator. Keep the verifier private.
             int separator = identityKey.IndexOf('_');
             playerId = separator > 0 ? identityKey.Substring(0, separator) : identityKey;
             return true;
@@ -412,9 +432,14 @@ namespace Blockiverse.Networking
             var targets = new List<ulong>();
             foreach (ulong clientId in networkManager.ConnectedClientsIds)
             {
-                if (clientId != networkManager.LocalClientId &&
-                    TryGetPlayerIdForClient(clientId, out string candidate) &&
-                    string.Equals(candidate, playerId, StringComparison.OrdinalIgnoreCase))
+                if (clientId == networkManager.LocalClientId)
+                    continue;
+                bool matchesGuid = TryGetPlayerIdForClient(clientId, out string candidate) &&
+                    string.Equals(candidate, playerId, StringComparison.OrdinalIgnoreCase);
+                bool matchesAccount = survivalAuthGate != null &&
+                    survivalAuthGate.TryGetMetaUserId(clientId, out ulong verified) &&
+                    string.Equals($"meta:{verified}", playerId, StringComparison.OrdinalIgnoreCase);
+                if (matchesGuid || matchesAccount)
                 {
                     targets.Add(clientId);
                 }
@@ -426,12 +451,6 @@ namespace Blockiverse.Networking
             return targets.Count;
         }
 
-        // Installed by a dedicated server to enforce its allow/ban lists; null in LAN play, where
-        // there is no operator and no list. A player's identity is not in the connection-approval
-        // payload -- it arrives with PlayerHello -- so this is the earliest point a ban can be
-        // applied without a protocol change.
-        public static Func<string, bool> PlayerAccessCheck { get; set; }
-
         readonly PerClientRequestRateLimiter hostCommandRateLimiter =
             new(HostCommandRateLimitMaxRequests, HostCommandRateLimitWindowSeconds);
         readonly Dictionary<uint, (SurvivalCommandKind kind, BlockPosition position, float createdAtSeconds)> pendingCommandRequests = new();
@@ -442,13 +461,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, double> lastAcceptedHarvestTimeByClientId = new();
         readonly Dictionary<ulong, bool> lastKnownCrouchStateByClientId = new();
 
-        readonly Dictionary<BlockPosition, SmeltingStationModel> stationModels = new();
-        readonly List<BlockPosition> staleStationPositions = new();
-
-        ItemStack[] stationSnapshotInputs = Array.Empty<ItemStack>();
-
         NetworkManager subscribedNetworkManager;
-        WorldTimeClock subscribedStationClock;
         ItemRegistry itemRegistry;
         CraftingRecipeBook recipeBook;
         ResourceHarvestService harvestService;
@@ -457,6 +470,12 @@ namespace Blockiverse.Networking
         Inventory sharedCrateInventory;
         Func<double> hostCommandTimeProvider;
         Func<bool> localCrouchStateProvider;
+        Transform localTrackedHead;
+        internal Transform LocalTrackedHead => localTrackedHead;
+
+        public void ConfigureLocalTrackedHead(Transform head) => localTrackedHead = head;
+        // A hidden menu can still remember its previous request. Keep allocating
+        // across reconnects so a new command cannot immediately inherit that ID.
         uint nextCommandRequestId = 1;
         bool messagesRegistered;
         bool hasSentLocalCrouchState;
@@ -465,9 +484,17 @@ namespace Blockiverse.Networking
 
         public Inventory LocalInventory => GetInventory(ResolveLocalClientId());
         public Inventory SharedCrateInventory => sharedCrateInventory ??= CreateSharedCrateInventory();
-        public GroundItemStore GroundItems => groundItems ??= new GroundItemStore(itemRegistry);
+        public GroundItemStore GroundItems
+        {
+            get
+            {
+                EnsureGroundWorld();
+                return groundItems ??= new GroundItemStore(itemRegistry);
+            }
+        }
         public SurvivalCommandResult LastCommandResult { get; private set; }
         public int PendingCommandRequestCount => pendingCommandRequests.Count;
+        public bool IsAwaitingHost(uint requestId) => requestId != 0 && pendingCommandRequests.ContainsKey(requestId);
 
         public event Action LocalInventoryChanged;
         public event Action SharedCrateChanged;
@@ -484,7 +511,7 @@ namespace Blockiverse.Networking
         ///
         /// Stated explicitly because a client-local field living inside the replication component
         /// reads like an oversight, and "fixing" the inconsistency would put a HUD convenience on
-        /// the wire and into the v4 player save for no gain — a pin changes no world state, so
+        /// the wire and into the player save for no gain — a pin changes no world state, so
         /// host authority buys nothing.
         ///
         /// It lives here because this component is generated unconditionally into the Boot scene
@@ -499,9 +526,16 @@ namespace Blockiverse.Networking
             // Hooked here rather than in TrySubmitCraft because a client's craft is only ACCEPTED
             // later, when the host's result arrives — and this is the one path both the
             // host/single-player and deferred-client completions funnel through.
-            if (result.Accepted && result.CommandKind == SurvivalCommandKind.CraftRecipe)
+            if (result.Accepted && (result.CommandKind == SurvivalCommandKind.CraftRecipe ||
+                                    result.CommandKind == SurvivalCommandKind.StationCollectOutput))
                 RecipePin.OnRecipeCrafted(result.Item.ItemId);
 
+            if (result.Accepted && result.CommandKind == SurvivalCommandKind.StationOpen &&
+                stationModels.TryGetValue(position, out SmeltingStationModel model))
+                StationOpenRequested?.Invoke(position, model.StationType);
+            if (result.Accepted && result.CommandKind == SurvivalCommandKind.ContainerOpen &&
+                localContainer.Model != null && localContainer.Position.Equals(position))
+                ContainerOpenRequested?.Invoke(position, localContainer.Model);
             CommandFeedback?.Invoke(result, position);
         }
 
@@ -518,6 +552,18 @@ namespace Blockiverse.Networking
         readonly List<ulong> staleLocalInventoryIds = new();
 
         int selectedHotbarSlotIndex;
+        string guestDestination;
+        int reconnectSlot;
+
+        // Only the slot number follows a reconnect. Never retain item stacks or replay a
+        // tracked pose after leaving. A different host, port or transport starts on slot 1.
+        internal void PrepareGuestDestination(string destination)
+        {
+            if (guestDestination != destination)
+                reconnectSlot = 0;
+            guestDestination = destination;
+        }
+
         public int SelectedHotbarSlotIndex
         {
             get => selectedHotbarSlotIndex;
@@ -540,8 +586,18 @@ namespace Blockiverse.Networking
         }
 
         public string LocalEquippedToolId => ResolveEquippedToolId(ResolveLocalClientId(), selectedHotbarSlotIndex);
+        public string LocalEquippedItemId => ResolveEquippedItemId(ResolveLocalClientId(), selectedHotbarSlotIndex);
 
-        public string ResolveEquippedToolId(ulong clientId, int slot)
+        public string ResolveEquippedToolId(ulong clientId, int slot) =>
+            ResolveEquippedDefinition(clientId, slot) is { Kind: ItemKind.Tool } tool ? tool.CanonicalId : null;
+
+        public string ResolveEquippedItemId(ulong clientId, int slot) => ResolveEquippedDefinition(clientId, slot)?.CanonicalId;
+
+        public bool EquippedItemIsConsumable =>
+            ResolveEquippedDefinition(ResolveLocalClientId(), selectedHotbarSlotIndex)?.Kind == ItemKind.Consumable;
+        public bool EquippedItemTargetsFluid => EquippedItem.IsEmpty || EquippedItem.ItemId == ItemId.EmptyBucket;
+
+        ItemDefinition ResolveEquippedDefinition(ulong clientId, int slot)
         {
             Inventory inventory = GetInventory(clientId);
             if (slot < 0 || slot >= inventory.HotbarSlotCount)
@@ -549,9 +605,8 @@ namespace Blockiverse.Networking
 
             ItemStack stack = inventory.GetSlot(slot);
             return !stack.IsEmpty &&
-                   (itemRegistry ?? ItemRegistry.Default).TryGet(stack.ItemId, out ItemDefinition definition) &&
-                   definition.Kind == ItemKind.Tool
-                ? definition.CanonicalId : null;
+                   (itemRegistry ?? ItemRegistry.Default).TryGet(stack.ItemId, out ItemDefinition definition)
+                ? definition : null;
         }
 
         readonly SurvivalCreativeModeSwitch modeSwitch = new();
@@ -564,6 +619,15 @@ namespace Blockiverse.Networking
         public void ConfigureLocalCrouchStateProvider(Func<bool> crouchStateProvider)
         {
             localCrouchStateProvider = crouchStateProvider;
+        }
+
+        public void ReleaseLocalInput(Func<bool> crouchStateProvider, Transform head)
+        {
+            if (localCrouchStateProvider != crouchStateProvider)
+                return;
+            localCrouchStateProvider = null;
+            if (ReferenceEquals(localTrackedHead, head))
+                localTrackedHead = null;
         }
 
         public bool ToggleMode()
@@ -624,7 +688,7 @@ namespace Blockiverse.Networking
                     continue;
                 }
 
-                result.Add(new WorldSavePlayerInventory(pair.Value, CloneInventory(inventory)));
+                result.Add(new WorldSavePlayerInventory(pair.Value, inventory.Copy()));
             }
 
             foreach (KeyValuePair<string, Inventory> pair in stashedInventoriesByIdentityKey)
@@ -636,7 +700,7 @@ namespace Blockiverse.Networking
                     continue;
                 }
 
-                result.Add(new WorldSavePlayerInventory(pair.Key, CloneInventory(pair.Value)));
+                result.Add(new WorldSavePlayerInventory(pair.Key, pair.Value.Copy()));
             }
 
             return result;
@@ -644,7 +708,24 @@ namespace Blockiverse.Networking
 
         public Inventory BuildPersistedSharedCrateInventory()
         {
-            return CloneInventory(SharedCrateInventory);
+            return SharedCrateInventory.Copy();
+        }
+
+        // Fresh solo and hosted worlds share the same isolation boundary. None of these
+        // inventories, loose stacks, stations or visits belongs to the next world.
+        public void ResetForNewWorld()
+        {
+            if (IsActiveClientOnly())
+                return;
+
+            swings.Clear();
+            RecipePin.Clear();
+            ClearContainerViews();
+            RestoreGroundItems(null);
+            RestoreStationStates(null);
+            RestoreLocalInventory(CreatePlayerInventory(), selectedHotbarSlot: 0);
+            RestoreSharedCrateInventory(null);
+            RestorePersistedRemoteInventories(null);
         }
 
         public void RestoreLocalInventory(Inventory loaded, int selectedHotbarSlot)
@@ -652,17 +733,11 @@ namespace Blockiverse.Networking
             if (loaded == null || IsActiveClientOnly())
                 return;
 
-            Inventory target = LocalInventory;
-            ClearInventorySlots(target);
-
-            int count = Math.Min(loaded.SlotCount, target.SlotCount);
-            for (int index = 0; index < count; index++)
-            {
-                ItemStack stack = loaded.GetSlot(index);
-                if (!stack.IsEmpty)
-                    target.SetSlot(index, stack);
-            }
-
+            // Discard the old world's Creative stash before restoring this world's slots.
+            // Otherwise switching back to Survival replaces the newly loaded inventory.
+            if (!ReferenceEquals(loaded, LocalInventory))
+                modeSwitch.SwitchToSurvival(LocalInventory);
+            LocalInventory.RestoreFrom(loaded);
             SelectedHotbarSlotIndex = selectedHotbarSlot;
             LocalInventoryChanged?.Invoke();
         }
@@ -672,23 +747,11 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly())
                 return;
 
-            Inventory target = SharedCrateInventory;
-            ClearInventorySlots(target);
-
-            if (savedInventory != null)
-            {
-                Inventory loaded = WorldSaveService.CreateInventoryFromData(
-                    savedInventory,
-                    itemRegistry ?? ItemRegistry.Default);
-                int count = Math.Min(loaded.SlotCount, target.SlotCount);
-                for (int index = 0; index < count; index++)
-                {
-                    ItemStack stack = loaded.GetSlot(index);
-                    if (!stack.IsEmpty)
-                        target.SetSlot(index, stack);
-                }
-            }
-
+            if (savedInventory == null)
+                SharedCrateInventory.Clear();
+            else
+                SharedCrateInventory.RestoreFrom(WorldSaveService.CreateInventoryFromData(
+                    savedInventory, itemRegistry ?? ItemRegistry.Default));
             SharedCrateChanged?.Invoke();
         }
 
@@ -722,23 +785,11 @@ namespace Blockiverse.Networking
                     continue;
                 }
 
-                StashInventory(
-                    savedPlayer.PlayerId,
-                    WorldSaveService.CreateInventoryFromData(savedPlayer.Inventory, registry));
+                // The client snapshot codec expects a full player inventory even for a smaller legacy save.
+                var restored = new Inventory(registry);
+                restored.RestoreFrom(WorldSaveService.CreateInventoryFromData(savedPlayer.Inventory, registry));
+                StashInventory(savedPlayer.PlayerId, restored);
             }
-        }
-
-        static Inventory CloneInventory(Inventory source)
-        {
-            var clone = new Inventory(slotCount: source.SlotCount, hotbarSlotCount: source.HotbarSlotCount);
-            for (int index = 0; index < source.SlotCount; index++)
-            {
-                ItemStack stack = source.GetSlot(index);
-                if (!stack.IsEmpty)
-                    clone.SetSlot(index, stack);
-            }
-
-            return clone;
         }
 
         /// <summary>Whether the equipped item places a block, as opposed to acting on the block it
@@ -813,11 +864,17 @@ namespace Blockiverse.Networking
             ItemRegistry targetItemRegistry = null,
             CraftingRecipeBook targetRecipeBook = null)
         {
-            inLifecycleResolve = true;
             UnsubscribeNetworkCallbacks();
+            PrepareGuestDestination(null);
             session = targetSession;
             chunkAuthoritySync = targetChunkAuthoritySync;
-            worldManager = targetWorldManager;
+            var previous = worldManager;
+            if (previous != null)
+                previous.ReleaseLootRecipient(this);
+            worldReference.Bind(ref worldManagerObject, targetWorldManager);
+            var assigned = worldManager;
+            if (assigned != null)
+                assigned.BindLootRecipient(this);
             itemRegistry = targetItemRegistry ?? ItemRegistry.Default;
             recipeBook = targetRecipeBook ?? (ReferenceEquals(itemRegistry, ItemRegistry.Default) ? CraftingRecipeBook.Default : CraftingRecipeBook.CreateDefault(itemRegistry));
             harvestService = new ResourceHarvestService(
@@ -825,43 +882,39 @@ namespace Blockiverse.Networking
                 itemRegistry,
                 BlockHarvestRuleSet.CreateDefault(itemRegistry));
             groundItems = new GroundItemStore(itemRegistry);
+            RecipePin.Clear();
+            ResetGroundView();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
+            ClearContainerViews();
+            ResetInventoryHandshake();
             stashedInventoriesByIdentityKey.Clear();
             stashedIdentityOrder.Clear();
             ClearPerClientEnforcementState();
-            pendingCommandRequests.Clear();
-            pendingSwingGroups.Clear();
-            swings.Clear();
-            ClearExpiredCommandRequests();
+            ResetPendingCommands();
             ClearKnownCrouchState();
+            ClearStationViews();
             stationModels.Clear();
-            nextCommandRequestId = 1;
             localInventory = CreatePlayerInventory();
             sharedCrateInventory = CreateSharedCrateInventory();
             SubscribeNetworkCallbacks();
             RefreshStationClockSubscription();
             RefreshLocalInventoryReference();
-            inLifecycleResolve = false;
             LocalInventoryChanged?.Invoke();
             SharedCrateChanged?.Invoke();
         }
 
         void Awake()
         {
-            inLifecycleResolve = true;
             ResolveReferences();
-            inLifecycleResolve = false;
         }
 
         void OnEnable()
         {
-            inLifecycleResolve = true;
             ResolveReferences();
             SubscribeNetworkCallbacks();
             RefreshStationClockSubscription();
             RefreshLocalInventoryReference();
-            inLifecycleResolve = false;
         }
 
         void OnDisable()
@@ -873,6 +926,9 @@ namespace Blockiverse.Networking
         void Update()
         {
             RefreshStationClockSubscription();
+            RefreshGroundItems();
+            RefreshContainerObservers();
+            RefreshStationObservers();
             RefreshCrouchStateReplication();
             TickPendingCommandTimeouts(Time.unscaledDeltaTime);
         }
@@ -948,10 +1004,8 @@ namespace Blockiverse.Networking
         // queued until it reaches the front, where dequeuing it simply frees nothing. The queue is
         // what the bound is enforced against, so it still cannot grow past the cap.
         //
-        // A stale queue entry can only ever evict nothing, never the wrong entry, because request
-        // ids are unique for the life of the store: nextCommandRequestId only increases, and the
-        // one place it restarts at 1 (ResetPendingCommands) clears both the dictionary and the
-        // queue in the same call. Keep those two facts together if either ever changes.
+        // AllocateCommandRequestId reserves queued IDs even after resolution. An
+        // old queue entry therefore cannot evict a newer result after wraparound.
         void ForgetExpiredCommandRequest(uint requestId)
         {
             expiredCommandRequests.Remove(requestId);
@@ -966,6 +1020,9 @@ namespace Blockiverse.Networking
 
         void OnDestroy()
         {
+            var assigned = worldManager;
+            if (assigned != null)
+                assigned.ReleaseLootRecipient(this);
             UnsubscribeNetworkCallbacks();
             UnsubscribeStationClock();
         }
@@ -1113,29 +1170,55 @@ namespace Blockiverse.Networking
                 preferredPosition);
         }
 
+        public CraftingStationSet LocalCraftingStations()
+        {
+            VoxelWorld world = ResolveWorldOrNull();
+            return world != null && TryResolveClientBlockPosition(ResolveLocalClientId(), out BlockPosition center)
+                ? StationProximity.ScanNearby(world, center)
+                : CraftingStationSet.None;
+        }
+
+        public bool UseOpensStorageOrStation(BlockPosition position)
+        {
+            VoxelWorld world = ResolveWorldOrNull();
+            if (world == null || !world.Bounds.Contains(position))
+                return false;
+            BlockId block = world.GetBlock(position);
+            return ContainerInventoryStore.IsContainerBlock(block) ||
+                   (StationProximity.TryGetStationForBlock(block, out CraftingStation type) &&
+                    (SmeltingStationModel.IsTimedStation(type) || !EquippedItemPlacesBlock));
+        }
+
         public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
         {
             VoxelWorld targetWorld = ResolveWorldOrNull();
-            if (targetWorld != null &&
-                targetWorld.Bounds.Contains(targetBlock) &&
-                StationProximity.TryGetStationForBlock(targetWorld.GetBlock(targetBlock), out CraftingStation targetStation) &&
-                SmeltingStationModel.IsTimedStation(targetStation))
+            if (UseOpensStorageOrStation(targetBlock))
             {
-                requestSentToHost = false;
-                StationOpenRequested?.Invoke(targetBlock, targetStation);
-                LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.StationOpen, requestId: 0);
-                return LastCommandResult;
-            }
-
-            if (targetWorld != null &&
-                targetWorld.Bounds.Contains(targetBlock) &&
-                IsPlacedContainerBlock(targetWorld.GetBlock(targetBlock)))
-            {
-                requestSentToHost = false;
-                Inventory container = worldManager.GetOrCreateContainerStore().GetOrCreate(targetBlock);
-                ContainerOpenRequested?.Invoke(targetBlock, container);
-                LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.ContainerOpen, requestId: 0);
-                return LastCommandResult;
+                // A second grip click before a reply must not replace the visit the
+                // first reply is about to display.
+                foreach (var pending in pendingCommandRequests)
+                {
+                    if (pending.Value.kind is not (SurvivalCommandKind.ContainerOpen or SurvivalCommandKind.StationOpen))
+                        continue;
+                    requestSentToHost = false;
+                    return SurvivalCommandResult.RequestSent(pending.Value.kind, pending.Key);
+                }
+                if (ContainerInventoryStore.IsContainerBlock(targetWorld.GetBlock(targetBlock)))
+                    return SubmitContainerCommand(SurvivalCommandKind.ContainerOpen, targetBlock, -1, default, out requestSentToHost);
+                if (StationProximity.TryGetStationForBlock(targetWorld.GetBlock(targetBlock), out CraftingStation type) &&
+                    !SmeltingStationModel.IsTimedStation(type))
+                {
+                    // Browsing instant recipes is local. The host rechecks proximity, inputs
+                    // and output capacity on every craft, including after the table is removed.
+                    requestSentToHost = false;
+                    if (!WithinStationReach(ResolveLocalClientId(), targetBlock))
+                        return CompleteLocalCommand(SurvivalCommandResult.Reject(SurvivalCommandKind.StationOpen,
+                            SurvivalCommandFailureReason.OutOfReach, 0), targetBlock);
+                    LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.StationOpen, requestId: 0);
+                    StationOpenRequested?.Invoke(targetBlock, type);
+                    return LastCommandResult;
+                }
+                return TrySubmitStationOpen(targetBlock, out requestSentToHost);
             }
 
             ItemStack held = EquippedItem;
@@ -1370,21 +1453,36 @@ namespace Blockiverse.Networking
                 ProcessHostRepair(ResolveLocalClientId(), requestId: 0, toolSlotIndex, sendResponse: false));
         }
 
-        public bool TryEvaluateHarvestWorkSeconds(BlockPosition position, out float seconds)
+        public bool TryPreviewMining(BlockPosition position, out BlockHarvestResult preview)
         {
-            seconds = 0f;
-
             VoxelWorld world = ResolveWorldOrNull();
             if (world == null)
+            {
+                preview = default;
                 return false;
+            }
 
-            BlockHarvestResult preview = ResolveHarvestService()
-                .TryPreviewHarvest(world, LocalInventory, position, EquippedItem);
-            if (!preview.Succeeded)
-                return false;
+            // A full bag changes where the reward lands, never the time needed to mine.
+            preview = ResolveHarvestService().TryPreviewHarvest(
+                world, LocalInventory, position, EquippedItem, allowGroundDrops: true);
+            return preview.Succeeded;
+        }
 
-            seconds = preview.WorkRequired / (float)WorldConstants.TicksPerSecond;
-            return true;
+        public bool TryEvaluateHarvestWorkSeconds(BlockPosition position, out float seconds)
+        {
+            bool valid = TryPreviewMining(position, out BlockHarvestResult preview);
+            seconds = valid ? preview.WorkRequired / (float)MiningFormula.TicksPerSecond : 0f;
+            return valid;
+        }
+
+        Func<ItemId, bool> localConsumableCheck;
+
+        public void ConfigureLocalConsumableCheck(Func<ItemId, bool> check) => localConsumableCheck = check;
+
+        public void ReleaseLocalConsumableCheck(Func<ItemId, bool> check)
+        {
+            if (localConsumableCheck == check)
+                localConsumableCheck = null;
         }
 
         public event Action<ItemStack> ConsumableConsumed;
@@ -1397,8 +1495,25 @@ namespace Blockiverse.Networking
             if (slotIndex < 0)
                 slotIndex = SelectedHotbarSlotIndex;
 
+            // Only the consuming peer simulates its vitals. Never judge a remote
+            // player's need using the host's health, hunger, thirst or stamina.
+            if (localConsumableCheck != null && slotIndex >= 0 && slotIndex < LocalInventory.SlotCount)
+            {
+                ItemStack stack = LocalInventory.GetSlot(slotIndex);
+                if (!stack.IsEmpty && ResolveItemRegistry().TryGet(stack.ItemId, out ItemDefinition item) &&
+                    item.Kind == ItemKind.Consumable && !localConsumableCheck(stack.ItemId))
+                    return CompleteLocalCommand(SurvivalCommandResult.Reject(
+                        SurvivalCommandKind.UseConsumable, SurvivalCommandFailureReason.NoConsumableBenefit, 0));
+            }
+
             if (IsActiveClientOnly())
             {
+                // The previous item's effect is applied only on acknowledgement.
+                // Re-evaluate the meters before allowing another item to be spent.
+                foreach (var pending in pendingCommandRequests)
+                    if (pending.Value.kind == SurvivalCommandKind.UseConsumable)
+                        return SurvivalCommandResult.RequestSent(pending.Value.kind, pending.Key);
+
                 uint requestId = AllocateCommandRequestId();
                 if (!SendSlotCommandRequest(SurvivalCommandKind.UseConsumable, requestId, slotIndex))
                 {
@@ -1443,291 +1558,32 @@ namespace Blockiverse.Networking
                 ProcessHostCraft(ResolveLocalClientId(), requestId: 0, outputItemId, availableStation, sendResponse: false));
         }
 
-        public event Action<BlockPosition, CraftingStation> StationOpenRequested;
-        public event Action<BlockPosition> StationRemoved;
         public event Action<BlockPosition, Inventory> ContainerOpenRequested;
 
-        static bool IsPlacedContainerBlock(BlockId block) =>
-            block == BlockRegistry.StorageCrate ||
-            block == BlockRegistry.ReedBasket ||
-            block == BlockRegistry.ToolRack ||
-            block == BlockRegistry.PantryJar ||
-            block == BlockRegistry.DeepLocker;
+        // Always carry the exact source shown to the player. A second client can take or
+        // replace a crate slot while the first client's ray is still over its old contents.
+        public SurvivalCommandResult TrySubmitCrateDeposit(int slot, ItemStack expected, out bool sent) =>
+            TrySubmitCrateTransfer(SurvivalCommandKind.SharedCrateDeposit, slot, expected, out sent);
 
-        public SmeltingStationModel GetOrCreateStationModel(BlockPosition position, CraftingStation stationType)
+        public SurvivalCommandResult TrySubmitCrateWithdraw(int slot, ItemStack expected, out bool sent) =>
+            TrySubmitCrateTransfer(SurvivalCommandKind.SharedCrateWithdraw, slot, expected, out sent);
+
+        SurvivalCommandResult TrySubmitCrateTransfer(SurvivalCommandKind kind, int slot, ItemStack expected, out bool sent)
         {
-            if (!SmeltingStationModel.IsTimedStation(stationType))
-                throw new ArgumentException("Only timed stations (kiln/forge) have runtime models.", nameof(stationType));
+            sent = false;
+            if (!IsActiveClientOnly())
+                return CompleteLocalCommand(ProcessHostCrateTransfer(ResolveLocalClientId(), 0, kind, slot, expected, false));
 
-            if (stationModels.TryGetValue(position, out SmeltingStationModel model) &&
-                model.StationType == stationType)
+            if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
+                return LastCommandResult = SurvivalCommandResult.Reject(kind, SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
+
+            uint requestId = AllocateCommandRequestId();
+            sent = SendCommandRequest(kind, requestId, (ref FastBufferWriter writer) =>
             {
-                return model;
-            }
-
-            model = new SmeltingStationModel(
-                stationType,
-                SmeltingStationModel.InputSlotCountFor(stationType),
-                ResolveRecipeBook(),
-                ResolveItemRegistry());
-            stationModels[position] = model;
-            return model;
-        }
-
-        public readonly struct StationPersistentState
-        {
-            public readonly BlockPosition Position;
-            public readonly CraftingStation StationType;
-            public readonly ItemStack[] Inputs;
-            public readonly ItemStack Fuel;
-            public readonly ItemStack Output;
-            public readonly ItemId ActiveRecipeOutput;
-            public readonly int ProgressTicks;
-
-            public StationPersistentState(
-                BlockPosition position,
-                CraftingStation stationType,
-                ItemStack[] inputs,
-                ItemStack fuel,
-                ItemStack output,
-                ItemId activeRecipeOutput,
-                int progressTicks)
-            {
-                Position = position;
-                StationType = stationType;
-                Inputs = inputs;
-                Fuel = fuel;
-                Output = output;
-                ActiveRecipeOutput = activeRecipeOutput;
-                ProgressTicks = progressTicks;
-            }
-        }
-
-        public IReadOnlyList<StationPersistentState> ExportStationStates()
-        {
-            var result = new List<StationPersistentState>(stationModels.Count);
-
-            foreach (KeyValuePair<BlockPosition, SmeltingStationModel> pair in stationModels)
-            {
-                SmeltingStationModel model = pair.Value;
-                var inputs = new ItemStack[model.InputSlotCount];
-                for (int i = 0; i < inputs.Length; i++)
-                    inputs[i] = model.GetInput(i);
-
-                result.Add(new StationPersistentState(
-                    pair.Key,
-                    model.StationType,
-                    inputs,
-                    model.Fuel,
-                    model.Output,
-                    model.ActiveRecipe?.Output.ItemId ?? ItemId.None,
-                    model.ProgressTicks));
-            }
-
-            return result;
-        }
-
-        public void RestoreStationStates(IEnumerable<StationPersistentState> states)
-        {
-            stationModels.Clear();
-            if (states == null)
-                return;
-
-            CraftingRecipeBook recipeBook = ResolveRecipeBook();
-            foreach (StationPersistentState state in states)
-            {
-                if (!SmeltingStationModel.IsTimedStation(state.StationType))
-                    continue;
-
-                CraftingRecipe activeRecipe = null;
-                if (!state.ActiveRecipeOutput.IsNone)
-                    recipeBook.TryGetByOutput(state.ActiveRecipeOutput, out activeRecipe);
-
-                SmeltingStationModel model = GetOrCreateStationModel(state.Position, state.StationType);
-                model.ApplyHostSnapshot(state.Inputs, state.Fuel, state.Output, activeRecipe, state.ProgressTicks);
-            }
-        }
-
-        public void TickStations(int ticks)
-        {
-            if (ticks <= 0 || stationModels.Count == 0 || IsActiveClientOnly())
-                return;
-
-            VoxelWorld world = ResolveWorldOrNull();
-            staleStationPositions.Clear();
-
-            foreach (KeyValuePair<BlockPosition, SmeltingStationModel> pair in stationModels)
-            {
-                if (world != null &&
-                    (!world.Bounds.Contains(pair.Key) ||
-                     !StationProximity.TryGetStationForBlock(world.GetBlock(pair.Key), out CraftingStation blockStation) ||
-                     blockStation != pair.Value.StationType))
-                {
-                    staleStationPositions.Add(pair.Key);
-                    continue;
-                }
-
-                SmeltingStationModel model = pair.Value;
-                bool wasActive = model.IsActive;
-                int previousOutputCount = model.Output.Count;
-                int previousFuelCount = model.Fuel.Count;
-
-                model.Tick(ticks);
-
-                if (model.IsActive != wasActive ||
-                    model.Output.Count != previousOutputCount ||
-                    model.Fuel.Count != previousFuelCount)
-                {
-                    BroadcastStationSnapshot(pair.Key);
-                }
-            }
-
-            foreach (BlockPosition stale in staleStationPositions)
-                RemoveStationModel(stale, broadcast: true);
-        }
-
-        void RemoveStationModel(BlockPosition position, bool broadcast)
-        {
-            if (!stationModels.Remove(position))
-                return;
-
-            StationRemoved?.Invoke(position);
-
-            if (broadcast)
-                BroadcastStationRemoved(position);
-        }
-
-        void RefreshStationClockSubscription()
-        {
-            WorldTimeClock clock = worldManager != null ? worldManager.WorldTimeClock : null;
-            if (ReferenceEquals(subscribedStationClock, clock))
-                return;
-
-            UnsubscribeStationClock();
-            subscribedStationClock = clock;
-            if (subscribedStationClock != null)
-                subscribedStationClock.Ticked += OnWorldClockTicked;
-        }
-
-        void UnsubscribeStationClock()
-        {
-            if (subscribedStationClock == null)
-                return;
-
-            subscribedStationClock.Ticked -= OnWorldClockTicked;
-            subscribedStationClock = null;
-        }
-
-        void OnWorldClockTicked(int ticks)
-        {
-            TickStations(ticks);
-        }
-
-        public SurvivalCommandResult TrySubmitStationOpen(BlockPosition position, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationOpen, position, ItemId.None, 0, out requestSentToHost);
-
-        public SurvivalCommandResult TrySubmitStationDepositInput(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositInput, position, itemId, count, out requestSentToHost);
-
-        public SurvivalCommandResult TrySubmitStationDepositFuel(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost);
-
-        public SurvivalCommandResult TrySubmitStationCollect(BlockPosition position, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationCollectOutput, position, ItemId.None, 0, out requestSentToHost);
-
-        public SurvivalCommandResult TrySubmitStationWithdrawInput(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationWithdrawInput, position, itemId, count, out requestSentToHost);
-
-        public SurvivalCommandResult TrySubmitStationWithdrawFuel(
-            BlockPosition position, ItemId itemId, int count, out bool requestSentToHost)
-            => TrySubmitStationCommand(SurvivalCommandKind.StationWithdrawFuel, position, itemId, count, out requestSentToHost);
-
-        SurvivalCommandResult TrySubmitStationCommand(
-            SurvivalCommandKind commandKind,
-            BlockPosition position,
-            ItemId itemId,
-            int count,
-            out bool requestSentToHost)
-        {
-            requestSentToHost = false;
-
-            if (IsActiveClientOnly())
-            {
-                if (chunkAuthoritySync != null && !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
-                {
-                    LastCommandResult = SurvivalCommandResult.Reject(
-                        commandKind,
-                        SurvivalCommandFailureReason.AwaitingHostWorldSnapshot);
-                    return LastCommandResult;
-                }
-
-                uint requestId = AllocateCommandRequestId();
-                if (!SendStationCommandRequest(requestId, commandKind, position, itemId, count))
-                {
-                    requestSentToHost = false;
-                    return RejectPendingCommandLimit(commandKind, requestId);
-                }
-
-                requestSentToHost = true;
-                LastCommandResult = SurvivalCommandResult.RequestSent(commandKind, requestId);
-                return LastCommandResult;
-            }
-
-            return CompleteLocalCommand(
-                ProcessHostStationCommand(
-                    ResolveLocalClientId(), requestId: 0, commandKind, position, itemId, count, sendResponse: false),
-                position);
-        }
-
-        public SurvivalCommandResult TrySubmitCrateDeposit(
-            ItemId itemId,
-            int count,
-            out bool requestSentToHost)
-        {
-            return TrySubmitCrateTransfer(SurvivalCommandKind.SharedCrateDeposit, itemId, count, out requestSentToHost);
-        }
-
-        public SurvivalCommandResult TrySubmitCrateWithdraw(
-            ItemId itemId,
-            int count,
-            out bool requestSentToHost)
-        {
-            return TrySubmitCrateTransfer(SurvivalCommandKind.SharedCrateWithdraw, itemId, count, out requestSentToHost);
-        }
-
-        SurvivalCommandResult TrySubmitCrateTransfer(
-            SurvivalCommandKind commandKind,
-            ItemId itemId,
-            int count,
-            out bool requestSentToHost)
-        {
-            requestSentToHost = false;
-
-            if (IsActiveClientOnly())
-            {
-                uint requestId = AllocateCommandRequestId();
-                if (!SendCrateTransferRequest(requestId, commandKind, itemId, count))
-                {
-                    requestSentToHost = false;
-                    return RejectPendingCommandLimit(commandKind, requestId);
-                }
-
-                requestSentToHost = true;
-                LastCommandResult = SurvivalCommandResult.RequestSent(commandKind, requestId);
-                return LastCommandResult;
-            }
-
-            return CompleteLocalCommand(
-                ProcessHostCrateTransfer(
-                    ResolveLocalClientId(),
-                    requestId: 0,
-                    commandKind,
-                    itemId,
-                    count,
-                    sendResponse: false));
+                SurvivalSyncWireCodec.WriteExpectedSlot(ref writer, slot, expected);
+            });
+            return sent ? LastCommandResult = SurvivalCommandResult.RequestSent(kind, requestId)
+                : RejectPendingCommandLimit(kind, requestId);
         }
 
         SurvivalCommandResult ProcessHostHarvest(
@@ -1792,7 +1648,20 @@ namespace Blockiverse.Networking
                 pendingDrops.AddRange(containerDrops);
             pendingDrops.AddRange(drops);
 
-            if (sendResponse && !InventoryCanReceiveAll(inventory, pendingDrops))
+            if (stationModels.TryGetValue(position, out SmeltingStationModel station))
+            {
+                for (int i = 0; i < station.InputSlotCount; i++)
+                    pendingDrops.Add(station.GetInput(i));
+                pendingDrops.Add(station.Fuel);
+                pendingDrops.Add(station.Output);
+            }
+
+            // A remote action may overflow only while this peer can receive the shared
+            // ground snapshot. Otherwise the block must stay in the world.
+            bool allowOverflow = !sendResponse || (CanProcessHostRequests() && CanShareInventoryWith(clientId));
+            if (!GroundItems.CanAcceptDrops(inventory, pendingDrops, position.X + 0.5f, position.Y + 0.5f,
+                position.Z + 0.5f, ResolveWorldTick(), clientId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                allowOverflow))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.HarvestResource,
@@ -1862,7 +1731,12 @@ namespace Blockiverse.Networking
             }
             ItemStack drop = drops.Length > 0 ? drops[0] : ItemStack.Empty;
 
-            TryLootStationInto(position, inventory);
+            if (station != null)
+            {
+                foreach (ItemStack stack in station.DrainContents())
+                    GrantStackToInventoryOrGround(inventory, stack, position, clientId);
+                RemoveStationModel(position, broadcast: true);
+            }
 
             if (IsHotbarSlot(inventory, equippedSlotIndex))
             {
@@ -1876,7 +1750,8 @@ namespace Blockiverse.Networking
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
                 SurvivalCommandKind.HarvestResource,
                 requestId,
-                drop);
+                drop,
+                harvest.BlockId);
             SendInventorySnapshot(clientId);
             SendCommandResult(clientId, accepted, sendResponse);
             RefreshLocalInventoryReference();
@@ -1902,28 +1777,6 @@ namespace Blockiverse.Networking
             return stacks;
         }
 
-        static bool InventoryCanReceiveAll(Inventory inventory, IEnumerable<ItemStack> stacks)
-        {
-            if (inventory == null || stacks == null)
-                return true;
-
-            var requiredByItem = new Dictionary<ItemId, int>();
-            foreach (ItemStack stack in stacks)
-            {
-                if (stack.IsEmpty)
-                    continue;
-
-                requiredByItem.TryGetValue(stack.ItemId, out int required);
-                requiredByItem[stack.ItemId] = required + stack.Count;
-            }
-
-            foreach (KeyValuePair<ItemId, int> requirement in requiredByItem)
-                if (inventory.GetAvailableCapacity(requirement.Key) < requirement.Value)
-                    return false;
-
-            return true;
-        }
-
         void GrantStackToInventoryOrGround(Inventory inventory, ItemStack stack, BlockPosition position, ulong clientId)
         {
             if (stack.IsEmpty)
@@ -1939,7 +1792,7 @@ namespace Blockiverse.Networking
                 position.Y + 0.5f,
                 position.Z + 0.5f,
                 ResolveWorldTick(),
-                clientId.ToString());
+                clientId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         SurvivalCommandResult ProcessHostPlace(
@@ -2034,13 +1887,14 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            inventory.Remove(held.ItemId, 1);
+            inventory.SetSlot(equippedSlotIndex, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
 
             AcceptedPlaceCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
                 SurvivalCommandKind.PlaceBlock,
                 requestId,
-                new ItemStack(held.ItemId, 1));
+                new ItemStack(held.ItemId, 1),
+                block);
             SendInventorySnapshot(clientId);
             SendCommandResult(clientId, accepted, sendResponse);
             RefreshLocalInventoryReference();
@@ -2107,9 +1961,9 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            Inventory deathCache = CreateDeathDropInventory(inventory);
+            Inventory deathCache = inventory.Copy(hotbarSlotCount: 0);
             worldManager.GetOrCreateContainerStore().Set(dropPosition, deathCache);
-            ClearInventorySlots(inventory);
+            inventory.Clear();
 
             AcceptedDeathDropCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(SurvivalCommandKind.DeathDropInventory, requestId);
@@ -2132,20 +1986,6 @@ namespace Blockiverse.Networking
             }
 
             return false;
-        }
-
-        Inventory CreateDeathDropInventory(Inventory source)
-        {
-            int slotCount = Mathf.Clamp(source.SlotCount, 1, Inventory.MaxSlotCount);
-            var deathCache = new Inventory(ResolveItemRegistry(), slotCount, hotbarSlotCount: 0);
-            for (int slot = 0; slot < source.SlotCount && slot < deathCache.SlotCount; slot++)
-            {
-                ItemStack stack = source.GetSlot(slot);
-                if (!stack.IsEmpty)
-                    deathCache.SetSlot(slot, stack);
-            }
-
-            return deathCache;
         }
 
         static bool TryResolveDeathDropPosition(VoxelWorld world, BlockPosition preferredPosition, out BlockPosition dropPosition)
@@ -2295,7 +2135,8 @@ namespace Blockiverse.Networking
             }
 
             bool waterNearby = FarmingService.HasFreshwaterNearby(world, position);
-            if (!waterNearby && inventory.CountOf(ItemId.CleanWaterFlask) < 1)
+            int waterSlot = waterNearby ? -1 : inventory.FindFirstSlot(ItemId.CleanWaterFlask);
+            if (!waterNearby && waterSlot < 0)
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.TillSoil,
@@ -2321,11 +2162,8 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            if (!waterNearby)
-            {
-                inventory.Remove(ItemId.CleanWaterFlask, 1);
-                inventory.TryAddAll(new ItemStack(ItemId.WaterFlask, 1));
-            }
+            if (waterSlot >= 0)
+                inventory.SetSlot(waterSlot, new ItemStack(ItemId.WaterFlask, 1));
 
             ApplyToolDurability(inventory, equippedSlotIndex, cost: 1);
 
@@ -2394,7 +2232,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            inventory.Remove(held.ItemId, 1);
+            inventory.SetSlot(equippedSlotIndex, held.Count > 1 ? held.WithCount(held.Count - 1) : ItemStack.Empty);
 
             AcceptedPlantCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
@@ -2412,7 +2250,7 @@ namespace Blockiverse.Networking
             ulong clientId,
             uint requestId,
             int toolSlotIndex,
-            bool sendResponse)
+            bool sendResponse, ItemStack expected = default)
         {
             ReceivedRepairRequestCount++;
 
@@ -2422,10 +2260,11 @@ namespace Blockiverse.Networking
             if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, SurvivalCommandKind.RepairTool, sendResponse, out SurvivalCommandResult modeFailure))
                 return modeFailure;
 
-            CraftingStation station = ResolveValidatedStationClaim(clientId, CraftingStation.MendBench, validateProximity: true);
+            CraftingStation station = ResolveValidatedStationClaim(clientId, CraftingStation.MendBench);
 
             Inventory inventory = GetInventory(clientId);
-            if (!IsHotbarSlot(inventory, toolSlotIndex))
+            if (!IsHotbarSlot(inventory, toolSlotIndex) ||
+                (sendResponse && !MatchesSnapshot(clientId, inventory.GetSlot(toolSlotIndex), expected)))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.RepairTool,
@@ -2463,7 +2302,7 @@ namespace Blockiverse.Networking
             ulong clientId,
             uint requestId,
             int slotIndex,
-            bool sendResponse)
+            bool sendResponse, ItemStack expected = default)
         {
             ReceivedConsumableRequestCount++;
 
@@ -2478,7 +2317,7 @@ namespace Blockiverse.Networking
                 ? inventory.GetSlot(slotIndex)
                 : ItemStack.Empty;
 
-            if (stack.IsEmpty ||
+            if ((sendResponse && !MatchesSnapshot(clientId, stack, expected)) || stack.IsEmpty ||
                 !ResolveItemRegistry().TryGet(stack.ItemId, out ItemDefinition definition) ||
                 definition.Kind != ItemKind.Consumable)
             {
@@ -2490,10 +2329,11 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            inventory.SetSlot(slotIndex, stack.Count > 1 ? stack.WithCount(stack.Count - 1) : ItemStack.Empty);
-
-            if (stack.ItemId == ItemId.CleanWaterFlask)
-                inventory.TryAddAll(new ItemStack(ItemId.WaterFlask, 1));
+            // Flasks occupy one slot. Drinking changes the vessel in the
+            // selected hand even if an earlier hotbar slot happens to be free.
+            inventory.SetSlot(slotIndex, stack.ItemId == ItemId.CleanWaterFlask
+                ? new ItemStack(ItemId.WaterFlask, 1)
+                : stack.WithCount(stack.Count - 1));
 
             AcceptedConsumableCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(
@@ -2701,7 +2541,9 @@ namespace Blockiverse.Networking
                 return result;
             }
 
-            availableStation = ResolveValidatedStationClaim(clientId, availableStation, sendResponse);
+            // The journal refreshes periodically. A local host or solo player can submit a
+            // stale preview between scans just as a remote client can.
+            availableStation = ResolveValidatedStationClaim(clientId, availableStation);
 
             Inventory inventory = GetInventory(clientId);
             CraftingResult crafting = CraftingService.TryCraft(inventory, recipe, availableStation);
@@ -2734,8 +2576,8 @@ namespace Blockiverse.Networking
             ulong clientId,
             uint requestId,
             SurvivalCommandKind commandKind,
-            ItemId itemId,
-            int count,
+            int sourceSlot,
+            ItemStack expected,
             bool sendResponse)
         {
             ReceivedCrateTransferRequestCount++;
@@ -2746,302 +2588,33 @@ namespace Blockiverse.Networking
             if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult modeFailure))
                 return modeFailure;
 
-            if (commandKind != SurvivalCommandKind.SharedCrateDeposit &&
-                commandKind != SurvivalCommandKind.SharedCrateWithdraw)
+            SurvivalCommandResult Reject(SurvivalCommandFailureReason reason)
             {
-                var invalidResult = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                SendCommandFailure(clientId, invalidResult, sendResponse);
-                return invalidResult;
+                var rejection = SurvivalCommandResult.Reject(commandKind, reason, requestId);
+                SendCommandFailure(clientId, rejection, sendResponse);
+                return rejection;
             }
 
-            if (!IsValidTransferItem(itemId) || count <= 0)
+            bool deposit = commandKind == SurvivalCommandKind.SharedCrateDeposit;
+            if (!deposit && commandKind != SurvivalCommandKind.SharedCrateWithdraw)
+                return Reject(SurvivalCommandFailureReason.InvalidTransfer);
+            SurvivalCommandFailureReason failure = TransferStack(GetInventory(clientId), SharedCrateInventory, deposit, sourceSlot, expected);
+            if (failure != SurvivalCommandFailureReason.None)
             {
-                var invalidResult = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                SendCommandFailure(clientId, invalidResult, sendResponse);
-                return invalidResult;
-            }
-
-            Inventory playerInventory = GetInventory(clientId);
-            Inventory crateInventory = SharedCrateInventory;
-            SurvivalCommandResult result;
-
-            if (commandKind == SurvivalCommandKind.SharedCrateDeposit)
-            {
-                if (!TryMoveInventoryItems(playerInventory, crateInventory, itemId, count, out ItemStack movedStack))
+                if (sendResponse)
                 {
-                    SurvivalCommandFailureReason reason = playerInventory.CountOf(itemId) < count
-                        ? SurvivalCommandFailureReason.InvalidTransfer
-                        : SurvivalCommandFailureReason.InventoryFull;
-                    result = SurvivalCommandResult.Reject(commandKind, reason, requestId, new ItemStack(itemId, count));
-                    SendCommandFailure(clientId, result, sendResponse);
-                    return result;
+                    if (deposit)
+                        SendInventorySnapshot(clientId);
+                    else
+                        SendSharedCrateSnapshot(clientId);
                 }
-
-                result = SurvivalCommandResult.Accept(commandKind, requestId, movedStack);
+                return Reject(failure);
             }
-            else
-            {
-                if (!TryMoveInventoryItems(crateInventory, playerInventory, itemId, count, out ItemStack movedStack))
-                {
-                    SurvivalCommandFailureReason reason = crateInventory.CountOf(itemId) < count
-                        ? SurvivalCommandFailureReason.SharedCrateEmpty
-                        : SurvivalCommandFailureReason.InventoryFull;
-                    result = SurvivalCommandResult.Reject(commandKind, reason, requestId, new ItemStack(itemId, count));
-                    SendCommandFailure(clientId, result, sendResponse);
-                    return result;
-                }
-
-                result = SurvivalCommandResult.Accept(commandKind, requestId, movedStack);
-            }
-
+            SurvivalCommandResult result = SurvivalCommandResult.Accept(commandKind, requestId, expected);
             AcceptedCrateTransferCount++;
             SendInventorySnapshot(clientId);
             BroadcastSharedCrateSnapshot();
             SharedCrateChanged?.Invoke();
-            SendCommandResult(clientId, result, sendResponse);
-            RefreshLocalInventoryReference();
-            LastCommandResult = result;
-            return result;
-        }
-
-        static bool TryMoveInventoryItems(
-            Inventory source,
-            Inventory destination,
-            ItemId itemId,
-            int count,
-            out ItemStack movedStack)
-        {
-            movedStack = ItemStack.Empty;
-            if (source == null || destination == null || count <= 0)
-                return false;
-
-            if (!TryBuildTransferStack(source, itemId, count, out movedStack))
-                return false;
-
-            if (destination.GetAvailableCapacity(itemId) < count)
-                return false;
-
-            if (!destination.TryAddAll(movedStack))
-                return false;
-
-            RemoveTransferStack(source, movedStack);
-            return true;
-        }
-
-        static bool TryBuildTransferStack(Inventory inventory, ItemId itemId, int count, out ItemStack stack)
-        {
-            stack = ItemStack.Empty;
-            if (inventory == null || itemId.IsNone || count <= 0 || inventory.CountOf(itemId) < count)
-                return false;
-
-            for (int slot = 0; slot < inventory.SlotCount; slot++)
-            {
-                ItemStack candidate = inventory.GetSlot(slot);
-                if (candidate.IsEmpty || candidate.ItemId != itemId)
-                    continue;
-
-                if (candidate.Count >= count)
-                {
-                    stack = candidate.WithCount(count);
-                    return true;
-                }
-
-                if (candidate.Durability > 0)
-                    return false;
-            }
-
-            stack = new ItemStack(itemId, count);
-            return true;
-        }
-
-        static void RemoveTransferStack(Inventory inventory, ItemStack stack)
-        {
-            if (stack.IsEmpty)
-                return;
-
-            if (stack.Durability > 0)
-            {
-                for (int slot = 0; slot < inventory.SlotCount; slot++)
-                {
-                    ItemStack candidate = inventory.GetSlot(slot);
-                    if (!candidate.IsEmpty &&
-                        candidate.ItemId == stack.ItemId &&
-                        candidate.Durability == stack.Durability &&
-                        candidate.Count >= stack.Count)
-                    {
-                        inventory.SplitSlot(slot, stack.Count);
-                        return;
-                    }
-                }
-            }
-
-            inventory.Remove(stack.ItemId, stack.Count);
-        }
-
-        SurvivalCommandResult ProcessHostStationCommand(
-            ulong clientId,
-            uint requestId,
-            SurvivalCommandKind commandKind,
-            BlockPosition position,
-            ItemId itemId,
-            int count,
-            bool sendResponse)
-        {
-            ReceivedStationCommandRequestCount++;
-
-            if (TryRejectDuplicate(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult duplicate))
-                return duplicate;
-
-            if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult modeFailure))
-                return modeFailure;
-
-            if (TryRejectOutOfReach(clientId, requestId, commandKind, position, sendResponse, out SurvivalCommandResult reachFailure))
-                return reachFailure;
-
-            VoxelWorld world = ResolveWorldOrNull();
-            if (world == null ||
-                !world.Bounds.Contains(position) ||
-                !StationProximity.TryGetStationForBlock(world.GetBlock(position), out CraftingStation stationType) ||
-                !SmeltingStationModel.IsTimedStation(stationType))
-            {
-                var invalidResult = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.NotAStation, requestId);
-                SendCommandFailure(clientId, invalidResult, sendResponse);
-                return invalidResult;
-            }
-
-            if (ResolveValidatedStationClaim(clientId, stationType, sendResponse) != stationType)
-            {
-                var tooFarResult = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.NotAStation, requestId);
-                SendCommandFailure(clientId, tooFarResult, sendResponse);
-                return tooFarResult;
-            }
-
-            SmeltingStationModel station = GetOrCreateStationModel(position, stationType);
-            Inventory inventory = GetInventory(clientId);
-            SurvivalCommandResult result;
-
-            switch (commandKind)
-            {
-                case SurvivalCommandKind.StationOpen:
-                    result = SurvivalCommandResult.Accept(commandKind, requestId);
-                    break;
-
-                case SurvivalCommandKind.StationDepositInput:
-                case SurvivalCommandKind.StationDepositFuel:
-                {
-                    if (!IsValidTransferItem(itemId) || count <= 0 || inventory.CountOf(itemId) < count)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    if (!TryBuildTransferStack(inventory, itemId, count, out ItemStack stack))
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    bool deposited = commandKind == SurvivalCommandKind.StationDepositInput
-                        ? station.TryDepositInput(stack)
-                        : station.TryDepositFuel(stack);
-
-                    if (!deposited)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.StationRejected, requestId, stack);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    RemoveTransferStack(inventory, stack);
-                    result = SurvivalCommandResult.Accept(commandKind, requestId, stack);
-                    break;
-                }
-
-                case SurvivalCommandKind.StationCollectOutput:
-                {
-                    ItemStack output = station.Output;
-                    if (output.IsEmpty)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.StationRejected, requestId);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    if (inventory.GetAvailableCapacity(output.ItemId) < output.Count)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InventoryFull, requestId, output);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    inventory.TryAddAll(station.CollectOutput());
-                    result = SurvivalCommandResult.Accept(commandKind, requestId, output);
-                    break;
-                }
-
-                case SurvivalCommandKind.StationWithdrawInput:
-                case SurvivalCommandKind.StationWithdrawFuel:
-                {
-                    if (!IsValidTransferItem(itemId) || count <= 0)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    var requestedStack = new ItemStack(itemId, count);
-                    ItemRegistry registry = ResolveItemRegistry();
-                    if (!InventoryCanReceive(inventory, requestedStack, registry))
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InventoryFull, requestId, requestedStack);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    ItemStack stack;
-                    bool withdrew = commandKind == SurvivalCommandKind.StationWithdrawInput
-                        ? station.TryWithdrawInput(itemId, count, out stack)
-                        : station.TryWithdrawFuel(itemId, count, out stack);
-
-                    if (!withdrew)
-                    {
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.StationRejected, requestId, requestedStack);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    if (!inventory.TryAddAll(stack))
-                    {
-                        if (commandKind == SurvivalCommandKind.StationWithdrawInput)
-                            station.TryDepositInput(stack);
-                        else
-                            station.TryDepositFuel(stack);
-
-                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InventoryFull, requestId, stack);
-                        SendCommandFailure(clientId, result, sendResponse);
-                        return result;
-                    }
-
-                    result = SurvivalCommandResult.Accept(commandKind, requestId, stack);
-                    break;
-                }
-
-                default:
-                {
-                    result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.InvalidTransfer, requestId);
-                    SendCommandFailure(clientId, result, sendResponse);
-                    return result;
-                }
-            }
-
-            AcceptedStationCommandCount++;
-            SendInventorySnapshot(clientId);
-            if (commandKind == SurvivalCommandKind.StationOpen)
-                SendStationSnapshot(clientId, position);
-            else
-                BroadcastStationSnapshot(position);
             SendCommandResult(clientId, result, sendResponse);
             RefreshLocalInventoryReference();
             LastCommandResult = result;
@@ -3053,54 +2626,18 @@ namespace Blockiverse.Networking
             return itemId != ItemId.None && ResolveItemRegistry().TryGet(itemId, out _);
         }
 
-        static bool InventoryCanReceive(Inventory inventory, ItemStack stack, ItemRegistry registry)
+        CraftingStation ResolveValidatedStationClaim(ulong clientId, CraftingStation claimed)
         {
-            if (inventory == null || stack.IsEmpty)
-                return true;
-
-            ItemDefinition definition = registry.Get(stack.ItemId);
-            int capacity = 0;
-            for (int i = 0; i < inventory.SlotCount && capacity < stack.Count; i++)
-            {
-                ItemStack existing = inventory.GetSlot(i);
-                if (existing.IsEmpty)
-                {
-                    capacity += definition.MaxStackSize;
-                }
-                else if (existing.CanStackWith(stack) && existing.Count < definition.MaxStackSize)
-                {
-                    capacity += definition.MaxStackSize - existing.Count;
-                }
-            }
-
-            return capacity >= stack.Count;
-        }
-
-        void TryLootStationInto(BlockPosition position, Inventory inventory)
-        {
-            if (inventory == null || !stationModels.TryGetValue(position, out SmeltingStationModel station))
-                return;
-
-            foreach (ItemStack stack in station.DrainContents())
-                inventory.Add(stack);
-
-            RemoveStationModel(position, broadcast: true);
-        }
-
-        CraftingStation ResolveValidatedStationClaim(ulong clientId, CraftingStation claimed, bool validateProximity)
-        {
-            if (claimed == CraftingStation.None || !validateProximity)
+            if (claimed == CraftingStation.None)
                 return claimed;
 
             VoxelWorld world = ResolveWorldOrNull();
-            if (world != null &&
-                TryResolveClientBlockPosition(clientId, out BlockPosition requesterPosition) &&
-                !StationProximity.ValidateClaim(world, requesterPosition, claimed))
-            {
-                return CraftingStation.None;
-            }
-
-            return claimed;
+            return world != null &&
+                   Enum.IsDefined(typeof(CraftingStation), claimed) &&
+                   TryResolveClientBlockPosition(clientId, out BlockPosition requesterPosition) &&
+                   StationProximity.ValidateClaim(world, requesterPosition, claimed)
+                ? claimed
+                : CraftingStation.None;
         }
 
         bool TryRejectHarvestCadence(
@@ -3138,14 +2675,6 @@ namespace Blockiverse.Networking
                 lastAcceptedHarvestTimeByClientId[clientId] = HostCommandTimeSeconds;
         }
 
-        // True when this process owns the world but has no local player: a dedicated server.
-        // A host is a server that is also a client, so IsClient distinguishes them.
-        bool IsDedicatedServerProcess()
-        {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-            return networkManager != null && networkManager.IsServer && !networkManager.IsClient;
-        }
-
         bool TryRejectOutOfReach(
             ulong clientId,
             uint requestId,
@@ -3156,31 +2685,13 @@ namespace Blockiverse.Networking
         {
             result = default;
 
-            if (!sendResponse)
+            // Local commands and offline simulation have no remote sender. On either
+            // kind of listening host, a missing player is never an unrestricted edit.
+            if (!sendResponse || !CanProcessHostRequests())
                 return false;
 
-            if (!TryResolveClientWorldPosition(clientId, out Vector3 requesterPosition))
-            {
-                // Fail closed on a dedicated server. NOT for the reason an earlier version of this
-                // comment gave: pose arrival has NO bearing on whether a position resolves, because
-                // the head anchor is created in Awake and the resolver falls back to the player
-                // object's transform regardless. Poses also do reach a dedicated server -- NGO's
-                // SendTo.NotOwner adds the server back whenever the owner is not the server, and
-                // that resolves to an in-process invoke.
-                //
-                // The real reason is narrower: resolution fails only when the client has no player
-                // object or has left ConnectedClients. On a host that is a transient startup state
-                // worth tolerating; a dedicated server has no reason to accept an edit from a
-                // client with no avatar at all.
-                if (!IsDedicatedServerProcess())
-                    return false;
-
-                result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.OutOfReach, requestId);
-                SendCommandFailure(clientId, result, sendResponse);
-                return true;
-            }
-
-            if (IsBlockWithinInteractionReach(requesterPosition, targetPosition))
+            if (TryResolveClientWorldPosition(clientId, out Vector3 requesterPosition) &&
+                IsBlockWithinInteractionReach(requesterPosition, targetPosition))
                 return false;
 
             result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.OutOfReach, requestId);
@@ -3252,6 +2763,7 @@ namespace Blockiverse.Networking
         // quietly stops being reset is invisible until someone abuses the channel it guards.
         void ClearPerClientEnforcementState()
         {
+            swings.Clear();
             hostCommandRateLimiter.Clear();
             playerHelloRateLimiter.Clear();
             crouchStateRateLimiter.Clear();
@@ -3311,6 +2823,17 @@ namespace Blockiverse.Networking
             return true;
         }
 
+        // Reject a stale action and send the latest stack before replying. A delayed
+        // click must never consume, repair, drop or swap whatever replaced the old item.
+        bool MatchesSnapshot(ulong clientId, ItemStack actual, ItemStack expected)
+        {
+            if (actual.Equals(expected))
+                return true;
+
+            SendInventorySnapshot(clientId);
+            return false;
+        }
+
         bool TryRejectDuplicate(
             ulong clientId,
             uint requestId,
@@ -3358,12 +2881,42 @@ namespace Blockiverse.Networking
                 return;
             }
 
+            if (!CanShareInventoryWith(senderClientId) || !reader.TryBeginRead(sizeof(uint) + sizeof(int)))
+                return;
+
             reader.ReadValueSafe(out uint requestId);
             reader.ReadValueSafe(out int kindValue);
+            if (requestId == 0)
+                return;
             var commandKind = (SurvivalCommandKind)kindValue;
+            if (!reader.TryBeginRead(MinimumPayloadBytes(commandKind)))
+                return;
 
             switch (commandKind)
             {
+                case SurvivalCommandKind.SwapSlots:
+                {
+                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int first, out ItemStack a) ||
+                        !SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int second, out ItemStack b) ||
+                        reader.Position != reader.Length)
+                        return;
+                    ProcessInventoryCommand(senderClientId, requestId, commandKind, first, second, 0, true, a, b);
+                    break;
+                }
+                case SurvivalCommandKind.DropItem:
+                {
+                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int slot, out ItemStack expected) ||
+                        reader.Position != reader.Length)
+                        return;
+                    ProcessInventoryCommand(senderClientId, requestId, commandKind, slot, 0, 0, true, expected);
+                    break;
+                }
+                case SurvivalCommandKind.PickupItem:
+                {
+                    reader.ReadValueSafe(out long id);
+                    ProcessInventoryCommand(senderClientId, requestId, commandKind, 0, 0, id, true);
+                    break;
+                }
                 case SurvivalCommandKind.MiningSwing:
                     if (SwingContact.TryRead(ref reader, out var hit))
                         ProcessSwing(senderClientId, requestId, hit, true);
@@ -3403,15 +2956,15 @@ namespace Blockiverse.Networking
                     break;
                 }
                 case SurvivalCommandKind.RepairTool:
-                {
-                    reader.ReadValueSafe(out int toolSlotIndex);
-                    ProcessHostRepair(senderClientId, requestId, toolSlotIndex, sendResponse: true);
-                    break;
-                }
                 case SurvivalCommandKind.UseConsumable:
                 {
-                    reader.ReadValueSafe(out int slotIndex);
-                    ProcessHostUseConsumable(senderClientId, requestId, slotIndex, sendResponse: true);
+                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int slot, out ItemStack expected) ||
+                        reader.Position != reader.Length)
+                        return;
+                    if (commandKind == SurvivalCommandKind.RepairTool)
+                        ProcessHostRepair(senderClientId, requestId, slot, true, expected);
+                    else
+                        ProcessHostUseConsumable(senderClientId, requestId, slot, true, expected);
                     break;
                 }
                 case SurvivalCommandKind.DeathDropInventory:
@@ -3423,6 +2976,8 @@ namespace Blockiverse.Networking
                 case SurvivalCommandKind.CraftRecipe:
                 {
                     if (!SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref reader, SurvivalSyncWireCodec.MaxNetworkItemIdChars, out string outputItemId))
+                        return;
+                    if (!reader.TryBeginRead(sizeof(int)))
                         return;
                     reader.ReadValueSafe(out int availableStation);
                     ItemId outputId = string.IsNullOrWhiteSpace(outputItemId)
@@ -3436,14 +2991,22 @@ namespace Blockiverse.Networking
                         sendResponse: true);
                     break;
                 }
+                case SurvivalCommandKind.ContainerOpen:
+                case SurvivalCommandKind.ContainerClose:
+                case SurvivalCommandKind.ContainerDeposit:
+                case SurvivalCommandKind.ContainerWithdraw:
+                    ReadContainerCommand(senderClientId, requestId, commandKind, ref reader);
+                    break;
                 case SurvivalCommandKind.SharedCrateDeposit:
                 case SurvivalCommandKind.SharedCrateWithdraw:
                 {
-                    if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out ItemStack stack))
+                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out int slot, out ItemStack stack) ||
+                        reader.Position != reader.Length)
                         return;
-                    ProcessHostCrateTransfer(senderClientId, requestId, commandKind, stack.ItemId, stack.Count, sendResponse: true);
+                    ProcessHostCrateTransfer(senderClientId, requestId, commandKind, slot, stack, sendResponse: true);
                     break;
                 }
+                case SurvivalCommandKind.StationClose:
                 case SurvivalCommandKind.StationOpen:
                 case SurvivalCommandKind.StationDepositInput:
                 case SurvivalCommandKind.StationDepositFuel:
@@ -3451,14 +3014,32 @@ namespace Blockiverse.Networking
                 case SurvivalCommandKind.StationWithdrawInput:
                 case SurvivalCommandKind.StationWithdrawFuel:
                 {
-                    BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
-                    if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out ItemStack stack))
-                        return;
-                    ProcessHostStationCommand(senderClientId, requestId, commandKind, position, stack.ItemId, stack.Count, sendResponse: true);
+                    ReadStationCommand(senderClientId, requestId, commandKind, ref reader);
                     break;
                 }
             }
         }
+
+        // Check fixed-size prefixes before NGO reads. Variable-length fields check their own
+        // lengths and any trailing fields are checked after decoding them.
+        static int MinimumPayloadBytes(SurvivalCommandKind kind) => kind switch
+        {
+            SurvivalCommandKind.ContainerOpen or SurvivalCommandKind.ContainerClose or
+            SurvivalCommandKind.ContainerDeposit or SurvivalCommandKind.ContainerWithdraw => sizeof(int) * 4,
+            SurvivalCommandKind.PickupItem => sizeof(long),
+            SurvivalCommandKind.SwapSlots => sizeof(int) * 2,
+            SurvivalCommandKind.RepairTool or SurvivalCommandKind.UseConsumable or
+                SurvivalCommandKind.DropItem => sizeof(int),
+            SurvivalCommandKind.PlaceBlock => sizeof(int) * 4 + sizeof(bool),
+            SurvivalCommandKind.HarvestResource or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil or
+                SurvivalCommandKind.PlantSeed or SurvivalCommandKind.FillBucket or SurvivalCommandKind.PourBucket => sizeof(int) * 4,
+            SurvivalCommandKind.DeathDropInventory => sizeof(int) * 3,
+            SurvivalCommandKind.StationClose or SurvivalCommandKind.StationOpen or
+                SurvivalCommandKind.StationDepositInput or SurvivalCommandKind.StationDepositFuel or
+                SurvivalCommandKind.StationCollectOutput or SurvivalCommandKind.StationWithdrawInput or
+                SurvivalCommandKind.StationWithdrawFuel => sizeof(int) * 4,
+            _ => 0
+        };
 
         delegate void CommandPayloadWriter(ref FastBufferWriter writer);
 
@@ -3517,27 +3098,32 @@ namespace Blockiverse.Networking
             }, position);
 
         bool SendSlotCommandRequest(SurvivalCommandKind commandKind, uint requestId, int slotIndex) =>
-            SendCommandRequest(commandKind, requestId, (ref FastBufferWriter writer) => writer.WriteValueSafe(slotIndex));
+            SendCommandRequest(commandKind, requestId, (ref FastBufferWriter writer) => WriteLocalSlot(ref writer, slotIndex));
 
         void HandleCommandResultMessage(ulong senderClientId, FastBufferReader reader)
         {
             if (!IsMessageFromHost(senderClientId))
                 return;
 
-            SurvivalCommandResult result = SurvivalSyncWireCodec.ReadCommandResult(ref reader);
-            LastCommandResult = result;
-            bool completedPending = TryCompletePendingCommandRequest(
-                result.RequestId,
-                out (SurvivalCommandKind kind, BlockPosition position) pending);
+            if (!SurvivalSyncWireCodec.TryReadCommandResult(ref reader, out SurvivalCommandResult result) ||
+                result.PendingHostValidation || reader.Position != reader.Length ||
+                (result.Accepted && result.CommandKind is SurvivalCommandKind.ContainerOpen or SurvivalCommandKind.StationOpen) ||
+                !TryCompletePendingCommandRequest(result.RequestId, result.CommandKind, out var pending))
+                return;
 
-            if (completedPending)
-                ClearPendingSwing(result.RequestId, pending.position);
+            ClearPendingSwing(result.RequestId, pending.position);
+            LastCommandResult = result;
+            if (result.IsDuplicate)
+                return;
 
             if (result.Accepted && result.CommandKind == SurvivalCommandKind.UseConsumable)
                 ConsumableConsumed?.Invoke(result.Item);
-
-            if (completedPending && !result.IsDuplicate)
-                RaiseCommandFeedback(result, pending.position);
+            if (result.Accepted && result.CommandKind == SurvivalCommandKind.PickupItem)
+            {
+                SelectPickedUpSlot(result.Item);
+                LocalInventoryChanged?.Invoke();
+            }
+            RaiseCommandFeedback(result, pending.position);
         }
 
         void HandleInventorySnapshotMessage(ulong senderClientId, FastBufferReader reader)
@@ -3545,7 +3131,11 @@ namespace Blockiverse.Networking
             if (!IsMessageFromHost(senderClientId))
                 return;
 
-            SurvivalSyncWireCodec.ApplyInventorySnapshot(LocalInventory, ref reader);
+            if (!SurvivalSyncWireCodec.ApplyInventorySnapshot(LocalInventory, ref reader))
+                return;
+            if (!HasHostInventorySnapshotForSession && guestDestination != null)
+                SelectedHotbarSlotIndex = reconnectSlot;
+            HasHostInventorySnapshotForSession = true;
             ReceivedInventorySnapshotCount++;
             LocalInventoryChanged?.Invoke();
         }
@@ -3555,7 +3145,8 @@ namespace Blockiverse.Networking
             if (!IsMessageFromHost(senderClientId))
                 return;
 
-            SurvivalSyncWireCodec.ApplyInventorySnapshot(SharedCrateInventory, ref reader);
+            if (!SurvivalSyncWireCodec.ApplyInventorySnapshot(SharedCrateInventory, ref reader))
+                return;
             ReceivedSharedCrateSnapshotCount++;
             SharedCrateChanged?.Invoke();
         }
@@ -3577,178 +3168,6 @@ namespace Blockiverse.Networking
                 writer.WriteValueSafe(outputItemId.Value);
                 writer.WriteValueSafe((int)availableStation);
             });
-
-        bool SendCrateTransferRequest(
-            uint requestId,
-            SurvivalCommandKind commandKind,
-            ItemId itemId,
-            int count) =>
-            SendCommandRequest(commandKind, requestId, (ref FastBufferWriter writer) =>
-                SurvivalSyncWireCodec.WriteItemStack(ref writer, new ItemStack(itemId, count)));
-
-        bool SendStationCommandRequest(
-            uint requestId,
-            SurvivalCommandKind commandKind,
-            BlockPosition position,
-            ItemId itemId,
-            int count) =>
-            SendCommandRequest(commandKind, requestId, (ref FastBufferWriter writer) =>
-            {
-                SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
-                SurvivalSyncWireCodec.WriteItemStack(ref writer, count > 0 ? new ItemStack(itemId, count) : ItemStack.Empty);
-            }, position);
-
-        void SendStationSnapshot(ulong clientId, BlockPosition position)
-        {
-            if (!stationModels.TryGetValue(position, out SmeltingStationModel station))
-                return;
-
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-
-            if (networkManager == null ||
-                !networkManager.IsListening ||
-                !networkManager.IsServer ||
-                clientId == networkManager.LocalClientId)
-            {
-                return;
-            }
-
-            RegisterMessageHandlers();
-            var writer = new FastBufferWriter(StationSnapshotMessageBytes, Allocator.Temp);
-
-            try
-            {
-                SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
-                writer.WriteValueSafe((int)station.StationType);
-                writer.WriteValueSafe(station.InputSlotCount);
-                for (int slot = 0; slot < station.InputSlotCount; slot++)
-                    SurvivalSyncWireCodec.WriteItemStack(ref writer, station.GetInput(slot));
-                SurvivalSyncWireCodec.WriteItemStack(ref writer, station.Fuel);
-                SurvivalSyncWireCodec.WriteItemStack(ref writer, station.Output);
-                writer.WriteValueSafe(station.IsActive);
-                writer.WriteValueSafe(station.IsActive ? station.ActiveRecipe.Output.ItemId.Value : string.Empty);
-                writer.WriteValueSafe(station.ProgressTicks);
-                networkManager.CustomMessagingManager.SendNamedMessage(StationSnapshotMessage, clientId, writer);
-            }
-            finally
-            {
-                writer.Dispose();
-            }
-        }
-
-        void BroadcastStationSnapshot(BlockPosition position)
-        {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-
-            if (networkManager == null ||
-                !networkManager.IsListening ||
-                !networkManager.IsServer)
-            {
-                return;
-            }
-
-            foreach (ulong clientId in networkManager.ConnectedClientsIds)
-                SendStationSnapshot(clientId, position);
-        }
-
-        void BroadcastStationRemoved(BlockPosition position)
-        {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-
-            if (networkManager == null ||
-                !networkManager.IsListening ||
-                !networkManager.IsServer)
-            {
-                return;
-            }
-
-            foreach (ulong clientId in networkManager.ConnectedClientsIds)
-                SendStationRemovedSnapshot(clientId, position);
-        }
-
-        void SendStationRemovedSnapshot(ulong clientId, BlockPosition position)
-        {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-
-            if (networkManager == null ||
-                !networkManager.IsListening ||
-                !networkManager.IsServer ||
-                clientId == networkManager.LocalClientId)
-            {
-                return;
-            }
-
-            RegisterMessageHandlers();
-            var writer = new FastBufferWriter(StationSnapshotMessageBytes, Allocator.Temp);
-
-            try
-            {
-                SurvivalSyncWireCodec.WriteBlockPosition(ref writer, position);
-                writer.WriteValueSafe(StationRemovedSnapshotType);
-                networkManager.CustomMessagingManager.SendNamedMessage(StationSnapshotMessage, clientId, writer);
-            }
-            finally
-            {
-                writer.Dispose();
-            }
-        }
-
-        void HandleStationSnapshotMessage(ulong senderClientId, FastBufferReader reader)
-        {
-            if (!IsMessageFromHost(senderClientId))
-                return;
-
-            BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
-            reader.ReadValueSafe(out int stationTypeValue);
-            if (stationTypeValue == StationRemovedSnapshotType)
-            {
-                stationModels.Remove(position);
-                StationRemoved?.Invoke(position);
-                return;
-            }
-
-            reader.ReadValueSafe(out int inputSlotCount);
-            int inputCount = Mathf.Max(0, inputSlotCount);
-            if (stationSnapshotInputs.Length < inputCount)
-                stationSnapshotInputs = new ItemStack[inputCount];
-            for (int slot = 0; slot < inputCount; slot++)
-            {
-                if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out stationSnapshotInputs[slot]))
-                    return;
-            }
-            for (int slot = inputCount; slot < stationSnapshotInputs.Length; slot++)
-                stationSnapshotInputs[slot] = ItemStack.Empty;
-            if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out ItemStack fuel))
-                return;
-            if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out ItemStack output))
-                return;
-            reader.ReadValueSafe(out bool isActive);
-            if (!SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref reader, SurvivalSyncWireCodec.MaxNetworkItemIdChars, out string activeOutputItemId))
-                return;
-            reader.ReadValueSafe(out int progressTicks);
-
-            var stationType = (CraftingStation)stationTypeValue;
-            if (!SmeltingStationModel.IsTimedStation(stationType))
-                return;
-
-            SmeltingStationModel mirror = GetOrCreateStationModel(position, stationType);
-            CraftingRecipe activeRecipe = isActive && !string.IsNullOrWhiteSpace(activeOutputItemId)
-                ? FindStationRecipeByOutput(stationType, new ItemId(activeOutputItemId))
-                : null;
-            mirror.ApplyHostSnapshot(stationSnapshotInputs, fuel, output, activeRecipe, progressTicks);
-            ReceivedStationSnapshotCount++;
-        }
-
-        CraftingRecipe FindStationRecipeByOutput(CraftingStation stationType, ItemId outputItemId)
-        {
-            if (ResolveRecipeBook().TryGetByOutput(outputItemId, out CraftingRecipe recipe) &&
-                recipe.RequiredStation == stationType && recipe.TimeTicks > 0)
-            {
-                return recipe;
-            }
-
-            return null;
-        }
 
         void SendCommandResult(ulong clientId, SurvivalCommandResult result, bool sendResponse)
         {
@@ -3786,6 +3205,9 @@ namespace Blockiverse.Networking
                 return;
             }
 
+            if (!CanShareInventoryWith(clientId))
+                return;
+
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
 
             if (networkManager == null ||
@@ -3796,7 +3218,7 @@ namespace Blockiverse.Networking
             }
 
             RegisterMessageHandlers();
-            var writer = new FastBufferWriter(InventorySnapshotMessageBytes, Allocator.Temp);
+            var writer = new FastBufferWriter(2048, Allocator.Temp, InventorySnapshotMessageBytes);
 
             try
             {
@@ -3815,6 +3237,9 @@ namespace Blockiverse.Networking
 
         void SendSharedCrateSnapshot(ulong clientId)
         {
+            if (!CanShareInventoryWith(clientId))
+                return;
+
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
 
             if (networkManager == null ||
@@ -3826,7 +3251,7 @@ namespace Blockiverse.Networking
             }
 
             RegisterMessageHandlers();
-            var writer = new FastBufferWriter(InventorySnapshotMessageBytes, Allocator.Temp);
+            var writer = new FastBufferWriter(2048, Allocator.Temp, InventorySnapshotMessageBytes);
 
             try
             {
@@ -3860,16 +3285,20 @@ namespace Blockiverse.Networking
 
         uint AllocateCommandRequestId()
         {
-            uint requestId = nextCommandRequestId++;
-
-            if (nextCommandRequestId == 0)
-                nextCommandRequestId = 1;
+            // Each collection is bounded to 64. Zero is reserved for local work.
+            uint requestId;
+            do
+            {
+                requestId = nextCommandRequestId;
+                nextCommandRequestId = requestId == uint.MaxValue ? 1u : requestId + 1;
+            }
+            while (pendingCommandRequests.ContainsKey(requestId) || expiredCommandRequestOrder.Contains(requestId));
 
             return requestId;
         }
 
         bool TryCompletePendingCommandRequest(
-            uint requestId,
+            uint requestId, SurvivalCommandKind expectedKind,
             out (SurvivalCommandKind kind, BlockPosition position) pending)
         {
             pending = default;
@@ -3886,7 +3315,7 @@ namespace Blockiverse.Networking
                 // player's feedback and stamina in step with the world.
                 if (!expiredCommandRequests.TryGetValue(
                         requestId,
-                        out (SurvivalCommandKind kind, BlockPosition position) late))
+                        out (SurvivalCommandKind kind, BlockPosition position) late) || late.kind != expectedKind)
                     return false;
 
                 pending = late;
@@ -3902,6 +3331,8 @@ namespace Blockiverse.Networking
                 return true;
             }
 
+            if (tracked.kind != expectedKind)
+                return false;
             pending = (tracked.kind, tracked.position);
             pendingCommandRequests.Remove(requestId);
             LastCompletedCommandRequestId = requestId;
@@ -3916,10 +3347,10 @@ namespace Blockiverse.Networking
 
         void ResetPendingCommands()
         {
+            pendingSwingGroups.Clear();
             pendingCommandRequests.Clear();
             ClearExpiredCommandRequests();
             clientCommandElapsedSeconds = 0.0f;
-            nextCommandRequestId = 1;
             LastSentCommandRequestId = 0;
             LastCompletedCommandRequestId = 0;
         }
@@ -3937,46 +3368,89 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly())
             {
                 ResetPendingCommands();
-                ClearInventorySlots(LocalInventory);
-                ClearInventorySlots(SharedCrateInventory);
-                LocalInventoryChanged?.Invoke();
-                SharedCrateChanged?.Invoke();
+                ClearGuestInventory();
             }
 
             RefreshLocalInventoryReference();
         }
 
-        static void ClearInventorySlots(Inventory inventory)
+        void ClearGuestInventory()
         {
-            for (int index = 0; index < inventory.SlotCount; index++)
-                inventory.ClearSlot(index);
+            HasHostInventorySnapshotForSession = false;
+            selectedHotbarSlotIndex = 0;
+            SetLocalToolHand(false, false);
+            LocalInventory.Clear();
+            SharedCrateInventory.Clear();
+            LocalInventoryChanged?.Invoke();
+            SharedCrateChanged?.Invoke();
         }
 
         void HandleClientConnected(ulong clientId)
         {
-            if (IsActiveClientOnly() && clientId == ResolveLocalClientId())
+            if (!CanProcessHostRequests() || clientId == ResolveLocalClientId())
+                return;
+
+            // A challenge can finish after NGO connects. Ask for identity only once the gate opens.
+            if (!MaySubmitPlayerHello(clientId))
             {
-                SendPlayerHello();
+                waitingForAuthorization.Add(clientId);
+                survivalAuthGate.PlayerHelloReady -= HandlePlayerHelloReady;
+                survivalAuthGate.PlayerHelloReady += HandlePlayerHelloReady;
                 return;
             }
+            RequestPlayerHello(clientId);
+        }
 
-            if (!CanProcessHostRequests())
+        void HandlePlayerHelloReady(ulong clientId)
+        {
+            if (waitingForAuthorization.Remove(clientId) && CanProcessHostRequests() && MaySubmitPlayerHello(clientId))
+                RequestPlayerHello(clientId);
+        }
+
+        void RequestPlayerHello(ulong clientId)
+        {
+            using var writer = new FastBufferWriter(1, Allocator.Temp);
+            writer.WriteValueSafe(true);
+            ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(InventoryReadyMessage, clientId, writer);
+        }
+
+        void HandleInventoryReady(ulong senderClientId, FastBufferReader reader)
+        {
+            if (!IsMessageFromHost(senderClientId) || sentHello || reader.Length - reader.Position != 1)
                 return;
+            reader.ReadByteSafe(out byte ready);
+            if (ready != 1)
+                return;
+            sentHello = true;
+            SendPlayerHello();
+        }
 
-            GetInventory(clientId);
-            SendInventorySnapshot(clientId);
-            SendSharedCrateSnapshot(clientId);
+        bool CanShareInventoryWith(ulong clientId) =>
+            clientId == ResolveLocalClientId() ||
+            (inventoryReadyClients.Contains(clientId) && !IsSenderUnauthorized(clientId));
+
+        void ResetInventoryHandshake()
+        {
+            waitingForAuthorization.Clear();
+            inventoryReadyClients.Clear();
+            sentHello = false;
+            HasHostInventorySnapshotForSession = false;
         }
 
         void ClearSessionState()
         {
+            RecipePin.Clear();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
+            ClearContainerViews();
+            ResetInventoryHandshake();
             stashedInventoriesByIdentityKey.Clear();
             stashedIdentityOrder.Clear();
             ClearPerClientEnforcementState();
             ClearKnownCrouchState();
             groundItems = new GroundItemStore(itemRegistry);
+            ResetGroundView();
+            ClearStationViews();
             stationModels.Clear();
             ResetPendingCommands();
             RefreshLocalInventoryReference();
@@ -3990,8 +3464,12 @@ namespace Blockiverse.Networking
 
         void HandleClientStopped(bool wasHost)
         {
+            if (!wasHost && HasHostInventorySnapshotForSession && guestDestination != null)
+                reconnectSlot = SelectedHotbarSlotIndex;
             ClearSessionState();
             UnregisterMessageHandlers();
+            if (!wasHost)
+                ClearGuestInventory();
         }
 
         void SubscribeNetworkCallbacks()
@@ -4019,8 +3497,10 @@ namespace Blockiverse.Networking
 
             ClearClientConnectionState(clientId);
 
-            if (playerIdentityKeysByClientId.Remove(clientId, out string identityKey) &&
-                inventoriesByClientId.Remove(clientId, out Inventory inventory))
+            waitingForAuthorization.Remove(clientId);
+            inventoryReadyClients.Remove(clientId);
+            bool known = playerIdentityKeysByClientId.Remove(clientId, out string identityKey);
+            if (inventoriesByClientId.Remove(clientId, out Inventory inventory) && known)
             {
                 StashInventory(identityKey, inventory);
             }
@@ -4028,6 +3508,8 @@ namespace Blockiverse.Networking
 
         void ClearClientConnectionState(ulong clientId)
         {
+            containerObservers.Remove(clientId);
+            stationObservers.Remove(clientId);
             processedRequestsByClientId.Remove(clientId);
             swings.Remove(clientId);
             hostCommandRateLimiter.RemoveClient(clientId);
@@ -4073,28 +3555,6 @@ namespace Blockiverse.Networking
             return false;
         }
 
-        static string ResolveLocalPlayerGuid()
-        {
-            return ResolveLocalIdentityPart(PlayerGuidPrefKey);
-        }
-
-        static string ResolveLocalPlayerSecret()
-        {
-            return ResolveLocalIdentityPart(PlayerSecretPrefKey);
-        }
-
-        static string ResolveLocalIdentityPart(string prefKey)
-        {
-            string value = PlayerPrefs.GetString(prefKey, string.Empty);
-            if (!IsValidPlayerIdentityPart(value))
-            {
-                value = Guid.NewGuid().ToString("N");
-                PlayerPrefs.SetString(prefKey, value);
-            }
-
-            return value;
-        }
-
         void SendPlayerHello()
         {
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
@@ -4106,8 +3566,11 @@ namespace Blockiverse.Networking
 
             try
             {
-                writer.WriteValueSafe(ResolveLocalPlayerGuid());
-                writer.WriteValueSafe(ResolveLocalPlayerSecret());
+                var identity = session.ClientIdentity;
+                if (string.IsNullOrEmpty(identity.secret))
+                    return;
+                writer.WriteValueSafe(identity.playerId);
+                writer.WriteValueSafe(identity.secret);
                 networkManager.CustomMessagingManager.SendNamedMessage(PlayerHelloMessage, NetworkManager.ServerClientId, writer);
             }
             finally
@@ -4138,10 +3601,8 @@ namespace Blockiverse.Networking
 
         void HandlePlayerHelloMessage(ulong senderClientId, FastBufferReader reader)
         {
-            if (IsSenderUnauthorized(senderClientId))
-                return;
-
-            if (!CanProcessHostRequests())
+            if (!CanProcessHostRequests() || !MaySubmitPlayerHello(senderClientId) ||
+                inventoryReadyClients.Contains(senderClientId))
                 return;
 
             // Each accepted hello can bind an identity and reclaim a stashed inventory, so this is
@@ -4156,38 +3617,32 @@ namespace Blockiverse.Networking
                 return;
             if (!SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref reader, MaxNetworkPlayerSecretChars, out string secret))
                 return;
-            if (!TryBuildPlayerIdentityKey(guid, secret, out string identityKey))
+            if (reader.Position != reader.Length || !TryBuildPlayerIdentityKey(guid, secret, out string identityKey))
                 return;
 
-            // Enforced here rather than at connection approval because approval has no identity to
-            // judge. Without this the admin 'ban' command reports success and the player rejoins
-            // immediately -- a moderation surface that lies is worse than none.
-            if (PlayerAccessCheck != null && !PlayerAccessCheck(guid))
+            // Multiple local test instances can share PlayerPrefs. A second instance never
+            // takes over an active player's inventory. Dedicated servers reject duplicate joins.
+            bool duplicate = IsPlayerIdentityBoundToDifferentClient(senderClientId, identityKey);
+            if (duplicate && survivalAuthGate != null && survivalAuthGate.RequiresPlayerAccess)
             {
-                NetworkManager networkManager = ResolveNetworkManagerOrNull();
-                if (networkManager != null && networkManager.IsServer)
-                {
-                    BlockiverseLog.Warning(
-                        BlockiverseLogCategory.Networking,
-                        $"Refusing player {guid}: not permitted by the server's access lists.",
-                        this);
-                    networkManager.DisconnectClient(senderClientId, "Not permitted on this server.");
-                }
-
+                ResolveNetworkManager().DisconnectClient(senderClientId, "Player already connected.");
                 return;
             }
-
-            if (IsPlayerIdentityBoundToDifferentClient(senderClientId, identityKey))
+            if (survivalAuthGate != null && !survivalAuthGate.AdmitPlayer(senderClientId, guid))
                 return;
 
-            playerIdentityKeysByClientId[senderClientId] = identityKey;
-
-            stashedIdentityOrder.Remove(identityKey);
-            if (stashedInventoriesByIdentityKey.Remove(identityKey, out Inventory stashed))
+            if (!duplicate)
             {
-                inventoriesByClientId[senderClientId] = stashed;
-                SendInventorySnapshot(senderClientId);
+                playerIdentityKeysByClientId[senderClientId] = identityKey;
+                stashedIdentityOrder.Remove(identityKey);
+                if (stashedInventoriesByIdentityKey.Remove(identityKey, out Inventory stashed))
+                    inventoriesByClientId[senderClientId] = stashed;
             }
+
+            inventoryReadyClients.Add(senderClientId);
+            SendInventorySnapshot(senderClientId);
+            SendSharedCrateSnapshot(senderClientId);
+            SendGroundSnapshot(senderClientId);
         }
 
         void HandlePlayerCrouchStateMessage(ulong senderClientId, FastBufferReader reader)
@@ -4204,6 +3659,8 @@ namespace Blockiverse.Networking
                 return;
             }
 
+            if (!reader.TryBeginRead(sizeof(bool)))
+                return;
             reader.ReadValueSafe(out bool crouching);
             lastKnownCrouchStateByClientId[senderClientId] = crouching;
         }
@@ -4242,23 +3699,13 @@ namespace Blockiverse.Networking
 
         static bool TryBuildPlayerIdentityKey(string guid, string secret, out string identityKey)
         {
-            identityKey = string.Empty;
-            if (!IsValidPlayerIdentityPart(guid) || !IsValidPlayerIdentityPart(secret))
-                return false;
-
-            identityKey = $"{guid}_{secret}";
-            return true;
-        }
-
-        static bool IsValidPlayerIdentityPart(string value)
-        {
-            return !string.IsNullOrWhiteSpace(value) &&
-                   value.Length <= MaxNetworkPlayerGuidChars &&
-                   Guid.TryParseExact(value, "N", out _);
+            return WorldSavePlayerInventory.TryCreateReconnectKey(guid, secret, out identityKey);
         }
 
         void UnsubscribeNetworkCallbacks()
         {
+            if (survivalAuthGate != null)
+                survivalAuthGate.PlayerHelloReady -= HandlePlayerHelloReady;
             UnregisterMessageHandlers();
 
             if (subscribedNetworkManager == null)
@@ -4286,11 +3733,14 @@ namespace Blockiverse.Networking
             }
 
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(CommandRequestMessage, HandleCommandRequestMessage);
-            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(StationSnapshotMessage, HandleStationSnapshotMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(SwingProgressMessage, HandleSwingProgress);
+            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(StationSnapshotMessage, HandleStationSnapshotMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(CommandResultMessage, HandleCommandResultMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(InventorySnapshotMessage, HandleInventorySnapshotMessage);
+            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(ContainerSnapshotMessage, HandleContainerSnapshot);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(SharedCrateSnapshotMessage, HandleSharedCrateSnapshotMessage);
+            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(GroundSnapshotMessage, HandleGroundSnapshot);
+            networkManager.CustomMessagingManager.RegisterNamedMessageHandler(InventoryReadyMessage, HandleInventoryReady);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(PlayerHelloMessage, HandlePlayerHelloMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(PlayerCrouchStateMessage, HandlePlayerCrouchStateMessage);
             messagesRegistered = true;
@@ -4307,30 +3757,17 @@ namespace Blockiverse.Networking
             }
 
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(CommandRequestMessage);
-            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(StationSnapshotMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(SwingProgressMessage);
+            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(StationSnapshotMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(CommandResultMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(InventorySnapshotMessage);
+            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(ContainerSnapshotMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(SharedCrateSnapshotMessage);
+            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(GroundSnapshotMessage);
+            subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(InventoryReadyMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(PlayerHelloMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(PlayerCrouchStateMessage);
             messagesRegistered = false;
-        }
-
-        bool inLifecycleResolve;
-
-        IMultiplayerWorldContext FindWorldManagerFallback()
-        {
-            if (Application.isPlaying && !inLifecycleResolve)
-                Debug.LogWarning("MultiplayerSurvivalSync fell back to a IMultiplayerWorldContext scene scan outside Awake/OnEnable/Configure; wire it via Configure or the inspector.");
-
-            var managers = UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            foreach (var mono in managers)
-            {
-                if (mono is IMultiplayerWorldContext context)
-                    return context;
-            }
-            return null;
         }
 
         void ResolveReferences()
@@ -4340,9 +3777,6 @@ namespace Blockiverse.Networking
 
             if (chunkAuthoritySync == null)
                 chunkAuthoritySync = GetComponent<MultiplayerChunkAuthoritySync>();
-
-            if (worldManager == null)
-                worldManager = FindWorldManagerFallback();
 
             itemRegistry ??= ItemRegistry.Default;
             recipeBook ??= ReferenceEquals(itemRegistry, ItemRegistry.Default)
@@ -4405,6 +3839,13 @@ namespace Blockiverse.Networking
 
         BlockiverseServerAuthGate survivalAuthGate;
 
+        bool MaySubmitPlayerHello(ulong clientId)
+        {
+            if (survivalAuthGate == null)
+                survivalAuthGate = GetComponent<BlockiverseServerAuthGate>();
+            return survivalAuthGate == null || survivalAuthGate.MaySubmitPlayerHello(clientId);
+        }
+
         /// <summary>
         /// Server-side only: survival commands, hellos, and crouch updates from a client that has
         /// not passed the join-secret challenge are dropped. Everything downstream of PlayerHello
@@ -4448,9 +3889,6 @@ namespace Blockiverse.Networking
 
         VoxelWorld ResolveWorldOrNull()
         {
-            if (worldManager == null)
-                worldManager = FindWorldManagerFallback();
-
             return worldManager != null ? worldManager.World : null;
         }
 
@@ -4475,28 +3913,30 @@ namespace Blockiverse.Networking
 
         bool TryResolveClientWorldPosition(ulong clientId, out Vector3 position)
         {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-            if (networkManager != null &&
-                networkManager.IsListening &&
-                networkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client) &&
-                client.PlayerObject != null)
+            bool found = TryResolveClientHead(clientId, out Pose head);
+            position = head.position;
+            return found;
+        }
+
+        bool TryResolveClientHead(ulong clientId, out Pose head)
+        {
+            head = default;
+            bool local = clientId == ResolveLocalClientId();
+            Transform source = local ? localTrackedHead : null;
+            if (source == null)
             {
-                BlockiverseNetworkAvatarRig avatarRig = client.PlayerObject.GetComponent<BlockiverseNetworkAvatarRig>();
-                Transform headTransform = avatarRig != null && avatarRig.HeadAnchor != null
-                    ? avatarRig.HeadAnchor
-                    : client.PlayerObject.transform;
-                position = headTransform.position;
-                return true;
+                NetworkManager manager = ResolveNetworkManagerOrNull();
+                if (manager != null && manager.IsListening && manager.IsServer &&
+                    manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client))
+                    return BlockiverseNetworkAvatarRig.TryResolvePlayerHeadWorldPose(client.PlayerObject, out head);
+
+                if (!local || Camera.main == null)
+                    return false;
+                source = Camera.main.transform;
             }
 
-            if (clientId == ResolveLocalClientId() && Camera.main != null)
-            {
-                position = Camera.main.transform.position;
-                return true;
-            }
-
-            position = default;
-            return false;
+            head = new Pose(source.position, source.rotation);
+            return Finite(head.position);
         }
 
         CraftingRecipeBook ResolveRecipeBook()

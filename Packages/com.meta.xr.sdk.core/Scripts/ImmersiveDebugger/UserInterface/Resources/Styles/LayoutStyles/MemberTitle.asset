@@ -16,7 +16,7 @@ MonoBehaviour:
   layout: 0
   anchor: 3
   pivot: 3
-  size: {x: 140, y: 24}
+  size: {x: 180, y: 40}
   margin: {x: 0, y: 0}
   useBottomRightMargin: 0
   bottomRightMargin: {x: 0, y: 0}

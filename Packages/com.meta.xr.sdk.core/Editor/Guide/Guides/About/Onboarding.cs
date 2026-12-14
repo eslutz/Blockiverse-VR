@@ -253,22 +253,22 @@ namespace Meta.XR.Guides.Editor.About
         #region Remote strings
 
         public readonly RemoteString UrlBuildingWithUnity =
-            new(nameof(UrlBuildingWithUnity), "https://developers.meta.com/horizon/develop/unity");
+            new(nameof(UrlBuildingWithUnity), "https://developers.meta.com/vr/develop/unity");
 
         public readonly RemoteString UrlSamples =
-            new(nameof(UrlSamples), "https://developers.meta.com/horizon/code-samples/unity");
+            new(nameof(UrlSamples), "https://developers.meta.com/vr/code-samples/unity");
 
         public readonly RemoteString UrlMQDH =
-            new(nameof(UrlMQDH), "https://developers.meta.com/horizon/documentation/unity/ts-mqdh/");
+            new(nameof(UrlMQDH), "https://developers.meta.com/vr/documentation/unity/ts-mqdh/");
 
         public readonly RemoteString UrlDevDashboard =
-            new(nameof(UrlDevDashboard), "https://developers.meta.com/horizon/manage");
+            new(nameof(UrlDevDashboard), "https://developers.meta.com/vr/manage");
 
         public readonly RemoteString UrlUpdate =
-            new(nameof(UrlUpdate), "https://developers.meta.com/horizon/downloads/package/meta-xr-sdk-all-in-one-upm");
+            new(nameof(UrlUpdate), "https://developers.meta.com/vr/downloads/package/meta-xr-sdk-all-in-one-upm");
 
         public readonly RemoteString UrlInstallXrSimulator =
-            new(nameof(UrlInstallXrSimulator), "https://developers.meta.com/horizon/documentation/unity/xrsim-intro");
+            new(nameof(UrlInstallXrSimulator), "https://developers.meta.com/vr/documentation/unity/xrsim-intro");
 
         // Content strings
         public readonly RemoteString WelcomeHeader =
@@ -445,7 +445,7 @@ namespace Meta.XR.Guides.Editor.About
             new(nameof(ReleaseNotesViewOnline), "View Release Notes");
 
         public readonly string UrlReleaseNotes =
-            "https://developers.meta.com/horizon/downloads/package/meta-xr-core-sdk";
+            "https://developers.meta.com/vr/downloads/package/meta-xr-core-sdk";
         #endregion
 
         public string BuildingBlocksStatus =>
@@ -464,7 +464,7 @@ namespace Meta.XR.Guides.Editor.About
             $"Version {About.LatestVersion} is available!";
 
         public string UrlApi =>
-            $"https://developers.meta.com/horizon/reference/unity/v{About.Version}";
+            $"https://developers.meta.com/vr/reference/unity/v{About.Version}";
 
         private readonly Dictionary<string, RadioButton> _radioButtonsMap = new();
         private readonly Dictionary<string, Card> _cardsMap = new();
@@ -508,6 +508,7 @@ namespace Meta.XR.Guides.Editor.About
                 ShowDontShowAgainOption = false,
                 InvertDontShowAgain = true,
                 ShowAsUtility = true,
+                DismissOnClose = true,
             };
             _window = Guide.Create(About.ToolDescriptor.Name, null, this, options);
             return _window;

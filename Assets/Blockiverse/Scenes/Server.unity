@@ -148,10 +148,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a5c10866fe97b43a4b7b2420d93a44a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Server::Blockiverse.Server.BlockiverseDedicatedServerBootstrap
-  session: {fileID: 0}
-  persistence: {fileID: 0}
-  survivalSync: {fileID: 0}
-  startOnAwake: 1
+  session: {fileID: 392794920}
+  persistence: {fileID: 392794919}
+  survivalSync: {fileID: 392794918}
+  startAutomatically: 1
 --- !u!4 &184779776
 Transform:
   m_ObjectHideFlags: 0
@@ -175,10 +175,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 1984854112}
     - target: {fileID: 2707583939126641716, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_Name
       value: Blockiverse Network Manager
       objectReference: {fileID: 0}
+    - target: {fileID: 4217372812379613015, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManagerObject
+      value: 
+      objectReference: {fileID: 1984854112}
+    - target: {fileID: 6306791826706361041, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManagerObject
+      value: 
+      objectReference: {fileID: 1984854112}
+    - target: {fileID: 7304802037864853859, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManagerObject
+      value: 
+      objectReference: {fileID: 1984854112}
     - target: {fileID: 7764344340744429400, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -225,6 +241,39 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+--- !u!114 &392794918 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6306791826706361041, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 392794917}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8844f0be637444a2aab888c0cf0b357d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerSurvivalSync
+--- !u!114 &392794919 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7304802037864853859, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 392794917}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 21195eb6b1dc448e1ad1afad067fbb6d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerWorldPersistence
+--- !u!114 &392794920 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9132188728343531670, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 392794917}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7541dcdec6da1447bb0bc4f50f3e5ef1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseNetworkSession
 --- !u!1 &1984854111
 GameObject:
   m_ObjectHideFlags: 0
@@ -257,6 +306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.WorldRuntime::Blockiverse.Gameplay.CreativeWorldManager
   textureSet: enhanced
   initializeDefaultWorldOnAwake: 0
+  survivalSyncForLoot: {fileID: 392794918}
 --- !u!114 &1984854113
 MonoBehaviour:
   m_ObjectHideFlags: 0

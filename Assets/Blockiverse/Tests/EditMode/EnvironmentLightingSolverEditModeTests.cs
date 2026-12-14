@@ -24,6 +24,17 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void OneLevelOfCloudLossConsumesMoreOfTheNewMoonThanTheFullMoon()
+        {
+            var cloud = Weather(.3f, 0f, 0f);
+            float loss = EnvironmentLightingSolver.WeatherLightFactor(.75f, cloud, 0);
+            Assert.That(loss, Is.EqualTo(EnvironmentLightingSolver.MinWeatherLightFactor).Within(.001f));
+            Assert.That(EnvironmentLightingSolver.WeatherLightFactor(.75f, cloud, 4), Is.GreaterThan(loss));
+            Assert.That(EnvironmentLightingSolver.WeatherLightFactor(Midday, cloud, 4),
+                Is.EqualTo(EnvironmentLightingSolver.WeatherLightFactor(Midday, cloud, 0)));
+        }
+
+        [Test]
         public void StormDimsDaylightBelowClear()
         {
             float clear = EnvironmentLightingSolver.WeatherLightFactor(Midday, Weather(0.1f, 0f, 0f));

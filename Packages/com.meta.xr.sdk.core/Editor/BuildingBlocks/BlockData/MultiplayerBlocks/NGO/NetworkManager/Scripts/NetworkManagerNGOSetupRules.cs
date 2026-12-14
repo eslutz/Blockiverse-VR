@@ -26,7 +26,7 @@ using Meta.XR.BuildingBlocks.Editor;
 using UnityEditor;
 using UnityEngine;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
+using Unity.Netcode.GameObjects.Editor.Configuration;
 
 namespace Meta.XR.MultiplayerBlocks.NGO.Editor
 {

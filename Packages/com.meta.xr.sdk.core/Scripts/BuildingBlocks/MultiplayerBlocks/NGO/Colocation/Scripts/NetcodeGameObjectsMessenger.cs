@@ -53,7 +53,7 @@ namespace Meta.XR.MultiplayerBlocks.NGO
 
         public void RegisterLocalPlayer(ulong localPlayerId)
         {
-            AddPlayerIdServerRPC(localPlayerId, NetworkManager.Singleton.LocalClientId);
+            AddPlayerIdServerRpc(localPlayerId, NetworkManager.Singleton.LocalClientId);
         }
 
         public void SendAnchorShareRequest(ulong targetPlayerId, ShareAndLocalizeParams shareAndLocalizeParams)
@@ -82,7 +82,7 @@ namespace Meta.XR.MultiplayerBlocks.NGO
         {
             if (TryGetNetworkId(playerId, out ulong networkId))
             {
-                SendMessageServerRPC(eventCode, networkId, ngoData);
+                SendMessageServerRpc(eventCode, networkId, ngoData);
             }
             else
             {
@@ -93,8 +93,8 @@ namespace Meta.XR.MultiplayerBlocks.NGO
             }
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void AddPlayerIdServerRPC(ulong playerId, ulong networkId)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void AddPlayerIdServerRpc(ulong playerId, ulong networkId)
         {
             _playerIds.Add(playerId);
             _networkIds.Add(networkId);
@@ -115,9 +115,9 @@ namespace Meta.XR.MultiplayerBlocks.NGO
             return false;
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void SendMessageServerRPC(MessageEvent eventCode, ulong netcodeId, NGOShareAndLocalizeParams data,
-            ServerRpcParams serverRpcParams = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SendMessageServerRpc(MessageEvent eventCode, ulong netcodeId, NGOShareAndLocalizeParams data,
+            RpcParams serverRpcParams = default)
         {
             Logger.Log($"{nameof(NetcodeGameObjectsMessenger)} called FindRPCToCallServerRPC", LogLevel.Verbose);
             var clientRpcParams = new ClientRpcParams

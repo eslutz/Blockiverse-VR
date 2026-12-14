@@ -49,6 +49,7 @@ namespace Blockiverse.Editor
 
         public static void EnsureUiToolkitMenus(Scene scene)
         {
+            BlockiverseUiToolkitTableBackfill.EnsureEntries();
             EnsureUiToolkitFolders();
             EnsureFolder(UiToolkitScreenStylesFolderPath);
             PanelSettings panelSettings = EnsureMenuWorldSpacePanelSettings();
@@ -180,6 +181,9 @@ namespace Blockiverse.Editor
             document.visualTreeAsset = tree;
             document.worldSpaceSizeMode = WorldSpaceSizeMode.Fixed;
             document.worldSpaceSize = new Vector2(attribute.WidthPixels, attribute.HeightPixels);
+            // Hover labels and rotated corners may paint outside the page. Anchoring to
+            // their bounds would slide the row away from both its collider and the ray.
+            document.pivotReferenceSize = PivotReferenceSize.Layout;
             document.pivot = Pivot.Center;
 
             BoxCollider collider = null;
@@ -214,6 +218,7 @@ namespace Blockiverse.Editor
 
             var controller = (UiToolkitScreenController)EnsureComponent(panelObject, declaration.ControllerType);
             ConfigureScreenControllerReferences(controller, collider, documentName);
+            SetSerializedReference(controller, "host", hostTransform.GetComponent<UiToolkitMenuHost>());
 
             EditorUtility.SetDirty(document);
             EditorUtility.SetDirty(placement);

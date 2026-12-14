@@ -1234,7 +1234,11 @@ def write_assets():
     for sprite in VFX_SPRITES:
         name = sprite[0]
         write_png(f"{VFX_DIR}/{name}.png", make_vfx_sprite(sprite))
-        write_texture_meta(f"{VFX_DIR}/{name}.png", sprite=True, max_size=32)
+        # A flake can cover less than one pixel at the far side of the
+        # weather volume. Filter it to avoid bright single-frame sparkles.
+        flake = name == "snowflake_particle"
+        write_texture_meta(f"{VFX_DIR}/{name}.png", sprite=True, max_size=32,
+                           enable_mipmaps=flake, filter_mode=1 if flake else 0)
 
 
 if __name__ == "__main__":

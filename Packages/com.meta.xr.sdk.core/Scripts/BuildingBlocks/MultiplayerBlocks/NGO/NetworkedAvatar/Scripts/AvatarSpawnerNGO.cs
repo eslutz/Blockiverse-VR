@@ -135,8 +135,8 @@ namespace Meta.XR.MultiplayerBlocks.NGO
             SpawnAvatarServerRpc(oculusId);
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void SpawnAvatarServerRpc(ulong oculusId, ServerRpcParams serverRpcParams = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SpawnAvatarServerRpc(ulong oculusId, RpcParams serverRpcParams = default)
         {
 #if META_AVATAR_SDK_28_OR_NEWER
             var go = Instantiate(avatarPrefabSdk28Plus);

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05d394ae2a81edd4cbc3c51917e766e3, type: 3}
   m_Name: OculusProjectConfig
   m_EditorClassIdentifier: Oculus.VR.Editor::OVRProjectConfig
-  targetDeviceTypes: 0400000005000000
+  targetDeviceTypes: 0400000005000000i
   allowOptional3DofHeadTracking: 0
   handTrackingSupport: 0
   handTrackingFrequency: 0
@@ -31,7 +31,7 @@ MonoBehaviour:
   securityXmlPath: 
   horizonOsSdkDisabled: 0
   minHorizonOsSdkVersion: 60
-  targetHorizonOsSdkVersion: 201
+  targetHorizonOsSdkVersion: 210
   skipUnneededShaders: 0
   enableIL2CPPLTO: 0
   removeGradleManifest: 1
@@ -40,6 +40,7 @@ MonoBehaviour:
   focusAware: 1
   requiresSystemKeyboard: 1
   experimentalFeaturesEnabled: 0
+  useForwardHeadPose: 1
   insightPassthroughEnabled: 0
   _insightPassthroughSupport: 0
   isPassthroughCameraAccessEnabled: 0

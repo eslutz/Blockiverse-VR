@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Blockiverse.Core;
 using Blockiverse.Survival;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Blockiverse.Gameplay
 {
@@ -13,8 +15,39 @@ namespace Blockiverse.Gameplay
     {
         [SerializeField] string[] itemIds = Array.Empty<string>();
         [SerializeField] Sprite[] sprites = Array.Empty<Sprite>();
+        [SerializeField] Material atlasMaterial;
+        [SerializeField] Silhouette[] silhouettes = Array.Empty<Silhouette>();
 
         Dictionary<string, Sprite> lookup;
+        readonly Dictionary<string, (Mesh mesh, bool cutout)> heldMeshes = new();
+        VoxelWorldRenderer worldRenderer;
+        Material fallbackSolid;
+        Material fallbackCutout;
+        Material iconMaterial;
+        MaterialPropertyBlock properties;
+        static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        public readonly struct Artwork
+        {
+            public readonly Sprite Sprite;
+            public readonly Color Tint;
+            internal readonly string SourceId;
+
+            internal Artwork(string id, Sprite sprite, Color tint)
+            {
+                SourceId = id;
+                Sprite = sprite;
+                Tint = tint;
+            }
+        }
+
+        [Serializable]
+        public struct Silhouette
+        {
+            public string Id;
+            public byte[] Mask;
+        }
 
         public int Count => itemIds != null ? itemIds.Length : 0;
 
@@ -29,13 +62,135 @@ namespace Blockiverse.Gameplay
         }
 
         public bool TryGetIcon(ItemId itemId, out Sprite sprite)
+            => TryGetIconById(itemId.Value, out sprite);
+
+        public bool TryGetIconById(string id, out Sprite sprite)
         {
             sprite = null;
-            if (itemId.IsNone)
+            if (string.IsNullOrEmpty(id))
                 return false;
 
             EnsureLookup();
-            return lookup.TryGetValue(itemId.Value, out sprite) && sprite != null;
+            return lookup.TryGetValue(id, out sprite) && sprite != null;
+        }
+
+        public Artwork ResolveArtwork(string id)
+        {
+            return TryGetIconById(id, out Sprite sprite) ? new Artwork(id, sprite, Color.white) : default;
+        }
+
+        public void ConfigureHeldItems(Material atlas, Silhouette[] masks)
+        {
+            atlasMaterial = atlas;
+            silhouettes = masks;
+        }
+
+        public static bool IsTool(string id) =>
+            ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item) && item.Kind == ItemKind.Tool;
+
+        public static bool IsHeldBlock(string id) =>
+            ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item) && HeldItemGeometry.UsesBlockGeometry(item);
+
+        public bool TryCreateHeldItem(string id, Transform grip, out GameObject instance)
+        {
+            instance = null;
+            Artwork art = ResolveArtwork(id);
+            Sprite sprite = art.Sprite;
+            if (sprite == null || !ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item))
+                return false;
+
+            bool block = HeldItemGeometry.UsesBlockGeometry(item);
+            if (!heldMeshes.TryGetValue(art.SourceId, out var held))
+            {
+                if (block)
+                    held.mesh = HeldItemGeometry.BuildBlock(item.BlockId.Value, out held.cutout);
+                else
+                {
+                    foreach (Silhouette shape in silhouettes)
+                    {
+                        if (shape.Id != art.SourceId || shape.Mask?.Length != HeldItemGeometry.MaskBytes)
+                            continue;
+                        held.mesh = HeldItemGeometry.BuildIcon(shape.Mask);
+                        break;
+                    }
+                }
+
+                if (held.mesh != null)
+                {
+                    held.mesh.name = "Held " + art.SourceId;
+                    held.mesh.UploadMeshData(true);
+                    heldMeshes[art.SourceId] = held;
+                }
+            }
+
+            instance = new GameObject(id);
+            instance.transform.SetParent(grip, false);
+            if (held.mesh == null || atlasMaterial == null)
+            {
+                // A custom catalog can supply an icon without a matching baked mesh.
+                var fallback = instance.AddComponent<SpriteRenderer>();
+                fallback.sprite = sprite;
+                fallback.color = art.Tint;
+                fallback.transform.localScale = Vector3.one * (0.18f / sprite.bounds.size.x);
+                return true;
+            }
+
+            instance.AddComponent<MeshFilter>().sharedMesh = held.mesh;
+            var renderer = instance.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            if (block)
+            {
+                if (worldRenderer == null)
+                    worldRenderer = FindAnyObjectByType<VoxelWorldRenderer>();
+                Material solid = worldRenderer != null ? worldRenderer.SolidMaterial : null;
+                if (solid == null)
+                    solid = fallbackSolid ??= BlockVisualAtlas.CreateMaterial(atlasMaterial);
+                if (held.cutout)
+                {
+                    Material cutout = worldRenderer != null ? worldRenderer.CutoutMaterial : null;
+                    if (cutout == null)
+                        cutout = fallbackCutout ??= NewCutout();
+                    renderer.sharedMaterials = held.mesh.subMeshCount == 2
+                        ? new[] { solid, cutout } : new[] { cutout };
+                }
+                else
+                    renderer.sharedMaterial = solid;
+            }
+            else
+            {
+                if (iconMaterial == null)
+                {
+                    iconMaterial = NewCutout();
+                    iconMaterial.SetFloat("_Cull", (float)CullMode.Back);
+                }
+                renderer.sharedMaterial = iconMaterial;
+                properties ??= new MaterialPropertyBlock();
+                properties.SetTexture(BaseMap, sprite.texture);
+                properties.SetColor(BaseColor, art.Tint);
+                renderer.SetPropertyBlock(properties);
+            }
+            return true;
+        }
+
+        Material NewCutout() => BlockVisualAtlas.CreateCutoutMaterial(atlasMaterial, null, BlockTextureSetIds.Default);
+
+        void OnDestroy()
+        {
+            foreach (var held in heldMeshes.Values)
+                Release(held.mesh);
+            Release(fallbackSolid);
+            Release(fallbackCutout);
+            Release(iconMaterial);
+        }
+
+        static void Release(UnityEngine.Object asset)
+        {
+            if (asset == null)
+                return;
+            if (Application.isPlaying)
+                Destroy(asset);
+            else
+                DestroyImmediate(asset);
         }
 
         void EnsureLookup()

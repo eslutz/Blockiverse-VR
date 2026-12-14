@@ -32,6 +32,9 @@ namespace Meta.XR.AI.AgentBridge
     /// </summary>
     internal static class NetworkUtilities
     {
+        /// <summary>Returned by <see cref="GetLocalNetworkAddress"/> when this machine has no local network address.</summary>
+        internal const string LoopbackAddress = "127.0.0.1";
+
         /// <summary>
         /// Returns the local network IP address of this machine (e.g., 192.168.x.x).
         /// Prefers IPv4 addresses from active, non-loopback network interfaces.
@@ -70,7 +73,7 @@ namespace Meta.XR.AI.AgentBridge
                 // Fall through to fallback
             }
 
-            return "127.0.0.1";
+            return LoopbackAddress;
         }
     }
 }

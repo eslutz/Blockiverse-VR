@@ -12,19 +12,19 @@
 - Repeat as a guest after reconnect. Verify matching progress, one drop and one
   durability charge on completion. Check host rejection and interrupted strikes.
 
-Testing is split into:
+Use the checks that cover the affected systems. The [December desktop review](quest-modernization.md) includes an [environment and sound checklist](environment-effects.md), the [journal sound and swing regressions](quest-modernization.md#journal-sounds-and-mining) and [a native avatar graphics control](quest-modernization.md#native-avatar-graphics-control).
 
 - Repository checks for markdown, shell syntax, release workflow conventions, and tracked-file policy
 - GitHub-hosted Quest CI for Unity Personal activation and Android smoke APK validation
 - Targeted local Unity validation for changed fixtures and subsystems
 - Full local Unity validation before review or merge for Unity-impacting changes
 - Development APK and Quest-device validation when Android, headset, release, or Quest performance behavior changes
-- Meta XR Simulator and MCP-driven manual validation for canonical ruleset flows
-- Editor-assisted validation through Unity MCP and Unity Skills for targeted diagnostics, console review, scene/project inspection, XR triage, and Unity Test Runner jobs
+- Meta XR Simulator and XR Operator for in-game replays and eye captures
+- Unity CLI for diagnostics, scene inspection and local test runs
 - Release channel workflow checks that upload alpha builds and promote selected tested Meta build IDs through beta, RC, and store channels
 - EditMode tests for pure C# logic
 - PlayMode tests for Unity-connected systems
-- Multiplayer Play Mode tests for local multi-client behavior
+- Multiplayer Play Mode tests for local multi-client behavior, then [two Boot instances](quest-modernization.md#two-boot-instances) and the [dedicated Linux client](quest-modernization.md#linux-client-and-server-compatibility) for end-to-end changes
 - Manual Quest 3 and Quest 3S smoke tests
 - OVR Metrics performance captures
 - Store-readiness validation before submission
@@ -33,29 +33,25 @@ Performance reports belong in `docs/testing/performance/`.
 
 Meta XR Simulator setup, MCP configuration, and historical smoke-script notes are documented in [Meta XR Simulator And MCP Validation](meta-xr-simulator-and-mcp.md). New smoke scripts should use the canonical world presets and rulesets in `../rulesets/`.
 
-Editor-assisted validation can shorten investigation loops, but it does not replace the scripted gates below. Use MCP for Unity as the default live Editor bridge when the Unity Editor is open and connected; use Unity Skills for module-specific REST workflows, advisory guidance, XR diagnostics, batch/workflow operations, debug/console triage, and targeted Unity Test Runner jobs. Treat both as local developer tooling unless a separate dependency-update task explicitly adds them to `Packages/manifest.json`.
+### Choosing the editor and simulator
 
-Smoke-check MCP for Unity:
+Run `unity pipeline editors` and `unity editors running` first. Match the
+checkout path. An editor can hold the project lock without a live Pipeline
+connection. Use [Unity CLI](https://docs.unity.com/en-us/unity-cli/unity-cli-reference)
+for editor diagnostics. For a live editor with the local Pipeline package,
+scope `unity command` to the intended project with `--project-path`.
+Keep editor automation local. This project uses the committed scripts
+for the full test suite and builds.
 
-```sh
-codex mcp list
-# Then read mcpforunity://instances and mcpforunity://project/info,
-# confirm the active instance points at this checkout, and call read_console.
-```
+Use the [XR Operator runbook](meta-xr-simulator-and-mcp.md#windows-xr-operator-after-a-core-upgrade-or-new-worktree)
+for controller input and eye captures in the desktop runtime. The registered
+Operator proxy connects during Play Mode. Keep the retired editor bridges
+disabled. Unity Agent Skills are written guidance and have no local server.
 
-Smoke-check Unity Skills:
-
-```sh
-curl http://localhost:8090/health
-curl -X POST http://localhost:8090/skill/unity_diagnose \
-  -H 'Content-Type: application/json' \
-  -d '{}'
-curl 'http://localhost:8090/skills?category=xr'
-```
-
-If both Unity automation packages are installed locally, Unity may log a duplicate `package.json.meta` GUID warning from the package cache. Do not treat that warning by itself as a validation failure if Unity compiles, MCP for Unity can read the console, Unity Skills health is `ok`, `scripts/unity/run-tests.sh` passes, and the committed package manifests remain clean. Fix the package metadata through an upstream or forked package patch if the warning starts blocking import, test runs, or local server startup.
-
-Unity editor domain reloads can also log `Call to StopSubsystems without an initialized manager` from `XRManagerSettings.OnDisable()` while Android OpenXR automatic loading/running is enabled but no XR loader was initialized in the macOS editor. Keep Android automatic loading/running enabled for Quest builds; treat this editor-domain-reload stack as local editor noise unless the same warning appears in Quest player logs or blocks tests/builds.
+A domain reload can log `Call to StopSubsystems without an initialized manager`
+from `XRManagerSettings.OnDisable()` if the editor had no active loader. Keep
+Android OpenXR automatic loading and running enabled. Investigate a repeat
+in player logs or an actual failure to initialize the loader.
 
 Historical multiplayer editor-network validation, simulated latency and packet-loss checks, and active block-editing bandwidth estimates are documented in [M5 Multiplayer Validation](multiplayer-m5-validation.md). New multiplayer validation should follow [Voxel Multiplayer and Networking Ruleset](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
@@ -83,7 +79,12 @@ clients ("client isolation" / "AP isolation"), and on those networks the session
 empty by design — manual address entry is the documented fallback, and the panel says so. When
 validating discovery on device, confirm both the discovered-list path and the typed-address path.
 
-Runtime diagnostics use local Unity and player logs only. Use `hzdb` for Quest player logs and other Quest-device operations whenever it exposes the needed command; use `adb` directly only as a documented fallback. On Eric's current development machine, `hzdb` resolves to `/Users/ericslutz/.nvm/versions/node/v24.16.0/bin/hzdb`, but agents should verify the live path with `command -v hzdb` because the active `nvm` Node can change. If `node` or `npm` resolves outside the `hzdb` Node prefix, put the `hzdb` prefix first on `PATH` for package-manager verification. Capture recent Quest player logs with:
+Runtime diagnostics use local Unity and player logs only. For a separately
+authorized device session, use the installed [Meta VR CLI](https://developers.meta.com/vr/essentials/metavr-overview/).
+`hzdb` is its compatibility alias. Check the path with `Get-Command hzdb` on
+Windows or `command -v hzdb` on macOS. The standalone installation has no
+Node prerequisite. Document any direct ADB fallback. These commands show
+recent Unity messages on a connected headset.
 
 ```sh
 hzdb log --tag Unity --level I --lines 200
@@ -98,7 +99,7 @@ Attach relevant excerpts to issues or pull requests when they are needed as vali
 
 `quest-ci.yml` runs on pull requests and manual dispatch. It checks repository conventions, pulls Git LFS assets, restores the Unity `Library` cache, activates Unity Personal through GameCI, builds an Android smoke APK, and uploads that APK as a validation artifact. It does not receive Meta credentials and must not publish to Meta. The Android smoke build is the GitHub-hosted Unity validation gate: it catches package import, compile, Android target, and APK packaging failures. The build does not require Meta Avatars sample preset zips while Blockiverse fallback preset avatars are disabled; if fallback presets are enabled later, the packaged Quest preset assets must be intentionally added. Full EditMode and PlayMode tests are intentionally local-only because GitHub-hosted UnityCI Android test containers are not reliable for the local LAN multiplayer PlayMode suite.
 
-`quest-alpha.yml` runs on pushes to `main` and manual dispatch of a trusted branch, tag, or commit. It pulls Git LFS assets, restores the Unity `Library` cache, activates Unity Personal with GameCI, computes Android version metadata, release signs the APK, uploads the artifact bundle to GitHub Actions, and publishes the APK directly to Meta `alpha`.
+`quest-alpha.yml` runs on pushes to `main` and manual dispatch of a trusted branch, tag, or commit. It pulls Git LFS assets, caches only public `Library/PackageCache` dependencies, activates Unity Personal with GameCI, computes Android version metadata, release signs the APK, uploads the artifact bundle to GitHub Actions, and publishes the APK directly to Meta `alpha`.
 
 `quest-promote.yml` runs by manual dispatch only. It requires the tested Meta build ID, promotes that selected build through `alpha -> beta`, `beta -> rc`, or `rc -> store`, and uploads a promotion record artifact. It does not rebuild APKs.
 
@@ -115,33 +116,39 @@ Local validation is optimized for behavior:
 - `scripts/unity/build-development-apk.sh` produces a development APK for smoke installation.
 - Release-signed APKs are produced by `.github/workflows/quest-alpha.yml` only, using GitHub Actions secrets and the `meta-alpha` environment.
 
-### `run-tests.sh` exits 0 when the run did not happen
+### Fresh test reports
 
-**Its exit code does not tell you whether the tests passed, or whether they ran at all.** Measured
-independently by two sessions on 2026-08-25, across six runs between them:
+The local runner moves the requested XML files to `.xml.previous` before
+launch. When running both suites it does this for both reports up front.
+An early EditMode failure cannot leave a prior PlayMode result looking current.
 
-- A **compile error** runs no tests and exits 0.
-- An **EditMode failure** skips PlayMode entirely and exits 0.
-- A **segfault** (`EXIT=139`) is likewise reported as a clean exit.
+Unity 6.7 also loads the Performance Testing package. Its default callback
+writes a second XML to the shared player profile. Two editors ending together
+can collide there even when each has its own NUnit destination. The runner
+uses `-perfTestResults` with a sibling `<name>-performance.json` for each XML.
+That file is optional when there are no performance samples. The runner
+moves stale performance and temporary files aside along with their XML.
+Use distinct result names or folders for concurrent processes. Set `GIT_BASH`
+to the Git for Windows Bash executable for the shell regression on Windows.
 
-The script also does **not** clear `TestResults/Unity/*.xml`, so the *previous* run's results are
-still sitting there afterwards. A build break is therefore indistinguishable from "a completed run
-with some failures" — one session read six stale failures as real and reasoned about them before the
-file mtimes gave it away.
+The runner propagates editor failures, checks XML with Python 3 and requires
+the requested platform, a passing run and actual cases matching the summary.
+It checks the full assembly set on each unfiltered platform. Filtered runs can
+contain a subset. Use `python3 scripts/unity/test_unity_results.py` to exercise
+the report checks without launching an editor.
 
-Always:
+Save the editor log so a compile or license problem is easy to diagnose. Run
+the two editor discovery commands first and use a checkout without an active
+editor.
 
 ```sh
-rm -f TestResults/Unity/EditMode.xml TestResults/Unity/PlayMode.xml
+unity pipeline editors
+unity editors running
 scripts/unity/run-tests.sh > gate.txt 2>&1
-grep -o "error CS[0-9]*: .*" gate.txt | sort -u     # compile FIRST; empty means it built
 ```
 
-Then read each XML **with its mtime**, and treat a missing file as "did not run" rather than
-inferring anything from the exit code. Deleting first converts a silent lie into an obvious absence.
-
-The same caveat applies to anything gating on that exit code, CI included: it would read a build
-break as success.
+If the gate fails, inspect `gate.txt` and the current XML. Missing results mean
+that platform did not complete. A prior report is historical evidence only.
 
 Texture-pack compositing splits deliberately for testability: the pixel arithmetic
 (`BlockiverseTexturePackAtlasBuilder`) is pure `Color32[]` and is covered by EditMode tests under
@@ -167,11 +174,17 @@ Repository secrets:
 
 Repository variables:
 
-- `META_AGE_GROUP` - normally `TEENS_AND_ADULTS`.
+- `META_AGE_GROUP` must match the app’s [self-certified audience](https://developers.meta.com/vr/resources/age-groups/). This repository uses `MIXED_AGES`. Alpha and promotion reject missing or unrecognized values before signing or installing the upload utility.
 - `OVR_PLATFORM_UTIL_LINUX_URL` - Linux OVR Platform Utility download URL.
 - `OVR_PLATFORM_UTIL_LINUX_SHA256` - checksum for the downloaded utility.
 
 Unity Personal activation follows the GameCI model: activate Unity Personal once locally, copy the generated `.ulf` file into `UNITY_LICENSE`, and provide `UNITY_EMAIL` and `UNITY_PASSWORD`. Do not commit, log, or upload the Unity license file.
+
+## Quest interaction checks
+
+Use [the Quest validation matrix](quest-modernization.md) and [the environment and gait replay](environment-effects.md) alongside the automated gates. The desktop simulator exercises tracked input and actual world-space menus. It cannot establish headset comfort, account access, speaker output or sustained GPU cost.
+
+EditMode and PlayMode fixtures use a temporary data root and preference namespace through `BlockiversePlayerStorage`. Keep test worlds, reconnect keys and saved endpoints inside that scope. Scene tests dispose idle network roots before loading Boot because NGO preserves the old root across scene loads. Never delete a developer's runtime action bindings to reset a test.
 
 ## Validation Tiers
 
@@ -193,9 +206,13 @@ cue traces to a source and a license — rather than the generator's output:
 ```sh
 python3 scripts/audio/validate-audio-assets.py      # gates what actually ships
 python3 scripts/audio/validate-generated-audio.py   # generator still reproducible
+python3 -m unittest discover -s scripts/unity/review -p 'test_environment_*.py'
 ```
 
-Rebuilding the cues needs the source packs staged outside the repository; see
+The [mixer tests](environment-effects.md#reading-the-evidence) compare all
+44 footstep attacks, detect a missing thunder clap and reject invalid audio. They run
+in CI alongside the committed audio check. Actual game recordings are checked
+locally. Rebuilding the cues needs the source packs staged outside the repository. See
 [`docs/audio/audio-asset-manifest.md`](../audio/audio-asset-manifest.md) for the full
 pipeline and `scripts/audio/build-audio-assets.py --check` to confirm sources resolve
 before anything is written.
@@ -325,12 +342,11 @@ assemblies, or adds a new one:
 scripts/unity/check-test-suites.py
 ```
 
-It parses the NUnit XML for `test-suite type="Assembly"` and asserts all nine expected assemblies
-were discovered (seven EditMode, two PlayMode). Exit 1 on any missing assembly.
-
-Three EditMode assemblies are small enough — `MetaPlatform` (8), `MetaAvatars` (16),
-`SurvivalHealth` (28) — to disappear without visibly moving an ~880 total, which is why the
-assembly name set is asserted rather than the total.
+Each full run checks the ten expected assemblies, eight EditMode and two
+PlayMode, including the Addressables test assembly. The checker compares the
+actual case count with the advertised count in each assembly, so a filtered
+report cannot silently become a full baseline. It does not write a new
+baseline after a failed check.
 
 To also catch a single test class failing to compile while its assembly survives, compare
 per-assembly counts against a recorded baseline. Counts are branch-specific, so the baseline is
@@ -353,18 +369,13 @@ scripts/unity/run-local-validation.sh /tmp/blockiverse-vr-development.apk
 
 From a fresh checkout with Git LFS assets present and the project's Unity editor and Android modules installed, run `scripts/unity/build-development-apk.sh` (use Git Bash on Windows). The default APK and adjacent build log are in `Builds/Android/`. You can pass a different output path or set `UNITY_EDITOR` for a custom installation.
 
-The command prepares the Meta SDK preset directory before launching Unity. The Android build removes the SDK's two generated Quest sample copies from build staging while retaining imported source archives. It stops if the SDK's destination was occupied before staging began. Success requires a valid Android SDK signature, the ARM64 Unity player, the Addressables catalog and exactly one nonempty bundle for each canonical equipped-tool ID. An unexpected preset archive anywhere in the APK fails verification.
+The command prepares the Meta SDK preset directory before launching Unity. The Android build removes the SDK's two generated Quest sample copies from build staging while retaining imported source archives. It stops if the SDK's destination was occupied before staging began. Success requires a valid Android SDK signature, the ARM64 Unity player, the Addressables catalog and exactly one nonempty bundle for each canonical equipped-tool ID. An unexpected preset archive anywhere in the APK fails verification. The same check rejects an Android XR Operator layer or a permission outside the network allowlist. Run `aapt dump permissions` on the finished APK and expect `android.permission.INTERNET` plus optional `android.permission.ACCESS_NETWORK_STATE`. Verify ZIP alignment with `zipalign -c 4` and the signature with `apksigner verify --verbose` from Android SDK Build Tools. The editor simulator uses the desktop operator independently.
 
-Add this tier when the change affects VR comfort, Android or Quest behavior, headset-only behavior, networking on devices, release signing, store submission, or Quest performance:
+Building and inspecting the APK requires no attached device. Run this in the
+isolated checkout after the test suites.
 
 ```sh
 scripts/unity/build-development-apk.sh /tmp/blockiverse-vr-development.apk
-HZDB_BIN="$(command -v hzdb)"
-HZDB_NODE_PREFIX="$(cd "$(dirname "$HZDB_BIN")/.." && pwd)"
-"$HZDB_NODE_PREFIX/bin/node" --version
-PATH="$HZDB_NODE_PREFIX/bin:$PATH" npm list -g --depth=0 @meta-quest/hzdb
-hzdb --version
-hzdb device list
 ```
 
 `scripts/unity/build-development-apk.sh` does **not** stamp a version (ADR 0005).
@@ -385,29 +396,22 @@ hzdb app install -r -g --downgrade Builds/Android/BlockiverseVR-development.apk
 After that every local build shares the committed code and a plain `-r` replace works,
 because Android rejects only a LOWER code, never an equal one.
 
-This also means two locally built APKs can join each other. `Application.version`
-is the join gate — `BlockiverseNetworkSession` refuses a peer whose version
-differs — so the previous timestamped stamp left two dev builds made minutes
-apart unable to connect, which is precisely the LAN case a dev build exists to
-test.
+Match both the application version and the wire protocol on the host and guest.
+A matching `Application.version` alone is insufficient. This revision uses
+protocol 6. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
-Unity MCP builds should invoke
-`Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`. There is no
-longer a separate call to stamp a development version first: falling back to the
-committed `ProjectSettings.asset` values is now the intended behaviour, not the
-failure it used to be.
+The scripted entry point is
+`Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.
+Use the same method for an interactive build. Run a separate copy of the
+project for batch checks when another editor is open.
 
-`hzdb` is installed under the active default `nvm` Node with `npm install -g @meta-quest/hzdb@1.2.1`; the expected current executable path is `/Users/ericslutz/.nvm/versions/node/v24.16.0/bin/hzdb`. Prefer `hzdb` for Quest device discovery, APK install and launch, log capture, screenshots, screen recordings, file transfer, and performance captures. If `hzdb device list` cannot see a connected Quest from a Codex sandboxed shell, rerun physical-device commands outside the sandbox before treating validation as blocked. Use the Meta XR Simulator or physical Quest 3/Quest 3S validation flow when a behavior cannot be proven by EditMode or PlayMode tests alone. Use OVR Metrics or equivalent captures for Quest performance work, and store summaries under `docs/testing/performance/`.
+#### Optional physical validation
 
-When Unity is already open to keep MCP for Unity and Unity Skills alive, prefer
-the open-Editor install path instead of closing the project for batchmode. Build
-through MCP or `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`,
-then let the running Unity editor spawn `hzdb app install --replace
---grant-permissions Builds/Android/BlockiverseVR-development.apk`. This keeps
-the editor, MCP bridge, and Unity Skills server alive while still replacing the
-APK on the headset. If `hzdb app launch --cold-start --wait-for-idle --verify`
-reports a Quest system dialog such as `LaunchCheckControllerRequiredDialogActivity`,
-treat install as successful but launch verification as blocked by headset state.
+Reserve this stage for a device pass. Check the installed CLI and the
+specific destination before performing device operations. Record installation
+and launch as separate results. A Quest system controller dialog can prevent
+a successful launch even if installation succeeded. Record any performance
+measurements under `docs/testing/performance/` and keep media local.
 
 For Quest pointer/ray changes, validate the normal development APK in the real game title-menu and New World flow, not a stub diagnostic scene or diagnostic APK. Confirm both Comfort dominant-hand settings:
 
@@ -461,13 +465,13 @@ a bug is found in tested code, the useful question is not only "what was wrong" 
 
 Local Unity validation requires globally installed tools on the developer machine:
 
-- Unity Hub installed globally, preferably with Homebrew, and Unity Editor `6000.6.11f1`.
+- Unity Hub installed globally, preferably with Homebrew, and Unity Editor `6000.7.0f1`.
 - Android Build Support, Android SDK/NDK Tools, and OpenJDK installed through Unity Hub for that Editor version.
 - A Unity Personal or higher license accepted in Unity Hub before running batchmode commands.
-- `UNITY_EDITOR` set when the executable is not at `/Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity`.
+- `UNITY_EDITOR` set when the executable is not at `/Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity`.
 
 Release-signed builds are intentionally not produced by local scripts. Use `.github/workflows/quest-alpha.yml` to build and upload release-signed APKs from `main` or a trusted manual ref so signing material stays centralized in GitHub Actions secrets.
 
 Record the selected validation tier, exact commands, result summary, output APK path when applicable, promoted Meta build ID when applicable, intentionally deferred validation, and any residual risk in the pull request or linked issue. Local development APKs usually use `/tmp/blockiverse-vr-development.apk`; alpha channel release-signed APKs are uploaded by the alpha release workflow.
 
-If the project later adopts a CI-compatible Unity license, Unity Build Automation, or a self-hosted runner with an accepted local license, reintroduce hosted Unity test and build jobs in a separate issue and update this document with the new validation contract.
+The hosted `Unity validation` job checks an Android smoke build. Keep the local NUnit results and simulator evidence with the review. The two desktop sessions and the graphics control require a compatible local runtime.

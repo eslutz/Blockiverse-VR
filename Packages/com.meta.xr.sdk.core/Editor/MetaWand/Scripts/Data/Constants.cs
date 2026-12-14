@@ -50,7 +50,7 @@ namespace Meta.XR.MetaWand.Editor
         public const string LearnMoreUrlKey = "learn_more_meta_account_url";
         public const string LearnMoreFallback = "https://www.meta.com/help/quest/1336626146870772/";
         public const string HelpCenterUrlKey = "help_center_url";
-        public const string HelpCenterUrlFallback = "https://developers.meta.com/horizon/develop/unity";
+        public const string HelpCenterUrlFallback = "https://developers.meta.com/vr/develop/unity";
 
         // Errors
         public const string Success = "Success";

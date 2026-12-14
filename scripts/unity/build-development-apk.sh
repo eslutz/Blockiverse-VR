@@ -5,21 +5,15 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-EDITOR_VERSION="$(sed -n 's/^m_EditorVersion: //p' "$PROJECT_ROOT/ProjectSettings/ProjectVersion.txt" | tr -d '\r')"
-if [[ -z "${UNITY_EDITOR:-}" ]]; then
-  case "$(uname -s)" in
-    MINGW*|MSYS*) UNITY_EDITOR="$(cygpath -u "${ProgramFiles:-C:/Program Files}")/Unity/Hub/Editor/$EDITOR_VERSION/Editor/Unity.exe" ;;
-    Linux) UNITY_EDITOR="$HOME/Unity/Hub/Editor/$EDITOR_VERSION/Editor/Unity" ;;
-    *) UNITY_EDITOR="/Applications/Unity/Hub/Editor/$EDITOR_VERSION/Unity.app/Contents/MacOS/Unity" ;;
-  esac
-fi
+# shellcheck source=scripts/unity/editor-path.sh
+source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
 OUTPUT_PATH="${1:-${UNITY_ANDROID_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/Android/BlockiverseVR-development.apk}}"
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
 
 if [ ! -x "$UNITY_EDITOR" ]; then
   {
     echo "Unity editor not found or not executable: $UNITY_EDITOR"
-    echo "Install Unity Hub globally, preferably with Homebrew, then install Unity $EDITOR_VERSION with Android Build Support."
+    echo "Install Unity Hub, then install Unity $EDITOR_VERSION with Android Build Support."
     echo "Set UNITY_EDITOR to the Unity executable path if it is installed elsewhere."
   } >&2
   exit 127

@@ -13,7 +13,6 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -238,7 +237,7 @@ namespace Blockiverse.Editor
             TMP_Text titleLabel = EnsureLabel(
                 overlayObject.transform,
                 "Title",
-                BlockiverseProject.ProductName,
+                BlockiverseProject.DisplayName,
                 72,
                 TextAnchor.MiddleLeft,
                 new Vector2(0.0f, 0.0f),
@@ -356,6 +355,7 @@ namespace Blockiverse.Editor
 
             var ids = new List<string>();
             var sprites = new List<Sprite>();
+            var silhouettes = new List<BlockiverseItemIconLibrary.Silhouette>();
             var registeredItemIds = new HashSet<string>(
                 ItemRegistry.Default.All.Select(item => item.Id.Value),
                 StringComparer.OrdinalIgnoreCase);
@@ -383,11 +383,30 @@ namespace Blockiverse.Editor
 
                     ids.Add(id);
                     sprites.Add(sprite);
+                    if (ItemRegistry.Default.TryGetByCanonicalId(id, out ItemDefinition item) &&
+                        item.Kind != ItemKind.Tool && !HeldItemGeometry.UsesBlockGeometry(item))
+                    {
+                        var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                        try
+                        {
+                            if (!source.LoadImage(File.ReadAllBytes(path)) ||
+                                source.width != HeldItemGeometry.Size || source.height != HeldItemGeometry.Size)
+                                throw new InvalidDataException($"Invalid inventory art at {path}.");
+                            silhouettes.Add(new BlockiverseItemIconLibrary.Silhouette
+                            {
+                                Id = id,
+                                Mask = HeldItemGeometry.BakeMask(source.GetPixels32())
+                            });
+                        }
+                        finally { UnityEngine.Object.DestroyImmediate(source); }
+                    }
                 }
             }
 
             BlockiverseItemIconLibrary library = EnsureComponent<BlockiverseItemIconLibrary>(rig);
             library.Configure(ids.ToArray(), sprites.ToArray());
+            library.ConfigureHeldItems(AssetDatabase.LoadAssetAtPath<Material>(BlockiverseProject.ChunkAtlasMaterialPath),
+                silhouettes.ToArray());
             EditorUtility.SetDirty(library);
             return library;
         }

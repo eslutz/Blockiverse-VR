@@ -856,6 +856,155 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ReconnectKeyKeepsExistingInventoryWithoutPersistingBearerToken()
+        {
+            const string guid = "11111111222233334444555555555555";
+            const string token = "99999999888877776666555555555555";
+            const string legacy = guid + "_" + token;
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                VoxelWorld world = CreateDefaultWorld();
+                var inventory = new Inventory(ItemRegistry.Default);
+                inventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
+                void Save(string id) => service.Save(path, "identity-test", world, new Inventory(ItemRegistry.Default),
+                    additionalPlayerInventories: new[] { new WorldSavePlayerInventory(id, inventory) });
+                Save("fixture");
+                string players = Path.Combine(path, "players");
+                string fixture = Path.Combine(players, "mp_fixture.json");
+                string original = File.ReadAllText(fixture).Replace("fixture", legacy);
+                File.Delete(fixture);
+                string previous = Path.Combine(players, "mp_" + legacy + ".json");
+                File.WriteAllText(previous, original);
+                Assert.That(WorldSavePlayerInventory.TryCreateReconnectKey(guid, token, out string key), Is.True);
+                Assert.That(WorldSavePlayerInventory.TryCreateReconnectKey(guid, new string('0', 32), out _), Is.False);
+                Assert.That(WorldSavePlayerInventory.TryCreateReconnectKey(guid, guid, out string other), Is.True);
+                Assert.That(key, Is.Not.EqualTo(other));
+
+                SavedMultiplayerPlayerInventory loaded = service.Load(path).Data.MultiplayerPlayerInventories.Single();
+                Assert.That(loaded.PlayerId, Is.EqualTo(key));
+                Assert.That(WorldSaveService.CreateInventoryFromData(loaded.Inventory).GetSlot(1).Count, Is.EqualTo(2));
+                inventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 3));
+                Save(legacy);
+                string file = Directory.GetFiles(players, "mp_*.json").Single();
+                Assert.That(Path.GetFileName(file), Is.EqualTo("mp_" + key + ".json").And.Not.Contains(token));
+                Assert.That(File.ReadAllText(file), Does.Not.Contain(token));
+
+                // Interrupted after writing the new record, before pruning the old one.
+                File.WriteAllText(previous, original);
+                loaded = service.Load(path).Data.MultiplayerPlayerInventories.Single();
+                Assert.That(WorldSaveService.CreateInventoryFromData(loaded.Inventory).GetSlot(1).Count, Is.EqualTo(3));
+                Save(loaded.PlayerId);
+                Assert.That(File.Exists(previous), Is.False);
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
+        public void FailedOrAmbiguousReplacementPreservesOtherPlayerFiles()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var inventory = new Inventory(ItemRegistry.Default);
+                var world = CreateDefaultWorld();
+                void Save(params string[] ids) => service.Save(path, "multi", world, inventory,
+                    additionalPlayerInventories: ids.Select(id => new WorldSavePlayerInventory(id, inventory)).ToArray());
+                Save("original");
+                string players = Path.Combine(path, "players");
+                string existing = Path.Combine(players, "mp_original.json");
+                string original = File.ReadAllText(existing);
+                Assert.Throws<System.ArgumentException>(() => Save("same/name", "same_name"));
+                Assert.That(File.ReadAllText(existing), Is.EqualTo(original));
+                Directory.CreateDirectory(Path.Combine(players, "mp_busy.json"));
+                Assert.That(() => Save("busy"), Throws.InstanceOf<IOException>().Or.InstanceOf<System.UnauthorizedAccessException>());
+                Assert.That(File.ReadAllText(existing), Is.EqualTo(original));
+                Assert.That(Directory.GetFiles(players, "*.tmp"), Is.Empty);
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
+        public void RefusesUnboundedMetadataOrInvalidPlayerSlotsBeforeRestoringWorld()
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var inventory = new Inventory(ItemRegistry.Default);
+                inventory.SetSlot(0, new ItemStack(ItemId.ReedwoodPickaxe, 1));
+                service.Save(path, "bounds", CreateDefaultWorld(), inventory);
+                string file = Path.Combine(path, "players", "local_player.json");
+                VxlwPlayerSave player = JsonUtility.FromJson<VxlwPlayerSave>(File.ReadAllText(file));
+                player.Slots[0].Durability = -1;
+                File.WriteAllText(file, JsonUtility.ToJson(player));
+                Assert.That(service.Load(path).Error, Does.Contain("durability"));
+                File.WriteAllText(file, "");
+                Assert.That(service.Load(path).Success, Is.False);
+                using (FileStream stream = File.OpenWrite(file))
+                    stream.SetLength(1024 * 1024 + 1);
+                Assert.That(service.Load(path).Success, Is.False);
+                string manifestPath = Path.Combine(path, "manifest.json");
+                VxlwManifest manifest = JsonUtility.FromJson<VxlwManifest>(File.ReadAllText(manifestPath));
+                manifest.Width = int.MaxValue;
+                File.WriteAllText(manifestPath, JsonUtility.ToJson(manifest));
+                Assert.That(service.Load(path).Error, Does.Contain("dimensions"));
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(512, 128, 512, true)]
+        [TestCase(128, 256, 128, true)]
+        [TestCase(512, 256, 512, false)]
+        [TestCase(int.MaxValue, 128, int.MaxValue, false)]
+        [TestCase(0, 128, 512, false)]
+        public void RuntimeBudgetCoversAllQuestPresets(int width, int height, int depth, bool allowed)
+        {
+            Assert.That(WorldBounds.FitsRuntimeBudget(width, height, depth), Is.EqualTo(allowed));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AStackOutsideTheRuntimeCapacityCannotReplaceAUsableSave(bool shared)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService();
+                var world = CreateDefaultWorld();
+                int capacity = shared ? Inventory.SharedCrateSlotCount : Inventory.DefaultSlotCount;
+                var bag = new Inventory(slotCount: capacity + 1);
+                var extras = new WorldSaveExtras { SharedCrateInventory = shared ? bag : null };
+                var player = shared ? new Inventory() : bag;
+                bag.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1));
+                service.Save(path, "valid", world, player, extras: extras);
+                bag.SetSlot(capacity, new ItemStack(ItemId.FieldBandage, 1));
+                Assert.Throws<System.InvalidOperationException>(() =>
+                    service.Save(path, "overflow", world, player, extras: extras));
+                var result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                Assert.That(result.Data.WorldName, Is.EqualTo("valid"));
+                var saved = shared ? result.Data.SharedCrateInventory : result.Data.PlayerInventory;
+                Assert.That(saved.Slots, Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
         public void SaveThenLoadReproducesSharedCrateInventory()
         {
             string path = CreateTempSavePath();
@@ -1458,6 +1607,110 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ContentsSurviveAllStorageRoutesAndDeletedContainersStayDeleted()
+        {
+            string path = CreateTempSavePath();
+            var service = new WorldSaveService();
+            var world = CreateDefaultWorld();
+            var bag = new Inventory(ItemRegistry.Default);
+            var tagged = new ItemStack(ItemId.WorkPlank, 3, ItemId.ClayLump);
+            var ordinary = new ItemStack(ItemId.WorkPlank, 1);
+            bag.SetSlot(1, tagged);
+            bag.SetSlot(2, ordinary);
+            var pos = new BlockPosition(1, 2, 3);
+            var store = new ContainerInventoryStore();
+            store.GetOrCreate(pos).SetSlot(0, tagged);
+            var extras = new WorldSaveExtras
+            {
+                SharedCrateInventory = bag,
+                Stations = new[]
+                {
+                    new VxlwStation { X = 1, Y = 2, Z = 4, StationType = "ClayKiln",
+                        Inputs = new[] { WorldSaveStateMapper.ToSavedSlot(tagged) },
+                        Output = WorldSaveStateMapper.ToSavedSlot(tagged) }
+                }
+            };
+
+            try
+            {
+                service.Save(path, "store", world, bag, survivalSnapshot: bag,
+                    containers: WorldSaveContainerMapper.BuildSavedContainers(store), extras: extras);
+                WorldLoadResult result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                Assert.That(result.CreateInventory().GetSlot(1), Is.EqualTo(tagged));
+                Assert.That(result.CreateInventory().GetSlot(2), Is.EqualTo(ordinary));
+                Assert.That(result.Data.PlayerInventory.SurvivalInventorySnapshot[0].ContentId,
+                    Is.EqualTo(ItemId.ClayLump.Value));
+                Assert.That(WorldSaveService.CreateInventoryFromData(result.Data.SharedCrateInventory).GetSlot(1),
+                    Is.EqualTo(tagged));
+                var station = WorldSaveStateMapper.FromSavedStations(result.Data.Stations).Single();
+                Assert.That(station.Inputs[0], Is.EqualTo(tagged));
+                Assert.That(station.Output, Is.EqualTo(tagged));
+                var items = WorldSaveContainerMapper.BuildRestoredContainers(result.Data.Containers);
+                Assert.That(items.Single().Items.Single(), Is.EqualTo(tagged));
+
+                store.Remove(pos);
+                service.Save(path, "store", world, bag,
+                    containers: WorldSaveContainerMapper.BuildSavedContainers(store));
+                result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                Assert.That(result.Data.Containers, Is.Null.Or.Empty);
+                Assert.That(File.Exists(Path.Combine(path, "dimensions", "main", "containers.json")), Is.False);
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(44)]
+        public void DeathCacheReloadPreservesPageCapacityStacksAndHoles(int used)
+        {
+            string path = CreateTempSavePath();
+            var service = new WorldSaveService();
+            var pos = new BlockPosition(1, 2, 3);
+            var store = new ContainerInventoryStore();
+            var cache = new Inventory(ItemRegistry.Default, Inventory.DefaultSlotCount, 0);
+            store.Set(pos, cache);
+            for (int n = 0; n < used; n++)
+                cache.SetSlot(cache.SlotCount - 1 - n, new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(1 + n % 8));
+            var root = new GameObject("Death cache restore");
+            try
+            {
+                service.Save(path, "cache", CreateDefaultWorld(), new Inventory(ItemRegistry.Default),
+                    containers: WorldSaveContainerMapper.BuildSavedContainers(store));
+                WorldLoadResult result = service.Load(path);
+                Assert.That(result.Success, Is.True, result.Error);
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.RestoreContainerStore(WorldSaveContainerMapper.BuildRestoredContainers(result.Data.Containers,
+                    (_, _) => Assert.Fail("Valid empty slots must survive decoding.")));
+                Inventory loaded = manager.ContainerStore.GetOrNull(pos);
+                Assert.That(loaded.SlotCount, Is.EqualTo(Inventory.DefaultSlotCount));
+                Assert.That(loaded.HotbarSlotCount, Is.Zero);
+                for (int n = 0; n < cache.SlotCount; n++)
+                    Assert.That(loaded.GetSlot(n), Is.EqualTo(cache.GetSlot(n)), $"slot {n}");
+
+                // Earlier alpha saves omitted unoccupied slots, even for a death cache.
+                var legacy = Enumerable.Repeat(new SavedContainerSlot
+                {
+                    CanonicalId = ItemId.FlintAxe.Value, Count = 1, Durability = 4
+                }, 31).ToArray();
+                manager.RestoreContainerStore(WorldSaveContainerMapper.BuildRestoredContainers(new[]
+                {
+                    new SavedContainer { X = pos.X, Y = pos.Y, Z = pos.Z, Slots = legacy }
+                }));
+                Assert.That(manager.ContainerStore.GetOrNull(pos).CountOf(ItemId.FlintAxe), Is.EqualTo(31));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
         public void ContainerMapperPersistsEmptyContainersAndSlots()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
@@ -1505,7 +1758,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(entry.Position, Is.EqualTo(new BlockPosition(2, 3, 4)));
             var items = entry.Items.ToArray();
             Assert.That(items, Has.Length.EqualTo(1));
-            Assert.That(items[0].ItemId, Is.EqualTo("reedwood_axe"));
+            Assert.That(items[0].ItemId, Is.EqualTo(ItemId.ReedwoodAxe));
             Assert.That(items[0].Count, Is.EqualTo(1));
             Assert.That(items[0].Durability, Is.EqualTo(9));
             Assert.That(invalidSlots, Is.EqualTo(2));
@@ -1561,8 +1814,9 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [Test]
-        public void OutOfBoundsRegionDeltaReturnsControlledFailure()
+        [TestCase(1000)]
+        [TestCase(1 << 28)]
+        public void OutOfBoundsRegionDeltaReturnsControlledFailure(int badChunk)
         {
             string path = CreateTempSavePath();
             VoxelWorld world = CreateDefaultWorld();
@@ -1578,7 +1832,7 @@ namespace Blockiverse.Tests.EditMode
                 string regionsDir = Path.Combine(path, "dimensions", "main", "regions");
                 string regionPath = Directory.GetFiles(regionsDir, "r.*.vxlr")[0];
                 VxlwRegionFile region = JsonUtility.FromJson<VxlwRegionFile>(File.ReadAllText(regionPath));
-                region.Chunks[0].ChunkX = 1000;
+                region.Chunks[0].ChunkX = badChunk;
                 File.WriteAllText(regionPath, JsonUtility.ToJson(region, prettyPrint: true));
 
                 WorldLoadResult result = new WorldSaveService().Load(path);
@@ -1611,6 +1865,57 @@ namespace Blockiverse.Tests.EditMode
 
                 Assert.That(result.Success, Is.False);
                 Assert.That(result.Error, Does.Contain("corrupt"));
+            }
+            finally
+            {
+                DeleteIfExists(path);
+            }
+        }
+
+        [Test]
+        public void WorldSnapshotPreservesDroppedItemsWithoutExtendingTheirLifetimes()
+        {
+            string path = CreateTempSavePath();
+            var world = CreateDefaultWorld();
+            var service = new WorldSaveService();
+            var tagged = new ItemStack(ItemId.WorkPlank, 2, ItemId.ClayLump);
+            var item = new VxlwGroundItem
+            {
+                X = 1.25f, Y = 2.5f, Z = 3.75f,
+                Stack = WorldSaveStateMapper.ToSavedSlot(tagged),
+                RemainingTicks = 275, ProtectionTicks = 3, LocalOwner = true
+            };
+            var extras = new WorldSaveExtras { GroundItems = new[] { item } };
+            try
+            {
+                var snapshot = service.CaptureSnapshot(path, "drops", world, extras: extras);
+                item.Stack.Count = 1;
+                item.RemainingTicks = 0;
+                service.Save(snapshot);
+                WorldLoadResult loaded = service.Load(path);
+                Assert.That(loaded.Success, Is.True, loaded.Error);
+                var restored = loaded.Data.GroundItems.Single();
+                Assert.That(WorldSaveStateMapper.FromSavedSlot(restored.Stack), Is.EqualTo(tagged));
+                Assert.That(restored.RemainingTicks, Is.EqualTo(275));
+                Assert.That(restored.ProtectionTicks, Is.EqualTo(3));
+                Assert.That(restored.LocalOwner, Is.True);
+                Assert.That(restored.X, Is.EqualTo(1.25f));
+                Assert.Throws<IOException>(() => service.CaptureSnapshot(path, "expired", world, extras: extras));
+                item.RemainingTicks = 50;
+                item.X = float.NaN;
+                Assert.Throws<IOException>(() => service.CaptureSnapshot(path, "invalid position", world, extras: extras));
+                extras.GroundItems = new VxlwGroundItem[GroundItemStore.MaxSavedItems + 1];
+                Assert.Throws<IOException>(() => service.CaptureSnapshot(path, "too many", world, extras: extras));
+
+                string simulation = Path.Combine(path, "dimensions", "main", "simulation.json");
+                var json = JsonUtility.FromJson<VxlwSimulationFile>(File.ReadAllText(simulation));
+                json.GroundItems[0].Stack.Count = int.MaxValue;
+                File.WriteAllText(simulation, JsonUtility.ToJson(json));
+                Assert.That(service.Load(path).Success, Is.False);
+
+                service.Save(path, "cleared", world);
+                Assert.That(File.Exists(simulation), Is.False);
+                Assert.That(service.Load(path).Data.GroundItems, Is.Null);
             }
             finally
             {

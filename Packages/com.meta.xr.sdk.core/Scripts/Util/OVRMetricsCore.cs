@@ -340,7 +340,10 @@ public class OVRMetricsCore
 
     private static bool IsMetricAvailable(bool developmentOnly)
     {
-#if DEVELOPMENT_BUILD
+        // Reconstructs historic bare DEVELOPMENT_BUILD (dev-player-only): pre-6.6, DEBUG was
+        // auto-injected for UNITY_EDITOR || DEVELOPMENT_BUILD, so (DEBUG && !UNITY_EDITOR)
+        // == DEVELOPMENT_BUILD; on 6.6+, UNITY_ENABLE_CHECKS covers checks-enabled players.
+#if (UNITY_ENABLE_CHECKS || DEBUG) && !UNITY_EDITOR
         return true;
 #else
         return !developmentOnly;

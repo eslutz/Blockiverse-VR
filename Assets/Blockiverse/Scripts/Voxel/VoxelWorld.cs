@@ -17,6 +17,13 @@ namespace Blockiverse.Voxel
         public BlockId NewBlock { get; }
     }
 
+    // Region files contain edits only. Missing revision fields identify pre-revision worlds.
+    public enum TerrainRevision
+    {
+        Original = 0,
+        SpacedVegetation = 1
+    }
+
     public sealed class VoxelWorld
     {
         readonly BlockId[] blocks;
@@ -28,20 +35,26 @@ namespace Blockiverse.Voxel
         // never outlive the block that owned it and re-attach to whatever is placed next.
         readonly Dictionary<BlockPosition, int> blockStates = new();
 
-        public VoxelWorld(WorldBounds bounds, int chunkSize, int seed)
+        public VoxelWorld(WorldBounds bounds, int chunkSize, int seed,
+            TerrainRevision terrainRevision = TerrainRevision.Original)
         {
             if (chunkSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
 
+            if (terrainRevision != TerrainRevision.Original && terrainRevision != TerrainRevision.SpacedVegetation)
+                throw new ArgumentOutOfRangeException(nameof(terrainRevision));
+
+            TerrainRevision = terrainRevision;
             Bounds = bounds;
             ChunkSize = chunkSize;
             Seed = seed;
-            blocks = new BlockId[bounds.Width * bounds.Height * bounds.Depth];
+            blocks = new BlockId[checked(bounds.Width * bounds.Height * bounds.Depth)];
         }
 
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
         public int Seed { get; }
+        public TerrainRevision TerrainRevision { get; }
 
         public event Action<BlockChange> BlockChanged;
 

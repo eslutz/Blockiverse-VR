@@ -30,6 +30,49 @@ namespace Blockiverse.Tests.EditMode
             AssertSurfaceMaskMarksExactlyTheTopQuads(fluid, topPlaneY: 3.0f);
         }
 
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        public void WaterSurfaceUvsJoinAtChunkEdgesAndStayInsideTheFamilyTile(FluidFamily family)
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 11);
+            var registry = BlockRegistry.Default;
+            var tile = BlockVisualAtlas.GetTileRect(FluidBlocks.SourceOf(family));
+            for (int x = 12; x < 20; x++)
+            for (int z = 3; z < 10; z++)
+                world.SetBlock(new BlockPosition(x, 5, z),
+                    x < 16 ? FluidBlocks.SourceOf(family) : FluidBlocks.FlowOf(family), trackChange: false);
+
+            var corners = new Dictionary<Vector3, Vector2>();
+            int seams = 0;
+            for (int cx = 0; cx < 2; cx++)
+            {
+                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(cx, 0, 0), out ChunkMeshData fluid);
+                for (int face = 0; face < fluid.FaceCount; face++)
+                {
+                    int start = face * 4;
+                    if (fluid.Vertices[start].y != 6 || fluid.Vertices[start + 1].y != 6 ||
+                        fluid.Vertices[start + 2].y != 6 || fluid.Vertices[start + 3].y != 6) continue;
+                    for (int i = start; i < start + 4; i++)
+                    {
+                        var corner = fluid.Vertices[i];
+                        Vector2 uv = fluid.Uvs[i];
+                        Assert.That(uv.x, Is.InRange(tile.xMin, tile.xMax));
+                        Assert.That(uv.y, Is.InRange(tile.yMin, tile.yMax));
+                        if (corners.TryGetValue(corner, out var existing))
+                        {
+                            Assert.That(uv, Is.EqualTo(existing));
+                            if (cx == 1 && corner.x == 16) seams++;
+                        }
+                        else corners.Add(corner, uv);
+                    }
+                }
+            }
+            Assert.That(corners.Count, Is.EqualTo(9 * 8));
+            Assert.That(seams, Is.AtLeast(8));
+            Assert.That(corners.Values.Distinct().Count(), Is.GreaterThan(60),
+                "A repeating single-block water tile uses the same four coordinates everywhere.");
+        }
+
         [Test]
         public void WaterUnderASolidCeilingEmitsNoMaskedVertex()
         {

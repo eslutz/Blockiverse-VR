@@ -35,7 +35,7 @@ using UnityEngine;
 ///
 /// This custom extension was chosen to differentiate the system haptics clips from other custom <c>.haptic</c> clips
 /// used in a Unity project, and thus to avoid conflicts with the <c>.haptic</c> importer script of the
-/// <a href="https://developers.meta.com/horizon/documentation/unity/unity-haptics-sdk/">Meta XR Haptics SDK</a>.
+/// <a href="https://developers.meta.com/vr/documentation/unity/unity-haptics-sdk/">Meta XR Haptics SDK</a>.
 /// </remarks>
 [ScriptedImporter(version: 3, ext: "systemhaptic", AllowCaching = true)]
 public class SystemHapticsClipImporter : ScriptedImporter

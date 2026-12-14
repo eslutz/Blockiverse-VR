@@ -17,7 +17,7 @@ namespace Blockiverse.Tests.PlayMode
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
 
-            BlockiverseInputRig inputRig = Object.FindFirstObjectByType<BlockiverseInputRig>();
+            BlockiverseInputRig inputRig = Object.FindAnyObjectByType<BlockiverseInputRig>();
             Assert.That(inputRig, Is.Not.Null);
             Assert.That(inputRig.InputActions, Is.Not.Null);
             Assert.That(inputRig.InputActions.enabled, Is.True);
@@ -29,8 +29,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
 
             BlockiverseControllerAnchor[] anchors = Object.FindObjectsByType<BlockiverseControllerAnchor>(
-                FindObjectsInactive.Include,
-                FindObjectsSortMode.None);
+                FindObjectsInactive.Include);
 
             Assert.That(anchors, Has.Length.EqualTo(2));
             Assert.That(anchors, Has.Some.Matches<BlockiverseControllerAnchor>(anchor => anchor.Role == BlockiverseControllerRole.Left));

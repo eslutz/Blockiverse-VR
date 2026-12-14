@@ -35,7 +35,7 @@ namespace Blockiverse.Tests.Networking.EditMode
             Assert.That(avatarRig.LeftHandAnchor, Is.Not.Null);
             Assert.That(avatarRig.RightHandAnchor, Is.Not.Null);
             Renderer[] renderers = avatarRig.FallbackRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
-            Assert.That(renderers, Has.Length.GreaterThanOrEqualTo(4));
+            Assert.That(renderers, Has.Length.EqualTo(2), "A local rig only needs its two hands.");
             Assert.That(renderers, Has.All.Matches<Renderer>(renderer => !renderer.enabled));
         }
 
@@ -58,6 +58,20 @@ namespace Blockiverse.Tests.Networking.EditMode
                 renderer.transform.name == "Fallback Head" && renderer.enabled));
             Assert.That(renderers, Has.None.Matches<Renderer>(renderer =>
                 renderer.transform.name == "Fallback Body" && renderer.enabled));
+        }
+
+        [Test]
+        public void SwitchingAvatarModesPreservesTrackedPoseWithoutRebuildingHands()
+        {
+            BlockiverseNetworkAvatarRig rig = CreateAvatarRig();
+            Pose hand = new(new Vector3(.56f, 1.53f, .12f), Quaternion.Euler(0, 0, 33));
+            rig.SetLocalRigPose(new Pose(Vector3.up * 1.7f, Quaternion.identity), Pose.identity, hand);
+            Transform anchor = rig.RightHandAnchor;
+            rig.SetMetaAvatarAvailable(true);
+            rig.SetMetaAvatarAvailable(false);
+            Assert.That(rig.RightHandAnchor, Is.SameAs(anchor));
+            Assert.That(anchor.localPosition, Is.EqualTo(hand.position));
+            Assert.That(rig.TrackedBody.RightHand.LocalPosition, Is.EqualTo(hand.position));
         }
 
         [Test]
@@ -216,6 +230,7 @@ namespace Blockiverse.Tests.Networking.EditMode
             // retransmit, and a retransmitted stale pose is actively worse than none.
             Assert.That(submit.GetCustomAttribute<RpcAttribute>()?.Delivery, Is.EqualTo(RpcDelivery.Unreliable));
             Assert.That(receive.GetCustomAttribute<RpcAttribute>()?.Delivery, Is.EqualTo(RpcDelivery.Unreliable));
+            Assert.That(receive.GetCustomAttribute<RpcAttribute>()?.InvokePermission, Is.EqualTo(RpcInvokePermission.Server));
 
             // The universal-RPC migration must not have quietly widened who can publish a pose:
             // the old [ServerRpc] required ownership by default, the new attribute does not.
@@ -290,6 +305,34 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void NestedTrackingUsesTheRigUnderTheSceneContainer()
+        {
+            var avatar = CreateAvatarRig();
+            var container = new GameObject("Scene container");
+            try
+            {
+                container.transform.position = new Vector3(30f, 3f, 40f);
+                var localRig = CreateTrackingChild(container.transform, "Nested player", new Vector3(4f, 0f, 1f));
+                var offset = CreateTrackingChild(localRig, "Camera Offset", Vector3.zero);
+                var head = CreateTrackingChild(offset, "Main Camera", new Vector3(.06f, 1.65f, .1f));
+                avatar.ConfigureTrackingSources(head, null, null);
+                avatar.RefreshLocalTrackingPose();
+                AssertVector3Approximately(avatar.transform.position, localRig.position);
+                AssertVector3Approximately(avatar.HeadAnchor.localPosition, head.localPosition);
+                var localAvatar = localRig.gameObject.AddComponent<BlockiverseNetworkAvatarRig>();
+                localAvatar.ConfigureTrackingSources(head, null, null);
+                var before = localRig.position;
+                localAvatar.RefreshLocalTrackingPose();
+                AssertVector3Approximately(localRig.position, before);
+                AssertVector3Approximately(localAvatar.HeadAnchor.localPosition, head.localPosition);
+            }
+            finally
+            {
+                Object.DestroyImmediate(container);
+            }
+        }
+
+        [Test]
         public void ParentedTrackingSourcesMoveAvatarRootBeforeLocalAnchorPose()
         {
             BlockiverseNetworkAvatarRig avatarRig = CreateAvatarRig();
@@ -348,6 +391,38 @@ namespace Blockiverse.Tests.Networking.EditMode
             finally
             {
                 Object.DestroyImmediate(rigRoot);
+            }
+        }
+
+        [Test]
+        public void MissingControllerCannotBorrowAnUnrelatedHandAndCanRejoinLocally()
+        {
+            BlockiverseNetworkAvatarRig avatar = CreateAvatarRig();
+            var local = new GameObject("Local Tracking");
+            var unrelated = new GameObject("Other Tracking");
+            try
+            {
+                Transform offset = CreateTrackingChild(local.transform, "Camera Offset", Vector3.zero);
+                Transform head = CreateTrackingChild(offset, "Main Camera", Vector3.up);
+                Transform right = CreateTrackingChild(offset, "Right Controller", new Vector3(.25f, 1.1f, .2f));
+                CreateTrackingChild(unrelated.transform, "Left Controller", new Vector3(14f, 8f, 9f));
+                avatar.ConfigureTrackingSources(local.transform, head, null, right);
+                avatar.RefreshLocalTrackingPose();
+                AssertVector3Approximately(avatar.LeftHandAnchor.localPosition,
+                    BlockiverseNetworkAvatarRig.AvatarPose.Default.LeftHandLocalPosition);
+
+                Transform left = CreateTrackingChild(offset, "Left Controller", new Vector3(-.25f, 1.2f, .3f));
+                avatar.RefreshLocalTrackingPose();
+                AssertVector3Approximately(avatar.LeftHandAnchor.localPosition, left.localPosition);
+                Object.DestroyImmediate(left.gameObject);
+                avatar.RefreshLocalTrackingPose();
+                AssertVector3Approximately(avatar.LeftHandAnchor.localPosition,
+                    BlockiverseNetworkAvatarRig.AvatarPose.Default.LeftHandLocalPosition);
+            }
+            finally
+            {
+                Object.DestroyImmediate(local);
+                Object.DestroyImmediate(unrelated);
             }
         }
 
@@ -444,6 +519,58 @@ namespace Blockiverse.Tests.Networking.EditMode
 
             Assert.That(float.IsNaN(degenerate.x), Is.False);
             Assert.That(Quaternion.Angle(degenerate, Quaternion.identity), Is.LessThan(0.5f));
+        }
+
+        [Test]
+        public void InvalidTransformsDoNotPoisonRemotePoseOrSequence()
+        {
+            var rig = CreateAvatarRig();
+            var bad = BlockiverseNetworkAvatarRig.AvatarPose.Default;
+            bad.Sequence = 10;
+            bad.RootPosition = new Vector3(float.NaN, 0f, 0f);
+            rig.ApplyRemotePose(bad);
+            Assert.That(rig.HasFreshRemotePose, Is.False);
+            bad.RootPosition = Vector3.zero;
+            bad.RootRotation = default;
+            rig.ApplyRemotePose(bad);
+            Assert.That(rig.HasFreshRemotePose, Is.False);
+            var valid = BlockiverseNetworkAvatarRig.AvatarPose.Default;
+            valid.Sequence = 9;
+            rig.ApplyRemotePose(valid);
+            Assert.That(rig.HasFreshRemotePose, Is.True);
+        }
+
+        [Test]
+        public void RemoteReachNeedsAFirstPose()
+        {
+            var rig = CreateAvatarRig();
+            rig.IsSpawnedForTest = true;
+            var player = rig.gameObject.AddComponent<NetworkObject>();
+            rig.RefreshAvatarMode();
+            Assert.That(BlockiverseNetworkAvatarRig.TryResolvePlayerHeadWorldPosition(player, out _), Is.False);
+        }
+
+        [Test]
+        public void RemoteReachFollowsTheLatestReportedHeadDuringTeleport()
+        {
+            var rig = CreateAvatarRig();
+            rig.IsSpawnedForTest = true;
+            var player = rig.gameObject.AddComponent<NetworkObject>();
+            rig.RefreshAvatarMode();
+            var pose = BlockiverseNetworkAvatarRig.AvatarPose.Default;
+            pose.Sequence = 31;
+            rig.ApplyRemotePose(pose);
+            var destination = pose;
+            destination.Sequence++;
+            destination.RootPosition = new Vector3(20f, 2f, 15f);
+            destination.RootRotation = Quaternion.Euler(0, 90, 0);
+            destination.HeadLocalPosition = new Vector3(.55f, 1.62f, .13f);
+            rig.ApplyRemotePose(destination);
+            rig.ApplyRemotePose(pose);
+            Assert.That(BlockiverseNetworkAvatarRig.TryResolvePlayerHeadWorldPosition(player, out var position), Is.True);
+            AssertVector3Approximately(position,
+                destination.RootPosition + destination.RootRotation * destination.HeadLocalPosition);
+            AssertVector3Approximately(rig.HeadAnchor.position, pose.HeadLocalPosition);
         }
 
         [Test]

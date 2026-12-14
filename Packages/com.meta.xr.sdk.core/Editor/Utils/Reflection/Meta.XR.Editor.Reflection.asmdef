@@ -1,7 +1,9 @@
 {
     "name": "Meta.XR.Editor.Reflection",
     "rootNamespace": "",
-    "references": [],
+    "references": [
+        "Oculus.VR"
+    ],
     "includePlatforms": [
         "Editor"
     ],

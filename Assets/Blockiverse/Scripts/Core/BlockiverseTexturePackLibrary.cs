@@ -64,16 +64,16 @@ namespace Blockiverse.Core
 
         /// <summary>
         /// Where packs are read from. Computed once because
-        /// <see cref="Application.persistentDataPath"/> is fixed for the life of the process and
+        /// <see cref="BlockiversePlayerStorage.Root"/> is fixed for the life of the process and
         /// is not cheap.
         /// </summary>
         public static string PackRoot =>
-            packRootOverride ?? Path.Combine(Application.persistentDataPath, PackRootDirectoryName);
+            packRootOverride ?? Path.Combine(BlockiversePlayerStorage.Root, PackRootDirectoryName);
 
         /// <summary>
         /// Points the library at a temporary directory. Mirrors
         /// <c>BlockiverseTrace.SetDiagnosticsDirectoryForTesting</c> so that no test ever writes
-        /// into the real <see cref="Application.persistentDataPath"/>.
+        /// into the real <see cref="BlockiversePlayerStorage.Root"/>.
         /// </summary>
         public static void SetPackRootForTesting(string path) => packRootOverride = path;
 

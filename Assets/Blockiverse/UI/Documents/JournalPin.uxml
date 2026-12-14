@@ -1,0 +1,21 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
+    <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air" picking-mode="Ignore">
+        <engine:VisualElement name="bv-pin" class="hs-paper jp-card jr-compact" picking-mode="Ignore">
+            <engine:VisualElement class="jp-heading" picking-mode="Ignore">
+                <bv:JournalSymbol symbol="Pin" class="jp-symbol" picking-mode="Ignore" />
+                <engine:Label name="bv-pin-label" text="PINNED RECIPE" class="hs-kicker" picking-mode="Ignore">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.pinned" />
+                    </Bindings>
+                </engine:Label>
+            </engine:VisualElement>
+            <engine:VisualElement class="jr-heading" picking-mode="Ignore">
+                <engine:VisualElement name="bv-output-art" class="jr-output-art" picking-mode="Ignore" />
+                <engine:Label name="bv-output-title" class="hs-display jr-name" picking-mode="Ignore" />
+                <engine:Label name="bv-output-count" class="jr-count" picking-mode="Ignore" />
+            </engine:VisualElement>
+            <engine:Label name="bv-requires-station" class="hs-caption jr-station" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-materials" class="jr-material-list" picking-mode="Ignore" />
+        </engine:VisualElement>
+    </engine:VisualElement>
+</engine:UXML>

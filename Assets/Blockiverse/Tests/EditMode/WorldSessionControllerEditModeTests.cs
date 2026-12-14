@@ -65,8 +65,7 @@ namespace Blockiverse.Tests.EditMode
 
             CreativeWorldManager worldManager = CreateWorldManager();
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager);
-            SetPrivateField(controller, "currentSavePath", savePath);
-            SetPrivateField(controller, "currentWorldName", "Single Player");
+            InvokePrivateMethod(controller, "BindSaveTarget", savePath, "Single Player");
 
             Assert.That(controller.HasActiveSession, Is.True);
 
@@ -86,8 +85,7 @@ namespace Blockiverse.Tests.EditMode
 
             CreativeWorldManager worldManager = CreateWorldManager();
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager);
-            SetPrivateField(controller, "currentSavePath", savePath);
-            SetPrivateField(controller, "currentWorldName", "Paused Single Player");
+            InvokePrivateMethod(controller, "BindSaveTarget", savePath, "Paused Single Player");
             var editedPosition = new BlockPosition(2, 2, 2);
             worldManager.World.SetBlock(editedPosition, BlockRegistry.LumenQuartzCluster);
 
@@ -95,9 +93,32 @@ namespace Blockiverse.Tests.EditMode
 
             WorldLoadResult result = new WorldSaveService().Load(savePath);
             Assert.That(result.Success, Is.True, result.Error);
-            VoxelWorld loaded = new VoxelWorld(worldManager.World.Bounds, worldManager.World.ChunkSize, worldManager.World.Seed);
+            VoxelWorld loaded = WorldSaveGeneration.Regenerate(result.Data).World;
+            Assert.That(loaded.TerrainRevision, Is.EqualTo(worldManager.World.TerrainRevision));
             result.ApplyTo(loaded);
             Assert.That(loaded.GetBlock(editedPosition), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
+        }
+
+        [TestCase(MenuActions.PauseReturnToTitle)]
+        [TestCase(MenuActions.DeathReturnToTitle)]
+        public void FailedSaveKeepsTheActiveWorldAndDoesNotReturnToTitle(string action)
+        {
+            BlockiverseMenuController menu = CreateMenuController();
+            var session = menu.GetComponent<BlockiverseWorldSessionController>();
+            session.Configure(menu, null);
+            SetPrivateField(session, "currentSavePath", "unsaved.vxlworld");
+            SetPrivateField(session, "currentWorldName", "Unsaved");
+            menu.EnterGameplay();
+            menu.OnMenuPressed();
+            menu.DispatchAction(action);
+            if (action == MenuActions.PauseReturnToTitle)
+                menu.DispatchAction(MenuActions.ConfirmAccept);
+
+            Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.False);
+            Assert.That(session.CurrentSavePath, Is.EqualTo("unsaved.vxlworld"));
+            Assert.That(menu.Router.InputTarget, Is.EqualTo(MenuActions.ErrorModal));
+            menu.DispatchAction(MenuActions.ErrorClose);
+            Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
         }
 
         [Test]
@@ -109,8 +130,7 @@ namespace Blockiverse.Tests.EditMode
             CreativeWorldManager worldManager = CreateWorldManager();
             BlockiverseMenuController menuController = CreateMenuControllerWithRecordedStatuses(out StatusRecordingFrontend frontend);
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager, menuController);
-            SetPrivateField(controller, "currentSavePath", savePath);
-            SetPrivateField(controller, "currentWorldName", "Pause Save");
+            InvokePrivateMethod(controller, "BindSaveTarget", savePath, "Pause Save");
 
             InvokePrivateMethod(controller, "HandleAction", MenuActions.PauseSaveGame);
 
@@ -152,6 +172,63 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(failureReason, Is.Not.Empty);
             Assert.That(controller.CurrentSavePath, Is.EqualTo(savePath));
             Assert.That(controller.HasActiveSession, Is.True);
+        }
+
+        [TestCase("manual")]
+        [TestCase("pause")]
+        [TestCase("autosave")]
+        [TestCase("quit")]
+        [TestCase("new terrain")]
+        public void LostWorldCannotReplaceASinglePlayerSave(string trigger)
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));
+            SetStaticField("savesRoot", tempRoot);
+            string savePath = Path.Combine(tempRoot, "Original.vxlworld");
+            var marker = new BlockPosition(4, 10, 4);
+            VoxelWorld original = CreateFlatBuilderWorld(seed: 4401);
+            original.SetBlock(marker, BlockRegistry.LumenQuartzCluster);
+            var storage = new WorldSaveService();
+            storage.Save(savePath, "Original", original, gameMode: "creative", worldPreset: "flat_builder");
+            CreativeWorldManager first = CreateWorldManager();
+            BlockiverseWorldSessionController session = CreateSessionController(first);
+            Assert.That(session.LoadSave(savePath), Is.True);
+            Assert.That(first.World.GetBlock(marker), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
+
+            if (trigger == "new terrain")
+                first.InitializeDefaultWorld();
+            else
+            {
+                Object.DestroyImmediate(worldObject);
+                CreateWorldManager();
+            }
+
+            switch (trigger)
+            {
+                case "autosave":
+                    SetPrivateField(session, "lastSaveTime", -WorldSaveService.AutoSaveIntervalSeconds - 1f);
+                    InvokeUnityMessage(session, "Update");
+                    InvokePrivateMethod(session, "WaitForAutoSave");
+                    break;
+                case "pause":
+                    InvokeUnityMessage(session, "OnApplicationPause", true);
+                    break;
+                case "quit":
+                    InvokeUnityMessage(session, "OnApplicationQuit");
+                    break;
+                default:
+                    Assert.That(session.SaveCurrentWorld(), Is.False);
+                    break;
+            }
+
+            WorldLoadResult disk = storage.Load(savePath);
+            Assert.That(disk.Success, Is.True, disk.Error);
+            Assert.That(disk.Data.Seed, Is.EqualTo(original.Seed));
+            VoxelWorld restored = CreateFlatBuilderWorld(original.Seed);
+            disk.ApplyTo(restored);
+            Assert.That(restored.GetBlock(marker), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
+            Assert.That(session.CurrentSavePath, Is.EqualTo(savePath));
+            Assert.That(session.LoadSave(savePath), Is.EqualTo(trigger == "new terrain"),
+                "A destroyed world needs explicit reconfiguration before loading.");
         }
 
         [Test]
@@ -252,6 +329,21 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(resolved, Is.True);
             Assert.That(args[1], Is.EqualTo(secondPath));
+
+            var row = new WorldSaveSummary(selected.Name, selected.Seed, selected.GameMode, selected.Difficulty,
+                selected.DayCount, selected.LastPlayedUtc, selected.CreatedUtc, Path.GetFileName(secondPath));
+            object[] pinned = { row, null };
+            Assert.That((bool)resolver.Invoke(controller, pinned), Is.True);
+            Assert.That(pinned[1], Is.EqualTo(secondPath));
+            Directory.Move(secondPath, Path.Combine(tempRoot, "Moved.vxlworld"));
+            Assert.That((bool)resolver.Invoke(controller, pinned), Is.False,
+                "A stale row cannot fall back to a different same-named world.");
+            Assert.That(pinned[1], Is.Null);
+            new WorldSaveService().Save(secondPath, "Shared Name", CreateFlatBuilderWorld(seed: 6103),
+                gameMode: "creative", worldPreset: "flat_builder");
+            Assert.That((bool)resolver.Invoke(controller, pinned), Is.False,
+                "The folder now belongs to a different world.");
+            Assert.That(pinned[1], Is.Null);
         }
 
         [Test]
@@ -312,6 +404,37 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void DetailsOperationsRequireARealSiblingSaveAndKeepTheOriginalDuringDuplication()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-save-actions-" + System.Guid.NewGuid().ToString("N"));
+            string source = Path.Combine(tempRoot, "Home.vxlworld");
+            string duplicate = Path.Combine(tempRoot, "Copy.vxlworld");
+            string renamed = Path.Combine(tempRoot, "River.vxlworld");
+            Directory.CreateDirectory(source);
+            File.WriteAllText(Path.Combine(source, "manifest.json"), "{}");
+            Assert.That(WorldSaveService.TryRenameSave(source, renamed, "River"), Is.False);
+            Assert.That(WorldSaveService.TryDuplicateSave(source, duplicate, "Copy"), Is.False);
+            Assert.That(WorldSaveService.TryDeleteSave(source), Is.False);
+            Assert.That(Directory.Exists(source), Is.True);
+            Assert.That(Directory.Exists(duplicate) || Directory.Exists(renamed), Is.False);
+
+            var service = new WorldSaveService();
+            service.Save(source, "Home", CreateFlatBuilderWorld(seed: 6104),
+                gameMode: "creative", worldPreset: "flat_builder");
+            Assert.That(WorldSaveService.TryDuplicateSave(source, Path.Combine(source, "Nested.vxlworld"), "Bad"), Is.False);
+            Assert.That(WorldSaveService.TryDuplicateSave(source, duplicate, "Copy"), Is.True);
+            Assert.That(WorldSaveService.TryRenameSave(source, duplicate, "Occupied"), Is.False);
+            Assert.That(service.Load(duplicate).Data.WorldName, Is.EqualTo("Copy"));
+            Assert.That(service.Load(source).Data.WorldName, Is.EqualTo("Home"));
+            Assert.That(WorldSaveService.TryRenameSave(duplicate, renamed, "River"), Is.True);
+            Assert.That(service.Load(renamed).Data.WorldName, Is.EqualTo("River"));
+            Assert.That(WorldSaveService.EnumerateSaves(tempRoot), Has.Count.EqualTo(2));
+            Assert.That(WorldSaveService.TryDeleteSave(renamed), Is.True);
+            Assert.That(service.Load(source).Success, Is.True);
+            Assert.That(Directory.GetDirectories(tempRoot), Has.Length.EqualTo(1));
+        }
+
+        [Test]
         public void WorldSaveSlotServiceSanitizesDirectoriesButPreservesDisplayNames()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-save-slots-" + System.Guid.NewGuid().ToString("N"));
@@ -326,6 +449,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(secondName, Is.EqualTo("Bad/Name (2)"));
             Assert.That(Path.GetFileName(secondPath), Is.EqualTo("Bad_Name (2).vxlworld"));
             Assert.That(unicodeName, Is.EqualTo("Café Village"));
+            Assert.That(WorldSaveSlotService.SanitizeFileName("con"), Is.EqualTo("_con"));
+            Assert.That(WorldSaveSlotService.SanitizeFileName("COM9.world"), Is.EqualTo("_COM9.world"));
+            Assert.That(WorldSaveSlotService.SanitizeFileName("COM10"), Is.EqualTo("COM10"));
+            Assert.That(WorldSaveSlotService.SanitizeFileName(new string('x', 4096)), Has.Length.LessThan(100));
             Assert.That(Path.GetFileName(unicodePath), Is.EqualTo("Caf_ Village.vxlworld"));
         }
 

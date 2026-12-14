@@ -31,6 +31,8 @@ namespace Blockiverse.Server
         readonly BlockiverseServerAccessControl accessControl;
 
         Socket listener;
+        string boundSocketPath;
+        ulong boundSocketInode;
         volatile bool running;
 
         sealed class PendingCommand
@@ -117,12 +119,11 @@ namespace Blockiverse.Server
 
             try
             {
-                // A leftover socket file from an unclean stop would block the bind.
-                if (File.Exists(path))
-                    File.Delete(path);
-
+                BlockiverseAdminSocketFile.Prepare(path);
                 listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
                 listener.Bind(new UnixDomainSocketEndPoint(path));
+                boundSocketInode = BlockiverseAdminSocketFile.Secure(path);
+                boundSocketPath = path;
                 listener.Listen(4);
                 StartReader(AcceptSocketClients, "blockiverse-admin-socket");
 
@@ -133,6 +134,8 @@ namespace Blockiverse.Server
             }
             catch (Exception exception)
             {
+                listener?.Dispose();
+                listener = null;
                 BlockiverseLog.Warning(
                     BlockiverseLogCategory.Bootstrap,
                     $"Could not open the admin socket at '{path}': {exception.Message}. " +
@@ -163,6 +166,8 @@ namespace Blockiverse.Server
                 try
                 {
                     client = listener.Accept();
+                    client.ReceiveTimeout = 5000;
+                    client.SendTimeout = 1000;
                     var buffer = new byte[4096];
                     int read = client.Receive(buffer);
                     if (read <= 0)
@@ -225,7 +230,15 @@ namespace Blockiverse.Server
         {
             try
             {
-                socket.Send(Encoding.UTF8.GetBytes(response + "\n"));
+                byte[] bytes = Encoding.UTF8.GetBytes(response + "\n");
+                int offset = 0;
+                while (offset < bytes.Length)
+                {
+                    int written = socket.Send(bytes, offset, bytes.Length - offset, SocketFlags.None);
+                    if (written <= 0)
+                        return;
+                    offset += written;
+                }
             }
             catch (Exception)
             {
@@ -263,9 +276,12 @@ namespace Blockiverse.Server
             "ban <playerId>        add to the ban list and disconnect\n" +
             "unban <playerId>      remove from the ban list";
 
+        NetworkManager ServerManager =>
+            bootstrap != null && bootstrap.Session != null ? bootstrap.Session.NetworkManager : null;
+
         string Status()
         {
-            NetworkManager networkManager = NetworkManager.Singleton;
+            NetworkManager networkManager = ServerManager;
             int players = networkManager != null ? CountRemote(networkManager) : 0;
             var text = new StringBuilder();
             text.Append("name:     ").Append(options.ServerName).Append('\n');
@@ -288,14 +304,13 @@ namespace Blockiverse.Server
             return count;
         }
 
-        static string ListPlayers()
+        string ListPlayers()
         {
-            NetworkManager networkManager = NetworkManager.Singleton;
+            NetworkManager networkManager = ServerManager;
             if (networkManager == null || !networkManager.IsListening)
                 return "server is not listening";
 
-            MultiplayerSurvivalSync survivalSync =
-                UnityEngine.Object.FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+            MultiplayerSurvivalSync survivalSync = bootstrap != null ? bootstrap.Survival : null;
 
             var text = new StringBuilder();
             foreach (ulong id in networkManager.ConnectedClientsIds)
@@ -316,17 +331,16 @@ namespace Blockiverse.Server
             return text.Length == 0 ? "no players connected" : text.ToString().TrimEnd('\n');
         }
 
-        static string SaveNow()
+        string SaveNow()
         {
-            MultiplayerWorldPersistence persistence =
-                UnityEngine.Object.FindFirstObjectByType<MultiplayerWorldPersistence>(FindObjectsInactive.Include);
+            MultiplayerWorldPersistence persistence = bootstrap != null ? bootstrap.Persistence : null;
 
             if (persistence == null)
-                return "no persistence component in the scene";
+                return "no persistence component bound to this server";
 
             return persistence.SaveCurrentMultiplayerWorld()
                 ? "world saved"
-                : "save refused: this process does not hold save authority";
+                : "save refused: " + persistence.LastFailureReason;
         }
 
         // Adding an id to the ban file is only half of a ban: without the disconnect the player
@@ -334,11 +348,10 @@ namespace Blockiverse.Server
         string BanAndDisconnect(string playerId)
         {
             string result = accessControl.Ban(playerId);
-            if (string.IsNullOrWhiteSpace(playerId))
+            if (!result.StartsWith("banned ", StringComparison.Ordinal))
                 return result;
 
-            MultiplayerSurvivalSync survivalSync =
-                UnityEngine.Object.FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+            MultiplayerSurvivalSync survivalSync = bootstrap != null ? bootstrap.Survival : null;
 
             int disconnected = survivalSync != null
                 ? survivalSync.DisconnectPlayer(playerId, "Banned by the server operator.")
@@ -349,14 +362,17 @@ namespace Blockiverse.Server
                 : $"{result}; not currently connected";
         }
 
-        static string Kick(string[] parts)
+        string Kick(string[] parts)
         {
             if (parts.Length < 2 || !ulong.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong clientId))
                 return "usage: kick <clientId>";
 
-            NetworkManager networkManager = NetworkManager.Singleton;
+            NetworkManager networkManager = ServerManager;
             if (networkManager == null || !networkManager.IsServer)
                 return "server is not listening";
+
+            if (clientId == networkManager.LocalClientId || !networkManager.ConnectedClients.ContainsKey(clientId))
+                return "no such connected client";
 
             networkManager.DisconnectClient(clientId, "Kicked by the server operator.");
             return $"kicked client {clientId}";
@@ -387,13 +403,12 @@ namespace Blockiverse.Server
                 // Disposing a listener mid-accept throws; that is the intended wakeup.
             }
 
-            string path = ResolveSocketPath();
-            if (!string.IsNullOrEmpty(path))
+            if (!string.IsNullOrEmpty(boundSocketPath))
             {
                 try
                 {
-                    if (File.Exists(path))
-                        File.Delete(path);
+                    BlockiverseAdminSocketFile.RemoveOwned(boundSocketPath, boundSocketInode);
+                    boundSocketPath = null;
                 }
                 catch (Exception)
                 {

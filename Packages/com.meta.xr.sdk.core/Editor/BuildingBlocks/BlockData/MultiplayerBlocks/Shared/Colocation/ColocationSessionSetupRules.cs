@@ -32,7 +32,7 @@ namespace Meta.XR.BuildingBlocks.Editor
     /// However, as the API is mostly static, we cannot guarantee generic usage
     /// of the API with this rule. So only check for Local Matchmaking Building Blocks usage.
     ///
-    /// For more information about the <see cref="OVRColocationSession"/> API, checkout the [official documentation](https://developers.meta.com/horizon/documentation/unity/unity-colocation-discovery)
+    /// For more information about the <see cref="OVRColocationSession"/> API, checkout the [official documentation](https://developers.meta.com/vr/documentation/unity/unity-colocation-discovery)
     /// </summary>
     [InitializeOnLoad]
     public class ColocationSessionSetupRules

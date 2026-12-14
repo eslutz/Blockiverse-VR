@@ -32,6 +32,132 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class BlockiverseRigPrefabTests
     {
+        [Test]
+        public void BootLocomotionAndInventoryShareTheSceneWorld()
+        {
+            Scene scene = SceneManager.GetSceneByPath(BlockiverseProject.BootScenePath);
+            bool opened = !scene.isLoaded;
+            if (opened)
+                scene = EditorSceneManager.OpenScene(BlockiverseProject.BootScenePath, OpenSceneMode.Additive);
+            try
+            {
+                GameObject[] roots = scene.GetRootGameObjects();
+                T Single<T>() where T : Component => roots
+                    .SelectMany(root => root.GetComponentsInChildren<T>(true)).Single();
+                static Object Reference(Component target, string field)
+                {
+                    using var data = new SerializedObject(target);
+                    var property = data.FindProperty(field);
+                    Assert.That(property, Is.Not.Null, $"{target.GetType().Name}.{field}");
+                    return property.objectReferenceValue;
+                }
+
+                var world = Single<CreativeWorldManager>();
+                var sync = Single<MultiplayerSurvivalSync>();
+                var swim = Single<BlockiverseSwimProvider>();
+                var flight = Single<BlockiverseCreativeFlightController>();
+                Assert.That(Reference(sync, "worldManagerObject"), Is.EqualTo(world));
+                Assert.That(Reference(swim, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(Single<BlockiverseWorldPresentation>(), "localViewer"),
+                    Is.EqualTo(swim.GetComponent<XROrigin>().Camera));
+                Assert.That(Reference(swim, "headTransform"), Is.EqualTo(swim.GetComponent<XROrigin>().Camera.transform));
+                Assert.That(Reference(flight, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(flight, "survivalSync"), Is.EqualTo(sync));
+
+                var input = Single<BlockiverseInputRig>();
+                var menu = Single<BlockiverseMenuController>();
+                var session = Single<BlockiverseWorldSessionController>();
+                var network = Single<BlockiverseNetworkSession>();
+                var authority = Single<MultiplayerChunkAuthoritySync>();
+                var vitals = Single<SurvivalVitalsRuntime>();
+                var persistence = Single<MultiplayerWorldPersistence>();
+                Assert.That(Reference(menu, "serializedInputRig"), Is.EqualTo(input));
+                Assert.That(Reference(menu, "networkSession"), Is.EqualTo(network));
+                Assert.That(Reference(session, "serializedInputRig"), Is.EqualTo(input));
+                Assert.That(Reference(session, "menuController"), Is.EqualTo(menu));
+                Assert.That(Reference(session, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(session, "survivalSync"), Is.EqualTo(sync));
+                Assert.That(Reference(session, "chunkAuthoritySync"), Is.EqualTo(authority));
+                Assert.That(Reference(session, "vitalsRuntime"), Is.EqualTo(vitals));
+                Assert.That(Reference(vitals, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(vitals, "characterController"), Is.EqualTo(Single<CharacterController>()));
+                Assert.That(Reference(vitals, "survivalSync"), Is.EqualTo(sync));
+                Assert.That(Reference(persistence, "survivalSync"), Is.EqualTo(sync));
+                Assert.That(Reference(persistence, "chunkAuthoritySync"), Is.EqualTo(authority));
+                Assert.That(Reference(persistence, "session"), Is.EqualTo(network));
+
+                var dynamics = Single<EnvironmentDynamicsController>();
+                var lighting = Single<BlockiverseLightingCycleController>();
+                var water = Single<BlockiverseWaterView>();
+                var weather = Single<WeatherFeedbackController>();
+                var bridge = Single<SurvivalFeedbackBridge>();
+                var gait = Single<BlockiverseGaitCycle>();
+                var ui = Single<UiToolkitMenuHost>();
+                Assert.That(Reference(world, "survivalSyncForLoot"), Is.EqualTo(sync));
+                Assert.That(Reference(Single<BlockiverseCreativeInputBridge>(), "survivalSync"), Is.EqualTo(sync));
+                Assert.That(Reference(Single<BlockiverseHandLightDriver>(), "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(Single<BlockiverseEquippedToolPresenter>(), "survival"), Is.EqualTo(sync));
+                Assert.That(Reference(bridge, "session"), Is.EqualTo(network));
+                Assert.That(Reference(bridge, "survivalSync"), Is.EqualTo(sync));
+                Assert.That(Reference(bridge, "vitalsRuntime"), Is.EqualTo(vitals));
+                Assert.That(Reference(bridge, "audioCuePlayer"), Is.EqualTo(Single<BlockiverseAudioCuePlayer>()));
+                Assert.That(Reference(bridge, "vfxCuePlayer"), Is.EqualTo(Single<BlockiverseVfxCuePlayer>()));
+                Assert.That(Reference(weather, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(weather, "environmentDynamics"), Is.EqualTo(dynamics));
+                Assert.That(Reference(weather, "lightingCycle"), Is.EqualTo(lighting));
+                Assert.That(Reference(lighting, "environmentSource"), Is.EqualTo(world));
+                Assert.That(Reference(lighting, "waterView"), Is.EqualTo(water));
+                Assert.That(Reference(water, "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(Single<BlockiverseMusicController>(), "worldManager"), Is.EqualTo(world));
+                Assert.That(Reference(Single<BlockiverseLocomotionFeedback>(), "gaitCycle"), Is.EqualTo(gait));
+                Assert.That(Reference(Single<BlockiverseGlideBobController>(), "gaitCycle"), Is.EqualTo(gait));
+                Assert.That(Reference(Single<BlockiverseHeightReset>(), "bobController"),
+                    Is.EqualTo(Single<BlockiverseGlideBobController>()));
+                Assert.That(Reference(ui, "menuController"), Is.EqualTo(menu));
+                foreach (var panel in ui.GetComponentsInChildren<UiToolkitScreenController>(true))
+                    Assert.That(Reference(panel, "host"), Is.EqualTo(ui), panel.name);
+            }
+            finally
+            {
+                if (opened)
+                    EditorSceneManager.CloseScene(scene, removeScene: true);
+            }
+        }
+
+        [Test]
+        public void AdditiveWorldCannotReconfigureAnotherWorldsSunOrClock()
+        {
+            Scene first = SceneManager.GetSceneByPath(BlockiverseProject.BootScenePath);
+            Scene second = SceneManager.GetSceneByPath(BlockiverseProject.MultiplayerTestScenePath);
+            bool openedFirst = !first.isLoaded;
+            bool openedSecond = !second.isLoaded;
+            try
+            {
+                if (openedFirst)
+                    first = EditorSceneManager.OpenScene(BlockiverseProject.BootScenePath, OpenSceneMode.Additive);
+                if (openedSecond)
+                    second = EditorSceneManager.OpenScene(BlockiverseProject.MultiplayerTestScenePath, OpenSceneMode.Additive);
+                static CreativeWorldManager GetWorld(Scene scene) => scene.GetRootGameObjects()
+                    .Select(root => root.GetComponent<CreativeWorldManager>()).Single(world => world != null);
+
+                var a = GetWorld(first);
+                var b = GetWorld(second);
+                var firstLight = BlockiverseLightingRuntime.EnsureSceneLighting(a);
+                var secondLight = BlockiverseLightingRuntime.EnsureSceneLighting(b);
+                Assert.That(firstLight.gameObject.scene, Is.EqualTo(first));
+                Assert.That(secondLight.gameObject.scene, Is.EqualTo(second));
+                Assert.That(secondLight.Clock, Is.Not.SameAs(firstLight.Clock));
+                Assert.That(BlockiverseLightingRuntime.EnsureSceneLighting(a), Is.SameAs(firstLight));
+            }
+            finally
+            {
+                if (openedSecond && second.isLoaded)
+                    EditorSceneManager.CloseScene(second, removeScene: true);
+                if (openedFirst && first.isLoaded)
+                    EditorSceneManager.CloseScene(first, removeScene: true);
+            }
+        }
+
         const string ControllerRayOriginName = "Ray Origin";
 
         [Test]
@@ -42,8 +168,20 @@ namespace Blockiverse.Tests.EditMode
             Transform leftRay = cameraOffset.Find("Left Controller/Interaction Ray");
             Transform rightRay = cameraOffset.Find("Right Controller/Interaction Ray");
 
-            Assert.That(leftRay.gameObject.layer, Is.EqualTo(0), "Left interaction ray should be on the Default layer (0) for Main Camera culling.");
-            Assert.That(rightRay.gameObject.layer, Is.EqualTo(0), "Right interaction ray should be on the Default layer (0) for Main Camera culling.");
+            // Pointers and panels share the main camera's late transparent pass. Check the
+            // actual culling mask to catch either the camera or the pointer moving off it.
+            Camera main = prefab.GetComponent<XROrigin>().Camera;
+            Assert.That(main, Is.Not.Null);
+            foreach (Transform ray in new[] { leftRay, rightRay })
+            {
+                Assert.That(ray, Is.Not.Null);
+                int layer = 1 << ray.gameObject.layer;
+                Assert.That(layer, Is.EqualTo(BlockiverseProject.InteractionLayerMask), ray.parent.name);
+                Assert.That(main.cullingMask & layer, Is.Not.Zero, ray.parent.name);
+                Assert.That(layer & (BlockiverseProject.CompositionUiLayerMask |
+                    BlockiverseProject.XrVisualProjectionLayerMask | BlockiverseProject.MirrorAvatarLayerMask),
+                    Is.Zero, "Pointers belong to the main eye path only.");
+            }
         }
 
         [Test]
@@ -134,7 +272,8 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(mediator, Is.Not.Null);
                 Assert.That(continuousMove, Is.Not.Null);
                 Assert.That(snapTurn, Is.Not.Null);
-                Assert.That(teleport, Is.Not.Null);
+                Assert.That(teleport, Is.TypeOf<BlockiverseTeleportationProvider>());
+                Assert.That(instance.GetComponents<TeleportationProvider>(), Has.Length.EqualTo(1));
                 Assert.That(inputRig.BodyTransformer, Is.SameAs(bodyTransformer));
                 Assert.That(inputRig.LocomotionMediator, Is.SameAs(mediator));
                 Assert.That(inputRig.ContinuousMoveProvider, Is.SameAs(continuousMove));
@@ -245,7 +384,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(providerTypes, Has.Count.GreaterThanOrEqualTo(3));
             Assert.That(providerTypes, Contains.Item(typeof(ContinuousMoveProvider)));
             Assert.That(providerTypes, Contains.Item(typeof(ContinuousTurnProvider)));
-            Assert.That(providerTypes, Contains.Item(typeof(TeleportationProvider)));
+            Assert.That(providerTypes, Contains.Item(typeof(BlockiverseTeleportationProvider)));
             Assert.That(providerTypes, Has.No.Member(typeof(SnapTurnProvider)));
             Assert.That(providerTypes, Has.No.Member(typeof(GravityProvider)));
             Assert.That(providerTypes, Has.No.Member(typeof(JumpProvider)));
@@ -323,6 +462,98 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseRuntimeState.Reset();
                 Object.DestroyImmediate(root);
             }
+        }
+
+        [Test]
+        public void PartialRayRigWaitsForItsToolHandWithoutRescanningEveryUpdate()
+        {
+            var root = new GameObject("Partial Ray Rig");
+            root.SetActive(false);
+            try
+            {
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                var offHand = AddMediator(root, BlockiverseControllerRole.Left);
+                var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, null, null);
+                MethodInfo refresh = RayRefresh();
+                int lookups = bridge.InteractionRayDiscoveryCount;
+                for (int i = 0; i < 50; i++)
+                    refresh.Invoke(bridge, null);
+
+                Assert.That(bridge.InteractionRayDiscoveryCount, Is.EqualTo(lookups));
+                Assert.That(rig.ActiveToolHand, Is.EqualTo(BlockiverseControllerRole.Right));
+                Assert.That(bridge.InteractionRay, Is.Null,
+                    "The right trigger must not act through the other controller's ray.");
+
+                var tool = AddMediator(root, BlockiverseControllerRole.Right);
+                bridge.InvalidateInteractionRayCache();
+                refresh.Invoke(bridge, null);
+                Assert.That(bridge.InteractionRay, Is.SameAs(tool.InteractionRay));
+                Assert.That(bridge.InteractionRayDiscoveryCount, Is.EqualTo(lookups + 1));
+
+                Object.DestroyImmediate(tool.gameObject);
+                refresh.Invoke(bridge, null);
+                Assert.That(bridge.InteractionRay, Is.Null);
+                Assert.That(offHand.InteractionRay, Is.Not.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void InvalidatedRayCacheReplacesAStillLiveRayAndRecoversADestroyedRay()
+        {
+            var root = new GameObject("Ray Rewire");
+            root.SetActive(false);
+            try
+            {
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                AddMediator(root, BlockiverseControllerRole.Left);
+                var tool = AddMediator(root, BlockiverseControllerRole.Right);
+                var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, null, null);
+                MethodInfo refresh = RayRefresh();
+                XRRayInteractor original = tool.InteractionRay;
+                Assert.That(bridge.InteractionRay, Is.SameAs(original));
+
+                var replacement = new GameObject("Replacement");
+                replacement.transform.SetParent(tool.transform, false);
+                var next = replacement.AddComponent<XRRayInteractor>();
+                tool.Configure(rig, null, next, null, BlockiverseControllerRole.Right);
+                bridge.InvalidateInteractionRayCache();
+                refresh.Invoke(bridge, null);
+                Assert.That(bridge.InteractionRay, Is.SameAs(next));
+
+                Object.DestroyImmediate(replacement);
+                tool.Configure(rig, null, original, null, BlockiverseControllerRole.Right);
+                refresh.Invoke(bridge, null);
+                Assert.That(bridge.InteractionRay, Is.SameAs(original),
+                    "Unity destroyed objects compare equal to null but keep a managed reference.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        static BlockiverseLocomotionRayMediator AddMediator(GameObject root, BlockiverseControllerRole hand)
+        {
+            var child = new GameObject(hand.ToString());
+            child.transform.SetParent(root.transform, false);
+            var ray = child.AddComponent<XRRayInteractor>();
+            var mediator = child.AddComponent<BlockiverseLocomotionRayMediator>();
+            mediator.Configure(null, null, ray, null, hand);
+            return mediator;
+        }
+
+        static MethodInfo RayRefresh()
+        {
+            MethodInfo refresh = typeof(BlockiverseCreativeInputBridge).GetMethod(
+                "RefreshActiveInteractionRay", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(refresh, Is.Not.Null);
+            return refresh;
         }
 
         [Test]
@@ -1131,6 +1362,17 @@ namespace Blockiverse.Tests.EditMode
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
 
             Assert.That(prefab, Is.Not.Null);
+            var titles = prefab.GetComponentsInChildren<BlockiverseLocalizedText>(true)
+                .Where(text => text.LocalizationKey == BlockiverseLocalization.Keys.TitleBlockiverse).ToArray();
+            Assert.That(titles, Has.Length.EqualTo(1),
+                "The checked-in rig must resolve its title before the build bootstrapper runs.");
+            Assert.That(titles[0].FallbackText, Is.EqualTo("Blockiverse"));
+            using (var binding = new SerializedObject(titles[0]))
+            {
+                var target = binding.FindProperty("targetText").objectReferenceValue as Component;
+                Assert.That(target, Is.Not.Null);
+                Assert.That(target.gameObject, Is.EqualTo(titles[0].gameObject));
+            }
 
             Transform rightController = prefab.transform.Find("Camera Offset/Right Controller");
             Transform rightInteractionRayTransform = rightController?.Find("Interaction Ray");
@@ -1237,8 +1479,14 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(interactionHaptics, Is.Not.Null);
             Assert.That(inputRig, Is.Not.Null);
             Assert.That(audioCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
+            Assert.That(feedbackSettings.AmbienceVolume, Is.EqualTo(0.6f));
             Assert.That(vfxCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
             Assert.That(vfxCuePlayer.Pool, Is.SameAs(vfxPool));
+            var weather = prefab.GetComponent<WeatherFeedbackController>();
+            Assert.That(weather, Is.Not.Null);
+            Assert.That(weather.LightningShader, Is.Not.Null, "The player build needs a serialized reference.");
+            Assert.That(weather.LightningShader.name, Is.EqualTo(LightningBoltView.ShaderName));
+            Assert.That(ShaderUtil.ShaderHasError(weather.LightningShader), Is.False);
             Assert.That(interactionHaptics.FeedbackSettings, Is.SameAs(feedbackSettings));
             Assert.That(interactionHaptics.DominantHandHaptics, Is.Not.Null);
             Assert.That(inputRig.AudioCuePlayer, Is.SameAs(audioCuePlayer));
@@ -1420,6 +1668,24 @@ namespace Blockiverse.Tests.EditMode
         {
             Assert.That(ray, Is.Not.Null);
             Assert.That(ray.lineType, Is.EqualTo(XRRayInteractor.LineType.ProjectileCurve));
+            Assert.That(ray.selectActionTrigger, Is.EqualTo(XRBaseInputInteractor.InputTriggerType.State));
+            Assert.That(ray.keepSelectedTargetValid, Is.False);
+            var marker = ray.GetComponent<XRInteractorLineVisual>().reticle;
+            Assert.That(marker, Is.Not.Null);
+            Assert.That(marker.transform.parent, Is.EqualTo(ray.transform));
+            Assert.That(marker.activeSelf, Is.False);
+            Assert.That(marker.GetComponent<Collider>(), Is.Null);
+            var ring = marker.GetComponent<LineRenderer>();
+            Assert.That(ring.useWorldSpace, Is.False);
+            Assert.That(ring.loop, Is.True);
+            Assert.That(ring.positionCount, Is.EqualTo(32));
+            for (int i = 0; i < ring.positionCount; i++)
+            {
+                var point = ring.GetPosition(i);
+                Assert.That(point.y, Is.InRange(.01f, .05f));
+                Assert.That(new Vector2(point.x, point.z).magnitude,
+                    Is.EqualTo(BlockiverseInputRig.BodyRadiusMeters).Within(.001f));
+            }
             Assert.That(ray.hitDetectionType, Is.EqualTo(XRRayInteractor.HitDetectionType.Raycast));
             Assert.That(ray.hitClosestOnly, Is.True);
             Assert.That(ray.blendVisualLinePoints, Is.True);

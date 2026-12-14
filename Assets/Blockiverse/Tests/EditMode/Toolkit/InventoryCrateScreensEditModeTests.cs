@@ -94,11 +94,6 @@ namespace Blockiverse.Tests.EditMode
             return AudioClip.Create(name, 16, 1, 44100, false);
         }
 
-        static string StackText(ItemRegistry itemRegistry, ItemId itemId, int count)
-        {
-            return $"{itemRegistry.Get(itemId).Name} x{count}";
-        }
-
         [Test]
         public void AttachBindsEveryElementAndAnEmptyTreeRefusesToBind()
         {
@@ -140,16 +135,44 @@ namespace Blockiverse.Tests.EditMode
             controller.Bind(inventory, itemRegistry, targetSelectedHotbarSlotIndex: 1);
 
             Assert.That(root.Q<Label>("bv-slot-1-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.BranchwoodLog, 12)));
-            Assert.That(root.Q<Label>("bv-slot-2-label").text, Is.EqualTo(UiText.Get("ui.common.empty")));
-            Assert.That(root.Q<Label>("bv-slot-3-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.ReedwoodPickaxe, 1)));
+                Is.EqualTo("x12"));
+            Assert.That(root.Q<Label>("bv-slot-2-label").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-pack-slot-1-label").text,
+                Is.EqualTo("x1"));
 
             // Literal English pins the copy contract, not just internal consistency — a
             // do-nothing controller (or a broken table) cannot pass both assertions.
             Assert.That(root.Q<Label>("bv-hotbar-label").text, Is.EqualTo("Hotbar 2 / 2"));
             Assert.That(root.Q<Label>("bv-hotbar-label").text,
                 Is.EqualTo(UiText.Format("ui.status.inventory.hotbar", 2, 2)));
+        }
+
+        [Test]
+        public void PreviewShowsLiveWearOnlyForTheToolBeingInspected()
+        {
+            ItemRegistry registry = ItemRegistry.CreateDefault();
+            var inventory = new Inventory(registry);
+            inventory.SetSlot(0, registry.CreateItemStack(ItemId.FlintPickaxe).WithDurability(64));
+            inventory.SetSlot(10, registry.CreateItemStack(ItemId.ReedwoodPickaxe).WithDurability(11));
+            InventoryScreenController controller = CreateAttachedController(out VisualElement root);
+            controller.Bind(inventory, registry);
+            Label detail = root.Q<Label>("bv-item-count");
+            Assert.That(detail.text, Is.EqualTo("Durability 64 / 90"));
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
+            controller.ClickSlot(InventoryScreenController.SlotElementCount);
+            Assert.That(detail.text, Is.EqualTo("Durability 11 / 48"));
+            inventory.SetSlot(10, inventory.GetSlot(10).WithDurability(9));
+            controller.Refresh();
+            Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
+            controller.SwapSelected();
+            Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
+            inventory.SetSlot(0, new ItemStack(ItemId.FieldBandage, 3));
+            controller.Refresh();
+            Assert.That(detail.text, Is.EqualTo("x3"));
+            inventory.ClearSlot(0);
+            controller.Refresh();
+            Assert.That(detail.text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
         }
 
         [Test]
@@ -162,18 +185,17 @@ namespace Blockiverse.Tests.EditMode
 
             controller.Bind(inventory, itemRegistry);
 
-            Assert.That(root.Q<Label>("bv-page-label").text, Is.EqualTo("Slots 1-10 / 44"));
+            Assert.That(root.Q<Label>("bv-page-label").text, Is.EqualTo("Slots 11-20 / 44"));
             Assert.That(root.Q<Button>("bv-prev-page").enabledSelf, Is.False);
 
-            controller.ShowNextPage();
             controller.ShowNextPage();
             controller.ShowNextPage();
             controller.ShowNextPage();
 
             Assert.That(controller.FirstVisibleSlotIndex, Is.EqualTo(40));
             Assert.That(root.Q<Label>("bv-page-label").text, Is.EqualTo("Slots 41-44 / 44"));
-            Assert.That(root.Q<Label>("bv-slot-3-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.FieldBandage, 2)));
+            Assert.That(root.Q<Label>("bv-pack-slot-3-label").text,
+                Is.EqualTo("x2"));
             Assert.That(root.Q<Button>("bv-next-page").enabledSelf, Is.False);
 
             // Clamp: paging past the end stays on the last page (uGUI ClampFirstVisibleSlot).
@@ -206,13 +228,15 @@ namespace Blockiverse.Tests.EditMode
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
 
             controller.Bind(inventory, itemRegistry, targetSelectedHotbarSlotIndex: 0);
-            controller.ShowNextPage();
-            controller.ClickSlot(0);
-
+            controller.ClickSlot(InventoryScreenController.SlotElementCount);
+            Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog),
+                "Choosing a source only previews it.");
+            Assert.That(root.Q<Button>("bv-swap").text, Is.EqualTo("Swap with slot 1"));
+            controller.SwapSelected();
             Assert.That(inventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.FieldBandage, 2)));
             Assert.That(inventory.GetSlot(10), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 1)));
-            Assert.That(root.Q<Label>("bv-slot-1-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.BranchwoodLog, 1)),
+            Assert.That(root.Q<Label>("bv-pack-slot-1-label").text,
+                Is.EqualTo("x1"),
                 "The visible slot must repaint the swapped-in stack.");
         }
 
@@ -242,12 +266,12 @@ namespace Blockiverse.Tests.EditMode
             // Positive control: a real change must break through the cache.
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 13));
             controller.Refresh();
-            Assert.That(slotLabel.text, Is.EqualTo(StackText(itemRegistry, ItemId.BranchwoodLog, 13)));
+            Assert.That(slotLabel.text, Is.EqualTo("x13"));
             Assert.That(slotLabel.text, Is.Not.SameAs(slotTextBefore));
         }
 
         [Test]
-        public void IconSlotsRenderSpriteAndCountAndTextSlotsFallBack()
+        public void SlotNamesStayHiddenWithoutFocusEvenIfArtIsMissing()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
@@ -276,8 +300,12 @@ namespace Blockiverse.Tests.EditMode
             VisualElement iconWithoutSprite = root.Q<VisualElement>("bv-slot-2-icon");
             Assert.That(iconWithoutSprite.style.visibility.value, Is.EqualTo(Visibility.Hidden));
             Assert.That(root.Q<Label>("bv-slot-2-label").text,
-                Is.EqualTo(StackText(itemRegistry, ItemId.FieldBandage, 2)),
-                "A slot without an icon falls back to the full stack text.");
+                Is.EqualTo("x2"),
+                "An art miss must not pin a name in a round slot.");
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-slot-name").style.display.value, Is.EqualTo(DisplayStyle.None));
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
         }
 
         [Test]
@@ -300,6 +328,31 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void BackPackSelectionUsesTheLiveCommandAndConsumesTheSelectedItemOnce()
+        {
+            var sync = CreateSurvivalSync();
+            InventoryScreenController controller = CreateAttachedController(out VisualElement root);
+            controller.ConfigureSurvivalSync(sync);
+            controller.Bind(sync.LocalInventory);
+            sync.LocalInventory.SetSlot(11, new ItemStack(ItemId.FieldBandage, 2));
+            controller.ClickSlot(2);
+            Assert.That(root.Q<Button>("bv-slot-3").ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(root.Q<Button>("bv-drop-one").enabledSelf, Is.False);
+            controller.ClickSlot(InventoryScreenController.SlotElementCount + 1);
+            controller.SwapSelected();
+            Assert.That(sync.LastCommandResult.CommandKind, Is.EqualTo(SurvivalCommandKind.SwapSlots));
+            Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage));
+            Assert.That(root.Q<Button>("bv-drop-one").enabledSelf, Is.True);
+            Assert.That(root.Q<Button>("bv-hold-use").text, Is.EqualTo("Use"));
+            int consumed = 0;
+            sync.ConsumableConsumed += _ => consumed++;
+            controller.HoldOrUseSelected();
+            Assert.That(consumed, Is.EqualTo(1));
+            Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+            Assert.That(sync.LocalInventory.GetSlot(11).IsEmpty, Is.True);
+        }
+
+        [Test]
         public void RebindsWhenTheSyncReplacesItsLocalInventoryInstance()
         {
             MultiplayerSurvivalSync sync = CreateSurvivalSync();
@@ -318,12 +371,12 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.BoundInventory, Is.SameAs(sync.LocalInventory));
             Assert.That(controller.BoundInventory, Is.Not.SameAs(first));
-            Assert.That(root.Q<Label>("bv-slot-1-label").text, Is.EqualTo(UiText.Get("ui.common.empty")),
+            Assert.That(root.Q<Label>("bv-slot-1-label").text, Is.Empty,
                 "The repaint must come from the replacement inventory.");
         }
 
         [Test]
-        public void SelectionPlaysUiSelectAndHapticTick()
+        public void SelectionPlaysUiSlotAndHapticTick()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry, slotCount: 4, hotbarSlotCount: 3);
@@ -333,7 +386,7 @@ namespace Blockiverse.Tests.EditMode
             var playedCues = new List<BlockiverseAudioCue>();
             int uiTicks = 0;
 
-            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSelect, CreateClip("ui_select"));
+            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSlot, CreateClip("ui_slot"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
             haptics.UiTickRequested += () => uiTicks++;
 
@@ -342,7 +395,7 @@ namespace Blockiverse.Tests.EditMode
             controller.ClickSlot(1);
 
             Assert.That(controller.SelectedHotbarSlotIndex, Is.EqualTo(1));
-            Assert.That(playedCues, Is.EqualTo(new[] { BlockiverseAudioCue.UiSelect }));
+            Assert.That(playedCues, Is.EqualTo(new[] { BlockiverseAudioCue.UiSlot }));
             Assert.That(uiTicks, Is.EqualTo(1));
         }
 
@@ -452,11 +505,6 @@ namespace Blockiverse.Tests.EditMode
             return AudioClip.Create(name, 16, 1, 44100, false);
         }
 
-        static string StackText(ItemId itemId, int count)
-        {
-            return $"{ItemRegistry.Default.Get(itemId).Name} x{count}";
-        }
-
         [Test]
         public void AttachBindsEveryElementAndAnEmptyTreeRefusesToBind()
         {
@@ -499,7 +547,7 @@ namespace Blockiverse.Tests.EditMode
             controller.Bind(sync);
             Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo("Shared crate"));
             Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Get("ui.status.crate.shared")));
-            Assert.That(root.Q<Button>("bv-crate-slot-1").text, Is.EqualTo(UiText.Get("ui.common.empty")));
+            Assert.That(root.Q<Label>("bv-crate-slot-1-label").text, Is.Empty);
 
             controller.Bind(null);
             Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Get("ui.status.crate.offline")));
@@ -525,13 +573,11 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(crateChangedCount, Is.EqualTo(1));
 
             Label status = root.Q<Label>("bv-status");
-            Assert.That(status.text, Is.EqualTo(UiText.Format(
-                "ui.status.crate.deposited", StackText(ItemId.BranchwoodLog, 5))));
-            Assert.That(status.text, Does.Contain(StackText(ItemId.BranchwoodLog, 5)));
+            Assert.That(status.text, Is.EqualTo(UiText.Get("ui.status.transfer.stored")));
+            Assert.That(status.text, Does.Not.Contain(ItemRegistry.Default.Get(ItemId.BranchwoodLog).Name));
             Assert.That(status.ClassListContains("hs-status--confirmed"), Is.True,
                 "An accepted transfer carries the confirmed signal alongside the message.");
-            Assert.That(root.Q<Button>("bv-crate-slot-1").text,
-                Is.EqualTo(StackText(ItemId.BranchwoodLog, 5)),
+            Assert.That(root.Q<Label>("bv-crate-slot-1-label").text, Is.EqualTo(UiText.Format("ui.common.stack_count", 5)),
                 "The crate slot must repaint the deposited stack.");
         }
 
@@ -568,9 +614,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sync.LocalInventory.CountOf(ItemId.FieldBandage), Is.EqualTo(2));
             Assert.That(sync.SharedCrateInventory.CountOf(ItemId.FieldBandage), Is.EqualTo(0));
             Assert.That(crateChangedCount, Is.EqualTo(1));
-            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Format(
-                "ui.status.crate.withdrew", StackText(ItemId.FieldBandage, 2))));
-            Assert.That(root.Q<Button>("bv-crate-slot-1").text, Is.EqualTo(UiText.Get("ui.common.empty")),
+            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Get("ui.status.transfer.taken")));
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-crate-slot-1-label").text, Is.Empty,
                 "The emptied slot must repaint.");
 
             SurvivalCommandResult emptyWithdraw = controller.WithdrawSlot(1);
@@ -619,7 +665,26 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void TransfersPlayUiSelectOnSuccessAndUiCancelOnRefusal()
+        public void SharedCratePlaysOneLidCuePerVisibilityChange()
+        {
+            CrateScreenController controller = CreateAttachedController(out _);
+            BlockiverseAudioCuePlayer audio = CreateCuePlayer();
+            var heard = new List<BlockiverseAudioCue>();
+            audio.ConfigureClip(BlockiverseAudioCue.ContainerOpen, CreateClip("container_open"));
+            audio.ConfigureClip(BlockiverseAudioCue.ContainerClose, CreateClip("container_close"));
+            audio.CuePlayed += (cue, _) => heard.Add(cue);
+            controller.ConfigureFeedback(audio, CreateHaptics());
+            controller.Bind(CreateSurvivalSync());
+            controller.SetVisible(true, true);
+            controller.SetVisible(true, false);
+            controller.SetVisible(true, true);
+            controller.SetVisible(false, false);
+            controller.SetVisible(false, false);
+            Assert.That(heard, Is.EqualTo(new[] { BlockiverseAudioCue.ContainerOpen, BlockiverseAudioCue.ContainerClose }));
+        }
+
+        [Test]
+        public void TransfersPlayUiSwapOnSuccessAndToolWrongOnRefusal()
         {
             MultiplayerSurvivalSync sync = CreateSurvivalSync();
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 5));
@@ -629,8 +694,8 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseInteractionHaptics haptics = CreateHaptics();
             var playedCues = new List<BlockiverseAudioCue>();
 
-            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSelect, CreateClip("ui_select"));
-            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiCancel, CreateClip("ui_cancel"));
+            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSwap, CreateClip("ui_swap"));
+            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.ToolWrong, CreateClip("tool_wrong"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
 
             controller.ConfigureFeedback(audioCuePlayer, haptics);
@@ -639,12 +704,12 @@ namespace Blockiverse.Tests.EditMode
             controller.DepositHeld();
             controller.DepositHeld();
 
-            // First deposit succeeds (UiSelect); the hand is then empty, so the second is
-            // refused before submission (UiCancel).
+            // First deposit succeeds (UiSwap); the hand is then empty, so the second is
+            // refused before submission (ToolWrong).
             Assert.That(playedCues, Is.EqualTo(new[]
             {
-                BlockiverseAudioCue.UiSelect,
-                BlockiverseAudioCue.UiCancel
+                BlockiverseAudioCue.UiSwap,
+                BlockiverseAudioCue.ToolWrong
             }));
         }
 
@@ -657,7 +722,7 @@ namespace Blockiverse.Tests.EditMode
 
             sync.SharedCrateInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 7));
             controller.Refresh();
-            Assert.That(root.Q<Button>("bv-crate-slot-1").text, Is.EqualTo(StackText(ItemId.BranchwoodLog, 7)));
+            Assert.That(root.Q<Label>("bv-crate-slot-1-label").text, Is.EqualTo(UiText.Format("ui.common.stack_count", 7)));
 
             // Re-Configure replaces the crate mirror with a fresh empty one and raises
             // SharedCrateChanged — the same signal a client receives with a host snapshot.
@@ -665,7 +730,7 @@ namespace Blockiverse.Tests.EditMode
             // a controller that never subscribed would keep showing the stale stack.
             sync.Configure(null, null, null);
 
-            Assert.That(root.Q<Button>("bv-crate-slot-1").text, Is.EqualTo(UiText.Get("ui.common.empty")),
+            Assert.That(root.Q<Label>("bv-crate-slot-1-label").text, Is.Empty,
                 "SharedCrateChanged must repaint the slots from the current mirror.");
         }
 
@@ -725,6 +790,34 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TransfersOnlyMoveThePointedStackEvenWhenTheToolKindRepeats()
+        {
+            MultiplayerSurvivalSync sync = CreateSurvivalSync();
+            var first = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(11);
+            var other = first.WithDurability(7);
+            sync.LocalInventory.SetSlot(0, first);
+            sync.LocalInventory.SetSlot(3, other);
+            sync.SetSelectedHotbarSlot(3);
+            sync.SharedCrateInventory.SetSlot(0, first);
+            CrateScreenController screen = CreateAttachedController(out VisualElement root);
+            screen.Bind(sync);
+            Assert.That(screen.DepositHeld().Accepted, Is.True);
+            Assert.That(sync.LocalInventory.GetSlot(0), Is.EqualTo(first));
+            Assert.That(sync.LocalInventory.GetSlot(3).IsEmpty, Is.True);
+            Assert.That(sync.SharedCrateInventory.GetSlot(1), Is.EqualTo(other));
+            Assert.That(root.Q<Button>("bv-crate-slot-2").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
+
+            // A stale LAN request must never take the replacement stack.
+            Assert.That(sync.TrySubmitCrateWithdraw(1, first, out _).Accepted, Is.False);
+            Assert.That(sync.SharedCrateInventory.GetSlot(1), Is.EqualTo(other));
+            Assert.That(screen.WithdrawSlot(1).Item, Is.EqualTo(other));
+            Assert.That(sync.SharedCrateInventory.GetSlot(0), Is.EqualTo(first));
+            Assert.That(sync.SharedCrateInventory.GetSlot(1).IsEmpty, Is.True);
+            Assert.That(sync.LocalInventory.CountOf(first.ItemId), Is.EqualTo(2));
+        }
+
+        [Test]
         public void AStackInTheLastSlotIsVisibleAndWithdrawable()
         {
             // The exact failure Codex described, reproduced end to end: something lands past
@@ -738,7 +831,7 @@ namespace Blockiverse.Tests.EditMode
             CrateScreenController controller = CreateAttachedController(out VisualElement root);
             controller.Bind(sync);
 
-            Assert.That(root.Q<Button>("bv-crate-slot-12").text, Is.EqualTo(StackText(ItemId.BranchwoodLog, 3)),
+            Assert.That(root.Q<Label>("bv-crate-slot-12-label").text, Is.EqualTo(UiText.Format("ui.common.stack_count", 3)),
                 "Slot 12 must render the stack deposited there.");
 
             SurvivalCommandResult result = controller.WithdrawSlot(11);

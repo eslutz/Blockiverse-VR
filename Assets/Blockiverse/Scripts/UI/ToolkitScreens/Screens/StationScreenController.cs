@@ -14,19 +14,8 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of BlockiverseStationPanel (matrix row 20) — the Clay Kiln / Bellows
-    // Forge panel. Displays the bound SmeltingStationModel and routes deposit/withdraw/collect
-    // actions through the host-authoritative survival sync. The screen never ticks the model —
-    // the host's MultiplayerSurvivalSync owns station ticking from WorldTimeClock; client
-    // mirrors update from snapshots. Slot/fuel/output labels rebuild only when the model's
-    // ContentVersion changes (per-frame text rebuilds are the cost this gate exists to avoid);
-    // the progress slider mirrors ProgressTicks every frame with no UI-side station clock.
-    //
-    // Lifecycle parity with the uGUI panel: Open(model, position) binds, Close() just drops the
-    // model. IUiToolkitStationScreen (IsOpenAt/CloseView) is the frontend seam
-    // BlockiverseMenuController uses to force-close the screen when the backing station block
-    // is removed. Nothing routes TO station_menu yet (the uGUI stationPanel.Open has no runtime
-    // caller either); the open surface is ported faithfully for the interaction wire-up to call.
+    // The host owns station ticks. A local station or client mirror supplies the view,
+    // including authoritative progress and all input, fuel and output transfers.
     [UiToolkitScreen(MenuActions.StationMenuScreen, "Assets/Blockiverse/UI/Documents/StationScreen.uxml",
         1000, 1018, UiToolkitPlacementProfile.Menu)]
     public sealed class StationScreenController : UiToolkitScreenController, IUiToolkitStationScreen
@@ -39,21 +28,18 @@ namespace Blockiverse.UI
         const string FuelAddedKey = "ui.status.station.fuel_added";
         const string InputAddedKey = "ui.status.station.input_added";
         const string CannotDepositKey = "ui.status.station.cannot_deposit";
-        const string WithdrewKey = "ui.status.station.withdrew";
+        const string WithdrewKey = "ui.status.transfer.taken";
         const string CannotWithdrawKey = "ui.status.station.cannot_withdraw";
-        const string CollectedKey = "ui.status.station.collected";
+        const string CollectedKey = "ui.status.transfer.collected";
         const string CannotCollectKey = "ui.status.station.cannot_collect";
-        const string NoFuelKey = "ui.status.station.no_fuel";
-        const string StationStackKey = "ui.status.station.stack";
-
         const string CraftingStationValueKeyPrefix = "ui.value.crafting_station.";
         const string SurvivalCommandFailureValueKeyPrefix = "ui.value.survival_command_failure.";
 
         const string StatusConfirmedClassName = "hs-status--confirmed";
         const string StatusRefusedClassName = "hs-status--refused";
 
-        // The empty-slot glyph, byte-identical to the uGUI panel's rendering.
-        const string EmptySlotText = "—";
+        const int FuelSlot = SmeltingStationModel.MaxInputSlots;
+        const int OutputSlot = FuelSlot + 1;
 
         enum StatusTone
         {
@@ -63,13 +49,17 @@ namespace Blockiverse.UI
         }
 
         Label titleLabel;
-        readonly Label[] inputSlotLabels = new Label[SmeltingStationModel.MaxInputSlots];
-        Label fuelLabel;
-        Label outputLabel;
+        readonly JournalTransferSlots slots = new(OutputSlot + 1);
+        BlockiverseItemIconLibrary iconLibrary;
         Label statusLabel;
-        Slider progressSlider;
+        VisualElement progressFill;
+        Label progressCaption;
+        int lastProgress = -1;
+        int lastSeconds = -1;
+        float clearReceiptAt;
         Button closeButton;
         Button depositInputButton;
+        Button pinButton;
         Button depositFuelButton;
         Button collectOutputButton;
         Button withdrawInputButton;
@@ -87,8 +77,7 @@ namespace Blockiverse.UI
         SmeltingStationModel station;
         BlockPosition stationPosition;
         string customTitle;
-        float displayProgressTicks;
-        int lastModelProgressTicks;
+        uint pending;
         int lastContentVersion = -1;
 
         string statusText = string.Empty;
@@ -101,7 +90,21 @@ namespace Blockiverse.UI
 
         public override string ScreenId => MenuActions.StationMenuScreen;
 
-        public void ConfigureSurvivalSync(MultiplayerSurvivalSync sync) => survivalSync = sync;
+        public void ConfigureSurvivalSync(MultiplayerSurvivalSync sync)
+        {
+            if (survivalSync != null)
+            {
+                survivalSync.CommandFeedback -= OnHostReply;
+                survivalSync.LocalInventoryChanged -= RefreshHotbar;
+            }
+            survivalSync = sync;
+            if (survivalSync != null)
+            {
+                survivalSync.CommandFeedback += OnHostReply;
+                survivalSync.LocalInventoryChanged += RefreshHotbar;
+                RefreshDisplay();
+            }
+        }
 
         public void ConfigureItemRegistry(ItemRegistry registry) => itemRegistry = registry;
 
@@ -113,11 +116,12 @@ namespace Blockiverse.UI
 
         public void Open(SmeltingStationModel model, BlockPosition position, string displayTitle = null)
         {
+            SlotNames.Clear();
             station = model;
             stationPosition = position;
             customTitle = model != null ? displayTitle : null;
-            displayProgressTicks = model?.ProgressTicks ?? 0;
-            lastModelProgressTicks = model?.ProgressTicks ?? 0;
+            SetPending(0);
+            lastContentVersion = -1;
             if (model != null)
             {
                 RenderTitle();
@@ -129,36 +133,50 @@ namespace Blockiverse.UI
             RefreshDisplay();
         }
 
-        public void Close() => station = null;
+        public void Close()
+        {
+            SlotNames.Clear();
+            if (station != null && survivalSync != null)
+                survivalSync.CloseStation(stationPosition);
+            station = null;
+            SetPending(0);
+        }
+
+        protected override void OnShown()
+        {
+            if (iconLibrary == null)
+                iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
+            RefreshDisplay();
+        }
+
+        protected override void OnHidden() => Close();
+
+        void OnDestroy() => ConfigureSurvivalSync(null);
 
         protected override bool OnAttach(VisualElement root)
         {
             bool allFound = true;
 
             titleLabel = Require<Label>(root, "bv-station-title", ref allFound);
-            for (int i = 0; i < SmeltingStationModel.MaxInputSlots; i++)
-                inputSlotLabels[i] = Require<Label>(root, "bv-station-input-" + (i + 1), ref allFound);
-            fuelLabel = Require<Label>(root, "bv-station-fuel", ref allFound);
-            outputLabel = Require<Label>(root, "bv-station-output", ref allFound);
+            allFound &= slots.Attach(root, index => index switch
+            {
+                FuelSlot => "bv-station-fuel",
+                OutputSlot => "bv-station-output",
+                _ => "bv-station-input-" + (index + 1)
+            });
             statusLabel = Require<Label>(root, "bv-station-status", ref allFound);
-            progressSlider = Require<Slider>(root, "bv-station-progress", ref allFound);
+            progressFill = Require<VisualElement>(root, "bv-station-progress", ref allFound);
+            progressCaption = Require<Label>(root, "bv-station-progress-label", ref allFound);
             closeButton = Require<Button>(root, "bv-station-close", ref allFound);
+            pinButton = Require<Button>(root, "bv-station-pin", ref allFound);
+            if (pinButton != null)
+                pinButton.style.display = DisplayStyle.None;
             depositInputButton = Require<Button>(root, "bv-station-add-input", ref allFound);
             depositFuelButton = Require<Button>(root, "bv-station-add-fuel", ref allFound);
             collectOutputButton = Require<Button>(root, "bv-station-collect", ref allFound);
             withdrawInputButton = Require<Button>(root, "bv-station-withdraw-input", ref allFound);
             withdrawFuelButton = Require<Button>(root, "bv-station-withdraw-fuel", ref allFound);
 
-            // Display-only progress: picking-mode does not cascade, so every internal part of
-            // the slider (tracker, dragger) must be silenced individually or the dragger still
-            // takes rays meant for the world.
-            if (progressSlider != null)
-            {
-                progressSlider.focusable = false;
-                progressSlider.Query<VisualElement>().ForEach(element => element.pickingMode = PickingMode.Ignore);
-            }
-
-            // Brand-new elements know nothing: re-render the pending state into them.
             RenderTitle();
             ApplyStatusToLabel();
             RefreshDisplay();
@@ -166,22 +184,23 @@ namespace Blockiverse.UI
             return allFound;
         }
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
-        // Cue rides the click, never the Submit*/Cycle* seams the tests drive directly.
-        void PlayCue() =>
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
-
         protected override void OnRegisterCallbacks()
         {
-            closeClickCallback = _ => { PlayCue(); CloseRequested?.Invoke(); };
-            depositInputClickCallback = _ => { PlayCue(); SubmitDepositInput(); };
-            depositFuelClickCallback = _ => { PlayCue(); SubmitDepositFuel(); };
-            collectClickCallback = _ => { PlayCue(); SubmitCollect(); };
-            withdrawInputClickCallback = _ => { PlayCue(); SubmitWithdrawInput(); };
-            withdrawFuelClickCallback = _ => { PlayCue(); SubmitWithdrawFuel(); };
+            slots.Register(SlotNames, SelectSlot, TakeSlot);
+            closeClickCallback = _ =>
+            {
+                PlayUiFeedback(BlockiverseAudioCue.UiCancel);
+                MenuController?.CloseStationCrateScreen();
+                CloseRequested?.Invoke();
+            };
+            depositInputClickCallback = _ => SubmitDepositInput();
+            depositFuelClickCallback = _ => SubmitDepositFuel();
+            collectClickCallback = _ => SubmitCollect();
+            withdrawInputClickCallback = _ => SubmitWithdrawInput();
+            withdrawFuelClickCallback = _ => SubmitWithdrawFuel();
 
+            if (pinButton != null)
+                pinButton.clicked += PinStationRecipe;
             closeButton?.RegisterCallback(closeClickCallback);
             depositInputButton?.RegisterCallback(depositInputClickCallback);
             depositFuelButton?.RegisterCallback(depositFuelClickCallback);
@@ -198,6 +217,9 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            slots.Unregister();
+            if (pinButton != null)
+                pinButton.clicked -= PinStationRecipe;
             if (closeClickCallback != null)
                 closeButton?.UnregisterCallback(closeClickCallback);
             if (depositInputClickCallback != null)
@@ -224,14 +246,14 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            Close();
             titleLabel = null;
-            for (int i = 0; i < inputSlotLabels.Length; i++)
-                inputSlotLabels[i] = null;
-            fuelLabel = null;
-            outputLabel = null;
+            slots.Detach();
             statusLabel = null;
-            progressSlider = null;
+            progressFill = null;
+            progressCaption = null;
             closeButton = null;
+            pinButton = null;
             depositInputButton = null;
             depositFuelButton = null;
             collectOutputButton = null;
@@ -244,18 +266,15 @@ namespace Blockiverse.UI
             if (station == null)
                 return;
 
-            // The model is authoritative (host) or snapshot-fed (client mirror); the screen
-            // mirrors its progress instead of running a separate UI-side station clock.
-            if (station.ProgressTicks != lastModelProgressTicks)
+            if (pending != 0 && (survivalSync == null || !survivalSync.IsAwaitingHost(pending)))
             {
-                lastModelProgressTicks = station.ProgressTicks;
-                displayProgressTicks = station.ProgressTicks;
-            }
-            else
-            {
-                displayProgressTicks = station.IsActive ? station.ProgressTicks : 0.0f;
+                SetPending(0);
+                RefreshDisplay();
+                SetStatus(UiText.Get("ui.status.inventory.unconfirmed"), StatusTone.Refused);
             }
 
+            if (clearReceiptAt > 0 && Time.unscaledTime >= clearReceiptAt)
+                SetStatus(UiText.Get(station.IsActive ? ActiveKey : IdleKey), StatusTone.Neutral);
             if (station.ContentVersion != lastContentVersion)
                 RefreshLabels();
             RefreshProgress();
@@ -264,8 +283,7 @@ namespace Blockiverse.UI
         void OnSelectedLocaleChanged(Locale locale)
         {
             RenderTitle();
-            if (station != null)
-                RefreshLabels();
+            RefreshDisplay();
         }
 
         // Test/click seams for the transfer commands (EditMode cannot deliver a ClickEvent
@@ -283,31 +301,22 @@ namespace Blockiverse.UI
 
         public void SubmitCollect()
         {
-            if (station == null || !DiscoverSurvivalSync())
+            if (pending != 0 || station == null || !DiscoverSurvivalSync())
                 return;
 
             SurvivalCommandResult result = survivalSync.TrySubmitStationCollect(stationPosition, out bool sentToHost);
-            if (result.Accepted)
-                SetStatus(UiText.Format(CollectedKey, FormatStack(result.Item)), StatusTone.Confirmed);
-            else if (sentToHost)
-                SetStatus(UiText.Get(SendingKey), StatusTone.Neutral);
-            else
-                SetStatus(
-                    UiText.Format(
-                        CannotCollectKey,
-                        EnumDisplayName(SurvivalCommandFailureValueKeyPrefix, result.FailureReason.ToString())),
-                    StatusTone.Refused);
-            RefreshDisplay();
+            Report(result, sentToHost);
         }
 
         void SubmitHeldItemTransfer(bool isFuel)
         {
-            if (station == null || !DiscoverSurvivalSync())
+            if (pending != 0 || station == null || !DiscoverSurvivalSync())
                 return;
 
             ItemStack held = survivalSync.EquippedItem;
             if (held.IsEmpty)
             {
+                PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
                 SetStatus(UiText.Get(HoldItemKey), StatusTone.Refused);
                 return;
             }
@@ -317,27 +326,40 @@ namespace Blockiverse.UI
                 ? survivalSync.TrySubmitStationDepositFuel(stationPosition, held.ItemId, 1, out sentToHost)
                 : survivalSync.TrySubmitStationDepositInput(stationPosition, held.ItemId, 1, out sentToHost);
 
-            if (result.Accepted)
-                SetStatus(UiText.Get(isFuel ? FuelAddedKey : InputAddedKey), StatusTone.Confirmed);
-            else if (sentToHost)
-                SetStatus(UiText.Get(SendingKey), StatusTone.Neutral);
-            else
-                SetStatus(
-                    UiText.Format(
-                        CannotDepositKey,
-                        EnumDisplayName(SurvivalCommandFailureValueKeyPrefix, result.FailureReason.ToString())),
-                    StatusTone.Refused);
-            RefreshDisplay();
+            Report(result, sentToHost);
         }
 
-        void SubmitStationWithdrawal(bool isFuel)
+        void SelectSlot(int index)
         {
-            if (station == null || !DiscoverSurvivalSync())
+            if (survivalSync == null || station == null || pending != 0 || index >= survivalSync.LocalInventory.HotbarSlotCount)
+                return;
+            survivalSync.SetSelectedHotbarSlot(index);
+            SetStatus(UiText.Get(station.IsActive ? ActiveKey : IdleKey), StatusTone.Neutral);
+            RefreshHotbar();
+            PlayUiFeedback(BlockiverseAudioCue.UiSlot);
+        }
+
+        void TakeSlot(int index)
+        {
+            if (station == null || pending != 0)
+                return;
+            if (index == OutputSlot)
+                SubmitCollect();
+            else if (index == FuelSlot)
+                SubmitWithdrawFuel();
+            else if (index < station.InputSlotCount)
+                SubmitStationWithdrawal(false, index);
+        }
+
+        void SubmitStationWithdrawal(bool isFuel, int index = -1)
+        {
+            if (pending != 0 || station == null || !DiscoverSurvivalSync())
                 return;
 
-            ItemStack target = isFuel ? station.Fuel : FirstInputStack();
+            ItemStack target = isFuel ? station.Fuel : index >= 0 ? station.GetInput(index) : FirstInputStack();
             if (target.IsEmpty)
             {
+                PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
                 SetStatus(
                     UiText.Format(
                         CannotWithdrawKey,
@@ -351,19 +373,59 @@ namespace Blockiverse.UI
             bool sentToHost;
             SurvivalCommandResult result = isFuel
                 ? survivalSync.TrySubmitStationWithdrawFuel(stationPosition, target.ItemId, target.Count, out sentToHost)
-                : survivalSync.TrySubmitStationWithdrawInput(stationPosition, target.ItemId, target.Count, out sentToHost);
+                : survivalSync.TrySubmitStationWithdrawInput(stationPosition, target.ItemId, target.Count, out sentToHost, index);
 
-            if (result.Accepted)
-                SetStatus(UiText.Format(WithdrewKey, FormatStack(result.Item)), StatusTone.Confirmed);
-            else if (sentToHost)
-                SetStatus(UiText.Get(SendingKey), StatusTone.Neutral);
-            else
-                SetStatus(
-                    UiText.Format(
-                        CannotWithdrawKey,
-                        EnumDisplayName(SurvivalCommandFailureValueKeyPrefix, result.FailureReason.ToString())),
-                    StatusTone.Refused);
+            Report(result, sentToHost);
+        }
+
+        void SetPending(uint request)
+        {
+            pending = request;
+            depositInputButton?.SetEnabled(pending == 0);
+            depositFuelButton?.SetEnabled(pending == 0);
+            collectOutputButton?.SetEnabled(pending == 0);
+            withdrawInputButton?.SetEnabled(pending == 0);
+            withdrawFuelButton?.SetEnabled(pending == 0);
+        }
+
+        void OnHostReply(SurvivalCommandResult result, BlockPosition position)
+        {
+            if (pending != 0 && result.RequestId == pending && IsOpenAt(position))
+                Report(result, false);
+        }
+
+        void Report(SurvivalCommandResult result, bool sent)
+        {
+            SetPending(sent ? result.RequestId : 0);
             RefreshDisplay();
+            if (sent)
+            {
+                SetStatus(UiText.Get(SendingKey), StatusTone.Neutral);
+                return;
+            }
+            if (result.Accepted)
+            {
+                PlayUiFeedback(result.CommandKind == SurvivalCommandKind.StationCollectOutput
+                    ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.UiSwap);
+                string message = result.CommandKind switch
+                {
+                    SurvivalCommandKind.StationCollectOutput => UiText.Get(CollectedKey),
+                    SurvivalCommandKind.StationDepositInput => UiText.Get(InputAddedKey),
+                    SurvivalCommandKind.StationDepositFuel => UiText.Get(FuelAddedKey),
+                    _ => UiText.Get(WithdrewKey)
+                };
+                SetStatus(message, StatusTone.Confirmed);
+                return;
+            }
+            PlayUiFeedback(BlockiverseAudioCue.ToolWrong);
+            string key = result.CommandKind switch
+            {
+                SurvivalCommandKind.StationCollectOutput => CannotCollectKey,
+                SurvivalCommandKind.StationDepositInput or SurvivalCommandKind.StationDepositFuel => CannotDepositKey,
+                _ => CannotWithdrawKey
+            };
+            SetStatus(UiText.Format(key, EnumDisplayName(SurvivalCommandFailureValueKeyPrefix,
+                result.FailureReason.ToString())), StatusTone.Refused);
         }
 
         ItemStack FirstInputStack()
@@ -384,7 +446,7 @@ namespace Blockiverse.UI
         bool DiscoverSurvivalSync()
         {
             if (survivalSync == null && Application.isPlaying)
-                survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>();
+                ConfigureSurvivalSync(FindNetworkComponent<MultiplayerSurvivalSync>());
 
             return survivalSync != null;
         }
@@ -408,59 +470,88 @@ namespace Blockiverse.UI
             RefreshProgress();
         }
 
+        ItemId StationOutput =>
+            station?.ActiveRecipe?.Output.ItemId ?? station?.Output.ItemId ?? ItemId.None;
+
+        void PinStationRecipe()
+        {
+            ItemId output = StationOutput;
+            if (survivalSync == null || output.IsNone)
+                return;
+            survivalSync.RecipePin.Toggle(output, RecipePinSource.SmeltingStation);
+            RefreshPin();
+            PlayUiFeedback(survivalSync.RecipePin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
+        }
+
+        void RefreshPin()
+        {
+            if (pinButton == null)
+                return;
+            ItemId output = StationOutput;
+            bool available = survivalSync != null && !output.IsNone &&
+                CraftingRecipeBook.Default.TryGetByOutput(output, out _);
+            pinButton.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
+            if (available)
+                pinButton.text = UiText.Get(survivalSync.RecipePin.PinnedOutputId == output
+                    ? "ui.journal.unpin" : "ui.journal.pin_station");
+        }
+
         void RefreshLabels()
         {
+            RefreshPin();
             lastContentVersion = station.ContentVersion;
 
-            for (int i = 0; i < inputSlotLabels.Length; i++)
+            for (int i = 0; i < FuelSlot; i++)
             {
-                if (inputSlotLabels[i] == null)
-                    continue;
-
-                ItemStack input = i < station.InputSlotCount ? station.GetInput(i) : ItemStack.Empty;
-                inputSlotLabels[i].text = input.IsEmpty ? EmptySlotText : FormatStack(input);
+                bool visible = i < station.InputSlotCount;
+                slots.DrawStorage(i, visible ? station.GetInput(i) : ItemStack.Empty, iconLibrary, pending == 0, visible);
             }
+            slots.DrawStorage(FuelSlot, station.Fuel, iconLibrary, pending == 0);
+            slots.DrawStorage(OutputSlot, station.Output, iconLibrary, pending == 0);
+            RefreshHotbar();
 
-            if (fuelLabel != null)
-            {
-                fuelLabel.text = station.Fuel.IsEmpty
-                    ? UiText.Get(NoFuelKey)
-                    : FormatStack(station.Fuel);
-            }
+            if (pending == 0 && statusTone == StatusTone.Neutral)
+                SetStatus(UiText.Get(station.IsActive ? ActiveKey : IdleKey), StatusTone.Neutral);
 
-            if (outputLabel != null)
-            {
-                outputLabel.text = station.Output.IsEmpty
-                    ? EmptySlotText
-                    : FormatStack(station.Output);
-            }
-
-            if (station.IsActive)
-                SetStatus(UiText.Get(ActiveKey), StatusTone.Neutral);
-
-            if (progressSlider != null)
-                progressSlider.highValue = Mathf.Max(1, station.RequiredTicks);
+            collectOutputButton?.SetEnabled(pending == 0 && !station.Output.IsEmpty);
+            withdrawInputButton?.SetEnabled(pending == 0 && !station.IsActive && !FirstInputStack().IsEmpty);
+            withdrawFuelButton?.SetEnabled(pending == 0 && !station.Fuel.IsEmpty);
+            lastProgress = lastSeconds = -1;
         }
 
         void RefreshProgress()
         {
-            if (progressSlider != null && station != null)
-                progressSlider.SetValueWithoutNotify(station.IsActive ? displayProgressTicks : 0.0f);
+            if (progressFill == null || progressCaption == null || station == null || lastProgress == station.ProgressTicks)
+                return;
+            lastProgress = station.ProgressTicks;
+            bool ready = !station.Output.IsEmpty;
+            float fraction = station.IsActive
+                ? Mathf.Clamp01((float)station.ProgressTicks / Mathf.Max(1, station.RequiredTicks))
+                : ready ? 1f : 0f;
+            progressFill.style.width = Length.Percent(100 * fraction);
+            int seconds = Mathf.CeilToInt((station.RequiredTicks - station.ProgressTicks) / (float)SmeltingModel.TicksPerSecond);
+            if (lastSeconds == seconds)
+                return;
+            lastSeconds = seconds;
+            progressCaption.text = station.IsActive
+                ? UiText.Format("ui.journal.smelting", seconds)
+                : UiText.Get(ready ? "ui.journal.output_ready"
+                    : !FirstInputStack().IsEmpty && station.Fuel.IsEmpty ? "ui.status.station.no_fuel" : IdleKey);
         }
 
-        // Player-facing labels use registry display names ("Iron Ingot"), never raw canonical
-        // ids ("iron_ingot"). Falls back to the default registry when no shared instance was
-        // injected via ConfigureItemRegistry.
-        string FormatStack(ItemStack stack)
+        void RefreshHotbar()
         {
-            itemRegistry ??= ItemRegistry.Default;
-            return UiText.Format(StationStackKey, itemRegistry.Get(stack.ItemId).Name, stack.Count);
+            if (station == null)
+                return;
+            slots.DrawHotbar(survivalSync, itemRegistry, iconLibrary, pending == 0);
+            SlotNames.Refresh();
         }
 
         void SetStatus(string message, StatusTone tone)
         {
             statusText = message ?? string.Empty;
             statusTone = tone;
+            clearReceiptAt = tone == StatusTone.Confirmed ? Time.unscaledTime + 3f : 0f;
             ApplyStatusToLabel();
         }
 

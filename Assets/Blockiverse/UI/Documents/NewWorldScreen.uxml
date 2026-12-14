@@ -20,20 +20,24 @@
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-content" class="hs-screen__content" mode="Vertical">
-            <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-heading">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.name" />
-                </Bindings>
-            </engine:Label>
-            <engine:TextField name="bv-name-field" class="hs-field" />
-
-            <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-heading">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.seed" />
-                </Bindings>
-            </engine:Label>
-            <engine:TextField name="bv-seed-field" class="hs-field hs-figures" />
-
+            <engine:VisualElement class="journal-columns" picking-mode="Ignore">
+                <engine:VisualElement class="journal-column journal-column--first" picking-mode="Ignore">
+                    <engine:Label name="bv-name-label" text="World Name" picking-mode="Ignore" class="hs-heading">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.name" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:TextField name="bv-name-field" class="hs-field" />
+                </engine:VisualElement>
+                <engine:VisualElement class="journal-column" picking-mode="Ignore">
+                    <engine:Label name="bv-seed-label" text="Seed" picking-mode="Ignore" class="hs-heading">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.seed" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:TextField name="bv-seed-field" class="hs-field hs-figures" />
+                </engine:VisualElement>
+            </engine:VisualElement>
             <engine:VisualElement name="bv-row-game-mode" class="nw-row" picking-mode="Ignore">
                 <engine:Label name="bv-game-mode-label" text="Game Mode" picking-mode="Ignore" class="hs-body nw-row__name">
                     <Bindings>

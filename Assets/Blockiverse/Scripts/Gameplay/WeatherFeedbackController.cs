@@ -50,52 +50,64 @@ namespace Blockiverse.Gameplay
     [DisallowMultipleComponent]
     public sealed class WeatherFeedbackController : MonoBehaviour
     {
-        const float PollIntervalSeconds = 1.0f;
-        const float PrecipitationVfxIntervalSeconds = 0.6f;
+        const float PollIntervalSeconds = .2f;
         const float FogVfxIntervalSeconds = 2.5f;
-        const int CampfireSearchRadius = 8;
-        // Splits the rain loop between the light and heavy cue. Sits between the light-rain
-        // intensity (0.3) and the heavy-rain intensity (0.7) from WeatherService.
+        const int MaxPendingThunder = 8;
+        // Midpoint between light and heavy precipitation.
         const float HeavyPrecipitationIntensity = 0.5f;
         // Distinct from every other DeterministicHash consumer, so a bolt's shape cannot correlate
         // with terrain or structure rolls at the same column.
         const int LightningBoltSalt = 0x6017;
 
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
+        SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
         [SerializeField] BlockiverseVfxCuePlayer vfxCuePlayer;
+        SceneBinding<BlockiverseVfxCuePlayer> vfxBinding;
         [SerializeField] EnvironmentDynamicsController environmentDynamics;
-        [SerializeField] bool enableAmbientWeatherLoops;
+        SceneBinding<EnvironmentDynamicsController> dynamicsBinding;
+        [SerializeField] Shader lightningShader;
+
+        public Shader LightningShader => lightningShader;
+
+        static readonly BlockiverseAudioCue[] EnvironmentLoops =
+        {
+            BlockiverseAudioCue.RainLightLoop, BlockiverseAudioCue.RainHeavyLoop, BlockiverseAudioCue.SnowWindLoop,
+            BlockiverseAudioCue.DayAmbienceLoop, BlockiverseAudioCue.NightAmbienceLoop, BlockiverseAudioCue.CaveAmbienceLoop,
+            BlockiverseAudioCue.WindLoop, BlockiverseAudioCue.CampfireLoop, BlockiverseAudioCue.TorchLoop,
+            BlockiverseAudioCue.MoltenShore
+        };
 
         float nextPollTime;
-        float nextPrecipitationVfxTime;
         float nextFogVfxTime;
         float nextThunderTime;
-        WeatherState lastWeatherState = WeatherState.Clear;
-        // The cues last selected for what is falling at the PLAYER'S cell, which is not a property
-        // of the sky: the same thunderstorm is rain in the valley and snow on the peak above it.
-        // Change detection compares freshly selected cues against these, which catches every flip:
-        // weather-state changes AND kind flips under an unchanged state (walking up a freezing
-        // peak mid-storm, or the night boundary dragging the local temperature across the freeze
-        // line). Thunder still keys off lastWeatherState, because a storm rumbles across the whole
-        // map either way.
+        float nextVisualStrike;
+        float nextQuench;
+        WeatherState lastWeatherState;
+        VoxelWorld activeWorld;
+        Transform viewer;
+        EnvironmentState local;
+        WeatherExposure exposure;
+        bool reduced;
+        bool flashAllowed;
+        bool wasInGameplay;
         BlockiverseAudioCue? activePrecipitationLoop;
-        BlockiverseVfxCue? activePrecipitationVfx;
         BlockiverseAudioCue? activeAmbienceLoop;
         EnvironmentDynamicsController subscribedEnvironmentDynamics;
-        bool campfireLoopActive;
-
-        // Deliberately NOT [SerializeField]s: adding one would re-serialize the generated XR rig
-        // prefab for no visible change, and this branch is meant to leave prefabs untouched.
-        BlockiverseLightingCycleController lightingCycle;
+        [SerializeField] BlockiverseLightingCycleController lightingCycle;
+        SceneBinding<BlockiverseLightingCycleController> lightingBinding;
         LightningBoltView boltView;
         BlockiverseWeatherVolume weatherVolume;
+        BlockiverseLocalAtmosphere atmosphere;
+        readonly List<PendingThunder> pendingThunder = new(MaxPendingThunder);
 
-        // A LIST, not a single nextThunderTime like the other timers in this file: strikes can
-        // overlap, and a distant one still travelling must not be cancelled by a closer one
-        // behind it. There is no scheduling utility in the project to reuse and no delayed-play
-        // API on the cue player, so this follows the codebase's dominant Time.time pattern.
-        readonly List<PendingThunder> pendingThunder = new();
+        public WeatherExposure Exposure => exposure;
+
+        bool HasVisuals => vfxCuePlayer != null && vfxCuePlayer.isActiveAndEnabled;
+        bool HasAudio => audioCuePlayer != null && audioCuePlayer.isActiveAndEnabled;
+        bool IsDay => worldManager == null || worldManager.WorldTimeClock == null ||
+            WorldTimeClock.IsDay(worldManager.WorldTimeClock.NormalizedTime);
 
         // Explicit wiring, following the Configure methods on the other feedback components.
         // Scene lookup still fills in whatever is left null, but a caller that already knows its
@@ -104,18 +116,25 @@ namespace Blockiverse.Gameplay
         public void Configure(
             BlockiverseAudioCuePlayer audio,
             BlockiverseVfxCuePlayer vfx = null,
-            CreativeWorldManager manager = null)
+            CreativeWorldManager manager = null,
+            Shader boltShader = null)
         {
+            if ((audio != null && audio != audioCuePlayer) || (vfx != null && vfx != vfxCuePlayer) ||
+                (manager != null && manager != worldManager))
+                StopLoops();
             if (audio != null)
-                audioCuePlayer = audio;
+                audioBinding.Assign(ref audioCuePlayer, audio);
             if (vfx != null)
-                vfxCuePlayer = vfx;
+                vfxBinding.Assign(ref vfxCuePlayer, vfx);
             if (manager != null)
-                worldManager = manager;
+                worldBinding.Assign(ref worldManager, manager);
+            if (boltShader != null)
+                lightningShader = boltShader;
         }
 
         void OnEnable()
         {
+            nextPollTime = 0f;
             DiscoverDependencies();
         }
 
@@ -125,12 +144,9 @@ namespace Blockiverse.Gameplay
             StopLoops();
         }
 
-        // The weather volume and the bolt view are created at runtime and deliberately parented to
-        // nothing, so they follow the head in position without inheriting its rotation. Nothing
-        // else owns them -- without this they outlive the controller, and in a PlayMode run each
-        // scene load leaves another one behind still ticking its LateUpdate.
         void OnDestroy()
         {
+            DestroyRuntimeChild(atmosphere != null ? atmosphere.gameObject : null);
             DestroyRuntimeChild(weatherVolume != null ? weatherVolume.gameObject : null);
             DestroyRuntimeChild(boltView != null ? boltView.gameObject : null);
             weatherVolume = null;
@@ -150,13 +166,30 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
+            // A paused game can freeze scaled time before the next environment poll.
+            if (!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused)
+            {
+                // A clap can still be playing after the last queued arrival.
+                if (wasInGameplay || activeWorld != null || pendingThunder.Count != 0 || flashAllowed)
+                    StopLoops();
+                wasInGameplay = false;
+                nextPollTime = 0f;
+                return;
+            }
+            wasInGameplay = true;
+
+            if (activeWorld != null && (worldManager == null || activeWorld != worldManager.World ||
+                viewer == null || !viewer.gameObject.activeInHierarchy))
+                StopLoops();
+
             if (Time.time >= nextPollTime)
             {
                 nextPollTime = Time.time + PollIntervalSeconds;
                 Poll();
             }
 
-            TickPrecipitationVfx();
+            if (flashAllowed && (!HasVisuals || !vfxCuePlayer.AllowFlashEffects))
+                CancelFlash();
             TickPendingThunder();
         }
 
@@ -165,20 +198,15 @@ namespace Blockiverse.Gameplay
             if (!Application.isPlaying)
                 return;
 
-            if (worldManager == null)
-                worldManager = BlockiverseSceneLookup.Find<CreativeWorldManager>(FindObjectsInactive.Include);
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
 
-            if (audioCuePlayer == null)
-                audioCuePlayer = BlockiverseSceneLookup.Find<BlockiverseAudioCuePlayer>();
+            audioBinding.Resolve(this, ref audioCuePlayer);
 
-            if (vfxCuePlayer == null)
-                vfxCuePlayer = BlockiverseSceneLookup.Find<BlockiverseVfxCuePlayer>();
+            vfxBinding.Resolve(this, ref vfxCuePlayer);
 
-            if (environmentDynamics == null)
-                environmentDynamics = BlockiverseSceneLookup.Find<EnvironmentDynamicsController>(FindObjectsInactive.Include);
+            dynamicsBinding.Resolve(this, ref environmentDynamics, FindObjectsInactive.Include);
 
-            if (lightingCycle == null)
-                lightingCycle = BlockiverseSceneLookup.Find<BlockiverseLightingCycleController>(FindObjectsInactive.Include);
+            lightingBinding.Resolve(this, ref lightingCycle, FindObjectsInactive.Include);
 
             SubscribeLightningStrikes();
         }
@@ -209,28 +237,52 @@ namespace Blockiverse.Gameplay
         void Poll()
         {
             DiscoverDependencies();
-
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (worldManager == null || worldManager.World == null || !TryGetHeadTransform(out var head) ||
+                !worldManager.TryEvaluateEnvironment(HeadCell(head.position), out var environment))
             {
-                StopLoops();
-                lastWeatherState = WeatherState.Clear;
+                if (activeWorld != null)
+                    StopLoops();
                 return;
             }
 
-            if (worldManager == null || audioCuePlayer == null ||
-                !TryEvaluateEnvironmentAtPlayer(out EnvironmentState environment))
-            {
+            if (activeWorld != null && (activeWorld != worldManager.World || head != viewer))
                 StopLoops();
-                return;
+            if (activeWorld == null)
+            {
+                activeWorld = worldManager.World;
+                activeWorld.BlockChanged += OnBlockChanged;
             }
+            if (viewer != head)
+            {
+                if (weatherVolume != null)
+                    weatherVolume.SetViewer(head);
+                if (boltView != null)
+                    boltView.Configure(head);
+            }
+            viewer = head;
+            local = environment;
+            exposure = WeatherExposure.Sample(activeWorld, HeadCell(head.position));
+            reduced = HasVisuals && vfxCuePlayer.ParticleIntensityScale < 1f;
+            if (lightingCycle != null)
+                lightingCycle.SetLocalWeather(exposure.FogScale,
+                    local.Precipitation == PrecipitationKind.Snow ? local.PrecipitationIntensity : 0f);
 
-            UpdatePrecipitationLoop(environment);
-            activePrecipitationVfx = SelectPrecipitationVfx(environment);
-            UpdateWeatherVolume(environment);
+            UpdatePrecipitationLoop(local);
             UpdateAmbienceLoop();
-            UpdateCampfireLoop();
-            TickThunder(environment.Weather);
-            lastWeatherState = environment.Weather;
+            UpdateWeatherVolume();
+            UpdateLocalAtmosphere();
+            TickThunder(local.Weather);
+            lastWeatherState = local.Weather;
+        }
+
+        BlockPosition HeadCell(Vector3 position)
+        {
+            BlockPosition raw = CreativeInteractionController.ToBlockPosition(position);
+            WorldBounds bounds = worldManager.World.Bounds;
+            return new BlockPosition(
+                Mathf.Clamp(raw.X, 0, bounds.Width - 1),
+                Mathf.Clamp(raw.Y, 0, bounds.Height - 1),
+                Mathf.Clamp(raw.Z, 0, bounds.Depth - 1));
         }
 
         // ── Precipitation cue selection (pure, EditMode-testable without a rig) ───────────
@@ -267,182 +319,214 @@ namespace Blockiverse.Gameplay
             };
         }
 
-        // ── Precipitation loops ───────────────────────────────────────────────
-
-        // Driven by what is falling HERE, not by the sky-wide weather state, so a storm that turns
-        // to snow over a freezing peak is heard as snow while the valley below still hears rain.
-        // Comparing the fresh selection against the active loop is the change detection: it reacts
-        // to kind flips even while the weather state itself is unchanged.
         void UpdatePrecipitationLoop(EnvironmentState environment)
         {
-            BlockiverseAudioCue? desired = SelectPrecipitationLoop(environment);
-
-            if (desired == activePrecipitationLoop)
-                return;
-
-            if (activePrecipitationLoop.HasValue)
-                audioCuePlayer.StopLoop(activePrecipitationLoop.Value);
-
-            activePrecipitationLoop = desired;
-            if (desired.HasValue)
-                audioCuePlayer.StartLoop(desired.Value);
+            float level = Mathf.Lerp(.55f, 1f, environment.PrecipitationIntensity);
+            SetLoop(ref activePrecipitationLoop, SelectPrecipitationLoop(environment),
+                exposure.OutdoorVolume * level, exposure.OutdoorCutoffHz, weatherFront: true);
         }
 
-        // ── Ambience (cave / day / night) ─────────────────────────────────────
+        // Day birds and night insects belong in temperate vegetation.
+        // Keep the drier or colder environments sparse, including in clear
+        // weather when the ambient wind is the only remaining outdoor layer.
+        public static float WildlifeLevel(TerrainBiome biome, float degreesC, bool daylight)
+        {
+            float habitat = biome switch
+            {
+                TerrainBiome.Wetland => 1f,
+                TerrainBiome.Dunes => .14f,
+                TerrainBiome.Tundra => .18f,
+                TerrainBiome.Highlands => .40f,
+                TerrainBiome.Drybrush => .46f,
+                _ => .80f
+            };
+            float activity = daylight ? Mathf.Lerp(.3f, 1f, Mathf.InverseLerp(-3f, 12f, degreesC)) :
+                Mathf.InverseLerp(2f, 13f, degreesC) * .72f;
+            return habitat * activity;
+        }
 
         void UpdateAmbienceLoop()
         {
-            if (!enableAmbientWeatherLoops)
-            {
-                if (activeAmbienceLoop.HasValue)
-                    audioCuePlayer.StopLoop(activeAmbienceLoop.Value);
-
-                activeAmbienceLoop = null;
-                return;
-            }
-
-            BlockiverseAudioCue desired = ResolveAmbienceCue();
-
-            if (activeAmbienceLoop == desired)
+            if (!HasAudio)
                 return;
 
-            if (activeAmbienceLoop.HasValue)
-                audioCuePlayer.StopLoop(activeAmbienceLoop.Value);
-
-            activeAmbienceLoop = desired;
-            audioCuePlayer.StartLoop(desired);
-        }
-
-        BlockiverseAudioCue ResolveAmbienceCue()
-        {
-            // Underground (no sky above the head cell) → cave ambience; the shared O(1) sky-map
-            // query the music controller also uses.
-            if (TryGetHeadWorldPosition(out Vector3 headPosition) && worldManager.IsHeadUnderground(headPosition))
-                return BlockiverseAudioCue.CaveAmbienceLoop;
-
-            float normalizedTime = worldManager.WorldTimeClock != null
-                ? worldManager.WorldTimeClock.NormalizedTime
-                : 0.25f;
-            return WorldTimeClock.IsDay(normalizedTime)
-                ? BlockiverseAudioCue.DayAmbienceLoop
-                : BlockiverseAudioCue.NightAmbienceLoop;
-        }
-
-        // ── Campfire loop ─────────────────────────────────────────────────────
-
-        void UpdateCampfireLoop()
-        {
-            bool found = TryFindNearestCampfire(out Vector3 campfireCenter);
-
-            if (found)
+            bool cave = exposure.IsCave;
+            bool audible = audioCuePlayer.FeedbackSettings != null &&
+                audioCuePlayer.FeedbackSettings.AmbienceVolume > 0f && !exposure.IsSubmerged;
+            BlockiverseAudioCue cue = cave ? BlockiverseAudioCue.CaveAmbienceLoop :
+                IsDay ? BlockiverseAudioCue.DayAmbienceLoop : BlockiverseAudioCue.NightAmbienceLoop;
+            float level = cave ? .80f : exposure.OutdoorVolume * (1f - .68f * local.PrecipitationIntensity);
+            float cutoff = cave ? 22000f : Mathf.Min(exposure.OutdoorCutoffHz,
+                Mathf.Lerp(22000f, 1900f, Mathf.Clamp01(local.FogDensity * 1.3f)));
+            if (!cave && audible && level > 0f)
             {
-                audioCuePlayer.StartLoopAt(BlockiverseAudioCue.CampfireLoop, campfireCenter);
-                campfireLoopActive = true;
-                vfxCuePlayer?.PlayCue(BlockiverseVfxCue.CampfireEmber, campfireCenter);
-            }
-            else if (campfireLoopActive)
-            {
-                audioCuePlayer.StopLoop(BlockiverseAudioCue.CampfireLoop);
-                campfireLoopActive = false;
-            }
-        }
-
-        bool TryFindNearestCampfire(out Vector3 center)
-        {
-            center = default;
-            VoxelWorld world = worldManager.World;
-            if (world == null || !TryGetHeadCell(out BlockPosition head))
-                return false;
-
-            int bestDistanceSquared = int.MaxValue;
-            int minX = Mathf.Max(0, head.X - CampfireSearchRadius);
-            int maxX = Mathf.Min(world.Bounds.Width - 1, head.X + CampfireSearchRadius);
-            int minY = Mathf.Max(0, head.Y - CampfireSearchRadius);
-            int maxY = Mathf.Min(world.Bounds.Height - 1, head.Y + CampfireSearchRadius);
-            int minZ = Mathf.Max(0, head.Z - CampfireSearchRadius);
-            int maxZ = Mathf.Min(world.Bounds.Depth - 1, head.Z + CampfireSearchRadius);
-
-            for (int y = minY; y <= maxY; y++)
-            {
-                for (int z = minZ; z <= maxZ; z++)
+                BlockPosition column = HeadCell(viewer.position);
+                var biome = (TerrainBiome)worldManager.BiomeIndexAt(column.X, column.Z);
+                level *= WildlifeLevel(biome, local.Temperature, IsDay);
+                if (!IsDay)
                 {
-                    for (int x = minX; x <= maxX; x++)
-                    {
-                        if (world.GetBlock(new BlockPosition(x, y, z)) != BlockRegistry.Campfire)
-                            continue;
-
-                        int dx = x - head.X;
-                        int dy = y - head.Y;
-                        int dz = z - head.Z;
-                        int distanceSquared = dx * dx + dy * dy + dz * dz;
-                        if (distanceSquared < bestDistanceSquared)
-                        {
-                            bestDistanceSquared = distanceSquared;
-                            center = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
-                        }
-                    }
+                    // The licensed insect bed is dense. Space its calls out.
+                    level *= .76f + .16f * Mathf.Sin(Time.time * .78f) + .08f * Mathf.Sin(Time.time * 1.43f);
+                    cutoff = Mathf.Min(cutoff, 8000f);
                 }
             }
+            SetLoop(ref activeAmbienceLoop, audible && level > 0f ? cue : null, level, cutoff);
 
-            return bestDistanceSquared != int.MaxValue;
+            // The snow bed already carries wind. Never layer its source twice.
+            float gust = 0f;
+            if (audible && !cave && local.Precipitation != PrecipitationKind.Snow)
+            {
+                gust = Mathf.Max(Mathf.InverseLerp(.12f, 1f, local.CloudCoverage) * .36f, local.StormIntensity * .52f);
+                ThermalEffect temperature = BlockiverseLocalAtmosphere.SelectTemperatureEffect(local, exposure, IsDay);
+                if (temperature != ThermalEffect.None)
+                    gust = Mathf.Max(gust, temperature == ThermalEffect.ColdBreath ? .38f : .22f);
+                gust *= exposure.OutdoorVolume * (.84f + .16f * Mathf.Sin(Time.time * .63f));
+            }
+            audioCuePlayer.BlendLoop(BlockiverseAudioCue.WindLoop, gust, Mathf.Min(cutoff, 4200f));
         }
 
-        // ── Thunder + precipitation/fog VFX ───────────────────────────────────
+        void SetLoop(ref BlockiverseAudioCue? active, BlockiverseAudioCue? desired, float level, float cutoff,
+            bool weatherFront = false)
+        {
+            if (!HasAudio)
+                return;
+            if (active.HasValue && active != desired)
+                audioCuePlayer.BlendLoop(active.Value, 0f);
+            if (desired.HasValue)
+            {
+                // A new front arrives gradually. A rain/snow change or a
+                // return through a doorway instead follows the local crossfade.
+                if (weatherFront && !active.HasValue && exposure.IsOpen)
+                    audioCuePlayer.BlendLoop(desired.Value, level, cutoff, fadeInSeconds: 2.2f);
+                else
+                    audioCuePlayer.BlendLoop(desired.Value, level, cutoff);
+            }
+            active = desired;
+        }
+
+        void UpdateLocalAtmosphere()
+        {
+            Vector3? fire = null;
+            Vector3? torch = null;
+            Vector3? molten = null;
+            if (!exposure.IsSubmerged && worldManager.Presentation is BlockiverseWorldPresentation presentation &&
+                presentation.Lights != null)
+                presentation.Lights.FindHeatSources(viewer.position, out fire, out torch, out molten);
+
+            if (HasAudio)
+            {
+                audioCuePlayer.BlendLoop(BlockiverseAudioCue.CampfireLoop, fire.HasValue ? 1f : 0f, worldPosition: fire);
+                audioCuePlayer.BlendLoop(BlockiverseAudioCue.TorchLoop, torch.HasValue ? .7f : 0f, worldPosition: torch);
+                // A shoreline and immersion use the same underlying recording.
+                // Do not double it as the player steps off the bank.
+                if (audioCuePlayer.IsLoopActive(BlockiverseAudioCue.EmberflowLoop))
+                    audioCuePlayer.StopLoop(BlockiverseAudioCue.MoltenShore);
+                else
+                    audioCuePlayer.BlendLoop(BlockiverseAudioCue.MoltenShore, molten.HasValue ? .48f : 0f,
+                        worldPosition: molten);
+            }
+
+            ThermalEffect temperature = BlockiverseLocalAtmosphere.SelectTemperatureEffect(local, exposure, IsDay);
+            Vector3? steam = null;
+            if (molten.HasValue && HasVisuals && !reduced && local.PrecipitationIntensity > 0f)
+            {
+                var cell = HeadCell(molten.Value);
+                if (worldManager.TryEvaluateEnvironment(cell, out var hot) &&
+                    hot.Precipitation == PrecipitationKind.Rain && WeatherExposure.Sample(activeWorld, cell).IsOpen)
+                    steam = molten;
+            }
+
+            if (!HasVisuals || vfxCuePlayer.Pool == null || exposure.IsSubmerged ||
+                (!fire.HasValue && !torch.HasValue && !steam.HasValue && (temperature == ThermalEffect.None || reduced) &&
+                    (atmosphere == null || !atmosphere.Quenching || reduced)))
+            {
+                if (atmosphere != null && atmosphere.HasSources)
+                    atmosphere.StopImmediately();
+                return;
+            }
+            if (atmosphere == null)
+                atmosphere = new GameObject("Local Atmosphere").AddComponent<BlockiverseLocalAtmosphere>();
+            atmosphere.SetSources(viewer, vfxCuePlayer.Pool.ParticleMaterial, fire, torch, temperature,
+                local.CloudCoverage * exposure.OutdoorVolume, reduced, steam);
+        }
+
+        // The simulation already converts an Emberflow source to Black Basalt.
+        // Observe the same authoritative edit on the host and on replicas. The
+        // event handler does no work for ordinary edits or unloaded worlds.
+        void OnBlockChanged(BlockChange change)
+        {
+            if (change.PreviousBlock != BlockRegistry.Emberflow || change.NewBlock != BlockRegistry.BlackBasalt ||
+                viewer == null || activeWorld == null || worldManager == null || worldManager.World != activeWorld ||
+                !BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused ||
+                exposure.IsSubmerged || Time.time < nextQuench)
+                return;
+            var cell = change.Position;
+            Vector3 point = new(cell.X + .5f, cell.Y + 1.02f, cell.Z + .5f);
+            if ((viewer.position - point).sqrMagnitude >= 8f * 8f)
+                return;
+            // Bound simultaneous reactions in a spreading pool to one voice.
+            nextQuench = Time.time + .75f;
+            if (HasAudio)
+                audioCuePlayer.PlayCueAt(BlockiverseAudioCue.Quench, point);
+            if (!HasVisuals || vfxCuePlayer.ParticleIntensityScale < 1f || vfxCuePlayer.Pool == null)
+                return;
+            if (atmosphere == null)
+                atmosphere = new GameObject("Local Atmosphere").AddComponent<BlockiverseLocalAtmosphere>();
+            atmosphere.EmitQuench(point, vfxCuePlayer.Pool.ParticleMaterial);
+        }
 
         void OnLightningStruck(BlockPosition strike)
         {
-            DiscoverDependencies();
-
-            Vector3 strikePosition = new(strike.X + 0.5f, strike.Y + 1.0f, strike.Z + 0.5f);
-
-            // No head means no listener and nothing to measure distance from, so there is nothing
-            // to schedule -- a headless host simulates its weather in silence.
-            bool haveHead = TryGetHeadWorldPosition(out Vector3 headPosition);
-            float distance = haveHead ? Vector3.Distance(headPosition, strikePosition) : 0.0f;
-
-            // Queued BEFORE the comfort gate below: Reduced Flash suppresses the visuals, not the
-            // storm. A player using it should still hear the thunder.
-            if (haveHead)
-                QueueThunder(distance);
-
-            // Every flash the strike produces goes through the same gate. PlayCue enforces it for
-            // its own cue, but the sky flash never touches PlayCue, so the check has to happen
-            // here for it.
-            if (vfxCuePlayer == null || !vfxCuePlayer.AllowFlashEffects)
+            if (!BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused ||
+                !TryGetHeadTransform(out Transform head))
                 return;
+            DiscoverDependencies();
+            if (worldManager == null || worldManager.World == null)
+                return;
+            if (activeWorld != worldManager.World || viewer != head)
+                Poll();
 
-            if (haveHead)
-            {
-                // The flash is scaled by how far away the bolt was, across the whole ring and down
-                // to exactly nothing at its outer edge: a close strike washes out the sky, a
-                // distant one is a bolt you see with no flash at all. That pairing is what makes
-                // distance legible before the player has finished turning their head.
-                if (lightingCycle != null)
-                    lightingCycle.PulseSkyFlash(LightningFlashSolver.DistanceStrength(distance));
+            Vector3 point = new(strike.X + .5f, strike.Y + 1f, strike.Z + .5f);
+            float distance = Vector3.Distance(head.position, point);
+            QueueThunder(distance);
+            // Use the sky's cooldown for the emissive bolt and flash particles too.
+            // Continue scheduling sound for each real strike, even during cooldown.
+            if (!HasVisuals || !vfxCuePlayer.AllowFlashEffects || exposure.OutdoorVolume <= 0f ||
+                Time.time < nextVisualStrike)
+                return;
+            nextVisualStrike = Time.time + BlockiverseLightingCycleController.MinimumFlashRetriggerSeconds;
 
-                // Seeded from the struck column so the same strike draws the same bolt on every
-                // peer -- clients receive the strike as a relayed event and build it themselves.
-                EnsureBoltView().Strike(
-                    new Vector3(strike.X + 0.5f, strike.Y + 1.0f, strike.Z + 0.5f),
-                    seed: unchecked((int)DeterministicHash.Hash(0, strike.X, strike.Y, strike.Z, LightningBoltSalt)),
-                    distance,
-                    reducedParticles: vfxCuePlayer.ParticleIntensityScale < 1.0f);
-            }
-
-            vfxCuePlayer.PlayCue(BlockiverseVfxCue.LightningFlash, strikePosition + Vector3.up * 6.0f);
-            vfxCuePlayer.PlayCue(BlockiverseVfxCue.BlockChipBurst, strikePosition);
+            flashAllowed = true;
+            if (lightingCycle != null)
+                lightingCycle.PulseSkyFlash(LightningFlashSolver.DistanceStrength(distance) * exposure.OutdoorVolume);
+            EnsureBoltView().Strike(point,
+                seed: unchecked((int)DeterministicHash.Hash(0, strike.X, strike.Y, strike.Z, LightningBoltSalt)),
+                distance, reducedParticles: vfxCuePlayer.ParticleIntensityScale < 1f);
+            vfxCuePlayer.PlayCue(BlockiverseVfxCue.LightningFlash, point + Vector3.up * 6f);
+            vfxCuePlayer.PlayCue(BlockiverseVfxCue.BlockChipBurst, point);
         }
 
-        // Thunder plays 2D rather than positionally, on purpose. PlayCueAt routes through an
-        // 8-source round-robin pool that MOVES whichever source it picks, so a clip still ringing
-        // when the pool wraps gets teleported mid-tail; those sources also apply Unity's default
-        // logarithmic rolloff, which would attenuate a second time on top of this curve. Thunder
-        // is a sky-filling sound rather than a point source, and the audio ruleset already
-        // specifies it as "global with distance-based delay".
-        // Public and distance-only, the same shape as EnvironmentDynamicsController.TryStrikeNearAnchor:
-        // a seam that lets the delay be driven without a strike, a world or a camera.
+        void CancelFlash()
+        {
+            flashAllowed = false;
+            if (lightingCycle != null)
+                lightingCycle.CancelSkyFlash();
+            if (boltView != null)
+                boltView.CancelStrike();
+            if (vfxCuePlayer != null && vfxCuePlayer.Pool != null)
+                vfxCuePlayer.Pool.StopEnvironment(flashOnly: true);
+        }
+
+        // Thunder is a global cue with distance-based delay. Apply shelter
+        // when sound reaches the player, who may have moved since the flash.
         public void QueueThunder(float distance)
         {
+            if (!float.IsFinite(distance) || distance >= BlockiverseThunderScheduling.SilenceDistanceBlocks ||
+                !isActiveAndEnabled || !BlockiverseRuntimeState.AllowWorldInput)
+                return;
+            if (pendingThunder.Count >= MaxPendingThunder)
+                pendingThunder.RemoveAt(0);
+            nextThunderTime = Time.time + 9f;
             pendingThunder.Add(new PendingThunder(
                 Time.time + BlockiverseThunderScheduling.ResolveDelaySeconds(distance),
                 BlockiverseThunderScheduling.SelectThunderCue(distance),
@@ -462,7 +546,8 @@ namespace Blockiverse.Gameplay
                 if (Time.time < pendingThunder[i].DueTime)
                     continue;
 
-                audioCuePlayer?.PlayCue(pendingThunder[i].Cue, pendingThunder[i].VolumeScale);
+                if (HasAudio && exposure.OutdoorVolume > 0f)
+                    audioCuePlayer.PlayCue(pendingThunder[i].Cue, pendingThunder[i].VolumeScale * exposure.OutdoorVolume);
                 pendingThunder.RemoveAt(i);
             }
         }
@@ -481,48 +566,40 @@ namespace Blockiverse.Gameplay
             }
         }
 
-        // Drives the continuous precipitation volume from what is falling at the PLAYER'S cell,
-        // for the same reason the audio and the old cue selection did: one thunderstorm is rain in
-        // the valley and snow on the peak above it.
-        void UpdateWeatherVolume(EnvironmentState environment)
+        void UpdateWeatherVolume()
         {
-            BlockiverseWeatherVolume volume = EnsureWeatherVolume();
-
-            if (volume == null)
+            if (!HasVisuals || !exposure.IsOpen)
+            {
+                if (weatherVolume != null)
+                    weatherVolume.StopImmediately();
+                if (flashAllowed && exposure.OutdoorVolume <= 0f)
+                    CancelFlash();
                 return;
+            }
 
-            volume.SetPrecipitation(environment.Precipitation, environment.PrecipitationIntensity);
-        }
-
-        BlockiverseWeatherVolume EnsureWeatherVolume()
-        {
+            if (weatherVolume == null && local.Precipitation != PrecipitationKind.None)
+            {
+                weatherVolume = new GameObject("Weather Volume").AddComponent<BlockiverseWeatherVolume>();
+                var pool = vfxCuePlayer.Pool;
+                weatherVolume.Configure(viewer, pool != null ? pool.ParticleMaterial : null,
+                    pool != null ? pool.RainSprite : null, pool != null ? pool.SnowSprite : null);
+            }
             if (weatherVolume != null)
-                return weatherVolume;
+                weatherVolume.SetPrecipitation(local.Precipitation, local.PrecipitationIntensity, reduced,
+                    .35f + 2.15f * local.StormIntensity);
 
-            if (!TryGetHeadTransform(out Transform headTransform))
-                return null;
-
-            // Created at runtime and parented to nothing: it follows the head in POSITION only.
-            // Parenting to the camera would inherit its rotation, which swings the whole volume on
-            // every snap turn -- the artefact the old Local-space burst had.
-            var host = new GameObject("Weather Volume");
-            weatherVolume = host.AddComponent<BlockiverseWeatherVolume>();
-
-            BlockiverseVfxPool pool = vfxCuePlayer != null ? vfxCuePlayer.Pool : null;
-
-            weatherVolume.Configure(
-                headTransform,
-                pool != null ? pool.ParticleMaterial : null,
-                pool != null ? pool.RainSprite : null,
-                pool != null ? pool.SnowSprite : null);
-
-            return weatherVolume;
+            if (local.Weather == WeatherState.Fog && !reduced && Time.time >= nextFogVfxTime)
+            {
+                nextFogVfxTime = Time.time + FogVfxIntervalSeconds;
+                Vector3 point = viewer.position + new Vector3(Random.Range(-4f, 4f), Random.Range(.5f, 3f), Random.Range(-4f, 4f));
+                vfxCuePlayer.PlayCue(BlockiverseVfxCue.FogWisp, point);
+            }
         }
 
-        static bool TryGetHeadTransform(out Transform headTransform)
+        bool TryGetHeadTransform(out Transform headTransform)
         {
-            Camera head = Camera.main;
-            headTransform = head != null ? head.transform : null;
+            Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
+            headTransform = head != null && head.isActiveAndEnabled ? head.transform : null;
             return headTransform != null;
         }
 
@@ -538,8 +615,7 @@ namespace Blockiverse.Gameplay
             var host = new GameObject("Lightning Bolt");
             boltView = host.AddComponent<LightningBoltView>();
 
-            if (Camera.main != null)
-                boltView.Configure(Camera.main.transform);
+            boltView.Configure(viewer, lightningShader);
 
             return boltView;
         }
@@ -548,133 +624,45 @@ namespace Blockiverse.Gameplay
         {
             if (state != WeatherState.Thunderstorm)
                 return;
-
-            if (Time.time < nextThunderTime)
+            if (lastWeatherState != state)
+                nextThunderTime = Mathf.Max(nextThunderTime, Time.time + Random.Range(6f, 14f));
+            if (Time.time < nextThunderTime || pendingThunder.Count > 0)
                 return;
-
-            nextThunderTime = Time.time + Random.Range(6.0f, 14.0f);
-
-            // Audio only. This used to also fire a "flash" near the player every 6-14 seconds with
-            // no strike behind it and no relation to LightningStruck -- an effect that pretended
-            // lightning was happening while the real strikes went unseen somewhere else. Distant
-            // rumble with no visible bolt is correct ambience; a flash with no bolt is a lie.
-            //
-            // Always the far clip now, where it used to be a 40% coin flip. Ambient thunder has no
-            // strike behind it and therefore no distance -- a near crack from nowhere is the same
-            // lie the flash was, and it would fight the real strikes, whose whole point is that
-            // near means near.
-            audioCuePlayer.PlayCue(BlockiverseAudioCue.ThunderFar);
-        }
-
-        void TickPrecipitationVfx()
-        {
-            if (!BlockiverseRuntimeState.AllowWorldInput)
-                return;
-
-            if (vfxCuePlayer == null || worldManager == null)
-                return;
-
-            // Rain and snow no longer come through here. They are a continuous head-locked volume
-            // (BlockiverseWeatherVolume) because the burst path could not physically render them:
-            // two 4.5 cm particles every 0.6 seconds is roughly one drop on screen at a time,
-            // against a spec asking for a couple of hundred.
-            //
-            // Fog wisps stay a scatter cue. They are an accent on top of real distance fog rather
-            // than the fog itself, and they are sparse by design.
-            if (!activePrecipitationVfx.HasValue && lastWeatherState == WeatherState.Fog)
-                PlayScatterVfx(BlockiverseVfxCue.FogWisp, ref nextFogVfxTime, FogVfxIntervalSeconds);
-        }
-
-        void PlayScatterVfx(BlockiverseVfxCue cue, ref float nextTime, float interval)
-        {
-            if (Time.time < nextTime || !TryGetHeadWorldPosition(out Vector3 headPosition))
-                return;
-
-            nextTime = Time.time + interval;
-            Vector3 offset = new(Random.Range(-4.0f, 4.0f), Random.Range(0.5f, 3.0f), Random.Range(-4.0f, 4.0f));
-            vfxCuePlayer.PlayCue(cue, headPosition + offset);
-        }
-
-        // Environment at the player's head cell, so precipitation feedback matches the local biome
-        // and altitude (rain at the shoreline, snow on the same storm up on the peaks). A head
-        // outside world bounds — creative flight above the ceiling, or past an edge — clamps to
-        // the nearest in-bounds cell so biome and altitude continuity survive: a rain-state storm
-        // falling as snow over a freezing biome must not flip to the temperate sea-level rain
-        // default the moment the head crosses the world ceiling, then flip back on descent. Only
-        // a missing camera or world falls back to the positionless sea-level query — biome
-        // unknown, temperate default.
-        bool TryEvaluateEnvironmentAtPlayer(out EnvironmentState environment)
-        {
-            if (TryGetHeadCellClampedIntoBounds(out BlockPosition cell))
-                return worldManager.TryEvaluateEnvironment(cell, out environment);
-
-            return worldManager.TryEvaluateEnvironment(WorldConstants.SeaLevel, out environment);
-        }
-
-        // ── Player position helpers ───────────────────────────────────────────
-
-        static bool TryGetHeadWorldPosition(out Vector3 position)
-        {
-            Camera head = Camera.main;
-            position = head != null ? head.transform.position : default;
-            return head != null;
-        }
-
-        bool TryGetHeadCell(out BlockPosition cell)
-        {
-            cell = default;
-            if (!TryGetHeadWorldPosition(out Vector3 position) || worldManager.World == null)
-                return false;
-
-            cell = CreativeInteractionController.ToBlockPosition(position);
-            return worldManager.World.Bounds.Contains(cell);
-        }
-
-        // Head cell for environment queries only: an out-of-bounds head clamps to the nearest
-        // in-bounds cell instead of failing, preserving the local biome and the altitude band.
-        // Deliberately not used by the campfire scan, whose radius search wants a genuinely
-        // in-world anchor.
-        bool TryGetHeadCellClampedIntoBounds(out BlockPosition cell)
-        {
-            cell = default;
-            if (!TryGetHeadWorldPosition(out Vector3 position) || worldManager.World == null)
-                return false;
-
-            BlockPosition raw = CreativeInteractionController.ToBlockPosition(position);
-            WorldBounds bounds = worldManager.World.Bounds;
-            cell = new BlockPosition(
-                Mathf.Clamp(raw.X, 0, bounds.Width - 1),
-                Mathf.Clamp(raw.Y, 0, bounds.Height - 1),
-                Mathf.Clamp(raw.Z, 0, bounds.Depth - 1));
-            return true;
+            nextThunderTime = Time.time + Random.Range(6f, 14f);
+            if (HasAudio && exposure.OutdoorVolume > 0f)
+                audioCuePlayer.PlayCue(BlockiverseAudioCue.ThunderFar, exposure.OutdoorVolume * .52f);
         }
 
         void StopLoops()
         {
-            // The precipitation volume is an independent, unparented object with its own
-            // LateUpdate, so it does NOT stop just because this controller stopped polling. Every
-            // StopLoops path -- menus taking world input, returning to the title, losing the
-            // environment query -- returns before UpdateWeatherVolume, which would otherwise leave
-            // the last rain or snow rate emitting forever over the title screen.
-            weatherVolume?.SetPrecipitation(PrecipitationKind.None, 0.0f);
+            if (weatherVolume != null)
+                weatherVolume.StopImmediately();
+            if (atmosphere != null)
+                atmosphere.StopImmediately();
+            if (lightingCycle != null)
+                lightingCycle.SetLocalWeather(1f, 0f);
+            CancelFlash();
+            if (vfxCuePlayer != null && vfxCuePlayer.Pool != null)
+                vfxCuePlayer.Pool.StopEnvironment();
 
-            // Cleared before the audio-player guard: this drives the particle scatter, which runs
-            // on its own cadence and would otherwise keep raining after the weather query fails.
-            activePrecipitationVfx = null;
-
-            if (audioCuePlayer == null)
-                return;
-
-            if (activePrecipitationLoop.HasValue)
-                audioCuePlayer.StopLoop(activePrecipitationLoop.Value);
-            if (activeAmbienceLoop.HasValue)
-                audioCuePlayer.StopLoop(activeAmbienceLoop.Value);
-            if (campfireLoopActive)
-                audioCuePlayer.StopLoop(BlockiverseAudioCue.CampfireLoop);
-
-            activePrecipitationLoop = null;
-            activeAmbienceLoop = null;
-            campfireLoopActive = false;
+            if (audioCuePlayer != null)
+            {
+                // Include the outgoing voices of a crossfade.
+                foreach (var cue in EnvironmentLoops)
+                    audioCuePlayer.StopLoop(cue);
+                audioCuePlayer.StopThunder();
+                audioCuePlayer.StopQuench();
+            }
+            pendingThunder.Clear();
+            lastWeatherState = WeatherState.Clear;
+            activePrecipitationLoop = activeAmbienceLoop = null;
+            exposure = default;
+            if (activeWorld != null)
+                activeWorld.BlockChanged -= OnBlockChanged;
+            activeWorld = null;
+            nextQuench = 0f;
+            viewer = null;
+            nextVisualStrike = nextThunderTime = nextFogVfxTime = nextPollTime = 0f;
         }
     }
 }

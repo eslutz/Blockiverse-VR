@@ -39,8 +39,12 @@ namespace Blockiverse.Networking
         [SerializeField] string saveFileName = DefaultSaveFileName;
         [SerializeField] string worldName = DefaultWorldName;
 
-        IMultiplayerWorldContext worldManager;
-        ISurvivalVitalsContext vitalsRuntime;
+        MultiplayerWorldReference worldReference;
+        IMultiplayerWorldContext worldManager => worldReference.Resolve(worldManagerObject);
+        ISurvivalVitalsContext vitalsRuntime => vitalsRuntimeObject != null
+            ? vitalsRuntimeObject as ISurvivalVitalsContext : null;
+
+        public IMultiplayerWorldContext WorldContext => worldManager;
 
         string configuredSavePath;
         bool subscribed;
@@ -78,8 +82,7 @@ namespace Blockiverse.Networking
         {
             Unsubscribe();
             session = targetSession;
-            worldManager = targetWorldManager;
-            worldManagerObject = targetWorldManager as MonoBehaviour;
+            worldReference.Bind(ref worldManagerObject, targetWorldManager);
 
             if (string.IsNullOrWhiteSpace(targetSavePath))
             {
@@ -153,7 +156,7 @@ namespace Blockiverse.Networking
                 return false;
             }
 
-            if (!TryResolveWorldManager(out failureReason, "load saved multiplayer world before hosting"))
+            if (!TryResolveWorldManager(out failureReason, "load saved multiplayer world before hosting", requireWorld: false))
             {
                 LastFailureReason = failureReason;
                 BlockiverseLog.Error(
@@ -220,6 +223,7 @@ namespace Blockiverse.Networking
                 // a save without player state resets vitals to a fresh spawn inside the restore.
                 if (survivalSync != null)
                 {
+                    survivalSync.RestoreGroundItems(result.Data.GroundItems);
                     survivalSync.RestoreStationStates(WorldSaveStateMapper.FromSavedStations(result.Data.Stations));
                     survivalSync.RestoreLocalInventory(
                         result.CreateInventory(),
@@ -231,7 +235,10 @@ namespace Blockiverse.Networking
                 // Remembered so a process with no vitals runtime round-trips it rather than
                 // dropping it (see BuildSaveExtras).
                 loadedPlayerState = result.Data.PlayerState;
-                vitalsRuntime?.RestorePlayerSaveState(result.Data.PlayerState);
+                if (Application.isPlaying && worldManager.Renderer != null)
+                    worldManager.Renderer.RebuildSpawnRegion(WorldSaveGeneration.ResumeRegion(
+                        worldManager.Settings, vitalsRuntime != null ? loadedPlayerState : null));
+                vitalsRuntime?.RestorePlayerSaveState(loadedPlayerState);
             }
             finally
             {
@@ -286,7 +293,7 @@ namespace Blockiverse.Networking
                 return false;
             }
 
-            if (!TryResolveWorldManager(out failureReason, "initialize fresh multiplayer world before hosting"))
+            if (!TryResolveWorldManager(out failureReason, "initialize fresh multiplayer world before hosting", requireWorld: false))
             {
                 LastFailureReason = failureReason;
                 BlockiverseLog.Error(
@@ -308,7 +315,8 @@ namespace Blockiverse.Networking
                     generated.GenerationPreset,
                     generated.ContainerLoot);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
-                ResetFreshMultiplayerSurvivalState();
+                if (survivalSync != null)
+                    survivalSync.ResetForNewWorld();
             }
             catch (Exception exception)
             {
@@ -332,18 +340,6 @@ namespace Blockiverse.Networking
                 BlockiverseLogCategory.Persistence,
                 $"Initialized fresh multiplayer host world before start file={SanitizeSavePath(path)}");
             return true;
-        }
-
-        void ResetFreshMultiplayerSurvivalState()
-        {
-            if (survivalSync == null)
-                return;
-
-            survivalSync.SetMode(PlayerModeState.Survival);
-            survivalSync.RestoreStationStates(null);
-            survivalSync.RestoreLocalInventory(new Inventory(ItemRegistry.Default), selectedHotbarSlot: 0);
-            survivalSync.RestoreSharedCrateInventory(null);
-            survivalSync.RestorePersistedRemoteInventories(null);
         }
 
         bool SaveWorldBeforeHostShutdown(out string failureReason)
@@ -449,6 +445,7 @@ namespace Blockiverse.Networking
 
             if (survivalSync != null)
             {
+                extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());
                 extras.SharedCrateInventory = survivalSync.BuildPersistedSharedCrateInventory();
             }
@@ -517,19 +514,38 @@ namespace Blockiverse.Networking
             }
         }
 
-        // Operator-triggered save (admin console). Returns false when this process does not hold
-        // save authority, so the caller can say why nothing happened rather than reporting success.
+        // The pause menu and admin console share the same authority and save path.
+        // A lost world cannot be replaced with newly generated data on a save request.
         public bool SaveCurrentMultiplayerWorld()
         {
             ResolveReferences();
-            if (!TryEnsureHostSaveAuthority(out string failureReason, "save multiplayer world on operator request"))
+            LastFailureReason = string.Empty;
+            if (session == null || !BlockiverseNetworkSession.IsWorldOwningMode(session.CurrentMode) ||
+                !session.NetworkManager.IsServer || !session.NetworkManager.IsListening ||
+                session.NetworkManager.ShutdownInProgress || !ResolveAuthorityBoundary().CanSaveMultiplayerWorld)
             {
-                BlockiverseLog.Warning(BlockiverseLogCategory.Persistence, failureReason, this);
+                LastFailureReason = "Only the active host can save the multiplayer world.";
                 return false;
             }
 
-            SaveCurrentMultiplayerWorld(ResolveSavePath());
-            return true;
+            if (worldManager == null || worldManager.World == null)
+            {
+                LastFailureReason = "The multiplayer world is unavailable.";
+                return false;
+            }
+
+            try
+            {
+                SaveCurrentMultiplayerWorld(ResolveSavePath());
+                return true;
+            }
+            catch (Exception exception)
+            {
+                LastFailureReason = "Unable to save the multiplayer world.";
+                BlockiverseLog.Error(BlockiverseLogCategory.Persistence,
+                    $"Failed to save on request exception={exception.GetType().Name}", context: this);
+                return false;
+            }
         }
 
         void SaveCurrentMultiplayerWorld(string path)
@@ -628,68 +644,27 @@ namespace Blockiverse.Networking
         {
             if (session == null)
                 session = GetComponent<BlockiverseNetworkSession>();
-
-            if (worldManager == null)
-            {
-                if (worldManagerObject != null && worldManagerObject is IMultiplayerWorldContext context)
-                {
-                    worldManager = context;
-                }
-                else
-                {
-                    worldManager = FindInterfaceObject<IMultiplayerWorldContext>();
-                }
-            }
-
             if (chunkAuthoritySync == null)
                 chunkAuthoritySync = GetComponent<MultiplayerChunkAuthoritySync>();
-
             if (survivalSync == null)
-                survivalSync = GetComponent<MultiplayerSurvivalSync>() ??
-                    FindInterfaceObject<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-
-            if (vitalsRuntime == null)
-            {
-                if (vitalsRuntimeObject != null && vitalsRuntimeObject is ISurvivalVitalsContext context)
-                {
-                    vitalsRuntime = context;
-                }
-                else
-                {
-                    vitalsRuntime = FindInterfaceObject<ISurvivalVitalsContext>();
-                }
-            }
+                survivalSync = GetComponent<MultiplayerSurvivalSync>();
+            if (vitalsRuntimeObject == null)
+                vitalsRuntimeObject = GetComponent<ISurvivalVitalsContext>() as MonoBehaviour;
         }
 
-        bool TryResolveWorldManager(out string failureReason, string operation)
+        bool TryResolveWorldManager(out string failureReason, string operation, bool requireWorld = true)
         {
-            failureReason = string.Empty;
             ResolveReferences();
-
-            if (worldManager == null)
+            // Loading will install the generated world. Pausing and shutting
+            // down must never manufacture a default world to overwrite a save.
+            if (worldManager == null || (requireWorld && worldManager.World == null))
             {
                 failureReason = $"Unable to {operation} because the host world is unavailable.";
                 return false;
             }
 
-            if (worldManager.World == null)
-            {
-                try
-                {
-                    worldManager.InitializeDefaultWorld();
-                }
-                catch (Exception exception)
-                {
-                    failureReason = $"Unable to {operation} because the host world could not be initialized. exception={exception.GetType().Name}";
-                    return false;
-                }
-            }
-
-            if (worldManager.World != null)
-                return true;
-
-            failureReason = $"Unable to {operation} because the host world is unavailable.";
-            return false;
+            failureReason = string.Empty;
+            return true;
         }
 
         bool TryEnsureHostSaveAuthority(out string failureReason, string operation)
@@ -781,7 +756,7 @@ namespace Blockiverse.Networking
         {
             BlockiverseSavePathPolicy.DefaultRootProvider ??= static () => new[]
             {
-                Application.persistentDataPath,
+                BlockiversePlayerStorage.Root,
                 Path.GetTempPath(),
             };
         }
@@ -792,7 +767,7 @@ namespace Blockiverse.Networking
                 return configuredSavePath;
 
             string fileName = string.IsNullOrWhiteSpace(saveFileName) ? DefaultSaveFileName : Path.GetFileName(saveFileName);
-            return Path.Combine(Application.persistentDataPath, "Saves", fileName);
+            return Path.Combine(BlockiversePlayerStorage.Root, "Saves", fileName);
         }
 
         string ResolveWorldName()
@@ -812,15 +787,5 @@ namespace Blockiverse.Networking
             }
         }
 
-        static T FindInterfaceObject<T>(FindObjectsInactive inactive = FindObjectsInactive.Include) where T : class
-        {
-            var managers = FindObjectsByType<MonoBehaviour>(inactive, FindObjectsSortMode.None);
-            foreach (var mgr in managers)
-            {
-                if (mgr is T result)
-                    return result;
-            }
-            return null;
-        }
     }
 }

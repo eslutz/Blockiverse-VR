@@ -96,7 +96,14 @@ namespace Blockiverse.Tests.EditMode
                 world.SetBlock(new BlockPosition(9, y, 8), BlockRegistry.Graystone, trackChange: false);
 
             // An overhang one cell above the landing: the two-block capsule would be wedged.
-            world.SetBlock(new BlockPosition(9, 8, 8), BlockRegistry.Graystone, trackChange: false);
+            var overhang = new BlockPosition(9, 8, 8);
+            world.SetBlock(overhang, BlockRegistry.ClearpaneGlass, trackChange: false);
+            Assert.That(FluidLedge.TryResolveClimbOut(world, registry, new BlockPosition(8, 6, 8), 1, 0, out _),
+                Is.False);
+            world.SetBlock(overhang, BlockRegistry.MirrorPane, trackChange: false);
+            Assert.That(FluidLedge.TryResolveClimbOut(world, registry, new BlockPosition(8, 6, 8), 1, 0, out _),
+                Is.False);
+            world.SetBlock(overhang, BlockRegistry.Graystone, trackChange: false);
 
             Assert.That(
                 FluidLedge.TryResolveClimbOut(world, registry, new BlockPosition(8, 6, 8), 1, 0, out _),

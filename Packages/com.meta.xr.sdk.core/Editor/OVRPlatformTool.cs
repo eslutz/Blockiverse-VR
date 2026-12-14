@@ -93,7 +93,7 @@ namespace Assets.Oculus.VR.Editor
         private static GUIStyle boldFoldoutStyle;
         private static GUIStyle odhCalloutStyle;
 
-        [MenuItem("Meta/Tools/Oculus Platform Tool")]
+        [MenuItem("Window/Meta/Tools/Oculus Platform Tool", false, 3300)]
         static void Init()
         {
             OVRPlatformTool.log = string.Empty;
@@ -429,7 +429,7 @@ namespace Assets.Oculus.VR.Editor
             // Run OVR Lint Option
             EditorGUIUtility.labelWidth = DEFAULT_LABEL_WIDTH;
             GUIContent RunProjectSetupToolLabel = new GUIContent("Run Project Setup Tool (Recommended) [?]: ",
-                "Run project setup tool to ensure project is optimized for performance and meets Oculus packaging requirement for publishing.");
+                "Run the Project Setup Tool to ensure project is optimized for performance and meets Oculus packaging requirement for publishing.");
             OVRPlatformToolSettings.RunProjectSetupTool = MakeToggleBox(RunProjectSetupToolLabel, OVRPlatformToolSettings.RunProjectSetupTool);
 
             // Add an Upload button

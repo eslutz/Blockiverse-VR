@@ -15,7 +15,7 @@ namespace Blockiverse.UI
     // plays no feedback cues of its own — show/hide cues come from the host, and the config
     // itself has no per-interaction cue.
     [UiToolkitScreen(MenuActions.NewWorldScreen, "Assets/Blockiverse/UI/Documents/NewWorldScreen.uxml",
-        900, 1234, UiToolkitPlacementProfile.Menu)]
+        1030, 946, UiToolkitPlacementProfile.Menu)]
     public sealed class NewWorldScreenController : UiToolkitScreenController, IUiToolkitNewWorldScreen
     {
         // Row order is the New World screen's selector order; the three tables below and the
@@ -122,11 +122,8 @@ namespace Blockiverse.UI
             return allFound;
         }
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         void PlayCue(BlockiverseAudioCue cue) =>
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
 
         protected override void OnRegisterCallbacks()
         {
@@ -143,8 +140,8 @@ namespace Blockiverse.UI
                 int index = i;
                 // The cue rides the CLICK, not CycleSelector/SubmitCreate — those are the public
                 // seams the EditMode tests drive directly, and they must not need an audio rig.
-                backClickCallbacks[i] = _ => { PlayCue(BlockiverseAudioCue.UiSelect); CycleSelector(index, forward: false); };
-                nextClickCallbacks[i] = _ => { PlayCue(BlockiverseAudioCue.UiSelect); CycleSelector(index, forward: true); };
+                backClickCallbacks[i] = _ => { PlayCue(BlockiverseAudioCue.UiSetting); CycleSelector(index, forward: false); };
+                nextClickCallbacks[i] = _ => { PlayCue(BlockiverseAudioCue.UiSetting); CycleSelector(index, forward: true); };
                 backButtons[i]?.RegisterCallback(backClickCallbacks[i]);
                 nextButtons[i]?.RegisterCallback(nextClickCallbacks[i]);
             }
@@ -287,6 +284,7 @@ namespace Blockiverse.UI
                 return;
 
             statusLabel.text = message;
+            statusLabel.style.visibility = string.IsNullOrEmpty(message) ? Visibility.Hidden : Visibility.Visible;
             // Validation failures are rejections ("it will not work as configured"); colour
             // never carries the signal alone — the message text is the word.
             statusLabel.EnableInClassList(StatusRejectedClassName, !string.IsNullOrEmpty(message));

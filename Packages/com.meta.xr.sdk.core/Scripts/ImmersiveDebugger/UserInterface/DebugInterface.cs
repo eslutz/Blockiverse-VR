@@ -27,6 +27,7 @@ using Meta.XR.ImmersiveDebugger.UserInterface.Generic;
 using Meta.XR.ImmersiveDebugger.Utils;
 using UnityEngine;
 using UnityEngine.Events;
+using Meta.XR.Compat;
 
 namespace Meta.XR.ImmersiveDebugger.UserInterface
 {
@@ -52,6 +53,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
 
         private List<DebugPanel> _allPanels = new List<DebugPanel>();
         private ValueContainer<float> _panelPositionConstants;
+        private readonly HandPinchHoldDetector _handToggleDetector = new HandPinchHoldDetector();
 
         /// <summary>
         /// Provides read-only access to the DebugBar for inspectors.
@@ -248,7 +250,11 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
 
         private void UpdateVisibility()
         {
-            if (OVRInput.GetDown(RuntimeSettings.Instance.ImmersiveDebuggerToggleDisplayButton))
+            var settings = RuntimeSettings.Instance;
+            var handGesture = settings.ImmersiveDebuggerToggleDisplayHandGesture;
+            var handToggled = handGesture != RuntimeSettings.HandToggleGesture.None
+                && _handToggleDetector.Update(handGesture);
+            if (handToggled || OVRInput.GetDown(settings.ImmersiveDebuggerToggleDisplayButton))
             {
                 ToggleVisibility();
             }
@@ -376,7 +382,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             try
             {
                 // Get all loaded assemblies
-                var assemblies = System.AppDomain.CurrentDomain.GetAssemblies().Distinct();
+                var assemblies = OVRUnityObjectCompat.GetLoadedAssemblies().Distinct();
                 var record = new HashSet<Type>();
 
                 foreach (var assembly in assemblies)

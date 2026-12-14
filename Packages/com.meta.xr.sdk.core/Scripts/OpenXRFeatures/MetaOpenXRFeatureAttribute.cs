@@ -34,7 +34,7 @@ namespace Meta.XR
     {
         public MetaOpenXRFeatureAttribute(string featureId, string uiName, string desc, string version,
             string targetApiVersion = null, string category = FeatureCategory.Feature,
-            string docsLink = "https://developers.meta.com/horizon/develop/unity", params string[] extensions)
+            string docsLink = "https://developers.meta.com/vr/develop/unity", params string[] extensions)
         {
             UiName = uiName;
             BuildTargetGroups = new[]

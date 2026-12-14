@@ -1,7 +1,7 @@
 {
   "name": "com.meta.xr.sdk.core",
   "displayName": "Meta XR Core SDK",
-  "version": "205.0.0",
+  "version": "210.0.0",
   "description": "Meta XR Core SDK package provides the latest features to create immersive experiences for Meta XR devices.",
   "samples": [
     {
@@ -39,12 +39,12 @@
   "licensesUrl": "https://developers.meta.com/horizon/licenses/oculussdk/",
   "licenseMessage": "By adding or using this package you agree to the terms and conditions of the Meta Platforms Technologies SDK License Agreement: https://developer.oculus.com/licenses/oculussdk",
   "keywords": [
-    "Meta",
+    "XR",
     "Utilities",
     "SDK",
-    "Oculus",
     "Quest",
-    "XR"
+    "Oculus",
+    "Meta"
   ],
   "dependencies": {
     "com.unity.modules.audio": "1.0.0",
@@ -56,6 +56,5 @@
     "com.unity.xr.hands": "1.7.2"
   },
   "documentationUrl": "https://developer.oculus.com/documentation/unity/",
-  "changelogUrl": "https://developer.oculus.com/downloads/package/meta-xr-core-sdk/",
-  "_fingerprint": "4ea2676097b9d1062c52e8a8cd03e81359182c12"
+  "changelogUrl": "https://developer.oculus.com/downloads/package/meta-xr-core-sdk/"
 }

@@ -74,6 +74,93 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OverlayHidesLocalHandsAndPausesRecordingUntilInputReturns()
+        {
+            var presenter = CreatePresenter(MetaAvatarPresentationMode.LocalFirstPerson,
+                out var provider, out _);
+            provider.IsAvatarReady = true;
+            provider.SetRecordedStreamSize(12);
+            provider.LocalUserId = 42;
+            yield return null;
+            presenter.SetFirstPersonVisualsSuppressed(true);
+            Assert.That(provider.LastEntityVisible, Is.False);
+            Assert.That(presenter.TryRecordLocalStream(out var packet), Is.False);
+            Assert.That(packet, Is.Empty);
+            Assert.That(presenter.TryGetLocalMetaUserId(out _), Is.False);
+            presenter.SetFirstPersonVisualsSuppressed(false);
+            Assert.That(provider.LastEntityVisible, Is.True);
+            Assert.That(presenter.TryRecordLocalStream(out packet), Is.True);
+            Assert.That(packet.Length, Is.EqualTo(12));
+            Assert.That(presenter.TryGetLocalMetaUserId(out _), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledProviderStopsPublishingAndRestoresFallback()
+        {
+            var presenter = CreatePresenter(MetaAvatarPresentationMode.LocalFirstPerson,
+                out var provider, out var rig);
+            provider.LocalUserId = 12;
+            provider.IsAvatarReady = true;
+            provider.SetRecordedStreamSize(32);
+            yield return null;
+            Assert.That(provider.LastEntityVisible, Is.True);
+            Assert.That(presenter.TryRecordLocalStream(out _), Is.True);
+            provider.enabled = false;
+            int ticks = provider.TickCount;
+            yield return null;
+            Assert.That(provider.TickCount, Is.EqualTo(ticks));
+            Assert.That(provider.LastEntityVisible, Is.False);
+            Assert.That(presenter.AvatarReady, Is.False);
+            Assert.That(presenter.TryRecordLocalStream(out var hidden), Is.False);
+            Assert.That(hidden, Is.Empty);
+            Assert.That(presenter.TryGetLocalMetaUserId(out var id), Is.False);
+            Assert.That(id, Is.Zero);
+            Assert.That(rig.IsUsingFallbackProxy, Is.True);
+            provider.enabled = true;
+            yield return null;
+            Assert.That(presenter.AvatarReady, Is.True);
+            Assert.That(provider.LastEntityVisible, Is.True);
+            Assert.That(rig.IsUsingFallbackProxy, Is.False);
+            presenter.enabled = false;
+            yield return null;
+            Assert.That(provider.LastEntityVisible, Is.False);
+            Assert.That(presenter.TryRecordLocalStream(out _), Is.False);
+            Assert.That(presenter.TryGetLocalMetaUserId(out _), Is.False);
+            Assert.That(rig.IsUsingFallbackProxy, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ReplacingProviderCannotLeaveOldProfileOrStreamAttached()
+        {
+            var presenter = CreatePresenter(MetaAvatarPresentationMode.LocalFirstPerson,
+                out var provider, out var rig);
+            provider.IsAvatarReady = true;
+            provider.LocalUserId = 42;
+            provider.SetRecordedStreamSize(120);
+            yield return null;
+            Assert.That(presenter.TryGetLocalMetaUserId(out _), Is.True);
+            Object.Destroy(provider);
+            yield return null;
+            presenter.RefreshAvatarState();
+            Assert.That(presenter.AvatarReady, Is.False);
+            Assert.That(presenter.TryRecordLocalStream(out _), Is.False);
+            Assert.That(presenter.TryGetLocalMetaUserId(out _), Is.False);
+            Assert.That(rig.IsUsingFallbackProxy, Is.True);
+            var next = presenter.gameObject.AddComponent<BlockiverseEditorMockMetaAvatarProvider>();
+            next.LocalUserId = 120;
+            next.SetRecordedStreamSize(44);
+            next.IsAvatarReady = true;
+            yield return null;
+            Assert.That(next.Mode, Is.EqualTo(MetaAvatarPresentationMode.LocalFirstPerson));
+            Assert.That(next.HideFirstPersonHead, Is.True);
+            Assert.That(next.LastEntityVisible, Is.True);
+            Assert.That(presenter.TryGetLocalMetaUserId(out var current), Is.True);
+            Assert.That(current, Is.EqualTo(120UL));
+            Assert.That(presenter.TryRecordLocalStream(out var recorded), Is.True);
+            Assert.That(recorded.Length, Is.EqualTo(44));
+        }
+
+        [UnityTest]
         public IEnumerator RemoteAvatar_AppearsWhenStreamArrives()
         {
             BlockiverseMetaAvatarPresenter presenter = CreatePresenter(
