@@ -35,26 +35,6 @@
         "com.unity.xr.hands": "1.7.2"
       }
     },
-    "com.meta.xr.sdk.interaction": {
-      "version": "210.0.0",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.unity.textmeshpro": "3.0.6",
-        "com.unity.ugui": "1.0.0"
-      },
-      "url": "https://npm.developer.oculus.com"
-    },
-    "com.meta.xr.sdk.interaction.ovr": {
-      "version": "210.0.0",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.meta.xr.sdk.interaction": "210.0.0",
-        "com.meta.xr.sdk.core": "210.0.0"
-      },
-      "url": "https://npm.developer.oculus.com"
-    },
     "com.meta.xr.sdk.platform": {
       "version": "210.0.0",
       "depth": 0,
@@ -310,14 +290,6 @@
       "dependencies": {
         "com.unity.test-framework": "1.1.33",
         "com.unity.modules.jsonserialize": "1.0.0"
-      }
-    },
-    "com.unity.textmeshpro": {
-      "version": "5.0.0",
-      "depth": 1,
-      "source": "builtin",
-      "dependencies": {
-        "com.unity.ugui": "2.0.0"
       }
     },
     "com.unity.toolchain.win-x86_64-linux": {

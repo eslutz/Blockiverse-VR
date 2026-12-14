@@ -172,7 +172,6 @@ MonoBehaviour:
   - {fileID: -2565724392723596684}
   - {fileID: 2454413592563313165}
   - {fileID: -4505960262088404398}
-  - {fileID: 3621906137665446259}
   - {fileID: 2449762785096586780}
   - {fileID: -7648235250579905234}
   - {fileID: 7169701341539119481}
@@ -1451,7 +1450,6 @@ MonoBehaviour:
   - {fileID: -6855860251317660624}
   - {fileID: 3518285002163640391}
   - {fileID: 290327595144730481}
-  - {fileID: 5222064376425953156}
   - {fileID: -2926966490051178618}
   - {fileID: -2669330641265356401}
   - {fileID: 7783172259580015056}
@@ -2032,28 +2030,6 @@ MonoBehaviour:
   required: 0
   customRuntimeLoaderName: 
   m_AutoStartSubsystem: 1
---- !u!114 &3621906137665446259
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0f6e474bff397ab5bbad2f935509283e, type: 3}
-  m_Name: MicrogestureOpenXRFeature Android
-  m_EditorClassIdentifier: Oculus.Interaction.UnityXR::Oculus.Interaction.Input.UnityXR.MicrogestureOpenXRFeature
-  m_enabled: 0
-  nameUi: Meta Hand Microgestures
-  version: 0.0.1
-  featureIdInternal: com.meta.openxr.feature.input.hand.microgestures
-  openxrExtensionStrings: XR_META_hand_tracking_microgestures XR_EXT_hand_interaction
-  company: Meta
-  priority: 0
-  targetOpenXRApiVersion: 
-  required: 0
-  customRuntimeLoaderName: 
 --- !u!114 &3809319597840096999
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2226,28 +2202,6 @@ MonoBehaviour:
   version: 0.0.1
   featureIdInternal: com.meta.openxr.feature.input.metaquestplus.detached
   openxrExtensionStrings: XR_META_detached_controllers
-  company: Meta
-  priority: 0
-  targetOpenXRApiVersion: 
-  required: 0
-  customRuntimeLoaderName: 
---- !u!114 &5222064376425953156
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0f6e474bff397ab5bbad2f935509283e, type: 3}
-  m_Name: MicrogestureOpenXRFeature Standalone
-  m_EditorClassIdentifier: Oculus.Interaction.UnityXR::Oculus.Interaction.Input.UnityXR.MicrogestureOpenXRFeature
-  m_enabled: 0
-  nameUi: Meta Hand Microgestures
-  version: 0.0.1
-  featureIdInternal: com.meta.openxr.feature.input.hand.microgestures
-  openxrExtensionStrings: XR_META_hand_tracking_microgestures XR_EXT_hand_interaction
   company: Meta
   priority: 0
   targetOpenXRApiVersion: 

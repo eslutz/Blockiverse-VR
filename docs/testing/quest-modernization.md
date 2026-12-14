@@ -462,6 +462,8 @@ the test settings. This does not exercise Android app suspension or an OS reboot
 
 ## Supported project stack
 
+December 14. Linux CI could not import 16 sample movies from the optional Meta Interaction SDK. The game uses Unity XRI. The only serialized references were two disabled microgesture settings. Removed the unused Interaction and Interaction OVR packages and those settings while retaining Core, Platform and Avatars.
+
 The version in [ProjectVersion.txt](../../ProjectSettings/ProjectVersion.txt)
 is [Unity 6000.7.0f1](https://unity.com/releases/editor/whats-new/6000.7.0f1)
 from December 9. Android and Linux Dedicated Server use the matching editor
@@ -491,7 +493,7 @@ available for further simulator work.
 | --- | --- | --- |
 | Rendering and XR | URP 17.7, OpenXR 1.19, Meta OpenXR 2.7, XRI 3.7, XR Hands 1.10, XR Management 6, AR Foundation 6.7.1, Composition Layers 2.6.1 | Preserve the runtime resource list, including XR and variable-rate shading resources. The world HUD is drawn after the transparent water pass. |
 | Input and UI | Input System 6.7, Localization 2, Addressables 5, uGUI 2.7 | The XR input bridge uses UI Toolkit menus. Theme, UI scale, handedness and audio preferences survive scene reloads. |
-| Platform | [Meta XR 210](https://developers.meta.com/vr/release-notes/?search_key=unity) Core, Platform, Interaction and Interaction OVR, [Avatars 40.0.1](https://developers.meta.com/vr/documentation/unity/meta-avatars-app-config/) | Core is embedded. Its optional NGO blocks and editor integration need the [compatibility changes](meta-xr-simulator-and-mcp.md#unity-package-notes). Re-evaluate them on the next SDK. |
+| Platform | [Meta XR 210](https://developers.meta.com/vr/release-notes/?search_key=unity) Core and Platform, [Avatars 40.0.1](https://developers.meta.com/vr/documentation/unity/meta-avatars-app-config/) | Core is embedded. Its optional NGO blocks and editor integration need the [compatibility changes](meta-xr-simulator-and-mcp.md#unity-package-notes). Re-evaluate them on the next SDK. |
 | Networking | Netcode for GameObjects 3.3, Unity Transport 6.7, Multiplayer Center and Play Mode 3 | NGO brings in Netcode and Entities. The game owns its startup, so keep `EnableClientServerBootstrap` off. Unity logs an unresolved Properties assembly reference inside the transitive Entities editor package. Do not patch the package cache. |
 | Validation | Test Framework 1.9, Unity CLI 1.3, Meta XR Simulator 207.1 | Run focused checks during iteration. Check both assemblies and fresh XML with the full gate. The desktop runtime omits some optional Quest extensions. |
 
