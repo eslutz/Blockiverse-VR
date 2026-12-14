@@ -103,6 +103,7 @@ namespace Blockiverse.Editor
                         $"Android development build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
                 AndroidApkValidation.Verify(outputPath);
+                ReportBuildResults(summary);
             }
         }
 
@@ -141,7 +142,16 @@ namespace Blockiverse.Editor
                         $"Android release build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
                 AndroidApkValidation.Verify(outputPath);
+                ReportBuildResults(summary);
             }
+        }
+
+        // Custom build methods replace GameCI's default reporter. Emit its structured
+        // summary after verification so the CLI can enforce the real error count.
+        static void ReportBuildResults(BuildSummary summary)
+        {
+            UnityEngine.Debug.Log($"# Build results #\nWarnings: {summary.totalWarnings}\n" +
+                $"Errors: {summary.totalErrors}\nSize: {summary.totalSize} bytes");
         }
 
         // Builds the Linux x86-64 dedicated server. Distributed as an archive and as the
@@ -196,6 +206,7 @@ namespace Blockiverse.Editor
                     }
 
                     StripServerAvatarData(outputPath);
+                    ReportBuildResults(summary);
                 }
             }
             finally
