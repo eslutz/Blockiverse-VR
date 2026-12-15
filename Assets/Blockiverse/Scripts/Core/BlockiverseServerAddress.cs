@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Blockiverse.Core
 {
@@ -18,6 +20,24 @@ namespace Blockiverse.Core
         public ushort Port { get; }
         public bool HasExplicitPort { get; }
 
+        // Preserve how the player typed a bookmark for display, but compare actual
+        // endpoints. A fully qualified DNS name with a final dot can resolve differently
+        // from a relative name on a network with a search suffix.
+        public string EndpointKey
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Host))
+                    return string.Empty;
+
+                string name = IPAddress.TryParse(Host, out var ip) ? ip.ToString() : Host.ToLowerInvariant();
+                return name + "/" + Port.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        public bool Matches(string text) =>
+            TryParse(text, out var other) && other.Port == Port && other.EndpointKey == EndpointKey;
+
         public BlockiverseServerAddress(string host, ushort port, bool hasExplicitPort)
         {
             Host = host;
@@ -35,6 +55,13 @@ namespace Blockiverse.Core
                 return false;
 
             string trimmed = text.Trim();
+            if (trimmed.Length > 262)
+                return false;
+            foreach (char c in trimmed)
+            {
+                if (char.IsControl(c) || char.IsWhiteSpace(c))
+                    return false;
+            }
 
             // Bracketed IPv6 keeps its own colons out of the host/port split.
             if (trimmed.StartsWith("[", StringComparison.Ordinal))
@@ -44,7 +71,7 @@ namespace Blockiverse.Core
                     return false;
 
                 string v6Host = trimmed.Substring(1, closing - 1);
-                if (v6Host.Length == 0)
+                if (!IsIpv6(v6Host))
                     return false;
 
                 string v6Rest = trimmed.Substring(closing + 1);
@@ -70,12 +97,15 @@ namespace Blockiverse.Core
             // rather than mangling its last group into a port.
             if (separator < 0 || trimmed.IndexOf(':') != separator)
             {
+                if (separator < 0 ? !IsHost(trimmed) : !IsIpv6(trimmed))
+                    return false;
+
                 address = new BlockiverseServerAddress(trimmed, DefaultPort, hasExplicitPort: false);
                 return true;
             }
 
             string host = trimmed.Substring(0, separator);
-            if (host.Length == 0)
+            if (!IsHost(host))
                 return false;
 
             if (!TryParsePort(trimmed.Substring(separator + 1), out ushort port))
@@ -85,28 +115,40 @@ namespace Blockiverse.Core
             return true;
         }
 
-        static bool TryParsePort(string text, out ushort port)
+        static bool IsHost(string host)
         {
-            port = 0;
-            if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+            // Refuse shorthand, octal and integer IP forms. A headset typo
+            // should never silently send a join attempt to another machine.
+            if (host.Length == 0 || host.Length > 254)
                 return false;
+            if (IPAddress.TryParse(host, out IPAddress ip))
+                return ip.AddressFamily == AddressFamily.InterNetwork && ip.ToString() == host;
 
-            if (parsed < 1 || parsed > 65535)
+            if (Uri.CheckHostName(host) != UriHostNameType.Dns)
                 return false;
-
-            port = (ushort)parsed;
-            return true;
+            foreach (char c in host)
+            {
+                if (c != '.' && !char.IsDigit(c))
+                    return true;
+            }
+            return false;
         }
 
-        // Round-trips through TryParse. The port is shown only when it is not the default, so the
-        // common case stays short in a headset.
+        static bool IsIpv6(string host) =>
+            host.IndexOf('[') < 0 && host.IndexOf(']') < 0 &&
+            IPAddress.TryParse(host, out IPAddress ip) && ip.AddressFamily == AddressFamily.InterNetworkV6;
+
+        static bool TryParsePort(string text, out ushort port) =>
+            ushort.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out port) && port > 0;
+
+        public string DisplayHost => Host != null && Host.IndexOf(':') >= 0 ? "[" + Host + "]" : Host;
+
+        // Preserve explicit ports and omit the implicit default on a bare host.
         public override string ToString()
         {
-            bool needsBrackets = Host != null && Host.IndexOf(':') >= 0;
-            string host = needsBrackets ? "[" + Host + "]" : Host;
             return Port == DefaultPort && !HasExplicitPort
-                ? host
-                : host + ":" + Port.ToString(CultureInfo.InvariantCulture);
+                ? DisplayHost
+                : DisplayHost + ":" + Port.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

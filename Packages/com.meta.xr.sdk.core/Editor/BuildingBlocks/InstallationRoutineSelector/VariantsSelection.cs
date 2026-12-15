@@ -40,6 +40,17 @@ namespace Meta.XR.BuildingBlocks.Editor
         public bool Completed { get; set; }
         public bool Canceled { get; set; }
 
+        private InstallationWindow _window;
+        internal bool IsAwaitingUserChoice { get; private set; }
+
+        internal void FocusAwaitingWindow()
+        {
+            if (_window != null)
+            {
+                _window.Focus();
+            }
+        }
+
         private readonly List<string> _missingDependencies = new();
         public IReadOnlyList<string> MissingDependencies => _missingDependencies;
         public bool HasMissingDependencies => _missingDependencies.Count > 0;
@@ -440,8 +451,18 @@ namespace Meta.XR.BuildingBlocks.Editor
                 // A choice is necessary
                 {
                     var window = InstallationWindow.ShowWindowFor(this);
-                    await WaitUntil(() => Completed);
-                    window.Close();
+                    _window = window;
+                    IsAwaitingUserChoice = true;
+                    try
+                    {
+                        await WaitUntil(() => Completed);
+                    }
+                    finally
+                    {
+                        IsAwaitingUserChoice = false;
+                        _window = null;
+                        window.Close();
+                    }
                 }
             }
 

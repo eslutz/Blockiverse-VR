@@ -238,6 +238,9 @@ namespace Blockiverse.Voxel
 
         public ChunkAuthorityBoundary Boundary { get; }
 
+        public bool IsBoundTo(VoxelWorld currentWorld, BlockRegistry currentRegistry, ChunkAuthorityBoundary boundary) =>
+            ReferenceEquals(world, currentWorld) && ReferenceEquals(registry, currentRegistry) && Boundary == boundary;
+
         public static BlockMutationAuthority CreateHost(VoxelWorld voxelWorld, BlockRegistry blockRegistry, ulong hostClientId = 0)
         {
             return new BlockMutationAuthority(voxelWorld, blockRegistry, ChunkAuthorityBoundary.ForHost(hostClientId));

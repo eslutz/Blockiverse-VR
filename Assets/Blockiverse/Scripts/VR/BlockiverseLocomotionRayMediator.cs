@@ -63,8 +63,19 @@ namespace Blockiverse.VR
             SetTeleportActiveImmediate(false, enableInteractionRay: true);
         }
 
+        // Unregister an aimed teleport immediately. Waiting the usual extra
+        // release frame can submit a destination as the user opens system UI.
+        internal void SuspendRays()
+        {
+            teleportActive = false;
+            CancelReleaseFrameRoutine();
+            SetTeleportActiveImmediate(false, enableInteractionRay: false);
+        }
+
         void Update()
         {
+            if (inputRig != null && inputRig.InputSuspended)
+                return;
             ResolveControllerAnchor();
             bool shouldAim = IsInTeleportMode() && IsTeleportModeHeld();
             SetTeleportActive(shouldAim);
@@ -76,43 +87,9 @@ namespace Blockiverse.VR
                 controllerAnchor = GetComponent<BlockiverseControllerAnchor>();
         }
 
-        MonoBehaviour cachedSessionController;
-        System.Reflection.PropertyInfo hasActiveSessionProp;
-        bool checkedSessionController;
-
         bool IsInTeleportMode()
         {
-            if (inputRig == null || inputRig.LocomotionSuppressed)
-                return false;
-
-            bool allowTeleport = BlockiverseRuntimeState.AllowWorldInput;
-            if (!allowTeleport)
-            {
-                if (!checkedSessionController)
-                {
-                    foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
-                    {
-                        if (mb != null && mb.GetType().Name == "BlockiverseWorldSessionController")
-                        {
-                            cachedSessionController = mb;
-                            hasActiveSessionProp = mb.GetType().GetProperty("HasActiveSession", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-                            break;
-                        }
-                    }
-                    checkedSessionController = true;
-                }
-
-                if (cachedSessionController != null && hasActiveSessionProp != null)
-                {
-                    // If we do not have an active session, we are in the title menu world,
-                    // where teleportation should still be allowed.
-                    allowTeleport = !(bool)hasActiveSessionProp.GetValue(cachedSessionController);
-                }
-            }
-
-            return allowTeleport &&
-                comfortSettings != null &&
-                comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
+            return inputRig != null && inputRig.CanBeginTeleport(comfortSettings) && inputRig.AllowsTeleport(hand);
         }
 
         bool IsTeleportModeHeld()
@@ -185,6 +162,8 @@ namespace Blockiverse.VR
 
         bool HasUsableRayPose()
         {
+            if (inputRig != null && inputRig.InputSuspended)
+                return false;
             if (!Application.isPlaying)
                 return true;
 
@@ -194,7 +173,7 @@ namespace Blockiverse.VR
 
         bool IsActiveInteractionHand()
         {
-            return inputRig == null || inputRig.ActiveToolHand == hand;
+            return inputRig == null || inputRig.ActiveUiHand == hand;
         }
 
         void CancelReleaseFrameRoutine()

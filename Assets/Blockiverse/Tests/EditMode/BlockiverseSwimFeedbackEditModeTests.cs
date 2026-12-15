@@ -70,6 +70,9 @@ namespace Blockiverse.Tests.EditMode
             // Surfaced is treading water — head in air, so the underwater sound would be wrong.
             Assert.That(BlockiverseSwimFeedback.ShouldLoopSubmerged(SwimState.Surfaced, FluidFamily.Freshwater), Is.False);
             Assert.That(BlockiverseSwimFeedback.ShouldLoopSubmerged(SwimState.Wading, FluidFamily.Freshwater), Is.False);
+            Assert.That(BlockiverseSwimFeedback.ShouldLoopSubmerged(SwimState.Wading, FluidFamily.Brine, true), Is.True,
+                "Crouching in a shallow pool keeps gravity and muffles the sound.");
+            Assert.That(BlockiverseSwimFeedback.ShouldLoopSubmerged(SwimState.Wading, FluidFamily.Emberflow, true), Is.False);
             Assert.That(BlockiverseSwimFeedback.ShouldLoopSubmerged(SwimState.Dry, FluidFamily.Freshwater), Is.False);
         }
 

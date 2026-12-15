@@ -8,7 +8,7 @@ namespace Blockiverse.UI
     // manifests; the list model only sorts, filters, and selects.
     public readonly struct WorldSaveSummary
     {
-        public WorldSaveSummary(string name, string seed, string gameMode, string difficulty, int dayCount, DateTime lastPlayedUtc, DateTime createdUtc)
+        public WorldSaveSummary(string name, string seed, string gameMode, string difficulty, int dayCount, DateTime lastPlayedUtc, DateTime createdUtc, string slotId = null)
         {
             Name = name ?? string.Empty;
             Seed = seed ?? string.Empty;
@@ -17,6 +17,7 @@ namespace Blockiverse.UI
             DayCount = dayCount;
             LastPlayedUtc = lastPlayedUtc;
             CreatedUtc = createdUtc;
+            SlotId = slotId;
         }
 
         public string Name { get; }
@@ -26,6 +27,14 @@ namespace Blockiverse.UI
         public int DayCount { get; }
         public DateTime LastPlayedUtc { get; }
         public DateTime CreatedUtc { get; }
+
+        // A folder name from save enumeration, never a user-supplied file path.
+        public string SlotId { get; }
+
+        internal bool SameWorld(WorldSaveSummary other) =>
+            Name == other.Name && Seed == other.Seed && CreatedUtc.Ticks == other.CreatedUtc.Ticks;
+
+        internal bool SameSlot(WorldSaveSummary other) => SlotId == other.SlotId && SameWorld(other);
     }
 
     public enum SaveSortMode
@@ -92,6 +101,8 @@ namespace Blockiverse.UI
             return false;
         }
 
+        internal void SelectVisible(WorldSaveSummary summary) => SelectedSave = summary;
+
         public void SelectFirst()
         {
             IReadOnlyList<WorldSaveSummary> visible = BuildVisible();
@@ -100,7 +111,7 @@ namespace Blockiverse.UI
 
         void KeepSelectionVisibleOrReset()
         {
-            if (SelectedSave.HasValue && BuildVisible().Any(s => string.Equals(s.Name, SelectedSave.Value.Name, StringComparison.OrdinalIgnoreCase)))
+            if (SelectedSave.HasValue && BuildVisible().Any(s => s.SameSlot(SelectedSave.Value)))
                 return;
 
             SelectFirst();

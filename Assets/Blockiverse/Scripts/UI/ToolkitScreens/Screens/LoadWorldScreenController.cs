@@ -46,6 +46,9 @@ namespace Blockiverse.UI
         Button loadButton;
         Button detailsButton;
         Button cancelButton;
+        Button firstWorld;
+        VisualElement emptyState;
+        ScrollView saveList;
         Label statusLabel;
         int pageIndex;
 
@@ -64,8 +67,11 @@ namespace Blockiverse.UI
 
         public void SetStatus(string message)
         {
-            if (statusLabel != null)
-                statusLabel.text = message ?? string.Empty;
+            if (statusLabel == null)
+                return;
+
+            statusLabel.text = message ?? string.Empty;
+            statusLabel.style.display = string.IsNullOrEmpty(message) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         // Entry click: selects without loading, exactly like the uGUI save rows. Public seam —
@@ -81,7 +87,7 @@ namespace Blockiverse.UI
             if (saveIndex >= visible.Count)
                 return;
 
-            model.Select(visible[saveIndex].Name);
+            model.SelectVisible(visible[saveIndex]);
             RefreshSelection();
         }
 
@@ -133,6 +139,14 @@ namespace Blockiverse.UI
             detailsButton = Require<Button>(root, DetailsButtonName, ref allFound);
             cancelButton = Require<Button>(root, CancelButtonName, ref allFound);
             statusLabel = Require<Label>(root, StatusLabelName, ref allFound);
+            firstWorld = Require<Button>(root, "bv-first-world", ref allFound);
+            saveList = Require<ScrollView>(root, "bv-save-list", ref allFound);
+            emptyState = Require<VisualElement>(root, "bv-no-worlds", ref allFound);
+            var art = Require<VisualElement>(root, "bv-empty-art", ref allFound);
+            var icons = FindRigComponent<BlockiverseItemIconLibrary>();
+            if (art != null && icons != null &&
+                icons.TryGetIcon(Blockiverse.Survival.ItemId.MeadowTurf, out Sprite sprite))
+                art.style.backgroundImage = new StyleBackground(sprite);
 
             // The tree is brand new on every attach; render the retained model state into it.
             RefreshList();
@@ -150,6 +164,8 @@ namespace Blockiverse.UI
             loadButton?.RegisterCallback<ClickEvent>(OnLoadClicked);
             detailsButton?.RegisterCallback<ClickEvent>(OnDetailsClicked);
             cancelButton?.RegisterCallback<ClickEvent>(OnCancelClicked);
+            if (firstWorld != null)
+                firstWorld.clicked += OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
@@ -165,6 +181,8 @@ namespace Blockiverse.UI
             loadButton?.UnregisterCallback<ClickEvent>(OnLoadClicked);
             detailsButton?.UnregisterCallback<ClickEvent>(OnDetailsClicked);
             cancelButton?.UnregisterCallback<ClickEvent>(OnCancelClicked);
+            if (firstWorld != null)
+                firstWorld.clicked -= OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
@@ -180,15 +198,14 @@ namespace Blockiverse.UI
             pageLabel = null;
             loadButton = null;
             detailsButton = null;
-            cancelButton = null;
+            cancelButton = firstWorld = null;
+            saveList = null;
+            emptyState = null;
             statusLabel = null;
         }
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         void PlayCue(BlockiverseAudioCue cue) =>
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
 
         // Cues live in these ClickEvent-only handlers, not in the Request*/Select* seams the
         // tests drive directly. Load commits entering a world, so like Create on the New World
@@ -202,13 +219,13 @@ namespace Blockiverse.UI
 
         void OnPreviousPageClicked(ClickEvent evt)
         {
-            PlayCue(BlockiverseAudioCue.UiSelect);
+            PlayCue(BlockiverseAudioCue.UiPage);
             ChangePage(-1);
         }
 
         void OnNextPageClicked(ClickEvent evt)
         {
-            PlayCue(BlockiverseAudioCue.UiSelect);
+            PlayCue(BlockiverseAudioCue.UiPage);
             ChangePage(1);
         }
 
@@ -222,6 +239,15 @@ namespace Blockiverse.UI
         {
             PlayCue(BlockiverseAudioCue.UiSelect);
             RequestDetails();
+        }
+
+        void OnFirstWorldClicked()
+        {
+            if (model.VisibleSaves.Count == 0)
+            {
+                PlayCue(BlockiverseAudioCue.UiSelect);
+                DispatchAction(MenuActions.TitleNewWorld);
+            }
         }
 
         void OnCancelClicked(ClickEvent evt)
@@ -240,6 +266,13 @@ namespace Blockiverse.UI
             int pageCount = PageCountFor(visible.Count);
             pageIndex = Mathf.Clamp(pageIndex, 0, pageCount - 1);
             int firstVisibleIndex = pageIndex * MaxEntries;
+            bool empty = visible.Count == 0;
+            if (emptyState != null)
+                emptyState.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
+            if (saveList != null)
+                saveList.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+            if (loadButton != null && detailsButton != null)
+                loadButton.style.display = detailsButton.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
 
             for (int i = 0; i < MaxEntries; i++)
             {
@@ -269,7 +302,7 @@ namespace Blockiverse.UI
             int firstVisibleIndex = pageIndex * MaxEntries;
 
             if (firstVisibleIndex < visible.Count)
-                model.Select(visible[firstVisibleIndex].Name);
+                model.SelectVisible(visible[firstVisibleIndex]);
         }
 
         void RefreshPaging(int visibleCount)
@@ -306,9 +339,12 @@ namespace Blockiverse.UI
             string selectedName = hasSave ? model.SelectedSave.Value.Name : null;
 
             if (statusLabel != null)
+            {
+                statusLabel.style.display = model.HasSaves ? DisplayStyle.Flex : DisplayStyle.None;
                 statusLabel.text = hasSave
                     ? selectedName
                     : UiText.Get(BlockiverseLocalization.Keys.LoadWorldNoSaveSelected);
+            }
 
             loadButton?.SetEnabled(hasSave);
             detailsButton?.SetEnabled(hasSave);
@@ -325,7 +361,7 @@ namespace Blockiverse.UI
 
                 int saveIndex = firstVisibleIndex + i;
                 bool isSelected = hasSave && saveIndex < visible.Count &&
-                    string.Equals(visible[saveIndex].Name, selectedName, StringComparison.OrdinalIgnoreCase);
+                    visible[saveIndex].SameSlot(model.SelectedSave.Value);
                 entry.EnableInClassList(SelectedRowClassName, isSelected);
             }
         }

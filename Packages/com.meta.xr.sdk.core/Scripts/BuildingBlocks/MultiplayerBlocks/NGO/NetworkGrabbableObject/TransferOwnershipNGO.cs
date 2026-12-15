@@ -49,8 +49,8 @@ namespace Meta.XR.MultiplayerBlocks.NGO
             return IsOwner;
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void TransferOwnershipToLocalPlayerServerRpc(ServerRpcParams serverRpcParams = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void TransferOwnershipToLocalPlayerServerRpc(RpcParams serverRpcParams = default)
         {
             NetworkObject.ChangeOwnership(serverRpcParams.Receive.SenderClientId);
         }

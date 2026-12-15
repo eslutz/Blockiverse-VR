@@ -26,21 +26,24 @@ namespace Blockiverse.VR
         [SerializeField] BlockiverseNetworkAvatarRig avatarRig;
         [SerializeField] BlockiverseMetaAvatarPresenter avatarPresenter;
 
+        BlockiverseInputRig inputRig;
         bool lastAppliedVisible;
+        bool HideHands => KeyboardVisible || (inputRig != null && inputRig.InputSuspended);
 
         public static bool KeyboardVisible => TouchScreenKeyboard.visible;
 
         public void Configure(BlockiverseNetworkAvatarRig rig)
         {
             avatarRig = rig;
-            Apply(KeyboardVisible);
+            Apply(HideHands);
         }
 
         void OnEnable()
         {
             ResolveAvatarRig();
+            inputRig = GetComponentInParent<BlockiverseInputRig>();
             lastAppliedVisible = false;
-            Apply(KeyboardVisible);
+            Apply(HideHands);
         }
 
         void OnDisable()
@@ -52,7 +55,7 @@ namespace Blockiverse.VR
         // to make every frame.
         void Update()
         {
-            bool visible = KeyboardVisible;
+            bool visible = HideHands;
             if (visible != lastAppliedVisible)
                 Apply(visible);
         }

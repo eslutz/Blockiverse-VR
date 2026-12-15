@@ -20,6 +20,8 @@
 
 #nullable enable
 
+using System;
+using System.Collections.Generic;
 using Meta.XR.Json;
 
 namespace Meta.XR.AI.AgentBridge
@@ -34,6 +36,12 @@ namespace Meta.XR.AI.AgentBridge
     public static class ConversationStreamParser
     {
         private const int MaxContextLength = 120;
+
+        private static readonly HashSet<string> ShellNames =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bash", "sh", "zsh", "pwsh", "powershell", "cmd" };
+
+        private static readonly HashSet<string> ShellCommandFlags =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "-c", "-lc", "-Command", "/c" };
 
         /// <summary>
         /// Result of conversation content detection.
@@ -66,6 +74,11 @@ namespace Meta.XR.AI.AgentBridge
             /// Claude Code CLI sends deltas, while Devmate Unity Bridge sends full accumulated text.
             /// </summary>
             public bool IsDelta { get; set; }
+            /// <summary>
+            /// Token usage reported by the provider (e.g. an ACP usage_update), or null
+            /// for updates that carry no usage. Services accumulate this per caller.
+            /// </summary>
+            public UsageTotals? Usage { get; set; }
         }
 
         internal static string FormatToolContent(
@@ -150,6 +163,79 @@ namespace Meta.XR.AI.AgentBridge
             }
 
             return Truncate(context, MaxContextLength);
+        }
+
+        /// <summary>
+        /// One-line status for a shell command an agent runs: strip the shell wrapper around it
+        /// (`/bin/bash -lc '…'`, `pwsh.exe -NoProfile -Command '…'`, `cmd.exe /c …`) and truncate it like
+        /// other tool lines. Multi-line scripts get a generic label, since a truncated first line of a
+        /// script is still raw code. Returns null for an empty command.
+        /// </summary>
+        internal static string? FormatShellCommand(string? command)
+        {
+            var cmd = command?.Trim() ?? string.Empty;
+            if (TryUnwrapShell(cmd, out var script)) cmd = script;
+            if (cmd.Length == 0) return null;
+            if (cmd.IndexOf('\n') >= 0) return "Running a script…";
+            return Truncate(cmd, MaxContextLength);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="text"/> launches a shell with a command (`bash -c …`, `pwsh -Command …`,
+        /// `cmd /c …`), for tool titles that may be a command without saying so.
+        /// </summary>
+        internal static bool IsShellInvocation(string? text) => TryUnwrapShell(text?.Trim() ?? string.Empty, out _);
+
+        private static bool TryUnwrapShell(string command, out string script)
+        {
+            script = command;
+            var pos = ReadToken(command, 0, out var executable);
+            var name = executable.Substring(executable.LastIndexOfAny(new[] { '/', '\\' }) + 1);
+            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                name = name.Substring(0, name.Length - 4);
+            }
+            if (!ShellNames.Contains(name)) return false;
+
+            while (pos < command.Length)
+            {
+                pos = ReadToken(command, pos, out var token);
+                if (!ShellCommandFlags.Contains(token)) continue;
+
+                var rest = command.Substring(pos).Trim();
+                if (rest.Length >= 2 && (rest[0] == '\'' || rest[0] == '"') && rest[rest.Length - 1] == rest[0])
+                {
+                    rest = rest.Substring(1, rest.Length - 2);
+                }
+                script = rest.Trim();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Read the whitespace-separated, optionally quoted token at or after <paramref name="start"/>
+        /// and return the index just past it.
+        /// </summary>
+        private static int ReadToken(string text, int start, out string token)
+        {
+            var pos = start;
+            while (pos < text.Length && char.IsWhiteSpace(text[pos])) pos++;
+            var begin = pos;
+            if (pos < text.Length && (text[pos] == '"' || text[pos] == '\''))
+            {
+                var close = text.IndexOf(text[pos], pos + 1);
+                if (close < 0)
+                {
+                    token = text.Substring(begin + 1);
+                    return text.Length;
+                }
+                token = text.Substring(begin + 1, close - begin - 1);
+                return close + 1;
+            }
+            while (pos < text.Length && !char.IsWhiteSpace(text[pos])) pos++;
+            token = text.Substring(begin, pos - begin);
+            return pos;
         }
 
         private static string? Truncate(string? text, int maxLength)

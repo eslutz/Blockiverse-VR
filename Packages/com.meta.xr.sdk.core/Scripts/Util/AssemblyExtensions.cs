@@ -35,10 +35,11 @@ namespace Meta.XR.Util
         /// cannot be loaded.
         /// </summary>
         /// <remarks>
-        /// <see cref="Assembly.Load(byte[])"/> loses file-based binding context, so types
-        /// that depend on assemblies not yet loaded (e.g. test mocks) may be unresolvable.
-        /// This method catches <see cref="ReflectionTypeLoadException"/> and returns only
-        /// the types that loaded successfully.
+        /// Loading an assembly from raw bytes (e.g. via
+        /// <see cref="Meta.XR.Compat.OVRUnityObjectCompat.Load(byte[])"/>) loses file-based
+        /// binding context, so types that depend on assemblies not yet loaded (e.g. test mocks)
+        /// may be unresolvable. This method catches <see cref="ReflectionTypeLoadException"/>
+        /// and returns only the types that loaded successfully.
         /// </remarks>
         /// <param name="assembly">The assembly to retrieve types from.</param>
         /// <returns>An array of all successfully loaded types.</returns>

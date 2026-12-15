@@ -76,7 +76,7 @@ namespace Blockiverse.Server
                         string.Equals(v, "meta", StringComparison.OrdinalIgnoreCase))
                         o.IdentityProvider = v.ToLowerInvariant();
                     else
-                        p.Add($"security.identity must be 'none' or 'meta', not '{v}'.");
+                        p.Add("security.identity must be 'none' or 'meta'.");
                 },
                 ["security.meta.app_id"] = (o, v, p) => o.MetaAppId = v,
                 ["security.meta.app_secret_path"] = (o, v, p) => o.MetaAppSecretPath = v,
@@ -131,7 +131,7 @@ namespace Blockiverse.Server
                 string key = entry.Key.Trim();
                 if (!Setters.TryGetValue(key, out var set))
                 {
-                    problems.Add($"config file: unknown setting '{key}'{SuggestionFor(key)}");
+                    problems.Add($"config file: unknown setting '{DisplayKey(key)}'{SuggestionFor(key)}");
                     continue;
                 }
 
@@ -164,7 +164,7 @@ namespace Blockiverse.Server
 
                 if (!byEnvName.TryGetValue(entry.Key, out string canonical))
                 {
-                    problems.Add($"environment: unknown variable '{entry.Key}'");
+                    problems.Add($"environment: unknown variable '{DisplayKey(entry.Key)}'");
                     continue;
                 }
 
@@ -214,7 +214,7 @@ namespace Blockiverse.Server
 
                 if (!byArgName.TryGetValue(name, out string canonical))
                 {
-                    problems.Add($"argument: unknown option '{name}'{SuggestionFor(name.TrimStart('-').Replace('-', '.'))}");
+                    problems.Add($"argument: unknown option '{DisplayKey(name)}'{SuggestionFor(name.TrimStart('-').Replace('-', '.'))}");
                     continue;
                 }
 
@@ -282,8 +282,25 @@ namespace Blockiverse.Server
         }
 
         // A misspelling is far more common than an invented key, so point at the near miss.
+        // An accidental paste into the key or a malformed line must not echo credentials.
+        // Keep edit-distance suggestions bounded even if a file contains an entire document.
+        static bool IsSettingName(string key)
+        {
+            if (string.IsNullOrEmpty(key) || key.Length > 96)
+                return false;
+            foreach (char c in key)
+                if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+                    c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-'))
+                    return false;
+            return true;
+        }
+
+        static string DisplayKey(string key) => IsSettingName(key) ? key : "(invalid name)";
+
         static string SuggestionFor(string key)
         {
+            if (!IsSettingName(key))
+                return string.Empty;
             string best = null;
             int bestDistance = int.MaxValue;
             foreach (string candidate in Setters.Keys)
@@ -325,13 +342,13 @@ namespace Blockiverse.Server
         {
             if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed))
             {
-                problems.Add($"{key}: '{value}' is not a whole number");
+                problems.Add($"{key} requires a whole number");
                 return false;
             }
 
             if (parsed < min || parsed > max)
             {
-                problems.Add($"{key}: {parsed} is outside the accepted range {min}..{max}");
+                problems.Add($"{key} requires a value in {min}..{max}");
                 return false;
             }
 
@@ -357,7 +374,7 @@ namespace Blockiverse.Server
                 case "false": case "no": case "off": case "0":
                     parsed = false; return true;
                 default:
-                    problems.Add($"{key}: '{value}' is not a yes/no value (true, false, yes, no, on, off, 1, 0)");
+                    problems.Add($"{key} requires a yes/no value (true, false, yes, no, on, off, 1, 0)");
                     parsed = false; return false;
             }
         }
@@ -373,7 +390,7 @@ namespace Blockiverse.Server
                 }
             }
 
-            problems.Add($"{key}: '{value}' is not one of {string.Join(", ", allowed)}");
+            problems.Add($"{key} requires one of {string.Join(", ", allowed)}");
             parsed = null;
             return false;
         }
@@ -387,7 +404,7 @@ namespace Blockiverse.Server
                 case "info": parsed = BlockiverseServerLogLevel.Info; return true;
                 case "debug": parsed = BlockiverseServerLogLevel.Debug; return true;
                 default:
-                    problems.Add($"log.level: '{value}' is not one of error, warn, info, debug");
+                    problems.Add("log.level requires one of error, warn, info, debug");
                     parsed = BlockiverseServerLogLevel.Info; return false;
             }
         }
@@ -399,7 +416,7 @@ namespace Blockiverse.Server
                 case "text": parsed = BlockiverseServerLogFormat.Text; return true;
                 case "json": parsed = BlockiverseServerLogFormat.Json; return true;
                 default:
-                    problems.Add($"log.format: '{value}' is not one of text, json");
+                    problems.Add("log.format requires text or json");
                     parsed = BlockiverseServerLogFormat.Text; return false;
             }
         }
@@ -423,11 +440,17 @@ namespace Blockiverse.Server
                 int separator = line.IndexOf('=');
                 if (separator <= 0)
                 {
-                    problems?.Add($"config file line {number + 1}: expected KEY=VALUE, got '{line}'");
+                    problems?.Add($"config file line {number + 1}: expected KEY=VALUE");
                     continue;
                 }
 
-                values[line.Substring(0, separator).Trim()] = line.Substring(separator + 1).Trim();
+                string key = line.Substring(0, separator).Trim();
+                if (!IsSettingName(key))
+                    problems?.Add($"config file line {number + 1}: invalid setting name");
+                else if (values.ContainsKey(key))
+                    problems?.Add($"config file line {number + 1}: duplicate setting '{key}'");
+                else
+                    values[key] = line.Substring(separator + 1).Trim();
             }
 
             return values;

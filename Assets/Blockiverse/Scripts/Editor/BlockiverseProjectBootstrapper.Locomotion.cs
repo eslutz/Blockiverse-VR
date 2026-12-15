@@ -13,7 +13,6 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -92,6 +91,10 @@ namespace Blockiverse.Editor
                 gaitCycle = rig.AddComponent<BlockiverseGaitCycle>();
 
             gaitCycle.Configure(characterController);
+            SetSerializedReference(bobController, "gaitCycle", gaitCycle);
+            SetSerializedReference(bobController, "inputRig", inputRig);
+            SetSerializedReference(bobController, "xrOrigin", origin);
+            SetSerializedReference(bobController, "comfortSettings", settings);
 
             // Underwater fog and camera clear. It lives on the rig (not the world root) because it
             // samples the head camera every frame; both rig entry paths reach this method, so there
@@ -102,7 +105,7 @@ namespace Blockiverse.Editor
                 waterView = rig.AddComponent<BlockiverseWaterView>();
 
             waterView.Configure(
-                UnityEngine.Object.FindFirstObjectByType<CreativeWorldManager>(),
+                UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>(),
                 origin != null ? origin.Camera : null);
 
             XRBodyTransformer bodyTransformer = rig.GetComponent<XRBodyTransformer>();
@@ -143,6 +146,7 @@ namespace Blockiverse.Editor
             if (swimProvider == null)
                 swimProvider = rig.AddComponent<BlockiverseSwimProvider>();
 
+            SetSerializedReference(inputRig, "swimProvider", swimProvider);
             swimProvider.mediator = mediator;
             swimProvider.Configure(
                 inputRig,
@@ -168,8 +172,12 @@ namespace Blockiverse.Editor
 
             TeleportationProvider teleport = rig.GetComponent<TeleportationProvider>();
 
+            // Upgrade the stock provider on an existing rig. The rig, mediator and
+            // comfort vignette are all rebound below during prefab generation.
+            if (teleport != null && teleport.GetType() == typeof(TeleportationProvider))
+                UnityEngine.Object.DestroyImmediate(teleport);
             if (teleport == null)
-                teleport = rig.AddComponent<TeleportationProvider>();
+                teleport = rig.AddComponent<BlockiverseTeleportationProvider>();
 
             teleport.mediator = mediator;
             teleport.delayTime = 0.0f;
@@ -209,6 +217,7 @@ namespace Blockiverse.Editor
                 heightReset = rig.AddComponent<BlockiverseHeightReset>();
 
             heightReset.Configure(origin, settings);
+            SetSerializedReference(heightReset, "bobController", bobController);
             inputRig.ConfigureLocomotion(teleport, snapTurn, heightReset, continuousMove, mediator, bodyTransformer, settings, continuousTurn, gravityProvider, jumpProvider, characterController);
             ConfigureDefaultLocomotionInputReferences(continuousMove, snapTurn, continuousTurn);
 

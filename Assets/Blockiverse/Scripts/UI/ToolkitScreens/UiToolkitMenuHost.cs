@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
 using Blockiverse.Persistence;
+using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using UnityEngine;
 
@@ -14,7 +16,7 @@ namespace Blockiverse.UI
     // and answers its pending-state reads. It is now the only menu frontend — with no host
     // registered the controller still routes correctly but nothing draws.
     [DisallowMultipleComponent]
-    public sealed class UiToolkitMenuHost : MonoBehaviour, IBlockiverseMenuFrontend
+    public sealed class UiToolkitMenuHost : MonoBehaviour, IBlockiverseMenuFrontend, IWorldStorageFrontend
     {
         [SerializeField] BlockiverseMenuController menuController;
 
@@ -29,6 +31,7 @@ namespace Blockiverse.UI
         Pose titleMenuPose;
         bool hasTitleMenuPose;
         bool registered;
+        UiToolkitScreenController awaitingRelease;
 
         public BlockiverseMenuController MenuController => menuController;
         public IReadOnlyList<(string screenId, UiToolkitScreenController controller)> Screens => screens;
@@ -48,46 +51,34 @@ namespace Blockiverse.UI
             ApplyRouterState();
         }
 
-        // Hud-profile panels ride the HEAD, at a fixed local pose, never recentered, never
-        // world-placed. Runtime parenting keeps the generated Boot scene free of rig-instance
-        // overrides.
-        //
-        // They used to hang off Camera Offset, which is the rig's floor anchor — the head camera
-        // is a CHILD of it, so the panels were the head's siblings. That tracks where the player
-        // stands but not where they look: turn your head and the HUD stays behind in rig space.
-        // It was survivable while everything sat dead ahead, and became the whole problem the
-        // moment the HUD moved to the edge of vision, because anything off-centre leaves the view
-        // entirely unless you happen to be facing the rig's forward axis. Eric reported both
-        // symptoms together — misplaced AND not following his head — and they are one bug.
-        //
-        // Head-locking is right for THIS content specifically: small, read-at-a-glance strips that
-        // should hold a constant place in the field of view. It is not a licence to head-lock the
-        // routed menus, which are large, dwelt on, and world-placed on purpose.
+        // Panels belong to their authored rig even if a preview or second scene
+        // temporarily owns the global active player.
+        Transform CameraOffset()
+        {
+            if (menuController != null)
+            {
+                var owner = menuController.GetComponentInParent<BlockiversePlayerRigAnchor>();
+                if (owner != null)
+                    return owner.transform.Find("Camera Offset");
+            }
+            return BlockiversePlayerRigAnchor.TryGetRigTransform(out var rig)
+                ? rig.Find("Camera Offset") : null;
+        }
+
         void AttachHudPanels()
         {
             if (hudPanelsAttached)
                 return;
 
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rigTransform))
-                return;
-
-            Transform cameraOffset = rigTransform.Find("Camera Offset");
+            var cameraOffset = CameraOffset();
             if (cameraOffset == null)
                 return;
 
-            // Fall back to Camera Offset if the head is missing rather than dropping the HUD
-            // entirely: a mispositioned HUD is recoverable, an absent one is not.
             Transform head = cameraOffset.Find("Main Camera") ?? cameraOffset;
-
-            // The support hand is the one that does NOT aim, so the dominant hand's ray can reach
-            // a panel mounted on it. Handedness is a comfort setting, so this is resolved from the
-            // rig rather than hardcoded to the left.
-            Transform supportHand = ResolveSupportHand(cameraOffset);
-
             foreach (var (_, controller) in screens)
             {
                 AttachHudPanel(controller, head);
-                AttachWristPanel(controller, supportHand);
+                AttachWristPanel(controller, cameraOffset);
             }
 
             hudPanelsAttached = true;
@@ -106,67 +97,44 @@ namespace Blockiverse.UI
             // put a panel a metre and a half above the player's eyes.
             Transform panel = controller.transform;
             panel.SetParent(head, worldPositionStays: false);
-            panel.localPosition = new Vector3(attribute.HudLocalX, attribute.HudLocalY, attribute.HudLocalZ);
-            panel.localRotation = Quaternion.Euler(attribute.HudPitchDegrees, 0f, 0f);
+            var position = new Vector3(attribute.HudLocalX, attribute.HudLocalY, attribute.HudLocalZ);
+            if (controller.TryGetComponent(out WorldSpaceUiPlacementController placement))
+                placement.SetHudPosition(position);
+            else
+                panel.localPosition = position;
+            panel.localRotation = Quaternion.Euler(attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
         }
 
-        // Falls back to the head anchor when the support hand is absent. A wrist panel parked at
-        // the head is wrong, but it is REACHABLE — and this panel is the only route into inventory
-        // and crafting, so an unreachable one strands the player with no way to manage items.
-        Transform ResolveSupportHand(Transform cameraOffset)
+        void AttachWristPanel(UiToolkitScreenController controller, Transform cameraOffset)
         {
-            var settings = BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(
-                FindObjectsInactive.Include);
-
-            BlockiverseControllerRole dominant =
-                settings != null ? settings.DominantHand : BlockiverseControllerRole.Right;
-
-            // The support hand is the opposite of the dominant one: a left-handed player aims with
-            // the left, so their wrist panel goes on the right.
-            string supportName = dominant == BlockiverseControllerRole.Left
-                ? "Right Controller"
-                : "Left Controller";
-            return cameraOffset.Find(supportName) ?? cameraOffset.Find("Main Camera") ?? cameraOffset;
-        }
-
-        void AttachWristPanel(UiToolkitScreenController controller, Transform supportHand)
-        {
-            if (supportHand == null ||
-                !screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) ||
+            if (!screenAttributes.TryGetValue(controller, out var attribute) ||
                 attribute.PlacementProfile != UiToolkitPlacementProfile.Wrist)
-            {
                 return;
-            }
+
+            bool leftTool = comfortSettings != null &&
+                comfortSettings.ActiveControllerHand == BlockiverseControllerRole.Left;
+            var support = cameraOffset.Find(leftTool ? "Right Controller" : "Left Controller");
+            if (support == null)
+                return;
 
             Transform panel = controller.transform;
-            panel.SetParent(supportHand, worldPositionStays: false);
+            panel.SetParent(support, worldPositionStays: false);
             panel.localPosition = new Vector3(
                 attribute.HudLocalX, attribute.HudLocalY, attribute.HudLocalZ);
             panel.localRotation = Quaternion.Euler(
                 attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
+            if (controller is GameplayHudController wrist)
+                wrist.ConfigureHeadAnchor(cameraOffset.Find("Main Camera"));
         }
 
-        // Re-parents wrist panels after the DOMINANT HAND setting changes.
-        //
-        // AttachHudPanels latches on hudPanelsAttached and runs once from Start, which is correct
-        // for head-anchored panels — the head does not change. The support hand does: handedness is
-        // a live comfort setting, and switching it moves the aiming ray to the other controller.
-        // Without this the action menu stays strapped to the hand that now holds the ray, where the
-        // player cannot point at it — and it is the primary route into inventory.
-        public void ReattachWristPanels()
+        void ReattachWristPanels()
         {
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rigTransform))
+            if (!hudPanelsAttached)
                 return;
-
-            Transform cameraOffset = rigTransform.Find("Camera Offset");
-
-            if (cameraOffset == null)
-                return;
-
-            Transform supportHand = ResolveSupportHand(cameraOffset);
-
-            foreach (var (_, controller) in screens)
-                AttachWristPanel(controller, supportHand);
+            var cameraOffset = CameraOffset();
+            if (cameraOffset != null)
+                foreach (var (_, controller) in screens)
+                    AttachWristPanel(controller, cameraOffset);
         }
 
         public bool IsWristProfile(UiToolkitScreenController controller) =>
@@ -177,13 +145,28 @@ namespace Blockiverse.UI
             screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) &&
             attribute.PlacementProfile == UiToolkitPlacementProfile.Hud;
 
+        void ApplyJournalTheme(bool dark)
+        {
+            foreach (var (_, controller) in screens)
+                controller.ApplyJournalTheme(dark);
+        }
+
         void OnEnable()
         {
+            if (comfortSettings != null)
+            {
+                comfortSettings.JournalThemeChanged += ApplyJournalTheme;
+                comfortSettings.ControllerLayoutChanged += ReattachWristPanels;
+                ReattachWristPanels();
+                ApplyJournalTheme(comfortSettings.DarkJournal);
+            }
             if (registered)
                 return;
 
             ResolveMenuController();
             RegisterWithController();
+            if (hudPanelsAttached)
+                ApplyRouterState();
         }
 
         // The teardown has to be complete, not just a deregistration. Merely unregistering
@@ -192,6 +175,11 @@ namespace Blockiverse.UI
         // left visible kept its discovery socket listening. Unsubscribe, then hide everything.
         void OnDisable()
         {
+            if (comfortSettings != null)
+            {
+                comfortSettings.JournalThemeChanged -= ApplyJournalTheme;
+                comfortSettings.ControllerLayoutChanged -= ReattachWristPanels;
+            }
             DetachFromController();
 
             foreach (var (_, controller) in screens)
@@ -200,6 +188,7 @@ namespace Blockiverse.UI
 
         void DetachFromController()
         {
+            awaitingRelease = null;
             if (menuController == null || !registered)
                 return;
 
@@ -234,7 +223,8 @@ namespace Blockiverse.UI
                     screensById[controller.ScreenId] = controller;
             }
 
-            comfortSettings = BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(FindObjectsInactive.Include);
+            comfortSettings = menuController != null ? menuController.GetComponent<BlockiverseComfortSettings>()
+                : BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(FindObjectsInactive.Include);
 
             foreach (var (_, controller) in screens)
                 ConfigureComfortFor(controller);
@@ -269,6 +259,19 @@ namespace Blockiverse.UI
             DetachFromController();
         }
 
+        void LateUpdate()
+        {
+            if (awaitingRelease == null || menuController == null || menuController.IsUiPressHeld)
+                return;
+
+            // Release is processed by the XR UI module in Update. Only enable the new
+            // panel collider afterward, so this gesture cannot click the new screen.
+            var screen = awaitingRelease;
+            awaitingRelease = null;
+            if (screen.IsVisible && menuController.Router?.InputTarget == screen.ScreenId)
+                screen.SetVisible(true, true);
+        }
+
         // Screen visibility for the whole menu system. The semantics were copied from the
         // uGUI presenter loop this replaced rather than redesigned, and they still hold:
         // modal screens are visible iff a modal is open and they are the input target;
@@ -284,6 +287,7 @@ namespace Blockiverse.UI
             string inputTarget = router.InputTarget;
 
             UiToolkitScreenController anchor = FindVisibleAnchoredScreen();
+            awaitingRelease = null;
 
             foreach (var (screenId, controller) in screens)
             {
@@ -298,6 +302,11 @@ namespace Blockiverse.UI
                 if (visible && !controller.IsVisible)
                     ApplyPlacementFor(screenId, controller, anchor);
 
+                if (acceptsInput && !controller.AcceptsInput && menuController.IsUiPressHeld)
+                {
+                    awaitingRelease = controller;
+                    acceptsInput = false;
+                }
                 controller.SetVisible(visible, acceptsInput);
             }
 
@@ -469,6 +478,36 @@ namespace Blockiverse.UI
 
         public string PendingDetailsRenameText =>
             FindScreen<IUiToolkitWorldDetailsScreen>()?.PendingRenameText ?? string.Empty;
+
+        public bool BindStation(MultiplayerSurvivalSync sync, BlockPosition position, CraftingStation type)
+        {
+            if (!SmeltingStationModel.IsTimedStation(type))
+            {
+                var crafting = FindScreen<CraftingScreenController>();
+                if (crafting == null) return false;
+                crafting.FocusStationOnOpen(type);
+                return true;
+            }
+
+            var screen = FindScreen<StationScreenController>();
+            if (screen == null)
+                return false;
+            screen.ConfigureSurvivalSync(sync);
+            screen.Open(sync.GetOrCreateStationModel(position, type), position);
+            return true;
+        }
+
+        public bool BindContainer(MultiplayerSurvivalSync sync, BlockPosition position, Inventory items)
+        {
+            var screen = FindScreen<CrateScreenController>();
+            if (screen == null)
+                return false;
+            screen.OpenContainer(sync, position, items);
+            return true;
+        }
+
+        public bool IsContainerOpenAt(BlockPosition position) =>
+            FindScreen<CrateScreenController>()?.IsOpenAt(position) == true;
 
         public bool IsStationOpenAt(BlockPosition position)
         {

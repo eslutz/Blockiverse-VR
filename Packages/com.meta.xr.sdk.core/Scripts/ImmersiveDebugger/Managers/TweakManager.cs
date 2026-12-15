@@ -55,14 +55,16 @@ namespace Meta.XR.ImmersiveDebugger.Manager
                 }
 
                 // Include member if it's directly tweakable OR if it's a nested class with tweakable members
-                if (TweakUtils.IsMemberValidForTweak(member) || HasNestedTweakableMembers(member.GetDataType()))
+                if (TweakUtils.IsMemberValidForTweak(member) ||
+                    (member.IsFieldOrProperty() && HasNestedTweakableMembers(member.GetDataType())))
                 {
                     membersList.Add((member, attribute));
                 }
             }
 
             membersList.AddRange(InspectedDataRegistry.GetMembersForType<MemberInfo>(type,
-                (info, attribute) => attribute.Tweakable && (TweakUtils.IsMemberValidForTweak(info) || HasNestedTweakableMembers(info.GetDataType()))));
+                (info, attribute) => attribute.Tweakable && (TweakUtils.IsMemberValidForTweak(info) ||
+                    (info.IsFieldOrProperty() && HasNestedTweakableMembers(info.GetDataType())))));
 
             TweaksDict[type] = membersList;
 

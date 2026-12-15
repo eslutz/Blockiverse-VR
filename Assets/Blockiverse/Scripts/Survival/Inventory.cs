@@ -6,6 +6,7 @@ namespace Blockiverse.Survival
     {
         public const int DefaultSlotCount = 44;
         public const int DefaultHotbarSlotCount = 10;
+        public const int SharedCrateSlotCount = 12;
         public const int MaxSlotCount = 128;
 
         readonly ItemRegistry registry;
@@ -98,9 +99,7 @@ namespace Blockiverse.Survival
             if (stack.IsEmpty)
                 return true;
 
-            ValidateNonEmptyKnownItem(stack.ItemId);
-
-            if (GetAvailableCapacity(stack.ItemId) < stack.Count)
+            if (GetAvailableCapacity(stack) < stack.Count)
                 return false;
 
             Add(stack);
@@ -147,6 +146,15 @@ namespace Blockiverse.Survival
             return true;
         }
 
+        public int FindFirstSlot(ItemId itemId)
+        {
+            ValidateNonEmptyKnownItem(itemId);
+            for (int i = 0; i < slots.Length; i++)
+                if (slots[i].ItemId == itemId)
+                    return i;
+            return -1;
+        }
+
         public int CountOf(ItemId itemId)
         {
             ValidateNonEmptyKnownItem(itemId);
@@ -162,9 +170,11 @@ namespace Blockiverse.Survival
             return count;
         }
 
-        public int GetAvailableCapacity(ItemId itemId)
+        public int GetAvailableCapacity(ItemId itemId) => GetAvailableCapacity(new ItemStack(itemId, 1));
+
+        public int GetAvailableCapacity(ItemStack incoming)
         {
-            ItemDefinition definition = ValidateNonEmptyKnownItem(itemId);
+            ItemDefinition definition = ValidateNonEmptyKnownItem(incoming.ItemId);
             int capacity = 0;
 
             for (int i = 0; i < slots.Length; i++)
@@ -174,13 +184,77 @@ namespace Blockiverse.Survival
                 {
                     capacity += definition.MaxStackSize;
                 }
-                else if (stack.CanStackWith(new ItemStack(itemId, 1)) && stack.Count < definition.MaxStackSize)
+                else if (stack.CanStackWith(incoming) && stack.Count < definition.MaxStackSize)
                 {
                     capacity += definition.MaxStackSize - stack.Count;
                 }
             }
 
             return capacity;
+        }
+
+        // Reserve slots for the entire batch on a copy. Counting each item independently
+        // would promise the same last empty slot to several different drops.
+        public int CountOverflowStacks(System.Collections.Generic.IEnumerable<ItemStack> incoming)
+        {
+            Inventory trial = Copy();
+            int overflow = 0;
+            foreach (ItemStack stack in incoming)
+                if (!trial.Add(stack).IsEmpty)
+                    overflow++;
+            return overflow;
+        }
+
+        public Inventory Copy(int? hotbarSlotCount = null)
+        {
+            var copy = new Inventory(registry, SlotCount, hotbarSlotCount ?? HotbarSlotCount);
+            Array.Copy(slots, copy.slots, slots.Length);
+            return copy;
+        }
+
+        public void Clear() => Array.Clear(slots, 0, slots.Length);
+
+        /// <summary>Restore into the existing instance so HUD and equipment bindings stay valid.
+        /// A save with fewer slots clears the tail. Reject occupied overflow before changing any slot.</summary>
+        public void RestoreFrom(Inventory source)
+        {
+            if (source == null)
+                throw new ArgumentNullException(nameof(source));
+            if (ReferenceEquals(this, source))
+                return;
+
+            int count = Math.Min(source.SlotCount, SlotCount);
+            for (int i = count; i < source.SlotCount; i++)
+                if (!source.slots[i].IsEmpty)
+                    throw new InvalidOperationException("The saved inventory contains an item outside the available slots.");
+            for (int i = 0; i < count; i++)
+                ValidateSlotStack(source.slots[i]);
+
+            Array.Copy(source.slots, slots, count);
+            Array.Clear(slots, count, SlotCount - count);
+        }
+
+        internal void CommitFrom(Inventory copy)
+        {
+            if (!ReferenceEquals(registry, copy.registry) || copy.SlotCount != SlotCount ||
+                copy.HotbarSlotCount != HotbarSlotCount)
+                throw new ArgumentException("Expected a matching inventory.", nameof(copy));
+            Array.Copy(copy.slots, slots, slots.Length);
+        }
+
+        public bool TryReplaceSlots(ItemStack[] snapshot)
+        {
+            if (snapshot == null || snapshot.Length != slots.Length)
+                return false;
+
+            foreach (ItemStack stack in snapshot)
+                if (!stack.IsEmpty && (!registry.TryGet(stack.ItemId, out ItemDefinition definition) ||
+                    stack.Count > definition.MaxStackSize || stack.Durability < 0 ||
+                    !ItemId.IsValidContentId(stack.ContentId.Value)))
+                    return false;
+
+            Array.Copy(snapshot, slots, slots.Length);
+            return true;
         }
 
         void ValidateSlotIndex(int slotIndex)

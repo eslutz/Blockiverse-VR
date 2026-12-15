@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Blockiverse.Core;
 using Blockiverse.Persistence;
 using Blockiverse.UI;
 using Blockiverse.Voxel;
@@ -76,6 +77,7 @@ namespace Blockiverse.Tests.EditMode
             }
 
             objectsToDestroy.Clear();
+            BlockiverseRuntimeState.Reset();
         }
 
         (BlockiverseMenuController controller, RecordingFrontend frontend) CreateRegistered()
@@ -150,6 +152,17 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen));
             Assert.That(controller.Router.IsGamePaused, Is.True);
+        }
+
+        [Test]
+        public void RegisteringAndRoutingBeforeStartCannotPauseALiveWorld()
+        {
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            (var controller, _) = CreateRegistered();
+            controller.DispatchAction(MenuActions.TitleNewWorld);
+            Assert.That(controller.Router.IsGamePaused, Is.True);
+            Assert.That(BlockiverseRuntimeState.IsGamePaused, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
         }
 
         [Test]

@@ -41,6 +41,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         private Values _values;
         private ButtonForAction _action;
         private Slider _slider;
+        private const float SliderStep = 0.05f;
         private Switch _switch;
         private ToggleForGizmo _gizmo;
         private Background _pill;
@@ -291,13 +292,26 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         {
             if (_slider == null)
             {
+                // The value flex lays out right to left, so the increment button is appended first.
+                AddSliderStepButton("slider_increment", "+", SliderStep);
                 _slider = _valueFlex.Append<Slider>("slider");
                 _slider.LayoutStyle = Style.Load<LayoutStyle>("MemberSlider");
                 _slider.EmptyBackgroundStyle = Style.Load<ImageStyle>("MemberValueBackground");
                 _slider.FillBackgroundStyle = Style.Load<ImageStyle>("MemberActionBackground");
+                AddSliderStepButton("slider_decrement", "-", -SliderStep);
             }
 
             _slider.Tweak = tweak;
+        }
+
+        private void AddSliderStepButton(string buttonName, string label, float step)
+        {
+            var button = _valueFlex.Append<ButtonWithLabel>(buttonName);
+            button.LayoutStyle = Style.Load<LayoutStyle>("SliderStepButton");
+            button.TextStyle = Style.Load<TextStyle>("PanelTitle");
+            button.BackgroundStyle = Style.Load<ImageStyle>("MemberActionBackground");
+            button.Label = label;
+            button.Callback = () => _slider?.Step(step);
         }
 
         /// <summary>

@@ -27,6 +27,8 @@ namespace Blockiverse.Gameplay
         [SerializeField] int interactionLayer = -1;
         [SerializeField] CreativeInteractionController interactionController;
         [SerializeField] CreativeHotbar hotbar;
+        [SerializeField] BlockiverseLightingCycleController sceneLighting;
+        [SerializeField] Camera localViewer;
         [SerializeField] PlacementPreview placementPreview;
         [SerializeField] BlockiverseVoidSafetyFloor voidSafetyFloor;
 
@@ -38,8 +40,22 @@ namespace Blockiverse.Gameplay
         WorldGenerationSettings settings;
         MultiplayerChunkAuthoritySync authoritySync;
 
+        public WorldTimeClock LightingClock { get; private set; }
         public VoxelWorldRenderer Renderer => worldRenderer;
+        public GlowwickLightManager Lights => glowwickLightManager;
+        public bool HasActiveMirror => mirrorSurfaceManager != null && mirrorSurfaceManager.HasActiveMirror;
         public bool SpawnRegionReady => worldRenderer != null && worldRenderer.SpawnRegionReady;
+        public bool InitialViewReady => worldRenderer != null && worldRenderer.InitialViewReady;
+
+        // A spectator, preview or second scene may also have a MainCamera.
+        // A disabled player view must remain bound until it comes back.
+        public static Camera ResolveLocalViewer(CreativeWorldManager manager)
+        {
+            if (manager != null && manager.Presentation is BlockiverseWorldPresentation presentation &&
+                presentation.localViewer != null)
+                return presentation.localViewer;
+            return Camera.main;
+        }
 
         public void Configure(
             Material material,
@@ -98,7 +114,8 @@ namespace Blockiverse.Gameplay
             settings = generationSettings;
             authoritySync = sync;
 
-            BlockiverseLightingRuntime.EnsureSceneLighting();
+            sceneLighting = BlockiverseLightingRuntime.EnsureSceneLighting(GetComponent<CreativeWorldManager>(), sceneLighting);
+            LightingClock = sceneLighting.Clock;
 
             if (worldRenderer == null)
                 worldRenderer = GetComponent<VoxelWorldRenderer>();
@@ -119,22 +136,15 @@ namespace Blockiverse.Gameplay
             ConfigureMirrorSurfaces();
             ConfigureVoidSafetyFloor();
             ConfigureInteractionController();
-            ConfigureCloudDeck(world, chunkMaterial, textureSetId);
+            ConfigureCloudDeck(world, chunkMaterial, textureSetId, sceneLighting);
         }
 
         // The blocky cloud layer. Render-only: it is never a voxel, never saved, never collided
         // with, and is a pure function of (seed, clock) so every peer draws the same sky with
         // nothing on the wire.
-        void ConfigureCloudDeck(VoxelWorld world, Material chunkMaterial, string textureSetId)
+        void ConfigureCloudDeck(
+            VoxelWorld world, Material chunkMaterial, string textureSetId, BlockiverseLightingCycleController lighting)
         {
-            if (world == null)
-                return;
-
-            BlockiverseLightingCycleController lighting = BlockiverseLightingRuntime.EnsureSceneLighting();
-
-            if (lighting == null)
-                return;
-
             if (cloudDeck == null)
             {
                 Transform existing = transform.Find(CloudDeckObjectName);
@@ -173,14 +183,14 @@ namespace Blockiverse.Gameplay
 
             // Valid UVs for the sky meshes, and nothing more: the sky shader variant samples no
             // texture at all. It used to tint itself by this one "white" texel, which is white in
-            // three of the four texture sets and (194, 204, 209) in `original` — see the comment
+            // the shipped sets and (194, 204, 209) in the archived `original` — see the comment
             // on WhiteTexelUv for why that had to go.
             Rect cloudTile = BlockVisualAtlas.WhiteTexelUv;
 
             // Follows the head so the deck stays overhead wherever the player walks, the same
             // window-that-travels-with-you pattern the precipitation volume uses. Falls back to
             // this transform outside play mode, where there is no main camera.
-            Camera headCamera = Camera.main;
+            Camera headCamera = localViewer != null ? localViewer : Camera.main;
             Transform followTransform = headCamera != null ? headCamera.transform : transform;
 
             cloudDeck.Configure(followTransform, deckMaterial, cloudTile, world.Seed);
@@ -390,10 +400,13 @@ namespace Blockiverse.Gameplay
         Texture2D ResolveBuiltInBlockAtlas(string textureSetId)
         {
             // BlockTextureSetIds.Normalize, NOT NormalizeToken, and deliberately so: this method
-            // answers "which of the four BUILT-IN atlases do I bind", and only built-ins ship in
+            // answers "which of the shipped atlases do I bind", and only built-ins ship in
             // the serialized array. A `pack:` token therefore lands on the default set here, which
             // is the correct fallback whenever a pack cannot be composited.
             string selected = BlockTextureSetIds.Normalize(textureSetId);
+            // Keep archived choices round-trippable in old saves and use Grove for rendering.
+            if (BlockTextureSetIds.IsArchived(selected))
+                selected = BlockTextureSetIds.Default;
             int count = Math.Min(blockTextureSetIds?.Length ?? 0, blockTextureSetAtlases?.Length ?? 0);
             for (int i = 0; i < count; i++)
             {
@@ -412,7 +425,7 @@ namespace Blockiverse.Gameplay
             if (glowwickLightManager == null)
                 glowwickLightManager = gameObject.AddComponent<GlowwickLightManager>();
 
-            glowwickLightManager.Configure(world, registry);
+            glowwickLightManager.Configure(world, registry, localViewer);
         }
 
         void ConfigureMirrorSurfaces()
@@ -423,7 +436,7 @@ namespace Blockiverse.Gameplay
             if (mirrorSurfaceManager == null)
                 mirrorSurfaceManager = gameObject.AddComponent<BlockiverseMirrorSurfaceManager>();
 
-            mirrorSurfaceManager.Configure(world, registry);
+            mirrorSurfaceManager.Configure(world, registry, localViewer);
         }
 
         void ConfigureVoidSafetyFloor()
@@ -464,10 +477,10 @@ namespace Blockiverse.Gameplay
                 return;
 
             if (hotbar == null)
-                hotbar = FindFirstObjectByType<CreativeHotbar>();
+                hotbar = FindAnyObjectByType<CreativeHotbar>();
 
             if (placementPreview == null)
-                placementPreview = FindFirstObjectByType<PlacementPreview>();
+                placementPreview = FindAnyObjectByType<PlacementPreview>();
 
             if (placementPreview == null)
                 placementPreview = CreatePlacementPreview();
@@ -494,6 +507,7 @@ namespace Blockiverse.Gameplay
 
             if (collider != null)
             {
+                collider.enabled = false;
                 if (Application.isPlaying)
                     Destroy(collider);
                 else
@@ -509,7 +523,7 @@ namespace Blockiverse.Gameplay
             meshRenderer.receiveShadows = false;
 
             PlacementPreview preview = previewObject.AddComponent<PlacementPreview>();
-            preview.Configure(meshRenderer);
+            preview.Configure(meshRenderer, ownsMaterial: true);
             return preview;
         }
 
@@ -520,7 +534,8 @@ namespace Blockiverse.Gameplay
                 shader = Shader.Find("Sprites/Default");
             if (shader == null)
                 shader = Shader.Find("Standard");
-            var material = new Material(shader);
+            var material = new Material(shader) { name = "Blockiverse placement preview" };
+            BlockVisualAtlas.ConfigureTransparentUnlit(material, priority: 1);
 
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", new Color(0.34f, 0.84f, 0.52f, 0.42f));

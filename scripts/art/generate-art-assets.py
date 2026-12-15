@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import shutil
 import struct
 import zlib
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BLOCK_SOURCE_DIR = "Assets/Blockiverse/Art/Textures/Blocks/Source"
 BLOCK_TEXTURE_SET_ROOT = "Assets/Blockiverse/Art/Textures/Blocks/TextureSets"
-BLOCK_TEXTURE_SET_IDS = ("original", "enhanced", "ai_simplified", "ai")
+BLOCK_TEXTURE_SET_IDS = ("original", "enhanced", "ai_simplified", "ai", "grove")
 ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
@@ -1181,6 +1182,33 @@ def approved_item_icons(canonical_ids=None, *, check_files=True):
     return frozenset(approved)
 
 
+def write_grove_sources():
+    """Refresh the derived set after Enhanced changes, preserving its approved overrides."""
+    from grove_tiles import GROVE_TILES, paint
+
+    names = {row[0] for row in (*BLOCKS, *BLOCK_SOURCE_ALIASES)}
+    enhanced = Path(ROOT) / BLOCK_TEXTURE_SET_ROOT / "enhanced/Source"
+    if names != {p.stem for p in enhanced.glob("*.png")} or not GROVE_TILES <= names:
+        raise ValueError("Grove and Enhanced sources must match the block catalog")
+    folder = f"{BLOCK_TEXTURE_SET_ROOT}/grove"
+    source = f"{folder}/Source"
+    (Path(ROOT) / source).mkdir(parents=True, exist_ok=True)
+    write_folder_meta(folder)
+    write_folder_meta(source)
+    for name in sorted(names):
+        dest = f"{source}/{name}.png"
+        if name in GROVE_TILES:
+            write_png(dest, [[paint(name, x, y) for x in range(TILE_PIXELS)] for y in range(TILE_PIXELS)])
+        else:
+            shutil.copyfile(enhanced / f"{name}.png", Path(ROOT) / dest)
+        write_texture_meta(dest, max_size=TILE_PIXELS)
+
+
+def write_grove():
+    write_grove_sources()
+    write_texture_set_atlas("grove")
+
+
 def write_assets():
     from environment_tiles import is_override
     reviewed_icons = approved_item_icons()
@@ -1218,6 +1246,7 @@ def write_assets():
     # Enhanced is the canonical procedural set. Original/AI sets are prepared separately because
     # their provenance-specific fallbacks must be resolved before their atlas write.
     write_texture_set_atlas("enhanced")
+    write_grove()
 
     for item in ITEMS:
         name = item[0]
@@ -1234,7 +1263,11 @@ def write_assets():
     for sprite in VFX_SPRITES:
         name = sprite[0]
         write_png(f"{VFX_DIR}/{name}.png", make_vfx_sprite(sprite))
-        write_texture_meta(f"{VFX_DIR}/{name}.png", sprite=True, max_size=32)
+        # A flake can cover less than one pixel at the far side of the
+        # weather volume. Filter it to avoid bright single-frame sparkles.
+        flake = name == "snowflake_particle"
+        write_texture_meta(f"{VFX_DIR}/{name}.png", sprite=True, max_size=32,
+                           enable_mipmaps=flake, filter_mode=1 if flake else 0)
 
 
 if __name__ == "__main__":
@@ -1244,6 +1277,9 @@ if __name__ == "__main__":
         from ai_asset_pipeline import main
 
         sys.exit(main(sys.argv[2:]))
+    if sys.argv[1:] == ["--grove-only"]:
+        write_grove()
+        sys.exit(0)
     if len(sys.argv) != 1:
-        sys.exit("Usage: generate-art-assets.py [ai ...]")
+        sys.exit("Usage: generate-art-assets.py [--grove-only | ai ...]")
     write_assets()

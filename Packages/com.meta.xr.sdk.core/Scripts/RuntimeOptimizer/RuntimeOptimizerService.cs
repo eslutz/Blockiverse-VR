@@ -18,11 +18,13 @@
  * limitations under the License.
  */
 
+using Meta.XR.Compat;
 #if ENABLE_RUNTIME_OPTIMIZER
 
 using UnityEngine;
 using System.Text;
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine.Rendering;
 using UnityEngine.XR;
@@ -35,6 +37,11 @@ using UnityEngine.AI;
 using UnityEngine.Playables;
 using Meta.XR.RuntimeOptimizer.Core;
 
+// Two OVRNetwork classes are visible here: this one, and a legacy class of the same name that
+// sits in the global namespace and reaches us through the asmdef's "Oculus.VR" reference. A
+// global-namespace type outranks a using-imported one, so an unqualified `OVRNetwork` binds to
+// the legacy class, which has no port discovery. Alias it so the binding cannot drift again.
+using CoreOVRNetwork = Meta.XR.RuntimeOptimizer.Core.OVRNetwork;
 
 
 namespace Meta.XR.RuntimeOptimizer.Scripts
@@ -152,7 +159,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
         ProfilerRecorder triganleRecorder;
         SynchronizationContext context;
         SynchronizationContext backgroundThread;
-        private OVRNetwork.OVRNetworkTcpServer server = new OVRNetwork.OVRNetworkTcpServer();
+        private CoreOVRNetwork.OVRNetworkTcpServer server = new CoreOVRNetwork.OVRNetworkTcpServer();
         private bool isFrozen = false;
         private float lastValidGpuFrameTime = -1.0f;
 
@@ -173,6 +180,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
 
         // GPU trace state tracking for 2-step profiling process
         private bool gpuTraceInProgress = false;
+        private bool gpuTraceReservedForSceneAnalysis = false;
         private DateTime gpuTraceStartTime = DateTime.MinValue;
         private const float kGpuTraceWaitTime = 2.0f; // Wait 1 second between start and stop
 
@@ -211,10 +219,8 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
         {
 #if UNITY_EDITOR
             MockInitialize("", "");
-            MockInitializeGpuProfiling();
 #else
             RuntimeOptimizerPlugin.Initialize("", "");
-            RuntimeOptimizerPlugin.InitializeGpuProfiling();
 #endif
             // Use dynamic port discovery to handle port conflicts
             int port = server.StartListeningWithPortDiscovery(12345, 12445);
@@ -237,6 +243,10 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
         }
         private void OnDestroy()
         {
+#if !UNITY_EDITOR
+            ReleaseGpuTrace();
+            RuntimeOptimizerPlugin.Shutdown();
+#endif
             drawCallsRecorder.Dispose();
             verticesRecorder.Dispose();
             triganleRecorder.Dispose();
@@ -270,9 +280,9 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                     List<GameObject> specificObjects = new List<GameObject>();
                     foreach (string name in gameObjectNames)
                     {
-                        string searchName = name.Replace("//", "/");
+                        string searchName = name.Replace("//", "/").Trim().Trim('/');
                         Debug.Log($"[RuntimeOptimizer] Searching for: {searchName}");
-                        GameObject obj = GameObject.Find(searchName);
+                        GameObject obj = FindGameObjectByPath(searchName);
                         if (obj != null)
                         {
                             Debug.Log($"[RuntimeOptimizer] Found object: {obj.name}");
@@ -284,6 +294,13 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                         }
                     }
                     Debug.Log($"[RuntimeOptimizer] Starting selective analysis with {specificObjects.Count} objects");
+                    if (specificObjects.Count == 0)
+                    {
+                        Debug.LogError("[RuntimeOptimizer] None of the requested GameObjects could be resolved");
+                        var bytes = Encoding.ASCII.GetBytes("failed;");
+                        SendToClients(PerformanceDataUtils.SceneDiagnosisDataId, bytes);
+                        return;
+                    }
                     StartSceneAnalysis(specificObjects);
                 }
                 else
@@ -299,11 +316,13 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             }
             else if (decodedString == "captureInsights")
             {
+                ReleaseGpuTrace();
                 InsightCaptureRequested();
             }
             else if (decodedString == "captureInsightsFreeze")
                 {
                     FreezeDeltaTime(true);
+                ReleaseGpuTrace();
                 InsightCaptureRequested();
             }
             else if (decodedString == "freeze")
@@ -312,6 +331,8 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             }
             else if (decodedString == "unfreeze")
             {
+                StopReservedGpuTrace();
+                ReleaseGpuTrace();
                 FreezeDeltaTime(false);
             }
             else if (decodedString == "requestQuickPerf")
@@ -366,7 +387,6 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             }
         }
 
-
         private void OnMessageReceived(TcpClient client, int payloadType, byte[] payload, int offset, int length)
         {
             // Get the current synchronization context
@@ -400,6 +420,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
 #else
             RuntimeOptimizerPlugin.GetFrameTime(1, out frameTimes, Application.identifier, true);
 #endif
+            gpuTraceReservedForSceneAnalysis = false;
         }
 
         private void StartSceneAnalysis(List<GameObject> specificGameObjects = null)
@@ -455,6 +476,10 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 Debug.LogError("StartGpuProfiling failed to start. Make sure you run adb shell ovrgpuprofiler -e before running this test.");
 #endif
             }
+            else
+            {
+                gpuTraceReservedForSceneAnalysis = false;
+            }
         }
 
         void Update()
@@ -500,7 +525,6 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             }
         }
 
-
         private void SendStateData()
         {
             var state = new StateData();
@@ -528,6 +552,11 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
 
                 var now = DateTime.Now;
                 float currentCpuFrameTime = (float)quickPerfFrameTiming[0].cpuMainThreadFrameTime;
+                float currentGpuFrameTime = (float)quickPerfFrameTiming[0].gpuFrameTime;
+                if (currentGpuFrameTime > 0.0f)
+                {
+                    lastValidGpuFrameTime = currentGpuFrameTime;
+                }
 
                 // Add to CPU sliding window
                 frameTimes.Enqueue((now, currentCpuFrameTime));
@@ -622,9 +651,16 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             //poll
             success = RuntimeOptimizerPlugin.GetFrameTime(kQuickPerfGpuBufferSize, out frameTimes, Application.identifier);
 
-            // then stop
-            float[] flushTimes;
-            RuntimeOptimizerPlugin.GetFrameTime(1,out flushTimes, Application.identifier, true);
+            if (isFrozen)
+            {
+                gpuTraceReservedForSceneAnalysis = true;
+            }
+            else
+            {
+                float[] flushTimes;
+                RuntimeOptimizerPlugin.GetFrameTime(1, out flushTimes, Application.identifier, true);
+                gpuTraceReservedForSceneAnalysis = false;
+            }
 #endif
 
             if (!success || frameTimes == null || frameTimes.Length == 0)
@@ -634,7 +670,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
 
             int validCount = 0;
             double totalGpuFrameTime = 0.0;
-            for(int i = 0; i < kQuickPerfGpuBufferSize; i++){
+            for(int i = 0; i < frameTimes.Length; i++){
                 if(frameTimes[i] > 0.0f){
                     totalGpuFrameTime += frameTimes[i];
                     validCount++;
@@ -644,6 +680,31 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 return -1.0f;
             }
             return (float)(totalGpuFrameTime / (double)validCount);
+        }
+
+        private void StopReservedGpuTrace()
+        {
+            if (!gpuTraceReservedForSceneAnalysis)
+            {
+                return;
+            }
+
+            float[] frameTimes;
+#if UNITY_EDITOR
+            MockGetFrameTime(1, out frameTimes, Application.identifier, true);
+#else
+            RuntimeOptimizerPlugin.GetFrameTime(1, out frameTimes, Application.identifier, true);
+#endif
+            gpuTraceReservedForSceneAnalysis = false;
+        }
+
+        private void ReleaseGpuTrace()
+        {
+#if !UNITY_EDITOR
+            RuntimeOptimizerPlugin.ReleaseFrameTimeTrace();
+#endif
+            gpuTraceInProgress = false;
+            gpuTraceReservedForSceneAnalysis = false;
         }
 
         private void SendUnifiedPerfData(DateTime now, float averageGPUTime)
@@ -865,10 +926,8 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             insightData.totalGMemAlloc = UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver();
             insightData.totalDrawcount = (uint)drawCallsRecorder.LastValue;
 
-
             return insightData;
         }
-
 
         private void AnalyzeGpuTimeTest()
         {
@@ -1036,7 +1095,6 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                     else
                     {
                         recordMetrics();
-                        gameObjectsInFrustrum[0].SetActive(true);
                         ClearSceneAnalysis(unfreeze: false);
                     }
                 }
@@ -1100,15 +1158,21 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 string goName = string.IsNullOrEmpty(x.GameObjectParentName)
                     ? x.GameObjectName
                     : $"{x.GameObjectParentName}/{x.GameObjectName}";
-                
+
                 // For group mode individual GOs (null CpuMainThreadTime), only send name
                 if (!x.CpuMainThreadTime.HasValue)
                 {
                     return $"GameObjectName:{goName}";
                 }
-                
-                // For normal GOs or group result, send with timing data
-                return $"GameObjectName:{goName},CpuRenderThreadTime:{x.CpuRenderThreadTime},CpuMainThreadTime:{x.CpuMainThreadTime}";
+
+                // For normal GOs or group result, send with timing data.
+                // Format with the invariant culture: the payload is comma-delimited, so a locale
+                // that uses ',' as the decimal separator would split one value into two fields.
+                var renderThread = x.CpuRenderThreadTime.HasValue
+                    ? x.CpuRenderThreadTime.Value.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty;
+                var mainThread = x.CpuMainThreadTime.Value.ToString(CultureInfo.InvariantCulture);
+                return $"GameObjectName:{goName},CpuRenderThreadTime:{renderThread},CpuMainThreadTime:{mainThread}";
             }));
 
             Debug.Log(serializedData);
@@ -1125,7 +1189,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
         private List<GameObject> FindAllRenderableObjects()
         {
             // Find all objects with Renderer component
-            Renderer[] renderers = FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            Renderer[] renderers = OVRUnityObjectCompat.FindObjectsByType<Renderer>();
             List<GameObject> renderableObjects = new List<GameObject>();
             foreach (Renderer renderer in renderers)
             {
@@ -1138,6 +1202,41 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
             return renderableObjects;
         }
 
+        private GameObject FindGameObjectByPath(string path)
+        {
+            GameObject activeObject = GameObject.Find(path);
+            if (activeObject != null)
+            {
+                return activeObject;
+            }
+
+            GameObject nameMatch = null;
+            GameObject[] allObjects = FindObjectsByType<GameObject>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
+            foreach (GameObject candidate in allObjects)
+            {
+                if (candidate.name == path)
+                {
+                    nameMatch = candidate;
+                }
+
+                string candidatePath = candidate.name;
+                Transform parent = candidate.transform.parent;
+                while (parent != null)
+                {
+                    candidatePath = parent.name + "/" + candidatePath;
+                    parent = parent.parent;
+                }
+                if (candidatePath == path)
+                {
+                    return candidate;
+                }
+            }
+            return nameMatch;
+        }
+
         private void FreezeDeltaTime(bool enabled)
         {
             if (enabled)
@@ -1145,14 +1244,14 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 isFrozen = true;
                 Time.timeScale = 0.0f;
                 // Disable animators
-                previouslyDisabledAnimators = FindObjectsByType<Animator>(FindObjectsSortMode.None).ToList();
+                previouslyDisabledAnimators = OVRUnityObjectCompat.FindObjectsByType<Animator>().ToList();
                 foreach (Animator animator in previouslyDisabledAnimators)
                 {
                     animator.enabled = false;
                 }
 
                 // Pause audio sources
-                previouslyPlayingAudioSources = FindObjectsByType<AudioSource>(FindObjectsSortMode.None)
+                previouslyPlayingAudioSources = OVRUnityObjectCompat.FindObjectsByType<AudioSource>()
                     .Where(audio => audio.isPlaying)
                     .ToList();
                 foreach (AudioSource audioSource in previouslyPlayingAudioSources)
@@ -1161,7 +1260,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 }
 
                 // Disable NavMeshAgents
-                previouslyEnabledNavMeshAgents = FindObjectsByType<NavMeshAgent>(FindObjectsSortMode.None)
+                previouslyEnabledNavMeshAgents = OVRUnityObjectCompat.FindObjectsByType<NavMeshAgent>()
                     .Where(agent => agent.enabled)
                     .ToList();
                 foreach (NavMeshAgent agent in previouslyEnabledNavMeshAgents)
@@ -1170,7 +1269,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 }
 
                 // Pause particle systems
-                previouslyPlayingParticleSystems = FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None)
+                previouslyPlayingParticleSystems = OVRUnityObjectCompat.FindObjectsByType<ParticleSystem>()
                     .Where(ps => ps.isPlaying && !ps.isPaused)
                     .ToList();
                 foreach (ParticleSystem ps in previouslyPlayingParticleSystems)
@@ -1179,7 +1278,7 @@ namespace Meta.XR.RuntimeOptimizer.Scripts
                 }
 
                 // Pause timeline directors
-                previouslyPlayingDirectors = FindObjectsByType<PlayableDirector>(FindObjectsSortMode.None)
+                previouslyPlayingDirectors = OVRUnityObjectCompat.FindObjectsByType<PlayableDirector>()
                     .Where(pd => pd.state == PlayState.Playing)
                     .ToList();
                 foreach (PlayableDirector director in previouslyPlayingDirectors)

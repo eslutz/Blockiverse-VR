@@ -19,8 +19,8 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Version 3 adds the equipped-tool selection RPC and state on the network player.
-        public const int ApprovalPayloadProtocolVersion = 3;
+        // Version 6 adds the world mode to snapshots and host-validated swing mining.
+        public const int ApprovalPayloadProtocolVersion = 6;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";
@@ -80,6 +80,14 @@ namespace Blockiverse.Networking
         readonly List<(ulong clientId, float announceAtUnscaledTime)> pendingDepartureAnnouncements = new();
         readonly List<ulong> departureAnnouncementScratch = new();
 
+        MultiplayerChunkAuthoritySync clientWorld;
+        MultiplayerSurvivalSync clientInventory;
+
+        public bool HasInitialClientState =>
+            CurrentState == BlockiverseConnectionState.ConnectedClient &&
+            clientWorld != null && clientWorld.HasHostGenerationSnapshotForSession &&
+            clientInventory != null && clientInventory.HasHostInventorySnapshotForSession;
+
         public BlockiverseConnectionState CurrentState { get; private set; } = BlockiverseConnectionState.Stopped;
         public NetworkSessionMode CurrentMode { get; private set; } = NetworkSessionMode.Offline;
         public string LastDisconnectReason { get; private set; } = string.Empty;
@@ -90,6 +98,7 @@ namespace Blockiverse.Networking
         public NetworkManager NetworkManager => ResolveNetworkManager();
         public UnityTransport UnityTransport => ResolveUnityTransport();
         public BlockiverseNetworkConfig Config => config;
+        internal (string playerId, string secret) ClientIdentity { get; private set; }
         public bool IsTransportEncryptionRequested => useEncryptedTransport;
         // "Configured" is mode-relative now that the client path needs no private key: true when
         // EITHER side's material is complete. The start-time check in ApplyTransportSecurity is
@@ -106,14 +115,7 @@ namespace Blockiverse.Networking
             if (networkManager == null || !networkManager.ConnectedClients.TryGetValue(clientId, out NetworkClient client))
                 return false;
 
-            NetworkObject playerObject = client.PlayerObject;
-            if (playerObject == null)
-                return false;
-
-            BlockiverseNetworkAvatarRig avatarRig = playerObject.GetComponent<BlockiverseNetworkAvatarRig>();
-            Transform headTransform = avatarRig?.HeadAnchor != null ? avatarRig.HeadAnchor : playerObject.transform;
-            position = headTransform.position;
-            return true;
+            return BlockiverseNetworkAvatarRig.TryResolvePlayerHeadWorldPosition(client.PlayerObject, out position);
         }
 
         public IEnumerable<ulong> ConnectedClientIds => networkManager != null ? networkManager.ConnectedClientsIds : Array.Empty<ulong>();
@@ -256,6 +258,24 @@ namespace Blockiverse.Networking
                 return false;
 
             string targetAddress = string.IsNullOrWhiteSpace(address) ? config.Address : address;
+            // Resolve from the actual destination (which can override config.Address)
+            // before a server can respond or appear in the successful-join bookmarks.
+            try
+            {
+                ClientIdentity = BlockiverseReconnectIdentity.ForServer(targetAddress, config.Port, useEncryptedTransport);
+            }
+            catch (Exception error) when (error is FormatException or System.Security.Cryptography.CryptographicException
+                or ArgumentException or PlayerPrefsException)
+            {
+                MarkFailed("Could not read the local inventory credential.");
+                return false;
+            }
+
+            clientWorld = GetComponent<MultiplayerChunkAuthoritySync>();
+            clientInventory = GetComponent<MultiplayerSurvivalSync>();
+            if (clientInventory != null)
+                clientInventory.PrepareGuestDestination(BlockiverseReconnectIdentity.Scope(
+                    targetAddress, config.Port, useEncryptedTransport));
             CurrentState = BlockiverseConnectionState.StartingClient;
             ApplyConnectionData(targetAddress, null);
 
@@ -266,7 +286,17 @@ namespace Blockiverse.Networking
             return started;
         }
 
-        public void StopSession()
+        public void StopSession() => RequestStop(allowForcedStop: true);
+
+        // Retrying Return to Title is never consent to discard a failed save.
+        // The explicit Stop command retains its existing forced-shutdown recovery.
+        public bool TryStopWithSave()
+        {
+            RequestStop(allowForcedStop: false);
+            return LastStopRequestSucceeded;
+        }
+
+        void RequestStop(bool allowForcedStop)
         {
             ResolveDependencies();
             LastStopRequestSucceeded = true;
@@ -286,8 +316,9 @@ namespace Blockiverse.Networking
                 networkManager.IsListening &&
                 !RunPreparation(HostShutdownPreparing, "Unable to prepare LAN host shutdown."))
             {
-                consecutiveHostShutdownPreparationFailures++;
-                if (consecutiveHostShutdownPreparationFailures < ForcedHostShutdownPreparationFailureThreshold)
+                if (allowForcedStop)
+                    consecutiveHostShutdownPreparationFailures++;
+                if (!allowForcedStop || consecutiveHostShutdownPreparationFailures < ForcedHostShutdownPreparationFailureThreshold)
                 {
                     LastStopRequestSucceeded = false;
                     LastStopForcedAfterPreparationFailure = false;
@@ -319,6 +350,7 @@ namespace Blockiverse.Networking
             if (networkManager.IsListening || networkManager.ShutdownInProgress)
                 return false;
 
+            ClientIdentity = default;
             LastDisconnectReason = string.Empty;
             CurrentMode = mode;
             HasConnectedAsClient = false;
@@ -473,6 +505,7 @@ namespace Blockiverse.Networking
 
         void MarkFailed(string reason)
         {
+            ClientIdentity = default;
             peerPresence.Clear();
             pendingDepartureAnnouncements.Clear();
             LastDisconnectReason = reason;
@@ -686,6 +719,7 @@ namespace Blockiverse.Networking
 
         void MarkStopped()
         {
+            ClientIdentity = default;
             peerPresence.Clear();
             pendingDepartureAnnouncements.Clear();
             CurrentMode = NetworkSessionMode.Offline;
@@ -742,9 +776,13 @@ namespace Blockiverse.Networking
         static byte[] BuildApprovalPayload(BlockiverseNetworkConfig config)
         {
             string body = string.Join(ApprovalPayloadSeparator.ToString(), BuildApprovalPayloadFields(config));
-            string signature = Convert.ToBase64String(ComputePayloadSignature(body, config.JoinCode));
+            string signature = BlockiverseLanPayloadSigning.ComputeSignatureBase64(body, config.JoinCode);
             return Encoding.UTF8.GetBytes(body + ApprovalPayloadSeparator + signature);
         }
+
+        static bool IsPositiveDecimal(string value, int maximum) =>
+            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
+            number > 0 && number <= maximum && number.ToString(CultureInfo.InvariantCulture) == value;
 
         static BlockiverseJoinRejectionReason ValidateApprovalPayload(
             byte[] payload,
@@ -753,15 +791,8 @@ namespace Blockiverse.Networking
             if (payload == null || payload.Length == 0 || payload.Length > ApprovalPayloadMaxBytes)
                 return BlockiverseJoinRejectionReason.InvalidJoinPayload;
 
-            string text;
-            try
-            {
-                text = Encoding.UTF8.GetString(payload);
-            }
-            catch (ArgumentException)
-            {
+            if (!BlockiverseLanPayloadSigning.TryDecode(payload, out string text))
                 return BlockiverseJoinRejectionReason.InvalidJoinPayload;
-            }
 
             string[] parts = text.Split(ApprovalPayloadSeparator);
 
@@ -773,13 +804,15 @@ namespace Blockiverse.Networking
                 parts[1] != ApprovalPayloadProtocolVersion.ToString(CultureInfo.InvariantCulture))
                 return BlockiverseJoinRejectionReason.ProtocolMismatch;
 
-            // parts[4] is the joiner's own configured capacity. It is deliberately not compared:
-            // capacity is the host's business, enforced by the connected-player count above, and
-            // a client should not have to mirror the host's setting to be let in.
+            // The signed port belongs to the endpoint the client dialled. A router or
+            // container can forward it to a different local port. Both the port and
+            // the client's own capacity must be well formed. Neither can change this
+            // listener or override the host's player limit.
             if (parts.Length != ApprovalPayloadPartCount ||
                 parts[0] != ApprovalPayloadMagic ||
                 parts[2] != ApprovalPayloadRulesetVersion ||
-                parts[3] != config.Port.ToString(CultureInfo.InvariantCulture) ||
+                !IsPositiveDecimal(parts[3], ushort.MaxValue) ||
+                !IsPositiveDecimal(parts[4], int.MaxValue) ||
                 parts[5] != ApprovalPayloadSessionMode ||
                 parts[6] != ApprovalPayloadVoiceMode)
                 return BlockiverseJoinRejectionReason.InvalidJoinPayload;
@@ -787,18 +820,7 @@ namespace Blockiverse.Networking
             // Signature before content comparisons: an unsigned or wrongly-signed payload is not
             // trustworthy enough to report a specific mismatch from.
             string body = string.Join(ApprovalPayloadSeparator.ToString(), parts, 0, ApprovalPayloadFieldCount);
-            byte[] expected = ComputePayloadSignature(body, config.JoinCode);
-            byte[] actual;
-            try
-            {
-                actual = Convert.FromBase64String(parts[ApprovalPayloadFieldCount]);
-            }
-            catch (FormatException)
-            {
-                return BlockiverseJoinRejectionReason.InvalidJoinPayload;
-            }
-
-            if (!FixedTimeEquals(expected, actual))
+            if (!BlockiverseLanPayloadSigning.VerifySignatureBase64(body, config.JoinCode, parts[ApprovalPayloadFieldCount]))
                 return BlockiverseJoinRejectionReason.InvalidJoinPayload;
 
             if (parts[7] != LocalGameVersion)
@@ -840,12 +862,6 @@ namespace Blockiverse.Networking
 
         public static string LocalRecipeRegistryHash =>
             cachedRecipeRegistryHash ??= BlockiverseRegistryCompatibility.ComputeRecipeHash(CraftingRecipeBook.Default);
-
-        static byte[] ComputePayloadSignature(string body, string joinCode) =>
-            BlockiverseLanPayloadSigning.ComputeSignature(body, joinCode);
-
-        static bool FixedTimeEquals(byte[] left, byte[] right) =>
-            BlockiverseLanPayloadSigning.FixedTimeEquals(left, right);
 
         NetworkManager ResolveNetworkManager()
         {

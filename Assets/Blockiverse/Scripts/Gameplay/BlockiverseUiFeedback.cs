@@ -10,47 +10,44 @@ namespace Blockiverse.Gameplay
             ref IBlockiverseInteractionHaptics interactionHaptics,
             BlockiverseAudioCue cue,
             bool playAudio = true,
-            bool playHaptic = true)
+            bool playHaptic = true,
+            Component owner = null)
         {
-            Resolve(ref audioCuePlayer, ref interactionHaptics);
+            Resolve(ref audioCuePlayer, ref interactionHaptics, owner);
 
             if (playAudio)
                 audioCuePlayer?.PlayCue(cue);
 
-            if (playHaptic)
-                interactionHaptics?.PlayUiTick();
-        }
-
-        public static void PlayAudio(ref BlockiverseAudioCuePlayer audioCuePlayer, BlockiverseAudioCue cue)
-        {
-            if (audioCuePlayer == null && Application.isPlaying)
-                audioCuePlayer = Object.FindFirstObjectByType<BlockiverseAudioCuePlayer>();
-
-            audioCuePlayer?.PlayCue(cue);
+            if (!playHaptic || interactionHaptics == null)
+                return;
+            if (cue is BlockiverseAudioCue.CraftSuccess or BlockiverseAudioCue.CraftFail)
+                interactionHaptics.PlayCraftResult(cue == BlockiverseAudioCue.CraftSuccess);
+            else
+                interactionHaptics.PlayUiTick();
         }
 
         public static void Resolve(
             ref BlockiverseAudioCuePlayer audioCuePlayer,
-            ref IBlockiverseInteractionHaptics interactionHaptics)
+            ref IBlockiverseInteractionHaptics interactionHaptics,
+            Component owner = null)
         {
-            if (!Application.isPlaying)
+            // An interface bypasses Unity's destroyed-object equality check.
+            if (interactionHaptics is Object receiver && receiver == null)
+                interactionHaptics = null;
+            if (audioCuePlayer != null && interactionHaptics != null)
                 return;
 
-            if (audioCuePlayer == null)
-                audioCuePlayer = Object.FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+            // Routed screens can move to a wrist or the camera. Keep the menu's
+            // original rig even when another scene has the active player.
+            var anchor = owner != null ? owner.GetComponentInParent<BlockiversePlayerRigAnchor>(true) : null;
+            Component source = anchor != null ? anchor : owner;
+            if (source == null && Application.isPlaying && BlockiversePlayerRigAnchor.TryGetRigTransform(out var active))
+                source = active;
 
-            if (interactionHaptics == null)
-            {
-                var behaviours = Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                foreach (var behaviour in behaviours)
-                {
-                    if (behaviour is IBlockiverseInteractionHaptics haptics)
-                    {
-                        interactionHaptics = haptics;
-                        break;
-                    }
-                }
-            }
+            if (audioCuePlayer == null)
+                audioCuePlayer = source != null ? source.GetComponentInChildren<BlockiverseAudioCuePlayer>(true) : null;
+            if (interactionHaptics == null && source != null)
+                interactionHaptics = source.GetComponentInChildren<IBlockiverseInteractionHaptics>(true);
         }
     }
 }

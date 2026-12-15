@@ -16,11 +16,11 @@ MonoBehaviour:
   layout: 0
   anchor: 2
   pivot: 2
-  size: {x: 236, y: 24}
+  size: {x: 204, y: 40}
   margin: {x: 0, y: 0}
   useBottomRightMargin: 0
   bottomRightMargin: {x: 0, y: 0}
-  spacing: 10
+  spacing: 12
   masks: 0
   adaptHeight: 0
   autoFitChildren: 0

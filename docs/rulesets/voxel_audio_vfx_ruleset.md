@@ -1,5 +1,9 @@
 # Voxel Audio and VFX Ruleset
 
+Survival swings give one local hit cue, chip burst and striking-hand pulse on deliberate
+contact. Scale their intensity with inward speed up to 2.4 m/s. Reserve break feedback
+and item drops for confirmed harvests.
+
 **Document status:** Proposed implementation ruleset
 **Project:** Blockiverse VR
 **Primary target:** Meta Quest 3 / Quest 3S
@@ -13,7 +17,7 @@ This document defines how Blockiverse VR should present audio, haptics, particle
 
 | Goal | Rule |
 |---|---|
-| Original identity | Blockiverse's audio identity must be its own. Music and visual motifs are original project assets. Sound effects may be built from licensed third-party source material under §7, but the resulting cues must not imitate protected voxel-game sounds, music, UI, mobs, or branding. |
+| Original identity | Blockiverse's audio identity must be its own. Music and visual motifs are original project assets. Sound effects may be built from licensed third-party source material under Â§7, but the resulting cues must not imitate protected voxel-game sounds, music, UI, mobs, or branding. |
 | VR comfort | Avoid abrupt full-screen flashes, excessive camera-space particles, loud spikes, or haptic patterns that can cause discomfort. |
 | Decoupled presentation | Gameplay code raises events; audio, haptics, and VFX subscribe as presentation systems. |
 | Quest performance | Effects must be pooled, short-lived, low-overdraw, and bounded by budgets suitable for Quest 3/3S. |
@@ -65,9 +69,9 @@ type FeedbackEvent = {
 |---|---|
 | Block edits | Raise feedback after a mutation is locally applied from host authority or single-player host path. |
 | Client pending request | May show preview-only UI/haptic feedback, but must not play final placement/break confirmation until host delta arrives. |
-| UI buttons | Play UI cues immediately on local selection/confirm/cancel. |
-| Crafting | Play success/fail after local host result or received command result. |
-| Inventory | Play open/close locally when menus open/close. |
+| UI buttons | Use a single cue per action. Hover and focus are silent. A dialog outcome or screen transition owns its sound. |
+| Crafting | Play success or failure after the local result or host reply. Do not play a click while waiting. |
+| Inventory | Inventory and the Creative catalog own their opening and closing sounds. Crates play the lid on visibility changes, including when closed from the controller. |
 | Footsteps | Play locally from the shared gait cycle, which advances on horizontal travel so cues stay locked to the walk bob; remote footsteps use remote pose speed with distance attenuation. |
 | Weather | Weather manager emits ambient audio/VFX state changes from authoritative or saved world environment state. |
 | Multiplayer disconnect | UI status event plays non-spatial cancel/warning cue and optional haptic tick. |
@@ -86,7 +90,30 @@ PerformanceStatsOverlay        // development only; not player feedback
 
 ## 4. Audio buses and settings
 
-Use Unity AudioMixer groups when the audio set grows beyond the current one-shot player.
+### Current Quest mix
+
+Master, Effects, UI and Weather start at full gain. Music starts at 50%.
+Weather controls rain, snow, thunder, underwater sound, waterfalls, the
+Emberflow beds and the hot pops. Ambience
+starts at 60% and independently controls wildlife, cave tone and fair-weather wind.
+Effects handles spatial flames, quenching, player entry splashes, strokes and other gameplay cues.
+When both Music and Ambience are off a clear, dry scene without a local source is silent.
+
+Sample the listener's exposure and current biome every 0.2 seconds. Adjust the
+existing loop as cover and intensity change. Crossfade different recordings and
+retire the outgoing voice. Pause, blocking menus and world changes cancel pending
+thunder, water motion, quench sounds and environmental loops even at zero timescale.
+Mute All or a zero master must silence game audio. On restore, play the current
+environment and never replay an impact missed during mute.
+
+Measure rumble before accepting new loops. The production audio validator checks
+energy below 40 Hz. The heavy rain and cave masters use an 80 Hz high-pass filter.
+Listen on both Quest models to judge comfort and the transition into silence.
+
+### Target mixer layout
+
+These are mix targets. Defaults above describe the current source-level gain
+controls. Creature audio is reserved for a later feature.
 
 | Bus | Purpose | Default Volume | User Setting |
 |---|---|---:|---|
@@ -97,7 +124,7 @@ Use Unity AudioMixer groups when the audio set grows beyond the current one-shot
 | Weather | Rain, thunder, snow wind, fog muffling layers. | 70% | Weather Volume |
 | Creatures | Future NPC/mob sounds. | 80% | Creature Volume |
 | Music | Future music bed. | 50% | Music Volume |
-| Voice External | Metadata-only label for Quest party chat; not mixed by the game. | — | Managed by platform |
+| Voice External | Metadata-only label for Quest party chat; not mixed by the game. | â€” | Managed by platform |
 
 ### Audio settings menu additions
 
@@ -120,48 +147,76 @@ Classic Block Sounds toggle
 
 ## 5. Baseline audio cue catalog
 
+The [Field Journal score](../audio/audio-asset-manifest.md) uses paper and wood
+for frequent navigation, glass for successful crafting and player presence,
+and original material takes for interactions. The sound set is independent
+of Light and Dark. Hover and focus can show a name without playing audio.
+For dragging or continuous adjustment, play once at the first changed value.
+Release, cancellation, capture loss and hiding the screen reset that gesture.
+Silent refreshes use `SetValueWithoutNotify`.
+
+A swing gives an immediate haptic and chips. A confirmed partial hit plays
+one contact. A final harvest plays its material break, including when loot
+enters the bag automatically. Collecting a loose item plays the pickup cue.
+Dropping or moving a stack plays the transfer cue. Classic Block Sounds
+still overrides material break and placement. Respect master mute and the
+applicable UI or Effects volume.
+
+
 | Cue ID | Enum | Trigger | Playback | Length Target | Priority | Haptic Pair |
 |---|---|---|---|---:|---|---|
 | `block_break` | `BlockBreak` | Authoritative block removed. | World-space preferred; 2D one-shot allowed only as a temporary fallback while pooled spatial sources are added. | 0.28s | High | `BlockBreak` |
 | `block_place` | `BlockPlace` | Authoritative block placed. | World-space preferred; 2D one-shot allowed only as a temporary fallback while pooled spatial sources are added. | 0.20s | High | `BlockPlace` |
-| `ui_select` | `UiSelect` | Hover/selection tick. | 2D UI. | 0.10s | Medium | `UiTick` optional |
-| `ui_confirm` | `UiConfirm` | Button accepted, session start, menu confirm. | 2D UI. | 0.18s | Medium | `UiTick` |
-| `ui_cancel` | `UiCancel` | Back, failed action, stop session. | 2D UI. | 0.18s | Medium | `UiTick` |
-| `footstep_01` | `Footstep` | Locomotion cadence. Soft granular crunch, noise-dominated so it never reads as a block cue. | Local 2D low-volume or world-space under feet. | 0.155s | Low | None |
-| `footstep_02` | `Footstep` | Alternate locomotion cadence. Brighter crunch variant. | Local 2D low-volume or world-space under feet. | 0.155s | Low | None |
-| `inventory_open` | `InventoryOpen` | Inventory/menu opens. | 2D UI. | 0.18s | Medium | `UiTick` optional |
-| `inventory_close` | `InventoryClose` | Inventory/menu closes. | 2D UI. | 0.16s | Medium | `UiTick` optional |
-| `craft_success` | `CraftSuccess` | Host/local crafting accepted. | 2D UI with optional station world layer. | 0.24s | Medium | Light pulse optional |
-| `craft_fail` | `CraftFail` | Crafting rejected. | 2D UI. | 0.22s | Medium | Light warning optional |
-| `tool_hit_soft` | `ToolHitSoft` | Tool hits soil, leaves, plants. | Spatial one-shot. | 0.16s | Medium | Light pulse optional |
-| `tool_hit_stone` | `ToolHitStone` | Tool hits stone/ore. | Spatial one-shot. | 0.18s | Medium | Light pulse optional |
-| `tool_wrong` | `ToolWrong` | Tool is ineffective. | 2D UI or spatial at target. | 0.16s | Medium | Warning pulse optional |
-| `pickup_item` | `PickupItem` | Item enters inventory. | 2D UI or near-player spatial. | 0.16s | Medium | None |
-| `container_open` | `ContainerOpen` | Crate/storage opens. | Spatial one-shot. | 0.20s | Medium | `UiTick` optional |
-| `container_close` | `ContainerClose` | Crate/storage closes. | Spatial one-shot. | 0.18s | Medium | `UiTick` optional |
-| `torch_ignite` | `TorchIgnite` | Torchbud/glow light activates. | Spatial one-shot. | 0.24s | Medium | Light pulse optional |
-| `torch_loop` | `TorchLoop` | Nearby active torch. | Spatial loop. | 8–15s loop | Low | None |
-| `campfire_loop` | `CampfireLoop` | Campfire active. | Spatial loop. | 10–20s loop | Low | None |
-| `rain_light_loop` | `RainLightLoop` | Light rain. | Weather loop. | 15–30s loop | Low | None |
-| `rain_heavy_loop` | `RainHeavyLoop` | Heavy rain. | Weather loop. | 15–30s loop | Low | None |
+| `ui_select` | `UiSelect` | Navigate or choose a recipe. | 2D UI. | 0.09s | Medium | `UiTick` optional |
+| `ui_confirm` | `UiConfirm` | Confirm an action, save or start a session. | 2D UI. | 0.18s | Medium | `UiTick` optional |
+| `ui_cancel` | `UiCancel` | Return, cancel or close. | 2D UI. | 0.14s | Medium | `UiTick` optional |
+| `ui_setting` | `UiSetting` | Change a control or preference. | 2D UI. | 0.10s | Medium | `UiTick` optional |
+| `ui_page` | `UiPage` | Change page, tab or category. | 2D UI. | 0.14s | Medium | `UiTick` optional |
+| `ui_slot` | `UiSlot` | Choose a slot or Creative block. | 2D UI. | 0.08s | Medium | `UiTick` optional |
+| `ui_swap` | `UiSwap` | Move, swap, transfer or drop. | 2D UI. | 0.14s | Medium | `UiTick` optional |
+| `ui_pin` | `UiPin` | Add or replace a pin. | 2D UI. | 0.14s | Medium | `UiTick` optional |
+| `ui_unpin` | `UiUnpin` | Remove the pin. | 2D UI. | 0.13s | Medium | `UiTick` optional |
+| `footstep_<surface>_<take>` | `Footstep` | One of four recordings in each of eleven surface banks. | Spatial at the feet. | See [manifest](../audio/audio-asset-manifest.md#footsteps). | Low | None |
+| `inventory_open` | `InventoryOpen` | Open inventory or catalog. | 2D UI. | 0.23s | Medium | `UiTick` optional |
+| `inventory_close` | `InventoryClose` | Close inventory or catalog. | 2D UI. | 0.18s | Medium | `UiTick` optional |
+| `craft_success` | `CraftSuccess` | Craft, repair or collect an output. | 2D UI. | 0.29s | Medium | Light pulse optional |
+| `craft_fail` | `CraftFail` | Crafting or repair rejected. | 2D UI. | 0.20s | Medium | Light pulse optional |
+| `tool_hit_soft` | `ToolHitSoft` | Partial contact on wood, soil or plants. | Spatial one-shot. | 0.14s | Medium | Light pulse optional |
+| `tool_hit_stone` | `ToolHitStone` | Partial contact on stone or ore. | Spatial one-shot. | 0.17s | Medium | Light pulse optional |
+| `tool_wrong` | `ToolWrong` | Blocked action or inventory full. | 2D Effects. | 0.18s | Medium | `UiTick` optional |
+| `pickup_item` | `PickupItem` | Collect a loose stack. | 2D Effects. | 0.16s | Medium | None |
+| `container_open` | `ContainerOpen` | Open storage. | 2D Effects. | 0.35s | Medium | `UiTick` optional |
+| `container_close` | `ContainerClose` | Close storage. | 2D Effects. | 0.26s | Medium | `UiTick` optional |
+| `torch_ignite` | `TorchIgnite` | Torchbud/glow light activates. | Spatial one-shot. | 0.53s | Medium | Light pulse optional |
+| `torch_loop` | `TorchLoop` | Nearest lit Glowwick or Spark Flare within 4 m. | Occasional gentle crackles over a faint flame. | 18.00s | Low | None |
+| `quench` | `Quench` | Nearby Emberflow turns into black basalt. | Spatial at the cooling block. | 0.91s | Medium | None |
+| `campfire_loop` | `CampfireLoop` | Nearest campfire within 10 m. | Spatial log fire with uneven wood snaps. | 28.00s | Low | None |
+| `rain_light_loop` | `RainLightLoop` | Light rain. | Weather loop. | 24.00s | Low | None |
+| `rain_heavy_loop` | `RainHeavyLoop` | Heavy rain. | Weather loop. | 28.00s | Low | None |
 | `thunder_near` | `ThunderNear` | Nearby lightning. Volume scales with strike distance. | Weather one-shot. | 3.20s | Medium | Optional reduced rumble |
-| `thunder_far` | `ThunderFar` | Distant lightning, and the fallback when a storm has no strike behind it. | Weather one-shot. | 3.60s | Low | None |
-| `snow_wind_loop` | `SnowWindLoop` | Snowfall or tundra gust. | Weather loop. | 6.00s loop | Low | None |
-| `cave_ambience_loop` | `CaveAmbienceLoop` | Underground/cave. | Ambience loop. | 15–30s loop | Low | None |
-| `day_ambience_loop` | `DayAmbienceLoop` | Daytime biome ambience. | Ambience loop. | 20–30s loop | Low | None |
-| `night_ambience_loop` | `NightAmbienceLoop` | Nighttime ambience. | Ambience loop. | 20–30s loop | Low | None |
-| `multiplayer_join` | `MultiplayerJoin` | Client joins. | 2D UI/system. | 0.22s | Medium | `UiTick` optional |
-| `multiplayer_leave` | `MultiplayerLeave` | Client leaves/host disconnects. | 2D UI/system. | 0.24s | Medium | `UiTick` optional |
+| `thunder_far` | `ThunderFar` | Distant lightning, and the fallback when a storm has no strike behind it. | Weather one-shot. | 3.90s | Low | None |
+| `snow_wind_loop` | `SnowWindLoop` | Snowfall. | Weather loop. | 26.00s | Low | None |
+| `wind_loop` | `WindLoop` | Gusts outside snow, scaled by exposure, cloud, storm and temperature. | Ambience loop at native speed. | 28.00s | Low | None |
+| `cave_ambience_loop` | `CaveAmbienceLoop` | Underground/cave. | Ambience loop. | 22.00s | Low | None |
+| `day_ambience_loop` | `DayAmbienceLoop` | Daytime biome ambience. | Ambience loop. | 26.00s | Low | None |
+| `night_ambience_loop` | `NightAmbienceLoop` | Nighttime ambience. | Ambience loop. | 32.00s | Low | None |
+| `multiplayer_join` | `MultiplayerJoin` | Remote peer joins. | 2D UI. | 0.26s | Medium | None |
+| `multiplayer_leave` | `MultiplayerLeave` | Remote peer leaves. | 2D UI. | 0.26s | Medium | None |
 | `player_hurt` | `PlayerHurt` | Local player takes damage. | 2D. | 0.55s | High | Existing damage haptic |
 | `low_health` | `LowHealth` | Health crosses the low threshold. | 2D. | 1.60s | Medium | `LowHealth` |
 | `player_death` | `PlayerDeath` | Local player dies. | 2D. | 2.20s | High | `PlayerDeath` |
+| `bandage` | `Bandage` | Healing wrap successfully used. | 2D. | 0.68s | Medium | None |
 | `eat` | `Eat` | Edible consumable used. | 2D. | 0.44s | Medium | None |
 | `drink` | `Drink` | Drinkable consumable used. | 2D. | 0.90s | Medium | None |
-| `water_scoop` | `WaterScoop` | Drinking straight from a world fluid source. | 2D. | 0.80s | Medium | None |
+| `water_scoop` | `WaterScoop` | Drinking straight from a world fluid source. | 2D. | 0.72s | Medium | None |
 | `water_splash` | `WaterSplash` | Body enters water (`Dry`/`Wading` to `Surfaced`/`Swimming`). Volume scales with descent speed, so a step off a bank and a fall from height are distinguishable. | 2D. | 1.10s | Medium | None |
-| `swim_stroke` | `SwimStroke` | Swim cadence while the swim provider owns vertical motion and the player is actually travelling. | 2D. | 0.70s | Low | None |
-| `submerged_loop` | `SubmergedLoop` | Head submerged, from `SwimState.Swimming`. Note this is NOT the underwater view's line: `BlockiverseWaterView` applies its own hysteresis and blend, `SwimState` does not, so the audio holds open for a short release window instead. | Loop. | 12.01s loop | Low | None |
-| `emberflow_loop` | `EmberflowLoop` | In emberflow — any state other than `Dry` with the emberflow family. Replaces the water cues, which are suppressed for lava. | Loop. | 7.99s loop | Low | None |
+| `swim_stroke`, `swim_stroke_02`, `swim_stroke_03` | `SwimStroke` | Swim cadence while the swim provider owns vertical motion and the player is actually travelling. | 2D, one rotation shared across the waterline. | 0.70–0.76s | Low | None |
+| `submerged_loop` | `SubmergedLoop` | Freshwater or brine with the head submerged, including ducking while wading. A 0.35 s release smooths bobbing along the waterline. | Weather loop. | 12.01s | Low | None |
+| `waterfall_loop` | `WaterfallLoop` | Nearest fed freshwater or brine landing within 7 m. | One spatial wash for both water types. | 21.00s | Low | None |
+| `emberfall_loop` | `EmberfallLoop` | Nearest fed Emberflow landing within 7 m. | Spatial wash in place of the shore. | 19.00s | Low | None |
+| `ember_pop_01` through `ember_pop_03` | `EmberPop` | Hot splash or an occasional snap near a still molten surface. | Single spatial voice. | 0.22–0.29s | Low | None |
+| `emberflow_loop` | `MoltenShore` | Nearest exposed molten surface within 8 m of a dry observer with no nearby hot fall. | Spatial loop. | 22.00s | Low | None |
+| `emberflow_loop` | `EmberflowLoop` | In Emberflow. Replaces shore, stroke, splash and submerged cues. | Weather loop. | 22.00s | Low | None |
 | `landing` | `Landing` | Grounded after a fall above the landing threshold. | Spatial at the feet. | 0.34s | Medium | None |
 
 ### Cue cooldowns
@@ -171,16 +226,17 @@ Classic Block Sounds toggle
 | Block break/place | 0.03s per source; 0.01s global emergency cap. |
 | UI select | 0.06s per pointer target. |
 | UI confirm/cancel | 0.10s. |
-| Footstep | One cue per step of horizontal travel (0.79 m), fired a tenth of a step ahead of the walk bob's low point so the cue leads the view drop as a real step does. Rate-capped at 0.18s per footstep: crossings past the cap are swallowed, so sprint cadence thins rather than machine-guns. |
+| Footstep | One contact per horizontal stride. Length grows from 0.79 m at 1.8 m/s to 1.422 m at 3.96 m/s. Trigger up to 10% of a cycle before the bob minimum, capped at 44 ms even at low speeds. Emergency minimum interval 0.18 s. |
+| Quench | One hiss per 0.75 s within 8 m, including simultaneous adjacent conversions. |
 | Craft success/fail | 0.20s. |
-| Swim stroke | 1.5s while swimming, and only above 0.35 m/s of real travel — a swimmer held against a wall or sinking passively is not stroking. |
-| Water splash | Entry transition only. Wading does not splash: shallow water is covered by the Water footstep bank, and splashing there would fire on top of every step at the water's edge. |
+| Swim stroke | 1.5 s between strokes with at least 0.30 m/s of horizontal swimming. Cycle through all three takes. Muted strokes leave the sequence unchanged. Muffle the stroke at 1,250 Hz underwater. Passive sinking, teleporting and pushing against a wall do not qualify. |
+| Water splash | Entry transition only, with a 1.5 s lockout. Wading does not splash: shallow water is covered by the Water footstep bank, and splashing there would fire on top of every step at the water's edge. |
 
 ---
 
 ## 6. Deferred audio cue catalog
 
-None. `water_scoop` was the last deferred cue and now ships — see §5.
+None. `water_scoop` was the last deferred cue and now ships â€” see Â§5.
 
 ---
 
@@ -205,11 +261,11 @@ None. `water_scoop` was the last deferred cue and now ships — see §5.
 | Setting | Value |
 |---|---|
 | Format | WAV for source; platform compression may be added after headset testing. |
-| Bed length | 15–30s for ambience and weather beds where the source supports it. Shorter is acceptable where the source is genuinely steady — `snow_wind_loop` is 6s and `emberflow_loop` 8s because both are continuous textures with no event structure to expose the wrap. |
-| Channels | Mono for one-shot SFX, so they spatialize correctly. Stereo for ambience, weather, and music beds, which play non-spatially and lose their sense of space when folded to mono. |
+| Bed length | Outdoor and cave loops run 22–32 seconds. The breeze and snow use independent loops. The small flame runs 18 seconds and still Emberflow runs 22 seconds. Falling water runs 21 seconds and falling Emberflow runs 19 seconds. |
+| Channels | Use mono for spatial playback. Preserve stereo for the non-spatial weather, wildlife, cave and music beds. Unity folds both thunder recordings to mono on import. |
 | Sample rate | 44.1 kHz source unless a specific reason exists. |
 | Peak target | Approximately -1.7 dBFS / 0.82 peak for one-shot cues. |
-| Normalize | Enabled for one-shot cues. **Disabled for stereo beds** — Unity's import normalize re-levels professionally mastered source and flattens the relationship between a bed's quiet and loud passages. |
+| Normalize | Enabled for standard one-shots. Disable for beds, mastered footsteps and Field Journal cues to retain their relative levels. |
 | Preload | Enabled for short SFX; disabled for streamed beds. |
 | Load in background | Disabled for short SFX. |
 | Load type | Decompress-on-load for short SFX; streaming for ambience, weather, and music beds. |
@@ -285,6 +341,12 @@ class AudioOneShotPool {
 | `BlockBreak` | 0.60 | 0.05s | Authoritative block removed by local player. |
 | `BlockPlace` | 0.40 | 0.04s | Authoritative block placed by local player. |
 | `UiTick` | 0.25 | 0.02s | UI confirm/cancel/select. |
+| `UiClick` | 0.34 | 0.035s | Selectable press or accepted pickup, drop or consumption. |
+| `TeleportLand` | 0.22 | 0.04s | Teleport completes. |
+| `SnapTurn` | 0.16 | 0.025s | A snap turn completes. |
+| `PlayerDamage` | 0.35 | 0.08s | Local injury. |
+| `LowHealth` | 0.22 | 0.12s | Local low health warning. |
+| `PlayerDeath` | 0.50 | 0.12s | Local death. |
 | `CraftSuccess` | 0.28 | 0.04s | Crafting accepted. |
 | `CraftFail` | 0.18 | 0.06s | Crafting rejected. |
 
@@ -296,6 +358,11 @@ if hapticsDisabled:
   finalAmplitude = 0;
 ```
 
+The controller applies intensity once after choosing the hand. A zero strength,
+disabled haptics or lost focus prevents a pulse. On an interruption, stop any
+impulse still active for the player. Do not give landing feedback for a cancelled
+teleport. The same settings apply to locomotion, world and UI actions.
+
 ### Haptic ownership rules
 
 | Event | Controller |
@@ -303,7 +370,9 @@ if hapticsDisabled:
 | Block edit | Dominant hand. |
 | UI interaction | Pointer hand if known; dominant hand fallback. |
 | Inventory open/close | Dominant hand light tick. |
-| Craft success | Both hands optional, low amplitude. |
+| Teleport landing | Both controllers in two-hand mode. Only the selected hand in one-controller mode. |
+| Snap turn | Turning hand. |
+| Craft success | Active pointer hand, low amplitude. |
 | Craft fail | Dominant hand low warning pulse. |
 | Weather/thunder | Off by default; optional accessibility-safe low rumble only. |
 
@@ -376,21 +445,23 @@ enum BlockiverseVfxCue {
 
 | Cue ID | Trigger | Particle Count | Lifetime | Shape | Notes |
 |---|---|---:|---:|---|---|
-| `block_break_dust` | Block removed. | 8–12 | 0.25–0.45s | Small cube chips + dust puffs. | Tint from block category. |
-| `block_place_puff` | Block placed. | 4–8 | 0.15–0.30s | Small inward/outward snap puff. | Less noisy than break. |
-| `block_chip_burst` | Hard stone/resource hit. | 4–6 | 0.20s | Tiny angular chips. | Use for future mining progress. |
-| `resource_spark` | Rare ore/crystal mined. | 4–8 | 0.35s | Small glints. | Avoid excessive brightness. |
-| `craft_success_spark` | Craft accepted. | 6–10 | 0.40s | Gentle UI/world spark. | Use in station or panel. |
-| `craft_fail_puff` | Craft rejected. | 3–5 | 0.25s | Small gray puff. | Pair with UI text. |
+| `block_break_dust` | Block removed. | 8â€“12 | 0.25â€“0.45s | Small cube chips + dust puffs. | Tint from block category. |
+| `block_place_puff` | Block placed. | 4â€“8 | 0.15â€“0.30s | Small inward/outward snap puff. | Less noisy than break. |
+| `block_chip_burst` | Hard stone/resource hit. | 4â€“6 | 0.20s | Tiny angular chips. | Use for future mining progress. |
+| `resource_spark` | Rare ore/crystal mined. | 4â€“8 | 0.35s | Small glints. | Avoid excessive brightness. |
+| `craft_success_spark` | Craft accepted. | 6â€“10 | 0.40s | Gentle UI/world spark. | Use in station or panel. |
+| `craft_fail_puff` | Craft rejected. | 3â€“5 | 0.25s | Small gray puff. | Pair with UI text. |
 | `inventory_panel_pulse` | Inventory opens. | 0 | 0.20s | UI scale/alpha pulse. | Prefer UI animation over particles. |
 | `selection_pulse` | Hotbar slot selected. | 0 | 0.15s | UI outline pulse. | No particle cost. |
-| `teleport_arrival_puff` | Teleport ends. | 6–10 | 0.30s | Ground puff. | Comfort-safe; not camera-space. |
-| `rain_splash` | Raindrop hits visible block. | 1–2 per hit | 0.20s | Tiny splash. | Strongly budgeted. |
-| `snowflake_drift` | Snow weather. | Weather pool | 2–5s | Falling flakes. | Camera-relative volume with low density. |
-| `fog_wisp` | Fog pockets. | Weather pool | 3–6s | Slow wisps. | Avoid near-camera opacity. |
-| `lightning_flash` | Lightning strike. | 0–1 | 0.05–0.12s | Ambient flash accompanying the procedural bolt mesh; scaled by strike distance. | Respect reduced-flash setting. |
-| `torch_spark` | Torch/campfire active. | 1–3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
-| `campfire_ember` | Campfire active. | 3–8/sec | 0.60s | Rising embers. | Distance culled. |
+| `teleport_arrival_puff` | Teleport lands on dry ground. | 10, or 5 with Reduced Particles | 0.30 s | Small radial puff at the feet. | Use a surface ring in the shallows. Swim entry owns the splash in deep water. |
+| `rain_splash` | Sampled raindrop hits solid ground. | 2 per hit | 0.35 s | Tiny splash. | Limit to 30 live. |
+| Surface ring | Rain, wading or a stroke at the freshwater or brine surface. | 1 per contact | 0.38â€“0.40 s | Expand with the wave height. | Limit to 24 live. Suppress with Reduced Particles. |
+| Bubbles | Eyes underwater, plus a stroke burst outside the centre of view. | Up to 14/s | Up to 4.2 s | Pop at the bed, walls or waterline. | Limit to 96 live. Reduced Particles uses quarter rate and no bursts. |
+| `snowflake_drift` | Snow weather. | Weather pool | 2â€“5s | Falling flakes. | Camera-relative volume with low density. |
+| `fog_wisp` | Fog pockets. | Weather pool | 3â€“6s | Slow wisps. | Avoid near-camera opacity. |
+| `lightning_flash` | Lightning strike. | 0â€“1 | 0.04 s attack | Distance-scaled ambient pulse with a decaying tail, as defined in [environment Â§10.5](voxel_world_environment_effects.md#105-bolt-flash-and-thunder). | Suppress with Reduced Flash. |
+| `torch_spark` | Torch/campfire active. | 1â€“3/sec/source | 0.40s | Tiny ember. | Only nearest sources. |
+| `campfire_ember` | Campfire active. | 3â€“8/sec | 0.60s | Rising embers. | Distance culled. |
 
 ---
 
@@ -416,31 +487,38 @@ type EnvironmentPresentationState = {
 };
 ```
 
+### Teleport contact
+
+A completed teleport resets the stride phase. A dry landing plays one
+contact from the new surface bank without advancing the walking cycle.
+Aiming, changing targets and losing input focus are silent. Do not play
+a soil fallback when the player lands over deep water.
+
 ### Day/night ambience
 
 | Condition | Audio | VFX/Lighting |
 |---|---|---|
-| Day | Light biome ambience. | Warmer sky and brighter directional light. |
+| Day | Habitat and temperature scale a separate wildlife loop. Start the daytime mix at clock fraction 0.05 and return to night at 0.55. | Warmer sky and brighter directional light. |
 | Sunset/sunrise | Gentle transition layer. | Warm horizon tint. |
-| Night | Lower ambience, subtle nocturnal layer. | Cooler sky and lower global light. |
+| Night | Quiet nocturnal movement, fading to silence at 2 Â°C and below. | Cooler sky and lower global light. |
 | Underground | Cave ambience overrides most surface ambience. | Reduced sky/weather VFX. |
 
 ### Cloud coverage
 
 | Cloud Coverage | Presentation |
 |---:|---|
-| 0.0–0.25 | Clear sky, full sunlight. |
-| 0.25–0.65 | Soft light dimming, sparse cloud forms. |
-| 0.65–0.90 | Overcast, muted sunlight, possible rain layer. |
-| 0.90–1.00 | Storm lighting, darker sky, thunder possible. |
+| 0.0â€“0.25 | Clear sky, full sunlight. |
+| 0.25â€“0.65 | Soft light dimming, sparse cloud forms. |
+| 0.65â€“0.90 | Overcast, muted sunlight, possible rain layer. |
+| 0.90â€“1.00 | Storm lighting, darker sky, thunder possible. |
 
 ### Rain
 
 | Rule | Value |
 |---|---:|
-| Outdoor rain loop fade-in | 2–5 seconds. |
-| Indoor/sheltered rain volume | 20–40% of outdoor volume. |
-| Max visible raindrops | 150–250 camera-relative particles on Quest. |
+| Outdoor rain loop fade-in | 2.2 seconds on a new front. Crossfade loop changes over at most 0.42 s. |
+| Indoor rain | Glass or leaves 52% at 3,200 Hz, roof 30% at 1,450 Hz, cave opening 15% at 850 Hz. Deep caves and submersion silence the surface bed. |
+| Rain budget | Aim for at most 250 visible streaks on Quest. The full world volume includes precipitation behind and below the viewer. |
 | Splash particles | Only near gaze/player area, max 30 active. |
 | Lightning allowed | Only when thunderstorm intensity > 0.6. |
 
@@ -470,26 +548,26 @@ Comfort rules:
 
 | Setting | Effect |
 |---|---|
-| Reduced Flash disabled | Lightning raises ambient briefly. It never modulates the key light — see environment ruleset section 10.5 for the shadow-pass reason. |
+| Reduced Flash disabled | Lightning raises ambient briefly. It never modulates the key light â€” see environment ruleset section 10.5 for the shadow-pass reason. |
 | Reduced Flash enabled | Suppresses the bolt and the sky flash entirely; thunder audio still conveys the storm. |
 | Weather volume low | Thunder respects the weather bus, and the per-strike distance volume folds in beneath it rather than around it. |
-| Haptics disabled | No thunder rumble. **Not implemented** — there is no thunder haptic yet. |
+| Haptics disabled | No thunder rumble. **Not implemented** â€” there is no thunder haptic yet. |
 | Reduced thunder audio | **Not implemented.** `ReducedFlash` and `ReducedParticles` are visual-only settings today. |
 
 ### Fog
 
 | Fog Density | Presentation |
 |---:|---|
-| 0.0–0.2 | No visible fog particles; optional URP fog only. |
-| 0.2–0.5 | Light distance fog; no near-camera wisps. |
-| 0.5–0.8 | Thicker distance fog and sparse low wisps. |
-| 0.8–1.0 | Dense fog; cap visibility effects to preserve comfort and navigation. |
+| 0.0â€“0.2 | No visible fog particles; optional URP fog only. |
+| 0.2â€“0.5 | Light distance fog; no near-camera wisps. |
+| 0.5â€“0.8 | Thicker distance fog and sparse low wisps. |
+| 0.8â€“1.0 | Dense fog; cap visibility effects to preserve comfort and navigation. |
 
 ### Snow
 
 | Rule | Value |
 |---|---:|
-| Snow particle density | 80–160 visible flakes. |
+| Snow particle density | 80â€“160 visible flakes. |
 | Flake speed | Slow; avoid rapid camera-relative streaks. |
 | Accumulation VFX | Prefer material/terrain state changes over many particles. |
 | Snow audio | Soft wind layer; no constant high-frequency hiss. |
@@ -498,6 +576,29 @@ Comfort rules:
 ---
 
 ## 13. Block/material-aware feedback
+
+At each local footfall, sample the supporting cell below the actual capsule.
+If its centre overhangs a ledge, choose the nearest support inside its circular
+footprint. Water, brine, leaf litter, moss carpets and snow lichen at the feet
+take precedence over the supporting block. The next contact reflects a changed
+surface immediately. Use independent rotation per bank. The banks cover turf,
+bare earth, stone, gravel, sand, wood, leafy cover, snow, glass, metal and water.
+Smooth Glide leaves the camera level while the same gait still drives contacts.
+Bobbing is opt-in and its offset stays within 18 mm. Flight, swimming and
+relocation suspend ordinary gait. Stopping eases the offset back to zero.
+An open panel can still allow walking. A blocking pause prevents movement.
+
+At 1.8 m/s, each contact covers 0.79 m. Running lengthens the stride to
+1.422 m at 3.96 m/s. One distance accumulator controls the audible contact
+and the visual low point. Limit audio pre-roll to the smaller of 10% of
+the step and 44 ms so a slow walk cannot trigger a sound far ahead of
+its low point. Keep this accumulator active even when bobbing is off.
+
+A listener derives remote contacts from the host-accepted pose stream.
+Track each peer separately. Use the slower horizontal travel of the root
+and tracked head to avoid footsteps from turning or leaning. Ignore gaps
+over 250 ms, teleports, invalid poses, underwater heads and unsupported feet.
+Sample the local world under that peer. Drop the tracker on despawn.
 
 The canonical block registry maps block IDs to feedback families.
 
@@ -535,7 +636,7 @@ Future block families should use canonical block IDs rather than bespoke code pa
 | Craft accepted | Success cue for requesting player only. | No global cue unless station is shared and visible. |
 | Shared crate transfer | UI cue for requester; crate UI refresh for viewers. | Optional subtle UI refresh only. |
 | Player join/leave | UI/system cue for all connected players. | Same. |
-| Remote footsteps | Driven by remote pose speed and distance. | Local player does not hear duplicate local footstep. |
+| Remote footsteps | Compute contacts from the received pose and local surface. | Limit to 8 m and suppress the local owner. |
 
 ### Prediction rule
 
@@ -567,10 +668,11 @@ inventory item count animation
 | Master Volume | Scales all in-game audio. |
 | Effects Volume | Scales gameplay one-shots. |
 | UI Volume | Scales menu feedback. |
-| Weather Volume | Scales rain/thunder/wind. |
+| Weather Volume | Scales rain, snow wind, thunder, underwater and molten beds. |
+| Ambience Volume | Scales surface wildlife, cave tone and gusts independently of weather. |
 | Mute All | Mutes all game audio except platform/system audio outside game control. |
 | Haptics Toggle | Disables all game-triggered haptics. |
-| Haptic Intensity | Scales amplitudes 0–100%. |
+| Haptic Intensity | Scales amplitudes 0â€“100%. |
 | Reduced Flash | Suppresses lightning flashes and reduces other intense VFX pulses where available. |
 | Reduced Particles | Lowers particle counts for weather and block effects. |
 | Feedback Toasts | Shows text/icon confirmation for important audio-only events. |
@@ -593,11 +695,11 @@ block edit disabled: haptic/UI hint + status icon
 | Minimum frame rate | 72 FPS stable. |
 | Optimization target | 90 FPS where feasible. |
 | Runtime allocations per feedback event | 0 B after warmup. |
-| One-shot particle systems active | ≤ 16. |
-| Weather particles visible | ≤ 250 rain or ≤ 160 snow for the initial Quest budget. |
-| Total active audio voices | ≤ 24. |
-| Long-running spatial loops | ≤ 8 nearest relevant loops. |
-| Lightning flash duration | ≤ 0.12s, suppressed by Reduced Flash. |
+| One-shot particle systems active | â‰¤ 16. |
+| Weather particles visible | â‰¤ 250 rain or â‰¤ 160 snow for the initial Quest budget. |
+| Total active audio voices | â‰¤ 24. |
+| Long-running spatial loops | â‰¤ 8 nearest relevant loops. |
+| Lightning | One 0.04 s rise and a decaying tail within 0.30 s total. Reduced Flash suppresses the bolt, pulse and flash particles. |
 | Full-screen overdraw effects | Avoid for Quest comfort and performance. |
 | Particle collision | Avoid except cheap rain splash approximations. |
 

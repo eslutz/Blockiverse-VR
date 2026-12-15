@@ -31,10 +31,10 @@ internal class DataUseCheckupManualSetupInfo : UPSTGuidedSetup
 {
     private static GuideWindow _window;
     private const int ContentHeight = 300;
-    private const string _whenToSubmitUrl = "https://developers.meta.com/horizon/resources/publish-data-use#when-to-submit-a-duc";
-    private const string _howToSubmitUrl = "https://developers.meta.com/horizon/resources/publish-data-use#submitting-a-duc";
-    private const string _devAppWhileWaitingUrl = "https://developers.meta.com/horizon/resources/publish-data-use#how-to-develop-apps-while-waiting-for-duc-approvals";
-    private const string _ducFeatureRefUrl = "https://developers.meta.com/horizon/resources/publish-data-use#duc-feature-reference";
+    private const string _whenToSubmitUrl = "https://developers.meta.com/vr/resources/publish-data-use#when-to-submit-a-duc";
+    private const string _howToSubmitUrl = "https://developers.meta.com/vr/resources/publish-data-use#submitting-a-duc";
+    private const string _devAppWhileWaitingUrl = "https://developers.meta.com/vr/resources/publish-data-use#how-to-develop-apps-while-waiting-for-duc-approvals";
+    private const string _ducFeatureRefUrl = "https://developers.meta.com/vr/resources/publish-data-use#duc-feature-reference";
 
     [GuideItems]
     private List<IUserInterfaceItem> GetItems()
@@ -53,7 +53,7 @@ internal class DataUseCheckupManualSetupInfo : UPSTGuidedSetup
         if (_window != null) return _window;
 
         var title = "Setup Guide - Complete a Data Use Checkup";
-        var description = "Data Use Checkup (DUC) is a tool in the Developer Dashboard that helps protects the data and privacy of our users. It requires an admin from your organization to affirm that your API access to certain Platform SDK features (https://developers.meta.com/horizon/resources/publish-data-use#table) complies with the Developer Data Use Policy (DDUP).";
+        var description = "Data Use Checkup (DUC) is a tool in the Developer Dashboard that helps protects the data and privacy of our users. It requires an admin from your organization to affirm that your API access to certain Platform SDK features (https://developers.meta.com/vr/resources/publish-data-use#table) complies with the Developer Data Use Policy (DDUP).";
         var options = new GuideWindow.GuideOptions(GuideWindow.DefaultOptions)
         {
             ShowDontShowAgainOption = false,

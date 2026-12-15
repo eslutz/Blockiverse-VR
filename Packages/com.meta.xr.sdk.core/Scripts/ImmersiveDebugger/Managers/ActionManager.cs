@@ -76,7 +76,8 @@ namespace Meta.XR.ImmersiveDebugger.Manager
             foreach (var parentMember in members)
             {
                 var parentAttribute = parentMember.GetCustomAttribute<DebugMember>();
-                if (parentAttribute == null || !HasNestedActionMembers(parentMember.GetDataType()))
+                if (parentAttribute == null || !parentMember.IsFieldOrProperty() ||
+                    !HasNestedActionMembers(parentMember.GetDataType()))
                 {
                     continue;
                 }

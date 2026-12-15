@@ -66,6 +66,12 @@ namespace Blockiverse.Gameplay
             playerOccupancyPredicate = occupancyPredicate;
         }
 
+        public void ReleasePlayerOccupancy(Func<BlockPosition, bool> occupancyPredicate)
+        {
+            if (playerOccupancyPredicate == occupancyPredicate)
+                playerOccupancyPredicate = null;
+        }
+
         public void ResetEditHistory()
         {
             undoStack.Clear();
@@ -129,9 +135,19 @@ namespace Blockiverse.Gameplay
             return TryMutate(position, BlockRegistry.Air, pushUndo: true);
         }
 
+        // Shared by the preview, Creative and Survival. Hitting a plant selects the
+        // replaceable plant cell. Solid faces still select the neighbouring cell.
+        public BlockPosition ResolvePlacementPosition(BlockPosition targetPosition, Vector3 faceNormal)
+        {
+            if (TryGetBlock(targetPosition, out BlockId block) && registry.Get(block)?.IsPassable == true)
+                return targetPosition;
+
+            return ComputePlacementPosition(targetPosition, faceNormal);
+        }
+
         public bool TryPlaceBlock(BlockPosition targetPosition, Vector3 faceNormal)
         {
-            return TryPlaceAt(ComputePlacementPosition(targetPosition, faceNormal));
+            return TryPlaceAt(ResolvePlacementPosition(targetPosition, faceNormal));
         }
 
         public bool TryPlaceAt(BlockPosition position)
@@ -323,7 +339,7 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        public void UpdatePreview(BlockPosition targetPosition, Vector3 faceNormal)
+        public void UpdatePreview(BlockPosition targetPosition, Vector3 faceNormal, BlockId? equipped = null)
         {
             CurrentTarget = targetPosition;
 
@@ -336,8 +352,11 @@ namespace Blockiverse.Gameplay
                 return;
             }
 
-            BlockPosition placement = ComputePlacementPosition(targetPosition, faceNormal);
-            placementPreview.ShowAt(placement, CanPlaceBlock(placement));
+            BlockPosition placement = ResolvePlacementPosition(targetPosition, faceNormal);
+            BlockId id = equipped ?? hotbar?.SelectedBlockId ?? BlockRegistry.Air;
+            bool valid = CanPlaceBlock(placement);
+            BlockPosition support = valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
+            placementPreview.ShowAt(placement, valid, id, support);
         }
 
         /// <summary>Highlights the TARGET block rather than the cell a block would go into.
@@ -348,15 +367,16 @@ namespace Blockiverse.Gameplay
         /// answer "what will this do", and for a tool the answer is "that block".</summary>
         public void UpdatePreviewAtTarget(BlockPosition targetPosition)
         {
+            CurrentTarget = targetPosition;
             if (placementPreview == null)
                 return;
 
-            placementPreview.ShowAt(targetPosition, true);
+            placementPreview.ShowAt(targetPosition, true, BlockRegistry.Air, default, highlightTarget: true);
         }
 
-        public void HidePreview()
+        public void HidePreview(BlockPosition? aimedTarget = null)
         {
-            CurrentTarget = null;
+            CurrentTarget = aimedTarget;
             placementPreview?.Hide();
         }
 

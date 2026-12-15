@@ -72,6 +72,12 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.2 Needlebranch — the conifer of Pinewild.</summary>
         public void PlaceNeedlebranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
+            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            {
+                PlaceTaperedNeedlebranch(world, basePos, trackChange);
+                return;
+            }
+
             if (!TrunkClear(world, basePos, trunkHeight: 6)) return;
             PlaceTrunk(world, basePos, trunkHeight: 6, trackChange: trackChange);
             // Layered conical canopy: each layer one block smaller
@@ -82,6 +88,37 @@ namespace Blockiverse.WorldGen
                 PlaceCanopySquare(world, center, radius: r, trackChange: trackChange);
             }
         }
+
+        // §9.2. A solid 7x7 bottom tier joins every neighbour at five-block spacing.
+        // Seeded, tapering disks leave light at the forest floor and legible silhouettes.
+        static void PlaceTaperedNeedlebranch(VoxelWorld world, BlockPosition p, bool trackChange)
+        {
+            int height = TreeHeight(world, p, 7, 13, 5779);
+            if (!TrunkClear(world, p, height)) return;
+            PlaceTrunk(world, p, height, trackChange);
+            int widest = height >= 11 ? 3 : 2;
+            for (int y = 3; y < height; y++)
+            {
+                int radius = Math.Min(widest, (height - y) / 3 + 1);
+                // Each branch tier gets a narrow shoulder before the next tier begins.
+                if ((y & 1) == 0) radius = Math.Max(1, radius - 1);
+                for (int dx = -radius; dx <= radius; dx++)
+                for (int dz = -radius; dz <= radius; dz++)
+                {
+                    int d = dx * dx + dz * dz;
+                    if (d == 0 || d > radius * radius) continue;
+                    var leaf = new BlockPosition(p.X + dx, p.Y + y, p.Z + dz);
+                    if (d > (radius - 1) * (radius - 1) && radius > 1 &&
+                        DeterministicHash.Hash(world.Seed, leaf.X, leaf.Y, leaf.Z, 5783) % 4 == 0)
+                        continue;
+                    TrySetBlock(world, leaf, BlockRegistry.Leafmoss, trackChange);
+                }
+            }
+            TrySetBlock(world, new BlockPosition(p.X, p.Y + height, p.Z), BlockRegistry.Leafmoss, trackChange);
+        }
+
+        static int TreeHeight(VoxelWorld world, BlockPosition p, int min, int max, int salt) =>
+            min + (int)(DeterministicHash.Hash(world.Seed, p.X, p.Y, p.Z, salt) % (uint)(max - min + 1));
 
         /// <summary>§9.4 Scrubbranch — the low, wide shrub-tree of Drybrush.</summary>
         public void PlaceScrubbranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
@@ -106,6 +143,17 @@ namespace Blockiverse.WorldGen
         /// <summary>§9.6 Frostbranch — the tall, sparse-crowned tree of Tundra.</summary>
         public void PlaceFrostbranchTree(VoxelWorld world, BlockPosition basePos, bool trackChange = false)
         {
+            if (world.TerrainRevision == TerrainRevision.SpacedVegetation)
+            {
+                int height = TreeHeight(world, basePos, 4, 6, 5791);
+                if (!TrunkClear(world, basePos, height)) return;
+                PlaceTrunk(world, basePos, height, trackChange);
+                PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + height - 1, basePos.Z),
+                    radius: 2, layers: 1, trackChange: trackChange);
+                PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + height, basePos.Z),
+                    radius: 1, layers: 1, trackChange: trackChange);
+                return;
+            }
             if (!TrunkClear(world, basePos, trunkHeight: 8)) return;
             PlaceTrunk(world, basePos, trunkHeight: 8, trackChange: trackChange);
             PlaceCanopySquare(world, new BlockPosition(basePos.X, basePos.Y + 8, basePos.Z), radius: 1, trackChange: trackChange);
@@ -158,10 +206,11 @@ namespace Blockiverse.WorldGen
         public void PlaceWindbranchTree(
             VoxelWorld world, BlockPosition basePos, int windX, int windZ, bool trackChange = false)
         {
-            if (!TrunkClear(world, basePos, trunkHeight: 7)) return;
-            PlaceTrunk(world, basePos, trunkHeight: 7, trackChange: trackChange);
+            int height = world.TerrainRevision == TerrainRevision.Original ? 7 : TreeHeight(world, basePos, 4, 5, 5801);
+            if (!TrunkClear(world, basePos, height)) return;
+            PlaceTrunk(world, basePos, height, trackChange);
             PlaceCanopyRound(
-                world, new BlockPosition(basePos.X + windX, basePos.Y + 7, basePos.Z + windZ),
+                world, new BlockPosition(basePos.X + windX, basePos.Y + height, basePos.Z + windZ),
                 radius: 1, layers: 2, trackChange: trackChange);
         }
 
@@ -614,7 +663,7 @@ namespace Blockiverse.WorldGen
 
         // Searches a cube of half-extent maxDist, not a sphere. Corner-diagonal leaves
         // (up to maxDist * √3 actual distance) are preserved — intentional, consistent behaviour.
-        static bool HasNearbyLog(VoxelWorld world, BlockPosition pos, int maxDist)
+        internal static bool HasNearbyLog(VoxelWorld world, BlockPosition pos, int maxDist)
         {
             int x0 = Math.Max(0, pos.X - maxDist);
             int x1 = Math.Min(world.Bounds.Width - 1, pos.X + maxDist);

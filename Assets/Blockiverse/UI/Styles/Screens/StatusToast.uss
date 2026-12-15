@@ -1,7 +1,5 @@
-/*
- * StatusToast — layout only. A single status line, vertically centred in its 640×120
- * strip. Presentation comes entirely from hs-status.
- */
+/* Between the two passive Journal corners. */
+.hs-screen { padding: var(--hs-space-2); }
 
 .st-label {
     flex-grow: 1;

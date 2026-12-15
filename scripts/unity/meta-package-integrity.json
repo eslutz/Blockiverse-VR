@@ -1,0 +1,22 @@
+{
+  "com.meta.xr.sdk.avatars": {
+    "integrity": "sha512-cLKqz4mUAC24kYV1f4D+pwb9i1KAmZf0dG+HqdqSCGlo32RH4VnHQLpJZ3xXr/i/xLfQrLcYyZJNxi8KvLCBIA==",
+    "treeSha256": "87e8fb4d1252854b1ac13dc424ea9617ccfda94b27cc22218a637f87a9b55f2c",
+    "version": "40.0.1"
+  },
+  "com.meta.xr.sdk.avatars.sample.assets": {
+    "integrity": "sha512-8VazYioFh8EVBcqs8Lj1FKDkrXxqqco5RDJLRI1IphoROXc3LSqZlpc3NOYxmrXuHroJqpcGQwlhT7hhv4Ljdg==",
+    "treeSha256": "94723a9e6cee631e7fcd9ec721cbb41ec7659fabe65057917e4ae314fe84ab90",
+    "version": "40.0.1"
+  },
+  "com.meta.xr.sdk.core": {
+    "integrity": "sha512-dB3tzLnR9bSod5pM2b3qVK+ynIsykc+9fGRG3SAgt9uaC44Ou5f1citsJ8erLPhhBFQMm7SxbwfzCI0HDCVAkQ==",
+    "treeSha256": "8458b5293344dc29bc8bfb1d9f49d701934db91b1fef10b06d47142b56e987fc",
+    "version": "210.0.0"
+  },
+  "com.meta.xr.sdk.platform": {
+    "integrity": "sha512-PjUVl2RFu0uGEhSdhnehvIBSBVS4yYOgMZXYH8nfy9x/m+0zgDHw9uDD8UBcdgjVvzJqX0ABVEe2Iiwm8ocnuw==",
+    "treeSha256": "e084302447a2e677ec8fcae9993a35d70caaaab8b4a1320433221aab75d18736",
+    "version": "210.0.0"
+  }
+}

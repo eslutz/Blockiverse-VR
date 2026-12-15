@@ -53,6 +53,13 @@ namespace Blockiverse.Survival
             StationForBlock.TryGetValue(block, out station);
 
         // Scans the cube of `radius` blocks around `center` and returns every station found.
+        // A visit is tied to a specific block. A recipe only needs a station of the given
+        // type nearby, but that test alone could authorize a different kiln across the room.
+        public static bool IsWithinRadius(BlockPosition center, BlockPosition target, int radius = DefaultRadius) =>
+            System.Math.Abs((long)center.X - target.X) <= radius &&
+            System.Math.Abs((long)center.Y - target.Y) <= radius &&
+            System.Math.Abs((long)center.Z - target.Z) <= radius;
+
         public static CraftingStationSet ScanNearby(VoxelWorld world, BlockPosition center, int radius = DefaultRadius)
         {
             CraftingStationSet found = CraftingStationSet.None;

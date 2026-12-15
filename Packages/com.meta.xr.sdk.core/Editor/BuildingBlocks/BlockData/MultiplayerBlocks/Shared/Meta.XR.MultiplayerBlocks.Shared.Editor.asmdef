@@ -9,7 +9,10 @@
         "Oculus.Interaction",
         "Meta.XR.BuildingBlocks",
         "Oculus.Interaction.OVR.Editor",
-        "meta.xr.mrutilitykit"
+        "meta.xr.mrutilitykit",
+        "Meta.XR.Movement",
+        "Meta.XR.Movement.Editor",
+        "Meta.XR.Movement.Networking"
     ],
     "includePlatforms": [
         "Editor"
@@ -35,6 +38,11 @@
             "name": "com.meta.xr.mrutilitykit",
             "expression": "",
             "define": "META_MR_UTILITY_KIT_DEFINED"
+        },
+        {
+            "name": "com.meta.xr.sdk.movement",
+            "expression": "",
+            "define": "USING_META_XR_MOVEMENT_SDK"
         },
         {
             "define": "OVR_UNITY_PACKAGE_MANAGER",

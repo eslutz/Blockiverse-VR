@@ -1,4 +1,7 @@
 using System.IO;
+using System.Linq;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Blockiverse.Core;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -82,7 +85,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(androidSettings, Is.Not.Null);
             Assert.That(compositionFeature, Is.Not.Null);
             Assert.That(compositionFeature.enabled, Is.True, "Quest builds keep OpenXR composition support for startup splash only.");
-            Assert.That(namedSplash, Is.Not.Null, "The old Blockiverse named launch screen should be copied into this project.");
+            Assert.That(namedSplash, Is.Not.Null, "The Blockiverse launch illustration must be imported as a texture.");
             Assert.That(PlayerSettings.SplashScreen.show, Is.True);
             Assert.That(PlayerSettings.SplashScreen.showUnityLogo, Is.True);
             Assert.That(AssetDatabase.GetAssetPath(PlayerSettings.virtualRealitySplashScreen), Is.EqualTo(NamedLaunchArtworkPath));
@@ -201,6 +204,47 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That((ray.raycastMask.value & BlockiverseProject.CompositionUiLayerMask), Is.EqualTo(0),
                     $"{path} should not target the unused composition UI layer for menu input.");
                 Assert.That(ray.interactionLayers.value, Is.EqualTo(BlockiverseRayDefaults.DefaultXriInteractionLayerMask));
+            }
+        }
+
+        [Test]
+        public void TransparentPanelsAndPointerRenderOnceAfterWaterOnTheMainEyeCamera()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(BlockiverseProject.AndroidUrpRendererPath);
+            Assert.That(data, Is.Not.Null);
+            const int layer = BlockiverseProject.InteractionLayerMask;
+            Assert.That(data.opaqueLayerMask.value & layer, Is.EqualTo(layer), "Keep solid terrain in the ordinary pass.");
+            Assert.That(data.transparentLayerMask.value & layer, Is.Zero, "Avoid rendering panels twice.");
+            Assert.That(data.transparentLayerMask.value & BlockiverseProject.FluidLayerMask, Is.Not.Zero);
+            var features = data.rendererFeatures.OfType<RenderObjects>()
+                .Where(f => f.isActive && (f.settings.filterSettings.LayerMask.value & layer) != 0).ToArray();
+            Assert.That(features.Length, Is.EqualTo(1));
+            var feature = features.Single();
+            Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long localId), Is.True);
+            var map = new SerializedObject(data).FindProperty("m_RendererFeatureMap");
+            Assert.That(map.arraySize, Is.EqualTo(data.rendererFeatures.Count));
+            Assert.That(map.GetArrayElementAtIndex(data.rendererFeatures.IndexOf(feature)).longValue, Is.EqualTo(localId));
+            var pass = feature.settings;
+            Assert.That(pass.filterSettings.LayerMask.value, Is.EqualTo(layer));
+            Assert.That(pass.filterSettings.RenderQueueType, Is.EqualTo(RenderQueueType.Transparent));
+            Assert.That(pass.Event, Is.EqualTo(RenderPassEvent.AfterRenderingTransparents));
+            Assert.That(pass.overrideDepthState, Is.True);
+            Assert.That(pass.depthCompareFunction, Is.EqualTo(CompareFunction.Always));
+            Assert.That(pass.enableWrite, Is.False);
+            Assert.That(pass.cameraSettings.overrideCamera, Is.False);
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
+            foreach (string side in new[] { "Left", "Right" })
+            {
+                var controller = prefab.transform.Find($"Camera Offset/{side} Controller");
+                var pointer = controller.Find("Interaction Ray").GetComponent<LineRenderer>();
+                Assert.That(pointer.gameObject.layer, Is.EqualTo(InteractionLayerIndex));
+                Material target = pointer.sharedMaterial;
+                Assert.That(target.GetFloat("_Surface"), Is.EqualTo(1f));
+                Assert.That(target.GetFloat("_ZWrite"), Is.Zero);
+                Assert.That(target.GetFloat("_QueueOffset"), Is.GreaterThan(0f));
+                Assert.That(target.renderQueue, Is.EqualTo((int)RenderQueue.Transparent + (int)target.GetFloat("_QueueOffset")));
+                Assert.That(controller.Find("Teleport Ray").gameObject.layer, Is.Not.EqualTo(InteractionLayerIndex));
             }
         }
 

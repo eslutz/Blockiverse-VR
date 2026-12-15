@@ -323,6 +323,24 @@ namespace Blockiverse.Tests.EditMode.Server
         }
 
         [Test]
+        public void InvalidConfigurationReportsTheSettingOrLineWithoutEchoingValues()
+        {
+            const string sample = "hidden-join-value";
+            var problems = new List<string>();
+            var file = BlockiverseServerOptionsResolver.ParseConfigText(
+                $"server.secret {sample}\nserver.secret {sample} = anything\nserver.secret = {sample}\n" +
+                $"SERVER.SECRET = duplicate\nserver.port = {sample}\nsecurity.identity = {sample}", problems);
+            var result = Resolve(file: file);
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(problems, Has.Count.EqualTo(3));
+            Assert.That(problems[2], Does.Contain("duplicate"));
+            Assert.That(file["server.secret"], Is.EqualTo(sample));
+            Assert.That(string.Join("\n", problems), Does.Not.Contain(sample));
+            Assert.That(string.Join("\n", result.Problems), Does.Not.Contain(sample));
+            Assert.That(result.Options.Describe(), Does.Not.Contain(sample));
+        }
+
+        [Test]
         public void DescribeNeverLeaksTheSecret()
         {
             BlockiverseServerOptionsResolver.Resolution resolution =

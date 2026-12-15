@@ -32,6 +32,7 @@ using UnityEngine.XR;
 using UnityEngine.XR.Management;
 #endif
 using Debug = UnityEngine.Debug;
+using Meta.XR.Compat;
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("meta.xr.mrutilitykit")]
 
 namespace Meta.XR.EnvironmentDepth
@@ -42,7 +43,7 @@ namespace Meta.XR.EnvironmentDepth
     /// </summary>
     /// <remarks>
     /// Enabling this class will allow you to make depth textures available from the system asynchronously.
-    /// For more information, see [Depth API Overview](https://developers.meta.com/horizon/documentation/unity/unity-depthapi-overview).
+    /// For more information, see [Depth API Overview](https://developers.meta.com/vr/documentation/unity/unity-depthapi-overview).
     /// <example> Enabling depth textures:
     /// <code><![CDATA[
     /// [SerializeField] private EnvironmentDepthManager _environmentDepthManager;
@@ -108,6 +109,7 @@ namespace Meta.XR.EnvironmentDepth
         [SerializeField] private OcclusionShadersMode _occlusionShadersMode = OcclusionShadersMode.SoftOcclusion;
         [SerializeField, Tooltip("If set to true, hands will be removed from the depth texture.")]
         private bool _removeHands;
+
         /// <summary>
         /// This transform allows you to override the default tracking space.
         /// </summary>
@@ -129,6 +131,14 @@ namespace Meta.XR.EnvironmentDepth
         private Mask _mask;
 
         private static IDepthProvider provider => _provider ??= CreateProvider();
+
+        // The provider holds the XR subsystems of the session that created it. Without a domain
+        // reload it would outlive that session and keep reading the destroyed subsystems.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetProvider()
+        {
+            _provider = null;
+        }
 
         [NotNull]
         private static IDepthProvider CreateProvider()
@@ -195,7 +205,7 @@ namespace Meta.XR.EnvironmentDepth
         /// If set to true, hands will be removed from the depth texture.
         /// </summary>
         /// <remarks>
-        /// For more information, see [Hands Removal](https://developers.meta.com/horizon/documentation/unity/unity-depthapi-hands-removal).
+        /// For more information, see [Hands Removal](https://developers.meta.com/vr/documentation/unity/unity-depthapi-hands-removal).
         /// </remarks>
         public bool RemoveHands
         {
@@ -227,17 +237,18 @@ namespace Meta.XR.EnvironmentDepth
             }
         }
 
+
         private readonly Matrix4x4[] _reprojectionMatrices = new Matrix4x4[numViews];
 
         private void Awake()
         {
-            Assert.AreEqual(1, FindObjectsByType<EnvironmentDepthManager>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length,
+            Assert.AreEqual(1, OVRUnityObjectCompat.FindObjectsByType<EnvironmentDepthManager>(FindObjectsInactive.Include).Length,
                 $"Environment Depth: more than one {nameof(EnvironmentDepthManager)} component. Only one instance is allowed at a time. Current instance: {name}");
             if (!IsSupported)
             {
 #if UNITY_EDITOR
                 if((!Application.isBatchMode) &&
-                    (OVRPlugin.initialized)) // We're in Link or XRSim                
+                    (OVRPlugin.initialized)) // We're in Link or XRSim
                     {
                         Debug.LogError("Environment Depth could not be retrieved! Please ensure the following:" +
                                        "\n\n" +
@@ -248,7 +259,7 @@ namespace Meta.XR.EnvironmentDepth
                                        " (Meta > Tools > Project Setup Tool)" +
                                        "\n\n" +
                                        "You are using a Quest 3 or newer device.");
-                    }                
+                    }
 #endif
                 return;
             }
@@ -513,6 +524,7 @@ namespace Meta.XR.EnvironmentDepth
 
         [Conditional("UNITY_ASSERTIONS")]
         private static void Log(LogType type, string msg) => Debug.unityLogger.Log(type, msg);
+
     }
 
     internal interface IDepthProvider

@@ -54,6 +54,33 @@ namespace Blockiverse.Tests.EditMode.SurvivalHealth
         }
 
         [Test]
+        public void ConsumablesOnlyBenefitLivingPlayersWithRoomForAtLeastOneEffect()
+        {
+            var health = new PlayerVitals(75);
+            var meters = new SurvivalVitals(80);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.FieldBandage, health, meters), Is.False);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.CleanWaterFlask, health, meters), Is.False);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.BerryMash, health, meters), Is.False);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.TrailRation, health, meters), Is.False);
+            meters.Restore(80, 79, 80);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.BerryCluster, health, meters), Is.True);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.CleanWaterFlask, health, meters), Is.True);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.TrailRation, health, meters), Is.False);
+            meters.Restore(80, 80, 79);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.CleanWaterFlask, health, meters), Is.True);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.TrailRation, health, meters), Is.True);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.CookedMorsel, health, meters), Is.False);
+            meters.Restore(79, 80, 80);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.Flatbread, health, meters), Is.True);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.WorkPlank, health, meters), Is.False);
+            health.ApplyDamage(1);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.FieldBandage, health, meters), Is.True);
+            health.ApplyDamage(health.MaxHealth);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.FieldBandage, health, meters), Is.False);
+            Assert.That(ConsumableEffects.WouldBenefit(ItemId.GrainBundle, health, meters), Is.False);
+        }
+
+        [Test]
         public void ConsumableEffectsApplyPreparedFoodRestoresVitals()
         {
             var playerVitals = new PlayerVitals();

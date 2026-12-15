@@ -29,11 +29,11 @@ namespace Meta.XR.Simulator.Editor
 
 #if UNITY_EDITOR_OSX
         public const string AppId = "9961418137219995";
-        public const string ReleaseNotesUrl = "https://developers.meta.com/horizon/downloads/package/meta-xr-simulator-mac-arm";
+        public const string ReleaseNotesUrl = "https://developers.meta.com/vr/downloads/package/meta-xr-simulator-mac-arm";
         public const string UnityXRPackage = "com.unity.xr.openxr@>=1.13.0";
 #elif UNITY_EDITOR_WIN
         public const string AppId = "28549923061320041";
-        public const string ReleaseNotesUrl = "https://developers.meta.com/horizon/downloads/package/meta-xr-simulator-windows";
+        public const string ReleaseNotesUrl = "https://developers.meta.com/vr/downloads/package/meta-xr-simulator-windows";
         public const string UnityXRPackage = "com.unity.xr.openxr";
 #else
         // Linux / unsupported platform - Meta XR Simulator is not supported, but provide defaults so the package compiles.
@@ -65,7 +65,7 @@ namespace Meta.XR.Simulator.Editor
         public const string PreviousXrSimConfigEnvKey = "META_XRSIM_CONFIG_JSON_PREV";
         public const string ProjectTelemetryId = "META_PROJECT_TELEMETRY_ID";
         public const string PublicName = "Meta XR Simulator";
-        public const string MenuPath = "Meta/" + PublicName;
+        public const string MenuPath = "Window/Meta/" + PublicName;
         public const string LegacyPackageName = "com.meta.xr.simulator"; // Old XR Simulator v1 package
 
         public const string OculusXRPackageName = "com.unity.xr.oculus";

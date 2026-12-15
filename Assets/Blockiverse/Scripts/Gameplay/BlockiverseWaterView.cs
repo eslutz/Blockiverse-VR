@@ -1,15 +1,11 @@
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    // Underwater presentation: exponential-squared fog plus a camera clear swap, and nothing else.
-    //
-    // Deliberately NOT a camera-attached tint quad. Every routed menu in this build is a world
-    // space canvas on the interaction layer rendered by the same camera, so a near-clip quad would
-    // draw over the pause and quit routes and tint them at emberflow's density -- taking away the
-    // escape hatch from the exact situation that is hurting the player. Fog is not applied to
-    // canvas UI, so menus and the survival HUD stay legible underwater, which is a feature.
+    // Clear the camera to the water colour and add bubbles in world space.
+    // Keep the pause menu, HUD and other world-space UI clear of overlays.
     //
     // This component owns the sampling and the camera clear. The fog write lives in
     // BlockiverseLightingCycleController because that is the one place RenderSettings.fog is
@@ -22,15 +18,22 @@ namespace Blockiverse.Gameplay
 
         // The eye must cross this far past a cell boundary before the state flips, so bobbing
         // exactly at the waterline cannot strobe the whole screen.
-        public const float SubmergeHysteresisMeters = 0.02f;
+        public const float SubmergeHysteresisMeters = FluidSubmersion.EyeHysteresisMeters;
 
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
         [SerializeField] Camera headCamera;
 
         Camera overriddenCamera;
         CameraClearFlags cachedClearFlags;
         Color cachedBackgroundColor;
         BlockiverseBubbleVolume bubbleVolume;
+        BlockiverseSurfaceRipples ripples;
+        public int RippleCount => ripples?.Count ?? 0;
+        BlockiverseFeedbackSettings feedback;
+        VoxelWorld observedWorld;
+        Camera observedCamera;
+        public bool EyeUnderwater { get; private set; }
         bool clearFlagsOverridden;
 
         // 0 = fully above water, 1 = fully submerged. Fades across SubmergeBlendSeconds.
@@ -106,7 +109,7 @@ namespace Blockiverse.Gameplay
         public void Configure(CreativeWorldManager manager, Camera camera)
         {
             if (manager != null)
-                worldManager = manager;
+                worldBinding.Assign(ref worldManager, manager);
 
             if (camera != null)
                 headCamera = camera;
@@ -114,6 +117,7 @@ namespace Blockiverse.Gameplay
 
         void Awake()
         {
+            feedback = GetComponent<BlockiverseFeedbackSettings>();
             ResolveDependencies();
         }
 
@@ -127,54 +131,95 @@ namespace Blockiverse.Gameplay
             // OnDisable or OnDestroy here -- the world simply goes away underneath this component.
             // Fading out over a quarter second there would tint the title menu on the way back, so
             // losing the world snaps the view clear in the same frame.
-            if (!HasWorld())
+            if (observedWorld != (worldManager != null ? worldManager.World : null) || observedCamera != headCamera)
+                ResetView();
+            if (!HasWorld() || headCamera == null || !headCamera.isActiveAndEnabled || BlockiverseRuntimeState.InTitleWorld)
             {
-                SubmergedBlend = 0.0f;
-                RestoreCameraClear();
-                UpdateBubbles();
+                ResetView();
                 return;
             }
 
-            float target = EvaluateSubmergedTarget();
-            float step = Time.deltaTime / SubmergeBlendSeconds;
-            SubmergedBlend = Mathf.MoveTowards(SubmergedBlend, target, step);
-
+            observedCamera = headCamera;
+            observedWorld = worldManager.World;
+            EyeUnderwater = EvaluateSubmergedTarget() > 0f;
+            SubmergedBlend = Mathf.MoveTowards(SubmergedBlend, EyeUnderwater ? 1f : 0f, Time.deltaTime / SubmergeBlendSeconds);
+            if (!IsSubmerged)
+                EyeDepthMeters = 0f;
             ApplyCameraClear();
             UpdateBubbles();
+            if (!CanShowRipples)
+                ripples?.Clear();
         }
 
-        // Bubbles rise past a submerged player. Driven from here because this component already
-        // owns the submersion blend and the family, and driving them off the blend rather than a
-        // boolean means they fade in with the rest of the underwater treatment instead of
-        // snapping on at the waterline.
         void UpdateBubbles()
         {
-            if (bubbleVolume == null)
+            if (!EyeUnderwater || !BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.IsGamePaused)
             {
-                // Nothing to create until there is something to be submerged in.
-                if (SubmergedBlend <= 0.0f)
-                    return;
-
-                Camera camera = headCamera != null ? headCamera : Camera.main;
-
-                if (camera == null)
-                    return;
-
-                // Created at runtime and parented to nothing: it follows the head in POSITION
-                // only. Parenting would inherit rotation and drag the whole column round on every
-                // snap turn.
-                var host = new GameObject("Bubble Volume");
-                bubbleVolume = host.AddComponent<BlockiverseBubbleVolume>();
-
-                BlockiverseVfxPool pool = FindFirstObjectByType<BlockiverseVfxPool>(FindObjectsInactive.Include);
-
-                bubbleVolume.Configure(
-                    camera.transform,
-                    pool != null ? pool.ParticleMaterial : null,
-                    pool != null ? pool.BubbleSprite : null);
+                if (bubbleVolume != null)
+                    bubbleVolume.StopImmediately();
+                return;
             }
+            if (bubbleVolume == null)
+                bubbleVolume = new GameObject("Bubble Volume").AddComponent<BlockiverseBubbleVolume>();
+            if (bubbleVolume.CurrentEmissionRate == 0f)
+            {
+                var pool = GetComponent<BlockiverseVfxPool>();
+                if (feedback == null)
+                    feedback = GetComponent<BlockiverseFeedbackSettings>();
+                bubbleVolume.Configure(headCamera.transform, pool != null ? pool.ParticleMaterial : null, worldManager);
+            }
+            bubbleVolume.SetSubmerged(SubmergedBlend, SubmergedFamily, feedback != null && feedback.ReducedParticles);
+        }
 
-            bubbleVolume.SetSubmerged(SubmergedBlend, SubmergedFamily);
+        public void EmitStroke()
+        {
+            if (EyeUnderwater && bubbleVolume != null && BlockiverseRuntimeState.AllowWorldInput)
+                bubbleVolume.Stroke();
+            else
+                EmitEntrySplash();
+        }
+
+        public void EmitEntrySplash()
+        {
+            if (!TryGetComponent(out CharacterController capsule))
+                return;
+            var bounds = capsule.bounds;
+            EmitSurfaceContact(new Vector3(bounds.center.x, bounds.min.y + .1f, bounds.center.z));
+        }
+
+        bool CanShowRipples => !EyeUnderwater && !BlockiverseRuntimeState.IsGamePaused &&
+            BlockiverseRuntimeState.AllowWorldInput && (feedback == null || !feedback.ReducedParticles);
+
+        // Return true even for molten or sheltered cells. A drop is spent
+        // when it hits fluid and must never make a second splash on the bed.
+        public bool EmitSurfaceContact(Vector3 contact, bool rain = false)
+        {
+            if (!isActiveAndEnabled || !HasWorld() || !worldManager.TryGetFluidFamilyAt(contact, out var family))
+                return false;
+            if (feedback == null)
+                TryGetComponent(out feedback);
+            if (family == FluidFamily.Emberflow || !CanShowRipples)
+                return true;
+
+            VoxelWorld world = worldManager.World;
+            var cell = VoxelWorldCoordinates.ToBlockPosition(contact);
+            if (!FluidSubmersion.TryFindSurfaceCellY(world, cell, family, 3, out int y))
+                return true;
+            var air = new BlockPosition(cell.X, y + 1, cell.Z);
+            if (!world.Bounds.Contains(air) || world.GetBlock(air) != BlockRegistry.Air ||
+                (rain && !WeatherExposure.Sample(world, air).IsOpen))
+                return true;
+
+            if (ripples == null)
+            {
+                var pool = GetComponent<BlockiverseVfxPool>();
+                if (pool == null || pool.ParticleMaterial == null)
+                    return true;
+                ripples = new BlockiverseSurfaceRipples(transform, pool.ParticleMaterial);
+            }
+            var top = new BlockPosition(cell.X, y, cell.Z);
+            ripples.Emit(contact, FluidSurface.WorldY(world, top, contact.x, contact.z), family, rain);
+            return true;
         }
 
         bool HasWorld() => worldManager != null && worldManager.World != null;
@@ -183,6 +228,8 @@ namespace Blockiverse.Gameplay
         // a snap turn cannot drag it round, and therefore owned by nobody unless this says so.
         void OnDestroy()
         {
+            ripples?.Release();
+            ripples = null;
             if (bubbleVolume == null)
                 return;
 
@@ -195,21 +242,28 @@ namespace Blockiverse.Gameplay
                 DestroyImmediate(host);
         }
 
-        void OnDisable()
+        void OnDisable() => ResetView();
+
+        void ResetView()
         {
-            SubmergedBlend = 0.0f;
+            ripples?.Clear();
+            observedCamera = null;
+            observedWorld = null;
+            EyeUnderwater = false;
+            EyeDepthMeters = 0f;
+            SubmergedBlend = 0f;
+            SubmergedFamily = default;
+            if (bubbleVolume != null)
+                bubbleVolume.StopImmediately();
             RestoreCameraClear();
         }
 
         void ResolveDependencies()
         {
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>();
+            worldBinding.Resolve(this, ref worldManager);
 
-            // Camera.main is re-resolved whenever it goes missing rather than cached once: the rig
-            // is generated, and PlayMode fixtures swap cameras in and out under this component.
             if (headCamera == null)
-                headCamera = Camera.main;
+                headCamera = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
         }
 
         float EvaluateSubmergedTarget()
@@ -223,7 +277,7 @@ namespace Blockiverse.Gameplay
             // it reads as air. Biasing the other way overlaps the two thresholds instead of
             // separating them, which turns a head bobbing at the waterline into a screen-wide
             // strobe -- the opposite of what the hysteresis is for.
-            float bias = IsSubmerged ? -SubmergeHysteresisMeters : SubmergeHysteresisMeters;
+            float bias = EyeUnderwater ? -SubmergeHysteresisMeters : SubmergeHysteresisMeters;
             Vector3 eye = headCamera.transform.position;
             eye.y += bias;
 
@@ -255,7 +309,6 @@ namespace Blockiverse.Gameplay
         // is both what water does and what the player expects. It is not a substitute for the
         // density tuning below — it fixes the DISCONTINUITY, not the reach.
         public const float FogDepthRampMeters = 14.0f;
-        const float DepthProbeStepMeters = 1.0f;
 
         // Near-clear at the line, and only closing in with real depth.
         //
@@ -270,38 +323,17 @@ namespace Blockiverse.Gameplay
 
         float EvaluateEyeDepth(Vector3 eye)
         {
-            // Probes upward only as far as the ramp needs — a handful of samples, not a search
-            // for the real surface, which could be many metres up in a deep sea and is not worth
-            // finding.
-            //
-            // CONTINUOUS, deliberately: an earlier version returned the raw probe step count,
-            // which quantised depth to whole metres — density then jumped a visible notch each
-            // metre of descent. The probes still walk cell by cell, but the returned depth is
-            // measured to the TOP FACE of the topmost fluid cell found (cells sit on integer
-            // boundaries), so it tracks the eye smoothly between probes.
-            // The submersion decision uses a slightly BIASED sample (hysteresis against
-            // strobing at the line), so during the exit band the raw eye can sit in the air
-            // cell above the water. Seeding highestFluidY with that air position would make
-            // floor(eye.y)+1 the top of the AIR cell — depth would jump from ~0 to ~1 m at the
-            // exact moment of surfacing, the discontinuity this method exists to remove. An eye
-            // above the fluid is at depth zero, full stop.
-            if (!worldManager.TryGetFluidFamilyAt(eye, out _))
-                return 0.0f;
+            // The exit hysteresis band can include air. Never give the air
+            // cell a metre of fog, or quantise a sloped surface to a voxel.
+            if (!worldManager.TryGetFluidFamilyAt(eye, out var family))
+                return 0f;
 
-            float highestFluidY = eye.y;
-
-            for (float step = DepthProbeStepMeters; step <= FogDepthRampMeters; step += DepthProbeStepMeters)
-            {
-                Vector3 probe = eye;
-                probe.y += step;
-
-                if (!worldManager.TryGetFluidFamilyAt(probe, out _))
-                    return Mathf.Min(Mathf.Floor(highestFluidY) + 1.0f - eye.y, FogDepthRampMeters);
-
-                highestFluidY = probe.y;
-            }
-
-            return FogDepthRampMeters;
+            var cell = VoxelWorldCoordinates.ToBlockPosition(eye);
+            var world = worldManager.World;
+            if (!FluidSubmersion.TryFindSurfaceCellY(world, cell, family,
+                Mathf.CeilToInt(FogDepthRampMeters), out int y)) return 0f;
+            var top = new BlockPosition(cell.X, y, cell.Z);
+            return Mathf.Clamp(FluidSurface.WorldY(world, top, eye.x, eye.z) - eye.y, 0f, FogDepthRampMeters);
         }
 
         void ApplyCameraClear()

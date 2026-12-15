@@ -74,7 +74,7 @@ namespace Meta.XR.BuildingBlocks.Editor
                 message: $"Disable hand pinch detection through OVRInput, which will be deprecated in a future release. " +
                 $"If your project utilizes this behavior, please update your project to use the recommended API for detecting " +
                 $"hand pinches going forward: OVRHand.GetFingerIsPinching.",
-                url: "https://developers.meta.com/horizon/documentation/unity/unity-handtracking-interactions/#pinch",
+                url: "https://developers.meta.com/vr/documentation/unity/unity-handtracking-interactions/#pinch",
                 fix: _ =>
                 {
                     foreach (var buildTarget in BuildTargetsToCheck)

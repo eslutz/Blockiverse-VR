@@ -2,6 +2,9 @@ using System.Collections;
 using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -34,6 +37,191 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator NativeWorldSpaceDocumentOwnsTheRayBeforeGameplay()
+        {
+            var pointer = new GameObject("Journal ray");
+            var panel = new GameObject("Hotbar panel");
+            var world = new GameObject("Voxel behind panel");
+            try
+            {
+                // Native XRI checks the world-space hit for a UIDocument. No canvas or
+                // separate EventSystem raycast is involved in this test.
+                pointer.transform.position = new Vector3(10f, 135f, 10f);
+                panel.SetActive(false);
+                panel.transform.position = pointer.transform.position + Vector3.forward;
+                panel.AddComponent<UnityEngine.UIElements.UIDocument>().enabled = false;
+                var ui = panel.AddComponent<BoxCollider>();
+                ui.size = new Vector3(1f, 1f, 0.02f);
+                panel.SetActive(true);
+                var behind = world.AddComponent<BoxCollider>();
+                world.transform.position = pointer.transform.position + Vector3.forward * 3f;
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(pointer);
+                ray.lineType = XRRayInteractor.LineType.StraightLine;
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(ui));
+                Assert.That(BlockiverseInputRig.RayTargetsUi(ray), Is.True,
+                    "A 3D hit on a UI Toolkit slot must block pickup, placement, item use and turn.");
+
+                ui.enabled = false;
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(behind));
+                Assert.That(BlockiverseInputRig.RayTargetsUi(ray), Is.False, "The world must regain input on exit.");
+            }
+            finally
+            {
+                Object.Destroy(pointer);
+                Object.Destroy(panel);
+                Object.Destroy(world);
+            }
+        }
+
+        static T Dependency<T>(Component owner, string name) where T : class =>
+            (T)owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+
+        [UnityTest]
+        public IEnumerator DetachedEquipmentAndInputCannotClaimAnotherSession()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var oldSession = new GameObject("Local session");
+            var other = new GameObject("Other session");
+            var owner = new GameObject("Local rig");
+            try
+            {
+                var first = oldSession.AddComponent<MultiplayerSurvivalSync>();
+                var rig = owner.AddComponent<BlockiverseInputRig>();
+                var controller = oldSession.AddComponent<CreativeInteractionController>();
+                var bridge = owner.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, null, controller);
+                var tools = owner.AddComponent<BlockiverseEquippedToolPresenter>();
+                var menu = owner.AddComponent<BlockiverseMenuController>();
+                yield return null;
+                Assert.That(Dependency<MultiplayerSurvivalSync>(bridge, "survivalSync"), Is.SameAs(first));
+                Assert.That(Dependency<MultiplayerSurvivalSync>(tools, "survival"), Is.SameAs(first));
+                Assert.That(Dependency<MultiplayerSurvivalSync>(menu, "survivalSync"), Is.SameAs(first));
+                menu.enabled = false;
+                menu.enabled = true;
+                Assert.That(Dependency<MultiplayerSurvivalSync>(menu, "survivalSync"), Is.SameAs(first));
+
+                var second = other.AddComponent<MultiplayerSurvivalSync>();
+                other.AddComponent<CreativeInteractionController>();
+                Object.Destroy(oldSession);
+                yield return null;
+                bridge.enabled = false;
+                bridge.enabled = true;
+                menu.enabled = false;
+                menu.enabled = true;
+                yield return new WaitForSecondsRealtime(1.1f);
+                Assert.That(Dependency<MultiplayerSurvivalSync>(bridge, "survivalSync") == null, Is.True);
+                Assert.That(Dependency<CreativeInteractionController>(bridge, "interactionController") == null, Is.True);
+                Assert.That(Dependency<MultiplayerSurvivalSync>(tools, "survival") == null, Is.True);
+                Assert.That(Dependency<MultiplayerSurvivalSync>(menu, "survivalSync") == null, Is.True);
+                Assert.That(Dependency<System.Func<bool>>(second, "localCrouchStateProvider"), Is.Null);
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(other);
+                if (oldSession != null)
+                    Object.Destroy(oldSession);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisabledWorldFeedbackStaysQuietUntilItsOwnRigResumes()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var rig = Object.FindAnyObjectByType<BlockiverseInputRig>();
+            var audio = rig.GetComponent<BlockiverseAudioCuePlayer>();
+            var vfx = rig.GetComponent<BlockiverseVfxCuePlayer>();
+            var haptics = rig.GetComponent<BlockiverseInteractionHaptics>();
+            var controller = Object.FindAnyObjectByType<CreativeInteractionController>();
+            var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
+            Object.FindAnyObjectByType<BlockiverseMenuController>().EnterGameplay();
+            manager.SetGameMode(WorldGameMode.Creative);
+            controller.SetBlockEditingEnabled(true);
+            yield return null;
+
+            int sounds = 0, dust = 0, pulses = 0;
+            audio.CuePlayed += (cue, _) => { if (cue == BlockiverseAudioCue.BlockBreak) sounds++; };
+            vfx.CuePlayed += (cue, _) => { if (cue == BlockiverseVfxCue.BlockBreakDust) dust++; };
+            haptics.PatternRequested += pattern => { if (pattern.Equals(BlockiverseHapticPattern.BlockBreak)) pulses++; };
+            var cell = new BlockPosition(3, 3, 5);
+            void BreakLog()
+            {
+                manager.World.SetBlock(cell, BlockRegistry.BranchwoodLog);
+                Assert.That(controller.TryBreakBlock(cell), Is.True);
+            }
+
+            BreakLog();
+            Assert.That((sounds, dust, pulses), Is.EqualTo((1, 1, 1)));
+            audio.enabled = vfx.enabled = haptics.enabled = false;
+            audio.Configure(controller);
+            vfx.Configure(controller, vfx.Pool, vfx.FeedbackSettings);
+            haptics.Configure(controller, haptics.DominantHandHaptics);
+            BreakLog();
+            Assert.That((sounds, dust, pulses), Is.EqualTo((1, 1, 1)), "Disabled feedback must stay quiet.");
+
+            audio.enabled = vfx.enabled = haptics.enabled = true;
+            BreakLog();
+            Assert.That((sounds, dust, pulses), Is.EqualTo((2, 2, 2)), "Each effect must resume exactly once.");
+
+            int steps = 0;
+            audio.CuePlayed += (cue, _) => { if (cue == BlockiverseAudioCue.Footstep) steps++; };
+            Assert.That(rig.LocomotionSuppressed, Is.False);
+            rig.GetComponent<BlockiverseLocomotionFeedback>().enabled = false;
+            typeof(BlockiverseInputRig).GetMethod("PlayTeleportCue", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(rig, null);
+            Assert.That(steps, Is.Zero, "Teleport must respect disabled contact feedback.");
+        }
+
+        [UnityTest]
+        public IEnumerator DisablingAnInputBridgeReleasesOnlyItsOwnBindings()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var sceneBridge = Object.FindAnyObjectByType<BlockiverseCreativeInputBridge>();
+            var rig = sceneBridge.GetComponent<BlockiverseInputRig>();
+            var sync = Dependency<MultiplayerSurvivalSync>(sceneBridge, "survivalSync");
+            var controller = Dependency<CreativeInteractionController>(sceneBridge, "interactionController");
+            Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.EqualTo(rig.HeadPoseDriver.transform));
+            sceneBridge.enabled = false;
+            Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.Null);
+            Assert.That(Dependency<System.Func<bool>>(sync, "localCrouchStateProvider"), Is.Null);
+            Assert.That(Dependency<System.Func<BlockPosition, bool>>(controller, "playerOccupancyPredicate"), Is.Null);
+            sceneBridge.Configure(rig, sceneBridge.InteractionRay, controller);
+            Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.Null, "Configuring a disabled rig must stay inert.");
+            sceneBridge.enabled = true;
+            Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.EqualTo(rig.HeadPoseDriver.transform));
+
+            // A replacement can already own the same session when the old bridge is disabled.
+            var replacement = new GameObject("Replacement head");
+            try
+            {
+                System.Func<bool> crouch = () => true;
+                System.Func<BlockPosition, bool> occupied = _ => true;
+                sync.ConfigureLocalTrackedHead(replacement.transform);
+                sync.ConfigureLocalCrouchStateProvider(crouch);
+                controller.ConfigurePlayerOccupancy(occupied);
+                sceneBridge.enabled = false;
+                Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.SameAs(replacement.transform));
+                Assert.That(Dependency<System.Func<bool>>(sync, "localCrouchStateProvider"), Is.SameAs(crouch));
+                Assert.That(Dependency<System.Func<BlockPosition, bool>>(controller, "playerOccupancyPredicate"), Is.SameAs(occupied));
+            }
+            finally
+            {
+                Object.Destroy(replacement);
+                sceneBridge.enabled = true;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BlockEditingToggleHidesAndRestoresTheInteractionRayVisual()
         {
             var bridgeObject = new GameObject("Creative Input Bridge");
@@ -43,7 +231,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 rayObject.transform.SetParent(bridgeObject.transform);
-                XRRayInteractor ray = rayObject.AddComponent<XRRayInteractor>();
+                XRRayInteractor ray = BlockiversePlayModeSceneTestUtility.AddTestRay(rayObject);
                 LineRenderer lineRenderer = rayObject.AddComponent<LineRenderer>();
                 XRInteractorLineVisual lineVisual = rayObject.AddComponent<XRInteractorLineVisual>();
                 CreativeInteractionController controller = controllerObject.AddComponent<CreativeInteractionController>();
@@ -85,7 +273,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 rayObject.transform.SetParent(bridgeObject.transform);
-                XRRayInteractor ray = rayObject.AddComponent<XRRayInteractor>();
+                XRRayInteractor ray = BlockiversePlayModeSceneTestUtility.AddTestRay(rayObject);
                 LineRenderer lineRenderer = rayObject.AddComponent<LineRenderer>();
                 XRInteractorLineVisual lineVisual = rayObject.AddComponent<XRInteractorLineVisual>();
                 BlockiverseInputRig rig = bridgeObject.AddComponent<BlockiverseInputRig>();
@@ -136,7 +324,7 @@ namespace Blockiverse.Tests.PlayMode
 
             CreativeWorldManager manager = worldObject.GetComponent<CreativeWorldManager>();
             VoxelWorldRenderer renderer = worldObject.GetComponent<VoxelWorldRenderer>();
-            BlockiverseCreativeInputBridge[] bridges = Object.FindObjectsByType<BlockiverseCreativeInputBridge>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            BlockiverseCreativeInputBridge[] bridges = Object.FindObjectsByType<BlockiverseCreativeInputBridge>(FindObjectsInactive.Include);
             int activeSceneBridgeCount = 0;
 
             foreach (BlockiverseCreativeInputBridge bridge in bridges)
@@ -305,6 +493,223 @@ namespace Blockiverse.Tests.PlayMode
                 Object.DestroyImmediate(rigObject);
                 Object.DestroyImmediate(actions);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SurvivalRayKeepsBareTriggerMiningAndCancelsOnLostAimOrSelection()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
+            var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
+            var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
+            var controller = Object.FindAnyObjectByType<CreativeInteractionController>();
+            var sceneBridge = Object.FindAnyObjectByType<BlockiverseCreativeInputBridge>();
+            var actions = CreateCreativeBindingActions();
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            var rigObject = new GameObject("Mining test rig");
+            var cell = new GameObject("Mining test cell");
+            var position = new BlockPosition(3, 3, 5);
+            var world = manager.World;
+            var original = world.GetBlock(position);
+            try
+            {
+                sceneBridge.enabled = false;
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                controller.SetBlockEditingEnabled(true);
+                world.SetBlock(position, BlockRegistry.BranchwoodLog);
+                sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
+                sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
+                sync.SetSelectedHotbarSlot(0);
+                int logs = sync.LocalInventory.CountOf(ItemId.BranchwoodLog);
+
+                // The real XRI ray and Input System run against an isolated physics layer.
+                cell.layer = 2;
+                cell.transform.position = new Vector3(3.5f, 3.5f, 5.5f);
+                cell.AddComponent<BoxCollider>();
+                cell.AddComponent<VoxelChunkTarget>().Configure(world);
+                rigObject.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.ToggleToMineEnabled = false;
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var rayObject = new GameObject("Mining test ray");
+                rayObject.transform.SetParent(rigObject.transform, false);
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(rayObject);
+                ray.raycastMask = 1 << cell.layer;
+                ray.enableUIInteraction = false;
+                var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
+                // The network root moves to DontDestroyOnLoad. Bind it just as Boot does
+                // instead of making a temporary rig search unrelated scenes.
+                bridge.Configure(rig, ray, controller, sync);
+                Assert.That(bridge.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
+                float progress = 0;
+                int clears = 0;
+                bridge.MiningProgressChanged += (_, elapsed, _) => progress = elapsed;
+                bridge.MiningProgressCleared += () => clears++;
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(bridge.HarvestTarget, Is.EqualTo(position));
+
+                Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Swing));
+                Press(gamepad.rightTrigger);
+                yield return null;
+                yield return null;
+                Assert.That(progress, Is.Zero, "A distant trigger press must not mine in Swing mode.");
+                Release(gamepad.rightTrigger);
+                yield return null;
+                settings.MiningMethod = SurvivalMiningMethod.Trigger;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                yield return null;
+                Assert.That(progress, Is.GreaterThan(0), "Plain trigger must mine with placement preview hidden.");
+                rayObject.transform.rotation = Quaternion.Euler(0, 90, 0);
+                yield return null;
+                yield return null;
+                Assert.That(bridge.HarvestTarget.HasValue, Is.False);
+                Assert.That(clears, Is.EqualTo(1));
+                Release(gamepad.rightTrigger);
+                rayObject.transform.rotation = Quaternion.identity;
+                yield return null;
+                yield return null;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                sync.SetSelectedHotbarSlot(1);
+                yield return null;
+                Assert.That(clears, Is.EqualTo(2));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+
+                // A rejected use at full health cannot spill through into mining.
+                var health = Object.FindAnyObjectByType<SurvivalVitalsRuntime>().Vitals;
+                Press(gamepad.rightShoulder);
+                yield return null;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(2));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+                yield return null;
+
+                // With a real deficit the same chord heals without damaging the aimed cell.
+                health.ApplyDamage(35);
+                int before = health.CurrentHealth;
+                Press(gamepad.rightTrigger);
+                yield return null;
+                Assert.That(health.CurrentHealth, Is.GreaterThan(before));
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+                Release(gamepad.rightTrigger);
+                Release(gamepad.rightShoulder);
+                yield return null;
+
+                sync.SetSelectedHotbarSlot(0);
+                Press(gamepad.rightTrigger);
+                float limit = Time.realtimeSinceStartup + 8f;
+                while (world.GetBlock(position) != BlockRegistry.Air && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                Release(gamepad.rightTrigger);
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(logs + 1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+                Object.DestroyImmediate(cell);
+                world.SetBlock(position, original);
+                sceneBridge.enabled = true;
+                menu.ShowTitleScreen();
+            }
+            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+        }
+
+        [UnityTest]
+        public IEnumerator SwingFollowThroughAcrossHotbarKeepsWorkButDoesNotExtendTheDeadline()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
+            var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
+            var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
+            var controller = Object.FindAnyObjectByType<CreativeInteractionController>();
+            var sceneBridge = Object.FindAnyObjectByType<BlockiverseCreativeInputBridge>();
+            var actions = CreateCreativeBindingActions();
+            var root = new GameObject("Swing through hotbar");
+            var position = new BlockPosition(3, 3, 5);
+            var world = manager.World;
+            var original = world.GetBlock(position);
+            try
+            {
+                sceneBridge.enabled = false;
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                controller.SetBlockEditingEnabled(true);
+                world.SetBlock(position, BlockRegistry.BranchwoodLog);
+                root.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
+                var settings = root.AddComponent<BlockiverseComfortSettings>();
+                settings.MiningMethod = SurvivalMiningMethod.Swing;
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var head = new GameObject("Tracked head");
+                head.transform.SetParent(root.transform, false);
+                rig.ConfigureHeadPoseDriver(head.AddComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>());
+                var pointer = new GameObject("Swing ray");
+                pointer.transform.SetParent(root.transform, false);
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(pointer);
+                ray.raycastMask = 1 << 2;
+                ray.enableUIInteraction = false;
+                var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, ray, controller, sync);
+                int clears = 0;
+                bridge.MiningProgressCleared += () => clears++;
+                var panel = new GameObject("Hotbar") { layer = 2 };
+                panel.SetActive(false);
+                panel.transform.SetParent(root.transform, false);
+                panel.transform.localPosition = Vector3.forward;
+                panel.AddComponent<UnityEngine.UIElements.UIDocument>().enabled = false;
+                var collider = panel.AddComponent<BoxCollider>();
+                collider.size = new Vector3(1, 1, .02f);
+                panel.SetActive(true);
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(BlockiverseInputRig.RayTargetsUi(ray), Is.True);
+
+                // Seed just the already-confirmed contact. Use the real XRI ray and
+                // Update loop rather than depending on frame rate to time a stroke.
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var type = typeof(BlockiverseCreativeInputBridge);
+                var updateBridge = type.GetMethod("Update", flags);
+                type.GetField("swingCell", flags).SetValue(bridge, position);
+                type.GetField("swingBlock", flags).SetValue(bridge, BlockRegistry.BranchwoodLog);
+                var expiry = type.GetField("swingExpiry", flags);
+                double deadline = Time.unscaledTimeAsDouble + 1.25;
+                expiry.SetValue(bridge, deadline);
+                updateBridge.Invoke(bridge, null);
+                Assert.That(type.GetProperty("WorldActionAllowed", flags).GetValue(bridge), Is.False);
+                Assert.That(bridge.HarvestTarget, Is.EqualTo(position));
+                Assert.That(clears, Is.Zero);
+                Assert.That((double)expiry.GetValue(bridge), Is.EqualTo(deadline));
+                expiry.SetValue(bridge, Time.unscaledTimeAsDouble);
+                updateBridge.Invoke(bridge, null);
+                Assert.That(clears, Is.EqualTo(1));
+                Assert.That(bridge.HarvestTarget, Is.Null);
+                Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(actions);
+                world.SetBlock(position, original);
+                sceneBridge.enabled = true;
+                menu.ShowTitleScreen();
+            }
+            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
         }
 
         static InputActionAsset CreateTestActions()

@@ -2,7 +2,9 @@
   "name": "Blockiverse.Tests.MetaPlatform.EditMode",
   "rootNamespace": "Blockiverse.Tests.EditMode.MetaPlatform",
   "references": [
+    "Blockiverse.Core",
     "Blockiverse.MetaPlatform",
+    "Oculus.Platform",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

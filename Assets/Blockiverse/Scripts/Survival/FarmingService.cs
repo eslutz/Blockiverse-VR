@@ -236,11 +236,11 @@ namespace Blockiverse.Survival
             bool waterNearby = hasFreshwaterNearby?.Invoke(world, position) ?? true;
             if (!waterNearby)
             {
-                if (inventory == null || !inventory.Remove(ItemId.CleanWaterFlask, 1))
+                int waterSlot = inventory?.FindFirstSlot(ItemId.CleanWaterFlask) ?? -1;
+                if (waterSlot < 0)
                     return FarmingResult.RequiresWater;
 
-                // Flasks stack to 1, so the consume above freed a slot and the return cannot fail.
-                inventory.TryAddAll(new ItemStack(ItemId.WaterFlask, 1));
+                inventory.SetSlot(waterSlot, new ItemStack(ItemId.WaterFlask, 1));
             }
 
             world.SetBlock(position, BlockRegistry.TendedSoil);

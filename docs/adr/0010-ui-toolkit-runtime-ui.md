@@ -455,15 +455,30 @@ style is ever written. `ScreenLifecycleContractEditModeTests` now enforces both,
 control that fails if the base class stops owning those messages — otherwise the guard would sit
 there passing vacuously after the thing it protects has moved.
 
+### Field Journal on Quest (2026-12-12)
+
+The two approved compact variants share one set of documents, controllers and native
+XR controls. Light is the default. The player's saved Comfort choice sets the
+`.journal-dark` class independently of simulated daylight. `Tokens.uss` maps existing
+`--hs-*` properties to both palettes. Keeping the property names allows individual
+screens and modals to use the same colours without duplicating the style sheets.
+
+The clock, health panel and single recipe pin use noninteractive HUD placements.
+At unit scale the clock and health start 0.588 m left of centre. The tilted recipe
+paper pivots at its top right, 0.588 m right of centre. Those offsets scale with the
+existing UI preference. The ten interactive hotbar positions are unchanged.
+`JournalSlotNames` handles transient pointer and focus labels independently from slot
+selection. `IWorldStorageFrontend` binds the active placed inventory or station before
+the router opens its screen. Hiding a view releases its visit and clears focus text.
+
+[Validation and device checks](../testing/quest-modernization.md) cover native menu
+interaction, the two palettes, placement, station and storage updates, and input modes.
+
 ## Open
 
-- **No device validation exists yet for any of this.** This ADR ratifies a direction
-  and records a verified API surface; it records no headset evidence. The Phase 1 proof
-  panel is what converts it from reasoned to measured, and until that proof passes on
-  hardware, no production screen may be migrated.
-- **Quest 3S is not currently attachable.** Only a Quest 3 (`eureka`) is connected.
-  Every claim in this migration about 3S is unvalidated until a 3S is available, and
-  3S is the target that decides the performance questions.
+- Validate the updated menus on Quest 3 and Quest 3S. Simulator and desktop runs cover
+  navigation and layout. Eye comfort, tracking, readability in motion and frame time
+  still need physical-device checks on each model.
 - **No UI performance baseline exists.** `docs/testing/performance/` still holds no
   committed capture, so "no sustained regression" has nothing to compare against yet.
   Capturing that baseline is Phase 0 work and is tracked in

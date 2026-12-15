@@ -196,6 +196,53 @@ namespace Blockiverse.Tests.EditMode
                 "Three cells above the start is as far as the scan may look when it is given a budget of three.");
         }
 
+        [TestCase(FluidFamily.Freshwater, 1.2f)]
+        [TestCase(FluidFamily.Brine, 1.7f)]
+        [TestCase(FluidFamily.Emberflow, 2.1f)]
+        public void DeepLandingPutsTheTorsoAtTheSwimLimitAndEyesAboveTheWater(FluidFamily family, float height)
+        {
+            VoxelWorld world = CreateWorldWithFluidColumn(family, 1, 6);
+            var top = new BlockPosition(4, 6, 4);
+            Assert.That(FluidSubmersion.TryGetLandingBaseY(world, top,
+                4.5f, 4.5f, height, .3f, .02f, height, out float y), Is.True);
+            float torso = y + .02f + height * FluidSubmersion.BodySampleCapsuleFraction;
+            Assert.That(torso, Is.EqualTo(7f - FluidSubmersion.SurfaceBodyMarginMeters).Within(.001f));
+            Assert.That(y + height, Is.GreaterThan(7f + FluidSubmersion.EyeHysteresisMeters));
+        }
+
+        [Test]
+        public void ShallowLandingUsesTheFloorAndRejectsFloodingTheEyes()
+        {
+            VoxelWorld world = CreateWorldWithFluidColumn(FluidFamily.Freshwater, 6, 6);
+            var top = new BlockPosition(4, 6, 4);
+            var floor = new BlockPosition(4, 5, 4);
+            bool CanLand(float eyes, out float y) => FluidSubmersion.TryGetLandingBaseY(
+                world, top, 4.5f, 4.5f, 1.7f, .3f, .02f, eyes, out y);
+            Assert.That(CanLand(1.7f, out _), Is.False, "An unsupported sheet is not a floor.");
+            world.SetBlock(floor, BlockRegistry.MeadowTurf);
+            Assert.That(CanLand(1.7f, out float y), Is.True);
+            Assert.That(y, Is.EqualTo(6f));
+            Assert.That(CanLand(1f, out _), Is.False);
+            world.SetBlock(new BlockPosition(4, 7, 4), BlockRegistry.Freshwater);
+            Assert.That(CanLand(1.7f, out _), Is.False, "The collider no longer marks the surface.");
+        }
+
+        [Test]
+        public void LandingBesideAShelfUsesTheSameCircularFootprintAsSwimming()
+        {
+            VoxelWorld world = CreateWorldWithFluidColumn(FluidFamily.Freshwater, 1, 6);
+            world.SetBlock(new BlockPosition(5, 5, 5), BlockRegistry.MeadowTurf);
+            var top = new BlockPosition(4, 6, 4);
+            float Arrive(float point)
+            {
+                Assert.That(FluidSubmersion.TryGetLandingBaseY(world, top,
+                    point, point, 1.8f, .3f, .02f, 1.8f, out float y), Is.True);
+                return y;
+            }
+            Assert.That(Arrive(4.8f), Is.EqualTo(6f));
+            Assert.That(Arrive(4.75f), Is.LessThan(6f));
+        }
+
         static VoxelWorld CreateWorldWithFluidColumn(FluidFamily family, int fromY, int toY)
         {
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 2);

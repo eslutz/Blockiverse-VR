@@ -16,11 +16,15 @@ namespace Blockiverse.VR
     public sealed class BlockiverseInteractionHaptics : MonoBehaviour, IBlockiverseInteractionHaptics
     {
         [SerializeField] CreativeInteractionController interactionController;
+        SceneBinding<CreativeInteractionController> controllerBinding;
         [SerializeField] MultiplayerSurvivalSync survivalSync;
         [SerializeField] SurvivalVitalsRuntime vitalsRuntime;
         [SerializeField] BlockiverseControllerHaptics dominantHandHaptics;
         [SerializeField] BlockiverseFeedbackSettings feedbackSettings;
 
+        BlockiverseInputRig inputRig;
+        SceneBinding<MultiplayerSurvivalSync> syncBinding;
+        SceneBinding<SurvivalVitalsRuntime> vitalsBinding;
         bool subscribed;
         bool subscribedToSurvival;
         bool subscribedToVitals;
@@ -29,13 +33,17 @@ namespace Blockiverse.VR
         public event Action UiClickRequested;
         public event Action<BlockiverseHapticPattern> PatternRequested;
         public CreativeInteractionController InteractionController => interactionController;
-        public BlockiverseControllerHaptics DominantHandHaptics => dominantHandHaptics;
+        public BlockiverseControllerHaptics DominantHandHaptics => inputRig == null
+            ? dominantHandHaptics
+            : inputRig.ActiveUiHand == BlockiverseControllerRole.Left
+                ? inputRig.LeftControllerHaptics
+                : inputRig.RightControllerHaptics;
         public BlockiverseFeedbackSettings FeedbackSettings => feedbackSettings;
 
         public void Configure(CreativeInteractionController controller, BlockiverseControllerHaptics haptics)
         {
             Unsubscribe();
-            interactionController = controller;
+            controllerBinding.Assign(ref interactionController, controller);
             dominantHandHaptics = haptics;
             Subscribe();
         }
@@ -43,7 +51,7 @@ namespace Blockiverse.VR
         public void ConfigureVitalsRuntime(SurvivalVitalsRuntime runtime)
         {
             UnsubscribeVitals();
-            vitalsRuntime = runtime;
+            vitalsBinding.Assign(ref vitalsRuntime, runtime);
             SubscribeVitals();
         }
 
@@ -57,6 +65,9 @@ namespace Blockiverse.VR
             UiTickRequested?.Invoke();
             SendPattern(BlockiverseHapticPattern.UiTick);
         }
+
+        public void PlayCraftResult(bool succeeded) =>
+            SendPattern(succeeded ? BlockiverseHapticPattern.CraftSuccess : BlockiverseHapticPattern.CraftFail);
 
         public void PlayUiClick()
         {
@@ -77,24 +88,23 @@ namespace Blockiverse.VR
 
         void DiscoverDependencies()
         {
+            inputRig = GetComponentInParent<BlockiverseInputRig>();
             if (dominantHandHaptics == null)
                 dominantHandHaptics = GetComponentInChildren<BlockiverseControllerHaptics>(true);
 
             if (feedbackSettings == null)
                 feedbackSettings = GetComponent<BlockiverseFeedbackSettings>();
 
-            if (interactionController == null && Application.isPlaying)
-                interactionController = FindFirstObjectByType<CreativeInteractionController>();
+            controllerBinding.Resolve(this, ref interactionController);
 
-            if (survivalSync == null && Application.isPlaying)
-                survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-
-            if (vitalsRuntime == null && Application.isPlaying)
-                vitalsRuntime = FindFirstObjectByType<SurvivalVitalsRuntime>(FindObjectsInactive.Include);
+            syncBinding.Resolve(this, ref survivalSync, FindObjectsInactive.Include);
+            vitalsBinding.Resolve(this, ref vitalsRuntime, FindObjectsInactive.Include);
         }
 
         void Subscribe()
         {
+            if (!isActiveAndEnabled)
+                return;
             if (!subscribed && interactionController != null)
             {
                 interactionController.BlockMutationApplied += OnBlockMutationApplied;
@@ -125,7 +135,7 @@ namespace Blockiverse.VR
 
         void SubscribeVitals()
         {
-            if (subscribedToVitals || vitalsRuntime == null)
+            if (!isActiveAndEnabled || subscribedToVitals || vitalsRuntime == null)
                 return;
 
             vitalsRuntime.LocalPlayerDamaged += OnLocalPlayerDamaged;
@@ -160,6 +170,11 @@ namespace Blockiverse.VR
                 case SurvivalCommandKind.HarvestResource:
                     SendPattern(BlockiverseHapticPattern.BlockBreak);
                     break;
+                case SurvivalCommandKind.PickupItem:
+                case SurvivalCommandKind.DropItem:
+                case SurvivalCommandKind.UseConsumable:
+                    SendPattern(BlockiverseHapticPattern.UiClick);
+                    break;
                 case SurvivalCommandKind.PlaceBlock:
                 case SurvivalCommandKind.StripLog:
                 case SurvivalCommandKind.TillSoil:
@@ -186,9 +201,6 @@ namespace Blockiverse.VR
 
         void OnBlockMutationApplied(BlockChange change)
         {
-            if (dominantHandHaptics == null)
-                return;
-
             SendPattern(
                 change.NewBlock == BlockRegistry.Air
                     ? BlockiverseHapticPattern.BlockBreak
@@ -197,15 +209,15 @@ namespace Blockiverse.VR
 
         void SendPattern(BlockiverseHapticPattern pattern)
         {
+            if (!isActiveAndEnabled || (inputRig != null && inputRig.InputSuspended))
+                return;
             PatternRequested?.Invoke(pattern);
 
-            if (dominantHandHaptics == null)
+            BlockiverseControllerHaptics receiver = DominantHandHaptics;
+            if (receiver == null)
                 return;
 
-            dominantHandHaptics.SendPattern(
-                feedbackSettings != null
-                    ? pattern.Scale(feedbackSettings.ResolveHapticIntensity())
-                    : pattern);
+            receiver.SendPattern(pattern, feedbackSettings);
         }
     }
 }

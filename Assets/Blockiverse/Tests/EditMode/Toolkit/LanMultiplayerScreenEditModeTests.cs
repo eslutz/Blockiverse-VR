@@ -1,7 +1,9 @@
 using System.Reflection;
+using Blockiverse.Core;
 using Blockiverse.MetaPlatform;
 using Blockiverse.Networking;
 using Blockiverse.UI;
+using Blockiverse.UI.Toolkit;
 using NUnit.Framework;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -25,6 +27,56 @@ namespace Blockiverse.Tests.EditMode
         LanMultiplayerScreenController controller;
         VisualElement root;
 
+        void InvokeInviteAction(string action) =>
+            typeof(LanMultiplayerScreenController).GetMethod(action,
+                BindingFlags.NonPublic | BindingFlags.Instance).Invoke(controller, null);
+
+        sealed class TestPlatform : IQuestInvitePlatform
+        {
+            public bool Eligible => true;
+            public void Poll(QuestInvites target) { }
+            public void Publish(string lobby, System.Action<bool> complete) => complete(true);
+            public void Panel(System.Action<bool> complete) => complete(true);
+            public void Clear() { }
+        }
+
+        [Test]
+        public void QuestInviteRequiresMatchingBeaconAndLeavesManualJoinAvailable()
+        {
+            var prior = QuestInvites.Platform;
+            try
+            {
+                QuestInvites.Platform = new TestPlatform();
+                var session = CreateSession();
+                var discovery = session.gameObject.AddComponent<BlockiverseLanDiscovery>();
+                controller.Configure(session);
+                controller.ConfigureDiscovery(discovery);
+                root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(DocumentPath).Instantiate();
+                controller.AttachForTest(root);
+                controller.SetVisible(true, true);
+                string id = System.Guid.NewGuid().ToString("N");
+                discovery.Invites.Receive(QuestInvites.Destination, id, Time.realtimeSinceStartupAsDouble);
+                InvokeInviteAction("RefreshInvites");
+                var invite = root.Q<Button>("bv-quest-invite");
+                Assert.IsFalse(invite.enabledSelf);
+                Assert.IsTrue(root.Q<Button>("bv-lan-join").enabledSelf);
+                discovery.ApplyBeacon(BlockiverseLanDiscoveryBeacon.Encode(7777, 1, 2, "Host",
+                    session.Config.JoinCode, id), "192.168.1.7");
+                InvokeInviteAction("RefreshInvites");
+                Assert.IsTrue(invite.enabledSelf);
+                Assert.IsFalse(session.NetworkManager.IsListening);
+                InvokeInviteAction("CancelInvite");
+                InvokeInviteAction("RefreshInvites");
+                Assert.IsNull(discovery.Invites.Pending);
+                Assert.AreEqual(DisplayStyle.None, invite.style.display.value);
+            }
+            finally
+            {
+                controller.SetVisible(false, false);
+                QuestInvites.Platform = prior;
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {
@@ -32,7 +84,7 @@ namespace Blockiverse.Tests.EditMode
             controller = screenObject.AddComponent<LanMultiplayerScreenController>();
 
             VisualTreeAsset tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(DocumentPath);
-            Assert.That(tree, Is.Not.Null, "LanMultiplayerScreen.uxml did not load — document path drifted.");
+            Assert.That(tree, Is.Not.Null, "LanMultiplayerScreen.uxml did not load â€” document path drifted.");
             root = tree.Instantiate();
             controller.AttachForTest(root);
         }
@@ -55,7 +107,7 @@ namespace Blockiverse.Tests.EditMode
         public void DocumentBindsEveryNamedElement()
         {
             Assert.That(controller.IsBound, Is.True,
-                "OnAttach reported missing elements — UXML names drifted from the controller.");
+                "OnAttach reported missing elements â€” UXML names drifted from the controller.");
             Assert.That(root.Q<Button>("bv-lan-host"), Is.Not.Null);
             Assert.That(root.Q<Label>("bv-lan-status"), Is.Not.Null);
             Assert.That(root.Q<Button>("bv-lan-discovery-slot-4"), Is.Not.Null);
@@ -112,6 +164,39 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void LiveNoticeTracksPlatformAccessWithoutReplacingTheConnectionMessage()
+        {
+            var saved = BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback;
+            bool available = false;
+            BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback = () => available;
+            try
+            {
+                controller.Configure(CreateSession());
+                controller.SetVisible(true, true);
+                controller.RefreshStatus();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var tick = controller.GetType().GetMethod("Update", flags);
+                var original = "Connection interrupted";
+                controller.GetType().GetMethod("SetStatus", flags).Invoke(controller, new object[] { original });
+                var status = root.Q<Label>("bv-lan-status");
+                string expected = UiText.Format(BlockiverseLocalization.Keys.LanAgePolicyNotice, original);
+                Assert.That(status.text, Is.EqualTo(expected).And.Not.EqualTo(original));
+                available = true;
+                tick.Invoke(controller, null);
+                Assert.That(status.text, Is.EqualTo(original));
+                available = false;
+                tick.Invoke(controller, null);
+                tick.Invoke(controller, null);
+                Assert.That(status.text, Is.EqualTo(expected));
+            }
+            finally
+            {
+                BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback = saved;
+                controller.SetVisible(false, false);
+            }
+        }
+
+        [Test]
         public void ChildAccountStatusMentionsFallbackIdentityBehavior()
         {
             BlockiverseUserAgeCategoryService.SetCurrentForTests(new BlockiverseUserAgeCategoryState(
@@ -131,6 +216,47 @@ namespace Blockiverse.Tests.EditMode
             controller.RefreshStatus();
 
             Assert.That(root.Q<Label>("bv-lan-status").text.ToLowerInvariant(), Does.Contain("fallback identity"));
+        }
+
+        [TestCase(BlockiverseServerAuthGate.ReasonPlayerHelloRequired, "Player setup timed out")]
+        [TestCase(BlockiverseServerAuthGate.ReasonSecretRequired, "needs a password")]
+        [TestCase(BlockiverseServerAuthGate.ReasonSecretRejected, "password was declined")]
+        [TestCase(BlockiverseServerAuthGate.ReasonIdentityRequired, "requires a verified")]
+        [TestCase(BlockiverseServerAuthGate.ReasonIdentityRejected, "verify your account")]
+        [TestCase(BlockiverseServerAuthGate.ReasonBanned, "blocked your account")]
+        public void ServerRefusalsOfferAnActionWithoutExposingInternalCodes(string code, string expected)
+        {
+            BlockiverseNetworkSession session = CreateSession();
+            SetAutoProperty(session, nameof(BlockiverseNetworkSession.HasConnectedAsClient), true);
+            SetAutoProperty(session, nameof(BlockiverseNetworkSession.CurrentState), BlockiverseConnectionState.Disconnected);
+            SetAutoProperty(session, nameof(BlockiverseNetworkSession.LastDisconnectReason), code);
+
+            controller.Configure(session);
+            controller.RefreshStatus();
+
+            Label status = root.Q<Label>("bv-lan-status");
+            Assert.That(status.text, Does.Contain(expected).And.Not.Contain(code).And.Not.Contain("host disconnected"));
+            Assert.That(status.ClassListContains("hs-status--rejected"), Is.True);
+            Assert.That(LanMultiplayerScreenController.DescribeDisconnectReason(code), Does.Contain(expected));
+        }
+
+        [Test]
+        public void PeerTextIsPlainSingleLineAndBoundedWithoutBreakingSurrogatePairs()
+        {
+            Assert.That(root.Q<Label>("bv-lan-status").enableRichText, Is.False);
+            for (int i = 1; i <= 4; i++)
+            {
+                Assert.That(root.Q<Button>($"bv-lan-discovery-slot-{i}").enableRichText, Is.False);
+                Assert.That(root.Q<Button>($"bv-lan-bookmark-slot-{i}").enableRichText, Is.False);
+            }
+
+            const string peerMessage = "<b>abc</b>\n\u202Eef\u2028\u0001";
+            Assert.That(LanMultiplayerScreenController.DescribeDisconnectReason(peerMessage), Is.EqualTo("<b>abc</b>ef"));
+            Assert.That(BlockiverseLanDiscoveryBeacon.SanitizeHostName(peerMessage), Is.EqualTo("<b>abc</b>ef"));
+            string prefix = new string('a', 95);
+            Assert.That(LanMultiplayerScreenController.DescribeDisconnectReason(prefix + "\U0001F333!"), Is.EqualTo(prefix));
+            Assert.That(BlockiverseLanDiscoveryBeacon.SanitizeHostName("Tree \U0001F333"), Is.EqualTo("Tree \U0001F333"));
+            Assert.That(BlockiverseLanDiscoveryBeacon.SanitizeHostName("\ud800|"), Is.EqualTo("LAN Host"));
         }
 
         [Test]
@@ -189,6 +315,37 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(root.Q<Button>("bv-lan-host").enabledSelf, Is.False);
             Assert.That(root.Q<Button>("bv-lan-join").enabledSelf, Is.False);
             Assert.That(root.Q<Button>("bv-lan-stop").enabledSelf, Is.False);
+        }
+
+        [TestCase("127.0.0.1:7902", "127.0.0.1:7902")]
+        [TestCase("[::1]:7902", "[::1]:7902")]
+        [TestCase("server.local:7902", "server.local:7902")]
+        public void ReconnectShowsOnePortAndKeepsBrackets(string address, string endpoint)
+        {
+            var session = CreateSession();
+            session.Configure(BlockiverseNetworkConfig.Default.WithPort(7902));
+            SetAutoProperty(session, nameof(BlockiverseNetworkSession.CurrentState), BlockiverseConnectionState.Disconnected);
+            SetAutoProperty(session, nameof(BlockiverseNetworkSession.HasConnectedAsClient), true);
+            SetAutoProperty(controller, nameof(controller.LastJoinAddress), address);
+            controller.Configure(session);
+
+            string text = root.Q<Label>("bv-lan-status").text;
+            Assert.That(text, Does.Contain(endpoint).And.Not.Contain(":7902:7902"));
+        }
+
+        [Test]
+        public void InvalidAddressDoesNotReplaceThePreviousDestination()
+        {
+            var session = CreateSession();
+            controller.Configure(session);
+            const string previous = "server.local:7902";
+            SetAutoProperty(controller, nameof(controller.LastJoinAddress), previous);
+            root.Q<TextField>("bv-lan-address").value = "other:65536";
+            controller.JoinLanSession();
+
+            Assert.That(controller.LastJoinAddress, Is.EqualTo(previous));
+            Assert.That(session.NetworkManager.IsListening, Is.False);
+            Assert.That(root.Q<Label>("bv-lan-status").text, Does.Contain("1 to 65535"));
         }
 
         [Test]

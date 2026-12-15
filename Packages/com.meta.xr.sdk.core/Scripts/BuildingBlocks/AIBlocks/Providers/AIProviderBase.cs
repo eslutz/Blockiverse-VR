@@ -59,7 +59,7 @@ namespace Meta.XR.BuildingBlocks.AIBlocks
     /// <see cref="UnityInferenceEngineProvider"/>. See the "AI Building Blocks" guide for usage patterns.
     /// </summary>
     /// <remarks>
-    /// Guide: [AI Building Blocks Overview](https://developers.meta.com/horizon/documentation/unity/unity-ai-building-blocks-overview/)
+    /// Guide: [AI Building Blocks Overview](https://developers.meta.com/vr/documentation/unity/unity-ai-building-blocks-overview/)
     /// Providers advertise supported execution via <see cref="SupportedInferenceTypes"/> and
     /// <see cref="DefaultSupportedTypes"/>; editor tooling reads these to enable/disable features.
     /// </remarks>

@@ -33,7 +33,7 @@ namespace Blockiverse.MetaAvatars
 
         static bool TryReadController(XRController controller, ref OvrAvatarControllerState state)
         {
-            if (controller == null || !controller.added)
+            if (!BlockiverseXriInputTrackingDelegate.Tracked(controller))
                 return false;
 
             state.isActive = true;

@@ -9,23 +9,25 @@ namespace Blockiverse.Core
         public const string AiSimplified = "ai_simplified";
         public const string Ai = "ai";
 
-        public const string Default = Enhanced;
+        public const string Grove = "grove";
+        public const string Default = Grove;
 
         public static readonly string[] MenuOptions =
         {
+            Grove,
             Enhanced,
-            AiSimplified,
-            Ai,
-            Original,
         };
 
         public static readonly string[] All =
         {
+            Grove,
             Original,
             Enhanced,
             AiSimplified,
             Ai,
         };
+
+        public static bool IsArchived(string id) => id is Original or AiSimplified or Ai;
 
         public static string Normalize(string textureSet)
         {

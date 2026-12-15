@@ -72,6 +72,7 @@ namespace Blockiverse.Networking
 
         public void Configure(BlockiverseNetworkSession targetSession, ushort port = 0)
         {
+            if (session != targetSession) Invites.Disable();
             session = targetSession;
 
             if (port != 0 && port != discoveryPort)
@@ -89,8 +90,16 @@ namespace Blockiverse.Networking
                 session = GetComponent<BlockiverseNetworkSession>();
         }
 
+        public QuestInvites Invites { get; } = new QuestInvites();
+
+        void OnApplicationPause(bool paused)
+        {
+            Invites.Suspend(paused);
+        }
+
         void OnDisable()
         {
+            Invites.Disable();
             listenRequested = false;
             ReleaseSocket();
         }
@@ -173,6 +182,14 @@ namespace Blockiverse.Networking
 
         void Update()
         {
+            if (QuestInvites.Platform != null)
+            {
+                bool hosting = IsHostingSession() && IsBroadcasting && IsListening &&
+                    session.NetworkManager != null && session.NetworkManager.IsListening &&
+                    !session.NetworkManager.ShutdownInProgress;
+                bool available = hosting && session.NetworkManager.ConnectedClientsIds.Count < session.Config.MaxPlayers;
+                Invites.Tick(available, Time.realtimeSinceStartupAsDouble);
+            }
             Tick(Time.unscaledDeltaTime);
         }
 
@@ -253,6 +270,13 @@ namespace Blockiverse.Networking
 
             try
             {
+                // Keep the original signed packet for older clients.
+                if (Invites.Lobby != null)
+                {
+                    socket.Send(payload, payload.Length, new IPEndPoint(IPAddress.Broadcast, discoveryPort));
+                    payload = BlockiverseLanDiscoveryBeacon.Encode(config.Port, playerCount,
+                        config.MaxPlayers, ResolveHostName(), config.JoinCode, Invites.Lobby);
+                }
                 socket.Send(payload, payload.Length, new IPEndPoint(IPAddress.Broadcast, discoveryPort));
                 SentBeaconCount++;
             }
@@ -380,6 +404,7 @@ namespace Blockiverse.Networking
                 bool contentChanged =
                     trackedSessions[index].Session.PlayerCount != discovered.PlayerCount ||
                     trackedSessions[index].Session.MaxPlayers != discovered.MaxPlayers ||
+                    trackedSessions[index].Session.Lobby != discovered.Lobby ||
                     trackedSessions[index].Session.HostName != discovered.HostName;
 
                 trackedSessions[index] = tracked;

@@ -1,9 +1,6 @@
 using System;
 using Blockiverse.Core;
-using Oculus.Platform;
 using UnityEngine;
-using OculusCore = Oculus.Platform.Core;
-using OculusRequest = Oculus.Platform.Request;
 
 namespace Blockiverse.MetaPlatform
 {
@@ -20,37 +17,76 @@ namespace Blockiverse.MetaPlatform
         static BlockiverseUserAgeCategoryService()
         {
             BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback = () =>
-                BlockiversePlatformFeaturePolicy.CanUseMetaSocialFeature(current.Category);
+                BlockiverseMetaPlatformRuntime.CanUseProfile;
         }
 
+        static BlockiverseUserAgeCategoryService sessionOwner;
         IUserAgeCategoryClient client;
+        bool ownsSession;
         bool requestedThisSession;
+        bool waitingForNetwork;
+        int requestGeneration;
+        double callbackDeadline;
 
         public static BlockiverseUserAgeCategoryState Current => current;
         public static event Action<BlockiverseUserAgeCategoryState> Changed;
 
         public bool RequestedThisSession => requestedThisSession;
 
-        public void ConfigureForTests(IUserAgeCategoryClient testClient)
+#if UNITY_INCLUDE_TESTS
+        Func<bool> readyForTests;
+
+        public void ConfigureForTests(IUserAgeCategoryClient testClient, Func<bool> ready = null)
         {
             client = testClient;
+            readyForTests = ready;
         }
+#endif
 
         public void RefreshOncePerSession()
         {
-            if (requestedThisSession)
+            if (requestedThisSession || (ownsSession && sessionOwner != this))
                 return;
 
-            requestedThisSession = true;
+            // A second Boot can start before the outgoing scene and its pending
+            // callbacks are gone. Only the current owner can update profile eligibility.
+            if (sessionOwner != this)
+            {
+                ownsSession = true;
+                sessionOwner = this;
+                current = BlockiverseUserAgeCategoryState.Unknown(BlockiverseUserAgeCategorySource.None, "Waiting for Meta.");
+            }
 
             if (client == null && UnityEngine.Application.internetReachability == NetworkReachability.NotReachable)
             {
+                requestedThisSession = true;
+                waitingForNetwork = true;
                 ApplyOfflineFallback();
                 return;
             }
 
+            // Platform 210 returns no request before initialization. Wait for
+            // readiness without spending this session's live lookup or blocking Boot.
+            bool ready = BlockiverseMetaPlatformRuntime.CanRequestAge;
+#if UNITY_INCLUDE_TESTS
+            ready = readyForTests?.Invoke() ?? ready;
+#endif
+            if (!ready)
+                return;
+
+            requestedThisSession = true;
             client ??= new OculusUserAgeCategoryClient();
-            client.Get(ApplyResult);
+            int generation = ++requestGeneration;
+            callbackDeadline = Time.realtimeSinceStartupAsDouble + 20.0;
+            client.Get(state =>
+            {
+                if (this == null || sessionOwner != this || generation != requestGeneration)
+                    return;
+
+                requestGeneration++;
+                callbackDeadline = 0;
+                ApplyResult(state);
+            });
         }
 
         void Awake()
@@ -58,12 +94,39 @@ namespace Blockiverse.MetaPlatform
             RefreshOncePerSession();
         }
 
+        void OnDestroy()
+        {
+            if (sessionOwner != this)
+                return;
+
+            sessionOwner = null;
+            current = BlockiverseUserAgeCategoryState.Unknown(BlockiverseUserAgeCategorySource.None, "Session ended.");
+        }
+
         void Update()
         {
+            if (sessionOwner != this)
+                return;
+
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (OculusCore.IsInitialized())
-                OculusRequest.RunCallbacks();
+            BlockiverseMetaPlatformRuntime.TickEntitlement();
 #endif
+            if (waitingForNetwork && UnityEngine.Application.internetReachability != NetworkReachability.NotReachable)
+            {
+                waitingForNetwork = false;
+                requestedThisSession = false;
+            }
+            if (!requestedThisSession)
+                RefreshOncePerSession();
+
+            if (callbackDeadline > 0 && Time.realtimeSinceStartupAsDouble >= callbackDeadline)
+            {
+                callbackDeadline = 0;
+                // Still accept a late live result. Neither cached nor unknown can authorize
+                // profile calls while the platform is recovering.
+                ApplyResult(BlockiverseUserAgeCategoryState.Unknown(
+                    BlockiverseUserAgeCategorySource.Error, "Meta age category request timed out."));
+            }
         }
 
         void ApplyOfflineFallback()
@@ -90,20 +153,21 @@ namespace Blockiverse.MetaPlatform
             }
 
             Debug.Log(
-                $"[BlockiverseUserAgeCategoryService] Age category resolved as {current.Category} from {current.Source}.",
+                $"[MetaPlatform] Policy source {current.Source} at {Time.realtimeSinceStartupAsDouble:0.00}s.",
                 this);
             Changed?.Invoke(current);
         }
 
+#if UNITY_INCLUDE_TESTS
         public static void ResetForTests()
         {
+            sessionOwner = null;
             current = BlockiverseUserAgeCategoryState.Unknown(
                 BlockiverseUserAgeCategorySource.None,
                 "Not requested.");
             Changed = null;
         }
 
-#if UNITY_INCLUDE_TESTS
         public static void SetCurrentForTests(BlockiverseUserAgeCategoryState state)
         {
             current = state;

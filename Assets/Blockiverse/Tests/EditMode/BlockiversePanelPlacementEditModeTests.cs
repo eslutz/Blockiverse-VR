@@ -111,6 +111,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void FollowHeightUsesTheMenuOffsetAndIgnoresSmallHeadMotion()
+        {
+            var head = new Vector3(0f, 6f, 0f);
+            const float offset = WorldSpaceUiPlacementController.MenuVerticalOffsetMeters;
+            var panel = BlockiversePanelPlacement.FollowTargetPose(head, Vector3.forward, .95f, 0f, offset);
+            bool NeedsGlide(float y) => BlockiversePanelPlacement.ShouldRecenter(panel,
+                head + Vector3.up * y, Vector3.forward, .95f, 30f, 1.5f, offset);
+
+            Assert.That(NeedsGlide(0f), Is.False);
+            Assert.That(NeedsGlide(.08f), Is.False);
+            Assert.That(NeedsGlide(-.08f), Is.False);
+            Assert.That(NeedsGlide(-.55f), Is.True);
+            Assert.That(NeedsGlide(.55f), Is.True);
+        }
+
+        [Test]
         public void SmoothTowardConvergesWithoutOvershoot()
         {
             var start = new Pose(Vector3.zero, Quaternion.identity);

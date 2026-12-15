@@ -64,16 +64,16 @@ namespace Blockiverse.Core
 
         /// <summary>
         /// Where packs are read from. Computed once because
-        /// <see cref="Application.persistentDataPath"/> is fixed for the life of the process and
+        /// <see cref="BlockiversePlayerStorage.Root"/> is fixed for the life of the process and
         /// is not cheap.
         /// </summary>
         public static string PackRoot =>
-            packRootOverride ?? Path.Combine(Application.persistentDataPath, PackRootDirectoryName);
+            packRootOverride ?? Path.Combine(BlockiversePlayerStorage.Root, PackRootDirectoryName);
 
         /// <summary>
         /// Points the library at a temporary directory. Mirrors
         /// <c>BlockiverseTrace.SetDiagnosticsDirectoryForTesting</c> so that no test ever writes
-        /// into the real <see cref="Application.persistentDataPath"/>.
+        /// into the real <see cref="BlockiversePlayerStorage.Root"/>.
         /// </summary>
         public static void SetPackRootForTesting(string path) => packRootOverride = path;
 
@@ -179,7 +179,12 @@ namespace Blockiverse.Core
         {
             string normalized = BlockiverseTextureSelection.NormalizeToken(token);
 
-            if (!BlockiverseTextureSelection.TryGetPackId(normalized, out string packId))
+            // Preserve the token in old saves. The optional archive installed
+            // on this device goes through the same validation as any custom pack.
+            string packId;
+            if (BlockTextureSetIds.IsArchived(normalized))
+                packId = "archive_" + normalized;
+            else if (!BlockiverseTextureSelection.TryGetPackId(normalized, out packId))
                 return BlockiverseTextureResolution.BuiltIn(normalized);
 
             if (!TryFindPackDirectory(packId, out string directory))

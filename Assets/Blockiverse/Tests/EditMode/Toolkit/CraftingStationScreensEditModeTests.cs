@@ -155,6 +155,57 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(RowTextContaining(root, "Storage Crate"), Does.StartWith("✓ "));
         }
 
+        [Test]
+        public void RecipeRowAndDetailAgreeWhenOnlyTheConsumedStackCanMakeRoom()
+        {
+            var screen = CreateAttachedController(out VisualElement root);
+            ItemRegistry registry = ItemRegistry.CreateDefault();
+            Inventory inventory = new(registry);
+            for (int i = 1; i < inventory.SlotCount; i++)
+                inventory.SetSlot(i, new ItemStack(ItemId.Graystone, 1));
+            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
+            screen.Bind(CraftingRecipeBook.CreateDefault(registry), inventory, registry, CraftingStation.None);
+            screen.SelectRecipe(0);
+            Button craft = root.Q<Button>("bv-craft");
+            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("! "));
+            Assert.That(craft.enabledSelf, Is.False);
+            Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2), "Preview spent materials.");
+            Assert.That(root.Q<Label>("bv-crafting-status").style.visibility.value, Is.EqualTo(Visibility.Hidden));
+
+            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
+            screen.Refresh();
+            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("✓ "));
+            Assert.That(craft.enabledSelf, Is.True);
+            Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PagingClearsThePreviousRecipeOutcomeWithoutLosingThePin()
+        {
+            var controller = CreateAttachedController(out VisualElement root);
+            var inventory = new Inventory(ItemRegistry.Default);
+            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
+            controller.Bind(CraftingRecipeBook.Default, inventory);
+            var receipt = root.Q<Label>("bv-crafting-status");
+            controller.SelectRecipe(4);
+            controller.TogglePin();
+            var pin = root.Q<Button>("bv-pin-recipe");
+            Assert.That(pin.text, Is.EqualTo("Unpin"));
+            Assert.That(controller.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.True);
+            Assert.That(receipt.ClassListContains("hs-status--confirmed"), Is.True);
+            controller.ShowNextRecipePage();
+            Assert.That(receipt.text, Is.Empty);
+            Assert.That(receipt.ClassListContains("hs-status--confirmed"), Is.False);
+            Assert.That(controller.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
+            Assert.That(receipt.ClassListContains("hs-status--refused"), Is.True);
+            controller.ShowPreviousRecipePage();
+            Assert.That(receipt.text, Is.Empty);
+            Assert.That(receipt.ClassListContains("hs-status--refused"), Is.False);
+            controller.SelectRecipe(4);
+            Assert.That(pin.text, Is.EqualTo("Unpin"));
+            Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
+        }
+
         // Matrix §4 item 2 through a real (offline) MultiplayerSurvivalSync: the host path
         // resolves immediately, so Accepted mutates the authoritative inventory and raises
         // CraftingChanged; a host rejection raises nothing and reports the failure. The
@@ -277,7 +328,7 @@ namespace Blockiverse.Tests.EditMode
             StationScreenController controller = CreateAttachedController(out VisualElement root);
             ItemRegistry registry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(registry);
-            var model = new SmeltingStationModel(CraftingStation.ClayKiln, 1, recipeBook, registry);
+            var model = new SmeltingStationModel(CraftingStation.ClayKiln, 2, recipeBook, registry);
             Assert.That(model.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
             var position = new BlockPosition(2, 1, 2);
 
@@ -294,17 +345,20 @@ namespace Blockiverse.Tests.EditMode
                 "Removing a DIFFERENT station block must not read as this screen's station.");
 
             Assert.That(root.Q<Label>("bv-station-title").text, Is.EqualTo("Clay Kiln"));
-            Assert.That(root.Q<Label>("bv-station-input-1").text, Is.EqualTo("Clay Lump ×2"));
-            Assert.That(root.Q<Label>("bv-station-input-2").text, Is.EqualTo("—"),
-                "Slots beyond the kiln's single input render the empty glyph.");
-            Assert.That(root.Q<Label>("bv-station-fuel").text, Is.EqualTo("No fuel"));
-            Assert.That(root.Q<Label>("bv-station-output").text, Is.EqualTo("—"));
+            Assert.That(root.Q<Label>("bv-station-input-1-label").text, Is.EqualTo("x2"));
+            Assert.That(root.Q<Label>("bv-station-input-2-label").text, Is.Empty);
+            Assert.That(root.Q<Button>("bv-station-input-2").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q<Button>("bv-station-input-3").style.display.value, Is.EqualTo(DisplayStyle.None),
+                "The third input is only available at the forge.");
+            Assert.That(root.Q<Label>("bv-station-fuel-label").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-station-output-label").text, Is.Empty);
+            Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
             Assert.That(root.Q<Label>("bv-station-status").text, Is.EqualTo("Idle"));
 
-            Slider progress = root.Q<Slider>("bv-station-progress");
-            Assert.That(progress.highValue, Is.EqualTo(1f),
-                "An idle station clamps the progress range to max(1, RequiredTicks).");
-            Assert.That(progress.value, Is.EqualTo(0f));
+            VisualElement progress = root.Q("bv-station-progress");
+            Assert.That(progress.pickingMode, Is.EqualTo(PickingMode.Ignore));
+            Assert.That(progress.style.width.value.value, Is.Zero);
+            Assert.That(root.Q<Label>("bv-station-progress-label").text, Is.EqualTo("No fuel"));
 
             controller.Open(model, position, "Old Kiln");
             Assert.That(root.Q<Label>("bv-station-title").text, Is.EqualTo("Old Kiln"),

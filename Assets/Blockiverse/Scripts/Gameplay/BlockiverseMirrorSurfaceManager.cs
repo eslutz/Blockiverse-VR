@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.MetaAvatars;
+using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using UnityEngine;
 
@@ -29,8 +30,14 @@ namespace Blockiverse.Gameplay
         readonly HashSet<BlockPosition> mirrorPositions = new();
         readonly HashSet<BlockId> mirrorBlockSet = new() { BlockRegistry.MirrorPane };
         readonly List<BlockPosition> scanScratch = new();
+        readonly Plane[] leftFrustum = new Plane[6];
+        readonly Plane[] rightFrustum = new Plane[6];
+        System.Func<BlockPosition, Vector3Int, bool> faceOpen;
 
         BlockiverseMirrorAvatarView view;
+        Camera localViewer;
+        Camera poseCamera;
+        BlockiverseNetworkAvatarRig localRig;
         GameObject paneObject;
         Renderer paneRenderer;
         Material paneMaterial;
@@ -43,13 +50,16 @@ namespace Blockiverse.Gameplay
         public bool HasActiveMirror => hasActiveMirror;
         public int MirrorCount => mirrorPositions.Count;
 
-        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry)
+        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry, Camera viewer = null)
         {
             if (world != null)
                 world.BlockChanged -= OnBlockChanged;
 
             world = voxelWorld;
+            localViewer = viewer;
             registry = blockRegistry;
+            faceOpen ??= IsFaceOpen;
+            nextReselectTime = 0f;
 
             mirrorPositions.Clear();
             DeactivateMirror();
@@ -78,18 +88,25 @@ namespace Blockiverse.Gameplay
             if (change.NewBlock == BlockRegistry.MirrorPane)
                 mirrorPositions.Add(change.Position);
 
-            // A neighbour change can open or block the active face; let the next
-            // reselect resolve it promptly.
-            nextReselectTime = 0.0f;
+            // Ordinary world simulation can generate hundreds of edits away from
+            // any pane. Only a mirror edit or obstruction needs an early reselect.
+            if (change.PreviousBlock == BlockRegistry.MirrorPane || change.NewBlock == BlockRegistry.MirrorPane ||
+                (hasActiveMirror && change.Position.Y == activeMirror.Y &&
+                 Mathf.Abs(change.Position.X - activeMirror.X) + Mathf.Abs(change.Position.Z - activeMirror.Z) == 1))
+                nextReselectTime = 0f;
         }
+
+        void OnEnable() => nextReselectTime = 0f;
+
+        void OnDisable() => DeactivateMirror();
 
         void LateUpdate()
         {
-            if (world == null)
+            if (world == null || mirrorPositions.Count == 0)
                 return;
 
-            Camera viewerCamera = Camera.main;
-            if (viewerCamera == null)
+            Camera viewerCamera = localViewer != null ? localViewer : Camera.main;
+            if (viewerCamera == null || !viewerCamera.isActiveAndEnabled)
             {
                 DeactivateMirror();
                 return;
@@ -113,6 +130,17 @@ namespace Blockiverse.Gameplay
             float bestDistanceSq = ActivationRangeMeters * ActivationRangeMeters;
             bool found = false;
 
+            bool stereo = viewerCamera.stereoEnabled;
+            if (stereo)
+            {
+                CalculateEyePlanes(viewerCamera, Camera.StereoscopicEye.Left, leftFrustum);
+                CalculateEyePlanes(viewerCamera, Camera.StereoscopicEye.Right, rightFrustum);
+            }
+            else
+            {
+                GeometryUtility.CalculateFrustumPlanes(viewerCamera, leftFrustum);
+            }
+
             foreach (BlockPosition position in mirrorPositions)
             {
                 Vector3 center = BlockCenter(position);
@@ -120,8 +148,13 @@ namespace Blockiverse.Gameplay
                 if (distanceSq > bestDistanceSq)
                     continue;
 
+                var bounds = new Bounds(center, Vector3.one * (1f + 2f * PaneInset));
+                if (!GeometryUtility.TestPlanesAABB(leftFrustum, bounds) &&
+                    (!stereo || !GeometryUtility.TestPlanesAABB(rightFrustum, bounds)))
+                    continue;
+
                 if (!MirrorPoseMath.TryChooseVisibleFace(
-                        center, viewerPosition, normal => IsFaceOpen(position, normal), out Vector3Int normal))
+                        center, viewerPosition, position, faceOpen, out Vector3Int normal))
                 {
                     continue;
                 }
@@ -130,7 +163,7 @@ namespace Blockiverse.Gameplay
                 // viewer can currently see it: a nearer pane behind the player, or behind an
                 // intervening wall, would otherwise win the single active-mirror slot over a
                 // farther pane actually in view.
-                if (!IsPaneVisibleToViewer(viewerCamera, center))
+                if (!IsPaneVisibleToViewer(viewerCamera, SurfaceCenter(position, normal)))
                     continue;
 
                 best = position;
@@ -149,11 +182,17 @@ namespace Blockiverse.Gameplay
                 ActivateMirror(best, bestNormal);
         }
 
-        // Front-hemisphere check (not the camera's actual FOV — deliberately generous, since a
-        // pane at the edge of view still visibly updates) plus a solid-geometry occlusion test.
-        // The mirror pane block itself never appears in this hit test: only solid blocks carry a
-        // collider on this layer (VoxelWorldRenderer's collider mesh is fed by the solid mesh
-        // only), and mirror_pane is isSolid: false.
+        static void CalculateEyePlanes(Camera viewer, Camera.StereoscopicEye eye, Plane[] planes)
+        {
+            GeometryUtility.CalculateFrustumPlanes(
+                viewer.GetStereoProjectionMatrix(eye) * viewer.GetStereoViewMatrix(eye), planes);
+        }
+
+        // Renderable cubes, including non-occluding glass, share the chunk mesh
+        // collider. End the query just outside the face so a pane cannot hide itself.
+        static Vector3 SurfaceCenter(BlockPosition position, Vector3Int normal) =>
+            BlockCenter(position) + (Vector3)normal * (.5f + PaneInset);
+
         static bool IsPaneVisibleToViewer(Camera viewerCamera, Vector3 paneCenter)
         {
             Transform viewerTransform = viewerCamera.transform;
@@ -162,7 +201,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             return !Physics.Linecast(
-                viewerTransform.position, paneCenter, BlockiverseProject.VoxelGroundLayerMask);
+                viewerTransform.position, paneCenter, BlockiverseProject.VoxelGroundLayerMask, QueryTriggerInteraction.Ignore);
         }
 
         bool IsFaceOpen(BlockPosition position, Vector3Int normal)
@@ -172,7 +211,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             BlockDefinition definition = registry.Get(world.GetBlock(neighbor));
-            return definition == null || !definition.IsSolid;
+            return definition == null || !definition.HasGroundCollider;
         }
 
         void ActivateMirror(BlockPosition position, Vector3Int faceNormal)
@@ -185,7 +224,7 @@ namespace Blockiverse.Gameplay
             hasActiveMirror = true;
 
             Vector3 normal = new(faceNormal.x, faceNormal.y, faceNormal.z);
-            Vector3 paneCenter = BlockCenter(position) + normal * (0.5f + PaneInset);
+            Vector3 paneCenter = SurfaceCenter(position, faceNormal);
 
             // Unity's Quad primitive shows its front toward -Z, so +Z points away from
             // the viewer: aim +Z along the inward normal.
@@ -201,7 +240,12 @@ namespace Blockiverse.Gameplay
 
         void DriveActiveMirror(Camera viewerCamera)
         {
-            Transform rig = viewerCamera.transform.root;
+            if (poseCamera != viewerCamera)
+            {
+                poseCamera = viewerCamera;
+                localRig = viewerCamera.GetComponentInParent<BlockiverseNetworkAvatarRig>();
+            }
+            Transform rig = localRig != null ? localRig.transform : viewerCamera.transform.root;
             Vector3 normal = new(activeFaceNormal.x, activeFaceNormal.y, activeFaceNormal.z);
             Vector3 paneCenter = BlockCenter(activeMirror) + normal * 0.5f;
             Quaternion paneBasis = Quaternion.LookRotation(normal, Vector3.up);
@@ -209,12 +253,16 @@ namespace Blockiverse.Gameplay
             MirrorPoseMath.ReflectIntoPaneFrame(
                 paneCenter, paneBasis, rig.position, rig.forward,
                 out Vector3 paneLocalPosition, out Vector3 paneLocalForward);
+            Vector3 eye = Quaternion.Inverse(paneBasis) * (viewerCamera.transform.position - paneCenter);
+            eye.z = -eye.z;
+            paneLocalPosition = MirrorPoseMath.FrameBody(
+                paneLocalPosition, eye, BlockiverseMirrorAvatarView.CameraFieldOfViewDegrees);
             MirrorPoseMath.ComposeStudioPose(
                 view.StudioRoot.position, view.StudioRoot.rotation,
                 paneLocalPosition, paneLocalForward,
                 out Vector3 studioPosition, out Quaternion studioRotation);
 
-            view.TickMirror(studioPosition, studioRotation);
+            view.TickMirror(studioPosition, studioRotation, localRig);
         }
 
         void DeactivateMirror()

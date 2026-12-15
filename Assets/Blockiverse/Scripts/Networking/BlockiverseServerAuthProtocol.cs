@@ -8,11 +8,8 @@ namespace Blockiverse.Networking
     /// The pure cryptography of the post-connect join-secret challenge. Engine-free and stateless
     /// so every property is EditMode-testable without a session.
     ///
-    /// Why challenge-response rather than a static HMAC over the approval payload: the payload
-    /// body is fully predictable, so a static signature is replayable and permits an offline
-    /// dictionary attack from one captured join. A server-chosen random nonce kills both — the
-    /// response is worthless for any other connection, and an observer cannot grind the secret
-    /// offline without also observing the nonce AND the response for every guess they make online.
+    /// The nonce binds each response to a single join. Use a high-entropy shared secret and
+    /// encrypted transport. A challenge does not encrypt traffic or protect weak secrets.
     ///
     /// Why post-connect rather than in the approval payload: Netcode's connection approval is a
     /// single client-to-server message with no round trip, so there is nowhere to put a server

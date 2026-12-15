@@ -57,6 +57,13 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         // when using direct hand pinch detection (see ComputeHandPinchState).
         private static bool _wasPinching;
 
+        private readonly EyeGazePointer _eyeGazePointer = new();
+        private bool _wasGazePinching;
+        private bool _ignoreGazePinchUntilRelease;
+
+        private readonly MicrogestureScroller _microgestureScroller = new();
+        private readonly GazeHoverStickiness _gazeHoverStickiness = new();
+
         private static bool IsEditorPlayMode => Application.isEditor && Application.isPlaying
 #if USING_XR_SDK
                                                 && OVRManager.GetCurrentDisplaySubsystem() == null
@@ -196,13 +203,18 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             GetPointerData(kMouseLeftId, out var leftData, true);
             leftData.Reset();
 
-            leftData.worldSpaceRay = new Ray(rayOrigin.position, rayOrigin.forward);
-            leftData.scrollDelta = GetExtraScrollDelta();
+            leftData.scrollDelta = GetExtraScrollDelta() + new Vector2(0f, GetMicrogestureScrollDelta(controller));
             leftData.button = PointerEventData.InputButton.Left;
             leftData.useDragThreshold = true;
 
-            // Perform raycast to find intersections with world
-            if (Raycast(leftData, out var raycast))
+            var usingGaze = TryRaycastWithGaze(controller, leftData, out var raycast);
+            if (!usingGaze)
+            {
+                leftData.worldSpaceRay = new Ray(rayOrigin.position, rayOrigin.forward);
+                Raycast(leftData, out raycast);
+            }
+
+            if (raycast.isValid)
             {
                 var raycaster = raycast.module as PanelRaycaster;
                 // We're only interested in intersections from panel raycasters
@@ -214,7 +226,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
                     leftData.position = raycaster.GetScreenPosition(raycast);
 
                     // And we're only interested in intersections on RectTransforms
-                    if (m_Cursor && raycast.gameObject.TryGetComponent(out RectTransform graphicRect))
+                    if (m_Cursor && !usingGaze && raycast.gameObject.TryGetComponent(out RectTransform graphicRect))
                     {
                         // Set gaze indicator with this world position and normal
                         if (TryGetOverlayCanvas(graphicRect, out var overlayCanvas))
@@ -243,7 +255,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             CopyFromTo(leftData, middleData);
             middleData.button = PointerEventData.InputButton.Middle;
 
-            var controllerState = ComputeControllerState(controller);
+            var controllerState = usingGaze ? ComputeGazePinchState() : ComputeControllerState(controller);
             if (m_Cursor is Cursor cursor)
             {
                 cursor.SetClickState(controllerState);
@@ -329,6 +341,89 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             if (released_vr)
                 return PointerEventData.FramePressState.Released;
 
+            return PointerEventData.FramePressState.NotChanged;
+        }
+
+        /// <summary>
+        /// Uses the app's eye gaze as the pointer when hands are the active input and the gaze lands on a panel,
+        /// with an index pinch on either hand to select.
+        /// </summary>
+        /// <remarks>
+        /// The gaze cursor stays hidden: hover feedback marks the target, and a cursor that follows the eyes gets chased.
+        /// </remarks>
+        private bool TryRaycastWithGaze(OVRInput.Controller controller, OVRPointerEventData data, out RaycastResult raycast)
+        {
+            raycast = default;
+            var camera = _debugInterface ? _debugInterface.Camera : null;
+            if (IsEditorPlayMode || !RuntimeSettings.Instance.UseEyeGazePointing || _wasPinching ||
+                controller is not (OVRInput.Controller.LHand or OVRInput.Controller.RHand) ||
+                !_eyeGazePointer.TryGetRay(camera, Time.unscaledDeltaTime, out var ray))
+            {
+                _eyeGazePointer.Reset();
+                _gazeHoverStickiness.Reset();
+                _wasGazePinching = false;
+                _ignoreGazePinchUntilRelease = false;
+                return false;
+            }
+
+            data.worldSpaceRay = ray;
+            var hitPanel = Raycast(data, out raycast) && raycast.module is PanelRaycaster;
+            if (hitPanel && !_eyeGazePointer.IsLocked)
+            {
+                raycast = _gazeHoverStickiness.Apply(ray, raycast);
+                data.pointerCurrentRaycast = raycast;
+            }
+            if (!hitPanel && !_eyeGazePointer.IsLocked && !_wasGazePinching)
+            {
+                // A pinch that starts away from the panels must not click once the gaze reaches them.
+                _ignoreGazePinchUntilRelease = _eyeGazePointer.IsPinching;
+                _gazeHoverStickiness.Reset();
+                return false;
+            }
+
+            if (_ignoreGazePinchUntilRelease)
+            {
+                if (_eyeGazePointer.IsPinching)
+                {
+                    return true;
+                }
+
+                _ignoreGazePinchUntilRelease = false;
+            }
+
+            if (hitPanel && _eyeGazePointer.IsPinching && !_wasGazePinching)
+            {
+                // For curved overlay canvases worldPosition lies on the flat canvas plane, so lock the gaze ray itself
+                // (at the hit distance) rather than re-aiming at that point, which would land elsewhere on the curve.
+                _eyeGazePointer.Lock(ray, ray.GetPoint(Vector3.Distance(ray.origin, raycast.worldPosition)));
+            }
+
+            return true;
+        }
+
+        private float GetMicrogestureScrollDelta(OVRInput.Controller controller)
+        {
+            if (IsEditorPlayMode || !RuntimeSettings.Instance.UseMicrogestureScrolling ||
+                controller is not (OVRInput.Controller.LHand or OVRInput.Controller.RHand))
+            {
+                _microgestureScroller.Reset();
+                return 0f;
+            }
+
+            return _microgestureScroller.Update(Time.unscaledDeltaTime);
+        }
+
+        private PointerEventData.FramePressState ComputeGazePinchState()
+        {
+            var isPinching = _eyeGazePointer.IsPinching && !_ignoreGazePinchUntilRelease;
+            var pressed = isPinching && !_wasGazePinching;
+            var released = !isPinching && _wasGazePinching;
+            _wasGazePinching = isPinching;
+
+            if (pressed)
+                return PointerEventData.FramePressState.Pressed;
+            if (released)
+                return PointerEventData.FramePressState.Released;
             return PointerEventData.FramePressState.NotChanged;
         }
 
@@ -482,7 +577,14 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             // When XR Sim is active but no controller is tracked, the native layer may return
             // an uninitialized quaternion (all zeros), which causes "Quaternion To Matrix
             // conversion failed" in Matrix4x4.TRS(). Skip the frame and keep previous ray transform.
-            if (localRotation == default || !OVRInput.GetControllerOrientationValid(controller))
+            // NOTE: `localRotation == default` does NOT catch the all-zero quaternion — Unity's
+            // Quaternion == is a dot-product compare and dot({0,0,0,0},{0,0,0,0}) == 0, so it
+            // reports "not equal". Test the magnitude instead: a valid rotation is ~unit length,
+            // the uninitialized one is zero.
+            float rotationSqrMagnitude = localRotation.x * localRotation.x +
+                localRotation.y * localRotation.y + localRotation.z * localRotation.z +
+                localRotation.w * localRotation.w;
+            if (rotationSqrMagnitude < 1e-6f || !OVRInput.GetControllerOrientationValid(controller))
             {
                 return;
             }

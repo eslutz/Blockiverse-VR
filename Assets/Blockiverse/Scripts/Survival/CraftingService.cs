@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Blockiverse.Survival
 {
@@ -43,7 +42,13 @@ namespace Blockiverse.Survival
 
     public static class CraftingService
     {
-        public static CraftingResult TryCraft(Inventory inventory, CraftingRecipe recipe, CraftingStation availableStation)
+        public static CraftingResult TryCraft(Inventory inventory, CraftingRecipe recipe, CraftingStation availableStation) =>
+            Evaluate(inventory, recipe, availableStation, commit: true);
+
+        public static CraftingResult Preview(Inventory inventory, CraftingRecipe recipe, CraftingStation availableStation) =>
+            Evaluate(inventory, recipe, availableStation, commit: false);
+
+        static CraftingResult Evaluate(Inventory inventory, CraftingRecipe recipe, CraftingStation availableStation, bool commit)
         {
             if (inventory == null)
                 throw new ArgumentNullException(nameof(inventory));
@@ -59,77 +64,36 @@ namespace Blockiverse.Survival
             if (recipe.RequiredStation != CraftingStation.None && recipe.RequiredStation != availableStation)
                 return CraftingResult.Failure(CraftingFailureReason.MissingStation);
 
-            ItemStack[] requiredIngredients = AggregateIngredients(recipe.Ingredients);
-            foreach (ItemStack ingredient in requiredIngredients)
+            // Count combined requirements once. Reserve output and byproduct space
+            // after removing inputs, without exposing intermediate inventory changes.
+            var ingredients = recipe.AggregatedIngredients;
+            for (int i = 0; i < ingredients.Count; i++)
             {
+                ItemStack ingredient = ingredients[i];
                 if (inventory.CountOf(ingredient.ItemId) < ingredient.Count)
                     return CraftingResult.Failure(CraftingFailureReason.MissingIngredient, ingredient.ItemId);
             }
 
-            ItemStack[] snapshot = CaptureSnapshot(inventory);
-            foreach (ItemStack ingredient in requiredIngredients)
+            Inventory trial = inventory.Copy();
+            for (int i = 0; i < ingredients.Count; i++)
             {
-                if (!inventory.Remove(ingredient.ItemId, ingredient.Count))
-                {
-                    RestoreSnapshot(inventory, snapshot);
+                ItemStack ingredient = ingredients[i];
+                if (!trial.Remove(ingredient.ItemId, ingredient.Count))
                     return CraftingResult.Failure(CraftingFailureReason.MissingIngredient, ingredient.ItemId);
-                }
             }
 
-            if (!inventory.TryAddAll(recipe.Output))
-            {
-                RestoreSnapshot(inventory, snapshot);
+            if (!trial.TryAddAll(recipe.Output))
                 return CraftingResult.Failure(CraftingFailureReason.OutputBlocked, recipe.Output.ItemId);
-            }
 
-            // Byproducts (e.g. the empty bucket back from a consumed filled one, §731) are part
-            // of the same all-or-nothing transaction: if one cannot fit, the craft never happened.
             foreach (ItemStack byproduct in recipe.Byproducts)
             {
-                if (!inventory.TryAddAll(byproduct))
-                {
-                    RestoreSnapshot(inventory, snapshot);
+                if (!trial.TryAddAll(byproduct))
                     return CraftingResult.Failure(CraftingFailureReason.OutputBlocked, byproduct.ItemId);
-                }
             }
 
+            if (commit)
+                inventory.CommitFrom(trial);
             return CraftingResult.Success();
-        }
-
-        static ItemStack[] AggregateIngredients(IReadOnlyList<ItemStack> ingredients)
-        {
-            var aggregate = new List<ItemStack>(ingredients.Count);
-            var indexes = new Dictionary<ItemId, int>();
-
-            foreach (ItemStack ingredient in ingredients)
-            {
-                if (indexes.TryGetValue(ingredient.ItemId, out int index))
-                {
-                    ItemStack existing = aggregate[index];
-                    aggregate[index] = new ItemStack(existing.ItemId, existing.Count + ingredient.Count);
-                    continue;
-                }
-
-                indexes.Add(ingredient.ItemId, aggregate.Count);
-                aggregate.Add(ingredient);
-            }
-
-            return aggregate.ToArray();
-        }
-
-        static ItemStack[] CaptureSnapshot(Inventory inventory)
-        {
-            var snapshot = new ItemStack[inventory.SlotCount];
-            for (int i = 0; i < snapshot.Length; i++)
-                snapshot[i] = inventory.GetSlot(i);
-
-            return snapshot;
-        }
-
-        static void RestoreSnapshot(Inventory inventory, ItemStack[] snapshot)
-        {
-            for (int i = 0; i < snapshot.Length; i++)
-                inventory.SetSlot(i, snapshot[i]);
         }
     }
 }

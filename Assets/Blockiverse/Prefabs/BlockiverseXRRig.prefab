@@ -588,7 +588,7 @@ MonoBehaviour:
       m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
       m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
       m_ApertureVerticalPosition: 0
-  - m_LocomotionProvider: {fileID: 5169127181023906550}
+  - m_LocomotionProvider: {fileID: 5180907422514623763}
     m_Enabled: 1
     m_OverrideDefaultParameters: 0
     m_OverrideParameters:
@@ -742,6 +742,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2881482192423534227}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -820,6 +821,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3858082693022630376}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 1.12}
   m_LocalScale: {x: 0.002, y: 0.002, z: 0.002}
@@ -1036,6 +1038,187 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4405317479513682316
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6430365792596591994}
+  - component: {fileID: 4658157389995354110}
+  m_Layer: 0
+  m_Name: Landing Ring
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &6430365792596591994
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4405317479513682316}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5388957858823335632}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!120 &4658157389995354110
+LineRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4405317479513682316}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2b7bcfa02ec714b8d92e4cd4ab0dae63, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Positions:
+  - {x: 0.3, y: 0.025, z: 0}
+  - {x: 0.2942356, y: 0.025, z: 0.0585271}
+  - {x: 0.27716386, y: 0.025, z: 0.11480504}
+  - {x: 0.2494409, y: 0.025, z: 0.16667108}
+  - {x: 0.21213204, y: 0.025, z: 0.21213204}
+  - {x: 0.16667107, y: 0.025, z: 0.24944091}
+  - {x: 0.114805035, y: 0.025, z: 0.27716386}
+  - {x: 0.05852707, y: 0.025, z: 0.29423562}
+  - {x: -0.000000013113417, y: 0.025, z: 0.3}
+  - {x: -0.0585271, y: 0.025, z: 0.2942356}
+  - {x: -0.11480506, y: 0.025, z: 0.27716386}
+  - {x: -0.16667111, y: 0.025, z: 0.24944086}
+  - {x: -0.21213204, y: 0.025, z: 0.21213204}
+  - {x: -0.24944091, y: 0.025, z: 0.16667107}
+  - {x: -0.2771639, y: 0.025, z: 0.11480499}
+  - {x: -0.29423562, y: 0.025, z: 0.058527093}
+  - {x: -0.3, y: 0.025, z: -0.000000026226834}
+  - {x: -0.2942356, y: 0.025, z: -0.05852715}
+  - {x: -0.27716386, y: 0.025, z: -0.114805035}
+  - {x: -0.24944086, y: 0.025, z: -0.1666711}
+  - {x: -0.212132, y: 0.025, z: -0.21213208}
+  - {x: -0.16667101, y: 0.025, z: -0.24944094}
+  - {x: -0.114804946, y: 0.025, z: -0.27716392}
+  - {x: -0.058527116, y: 0.025, z: -0.2942356}
+  - {x: 0.0000000035774643, y: 0.025, z: -0.3}
+  - {x: 0.058527127, y: 0.025, z: -0.2942356}
+  - {x: 0.11480509, y: 0.025, z: -0.27716383}
+  - {x: 0.16667113, y: 0.025, z: -0.24944085}
+  - {x: 0.21213211, y: 0.025, z: -0.21213196}
+  - {x: 0.2494409, y: 0.025, z: -0.1666711}
+  - {x: 0.2771639, y: 0.025, z: -0.114805035}
+  - {x: 0.29423562, y: 0.025, z: -0.05852707}
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.032
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.032
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key1: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key2: {r: 0, g: 0, b: 0, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 65535
+      ctime2: 0
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 2
+      m_NumAlphaKeys: 2
+    numCornerVertices: 0
+    numCapVertices: 0
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_UseWorldSpace: 0
+  m_Loop: 1
+  m_ApplyActiveColorSpace: 1
 --- !u!1 &4407066621099169446
 GameObject:
   m_ObjectHideFlags: 0
@@ -1068,6 +1251,187 @@ Transform:
   - {fileID: 7330111257871040405}
   m_Father: {fileID: 1079058127809833986}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4511216727452676618
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3570451089064587159}
+  - component: {fileID: 6132126903532459494}
+  m_Layer: 0
+  m_Name: Landing Ring
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &3570451089064587159
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4511216727452676618}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1539191466413752799}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!120 &6132126903532459494
+LineRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4511216727452676618}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2b7bcfa02ec714b8d92e4cd4ab0dae63, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_Positions:
+  - {x: 0.3, y: 0.025, z: 0}
+  - {x: 0.2942356, y: 0.025, z: 0.0585271}
+  - {x: 0.27716386, y: 0.025, z: 0.11480504}
+  - {x: 0.2494409, y: 0.025, z: 0.16667108}
+  - {x: 0.21213204, y: 0.025, z: 0.21213204}
+  - {x: 0.16667107, y: 0.025, z: 0.24944091}
+  - {x: 0.114805035, y: 0.025, z: 0.27716386}
+  - {x: 0.05852707, y: 0.025, z: 0.29423562}
+  - {x: -0.000000013113417, y: 0.025, z: 0.3}
+  - {x: -0.0585271, y: 0.025, z: 0.2942356}
+  - {x: -0.11480506, y: 0.025, z: 0.27716386}
+  - {x: -0.16667111, y: 0.025, z: 0.24944086}
+  - {x: -0.21213204, y: 0.025, z: 0.21213204}
+  - {x: -0.24944091, y: 0.025, z: 0.16667107}
+  - {x: -0.2771639, y: 0.025, z: 0.11480499}
+  - {x: -0.29423562, y: 0.025, z: 0.058527093}
+  - {x: -0.3, y: 0.025, z: -0.000000026226834}
+  - {x: -0.2942356, y: 0.025, z: -0.05852715}
+  - {x: -0.27716386, y: 0.025, z: -0.114805035}
+  - {x: -0.24944086, y: 0.025, z: -0.1666711}
+  - {x: -0.212132, y: 0.025, z: -0.21213208}
+  - {x: -0.16667101, y: 0.025, z: -0.24944094}
+  - {x: -0.114804946, y: 0.025, z: -0.27716392}
+  - {x: -0.058527116, y: 0.025, z: -0.2942356}
+  - {x: 0.0000000035774643, y: 0.025, z: -0.3}
+  - {x: 0.058527127, y: 0.025, z: -0.2942356}
+  - {x: 0.11480509, y: 0.025, z: -0.27716383}
+  - {x: 0.16667113, y: 0.025, z: -0.24944085}
+  - {x: 0.21213211, y: 0.025, z: -0.21213196}
+  - {x: 0.2494409, y: 0.025, z: -0.1666711}
+  - {x: 0.2771639, y: 0.025, z: -0.114805035}
+  - {x: 0.29423562, y: 0.025, z: -0.05852707}
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.032
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.032
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key1: {r: 0.36078432, g: 0.81960785, b: 1, a: 0.92156863}
+      key2: {r: 0, g: 0, b: 0, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 65535
+      ctime2: 0
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 2
+      m_NumAlphaKeys: 2
+    numCornerVertices: 0
+    numCapVertices: 0
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_UseWorldSpace: 0
+  m_Loop: 1
+  m_ApplyActiveColorSpace: 1
 --- !u!1 &4545788208647746086
 GameObject:
   m_ObjectHideFlags: 0
@@ -1094,6 +1458,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4545788208647746086}
+  serializedVersion: 2
   m_LocalRotation: {x: 0.104528464, y: 0, z: 0, w: 0.9945219}
   m_LocalPosition: {x: 0, y: 0, z: 1.25}
   m_LocalScale: {x: 0.0013, y: 0.0013, z: 0.0013}
@@ -1215,7 +1580,7 @@ GameObject:
   - component: {fileID: 8050299502613259568}
   - component: {fileID: 3605429301129005748}
   - component: {fileID: 8666391332451197661}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Interaction Ray
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1984,6 +2349,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4949784221231581935}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2025,7 +2391,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: 
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
@@ -2074,11 +2440,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2121,6 +2488,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4954033574472103119}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2352,6 +2720,7 @@ GameObject:
   - component: {fileID: 7744543779913533052}
   - component: {fileID: 2748938648515835192}
   - component: {fileID: 7407644703680012097}
+  - component: {fileID: 1205380912402581875}
   m_Layer: 10
   m_Name: Title
   m_TagString: Untagged
@@ -2366,6 +2735,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5246550548960823000}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2406,8 +2776,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Blockiverse VR
-  m_isRightToLeft: 0
+  m_text: Blockiverse
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
@@ -2456,11 +2826,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2478,6 +2849,21 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &1205380912402581875
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5246550548960823000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6aa91e40689b46fca16ce6b70ec8fa39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.BlockiverseLocalizedText
+  targetText: {fileID: 7407644703680012097}
+  localizationKey: ui.title.blockiverse
+  fallbackText: Blockiverse
 --- !u!1 &5452588540905950958
 GameObject:
   m_ObjectHideFlags: 0
@@ -2551,6 +2937,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5931039728415396436}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 1}
   m_LocalScale: {x: 0.00165, y: 0.00165, z: 0.00165}
@@ -2706,6 +3093,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6083532695079244468}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -2747,7 +3135,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: Blocks
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
@@ -2796,11 +3184,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2889,7 +3278,6 @@ GameObject:
   - component: {fileID: 8939926957299729973}
   - component: {fileID: 4840948257352445005}
   - component: {fileID: 8723554337888115654}
-  - component: {fileID: 5169127181023906550}
   - component: {fileID: 6090993841984651869}
   - component: {fileID: 2080850676230912890}
   - component: {fileID: 7163944132346642221}
@@ -2925,6 +3313,9 @@ GameObject:
   - component: {fileID: 5112670037234702618}
   - component: {fileID: 3246920303981869315}
   - component: {fileID: 1880898784880377147}
+  - component: {fileID: 3030819370948187122}
+  - component: {fileID: 5539843067369434572}
+  - component: {fileID: 5180907422514623763}
   m_Layer: 0
   m_Name: BlockiverseXRRig
   m_TagString: Untagged
@@ -2995,12 +3386,12 @@ MonoBehaviour:
   bodyTransformer: {fileID: 4840948257352445005}
   locomotionMediator: {fileID: 8723554337888115654}
   continuousMoveProvider: {fileID: 6090993841984651869}
-  teleportationProvider: {fileID: 5169127181023906550}
+  teleportationProvider: {fileID: 5180907422514623763}
   snapTurnProvider: {fileID: 2080850676230912890}
   continuousTurnProvider: {fileID: 7163944132346642221}
   gravityProvider: {fileID: 348202850338572616}
   jumpProvider: {fileID: 1861965484750529351}
-  swimProvider: {fileID: 0}
+  swimProvider: {fileID: 5112670037234702618}
   characterController: {fileID: 6210852948677632059}
   comfortSettings: {fileID: 7830425733673505590}
   heightReset: {fileID: 5789210142833391915}
@@ -3046,7 +3437,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseHeightReset
   origin: {fileID: 741549122611035828}
   settings: {fileID: 7830425733673505590}
-  bobController: {fileID: 0}
+  bobController: {fileID: 4244124723345566980}
 --- !u!114 &3695208377462190846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3155,6 +3546,12 @@ MonoBehaviour:
   uiSelectClip: {fileID: 8300000, guid: 8a993b793a78c2d2e548e23ef84753ac, type: 3}
   uiConfirmClip: {fileID: 8300000, guid: e1ceeda2e94f25ad579bdeb44587d5ae, type: 3}
   uiCancelClip: {fileID: 8300000, guid: 14129ebded4cf32231cea2e398ad9de1, type: 3}
+  uiSettingClip: {fileID: 8300000, guid: 3b29cd9cd922e05b4c5b78e52300ecb9, type: 3}
+  uiPageClip: {fileID: 8300000, guid: ba8262d6126826d4dbec35bb921f54d0, type: 3}
+  uiSlotClip: {fileID: 8300000, guid: 83d64002641de60e57c64173a0c6f4a7, type: 3}
+  uiSwapClip: {fileID: 8300000, guid: d2bb929820a7796f31c20d91cbdd01e4, type: 3}
+  uiPinClip: {fileID: 8300000, guid: 1a7dd7d311f03296ea55c8e34e72e2a8, type: 3}
+  uiUnpinClip: {fileID: 8300000, guid: 04d86d512b2fe16a92375c18db85e617, type: 3}
   footstepClips:
   - {fileID: 8300000, guid: 114121f168f9c2ccca2b6733ffb1a819, type: 3}
   - {fileID: 8300000, guid: c9600d0492fe0e9207fbc2e0e51eeb99, type: 3}
@@ -3179,6 +3576,7 @@ MonoBehaviour:
   thunderNearClip: {fileID: 8300000, guid: 99e791f8c37f4c3500819369f3ed969f, type: 3}
   thunderFarClip: {fileID: 8300000, guid: e8f1f9c014ccfa50817be230c548ac59, type: 3}
   snowWindLoopClip: {fileID: 8300000, guid: f8a721832c425f4e7d87bb35623aa841, type: 3}
+  windLoopClip: {fileID: 8300000, guid: 352030d419e1171f812027511dc1d5d8, type: 3}
   caveAmbienceLoopClip: {fileID: 8300000, guid: edfaafd3327fdf861b4b6a08f7525489, type: 3}
   dayAmbienceLoopClip: {fileID: 8300000, guid: 468030069061efb681c2bf39689f1aa2, type: 3}
   nightAmbienceLoopClip: {fileID: 8300000, guid: 64019e9aa099c8cf69b7bc2d0ae7314b, type: 3}
@@ -3186,11 +3584,23 @@ MonoBehaviour:
   multiplayerLeaveClip: {fileID: 8300000, guid: a99fb1b6367eb20227ba97f27a36333b, type: 3}
   eatClip: {fileID: 8300000, guid: 10ce049d1a263214c3167fdbc7c51184, type: 3}
   drinkClip: {fileID: 8300000, guid: c935a7f0a7d03b41dc0595bbeef04481, type: 3}
+  bandageClip: {fileID: 8300000, guid: 0156e95cf1978200c40269098e453fdc, type: 3}
   waterScoopClip: {fileID: 8300000, guid: 9553ecf08668eadc538bdcd7312138ce, type: 3}
   waterSplashClip: {fileID: 8300000, guid: 7e9a5fff71743b02dc7dbe73f4ddd887, type: 3}
-  swimStrokeClip: {fileID: 8300000, guid: 9e2eec1fb096658f5517d97d91ac3614, type: 3}
+  swimStrokeClips:
+  - {fileID: 8300000, guid: 9e2eec1fb096658f5517d97d91ac3614, type: 3}
+  - {fileID: 8300000, guid: 66dfec4e6e93785e8a6be25da5cdd1f7, type: 3}
+  - {fileID: 8300000, guid: b0e3856c9c808c18a2b5041b5dd8406b, type: 3}
   submergedLoopClip: {fileID: 8300000, guid: ff510791d986bddc1e59123c015cdedd, type: 3}
   emberflowLoopClip: {fileID: 8300000, guid: cfd42467be3a286d8636e48ddc02b895, type: 3}
+  moltenShoreClip: {fileID: 8300000, guid: cfd42467be3a286d8636e48ddc02b895, type: 3}
+  waterfallLoopClip: {fileID: 8300000, guid: f84e294b9dbe4b84bc974e8be3e5e709, type: 3}
+  emberfallLoopClip: {fileID: 8300000, guid: 29b64ad469f3c82e25ab8708703c8325, type: 3}
+  emberPopClips:
+  - {fileID: 8300000, guid: d9ade0a2ee45d325d954df6d4c7767d4, type: 3}
+  - {fileID: 8300000, guid: 11b5b696b10727f04e6167c1f89c9eb4, type: 3}
+  - {fileID: 8300000, guid: 1df2c0c3cc13e458505cf6045c06bc42, type: 3}
+  quenchClip: {fileID: 8300000, guid: 61605026018711132046ddcf1552890a, type: 3}
   landingClip: {fileID: 8300000, guid: 967018d5b51bf8ee87c536f8448f8bce, type: 3}
   classicBlockBreakClip: {fileID: 8300000, guid: 5398deca1a17dae801cb8a014a8badee, type: 3}
   classicBlockPlaceClip: {fileID: 8300000, guid: edc4ce9894a113727019b50f625a97f2, type: 3}
@@ -3265,6 +3675,30 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d6d72fbc5a46117886de11a8cfea348b, type: 3}
     - {fileID: 8300000, guid: 644c724d4f9f1cdde5633344d1621f96, type: 3}
     - {fileID: 8300000, guid: 39ad78ba1f2acde6d7de177f98f79305, type: 3}
+  - Surface: 7
+    Clips:
+    - {fileID: 8300000, guid: a8d38ec6949bc6993c865ae761793d16, type: 3}
+    - {fileID: 8300000, guid: 4714dcdc556bf03172d9d80e226d40a2, type: 3}
+    - {fileID: 8300000, guid: ed8945cbd85995251a5ceb839459dcde, type: 3}
+    - {fileID: 8300000, guid: d9fe530f4a127352dc0a583953c9751a, type: 3}
+  - Surface: 8
+    Clips:
+    - {fileID: 8300000, guid: 6d3e694e5e49eecbd83f38c9426d01d8, type: 3}
+    - {fileID: 8300000, guid: 8cc8337416cb27466ea2d0076dc5845b, type: 3}
+    - {fileID: 8300000, guid: 8b9f10ec4e34d6b4e5b0f95f3167bdbd, type: 3}
+    - {fileID: 8300000, guid: fe300875e7b0b4612d668e89a0a7bd88, type: 3}
+  - Surface: 9
+    Clips:
+    - {fileID: 8300000, guid: 9efdd6843653f9c45eba14b73d17338c, type: 3}
+    - {fileID: 8300000, guid: a1f86351a579853d232e316cdfa3771d, type: 3}
+    - {fileID: 8300000, guid: 807ccb554d02d90b3e70a8e087624b79, type: 3}
+    - {fileID: 8300000, guid: 1c3de8ad9a1740a9ad8143d4eb69e52a, type: 3}
+  - Surface: 10
+    Clips:
+    - {fileID: 8300000, guid: d8fe6b096dad01007345cc84108ee01b, type: 3}
+    - {fileID: 8300000, guid: 268fb0634c5afb3c1bf89e22126cca0e, type: 3}
+    - {fileID: 8300000, guid: fd8fa9911388fafcf4f96b87e2dead0a, type: 3}
+    - {fileID: 8300000, guid: 15539ce9aa7959945c70429f16d3f516, type: 3}
   toolHitSoftClips:
   - {fileID: 8300000, guid: d02ffe706b5e805e30b5016e0a7b388c, type: 3}
   - {fileID: 8300000, guid: 1fdf5ddc9f3fac744e9c7a5f4a614664, type: 3}
@@ -3400,21 +3834,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6fa7b4195685c3846be746c74f0ab2f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Locomotion.LocomotionMediator
---- !u!114 &5169127181023906550
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 01f69dc1cb084aa42b2f2f8cd87bc770, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation.TeleportationProvider
-  m_Mediator: {fileID: 8723554337888115654}
-  m_TransformationPriority: 0
-  m_DelayTime: 0
 --- !u!114 &6090993841984651869
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3704,6 +4123,7 @@ MonoBehaviour:
   effectsVolume: 1
   uiVolume: 1
   weatherVolume: 1
+  ambienceVolume: 0.6
   musicVolume: 0.5
   muteAll: 0
   hapticsEnabled: 1
@@ -3787,11 +4207,11 @@ MonoBehaviour:
   - branchwood_log
   - brightsalt
   - brine_bucket
+  - bronze_axe
   - bronze_bar
   - bronze_knife
-  - bronze_pickaxe
-  - bronze_axe
   - bronze_mallet
+  - bronze_pickaxe
   - bronze_sickle
   - bronze_spade
   - bronze_tiller
@@ -3808,11 +4228,11 @@ MonoBehaviour:
   - dark_slate
   - deep_locker
   - deepmantle
+  - deepsteel_axe
   - deepsteel_bar
   - deepsteel_knife
-  - deepsteel_pickaxe
-  - deepsteel_axe
   - deepsteel_mallet
+  - deepsteel_pickaxe
   - deepsteel_sickle
   - deepsteel_spade
   - deepsteel_tiller
@@ -3826,10 +4246,10 @@ MonoBehaviour:
   - fired_brick
   - fired_brick_block
   - flatbread
-  - flint_knife
-  - flint_pickaxe
   - flint_axe
+  - flint_knife
   - flint_mallet
+  - flint_pickaxe
   - flint_sickle
   - flint_spade
   - flint_tiller
@@ -3841,11 +4261,11 @@ MonoBehaviour:
   - glowwick
   - grain_bundle
   - graystone
+  - ironroot_axe
   - ironroot_bar
   - ironroot_knife
-  - ironroot_pickaxe
-  - ironroot_axe
   - ironroot_mallet
+  - ironroot_pickaxe
   - ironroot_sickle
   - ironroot_spade
   - ironroot_tiller
@@ -3871,21 +4291,21 @@ MonoBehaviour:
   - reed_basket
   - reed_cutting
   - reed_fiber
-  - reedwood_knife
-  - reedwood_pickaxe
   - reedwood_axe
+  - reedwood_knife
   - reedwood_mallet
+  - reedwood_pickaxe
   - reedwood_sickle
   - reedwood_spade
   - reedwood_tiller
   - resin_knot
   - river_silt
   - rootsoil
+  - rosycopper_axe
   - rosycopper_bar
   - rosycopper_knife
-  - rosycopper_pickaxe
-  - rosycopper_axe
   - rosycopper_mallet
+  - rosycopper_pickaxe
   - rosycopper_sickle
   - rosycopper_spade
   - rosycopper_tiller
@@ -3898,11 +4318,11 @@ MonoBehaviour:
   - snowpack
   - spark_flare
   - spark_niter
-  - starforged_knife
-  - starforged_core
-  - starforged_pickaxe
   - starforged_axe
+  - starforged_core
+  - starforged_knife
   - starforged_mallet
+  - starforged_pickaxe
   - starforged_sickle
   - starforged_spade
   - starforged_tiller
@@ -3929,11 +4349,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 7b022cf37b022cf37b022cf37b022cf3, type: 3}
   - {fileID: 21300000, guid: 5a7cc45c5a7cc45c5a7cc45c5a7cc45c, type: 3}
   - {fileID: 21300000, guid: 69b6cced2f5d4e4db69863ad8c1af834, type: 3}
+  - {fileID: 21300000, guid: a823859f9a7745f3b1f57f6720cbcafb, type: 3}
   - {fileID: 21300000, guid: 430af2a385cf460ca2906d6d01d1f818, type: 3}
   - {fileID: 21300000, guid: 281c16a2471e4fd8becfa90a56054662, type: 3}
-  - {fileID: 21300000, guid: 856ba162adf3462ab2618fa71871bca7, type: 3}
-  - {fileID: 21300000, guid: a823859f9a7745f3b1f57f6720cbcafb, type: 3}
   - {fileID: 21300000, guid: 7cbbcc28c9f0476592e5888425a99e41, type: 3}
+  - {fileID: 21300000, guid: 856ba162adf3462ab2618fa71871bca7, type: 3}
   - {fileID: 21300000, guid: 1ae120eb3dd1483eb4607d92f436d082, type: 3}
   - {fileID: 21300000, guid: a623443e1cf5460f88ab0635e86b4e73, type: 3}
   - {fileID: 21300000, guid: 6ff2e81927d84c8a843a2e4b0a43f226, type: 3}
@@ -3950,11 +4370,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 25337700253377002533770025337700, type: 3}
   - {fileID: 21300000, guid: 9c9bfa7c272344a6a6952d7265e1a92c, type: 3}
   - {fileID: 21300000, guid: 2fd82a724f56149a28bfc765e7140e68, type: 3}
+  - {fileID: 21300000, guid: f25ec7bb987e43079c600ebbecbb059b, type: 3}
   - {fileID: 21300000, guid: 3389869d69f646f28097bdbc8fe4ee27, type: 3}
   - {fileID: 21300000, guid: 3558b3e9517a4d7a91f5651e9c8151fc, type: 3}
-  - {fileID: 21300000, guid: 09838f43e81940b9acd047eb1a0d41b7, type: 3}
-  - {fileID: 21300000, guid: f25ec7bb987e43079c600ebbecbb059b, type: 3}
   - {fileID: 21300000, guid: f412fc156f37458eb03b155a5055163e, type: 3}
+  - {fileID: 21300000, guid: 09838f43e81940b9acd047eb1a0d41b7, type: 3}
   - {fileID: 21300000, guid: 37cce61e7acf46c689eace60013fd0f2, type: 3}
   - {fileID: 21300000, guid: 7d9e775f4c094793a7b3ec8c4b638491, type: 3}
   - {fileID: 21300000, guid: 317a5b3a348a42069bfb2b4705d2e244, type: 3}
@@ -3968,10 +4388,10 @@ MonoBehaviour:
   - {fileID: 21300000, guid: bb28126cbb28126cbb28126cbb28126c, type: 3}
   - {fileID: 21300000, guid: 1c27c12d4779458c8a1de2a50c69579a, type: 3}
   - {fileID: 21300000, guid: 2d8bb24e2d8bb24e2d8bb24e2d8bb24e, type: 3}
-  - {fileID: 21300000, guid: f14e70c4f14e70c4f14e70c4f14e70c4, type: 3}
-  - {fileID: 21300000, guid: 274f19a8274f19a8274f19a8274f19a8, type: 3}
   - {fileID: 21300000, guid: e0140a15e0140a15e0140a15e0140a15, type: 3}
+  - {fileID: 21300000, guid: f14e70c4f14e70c4f14e70c4f14e70c4, type: 3}
   - {fileID: 21300000, guid: ca58554eca58554eca58554eca58554e, type: 3}
+  - {fileID: 21300000, guid: 274f19a8274f19a8274f19a8274f19a8, type: 3}
   - {fileID: 21300000, guid: 2eef85d52eef85d52eef85d52eef85d5, type: 3}
   - {fileID: 21300000, guid: db65944cdb65944cdb65944cdb65944c, type: 3}
   - {fileID: 21300000, guid: 257ba8d4257ba8d4257ba8d4257ba8d4, type: 3}
@@ -3983,11 +4403,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: c8abc3f8c8abc3f8c8abc3f8c8abc3f8, type: 3}
   - {fileID: 21300000, guid: 6e46b0066e46b0066e46b0066e46b006, type: 3}
   - {fileID: 21300000, guid: f5584507f5584507f5584507f5584507, type: 3}
+  - {fileID: 21300000, guid: 4c29b42c88f24eb1888a5f73179f35a0, type: 3}
   - {fileID: 21300000, guid: ac7f44ad7a634a489944fdc9e33fe920, type: 3}
   - {fileID: 21300000, guid: bb5c6093681f4b31899d4433a2681cda, type: 3}
-  - {fileID: 21300000, guid: 7dfa7e284ce84290a92b2f60d632ae97, type: 3}
-  - {fileID: 21300000, guid: 4c29b42c88f24eb1888a5f73179f35a0, type: 3}
   - {fileID: 21300000, guid: 7eaa2cb753284da3b5c4aaa12b4d9378, type: 3}
+  - {fileID: 21300000, guid: 7dfa7e284ce84290a92b2f60d632ae97, type: 3}
   - {fileID: 21300000, guid: d8fc356d400842288ec0b5c49ae7d96a, type: 3}
   - {fileID: 21300000, guid: b651a50a97524b049abcb068d4644650, type: 3}
   - {fileID: 21300000, guid: 67c1622830ac4867ac083222d6815d02, type: 3}
@@ -4013,21 +4433,21 @@ MonoBehaviour:
   - {fileID: 21300000, guid: c04d3d7242b048b38c749d69ea8126fe, type: 3}
   - {fileID: 21300000, guid: c42b7b52ff1d428683b525613a0c2f8b, type: 3}
   - {fileID: 21300000, guid: 15971392159713921597139215971392, type: 3}
-  - {fileID: 21300000, guid: a19bb47ea19bb47ea19bb47ea19bb47e, type: 3}
-  - {fileID: 21300000, guid: 779add12779add12779add12779add12, type: 3}
   - {fileID: 21300000, guid: b0c1ceafb0c1ceafb0c1ceafb0c1ceaf, type: 3}
+  - {fileID: 21300000, guid: a19bb47ea19bb47ea19bb47ea19bb47e, type: 3}
   - {fileID: 21300000, guid: 9a8d91f49a8d91f49a8d91f49a8d91f4, type: 3}
+  - {fileID: 21300000, guid: 779add12779add12779add12779add12, type: 3}
   - {fileID: 21300000, guid: 7e3a416f7e3a416f7e3a416f7e3a416f, type: 3}
   - {fileID: 21300000, guid: 0bd0123c0bd0123c0bd0123c0bd0123c, type: 3}
   - {fileID: 21300000, guid: 75ae6c6e75ae6c6e75ae6c6e75ae6c6e, type: 3}
   - {fileID: 21300000, guid: 93db32c993db32c993db32c993db32c9, type: 3}
   - {fileID: 21300000, guid: 4a27693d4a27693d4a27693d4a27693d, type: 3}
   - {fileID: 21300000, guid: 085ec766085ec766085ec766085ec766, type: 3}
+  - {fileID: 21300000, guid: 2c9a863147f64cf59e922c4c7e247a55, type: 3}
   - {fileID: 21300000, guid: 0c4c7567a6e44eb99a99540cd18126bb, type: 3}
   - {fileID: 21300000, guid: 7532a2917b1740e3bf6a45254a41d638, type: 3}
-  - {fileID: 21300000, guid: e10214b5dbbe4b8db003fa760b16075f, type: 3}
-  - {fileID: 21300000, guid: 2c9a863147f64cf59e922c4c7e247a55, type: 3}
   - {fileID: 21300000, guid: 9e2476a2bc8e4986901de87bf65ea4c2, type: 3}
+  - {fileID: 21300000, guid: e10214b5dbbe4b8db003fa760b16075f, type: 3}
   - {fileID: 21300000, guid: 5561f6adda9b4a379ce0927db33cfbe0, type: 3}
   - {fileID: 21300000, guid: 1b9bfd5f8a2e47debada947bcbb7feb6, type: 3}
   - {fileID: 21300000, guid: 9f5d8e46e83345c7b87558c72b312027, type: 3}
@@ -4040,11 +4460,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: b6610b6700d34400990b2178ae26ada7, type: 3}
   - {fileID: 21300000, guid: 78f22c43f3424ce8881016e116317cc5, type: 3}
   - {fileID: 21300000, guid: 9cd9ffac9cd9ffac9cd9ffac9cd9ffac, type: 3}
-  - {fileID: 21300000, guid: 412aeea4f4d2415e918fbe7a03a2d063, type: 3}
-  - {fileID: 21300000, guid: 2f32a4dfd836447f9f9252b3f398a1eb, type: 3}
-  - {fileID: 21300000, guid: 721cb92907ee4f2aaa2955b76b369f74, type: 3}
   - {fileID: 21300000, guid: 618e5b80bd054d338f22a185967d6b72, type: 3}
+  - {fileID: 21300000, guid: 2f32a4dfd836447f9f9252b3f398a1eb, type: 3}
+  - {fileID: 21300000, guid: 412aeea4f4d2415e918fbe7a03a2d063, type: 3}
   - {fileID: 21300000, guid: 5b69948409334f72acaf140d5a61de7f, type: 3}
+  - {fileID: 21300000, guid: 721cb92907ee4f2aaa2955b76b369f74, type: 3}
   - {fileID: 21300000, guid: 48e10d047087441da651cf06485e0d7b, type: 3}
   - {fileID: 21300000, guid: be4cb941de154bdd8f56e39816c7370d, type: 3}
   - {fileID: 21300000, guid: 8dfad39758054d8eacb8d14e5eb71aca, type: 3}
@@ -4061,6 +4481,104 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 06c6eec2eb634d6383ced7fa56da8b9a, type: 3}
   - {fileID: 21300000, guid: 08d2240c08d2240c08d2240c08d2240c, type: 3}
   - {fileID: 21300000, guid: e1f6c15ee1f6c15ee1f6c15ee1f6c15e, type: 3}
+  atlasMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
+  silhouettes:
+  - Id: berry_cluster
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc03001c00000000ff07fe7f00000080ff0fffff010000e0ff9fffff030000f0ffffffff030000f8ffffffff070000f8ffffffff070000f8ffffffff0f0000fcffffffff0f0000fcffffffff0f0000fcffffffff0f0000f8ffffffff070000f8ffffffff070000f8ffffffff1f0000f0ffffffff3f0000f8ffffffff7f0000feffffffffff0000ffffffffffff0000ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff00c0ffffffffffff00c0ffffffffff7f0080ffffffffff7f0080ffffffffff3f0080ffffffffff3f0000ffffffffff1f0000ffffffffff0f0000feffffffff030000feffffffff010000fcffffffff030000f8ffffffff070000f0ffffffff3f0000c0ffffffffff000000feffffffff030000f0feffffff01000000feffffff00000000ffffff7f00000000ff7ffe1f00000000ff3ff80300000000ff1f000000000000ff0f000000000000ff0f000000000000ff070000000000803f00000000000080030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: berry_mash
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e03f000000000000ffff0300000000e0ffff0f00000000f8ffff3f00000000fcffff7f00000000ffffffff000000c0ffffffff010000e0ffffffff030000f0ffffffff070000f8ffffffff0f0000f8ffffffff0f0000fcffffffff1f0000fcffffffff3f0000feffffffff3f0000feffffffff7f0000ffffffffff7f0000ffffffffffff0000ffffffffffff0080ffffffffffff0180ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0180ffffffffffff0100ffffffffffff0000ffffffffffff0000feffffffff7f0000fcffffffff3f0000f8ffffffff0f0000e0ffffffff030000c0ffffffff00000000ffffff1f00000000f8ffff0700000000c0ffff000000000080ff7f000000000000fe01000000000000fc0100000000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: berry_seed
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000e01f000000000000f8ff000000000000fcff070000000000fcff7f0000000000feffff0300000000ffffff1f00000000ffffff3f00000080ffffff7f00000080ffffffff00000080ffffffff01000080ffffffff03000080ffffffff07000080ffffffff07000080ffffffff0f000080ffffffff1f000080ffffffff3f000080ffffffff7f000080ffffffff7f000080ffffffffff000080ffffffffff010080ffffffffff010080ffffffffff010000ffffffffff010000ffffffffff010000feffffffff010000feffffffff010000fcffffffff010000f8ffffffff010000f8ffffffff010000f0ffffffff000000f0ffffffff000000e0ffffff7f000000c0ffffff3f00000080ffffff7f00000000ffffffff07000000fcffffff1f000000f0ffffff3f000000c0ffffff7f00000000ffffff7f00000000f8ffff7f0000000080ffff7f00000000c0ffffff00000000e0fffbff00000000f0fff33f00000000f0ffc30f00000000f0ff830300000000f0ff030000000000f0ff000000000000f07f000000000000f01f000000000000000f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: brightsalt
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c000000000000fc7f000000000080ffff0700000000f0ffff0f00000080ffffff3f000000e0ffffffff000000e0ffffffff070000f0ffffffff0f0000fcffffffff3f0000feffffffff7f0000feffffffffff0000ffffffffffff0080ffffffffffff00c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0180ffffffffffff0000ffffffffffff0000feffffffffff0000feffffffff7f0000feffffffff1f0000fcffffffff0f0000f8ffffffff0f0000e0ffffffff070000e0ffffffff010000c0ffffffff01000000ffffff7f00000000feffff3f00000000f8ffff0f00000000f8ffff0700000000f0ffff0700000000e0ffff030000000080ffff000000000000fe7f000000000000f01f000000000000c00f000000000000000300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: brine_bucket
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc0f000000000080ff3f0000000000e0ffff0100000000f8ffff0700000000fcffff0f00000000feffff1f00000000ffffff1f00000000ffffff1f00000000ffffff3f00000080ffffff7f00000080ffffff7f00000080ffffff7f000000c0ffffff7f000000c0ffffff7f00000080ffffff7f00000080ffffff7f00000080ffffff7f000000c0ffffff7f000000c0ffffff7f000000c0ffffffff000000c0ffffffff000000c0ffffffff000000c0ffffffff000000e0ffffffff010000e0ffffffff010000f0ffffffff010000f0ffffffff030000f0ffffffff030000f0ffffffff030000f0ffffffff030000e0ffffffff070000f0ffffffff0f0000f0ffffffff0f0000f0ffffffff0f0000f0ffffffff0f0000f0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff070000e0ffffffff010000e0ffffffff010000e0fffffffd000000c01ffe0f7e000000801f00007e000000003f00003f000000003800e01f000000007800ff1f00000000f0fcff0f00000000f0ffff0700000000e0ffff0000000000c0ff070000000000803f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: bronze_bar
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000000000f801000000000000fe07000000000080ff3f0000000000e0ffff0000000000f8ffff0300000000feffff0f00000080ffffff3f000000c0ffffffff000000c0ffffffff030000c0ffffffff0f0000c0ffffffff7f000080ffffffffff010080ffffffffff070000ffffffffff1f0000ffffffffff7f0000feffffffffff0100feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0100f8ffffffffff0100f0ffffffffff0000c0ffffffffff000000ffffffff7f000000f8ffffff7f000000e0ffffff3f00000080ffffff3f00000000feffff1f00000000f8ffff0f00000000e0ffff030000000080ffff010000000000fe7f000000000000f81f000000000000c0070000000000000003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: clay_lump
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e600000000000c03ff00100000000f8fffc0f00000000feffff3f000000c0ffffff7f000000e0ffffff7f0000f0f9ffffff3f0000f8ffffffff3f0000f8ffffffff1f0000fcffffffff1f0000fcffffffff1f0000feffffffff3f0000ffffffffff3f0080ffffffffff7f00c0ffffffffffff00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff01c0ffffffffffff01c0ffffffffffff01c0ffffffffffff03c0ffffffffffff0380ffffffffffff0300ffffffffffff0300feffffffffff0300feffffffffff0300fcffffffffff0100fcffffffffff0100fcffffffffff0000f8ffffffffff0000c0ffffffff7f000080ffffffff7f000080ffffffff3f000080ffffffff3f000000ffffffff0f000000ffffffff01000000ffffffff00000000feffffff00000000f8ffff7f00000000f0ffff3f00000000e0ffff0f0000000080ffff070000000000ffff010000000000fe7f000000000000e03f000000000000000e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: clean_water_flask
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f007000000000000ff3f0000000000e0ff7f0000000000f8ffff0100000000fcffff0300000000feffff0700000000feffff0f00000000ffffff0f00000000ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000080ffffff1f00000000ffffff3f00000000feffff7f00000000fcffffff00000000f8ffffff01000000f0fffffb01000000f0fffff801000000f0fffff801000000f0fffff801000000f0fffff801000000f0fffff801000000f0fffff801000000e0fffffd01000000e0ffffff01000000c0ffffff00000000e0ffff7f00000000e0ffff3f00000000e0ff3f0300000000e0ff3f0000000000e0ff3f0000000000c0ff1f000000000000fe030000000000007800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: cooked_morsel
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000e00f000000000000f83f000000000000ffff0000000000e0ffff0300000000fcffff0f00000000feffff3f00000000ffffff7f00000080ffffffff010000c0ffffffff030000f0ffffffff070000f8ffffffff1f0000feffffffff3f0000ffffffffff7f0000ffffffffff7f0080ffffffffffff0080ffffffffffff0080ffffffffffff0180ffffffffffff01c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0100feffffffffff0100fcffffffffff0100fcffffffffff0000f8ffffffffff0000f0ffffffff7f0000e0ffffffff7f000080ffffffff3f000000f8ffffff1f00000000ffffff0f00000000f8ffff0700000000e0ffff0300000000e0ffff0000000000c0ff3f000000000000ff0700000000000078000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: deepsteel_bar
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c000000000000000f003000000000000fe0f000000000080ff3f0000000000e0ffff0000000000f8ffff0300000000feffff0f00000080ffffff3f000000c0ffffffff00000080ffffffff03000080ffffffff0f000000ffffffff3f000000ffffffffff000000ffffffffff030000feffffffff0f0000feffffffff3f0000fcffffffffff0000fcffffffffff0100f8ffffffffff0300f0ffffffffff0300c0ffffffffff010000ffffffffff010000fcffffffff000000f0ffffffff000000c0ffffffff00000000ffffff7f00000000fcffff7f00000000f0ffff3f00000000c0ffff1f0000000000ffff070000000000fcff010000000000e07f000000000000801f00000000000000060000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: drygrass_seed
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e0ff000000000000fcff0300000000c0ffff0f00000000f8ffff3f00000000feffffff00000080ffffffff010000c0ffffffff030000e0ffffffff030000f0ffffffff070000f0ffffffff070000f8ffffffff070000f8ffffffff0f0000f8ffffffff0f0000fcffffffff070000fcffffffff070000fcffffffff070000f8ffffffff030000f8ffffffff070000f0ffffffff0f0000f0ffffffff1f0000f0ffffffff0f0000e0ffffffff0f0000e0ffffffff070000e0ffffffff030000e0ffffffff010000c0ffffffff000000c0ffffff7f00000080ffffff7f00000000ffffff7f00000000ffffff3f00000000ffffff3f00000000ffffff3f00000000ffffff7f00000080ffffffff000000c0ffffffff010000c0ffffffff030000e0ffffffff030000e0ffffffff070000e0ffffffff070000e0ffffffff070000f0ffffffff070000f0ffffffff030000f0ffffffff030000e0ffffffff030000c0ffffffff00000000ffffff7f00000000fcffff3f00000000f8ffff1f00000000e0ffff0f00000000c0ffff000000000000fe0f000000000000f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: embercoal
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c001000000000000f80f000000000080ff3f0000000000f0ffff0100000000fcffff0700000000ffffff3f000000c0ffffffff000000c0ffffffff010000e0ffffffff030000f0ffffffff0f0000f8ffffffff1f0000fcffffffff3f0000ffffffffff7f0000ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0180ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0380ffffffffffff0100ffffffffffff0100ffffffffffff0100ffffffffffff0100feffffffffff0100feffffffffff0100fcffffffffff0000f8ffffffff7f0000f0ffffffff3f0000e0ffffffff1f0000c0ffffffff1f000080ffffffff0f000000fcffffff07000000f8ffffff03000000f0ffffff01000000f0ffffff00000000f0ffff3f00000000e0ffff1f00000000c0ffff0f0000000000ffff010000000000f81f000000000000c001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: embercoal_block
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000000000c00f000000000000fc3f000000000000ff7f0000000000c0ffff0300000000f0ffff0f00000000feffff3f00000000ffffffff000000e0ffffffff030000f8ffffffff0f0000feffffffff3f0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffff7f0080ffffffffffff0080ffffffffffff0080ffffffffffff0000ffffffffffff0000ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffffff0080ffffffffff7f0000feffffffff3f0000f8ffffffff0f0000e0ffffffff03000080ffffff7f00000000fcffff3f00000000f8ffff0f00000000e0ffff030000000080ff7f000000000000fc1f000000000000f0070000000000008001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: empty_bucket
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e003000000000000ff3f0000000000e0ffff0100000000f8ffff1f00000000fcffffff00000000feffffff00000000ffffffff01000000ffffffff03000080ffffffff03000080ffffffff070000c0ffffffff070000c0ffffffff070000e0ffffffff070000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff070000c0ffffffff070000c0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff0f0000e0ffffffff1f0000e0ffffffff1f0000f0ffffffff1f0000f8ffffffff1f0000fcffffffff1f0000fcffffffff1f0000feffffffff3f0000ffffffffff3f0000ffffffffff3f0000ffffffffff7f0000ffffffffff7f0000ffffffffffff0000ffffffffffff0000feffffffffff0000feffffffffff0000feffffffffff0000feffffffffff0000feffffffffff0000feffffffffff0000fcffffffff7f0000fcffffffff3f0000f8ffffffff3f0000f8ffffffff3f0000f0ffffffff3f000080ffffffff1f000000fcffffff1f000000e0ffffff0700000000feffff0300000000e0fff00000000000001e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: fiber_cord
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c003000000000000e003000000000000e003000000000200f003000000f03f00f003000000ffff07f0010000c0ffff0ff9c10000f8fffffffff00100fcfffffffffc0300feffffff7fff0300feffffffffff0300ffffffffffff0180ffffffffff7f0080ffffffffff1f0080ffffffffff1f0080ffffffffff3f00c0ffffffffff7f00c0ffffffffff7f00c0ffffffffffff00c0ffffffffffff00c0ffffffffffff0080ffffffffffff0080ffffffffffff0180ffffffffffff0180ffffffffffff0380ffffffffffff0380ffffffffffff0300ffffffffffff0100feffffffffff0100feffffffffff0000fcffffffff7f0000f8ffffffffff0000f8ffffffff7f0000f0ffffffff7f0000f0ffffffff7f0000e0ffffffff3f000080ffffffff1f000000ffffffff0f000000fcffffff01000000e0ffffff0100000080ffff7f0000000000fcff0f000000000000c00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: field_bandage
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c000000000000007f00000000000080ff830f00000000e0ffff7f00000000f0ffffff03000000f8ffffff0f000000fcffffff1f000000feffffff1f000000feffffff7f000000ffffffffff030000ffffffffff1f0000ffffffffff7f0080ffffffffffff0080ffffffffffff0180ffffffffffff0180ffffffffffff0180ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0100feffffffffff0100fcffffffffff0100f0ffffffffff010080ffffffffff000000f8ffffffff000000c0ffffffff00000080ffffff7f00000080ffffff3f00000000feffff1f00000000f0ffff0f00000000808fff07000000000000f803000000000000c001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: fired_brick
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007000000000000c01f000000000000f07f000000000000fcff030000000000ffff0f00000000c0ffff3f00000000f0ffffff01000000fcffffff07000000ffffffff1f0000c0ffffffffff0000c0ffffffffff0300c0ffffffffff1f00c0ffffffffff7f00c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0300ffffffffffff0300fcffffffffff0300e0ffffffffff030080ffffffffff030000feffffffff030000f0ffffffff010000c0ffffff7f00000000ffffff1f00000000f8ffff0700000000e0ffff010000000080ff7f000000000000fc1f000000000000f007000000000000c00100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: flatbread
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc000000000000c0ff3f0000000000feffff0000000080ffffff07000000e0ffffff1f000000f0ffffff7f000000f8ffffffff000000feffffffff030000ffffffffff070080ffffffffff0f0080ffffffffff1f0080ffffffffff3f00c0ffffffffff7f00c0ffffffffff7f00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff0180ffffffffffff0100ffffffffffff0300feffffffffff0300fcffffffffff0300f8ffffffffff0300e0ffffffffff0300c0ffffffffff030080ffffffffff010000feffffffff000000f0ffffff7f000000c0ffffff3f00000000ffffff1f00000000fcffff0f00000000f0ffff0100000000c0ff3f000000000000fe000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: flinty_shingle
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fe010000000000e0ff0f0000000000fcff3f0000000080ffffff00000000f0ffffff07000000fcffffff1f000000feffffffff000000feffffffff030000feffffffff070000ffffffffff0f0000ffffffffff1f0000ffffffffff3f0000ffffffffffff0080ffffffffffff0180ffffffffffff0380ffffffffffff0380ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0300ffffffffffff0300feffffffffff0300feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0300f8ffffffffff0300f0ffffffffff0300f0ffffffffff0300f0ffffffffff0300e0ffffffffff0300e0ffffffffff0300c0ffffffffff0300c0ffffffffff030080ffffffffff030080ffffffffff030000ffffffffff030000ffffffffff030000feffffffff030000f8ffffffff030000e0ffffffff03000080ffffffff03000000feffffff03000000f8ffffff00000000c0ffff3f0000000000ffff0f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: freshwater_bucket
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c003000000000000fc7f000000000080ffff0100000000f0ffff0700000000fcffff0f00000000feffff1f00000000ffffff3f00000000ffffff3f00000000ffffff7f00000000ffffff7f00000080ffffff7f00000000ffffff7f00000000ffffff7f00000000ffffff7f00000080ffffff7f00000080ffffff7f00000080ffffff7f00000080ffffff7f00000080ffffffff00000080ffffffff00000080ffffffff000000c0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff010000e0ffffffff010000e0ffffffff010000e0ffffffff010000e0ffffffff000000e0ffffffff000000e0ffffffff000000e0ffffffff000000e0ffffffff00000080ffffff7c00000000cfff1f7e000000001f0c033f000000001e00f01f000000001e00fe0f000000001ec0ff0f000000003ef8ff07000000007effff0300000000fcffff0300000000f8ffff0300000000f0ff7f0000000000c0ff1f000000000080ff030000000000007e000000000000000c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: frost_shard
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001800000000000000fc00000000000000fe1f000000000000ff7f000000000080ffff0100000000c0ffff0300000000e0ffff0700000000f0ffff0f00000000f8ffff1f00000000f8ffff3f00000000f0ffff7f00000000f0ffffff00000000f8ffffff00000000f8ffffff00000000fcffffff00000000feffffff00000000ffffffff00000080ffffffff000000c0ffffffff000000c0ffffff9f000000c0ffffff1f000000c0ffffff3f000000e0ffffff3f000000e0ffffff3f000000e0ffffff7f000000e0dfffff7f00000080cfffffff00000000c7ffffff0000000080ffffff0000000080ffffff0100000080ffffff0100000000ffffff0300000000ffffff0300000000feffff0300000000feffff0700000000fcffff0700000000fcffff0700000000f8ffff0300000000f0ffff0300000000f0ffff0300000000e0ffff0300000000c0ffff0100000000c0ffff010000000080ffff010000000000ffff010000000000feff000000000000fcff000000000000e0ff000000000000807f000000000000007e000000000000007800000000000000600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: glass_shard
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f007000000000000f87f000000000000fcff010000000000fcff0f0000000000feff7f0000000000feffff0100000000fcffff0f00000000fcffff7f00000000f8ffffff01000000f8ffffff0f000000f0ffffff3f000000f0ffffffff000000e0ffffffff000000e0ffffffff010000e0ffffffff010000f0ffffffff010000f0ffffffff030000f0ffffffff030000e0ffffffff030000e0ffffffff030000e0ffffffff070000c0ffffffff070000c0ffffffff070000c0ffffffff0f0000c0ffffffff0f000080ffffffff0f000080ffffffff0f000000feffffff1f000000fcffffff1f000000f0ffffff1f000000c0ffffff3f00000000ffffff3f00000000fcffff3f00000000f8ffff3f00000000e0ffff7f00000000e0ffff7f00000000e0ffff3f00000000c0ffff3f00000000c0ffff1f00000000c0ffff3f0000000080ffff3f0000000080ffff3f0000000000ffff3f0000000000f8ff3f0000000000e0ff3f000000000080ff3f000000000000fe3f000000000000f83f000000000000c03f000000000000003f000000000000007c000000000000003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: grain_bundle
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c003000000000000fc3f000000000000ffff0000000000c0ffff0100000000e0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0000000000c0ffff0000000000c0ffff000000000080ffff000000000080ff7f000000000080ff7f000000000080ff7f0000000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff0100000000c0ffff010000000080ffff0000000000f8ffff0100000000feffff0f00000000ffffff1f00000000ffffff3f00000000ffffff3f00000000feffff1f000000c0ffffff7f000000c0ffffffff000000e0ffffffff000000e0ffffffff010000e0ffffffff01000080ffffffff000000c0ffffffff010000e0ffffffff030000e0ffffffff070000f0ffffffff070000f0ffffffff070000e0ffffffff000000c0ffffffff000000e0ffffffff010000e0ffffffff010000f0ffffffff030000e0ffffffff030000c0ffffffff01000080ffffff7f00000080ffffff2300000000ffffff0100000000f0ffff0100000000f0e7ff0100000000e0c3f901000000008001e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: ironroot_bar
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e001000000000000f807000000000000fe1f000000000080ff7f0000000000e0ffff0100000000f8ffff0700000000feffff1f00000080ffffff7f000000c0ffffffff010000c0ffffffff070000c0ffffffff1f000080ffffffffff000080ffffffffff030000ffffffffff0f0000ffffffffff3f0000feffffffffff0000feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0100f0ffffffffff0100f0ffffffffff010080ffffffffff010000feffffffff000000f8ffffffff000000e0ffffff7f00000080ffffff7f00000000feffff3f00000000f8ffff3f00000000e0ffff0f0000000080ffff030000000000feff000000000000f03f000000000000c00f0000000000000003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: lumen_crystal
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000fc0f0000000000e0ff1f0000000000feff7f00000000f0ffffff00000000fcffffff01000000feffffff07000000feffffff0f000000feffffff3f000000feffffff7f000000feffffffff010000feffffffff030000feffffffff0f0000feffffffff1f0000feffffffff3f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000fcffffffff7f0000f8ffffffff7f0000e0ffffffff7f0000c0ffffffff7f000080ffffffff7f000000ffffffff7f000000feffffff7f000000f8ffffff7f000000f0ffffff7f000000e0ffffff7f000000c0ffffff3f00000080ffffff0300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: lumen_dust
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006001c00000000001fe07f00380000001ffcff017c0000031fffff077c00c007c4ffff6f7800c0e7f7ffffff1100c0f7ffffffff070000fdffffffff1f0000fcffffffff3f0000ffffffffffbf00c0ffffffffffff03c0ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0100ffffffffffff0000ffffffffffff0000ffffffffff7f0000feffffffff7f0000fcffffffff7f0000f0ffffffff1f0000e0ffffffff01000000feffffff00000000feffffff00000000fcffffff00000000fcffff7f00000000fcffff0f00000020f8ffff0f00000070f0ffff07000000f8c0ffff070000007080ffff030000002000feff010e00000000feff001f00000000fc3f001f00000038fc1f001f0000007ef81f000e000000fff0070004000000ffe0030300000000ff80800f000000007e00800f000000003800800f000000000000f87f000000000000f8ff000000000000f8ff000000000000f8ff00000000000c800f00000000001e800f00000000001e800f00000000001c800f000000000000000700000000000000020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: meadow_seed
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c000000000000807f000000000000f8ff010000000000feff0700000000c0ffff1f00000000f0ffff7f00000000f8ffffff01000000feffffff07000080ffffffff070000e0ffffffff0f0000f0ffffffff0f0000f0ffffffff1f0000f8ffffffff1f0000f8ffffffff3f0000fcffffffff3f0000fcffffffff3f0000fcffffffff1f0000fcffffffff1f0000f8ffffffff1f0000f8ffffffff1f0000f8ffffffff1f0000f8ffffffff0f0000f8ffffffff0f0000f8ffffffff070000f0ffffffff070000f0ffffffff030000f0ffffffff030000e0ffffffff010000c0ffffffff00000080ffffffff00000080ffffffff00000080ffffffff01000080ffffffff010000c0ffffffff030000c0ffffffff070000c0ffffffff070000c0ffffffff0f0000c0ffffffff0f0000c0ffffffff0f0000c0ffffffff0f0000c0ffffffff070000c0ffffffff07000080ffffffff03000000ffffffff03000000feffffff01000000fcffff7f00000000fcffff3f00000000f8ffff0f00000000e0ffff070000000000ff3f030000000000f807000000000000c001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: paletin_bar
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f001000000000000fc07000000000000ff1f0000000000c0ff7f0000000000f0ffff0100000000fcffff0700000000fcffff1f00000000ffffff7f000000c0ffffff7f000000e0ffffffff070000e0ffffffff070000e0ffffffff1f0000e0ffffffff7f0000e0ffffffffff0100c0ffffffffff1f00c0ffffffffff1f0080ffffffffffff0180ffffffffffff0700ffffffffffff0700ffffffffffff0700feffffffffff0700feffffffffff0700fcffffffffff0700fcffffffffff0700f8ffffffffff0700f0ffffffffff0300c0ffffffffff030000ffffffffff010000fcffffffff010000f0ffffffff010000e0ffffffff01000080ffffffff00000000feffffff00000000f8ffff7f00000000e0ffff1f0000000080ffff0f0000000000feff030000000000fcff000000000000f07f000000000000c01f000000000000000700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_morsel
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e000000000000c01f000000000000f87f000000000000ffff0100000000c0ffff0700000000f0ffff0f00000000f8ffff3f00000000feffff7f00000000ffffffff000000c0ffffffff010000e0ffffffff030000f8ffffffff030000fcffffffff070000feffffffff0f0080ffffffffff0f00c0ffffffffff0f00c0ffffffffff0f00c0ffffffffff0f00c0ffffffffff0f00c0ffffffffff1f00c0ffffffffff3f00c0ffffffffff7f0080ffffffffffff0080ffffffffffff0180ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0300feffffffffff0300fcffffffffff0300f8ffffffffff0300e0ffffffffff0300c0ffffffffff030080ffffffffff010000feffffffff000000fcffffffff000000fcffffff7f000000fcffffff3f000000f8ffffff3f000000f8ffffff1f000000e0ffffff07000000c0ffffff0100000080ffff7f0000000000ffff1f0000000000feff070000000000fcff010000000000f87f000000000000e01f00000000000000070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_paletin
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008001000000000000c007000000000000f03f007c00000000fcff80ff01000000ffffe3ff070000c0ffffffff1f0000f8ffffffff1f0000fcffffffff1f0000fcffffffff3f0000fcffffffff3f0000feffffffff3f0000feffffffff3f0000feffffffff3f0000ffffffffff3f0000ffffffffff1f0000feffffffff1f0000feffffffff1f0000feffffffff0f0000fcffffffff030000fcffffffff010000fcffffffff010000f8ffffffff000000f8ffffffff000000f8ffffffff010000f0ffffffff070000f0ffffffff0f0000e0ffffffff1f0000e0ffffffff1f0000c0ffffffff1f0000c0ffffffff3f000080ffffffff3f000080ffffffff3f000000ffffffff7f000000ffffffff7f000000feffffffff000000feffffffff000000feffffffff000000fcffffffff000000fcffffff7f000000f8ffffff7f000000f0ffffff7f000000c0ffffff7f00000000ffffff3f000000007cfeff3f0000000018fcff3f0000000000f8ff3f0000000000f0ff1f0000000000c0ff1f000000000000ff0f000000000000fc07000000000000f001000000000000600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_rosycopper
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007030000000000000fcff000000000000ffff0300000000c0ffff0f00000000feffff0f00000080ffffff1f000000e0ffffff3f000000f0ffffffff010000fcffffffff070000fcffffffff1f0000fcffffffff3f0000fcffffffff3f0000ffffffffff7f0000ffffffffff7f0000ffffffffff7f0080ffffffffff7f00c0ffffffffff7f00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0300ffffffffffff0300ffffffffffff0100ffffffffffff0000ffffffffff7f0000feffffffff7f0000f8ffffffff7f0000f0ffffffff7f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff07000080ffffffff03000000feffffff03000000fcffffff01000000f8ffffff00000000f8ffff1f00000000f8ffff1f00000000f0ffff1f00000000e0ffff1f0000000000ffff0f0000000000fcff03000000000000ff000000000000003800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_rustcore
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c00100000000807ff80300000000f0ffff0f00000000feffff1f00000000ffffff7f00000080ffffffff000000c0ffffffff010000e0ffffffff030000f0ffffffff070000f8ffffffff0f0000fcffffffff1f0000fcffffffff3f0000feffffffff3f0000ffffffffff7f0080ffffffffff7f0080ffffffffffff00c0ffffffffffff00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0300ffffffffffff0300feffffffffff0300fcffffffffff0100fcffffffffff0100fcffffffffff0000fcffffffff3f0000f8ffffffff0f0000f8ffffffff030000f0ffffffff030000e0ffffffff03000080ffffffff01000000feffffff01000000fcffffff00000000f8ffff7f00000000f8ffff1f00000000f8ffff0700000000f0ffff0300000000e0ffff000000000080ff3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_sunmetal
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c001000000000000f8070000000000c0ff3f0000000000f0ffff0000000000f8ffff0300000000ffffff0f000000c0ffffff3f000000f0ffffffff000000f8ffffffff070000feffffffff0f0000ffffffffff0f0000ffffffffff1f0080ffffffffff1f0080ffffffffff7f00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff0180ffffffffffff0180ffffffffffff0180ffffffffffff0100ffffffffffff0300ffffffffffff0300ffffffffffff0300feffffffffff0300fcffffffffff0100fcffffffffff0100f8ffffffffff0100f0ffffffffff0000f0ffffffffff0000e0ffffffffff0000e0ffffffffff0000c0ffffffffff0000c0ffffffff7f000000ffffffff1f000000fcffffff07000000f0ffffff07000000e0ffffff0300000080ffffff0100000000feffff0100000000f8ff0f000000000080ff000000000000003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: raw_umbralite
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007e000000000000c0ff070000000000f8ff1f0000000000ffffff00000000f0ffffff03000000f8ffffff1f000000feffffff7f000000ffffffffff0300c0ffffffffff0f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff1f00c0ffffffffff3f00c0ffffffffff3f0080ffffffffff7f0080ffffffffffff0080ffffffffffff0180ffffffffffff0300ffffffffffff0300feffffffffff0300feffffffffff0300feffffffffff0300feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100feffffffffff0100fcffffffffff0000f8ffffffffff0000f8ffffffffff0000f0ffffffffff0000f0ffffffffff0000f0ffffffffff0000f0ffffffff7f0000f0ffffffff3f0000e0ffffffff0f0000c0ffffffff0f000000ffffffff0f000000fcffffff0f00000098ffffff0f00000000feffff0f0000000018feff0f0000000000fcff03000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: reed_cutting
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f001000000000000f007000000000000e01f000000000000c23f00000000000087ff0000000000c0ffff0100000000c0ffffe10f000000c0fffff3ff000000f0ffffffff070000f0ffffffff1f0000e0ffffffff3f0000e0ffffffff3f0000c0ffffffff3f0000c0ffff3fe01f000080ffff3f001f000080ffff7f0008000000ffffff0100000000ffffff0700000000ffffff1f00000080ffffff7f00000080fffff9ff030000c0fffff0ff070000c0ffffc1ff0f0000e0ffff03ff0f0000e0ffff07f80f0000f0fdff0fe00f0000f0fcff1f8003000078fcffff030000003cfcffff010000000cfcff7f0000000002feff330000000000feff070000000000feff070000000000ffff0f0000000000ffff1f0000000080f7ff1f0000000080f3ff3d0000000000f0fff90000000000f0fffb0f00000000f0fff30700000000f0ff870300000000f0ff0f0000000000f0ff1f0000000000f0ff3f0000000000f8fff30000000000f0f6e7070000000020e687030000000000e607000000000000ec0f000000000000cc0f000000000000880f0000000000000007000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: reed_fiber
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000f0030000000000f0f8070000000000f8ff3f0000000000f8ff3f0000000000f8ff7f0000000000f0ff7f0000000000fcff7f0000000000feffff0000000000ffffff0000000000ffffff0100000000feffff0100000000fcffff0100000000f8ffff0300000000e0ffff0300000000c0ffff0f0000000080ffff1f0000000000ffff1f0000000000fcff3f0000000000f8ff3f0000000000f0ff7f0000000000e0ff3f0000000000c0ff7f0000000000c0ffff010000000080ffff030000000000ffff070000000000ffff0f0000000000feff3f0000000000feff7f0000000000f8ffff0000000000f8ffff0300000000f8ffff0300000000f8ffff0100000000f8ffff0300000000f0ffff1f00000000f0ffff7f00000000f0ffff7f00000000f0ffff7f00000000f0ffff3f00000000e0ffff3f00000000e0fdff0700000000e0fdff0700000000e0fdff0f00000000e0fbfb1f00000000c0fbf33f0000000000f8e73f0000000000f0871f0000000000f00f0f0000000000f00f060000000000e01f000000000000e01f000000000000801f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: resin_knot
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001e000000000000c0ff030000000000f0ff0f0000000000feff1f0000000000ffff7f0000000080ffffff00000000c0ffffff01000000c0ffffff03000000ffffffff07000080ffffffff070000c0ffffffff0f0000e0ffffffff1f0000f0ffffffff1f0000f8ffffffff3f0000fcffffffff3f0000feffffffff7f0000feffffffffff0000feffffffffff0100feffffffffff0100ffffffffffff0300ffffffffffff0300fffffffff8ff0380ffffff3ff0ff0380ffffff7ff0ff0380fffffffff0ff0380fffffffff1ff03c0fffffffffbff01c0ffffffffffff00c0ffffffffffff00c0ffffffffffff0080ffffffffffff0080fffffbffffff0080fffff1ffffff0000ffffe1ffffff0000ffffc3ffffff0000feff87ffffff0000fcffffffff7f0000fcffffffff7f0000f8ffffffff3f0000f0ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff070000c0ffffffff030000c0ffffffff01000000ffffff7f00000000feffff0f00000000f8ffff0f00000000f0ffff0700000000c0ff7f000000000080ff1f000000000000f003000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: rosycopper_bar
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000000000f801000000000000fe0f000000000080ff3f0000000000e0ffff0000000000f8ffff0300000000feffff0f000000c0ffffff7f000000c0ffffffff010000c0ffffffff070000c0ffffffff1f000080ffffffff7f000080ffffffffff010000ffffffffff0f0000ffffffffff3f0000feffffffffff0000feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0300f8ffffffffff0100e0ffffffffff010080ffffffffff010000feffffffff000000f8ffffffff000000e0ffffffff00000080ffffff7f00000000feffff7f00000000f8ffff7f00000000e0ffff1f0000000080ffff0f0000000000feff030000000000f8ff000000000000e03f000000000000800f0000000000000006000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: shellgrit
+    Mask: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f0ff000000000000feff0300000000c0ffff0f00000000f0ffff7f00000000f8ffffff01000000feffffff07000080ffffffff0f0000e0ffffffff1f0000f0ffffffff1f0000f8ffffffff3f0000f8ffffffff7f0000fcffffffff7f0000fcffffffffff0000feffffffffff0100feffffffffff0100ffffffffffff0300ffffffffffff0380ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff01c0ffffffffffff01c0ffffffffffff0180ffffffffffff0080ffffffffffff0000ffffffffffff0000ffffffffffff0000feffffffff7f0000feffffffff7f0000feffffffff3f0000fcffffffff3f0000f0ffffffff0f0000e0ffffffff03000080ffffffff01000000ffffffff00000000ffffff7f00000000feffff3f00000000f8ffff0f00000000e0ffff070000000000ffff010000000000fc1f000000000000f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: spark_niter
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e000000000000000f007000000000000fc1f0000000000f0ffff0000000000fcffff0300000000feffff0f00000080ffffff1f00000080ffffffff000000c0ffffffff030000f0ffffffff070000fcffffffff070000feffffffff0f0000feffffffff3f0000feffffffff7f0000ffffffffff7f0080ffffffffff7f00c0ffffffffff7f00c0ffffffffffff00c0ffffffffffff01c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0380ffffffffffff0300ffffffffffff0100ffffffffffff0100ffffffffffff0100feffffffffff0000feffffffffff0000f0ffffffffff0000c0ffffffff7f0000c0ffffffff7f0000c0ffffffff3f000080ffffffff1f000080ffffffff07000000ffffffff01000000fcffffff01000000f0ffffff00000000e0ffff7f0000000080ffff3f0000000000feff0f000000000078f003000000000000c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: starforged_core
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008001000000000000e007000000000000f01f000000000000fc3f000000000000ffff000000000000ffff000000000000ffff000000000080ffff0100000000e2ffff4700000080ffffffff010000c0ffffffff030000e0ffffffff0f0000f0ffffffff0f0000f8ffffffff1f0000fcffffffff3f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000fcffffffff3f0000f0ffffffff0f0000f0ffffffff1f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000fcffffffff3f0000f8ffffffff1f0000f0ffffffff0f0000f0ffffffff0f0000f0ffffffff0f0000f8ffffffff1f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000feffffffff7f0000fcffffffff3f0000f8ffffffff1f0000e0ffffffff07000080f1ffff8f01000000c0ffff030000000000ffff000000000000ffff000000000000fe7f000000000000fe7f000000000000f81f000000000000e0070000000000008001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: staropal_shard
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f8000000000000e0ff030000000080ffff0f00000000e0ffff7f00000000f0ffffff01000000f8ffffff03000000fcffffff07000000fcffffff0f000000fcffffff1f000000fcffffff3f000000fcffffffff000000fcffffffff010000fcffffffff030000fcffffffff070000fcffffffff0f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000fcffffffff1f0000f8ffffffff1f0000e0ffffffff1f000080ffffffff1f000000ffffffff1f000000fcffffff1f000000f8ffffff1f000000e0ffffff1f00000080ffffff1f00000000feff070000000000f801000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: stone_rubble
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006000000000006000f80000000000f8fcfc0100000000f8ffff0300000002e0ffff03000080efe7ffff1f000080ffffffff3f000080ffffffff1f0000f0ffffffff1f0000fcffffffff3f0000feffffffff7f0000ffffffffffff00c0ffffffffffff03c0ffffffffffff0380ffffffffffff0380ffffffffffff0180ffffffffffff0000ffffffffffff0000ffffffffffff0000ffffffffff7f0000feffffffff7f0000fcffffffff1f0000f8ffffffff1f0000f0ffffffff1f0000e0ffffffff0f0000e0ffffffff0f0000c0ffffffff0f0000c0ffffffff07000080ffffffff03000000feffff7f00000000fcffff7f00000000fcffff3f00000000f8ffff3f00000000f8ffff3f00000000f8ffff3f00000000f0ffff1f00000000f0ffff1f00000000e0ffff070000000080ffff030000000000feff010000000000fc7f000000000000f03f000000000000c01f00000000000000030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: stout_pole
+    Mask: 0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008003000000000000f83f000000000000fc7f000000000000feff000000000000ffff000000000000ffff000000000000ffff010000000000ffff010000000000ffff010000000000ffff010000000080ffff010000000080ffff030000000080ffff030000000080ffff030000000080ffff030000000080ffff030000000080ffff010000000000ffff000000000000ffff000000000000ffff000000000000ffff010000000000ffff010000000000ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff010000000080ffff0300000000c0ffff0700000000e0ffff0700000000e0ffff0700000000e0ffff0700000000e0ffff0700000000e0ffff0300000000e0ffff0300000000c0ffff0300000000c0ffff0300000000c0ffff0300000000c0ffff0700000000c0ffff0700000000c0ffff0700000000c0ffff070000000080ffff070000000080ffff030000000000ffff010000000000fc7f000000000000f007000000000000c001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: sunmetal_bar
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e000000000000000f803000000000000fe1f000000000080ff7f0000000000e0ffff0100000000f8ffff0700000000feffff1f00000080ffffffff000000c0ffffffff030000c0ffffffff0f0000c0ffffffff3f0000c0ffffffffff000080ffffffffff030080ffffffffff1f0000ffffffffff7f0000ffffffffffff0100feffffffffff0100feffffffffff0300fcffffffffff0300fcffffffffff0300f8ffffffffff0100f8ffffffffff0100f0ffffffffff0100f0ffffffffff0000c0ffffffffff000000ffffffff7f000000fcffffff7f000000e0ffffff3f00000080ffffff3f00000000feffff3f00000000f8ffff1f00000000e0ffff0f0000000080ffff030000000000feff000000000000f83f000000000000e00f000000000000800300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: surface_pebbles
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c007000000000000fcff0000000000c0ffff0f00000000f0ffff3f00000000fcffffff00000000feffffff03000080ffffffff0f0000e0ffffffff1f0000f0ffffffff3f0000fcffffffff7f0000feffffffffff0000feffffffffff0000ffffffffffff0100ffffffffffff0100ffffffffffff0380ffffffffffff0380ffffffffffff0380ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff03c0ffffffffffff01c0ffffffffffff01c0ffffffffffff0180ffffffffffff0180ffffffffffff0100ffffffffffff0000ffffffffffff0000feffffffff7f0000fcffffffff3f0000f8ffffffff1f0000f0ffffffff070000e0ffffffff03000080ffffffff00000000ffffff7f00000000feffff1f00000000fcffff0f00000000c0ffff030000000000fc7f000000000000c00700000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: trail_ration
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e000000000000000f003000000000000fc0f000000000000fcff000000000000fcff0f0000000000fcffff0000000000fcffff0f00000000fcffffff00000000fcffffff0f000000fcffffffff000000fcffffffff0f0000feffffffffff0100feffffffffff0300feffffffffff0300feffffffffff0300feffffffffff0100feffffffffff0100ffffffffffff0100ffffffffffff0180ffffffffffff0080ffffffffff7f0080ffffffffff7f0080ffffffffff7f00c0ffffffffff7f00c0ffffffffff7f00c0ffffffffff7f00c0ffffffffff7f0000fbffffffff7f0000c0ffffffff7f000000fcffffff7f000000c0ffffff7f00000000fcffff3f00000000e0ffff1f0000000000feff1f0000000000e0ff0f000000000000fe0f000000000000f007000000000000e003000000000000800100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
+  - Id: water_flask
+    Mask: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fc00000000000000ff070000000000c0ff1f0000000000e0ff7f0000000000f8ffff0000000000feffff0100000080ffffff0100000080ffffff03000000c0ffffff03000000c0ffffff07000000c0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff07000000e0ffffff0f000000e0ffffff0f000000e0ffffff0f000000e0ffffff0f000000f0ffffff1f000000f0ffffff3f000000f0ffffff7f000000f0ffffffff000000f0ffffffff010000f0ffffffff010000e0ffffffff030000e0ffffffff030000e0ffffffff030000e0fffffff7030000e0ffffffe7070000e0ffffffe3070000c0ffffffe307000080ffffffe107000000fffffff107000000fffffff703000000fcffffff03000000f8ffffff01000000e0ffffff01000000c0ffffff01000000e0ff8fff00000000f0ff1f1e00000000f0ff1f0000000000f0ff1f0000000000f0ff1f0000000000e0ff0f0000000000c0ff070000000000c0ff070000000000c0ff070000000000c0ff07000000000080ff07000000000000fe010000000000003800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000y
 --- !u!114 &5793831895589364362
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4074,11 +4592,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.SurvivalFeedbackBridge
   survivalSync: {fileID: 0}
-  worldManager: {fileID: 0}
   vitalsRuntime: {fileID: 0}
-  audioCuePlayer: {fileID: 0}
-  vfxCuePlayer: {fileID: 0}
+  audioCuePlayer: {fileID: 8273465101139274317}
+  vfxCuePlayer: {fileID: 9184814749599219660}
   toastPanel: {fileID: 4278475610284816617}
+  session: {fileID: 0}
 --- !u!114 &7533016200922520371
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4092,10 +4610,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.WeatherFeedbackController
   worldManager: {fileID: 0}
-  audioCuePlayer: {fileID: 0}
-  vfxCuePlayer: {fileID: 0}
+  audioCuePlayer: {fileID: 8273465101139274317}
+  vfxCuePlayer: {fileID: 9184814749599219660}
   environmentDynamics: {fileID: 0}
-  enableAmbientWeatherLoops: 0
+  lightningShader: {fileID: 4800000, guid: 95768672ef6d4e49bdf07e6c276dfc14, type: 3}
+  lightingCycle: {fileID: 0}
 --- !u!114 &6462008124094724459
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4124,8 +4643,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5a8c1d6f3b0827e2a6d9f4c5b1e8a37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseSettingsPersistence
-  comfortSettings: {fileID: 0}
-  feedbackSettings: {fileID: 0}
+  comfortSettings: {fileID: 7830425733673505590}
+  feedbackSettings: {fileID: 1976784173709437067}
 --- !u!114 &1457169003874653552
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4138,7 +4657,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3dc85429da84c4119951363b83c3c055, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.BlockiverseMenuController
-  serializedInputRig: {fileID: 0}
+  serializedInputRig: {fileID: 6464803785323197589}
+  networkSession: {fileID: 0}
 --- !u!114 &363429601897159375
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4151,12 +4671,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4f7b0c5e2a9716d1f5c8e3b4a0d7f26, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.BlockiverseWorldSessionController
-  menuController: {fileID: 0}
+  menuController: {fileID: 1457169003874653552}
   worldManager: {fileID: 0}
   survivalSync: {fileID: 0}
   chunkAuthoritySync: {fileID: 0}
   vitalsRuntime: {fileID: 0}
-  serializedInputRig: {fileID: 0}
+  serializedInputRig: {fileID: 6464803785323197589}
 --- !u!114 &269932231281484825
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4323,10 +4843,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ddde2950a310b4618b3834b1671b6a33, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseGlideBobController
-  inputRig: {fileID: 0}
-  comfortSettings: {fileID: 0}
-  xrOrigin: {fileID: 0}
-  gaitCycle: {fileID: 0}
+  inputRig: {fileID: 6464803785323197589}
+  comfortSettings: {fileID: 7830425733673505590}
+  xrOrigin: {fileID: 741549122611035828}
+  gaitCycle: {fileID: 2157709069665111210}
   amplitude: 0.015
   speedFollowRate: 6
 --- !u!114 &7830425733673505590
@@ -4349,11 +4869,14 @@ MonoBehaviour:
   snapTurnDegrees: 45
   snapTurnAroundEnabled: 1
   uiScale: 1
+  darkJournal: 0
   vignetteEnabled: 1
   viewAnchorEnabled: 0
   debugOverlayEnabled: 0
   vignetteStrength: 0.3
   dominantHand: 1
+  singleControllerEnabled: 0
+  singleControllerHand: 1
   toggleToMineEnabled: 0
   realPlayerHeightEnabled: 0
   swimPassiveSinkEnabled: 1
@@ -4424,6 +4947,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c1735a1536cc4c4eaf3e27676750fc3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseHandLightDriver
+  worldManager: {fileID: 0}
 --- !u!114 &1880898784880377147
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4438,6 +4962,46 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseSwimFeedback
   swimProvider: {fileID: 5112670037234702618}
   audioCuePlayer: {fileID: 8273465101139274317}
+--- !u!114 &3030819370948187122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6788423518949538828}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00899806914f4acf965666162d8d7bb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseGroundItemPresenter
+--- !u!114 &5539843067369434572
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6788423518949538828}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da012cf72c794870bd49594ae691f1cc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseEquippedToolPresenter
+  survival: {fileID: 0}
+--- !u!114 &5180907422514623763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6788423518949538828}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b8a2a25c8d94488b8543b7e5a62cd06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseTeleportationProvider
+  m_Mediator: {fileID: 8723554337888115654}
+  m_TransformationPriority: 0
+  m_DelayTime: 0
 --- !u!1 &7000371712478867792
 GameObject:
   m_ObjectHideFlags: 0
@@ -4450,7 +5014,7 @@ GameObject:
   - component: {fileID: 4470226320184012231}
   - component: {fileID: 2733116453598189866}
   - component: {fileID: 7456830776576696424}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Interaction Ray
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5148,7 +5712,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 3570451089064587159}
   m_Father: {fileID: 5696114766365827730}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &746186301990953483
@@ -5168,7 +5733,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_Handedness: 0
   m_AttachTransform: {fileID: 0}
-  m_KeepSelectedTargetValid: 1
+  m_KeepSelectedTargetValid: 0
   m_DisableVisualsWhenBlockedInGroup: 1
   m_StartingSelectedInteractable: {fileID: 0}
   m_StartingTargetFilter: {fileID: 0}
@@ -5252,7 +5817,7 @@ MonoBehaviour:
     m_ManualQueueWasCompletedThisFrame: 0
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
-  m_SelectActionTrigger: 1
+  m_SelectActionTrigger: 0
   m_AllowHoveredActivate: 0
   m_TargetPriorityMode: 0
   m_HideControllerOnSelect: 0
@@ -5740,7 +6305,7 @@ MonoBehaviour:
   m_SmoothMovement: 0
   m_FollowTightness: 10
   m_SnapThresholdDistance: 10
-  m_Reticle: {fileID: 0}
+  m_Reticle: {fileID: 4511216727452676618}
   m_BlockedReticle: {fileID: 0}
   m_StopLineAtFirstRaycastHit: 1
   m_StopLineAtSelection: 0
@@ -5782,7 +6347,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6430365792596591994}
   m_Father: {fileID: 6989568263850087154}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2090990655403325318
@@ -5802,7 +6368,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_Handedness: 0
   m_AttachTransform: {fileID: 0}
-  m_KeepSelectedTargetValid: 1
+  m_KeepSelectedTargetValid: 0
   m_DisableVisualsWhenBlockedInGroup: 1
   m_StartingSelectedInteractable: {fileID: 0}
   m_StartingTargetFilter: {fileID: 0}
@@ -5886,7 +6452,7 @@ MonoBehaviour:
     m_ManualQueueWasCompletedThisFrame: 0
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
-  m_SelectActionTrigger: 1
+  m_SelectActionTrigger: 0
   m_AllowHoveredActivate: 0
   m_TargetPriorityMode: 0
   m_HideControllerOnSelect: 0
@@ -6374,7 +6940,7 @@ MonoBehaviour:
   m_SmoothMovement: 0
   m_FollowTightness: 10
   m_SnapThresholdDistance: 10
-  m_Reticle: {fileID: 0}
+  m_Reticle: {fileID: 4405317479513682316}
   m_BlockedReticle: {fileID: 0}
   m_StopLineAtFirstRaycastHit: 1
   m_StopLineAtSelection: 0
@@ -6410,6 +6976,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7994609601677254738}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -6451,7 +7018,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: Meadow Turf
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
@@ -6500,11 +7067,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -6547,6 +7115,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8234723667543513622}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -6619,6 +7188,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8561249665468008930}
+  serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -6660,7 +7230,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: Survive, craft, and shape the world.
-  m_isRightToLeft: 0
+  m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_fontSharedMaterials: []
@@ -6709,11 +7279,12 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
+  m_EnableAdvancedText: 0
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0

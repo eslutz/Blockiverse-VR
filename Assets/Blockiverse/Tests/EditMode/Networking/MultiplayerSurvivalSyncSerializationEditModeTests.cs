@@ -16,6 +16,201 @@ namespace Blockiverse.Tests.Networking.EditMode
     public sealed class MultiplayerSurvivalSyncSerializationEditModeTests
     {
         [Test]
+        public void NewWorldClearsTheCreativeStashInventoryCrateAndRecipePin()
+        {
+            var root = new GameObject("World inventory");
+            root.SetActive(false);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                manager.SetGameMode(WorldGameMode.Creative);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.LocalInventory.SetSlot(2, new ItemStack(ItemId.ReedFiber, 1));
+                sync.SharedCrateInventory.SetSlot(1, new ItemStack(ItemId.WorkPlank, 5));
+                sync.RecipePin.Pin(ItemId.FiberCord, RecipePinSource.Crafting);
+                sync.SetSelectedHotbarSlot(2);
+                sync.SetMode(PlayerModeState.Creative);
+                Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
+                Assert.That(sync.BuildPersistedInventory().GetSlot(2).Count, Is.EqualTo(1));
+                Assert.That(sync.RecipePin.HasPin, Is.True);
+
+                sync.ResetForNewWorld();
+                Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
+                Assert.That(sync.BuildPersistedInventory().GetSlot(2).IsEmpty, Is.True);
+                Assert.That(sync.SelectedHotbarSlotIndex, Is.Zero);
+                Assert.That(sync.SharedCrateInventory.GetSlot(1).IsEmpty, Is.True);
+                Assert.That(sync.RecipePin.HasPin, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RebindingLiveInventoryPreservesStacksAndRestoringFewerSlotsClearsTheTail()
+        {
+            var root = new GameObject("Rebind inventory");
+            root.SetActive(false);
+            try
+            {
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, null);
+                Inventory original = sync.LocalInventory;
+                var tagged = new ItemStack(ItemId.WorkPlank, 2, ItemId.ClayLump);
+                original.SetSlot(2, tagged);
+                int changes = 0;
+                sync.LocalInventoryChanged += () => changes++;
+                sync.RestoreLocalInventory(original, 2);
+                Assert.That(sync.EquippedItem, Is.EqualTo(tagged));
+                Assert.That(sync.LocalInventory, Is.SameAs(original));
+                Assert.That(changes, Is.EqualTo(1));
+
+                var smaller = new Inventory(slotCount: 2, hotbarSlotCount: 2);
+                smaller.SetSlot(0, new ItemStack(ItemId.FieldBandage, 1));
+                sync.RestoreLocalInventory(smaller, 0);
+                Assert.That(sync.EquippedItem, Is.EqualTo(smaller.GetSlot(0)));
+                Assert.That(original.GetSlot(2).IsEmpty, Is.True);
+                Assert.That(changes, Is.EqualTo(2));
+
+                var tooLarge = new Inventory(slotCount: original.SlotCount + 1);
+                tooLarge.SetSlot(original.SlotCount, tagged);
+                Assert.Throws<System.InvalidOperationException>(() => sync.RestoreLocalInventory(tooLarge, 1));
+                Assert.That(sync.EquippedItem, Is.EqualTo(smaller.GetSlot(0)));
+                Assert.That(changes, Is.EqualTo(2));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [TestCase("valid")]
+        [TestCase("unknown")]
+        [TestCase("excess")]
+        [TestCase("truncated")]
+        [TestCase("bad-count")]
+        public void SnapshotReplacesAllSlotsOnlyAfterCompleteValidation(string scenario)
+        {
+            var inventory = new Inventory(slotCount: 2, hotbarSlotCount: 1);
+            var before = new ItemStack(ItemId.FieldBandage, 2);
+            var after = new ItemStack(ItemId.WorkPlank, 2, ItemId.ClayLump);
+            inventory.SetSlot(0, before);
+            var writer = new FastBufferWriter(512, Allocator.Temp);
+            try
+            {
+                writer.WriteValueSafe(2);
+                writer.WriteValueSafe(1);
+                SurvivalSyncWireCodec.WriteItemStack(ref writer, after);
+                if (scenario == "truncated")
+                    writer.WriteValueSafe(99);
+                else if (scenario == "bad-count")
+                {
+                    writer.WriteValueSafe(string.Empty);
+                    writer.WriteValueSafe(5);
+                    writer.WriteValueSafe(0);
+                    writer.WriteValueSafe(string.Empty);
+                }
+                else
+                    SurvivalSyncWireCodec.WriteItemStack(ref writer, scenario switch
+                    {
+                        "unknown" => new ItemStack(new ItemId("unregistered"), 1),
+                        "excess" => new ItemStack(ItemId.Graystone, 10000),
+                        _ => ItemStack.Empty
+                    });
+
+                var reader = new FastBufferReader(writer, Allocator.Temp);
+                try
+                {
+                    bool applied = SurvivalSyncWireCodec.ApplyInventorySnapshot(inventory, ref reader);
+                    Assert.That(applied, Is.EqualTo(scenario == "valid"));
+                    Assert.That(inventory.GetSlot(0), Is.EqualTo(scenario == "valid" ? after : before));
+                    Assert.That(inventory.GetSlot(1).IsEmpty, Is.True);
+                }
+                finally { reader.Dispose(); }
+            }
+            finally { writer.Dispose(); }
+        }
+
+        [Test]
+        public void SwapDropAndRecollectUseTheSameHostInventoryAndRejectObstructedGrabs()
+        {
+            var root = new GameObject("Inventory and world");
+            var camera = new GameObject("Pickup eye", typeof(Camera)) { tag = "MainCamera" };
+            camera.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.ConfigureLocalTrackedHead(camera.transform);
+                var item = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(17);
+                Inventory inventory = sync.LocalInventory;
+                inventory.SetSlot(12, item);
+                Assert.That(sync.TrySubmitSwapSlots(12, -1, out _).Accepted, Is.False);
+                Assert.That(sync.TrySubmitSwapSlots(12, 4, out _).Accepted, Is.True);
+                var drop = sync.TrySubmitDropOne(4, out bool sent);
+                Assert.That(drop.Accepted, Is.True, $"{drop.FailureReason} from {camera.transform.position}");
+                Assert.That(sent, Is.False);
+                Assert.That(inventory.GetSlot(4).IsEmpty, Is.True);
+                Assert.That(sync.TrySubmitDropOne(4, out _).Accepted, Is.False);
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
+                long previous = sync.VisibleGroundItems[0].Id;
+                var saved = sync.ExportGroundItems();
+                Assert.That(saved, Has.Length.EqualTo(1));
+                Assert.That(saved[0].LocalOwner, Is.True);
+                Assert.That(saved[0].Stack.Durability, Is.EqualTo(17));
+                sync.RestoreGroundItems(null);
+                Assert.That(sync.VisibleGroundItems, Is.Empty);
+                sync.RestoreGroundItems(saved);
+                long id = sync.VisibleGroundItems[0].Id;
+                Assert.That(id, Is.Not.EqualTo(previous));
+                Assert.That(sync.TrySubmitPickup(previous, out _).Accepted, Is.False);
+                Assert.That(sync.TrySubmitPickup(id, out _).Accepted, Is.True);
+                Assert.That(sync.TrySubmitPickup(id, out _).Accepted, Is.False);
+                Assert.That(sync.EquippedItem, Is.EqualTo(item));
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo(item.ItemId.Value));
+                Assert.That(sync.VisibleGroundItems, Is.Empty);
+
+                var wall = new BlockPosition(2, 2, 3);
+                world.SetBlock(wall, BlockRegistry.Graystone, false);
+                var other = sync.GroundItems.Spawn(new ItemStack(ItemId.WorkPlank, 1), 2.5f, 2.5f, 4.5f, 0);
+                Assert.That(sync.TrySubmitPickup(other.Id, out _).FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                world.SetBlock(wall, BlockRegistry.ClearpaneGlass, false);
+                Assert.That(sync.TrySubmitPickup(other.Id, out _).FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                world.SetBlock(wall, BlockRegistry.MirrorPane, false);
+                Assert.That(sync.TrySubmitPickup(other.Id, out _).FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                world.SetBlock(wall, BlockRegistry.Air, false);
+                Assert.That(sync.TrySubmitPickup(other.Id, out _).Accepted, Is.True);
+                Assert.That(sync.LocalEquippedItemId, Is.EqualTo(ItemId.WorkPlank.Value));
+                saved[0].LocalOwner = false;
+                saved[0].ProtectionTicks = 2;
+                saved[0].RemainingTicks = 5;
+                sync.RestoreGroundItems(saved);
+                GroundItem reservation = sync.GroundItems.Items[0];
+                Assert.That(sync.TrySubmitPickup(reservation.Id, out _).Accepted, Is.False);
+                Assert.That(reservation.IsProtectedFrom("0", reservation.ProtectedUntilTick), Is.False);
+                Assert.That(sync.GroundItems.RemoveExpired(reservation.DespawnTick - 1), Is.Zero);
+                Assert.That(sync.GroundItems.RemoveExpired(reservation.DespawnTick), Is.EqualTo(1));
+                Assert.That(sync.ExportGroundItems(), Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(camera);
+                var sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null)
+                    Object.DestroyImmediate(sun);
+            }
+        }
+
+        [Test]
         public void BoundedNetworkStringReadsValidNgoString()
         {
             var writer = new FastBufferWriter(64, Allocator.Temp);
@@ -199,9 +394,17 @@ namespace Blockiverse.Tests.Networking.EditMode
                 string.Empty
             };
             Assert.That(buildIdentity.Invoke(null, validArgs), Is.True);
-            Assert.That(
-                validArgs[2],
-                Is.EqualTo("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+            string key = (string)validArgs[2];
+            Assert.That(key, Does.StartWith("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_h1_"));
+            Assert.That(key, Does.Not.Contain((string)validArgs[1]));
+            Assert.That(key.Length, Is.LessThanOrEqualTo(93));
+            Assert.That(buildIdentity.Invoke(null, validArgs), Is.True);
+            Assert.That(validArgs[2], Is.EqualTo(key));
+            validArgs[1] = "cccccccccccccccccccccccccccccccc";
+            Assert.That(buildIdentity.Invoke(null, validArgs), Is.True);
+            Assert.That(validArgs[2], Is.Not.EqualTo(key));
+            validArgs[1] = "00000000000000000000000000000000";
+            Assert.That(buildIdentity.Invoke(null, validArgs), Is.False);
 
             object[] missingSecret =
             {
@@ -249,6 +452,29 @@ namespace Blockiverse.Tests.Networking.EditMode
             {
                 Object.DestroyImmediate(syncObject);
             }
+        }
+
+        [TestCase(0, 0)]
+        [TestCase(1, 1)]
+        [TestCase(Inventory.MaxSlotCount + 1, 0)]
+        [TestCase(Inventory.DefaultSlotCount, 0)]
+        public void ContainerSnapshotsRejectInvalidShapeOrIncompleteData(int size, int hotbar)
+        {
+            var writer = new FastBufferWriter(128, Allocator.Temp);
+            try
+            {
+                writer.WriteValueSafe(size);
+                writer.WriteValueSafe(hotbar);
+                SurvivalSyncWireCodec.WriteItemStack(ref writer, new ItemStack(ItemId.WorkPlank, 2));
+                var reader = new FastBufferReader(writer, Allocator.Temp);
+                try
+                {
+                    Assert.That(SurvivalSyncWireCodec.TryReadContainer(ref reader, ItemRegistry.Default, out Inventory items), Is.False);
+                    Assert.That(items, Is.Null);
+                }
+                finally { reader.Dispose(); }
+            }
+            finally { writer.Dispose(); }
         }
 
         [Test]
@@ -303,6 +529,36 @@ namespace Blockiverse.Tests.Networking.EditMode
                     "Opening a placed container must not fall through to placing the held block.");
                 Assert.That(sync.LocalInventory.CountOf(ItemId.StorageCrate), Is.EqualTo(1),
                     "Opening a placed container must not consume the held block.");
+
+                for (int index = 0; index < openedInventory.SlotCount; index++)
+                    openedInventory.SetSlot(index, new ItemStack(ItemId.ReedwoodAxe, 1));
+                var held = sync.EquippedItem;
+                Assert.That(sync.TrySubmitContainerDeposit(target, 0, held, out _).FailureReason,
+                    Is.EqualTo(SurvivalCommandFailureReason.InventoryFull));
+                Assert.That(sync.EquippedItem, Is.EqualTo(held));
+                for (int index = 1; index < sync.LocalInventory.SlotCount; index++)
+                    sync.LocalInventory.SetSlot(index, new ItemStack(ItemId.ReedwoodAxe, 1));
+                var last = openedInventory.GetSlot(openedInventory.SlotCount - 1);
+                Assert.That(sync.TrySubmitContainerWithdraw(target, openedInventory.SlotCount - 1, last, out _).FailureReason,
+                    Is.EqualTo(SurvivalCommandFailureReason.InventoryFull));
+                Assert.That(openedInventory.GetSlot(openedInventory.SlotCount - 1), Is.EqualTo(last));
+                Assert.That(sync.TrySubmitContainerWithdraw(placement, 0, last, out _).Accepted, Is.False);
+                Assert.That(worldManager.ContainerStore.Count, Is.EqualTo(1));
+
+                sync.CloseContainer(target);
+                world.SetBlock(placement, BlockRegistry.ToolRack);
+                Assert.That(sync.TrySubmitUse(placement, target, out _).Accepted, Is.True);
+                Assert.That(sync.ViewingToolRack, Is.True);
+                Assert.That(sync.TrySubmitContainerDeposit(placement, 0, held, out _).Accepted, Is.False);
+                Assert.That(sync.EquippedItem, Is.EqualTo(held));
+                var rack = worldManager.ContainerStore.GetOrNull(placement);
+                Assert.That(rack.SlotCount, Is.EqualTo(6));
+                ItemStack worn = last.WithDurability(2);
+                sync.LocalInventory.SetSlot(1, worn);
+                Assert.That(sync.TrySubmitContainerDeposit(placement, 1, worn, out _).Accepted, Is.True);
+                Assert.That(rack.GetSlot(0), Is.EqualTo(worn));
+                sync.CloseContainer(placement);
+                Assert.That(sync.ViewingToolRack, Is.False);
             }
             finally
             {
@@ -311,6 +567,77 @@ namespace Blockiverse.Tests.Networking.EditMode
                 GameObject sunObject = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
                 if (sunObject != null)
                     Object.DestroyImmediate(sunObject);
+            }
+        }
+
+        [TestCase("meadow_turf")]
+        [TestCase("graystone")]
+        [TestCase("pale_sand")]
+        [TestCase("work_plank")]
+        [TestCase("leafmoss")]
+        [TestCase("clearpane_glass")]
+        [TestCase("staropal_geode")]
+        [TestCase("rustcore_ore")]
+        [TestCase("snowpack")]
+        public void FeedbackCarriesTheActualEditedMaterialEvenWithNoDrop(string canonicalId)
+        {
+            Assert.That(BlockRegistry.Default.TryGetByCanonicalId(canonicalId, out var block), Is.True);
+            var result = SurvivalCommandResult.Accept(SurvivalCommandKind.HarvestResource, 25,
+                affectedBlock: block.Id);
+            var writer = new FastBufferWriter(128, Allocator.Temp);
+            try
+            {
+                SurvivalSyncWireCodec.WriteCommandResult(ref writer, result);
+                var reader = new FastBufferReader(writer, Allocator.Temp);
+                try
+                {
+                    Assert.That(SurvivalSyncWireCodec.TryReadCommandResult(ref reader, out var response), Is.True);
+                    Assert.That(response.AffectedBlock, Is.EqualTo(block.Id));
+                    Assert.That(response.Item.IsEmpty, Is.True);
+                    Assert.That(reader.Position, Is.EqualTo(reader.Length));
+                }
+                finally { reader.Dispose(); }
+            }
+            finally { writer.Dispose(); }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SuccessfulEditConsumesTheHeldSlotEvenWhenAnotherStackMatches(bool plant)
+        {
+            var root = new GameObject("Selected Stack");
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(width: 6, height: 4, depth: 6,
+                    chunkSize: 2, seed: 47, groundHeight: 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                var target = new BlockPosition(2, 1, 2);
+                if (plant)
+                    world.SetBlock(target, BlockRegistry.TendedSoil, trackChange: false);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                    world, CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var chunks = root.AddComponent<MultiplayerChunkAuthoritySync>();
+                chunks.Configure(null, manager);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, chunks, manager);
+                ItemId id = plant ? ItemId.MeadowSeed : ItemId.WorkPlank;
+                sync.LocalInventory.SetSlot(0, new ItemStack(id, 2));
+                sync.LocalInventory.SetSlot(2, new ItemStack(id, 1));
+                var result = plant ? sync.TrySubmitPlantSeed(target, out _, 2) : sync.TrySubmitPlace(target, out _, 2);
+                Assert.That(result.Accepted, Is.True, result.FailureReason.ToString());
+                Assert.That(sync.LocalInventory.GetSlot(0).Count, Is.EqualTo(2));
+                Assert.That(sync.LocalInventory.GetSlot(2).IsEmpty, Is.True);
+                if (!plant)
+                    Assert.That(result.AffectedBlock, Is.EqualTo(BlockRegistry.WorkPlank));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                GameObject sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null)
+                    Object.DestroyImmediate(sun);
             }
         }
 
@@ -388,7 +715,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 var result = (SurvivalCommandResult)processRepair.Invoke(
                     sync,
-                    new object[] { NetworkManager.ServerClientId, 42u, backpackSlot, false });
+                    new object[] { NetworkManager.ServerClientId, 42u, backpackSlot, false, ItemStack.Empty });
 
                 Assert.That(result.Accepted, Is.False);
                 Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.RepairRejected));
@@ -521,6 +848,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 Assert.That(requestSentToHost, Is.False);
                 Assert.That(world.GetBlock(target), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(worldManager.ContainerStore.Contains(target), Is.False);
+                Assert.That(result.AffectedBlock, Is.EqualTo(BlockRegistry.StorageCrate));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.StorageCrate), Is.Zero);
                 Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
@@ -568,6 +896,13 @@ namespace Blockiverse.Tests.Networking.EditMode
                 Inventory remoteInventory = sync.GetInventory(RemoteClientId);
                 for (int slot = 0; slot < remoteInventory.SlotCount; slot++)
                     remoteInventory.SetSlot(slot, new ItemStack(ItemId.LooseLoam, ItemRegistry.BlockStackSize));
+
+                Assert.That(sync.TryEvaluateHarvestWorkSeconds(target, out float seconds), Is.True);
+                for (int slot = 0; slot < sync.LocalInventory.SlotCount; slot++)
+                    sync.LocalInventory.SetSlot(slot, new ItemStack(ItemId.LooseLoam, ItemRegistry.BlockStackSize));
+                Assert.That(sync.TryEvaluateHarvestWorkSeconds(target, out float full), Is.True,
+                    "A full backpack must not bypass the hold duration.");
+                Assert.That(full, Is.EqualTo(seconds));
 
                 SurvivalCommandResult result = InvokeRemoteHostHarvest(
                     sync,
@@ -620,7 +955,8 @@ namespace Blockiverse.Tests.Networking.EditMode
                 MultiplayerSurvivalSync.StationPersistentState roundTripped = exported[0];
                 Assert.That(roundTripped.Position, Is.EqualTo(position));
                 Assert.That(roundTripped.StationType, Is.EqualTo(CraftingStation.ClayKiln));
-                Assert.That(roundTripped.Inputs, Has.Length.EqualTo(1));
+                Assert.That(roundTripped.Inputs, Has.Length.EqualTo(2));
+                Assert.That(roundTripped.Inputs[1].IsEmpty, Is.True, "Older kilns restore with an available second input.");
                 Assert.That(roundTripped.Inputs[0], Is.EqualTo(new ItemStack(ItemId.ClayLump, 4)));
                 Assert.That(roundTripped.Fuel, Is.EqualTo(new ItemStack(ItemId.Embercoal, 1)));
                 Assert.That(roundTripped.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));

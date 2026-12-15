@@ -81,6 +81,24 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(studioForward.z, Is.EqualTo(1.0f).Within(1e-4f));
         }
 
+        [TestCase(.4f, 1.68f, .5f, 0f)]
+        [TestCase(-2.0f, 2.1f, 1.5f, 2.0f)]
+        [TestCase(.15f, .85f, 5.0f, -1.8f)]
+        public void FramingKeepsFloorAndHeadInViewAndRespectsTheTextureFlip(
+            float x, float height, float distance, float trackingOffset)
+        {
+            Vector3 root = new(x - trackingOffset, -2, -distance);
+            Vector3 eye = root + new Vector3(trackingOffset, height, 0);
+            Vector3 framed = MirrorPoseMath.FrameBody(root, eye, 60f);
+            MirrorPoseMath.ComposeStudioPose(Vector3.zero, Quaternion.identity, framed,
+                new Vector3(.35f, 0f, 1f), out Vector3 position, out Quaternion rotation);
+            float extent = -position.z * Mathf.Tan(30f * Mathf.Deg2Rad);
+            Assert.That(-position.y, Is.InRange(0, extent));
+            Assert.That(position.y + height + .14f, Is.LessThan(extent));
+            Assert.That(position.x - trackingOffset, Is.EqualTo(-Mathf.Clamp(x, -.46f, .46f)).Within(.001f));
+            Assert.That((rotation * Vector3.forward).x, Is.LessThan(0f));
+        }
+
         [Test]
         public void VisibleFaceSelectionPrefersTheViewerSideAndSkipsBlockedFaces()
         {

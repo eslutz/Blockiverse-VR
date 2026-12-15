@@ -4,7 +4,7 @@
 #
 # Why this failure mode deserves its own check:
 #
-#   NetworkConfig.GetConfig() (NGO 2.13.1, Runtime/Configuration/NetworkConfig.cs:328) writes these
+#   NetworkConfig.GetConfig() (NGO 3.3, Runtime/Configuration/NetworkConfig.cs) writes these
 #   into an XXHash64 that the client sends at connection time. If the two sides disagree by even one
 #   field, Netcode drops the client BEFORE connection approval runs -- so no
 #   BlockiverseJoinRejectionReason is ever produced, nothing appears in the approval path, and the
@@ -24,9 +24,11 @@ import re
 import sys
 from pathlib import Path
 
-# Exactly the fields GetConfig() writes. ProtocolVersion and the prefab list are included because
-# they are hashed too; RpcHashSize and the safety flags are cheap to watch and equally fatal.
+# GetConfig hashes registered prefab keys when ForceSamePrefabs is enabled. The lists
+# and a separately registered player prefab can both change that set.
 HASHED_FIELDS = (
+    "Prefabs",
+    "PlayerPrefab",
     "TickRate",
     "ConnectionApproval",
     "ForceSamePrefabs",
@@ -37,8 +39,9 @@ HASHED_FIELDS = (
 )
 
 MODIFICATION = re.compile(
-    r"propertyPath:\s*(?P<path>[^\n]+)\n\s*value:\s*(?P<value>[^\n]*)", re.MULTILINE)
+    r"propertyPath:[ \t]*(?P<path>[^\n]+)\n[ \t]*value:[ \t]*(?P<value>[^\n]*)")
 
+ROOT = Path(__file__).resolve().parents[2]
 SCENES = [
     Path("Assets/Blockiverse/Scenes/Boot.unity"),
     Path("Assets/Blockiverse/Scenes/Server.unity"),
@@ -51,10 +54,8 @@ def main() -> int:
     scanned = []
 
     for scene in SCENES:
-        if not scene.exists():
-            continue
         try:
-            text = scene.read_text(errors="replace")
+            text = (ROOT / scene).read_text(encoding="utf-8")
         except OSError as error:
             print(f"cannot read {scene}: {error}", file=sys.stderr)
             return 2
@@ -75,7 +76,7 @@ def main() -> int:
     print(f"checked {len(scanned)} scene(s) for overrides of Netcode's hashed config fields")
 
     if not problems:
-        print("No scene overrides a hashed NetworkConfig field; client and server hash identically.")
+        print("No scene overrides a hashed NetworkConfig field or registered prefab list.")
         return 0
 
     print(f"\n{len(problems)} override(s) that would make clients undiagnosably fail to join:")

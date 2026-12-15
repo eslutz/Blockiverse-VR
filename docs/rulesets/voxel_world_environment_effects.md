@@ -179,7 +179,10 @@ function getBaseSkyLight(timeOfDayTicks, moonLight) {
 
 ### 4.4 Moon phase
 
-Moon phase cycles every 8 game days.
+Moon phase cycles every 8 game days. The sky disc, directional light and
+weather attenuation read the same phase from elapsed ticks. Waxing and
+waning phases light opposite sides of the disc. Stars fade through dawn
+and dusk. The menu's Light or Dark preference is independent of this cycle.
 
 ```ts
 moonPhaseIndex = dayIndex % 8;
@@ -335,8 +338,11 @@ finer one and stepped emitter shadows onto block boundaries. `shadowStrength` is
 that own a slice — a lower value never governed anything while G was also hard-zeroing the term, so
 raising it back to 1.0 changed nothing observable.
 
-Only the nearest `GlowwickLightManager.MaxShadowCastingLights` (currently **1**) emitters actually
-cast a shadow map; every other emitter is occluded by G alone, so its occlusion edge lands on a
+The 24 point lights share **one** shadow caster. A moving source takes one of
+those 24 slots and the shadow map because its position is absent from the
+terrain bake. Prefer the local hand, then the closest eligible peer in range.
+Without a carried source the closest placed emitter owns that shadow map.
+Every other emitter is occluded by G alone, so its occlusion edge lands on a
 block boundary rather than following geometry exactly. The escalation if that reads badly on device
 is raising `MaxShadowCastingLights`, not per-corner sampling — 16 line-of-sight walks per face on
 the main-thread chunk rebuild was measured as too expensive.
@@ -344,8 +350,28 @@ the main-thread chunk rebuild was measured as too expensive.
 **Fails safe:** with the shadow keyword stripped from a build, every light reports no owned slice
 and G gates everything — the same behavior every emitter had before this model existed.
 
-Known gap: baked light is time-of-day independent. The sun/moon still do the actual darkening: the
-bake only gates whether they're allowed to light a face at all.
+A held Glowwick goes out when its tip enters fluid. The wet wrapping darkens
+on each player's model independently, even when another player owns the
+moving light. Lift the wick 6 cm clear to relight it. This margin keeps
+small hand movements from flashing the light at the surface. The waterproof
+Lumen Lamp stays lit. Each local crossing of the
+water or brine surface creates one short ring, subject to reduced particles.
+Equipping in the water, tracking recovery and interpolated remote poses do
+not create a splash.
+
+Each placed fixture occupies one cell. A fluid cell directly over a
+Glowwick puts it out until that cell clears. The wick darkens, its flame
+and sound stop, and the room and crop light samples lose its contribution.
+The same rule applies when loading a world or joining a session. Water
+beside the torch, rain and snow leave it lit. Lumen Lamps stay lit throughout.
+
+Sun and moon vary at runtime. The baked channels record visibility, so a
+clock change needs no chunk rebuild. An edit updates the shaft down to
+the lower of the previous and current opaque tops. Extend that range by
+the upward and horizontal sky probes and the interior face search. Emitters
+need a separate volume for diagonal shadows, including changes above the
+edited block. Recheck water walls across a horizontal and vertical chunk
+boundary when the lower fluid family changes.
 
 ---
 
@@ -782,7 +808,7 @@ isRainedOn(pos) = hasOpenSky(pos) && precipitationType == "RAIN" && precipitatio
 
 ### 9.2 Precipitation rendering
 
-Rain and snow are a **continuous head-locked volume**, not scattered one-shot bursts.
+Rain and snow use a continuous emitter that follows head position. Live particles stay in world space.
 
 ```ts
 simulationSpace = World;          // NOT Local -- see below
@@ -800,13 +826,21 @@ broken before:
   player walks, but must not inherit head rotation, or the whole weather system rotates with the
   view.
 
-Density has to be sufficient to read at all. Rain at full intensity keeps on the order of a hundred
-or more particles alive in the volume; a handful of sub-degree billboards is indistinguishable from
-nothing. Rain renders as a stretched streak — most of what makes it read as rain rather than as
-floating dots — and snow as a drifting billboard with noise, since rain that wanders reads as ash.
+The 30 × 30 m emitter starts 12 m overhead. Full rain emits up to 304 streaks
+per second at 9 m/s, with storm drift up to 2.5 m/s. Snow emits up to 116 flakes
+per second, falling at 2–3.6 m/s with stronger lateral gusts in a blizzard. Offset
+the emitter upwind so drifting particles still cross the play area. Limit the
+world volume to 1,536 particles and rain splashes to 30 visible particles.
+Sample up to 24 falling drops per second over the central 8 × 8 m.
+A solid impact produces two small upward flecks. Water and brine absorb
+the drop and produce a short surface ring if the sky is open. Cover and
+molten fluid absorb it without a ring. These limits include
+particles outside the view. See the [visible budget](voxel_audio_vfx_ruleset.md#16-quest-performance-budgets)
+for the separate Quest target. Reduced Particles uses 32% emission.
 
-Fog is real distance fog (§11), not particles. Fog wisps remain a sparse scatter cue layered on top
-of it.
+Ramp at 304 particles/s over 2.5 s. Lower target rates settle sooner. Shelter and blocking menus clear the
+precipitation volume immediately. Fog uses real distance fog (§11) with sparse
+wisps in exposed foggy conditions. Reduced Particles removes the wisps.
 
 > **Build note.** Fog shader variants are stripped under Automatic stripping unless a scene in the
 > build has fog enabled at build time. Every scene here ships with fog off because the lighting
@@ -821,7 +855,7 @@ of it.
 | Crops | Growth chance `×1.15` if soil is moist and not flooded |
 | Campfire | 10% chance every 5 seconds to extinguish if exposed and intensity > 0.5 |
 | Glowwick | No effect unless block becomes waterlogged |
-| Emberflow | Rain particles only; no direct conversion unless adjacent freshwater forms |
+| Emberflow | Rain over an exposed surface produces steam. Only the fluid reaction with adjacent freshwater can convert a source to black basalt. |
 | Exposed cauldron/jar block, if added | Fills slowly with freshwater |
 | Loose snow | Rain increases melt rate if temperature > 0 |
 | Player | Optional wetness status if survival temperature system is enabled |
@@ -857,10 +891,16 @@ Sound should be based on whether the listener is exposed.
 
 | Listener Condition | Sound Rule |
 |---|---|
-| Under open sky | Full rain volume |
-| Under leaves/glass | Muffled rain volume |
-| Underground | Very low or no rain volume |
-| Near opening/cave mouth | Low distant rain volume |
+| Under open sky | Full rain volume, unfiltered |
+| Under leaves or glass | 52% gain, 3,200 Hz low-pass |
+| Under one or two opaque layers | 30% gain, 1,450 Hz low-pass |
+| Cave mouth with a nearby opening | 15% gain, 850 Hz low-pass and optional cave tone |
+| Underground, or head below fluid | No surface loop. Use the cave or fluid context. |
+
+Sample the listener's head cell. Under at least three layers, check for open
+sky within four unobstructed cells along the cardinal axes. A small roof
+keeps surface music. Cloud and temperature gusts follow the Ambience slider.
+Snow uses its own weather wind without doubling the optional gust.
 
 ---
 
@@ -1150,7 +1190,14 @@ canAccumulateSnow(pos) =
 
 ### 12.2 Snow layers
 
-Represent snow as a block with depth metadata.
+Weather uses three non-solid surface states in the same cell. It lays
+`snow_dust` (1/16 of a block), then `snow_cover` (2/16), then `snow_drift` (3/16).
+The host revisits new deposits at five-second intervals while precipitation continues.
+Each visit rechecks exposure and freezing. Leaves support a layer. A lost support
+queues removal on the next authority tick. Existing `snowpack` terrain and placed
+`snow_block` retain full height. Existing full blocks have no weather provenance.
+
+The following eight-step metadata scheme is a longer-term design.
 
 ```ts
 type SnowLayerBlock = {
@@ -1209,7 +1256,7 @@ if random() < meltChance:
 
 If depth reaches `0`, remove the `snowpack` block.
 
-Shipped melt rule: the shipped implementation has no depth metadata and removes an exposed `snowpack` block outright, sampled only while the weather state is **Clear**, with none of the temperature, light, or rained-on terms above — a clear sky melts exposed snow even at -24 °C tundra midnight. The temperature blindness is deliberate and load-bearing: Clear holds roughly 30% of the weather-state occupancy against roughly 27% total precipitation, which caps always-freezing terrain (tundra qualifies for accumulation under every precipitating state, day and night) at a stable partial snow cover (~47% at equilibrium) instead of whitening monotonically to 100%. Do not gate the shipped melt on `currentTemperatureC > 0` without pairing it with a sublimation or depth-decay path for sub-zero biomes, or tundra and highlands snowpack becomes permanent. The full model above (depth layers plus temperature/light/rain melt terms) remains the target design.
+The simulation samples exposed columns in Clear weather. Each successful melt removes a single depth step. Legacy snowpack retains the prior clear-weather removal behavior. The full temperature and rain model above remains a design target.
 
 ### 12.4 Snow effects
 
@@ -1483,15 +1530,23 @@ These rules are not required for simulation but help keep visuals consistent.
 
 ### 19.3 Indoor/outdoor transitions
 
-When the player moves indoors, reduce precipitation and fog effects gradually.
-
-```ts
-indoorBlend = hasOpenSky(player.pos) ? 0.0 : 1.0;
-precipitationRenderAmount *= 1.0 - indoorBlend;
-fogDensity = lerp(outdoorFogDensity, indoorFogDensity, indoorBlend);
-```
+Clear rain, splash and snow particles under cover. Blend sound and distance
+fog as the player crosses shelter boundaries. The weather contribution to fog
+scales to 65% under leaves or glass, 42% under roofs, 24% at cave mouths and
+4% underground. Fluid fog belongs to the water view and has its own blend.
 
 ### 19.4 Water surface rendering
+
+The simulation shares its sparse flow levels with the mesher. Each flow corner
+uses the strongest adjacent feed at that grid point, even across chunk boundaries.
+Sources, columns and mixed-family contacts keep a full edge. Other corners taper
+toward the bank. Changes in level refresh the mesh even if a cell keeps its ID.
+The same triangles drive immersion, heat contact, ripple height and teleports.
+
+The material scrolls the current within the padded atlas tile. Freshwater uses
+broken blue highlights, brine uses longer teal strokes and Emberflow moves a
+slower pattern of dark crust and glowing seams. Each family still uses one
+source tile and one colour sample. The mesh and gameplay work with custom packs.
 
 Water is transparent and wave-animated. Folded from the retired water-surface-rendering ADR
 (2026-08-20, PR #328); where a decision went against the obvious answer, the reason is recorded so
@@ -1620,17 +1675,49 @@ Do not save transient render-only values such as current raindrop particles, thu
 
 ## 22. Audio and VFX presentation hooks
 
+The active light budget bounds the search for exposed heat sources. Present
+one nearest campfire within 10 m, one Glowwick or Spark Flare within 4 m and
+one molten surface within 8 m. Keep the spatial anchors in world space as the
+player turns and moves. Campfires have smoke and embers. Reduced Particles
+keeps small flames, lowers their rate and removes smoke, sparks and steam.
+Check fed columns within seven metres of the viewer. Each exposed landing
+edge emits freshwater or brine spray, or hot Emberflow flecks. Skip shared
+edges, walls, unsupported film and open drops. Use foam and ripples only
+where the stream strikes a wet surface. Limit each burst to eight edges
+per liquid group and rotate the start to cover wider curtains. Suppress
+new spray and sparks within half a metre of the eyes.
+
+Use one spatial waterfall loop for the nearest freshwater or brine landing
+and a separate hot wash for the nearest Emberflow landing. The hot wash
+replaces the quiet molten shore while a fall is present. Each falling
+Emberflow pop and its short spark burst share a position and frame. Still
+molten surfaces pop more quietly and less often. Use the Weather volume
+for both loops and the pops. Reduced Particles leaves their audio intact.
+Pause, submersion and leaving the world stop the local impact effects.
+
+Stroke bubbles rise from each swim gesture. A carried wick follows the grip
+in local space with a vertical flame. Clear it within 25 cm of the eyes.
+A nearby source cooling to basalt produces one short hiss and a puff, limited
+to one reaction every 0.75 s. Entering Emberflow replaces the shore loop.
+
+At 30 °C or above, a clear, dry day with cloud cover below 0.55 can show
+sparse rising dust. At or below 2 °C, emit a brief cool exhalation every
+2.9–3.8 s. Both cues need open air and stop with Reduced Particles, shelter,
+submersion or menus. Neither introduces camera movement. Habitat, temperature
+and time scale the optional outdoor wildlife mix. Freezing nights silence
+insects. Wind remains audible if Ambience is enabled.
+
 Environment simulation should raise state changes and impact events; presentation systems should subscribe without changing world simulation. See `voxel_audio_vfx_ruleset.md` for cue budgets, pooling, accessibility settings, and multiplayer playback rules.
 
 | Environment Feature | Audio Hook | VFX Hook | Accessibility Rule |
 |---|---|---|---|
-| Day/night | Blend biome ambience, night insects/wind, dawn/dusk stingers if music exists. | Sky color, sun/moon intensity, light color transition. | Keep transitions gradual; no sudden brightness jumps. |
+| Day/night | Blend wildlife, night insects, gusts and scheduled day/night music. | Sky color, sun/moon intensity, light color transition. | Keep transitions gradual; no sudden brightness jumps. |
 | Cloud coverage | Optional wind layer and muffled ambience at high coverage. | Cloud layer density, movement speed, sky-light dimming. | Do not use fast cloud motion near the player. |
 | Rain | Rain loop with exposed/sheltered/underground volume zones. | Camera-relative rain streaks, ground splashes, water ripples. | Allow weather volume reduction and lower particle density. |
-| Thunderstorm | Thunder delay by strike distance. | Lightning bolt, sky flash, temporary light pulse, impact sparks. | Reduced-flash mode clamps flash intensity and removes full-screen flashes. |
+| Thunderstorm | Thunder delay by strike distance. | Procedural bolt, ambient pulse, impact particles. | Reduced Flash suppresses the bolt and flash and keeps the sound. |
 | Fog | Ambience muffling and low wind layer. | Distance fog, valley fog, cave wisps, wetland haze. | Maintain readable near-field contrast for VR interaction. |
 | Snow | Soft wind/snow loop with sheltered volume reduction. | Snowflakes, accumulation sparkle, reduced particles under cover. | Lower snow density option for visual comfort. |
-| Lightning impact | Strike crack, surface sizzle, delayed thunder. | Impact flash, splash/sparks, char/smoke particles. | Reduced-flash mode replaces strong flash with localized glow. |
+| Lightning impact | One distance-scaled delayed clap. | Brief impact chips. | Reduced Flash suppresses the impact burst. |
 
 Multiplayer rule: the host owns environment state and lightning/block transformation results. Clients may render local precipitation particles from synced environment state, but block changes caused by weather must arrive as authoritative world deltas.
 

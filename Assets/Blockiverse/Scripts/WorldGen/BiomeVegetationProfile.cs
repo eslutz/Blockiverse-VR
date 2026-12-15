@@ -43,7 +43,7 @@ namespace Blockiverse.WorldGen
     /// hardcoded switch statements that previously carried these numbers.
     ///
     /// Three separate scatter passes read this, and they are deliberately distinct:
-    ///   TreeDensityPercent  — canopy trees, one roll per column.
+    ///   TreeDensityPercent  — original saves only, one roll per column. New terrain uses BiomeTreePlacement.
     ///   WildPlants          — sparse feature plants (berrybush, reedgrass…) that feed the
     ///                         harvest/regrowth loop. One roll per column.
     ///   GroundCover         — the dense decorative layer (§12), sampled per chunk rather than

@@ -19,12 +19,7 @@ namespace Blockiverse.Editor
         static readonly Vector3 Up = Vector3.Cross(Right, Eye);
         static readonly Vector3 Light = new Vector3(-.36f, .88f, -.52f).normalized;
 
-        public static bool UsesBlockGeometry(ItemDefinition item)
-        {
-            if (!item.BlockId.HasValue) return false;
-            var block = BlockRegistry.Default.Get(item.BlockId.Value);
-            return item.CanonicalId == block.CanonicalId && block.Category != BlockCategory.Resource;
-        }
+        public static bool UsesBlockGeometry(ItemDefinition item) => HeldItemGeometry.UsesBlockGeometry(item);
 
         [MenuItem("Blockiverse/Art/Render block inventory icons")]
         public static void Rebuild() => Process(false);
@@ -37,7 +32,7 @@ namespace Blockiverse.Editor
             try
             {
                 if (!atlas.LoadImage(File.ReadAllBytes(BlockVisualAtlas.AuthoredAtlasPath)))
-                    throw new InvalidDataException("Could not decode the Enhanced atlas.");
+                    throw new InvalidDataException("Could not decode the default atlas.");
                 Color32[] texels = atlas.GetPixels32();
                 foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
                 {

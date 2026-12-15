@@ -41,6 +41,10 @@ namespace Blockiverse.VR
 
             ConfigureCommonRay(ray, rayOrigin, raycastMask);
             ray.lineType = XRRayInteractor.LineType.ProjectileCurve;
+            // The same stick enables this ray and selects. Its press edge can
+            // precede the first valid hit. Track the current chunk while held.
+            ray.selectActionTrigger = XRBaseInputInteractor.InputTriggerType.State;
+            ray.keepSelectedTargetValid = false;
             ray.enableUIInteraction = false;
             ray.manipulateAttachTransform = false;
         }

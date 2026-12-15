@@ -47,6 +47,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("meta.xr.ai.agentbridge.editor")]
 [assembly: InternalsVisibleTo("Meta.XR.ImmersiveDebugger.DevAgent.Editor")]
 [assembly: InternalsVisibleTo("Meta.XR.Editor.MetaXROperator")]
+[assembly: InternalsVisibleTo("Meta.XR.Editor.MetaXRSkills")]
 [assembly: InternalsVisibleTo("Meta.XR.Editor.AIToolsSetup")]
 
 

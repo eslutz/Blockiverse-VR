@@ -2,6 +2,18 @@
 
 ## Direction
 
+[Grove](../testing/grove-art-review.md) keeps the Enhanced palette. Preserve the
+open rim and weave of the Reed Basket, the narrow neck of the Pantry Jar, the
+amber wick and the blue lantern glass. The handheld, placement and inventory
+views share the world shapes. The tilted torch follows the hand. The lantern
+hangs vertically. Keep a translucent placement cue and make the bracket reach
+the supporting surface.
+
+Keep water clear enough to read shallow ground. Freshwater is blue, brine
+leans green and Emberflow has hot channels between cooler crusts. The flow
+and ripple motion stays inside each tile, including imported packs. Accumulated
+snow follows the surface in three thin steps and leaves solid snowpack distinct.
+
 Use the canonical Blockiverse rulesets as the source of truth for current block, item, biome, structure, menu, audio/VFX, and world vocabulary. This art-direction note records visual principles and historical asset provenance; it does not define gameplay content.
 
 Use a readable, blocky, colorful voxel style with a distinct identity:
@@ -80,8 +92,9 @@ The palette should stay bright, readable, and varied:
 
 Block textures:
 
-- Source tiles are 16x16 RGBA PNG files.
-- The runtime atlas is a committed 16x10 padded RGBA PNG: 32x32 source pixels per tile, 8 duplicated border pixels per side, 768x480 total (160 slots, 97 used). Regenerate it with `scripts/art/generate-art-assets.py`; never hand-author it. To pick up a change to the atlas *geometry* without rebuilding any source texture, `python3 scripts/art/prepare-block-texture-sets.py --atlas-only` recomposes all four sets from their committed `Source/` PNGs.
+- Shipped source tiles are 32×32 RGBA PNGs. User packs can also supply smaller tiles as specified in the [pack format](../rulesets/voxel_texture_pack_format.md).
+- Grove is the default. It uses 19 original designs and inherits 81 source images from Enhanced. Rebuild just that set with `python scripts/art/generate-art-assets.py --grove-only`. Work on the pixel recipes in `grove_tiles.py` or the Enhanced source, then refresh the inventory renders for any shapes that changed.
+- The committed runtime atlas is a 16×10 grid. Each tile has eight extra border pixels per side, giving a 768×480 image with 97 of 160 slots in use. The three flow variants share their source slots. To recompose all five sets from the committed PNGs without regenerating artwork, run `python scripts/art/prepare-block-texture-sets.py --atlas-only`.
 - **Columns are fixed at 16 so a tile index is its own coordinate in hex**: `index = row << 4 | column`, so `0x63` is row 6, column 3. Write tile indices as hex in both `generate-art-assets.py` and `BlockVisualAtlas` — in decimal that same tile is `99`, which reads as nothing and hides a wrong row.
 - Grow the atlas by adding **rows**, never columns. Appending rows leaves every existing index and every existing pixel where it was; changing the column count reflows the whole atlas. `ATLAS_ROWS` and `BlockVisualAtlas.Rows` must change together, and the four atlas PNGs must be regenerated in the same commit — `ChunkRenderingEditModeTests.VisualAtlasTextureSetManifestIsCompleteAndValid` fails with an explicit height mismatch if they drift apart. Width is fixed at `16*48 = 768`, so height may grow to the importer's `maxTextureSize: 1024` at 21 rows (336 slots).
 - Tile order follows the runtime atlas mapping for the current canonical registry. Historical temporary atlas ordering may be retained only while migration tests still cover old saved worlds.

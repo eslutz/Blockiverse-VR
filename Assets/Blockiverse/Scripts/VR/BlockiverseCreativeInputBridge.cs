@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -13,10 +14,10 @@ namespace Blockiverse.VR
     /// <summary>
     /// Drives creative block break/place from the native controller ray interactor.
     /// Targeting uses the interactor's current 3D raycast hit; break/place are suppressed while
-    /// the ray is over UI (native <see cref="XRRayInteractor.IsOverUIGameObject"/>) or while the
+    /// the ray is over UI (see <see cref="BlockiverseInputRig.RayTargetsUi"/>) or while the
     /// interactor is disabled (e.g. teleport aiming), so menus and locomotion never break blocks.
     /// </summary>
-    public sealed class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge
+    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge
     {
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] XRRayInteractor interactionRay;
@@ -27,6 +28,16 @@ namespace Blockiverse.VR
         [SerializeField] CreativeInteractionController interactionController;
         [SerializeField] MultiplayerSurvivalSync survivalSync;
         [SerializeField] BlockiverseComfortSettings comfortSettings;
+        BlockiverseGroundItemPresenter groundPresenter;
+        BlockiverseEquippedToolPresenter equipment;
+        SceneBinding<CreativeInteractionController> controllerBinding;
+        SceneBinding<MultiplayerSurvivalSync> syncBinding;
+        SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
+        SceneBinding<BlockiverseVfxCuePlayer> vfxBinding;
+        Transform boundHead;
+        int directPickupFrame = -1;
+        int miningSlot;
+        string miningItem;
 
         UnityAction breakAction;
         UnityAction breakReleasedAction;
@@ -39,9 +50,11 @@ namespace Blockiverse.VR
         bool lineVisualDefaultOverrideLineLength;
         float lineVisualDefaultLength;
 
-        // Interaction-ray cache (R3): the left/right rays are resolved once after rig wiring and then
-        // reused every frame. The allocating GetComponentsInChildren scans only run until both hands
-        // resolve (or after an explicit rig change via InvalidateInteractionRayCache), never per-frame.
+        // A partly wired rig may stay that way throughout a one-controller session.
+        const float RayRetrySeconds = 0.25f;
+        readonly List<BlockiverseLocomotionRayMediator> rayMediators = new(2);
+        float nextRayScanTime;
+        bool hasHandRays;
         bool interactionRaysResolved;
         int interactionRayDiscoveryCount;
 
@@ -68,37 +81,47 @@ namespace Blockiverse.VR
 
         public event Action<BlockPosition, float, float> MiningProgressChanged;
         public event Action MiningProgressCleared;
+        public BlockPosition? HarvestTarget { get; private set; }
 
         public void Configure(
             BlockiverseInputRig rig,
             XRRayInteractor ray,
-            CreativeInteractionController controller)
+            CreativeInteractionController controller,
+            MultiplayerSurvivalSync sync = null)
         {
             Unbind();
+            if (sync != null)
+                syncBinding.Assign(ref survivalSync, sync);
             inputRig = rig;
             SetInteractionRay(ray);
-            leftInteractionRay = null;
-            rightInteractionRay = null;
+            hasHandRays = false;
             InvalidateInteractionRayCache();
             interactionLineRenderer = null;
             interactionLineVisual = null;
             capturedLineRendererDefault = false;
             capturedLineVisualDefault = false;
-            interactionController = controller;
-            DiscoverInteractionRayVisuals();
-            ApplyInteractionRayVisualState();
-            ApplyPlayerOccupancyPredicate();
+            controllerBinding.Assign(ref interactionController, controller);
+            if (!isActiveAndEnabled)
+            {
+                // Prefab authoring and inactive controllers still need a populated ray cache.
+                // Do not take ownership of live input callbacks until OnEnable.
+                RefreshActiveInteractionRay();
+                return;
+            }
             Bind();
+            ApplyInteractionRayVisualState();
         }
 
-        void OnEnable()
-        {
-            DiscoverDependencies();
-            Bind();
-        }
+        void OnEnable() => Bind();
 
         void OnDisable()
         {
+            RestoreInteractionRayVisuals();
+            HarvestTarget = null;
+            if (interactionController != null)
+                interactionController.HidePreview();
+            if (groundPresenter != null)
+                groundPresenter.Hide();
             Unbind();
         }
 
@@ -108,7 +131,14 @@ namespace Blockiverse.VR
             ApplyInteractionRayVisualState();
 
             if (interactionController == null)
+            {
+                HarvestTarget = null;
+                ResetSwings();
+                CancelMining();
+                if (groundPresenter != null)
+                    groundPresenter.Hide();
                 return;
+            }
 
             // The highlight is now the answer to "what will the trigger do", so it appears only
             // while the grip is selecting place/use. Breaking shows the bare ray, which is less
@@ -118,10 +148,17 @@ namespace Blockiverse.VR
             // PlaceModifierActive left it unassigned while breaking — which the compiler caught,
             // but which would also have stopped mining from tracking its target.
             bool hasTarget = TryGetTarget(out BlockPosition target, out Vector3 normal);
+            long groundTarget = FindPickup(directOnly: !PlaceModifierActive);
+            if (groundPresenter != null)
+                groundPresenter.ShowNearby(SurvivalInteractionActive ? survivalSync.VisibleGroundItems : null,
+                    inputRig != null && inputRig.HeadPoseDriver != null ? inputRig.HeadPoseDriver.transform : null,
+                    groundTarget);
 
-            if (PlaceModifierActive && hasTarget)
+            if (PlaceModifierActive && hasTarget && groundTarget == 0)
             {
-                if (UseTargetsTheBlockItself)
+                bool survival = SurvivalInteractionActive && survivalSync != null;
+                BlockId? equipped = survival ? survivalSync.EquippedPlacementBlock : null;
+                if (survival && (!equipped.HasValue || survivalSync.UseOpensStorageOrStation(target)))
                 {
                     // A tool that acts ON the block — stripping a log with an Axe, tilling soil.
                     // Highlighting the empty cell NEXT to it would point at the wrong place
@@ -130,34 +167,46 @@ namespace Blockiverse.VR
                 }
                 else
                 {
-                    interactionController.UpdatePreview(target, normal);
+                    interactionController.UpdatePreview(target, normal, equipped);
                 }
             }
             else
             {
-                interactionController.HidePreview();
+                interactionController.HidePreview(hasTarget ? target : null);
             }
 
-            TickMining(target);
+            HarvestTarget = SurvivalInteractionActive && hasTarget && !PlaceModifierActive
+                ? target : null;
+            if (SwingEnabled)
+            {
+                CancelMining();
+                TickSwing();
+            }
+            else
+            {
+                ResetSwings();
+                TickMining(HarvestTarget.HasValue, target);
+            }
         }
 
         // Advances an active mine action: hold mode cancels when the trigger is released; toggle
         // mode keeps mining until the started target is lost, blocked, completed, or toggled off.
-        void TickMining(BlockPosition currentTarget)
+        void TickMining(bool hasTarget, BlockPosition currentTarget)
         {
             if (!mining)
                 return;
 
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (!BlockiverseRuntimeState.AllowWorldInput || (inputRig != null && !inputRig.CanUseToolHand))
             {
                 CancelMining();
                 return;
             }
 
             bool stillHeld = miningStartedByToggle || inputRig == null || inputRig.IsBreakHeld;
-            bool stillAimed = interactionController.CurrentTarget.HasValue && currentTarget == miningTarget;
+            bool stillAimed = hasTarget && currentTarget == miningTarget;
 
-            if (!stillHeld || !stillAimed || !SurvivalInteractionActive)
+            if (!stillHeld || !stillAimed || !SurvivalInteractionActive ||
+                survivalSync.SelectedHotbarSlotIndex != miningSlot || survivalSync.LocalEquippedItemId != miningItem)
             {
                 CancelMining();
                 return;
@@ -166,7 +215,7 @@ namespace Blockiverse.VR
             miningElapsedSeconds += Time.deltaTime;
             RaiseMiningProgress();
 
-            if (Time.time >= nextMineCueTime)
+            if (miningElapsedSeconds < miningRequiredSeconds && Time.time >= nextMineCueTime)
             {
                 nextMineCueTime = Time.time + MineHitCueIntervalSeconds;
                 PlayMineStrikeFeedback();
@@ -193,23 +242,26 @@ namespace Blockiverse.VR
 
         void PlayMineStrikeFeedback()
         {
-            if (audioCuePlayer == null)
-                audioCuePlayer = FindFirstObjectByType<BlockiverseAudioCuePlayer>();
-            if (vfxCuePlayer == null)
-                vfxCuePlayer = FindFirstObjectByType<BlockiverseVfxCuePlayer>();
+            audioBinding.Resolve(this, ref audioCuePlayer);
+            vfxBinding.Resolve(this, ref vfxCuePlayer);
 
             var worldCenter = new Vector3(miningTarget.X + 0.5f, miningTarget.Y + 0.5f, miningTarget.Z + 0.5f);
             BlockiverseAudioCue cue = interactionController != null &&
                                       interactionController.TryGetBlock(miningTarget, out BlockId targetBlock)
                 ? BlockiverseBlockFeedbackCues.ToolHitForBlock(BlockRegistry.Default, targetBlock)
                 : BlockiverseAudioCue.ToolHitSoft;
-            audioCuePlayer?.PlayCueAt(cue, worldCenter);
-            vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockChipBurst, worldCenter);
+            if (audioCuePlayer != null)
+                audioCuePlayer.PlayCueAt(cue, worldCenter);
+            if (vfxCuePlayer != null)
+                vfxCuePlayer.PlayCue(BlockiverseVfxCue.BlockChipBurst, worldCenter);
         }
 
         void Bind()
         {
             DiscoverDependencies();
+            if (survivalSync != null)
+                survivalSync.SwingProgress += OnSwingProgress;
+            ApplyPlayerOccupancyPredicate();
 
             if (inputRig == null)
                 return;
@@ -227,6 +279,15 @@ namespace Blockiverse.VR
 
         void Unbind()
         {
+            if (survivalSync != null)
+                survivalSync.SwingProgress -= OnSwingProgress;
+            ResetSwings();
+            CancelMining();
+            if (interactionController != null)
+                interactionController.ReleasePlayerOccupancy(IsLocalPlayerOccupyingBlock);
+            if (survivalSync != null)
+                survivalSync.ReleaseLocalInput(IsCrouching, boundHead);
+            boundHead = null;
             if (inputRig == null)
                 return;
 
@@ -235,7 +296,6 @@ namespace Blockiverse.VR
             inputRig.BreakReleased.RemoveListener(breakReleasedAction);
             inputRig.PlacePressed.RemoveListener(placeAction);
             inputRig.BlockEditingTogglePressed.RemoveListener(blockEditingToggleAction);
-            CancelMining();
         }
 
         void EnsureActions()
@@ -252,25 +312,18 @@ namespace Blockiverse.VR
         void DiscoverDependencies()
         {
             if (inputRig == null)
-                inputRig = GetComponentInParent<BlockiverseInputRig>() ?? FindFirstObjectByType<BlockiverseInputRig>();
-
-            DiscoverInteractionRays();
+                inputRig = GetComponentInParent<BlockiverseInputRig>();
+            groundPresenter = GetComponent<BlockiverseGroundItemPresenter>();
+            equipment = GetComponent<BlockiverseEquippedToolPresenter>();
             RefreshActiveInteractionRay();
-
             DiscoverInteractionRayVisuals();
-
-            if (interactionController == null && Application.isPlaying)
-                interactionController = FindFirstObjectByType<CreativeInteractionController>();
-
-            if (survivalSync == null && Application.isPlaying)
-                survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>();
-
+            controllerBinding.Resolve(this, ref interactionController);
+            syncBinding.Resolve(this, ref survivalSync);
             if (comfortSettings == null)
-                comfortSettings = GetComponentInParent<BlockiverseComfortSettings>() ??
-                    FindFirstObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
-
-            ApplyPlayerOccupancyPredicate();
+                comfortSettings = GetComponentInParent<BlockiverseComfortSettings>(true);
         }
+
+        bool IsCrouching() => inputRig != null && inputRig.CrouchActive;
 
         void ApplyPlayerOccupancyPredicate()
         {
@@ -278,7 +331,14 @@ namespace Blockiverse.VR
                 interactionController.ConfigurePlayerOccupancy(IsLocalPlayerOccupyingBlock);
 
             if (survivalSync != null)
-                survivalSync.ConfigureLocalCrouchStateProvider(() => inputRig != null && inputRig.CrouchActive);
+            {
+                survivalSync.ConfigureLocalCrouchStateProvider(IsCrouching);
+                if (inputRig != null && inputRig.HeadPoseDriver != null)
+                {
+                    boundHead = inputRig.HeadPoseDriver.transform;
+                    survivalSync.ConfigureLocalTrackedHead(boundHead);
+                }
+            }
         }
 
         bool IsLocalPlayerOccupyingBlock(BlockPosition targetPosition)
@@ -308,6 +368,8 @@ namespace Blockiverse.VR
         // Flips between survival and creative interaction. Invoked by the mode-toggle menu action.
         public bool ToggleSurvivalCreativeMode()
         {
+            if (!isActiveAndEnabled)
+                return false;
             DiscoverDependencies();
             return survivalSync != null && survivalSync.ToggleMode();
         }
@@ -321,12 +383,12 @@ namespace Blockiverse.VR
                 return;
 
             if (interactionLineRenderer == null)
-                interactionLineRenderer = interactionRay.GetComponent<LineRenderer>();
+                interactionRay.TryGetComponent(out interactionLineRenderer);
 
             CaptureLineRendererDefault();
 
             if (interactionLineVisual == null)
-                interactionLineVisual = interactionRay.GetComponent<XRInteractorLineVisual>();
+                interactionRay.TryGetComponent(out interactionLineVisual);
 
             CaptureLineVisualDefault();
         }
@@ -335,77 +397,96 @@ namespace Blockiverse.VR
         // rig hierarchy changes (controllers added/removed, rays re-wired) so the cache stays correct.
         public void InvalidateInteractionRayCache()
         {
+            leftInteractionRay = null;
+            rightInteractionRay = null;
             interactionRaysResolved = false;
+            nextRayScanTime = float.NegativeInfinity;
         }
 
         void DiscoverInteractionRays()
         {
-            // Steady state: rays are cached from the rig if not assigned in the inspector.
-            if (interactionRaysResolved)
+            // Use Unity's null comparison here. A destroyed interactor can still have a
+            // managed reference when a controller is removed or replaced.
+            if (interactionRaysResolved && leftInteractionRay != null && rightInteractionRay != null)
                 return;
-
-            interactionRayDiscoveryCount++;
 
             if (inputRig != null)
             {
-                leftInteractionRay ??= inputRig.LeftInteractionRay;
-                rightInteractionRay ??= inputRig.RightInteractionRay;
+                if (leftInteractionRay == null)
+                    leftInteractionRay = inputRig.LeftInteractionRay;
+                if (rightInteractionRay == null)
+                    rightInteractionRay = inputRig.RightInteractionRay;
             }
 
             if (leftInteractionRay == null || rightInteractionRay == null)
             {
-                foreach (BlockiverseLocomotionRayMediator mediator in GetComponentsInChildren<BlockiverseLocomotionRayMediator>(true))
+                hasHandRays |= leftInteractionRay != null || rightInteractionRay != null;
+                if (!interactionRaysResolved && Time.unscaledTime < nextRayScanTime)
+                    return;
+
+                nextRayScanTime = Time.unscaledTime + RayRetrySeconds;
+                GetComponentsInChildren(true, rayMediators);
+                foreach (BlockiverseLocomotionRayMediator mediator in rayMediators)
                 {
                     if (mediator == null || mediator.InteractionRay == null)
                         continue;
 
                     if (mediator.Hand == BlockiverseControllerRole.Left)
-                        leftInteractionRay ??= mediator.InteractionRay;
-                    else
-                        rightInteractionRay ??= mediator.InteractionRay;
+                    {
+                        if (leftInteractionRay == null)
+                            leftInteractionRay = mediator.InteractionRay;
+                    }
+                    else if (rightInteractionRay == null)
+                    {
+                        rightInteractionRay = mediator.InteractionRay;
+                    }
                 }
+                rayMediators.Clear();
             }
 
-            // Latch only once both hands resolved; otherwise keep retrying so a rig that finishes
-            // wiring after the first frame still picks up its rays. No more allocating scans.
+            interactionRayDiscoveryCount++;
             interactionRaysResolved = leftInteractionRay != null && rightInteractionRay != null;
+            hasHandRays |= leftInteractionRay != null || rightInteractionRay != null;
         }
 
         void RefreshActiveInteractionRay()
         {
-            XRRayInteractor resolved = ResolveActiveInteractionRay();
-
-            if (resolved != null && resolved != interactionRay)
-                SetInteractionRay(resolved);
-        }
-
-        XRRayInteractor ResolveActiveInteractionRay()
-        {
             DiscoverInteractionRays();
-
-            if (inputRig != null)
+            if (inputRig != null && hasHandRays)
             {
-                XRRayInteractor dominantRay = inputRig.ActiveToolHand == BlockiverseControllerRole.Left
-                    ? leftInteractionRay
-                    : rightInteractionRay;
-
-                if (dominantRay != null)
-                    return dominantRay;
+                // A missing tool ray must never turn a trigger press into an off-hand action.
+                SetInteractionRay(inputRig.ActiveUiHand == BlockiverseControllerRole.Left
+                    ? leftInteractionRay : rightInteractionRay);
+                return;
             }
 
-            return interactionRay ?? rightInteractionRay ?? leftInteractionRay;
+            if (hasHandRays)
+                SetInteractionRay(rightInteractionRay != null ? rightInteractionRay : leftInteractionRay);
         }
 
         void SetInteractionRay(XRRayInteractor ray)
         {
-            if (interactionRay == ray)
+            // Drop managed wrappers for destroyed Unity objects as well.
+            XRRayInteractor liveRay = ray != null ? ray : null;
+            if (ReferenceEquals(interactionRay, liveRay))
                 return;
 
-            interactionRay = ray;
+            CancelMining();
+            RestoreInteractionRayVisuals();
+            interactionRay = liveRay;
             interactionLineRenderer = null;
             interactionLineVisual = null;
             capturedLineRendererDefault = false;
             capturedLineVisualDefault = false;
+        }
+
+        void RestoreInteractionRayVisuals()
+        {
+            if (interactionLineRenderer != null && capturedLineRendererDefault)
+                interactionLineRenderer.enabled = lineRendererDefaultEnabled;
+            if (interactionLineVisual != null && capturedLineVisualDefault)
+                interactionLineVisual.enabled = lineVisualDefaultEnabled;
+            RestoreInteractionRayLengthState();
         }
 
         void CaptureLineRendererDefault()
@@ -433,6 +514,9 @@ namespace Blockiverse.VR
 
         void TryBreakTarget()
         {
+            if (directPickupFrame == Time.frameCount)
+                return;
+
             // One trigger, two verbs. The grip picks which, so the player never has to remember
             // which button does what — only whether they are holding the modifier.
             if (PlaceModifierActive)
@@ -445,10 +529,11 @@ namespace Blockiverse.VR
                 return;
 
             // Survival mode: hold-to-mine or toggle-to-mine starts a timed action whose harvest
-            // submits when the block's work time elapses. Preview failures such as full inventory
-            // or no harvest rule submit immediately so host-side rejection feedback can play.
+            // submits when the block's work time elapses, even when output will spill to
+            // the ground. A missing harvest rule submits for immediate rejection feedback.
             if (SurvivalInteractionActive)
             {
+                if (SwingEnabled) return;
                 if (mining && miningStartedByToggle && target == miningTarget)
                 {
                     CancelMining();
@@ -470,31 +555,47 @@ namespace Blockiverse.VR
             }
         }
 
-        // The grip press. It no longer places — the trigger does that now — but pressing it means
-        // the player has changed what they intend to do to the block they were working on, so an
-        // in-flight mine is abandoned rather than completing under them after they switched.
         void OnPlaceModifierPressed()
         {
             if (mining)
                 CancelMining();
+            if (!PlaceModifierActive)
+                return;
+            long id = FindPickup(directOnly: true);
+            if (id == 0)
+                return;
+            directPickupFrame = Time.frameCount;
+            survivalSync.TrySubmitPickup(id, out _);
+        }
+
+        bool WorldActionAllowed => WorldActionReady && !IsInteractionRayOverUi();
+
+        bool WorldActionReady => isActiveAndEnabled && interactionController != null &&
+            (!syncBinding.HasBound || survivalSync != null) && BlockiverseRuntimeState.AllowWorldInput &&
+            interactionController.BlockEditingEnabled && (inputRig == null || inputRig.CanUseToolHand) &&
+            !BlockiverseKeyboardHandVisibilityController.KeyboardVisible && interactionRay != null && interactionRay.isActiveAndEnabled;
+
+        long FindPickup(bool directOnly)
+        {
+            if (!SurvivalInteractionActive || groundPresenter == null || !groundPresenter.isActiveAndEnabled ||
+                survivalSync.VisibleGroundItems.Count == 0 ||
+                inputRig == null || inputRig.HeadPoseDriver == null || !WorldActionAllowed)
+                return 0;
+            if (equipment == null)
+                equipment = inputRig.GetComponent<BlockiverseEquippedToolPresenter>();
+            BlockiverseControllerAnchor hand = equipment != null ? equipment.ToolHand : null;
+            if (hand == null || !hand.IsTracked ||
+                !inputRig.TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction))
+                return 0;
+            float range = interactionRay.TryGetCurrent3DRaycastHit(out RaycastHit hit)
+                ? hit.distance : interactionRay.maxRaycastDistance;
+            return BlockiverseGroundItemPresenter.FindTarget(survivalSync.VisibleGroundItems,
+                inputRig.HeadPoseDriver.transform.position, hand.transform.position,
+                new Ray(origin, direction), range, directOnly);
         }
 
         // Whether "use" acts on the aimed block instead of the cell beside it. Creative placement
         // is always adjacent; a survival tool with no block to place acts on the target.
-        bool UseTargetsTheBlockItself
-        {
-            get
-            {
-                if (!SurvivalInteractionActive || survivalSync == null)
-                    return false;
-
-                // Asked of the sync rather than resolved here: Blockiverse.VR references
-                // Survival.Health but not Survival, so ItemRegistry is not visible from this
-                // assembly. Widening the asmdef to reach one lookup would be the wrong trade.
-                return !survivalSync.EquippedItemPlacesBlock;
-            }
-        }
-
         void OnBreakReleased()
         {
             if (!miningStartedByToggle)
@@ -506,6 +607,8 @@ namespace Blockiverse.VR
             mining = true;
             miningStartedByToggle = startedByToggle;
             miningTarget = target;
+            miningSlot = survivalSync.SelectedHotbarSlotIndex;
+            miningItem = survivalSync.LocalEquippedItemId;
             miningElapsedSeconds = 0f;
             miningRequiredSeconds = requiredSeconds;
             nextMineCueTime = Time.time;
@@ -525,15 +628,26 @@ namespace Blockiverse.VR
 
         void TryPlaceTarget()
         {
-            if (!TryGetTarget(out BlockPosition target, out Vector3 normal))
+            long id = FindPickup(directOnly: false);
+            if (id != 0)
+            {
+                survivalSync.TrySubmitPickup(id, out _);
                 return;
+            }
+            if (!TryGetTarget(out BlockPosition target, out Vector3 normal))
+            {
+                if (WorldActionAllowed && SurvivalInteractionActive && survivalSync.EquippedItemIsConsumable &&
+                    survivalSync.LocalToolHandTracked)
+                    survivalSync.TrySubmitUseConsumable(out _);
+                return;
+            }
 
             // Survival mode: use the held item authoritatively — place the held block into the adjacent
             // cell, or (Axe held on a branchwood_log) strip the log into smooth_branchwood. The sync
             // decides based on the held item. Creative mode: free placement of the selected catalog block.
             if (SurvivalInteractionActive)
             {
-                BlockPosition placement = CreativeInteractionController.ComputePlacementPosition(target, normal);
+                BlockPosition placement = interactionController.ResolvePlacementPosition(target, normal);
                 survivalSync.TrySubmitUse(target, placement, out _);
             }
             else
@@ -556,15 +670,10 @@ namespace Blockiverse.VR
             target = default;
             normal = Vector3.up;
 
-            if (interactionController == null ||
-                !BlockiverseRuntimeState.AllowWorldInput ||
-                !interactionController.BlockEditingEnabled ||
-                !CanInteract())
-            {
+            if (!WorldActionAllowed)
                 return false;
-            }
 
-            if (!interactionRay.TryGetCurrent3DRaycastHit(out RaycastHit hit))
+            if (!interactionRay.TryGetCurrent3DRaycastHit(out RaycastHit hit) || hit.collider == null)
                 return false;
 
             // The interaction ray deliberately includes the fluid layer -- drink, bucket fill and
@@ -574,7 +683,8 @@ namespace Blockiverse.VR
             //
             // Re-cast past it on the solid-only mask rather than narrowing the shared mask, which
             // would break teleport-onto-water (shipped) and the two fluid use verbs.
-            if (IsFluidHit(hit) && TryRaycastPastFluid(out RaycastHit solidHit))
+            bool usingFluid = PlaceModifierActive && SurvivalInteractionActive && survivalSync.EquippedItemTargetsFluid;
+            if (!usingFluid && IsFluidHit(hit) && TryRaycastPastFluid(out RaycastHit solidHit))
                 hit = solidHit;
 
             VoxelChunkTarget chunkTarget = hit.collider.GetComponentInParent<VoxelChunkTarget>();
@@ -624,8 +734,8 @@ namespace Blockiverse.VR
 
             RestoreInteractionRayLengthState();
 
-            if (!worldInputAllowed || !blockEditingVisible)
-                interactionController?.HidePreview();
+            if ((!worldInputAllowed || !blockEditingVisible) && interactionController != null)
+                interactionController.HidePreview();
         }
 
         void RestoreInteractionRayLengthState()
@@ -637,18 +747,6 @@ namespace Blockiverse.VR
             interactionLineVisual.lineLength = lineVisualDefaultLength;
         }
 
-        bool IsInteractionRayOverUi()
-        {
-            return interactionRay != null &&
-                interactionRay.isActiveAndEnabled &&
-                interactionRay.IsOverUIGameObject();
-        }
-
-        bool CanInteract()
-        {
-            return interactionRay != null &&
-                interactionRay.isActiveAndEnabled &&
-                !IsInteractionRayOverUi();
-        }
+        bool IsInteractionRayOverUi() => BlockiverseInputRig.RayTargetsUi(interactionRay);
     }
 }

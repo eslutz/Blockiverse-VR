@@ -31,13 +31,10 @@ namespace Blockiverse.UI
         Label bodyLabel;
         Button closeButton;
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         // Close is navigation, not a confirmation, so it takes the plain click cue.
         void OnCloseButtonClicked()
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiCancel);
             OnClosePressed();
         }
 
@@ -83,10 +80,12 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale) => ApplyBodyText();
 
+        protected override void OnShown() => ApplyBodyText();
+
         void ApplyBodyText()
         {
             if (bodyLabel != null)
-                bodyLabel.text = UiText.Get(BodyTextKey);
+                bodyLabel.text = UiText.Get(ControllerMappingScreenController.CurrentBodyKey(FindRigComponent<BlockiverseComfortSettings>()));
         }
 
         void OnClosePressed() => DispatchAction(MenuActions.ControlsClose);

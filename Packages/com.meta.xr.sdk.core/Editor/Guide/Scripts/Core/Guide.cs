@@ -158,7 +158,7 @@ namespace Meta.XR.Guides.Editor
             if (s_GuideWindowInstances.TryGetValue(populatorId, out var existing) && existing)
             {
                 if (window != existing)
-                    UnityEngine.Object.DestroyImmediate(window);
+                    window.DestroyWithoutDismissal();
                 return;
             }
 

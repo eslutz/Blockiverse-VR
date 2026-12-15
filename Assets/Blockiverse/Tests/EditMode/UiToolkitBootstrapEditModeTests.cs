@@ -134,6 +134,17 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(configuration.processWorldSpaceInput, Is.True);
         }
 
+        [Test]
+        public void PanelPickingUsesTheInteractionRayMaskAndIgnoresThePlayer()
+        {
+            GameObject root = CreateRoot("UI Toolkit");
+            BlockiverseProjectBootstrapper.EnsureUiToolkitInfrastructure(root);
+            var configuration = root.GetComponentInChildren<PanelInputConfiguration>(true);
+            Assert.That(configuration.interactionLayers.value,
+                Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+            Assert.That(configuration.interactionLayers.value & 1, Is.Zero, "Player rig on Default");
+        }
+
         // Idempotency is the whole contract of the bootstrapper: it is re-run constantly, and a
         // generator that appends produces a scene with two managers, where disabling either turns
         // UI Toolkit support off globally.

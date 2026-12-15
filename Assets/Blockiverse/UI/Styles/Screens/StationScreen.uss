@@ -20,40 +20,46 @@
     margin-left: var(--hs-space-3);
 }
 
-/* Caption on the left, slot wells filling the row — inputs stack three wells so the kiln (one
-   slot) and the forge (three) share one document. */
-.station-slot-row {
+.station-row {
     flex-direction: row;
-    align-items: flex-start;
-    margin-top: var(--hs-space-2);
-    margin-bottom: var(--hs-space-2);
-}
-
-.station-slot-caption {
-    width: 25%;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    margin-top: var(--hs-space-2);
 }
 
-.station-slot-stack {
+.station-group {
+    align-items: center;
     flex-grow: 1;
-    flex-shrink: 1;
+    padding: var(--hs-space-2) 0;
 }
 
-.station-slot-value {
-    flex-grow: 1;
-    flex-shrink: 1;
-    min-height: var(--hs-control-min-height);
-    padding-left: var(--hs-space-3);
-    padding-right: var(--hs-space-3);
-    margin-bottom: var(--hs-space-1);
-    white-space: normal;
-    -unity-text-align: middle-left;
+.hs-slot.station-slot {
+    width: 104px;
+    height: 104px;
+    border-radius: 52px;
+    margin: 8px;
 }
 
 .station-progress {
-    margin-top: var(--hs-space-3);
-    margin-bottom: var(--hs-space-3);
+    height: 82px;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.station-track {
+    background-color: var(--hs-line);
+    flex-grow: 1;
+    margin-left: var(--hs-space-3);
+    height: 16px;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.station-fill {
+    height: 100%;
+    width: 0%;
+    background-color: var(--hs-accent);
 }
 
 .station-command-row {

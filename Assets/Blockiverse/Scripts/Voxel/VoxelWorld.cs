@@ -17,6 +17,13 @@ namespace Blockiverse.Voxel
         public BlockId NewBlock { get; }
     }
 
+    // Region files contain edits only. Missing revision fields identify pre-revision worlds.
+    public enum TerrainRevision
+    {
+        Original = 0,
+        SpacedVegetation = 1
+    }
+
     public sealed class VoxelWorld
     {
         readonly BlockId[] blocks;
@@ -28,20 +35,37 @@ namespace Blockiverse.Voxel
         // never outlive the block that owned it and re-attach to whatever is placed next.
         readonly Dictionary<BlockPosition, int> blockStates = new();
 
-        public VoxelWorld(WorldBounds bounds, int chunkSize, int seed)
+        // Read-only view of the simulation's sparse flow gradients. This is
+        // derived from the cells on load, never serialized or replicated.
+        IReadOnlyDictionary<BlockPosition, int> levels;
+        public event Action<BlockPosition> FlowLevelChanged;
+        public void BindFlowLevels(IReadOnlyDictionary<BlockPosition, int> field) => levels = field;
+        public void NotifyFlowLevelChanged(BlockPosition position) => FlowLevelChanged?.Invoke(position);
+        public bool HasFlowField => levels != null;
+        public bool HasSupportedFlows => levels != null && levels.Count > 0;
+        public int FlowLevel(BlockPosition cell) =>
+            levels != null && levels.TryGetValue(cell, out int value) ? value : 0;
+
+        public VoxelWorld(WorldBounds bounds, int chunkSize, int seed,
+            TerrainRevision terrainRevision = TerrainRevision.Original)
         {
             if (chunkSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(chunkSize));
 
+            if (terrainRevision != TerrainRevision.Original && terrainRevision != TerrainRevision.SpacedVegetation)
+                throw new ArgumentOutOfRangeException(nameof(terrainRevision));
+
+            TerrainRevision = terrainRevision;
             Bounds = bounds;
             ChunkSize = chunkSize;
             Seed = seed;
-            blocks = new BlockId[bounds.Width * bounds.Height * bounds.Depth];
+            blocks = new BlockId[checked(bounds.Width * bounds.Height * bounds.Depth)];
         }
 
         public WorldBounds Bounds { get; }
         public int ChunkSize { get; }
         public int Seed { get; }
+        public TerrainRevision TerrainRevision { get; }
 
         public event Action<BlockChange> BlockChanged;
 

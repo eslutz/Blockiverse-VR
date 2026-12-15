@@ -53,6 +53,7 @@ namespace Blockiverse.Editor
             StripClientOnlyComponents(managerObject);
 
             EnsureServerWorldRoot(scene);
+            BindNetworkWorld(scene, managerObject);
             EnsureServerBootstrap(scene, managerObject);
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -115,11 +116,12 @@ namespace Blockiverse.Editor
                 SceneManager.MoveGameObjectToScene(serverObject, scene);
             }
 
-            EnsureComponent<BlockiverseDedicatedServerBootstrap>(serverObject);
+            var server = EnsureComponent<BlockiverseDedicatedServerBootstrap>(serverObject);
+            SetSerializedReference(server, "session", managerObject.GetComponent<BlockiverseNetworkSession>());
+            SetSerializedReference(server, "persistence", managerObject.GetComponent<MultiplayerWorldPersistence>());
+            SetSerializedReference(server, "survivalSync", managerObject.GetComponent<MultiplayerSurvivalSync>());
             EditorUtility.SetDirty(serverObject);
-
-            if (managerObject != null)
-                EditorUtility.SetDirty(managerObject);
+            EditorUtility.SetDirty(managerObject);
         }
     }
 }

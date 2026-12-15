@@ -50,6 +50,7 @@ namespace Meta.XR.BuildingBlocks.Editor
         private static Vector2 _installationStepsScrollPosition;
         private static bool _prereqFoldout = true;
         private static bool _stepsFoldout = true;
+        private static bool _projectFixesFoldout = true;
         private Vector2 _setupViewScrollPosition;
         private Action<float> _onTransitionCompleted;
         private readonly Stack<BlockData> _backHistory = new();
@@ -270,9 +271,12 @@ namespace Meta.XR.BuildingBlocks.Editor
                 installationSteps.AddRange(blockData.InstallationSteps);
             }
 
+            var pendingProjectFixes = BlockData.GetPendingProjectSetupFixes();
+
             var hasDependency = dependencies.Any();
             var hasInstallationSteps = installationSteps.Any();
-            var nothingToShow = !hasDependency && !hasInstallationSteps;
+            var hasProjectFixes = pendingProjectFixes.Count > 0;
+            var nothingToShow = !hasDependency && !hasInstallationSteps && !hasProjectFixes;
 
             if (nothingToShow) return;
 
@@ -294,6 +298,16 @@ namespace Meta.XR.BuildingBlocks.Editor
             {
                 DrawInstallationStepGroup(blockData, $" <b>{blockData.BlockName}'s</b> installation steps",
                     installationSteps, ref _stepsFoldout);
+            }
+
+            if (hasProjectFixes)
+            {
+                // InstallationStepInfo formats its message, so braces in a task message must be escaped.
+                DrawInstallationStepGroup(blockData,
+                    $" Project settings: {pendingProjectFixes.Count} Project Setup Tool fixes",
+                    pendingProjectFixes.Select(fix =>
+                        new InstallationStepInfo(null, fix.Replace("{", "{{").Replace("}", "}}"))),
+                    ref _projectFixesFoldout);
             }
 
             EditorGUILayout.EndVertical();
@@ -423,7 +437,7 @@ namespace Meta.XR.BuildingBlocks.Editor
                     EditorApplication.delayCall += () =>
                     {
                         // Bridge variant selection from details page to installation
-                        if (block is InterfaceBlockData)
+                        if (block is InterfaceBlockData && !InterfaceBlockData.Selection.IsAwaitingUserChoice)
                         {
                             InterfaceBlockData.Selection.SetupForSelection(block);
                             InterfaceBlockData.Selection.ApplySelectionsFrom(VariantsSelection);
@@ -505,6 +519,20 @@ namespace Meta.XR.BuildingBlocks.Editor
                     ? UIStyles.ContentStatusType.Success
                     : UIStyles.ContentStatusType.Error;
                 new BulletedLabel($"<i>{package}</i>", installed).Draw();
+                if (CustomPackageDependencyRegistry.IsPackageDepInCustomRegistry(package))
+                {
+                    var info = CustomPackageDependencyRegistry.GetPackageDepInfo(package);
+                    if (!info.IsPackageInstalled() && !string.IsNullOrWhiteSpace(info.InstallationInstructions))
+                    {
+                        new GroupedItem(new IUserInterfaceItem[]
+                            {
+                                new AddSpace(space:20, direction: AddSpace.SpaceDirection.Horizontal),
+                                new Label($"- <i>{info.InstallationInstructions}</i>"),
+                                new AddSpace(true)
+                            })
+                            .Draw();
+                    }
+                }
             }
 
             EditorGUILayout.EndVertical();

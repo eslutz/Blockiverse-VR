@@ -4,21 +4,8 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    // Rain and snow you can actually see.
-    //
-    // Precipitation used to be drawn by the same one-shot burst pool the block-break puffs use:
-    // two particles every 0.6 seconds, 4.5 cm across, 0.35 s long, spawned at a random offset
-    // around the head. Measured, that is 1.17 raindrops on screen on average, subtending about
-    // 0.7 degrees, with the screen completely empty of rain 42% of the time -- against a spec
-    // asking for 150-250. Worse, the pool never set simulationSpace, so every particle inherited
-    // Local and was rigidly glued to the XR origin: "rain" drifted sideways at 0.25 m/s, never
-    // fell, and swung 45 degrees with every snap turn. The flicker in the corner of the eye was
-    // this: a burst appearing outside the forward view and dying 0.35 s later.
-    //
-    // The standard VR answer, and what this is: ONE continuous emitter parented to the head, in
-    // WORLD simulation space, raining into a box the player carries with them. World space is
-    // what lets drops fall past you instead of travelling with you; parenting to the head is what
-    // keeps the volume populated wherever you walk without simulating weather for the whole map.
+    // The emitter follows the viewer. Particles live in world space so
+    // they continue falling along their original path through snap turns.
     [DisallowMultipleComponent]
     public sealed class BlockiverseWeatherVolume : MonoBehaviour
     {
@@ -37,9 +24,11 @@ namespace Blockiverse.Gameplay
         // has to outrun the drop to the ground, not to your feet.
         public const float FallDistanceMeters = 40.0f;
 
-        // Emission at full intensity.
-        public const float MaxRainParticlesPerSecond = 420.0f;
-        public const float MaxSnowParticlesPerSecond = 260.0f;
+        // World volume, not screen count. Calibrated against the desktop
+        // simulator frustum. Slow flakes stay alive much longer than drops.
+        public const float MaxRainParticlesPerSecond = 304f;
+        public const float MaxSnowParticlesPerSecond = 116f;
+        public const float ReducedDensity = .32f;
 
         public const float RainFallSpeed = 9.0f;
 
@@ -55,9 +44,8 @@ namespace Blockiverse.Gameplay
         public const float SnowSizeLight = 0.065f;
         public const float SnowSizeHeavy = 0.105f;
 
-        // Headroom for the worst case: blizzard snow is slow enough to stay alive ~11 s, so the
-        // live count is far higher than rain's despite a lower rate.
-        public const int MaxLiveParticles = 3000;
+        // Full rain needs ~1352 particles. Leave headroom while the front changes.
+        public const int MaxLiveParticles = 1536;
 
         // SPLASHES. A SECOND, much sparser rain emitter whose drops actually collide with the
         // world; each one that lands spawns a splash through a collision sub-emitter, so the
@@ -72,14 +60,14 @@ namespace Blockiverse.Gameplay
         // raindrops breaks the immersion").
         //
         // What made that attempt look necessary was the cost of collision, and the mistake was
-        // treating it as all-or-nothing. Colliding all ~1900 live drops is indeed far too
+        // treating it as all-or-nothing. Colliding all ~1350 live drops is indeed far too
         // expensive on a tile GPU; colliding a SAMPLE of them is not, because a splash does not
         // have to belong to every drop, only to a drop. These constants keep the live colliding
         // count near 50, i.e. ~50 raycasts a frame, while the other ~97% of the rain stays free.
         public const float MaxSplashSamplersPerSecond = 24.0f;
-        // Narrower than the main volume: a splash is only legible within a few metres, so the
-        // sampled drops are spent close to the player rather than spread over 30 m.
-        public const float SplashSamplerWidthMeters = 16.0f;
+        // Sample where ground impacts and rings can be read in stereo.
+        // Keep the entire box centred on the viewer through a snap turn.
+        public const float SplashSamplerWidthMeters = 8f;
         // How far a sampled drop is allowed to fall before giving up. Sized to reach a few metres
         // BELOW the player's feet — enough for the ground they are standing on and the step they
         // are about to take, not enough to keep raycasting all the way down a ravine.
@@ -98,7 +86,8 @@ namespace Blockiverse.Gameplay
         public const float SplashGravityModifier = 0.8f;
         public const float SplashRiseSpeedMin = 1.1f;
         public const float SplashRiseSpeedMax = 1.5f;
-        public const int MaxLiveSplashes = 120;
+        public const int MaxLiveSplashes = 64; // moving collision samples
+        public const int MaxImpactParticles = 30;
         // Splashes per landing. Two reads as a splash; more reads as a puff of smoke.
         public const int SplashesPerImpact = 2;
 
@@ -129,6 +118,9 @@ namespace Blockiverse.Gameplay
         float targetRate;
         float samplerTargetRate;
         float currentRate;
+        float density = 1f;
+        float rainWind;
+        PrecipitationKind renderedKind;
 
         public PrecipitationKind ActiveKind => activeKind;
 
@@ -138,38 +130,82 @@ namespace Blockiverse.Gameplay
         /// anything but rain.</summary>
         public float SplashSamplerRate => samplerTargetRate;
 
+        BlockiverseWaterView water;
+        ParticleSystem.Particle[] sampleBuffer;
+
+        public void SetViewer(Transform target)
+        {
+            head = target;
+            water = head != null ? head.GetComponentInParent<BlockiverseWaterView>() : null;
+        }
+
         public void Configure(Transform headTransform, Material particleMaterial, Sprite rainSprite, Sprite snowSprite)
         {
-            head = headTransform;
+            SetViewer(headTransform);
             EnsureParticles(particleMaterial);
             rain = rainSprite;
             snow = snowSprite;
         }
 
+        Texture2D dropMask;
         Sprite rain;
         Sprite snow;
 
         // Sets what is falling and how hard. `intensity` is the weather service's 0..1.
-        public void SetPrecipitation(PrecipitationKind kind, float intensity)
+        public void SetPrecipitation(PrecipitationKind kind, float intensity, bool reducedParticles = false,
+            float rainWindMetersPerSecond = 0f)
         {
             intensity = Mathf.Clamp01(intensity);
-
-            // Re-apply on an intensity change too, not just a kind change: size and fall speed
-            // both scale with intensity now, and applying them only when the KIND changed left a
-            // blizzard rendering with flurry-sized flakes at flurry speed.
-            if (kind != activeKind || !Mathf.Approximately(intensity, activeIntensity))
+            if (intensity <= 0f || kind == PrecipitationKind.None)
             {
-                activeKind = kind;
-                activeIntensity = intensity;
-                ApplyKind(kind, intensity);
+                // Let the current front taper in its own material. Applying None as
+                // a rain configuration would turn the last snowflakes into streaks.
+                activeKind = PrecipitationKind.None;
+                targetRate = 0f;
+                samplerTargetRate = 0f;
+                return;
             }
 
-            targetRate = kind switch
+            float newDensity = reducedParticles ? ReducedDensity : 1f;
+            float newWind = kind == PrecipitationKind.Rain ? Mathf.Clamp(rainWindMetersPerSecond, 0f, 3f) : 0f;
+            if (renderedKind != kind && renderedKind != PrecipitationKind.None)
+                StopImmediately();
+            if (kind != activeKind || !Mathf.Approximately(intensity, activeIntensity) ||
+                !Mathf.Approximately(newDensity, density) || !Mathf.Approximately(newWind, rainWind))
             {
-                PrecipitationKind.Rain => MaxRainParticlesPerSecond * intensity,
-                PrecipitationKind.Snow => MaxSnowParticlesPerSecond * intensity,
-                _ => 0.0f,
-            };
+                if (newDensity < density)
+                    StopImmediately();
+                activeKind = renderedKind = kind;
+                activeIntensity = intensity;
+                density = newDensity;
+                rainWind = newWind;
+                ApplyKind(kind, intensity);
+                targetRate = (kind == PrecipitationKind.Rain ? MaxRainParticlesPerSecond : MaxSnowParticlesPerSecond)
+                    * intensity * density;
+            }
+        }
+
+        void OnDisable() => StopImmediately();
+
+        void OnDestroy() => AtmosphericParticleMask.Release(dropMask);
+
+        public void StopImmediately()
+        {
+            if (renderedKind == PrecipitationKind.None && currentRate == 0f && targetRate == 0f)
+                return;
+            currentRate = targetRate = samplerTargetRate = 0f;
+            activeIntensity = 0f;
+            activeKind = renderedKind = PrecipitationKind.None;
+            if (particles == null)
+                return;
+            var emission = particles.emission;
+            emission.rateOverTime = 0f;
+            if (samplerParticles != null)
+            {
+                var sampleEmission = samplerParticles.emission;
+                sampleEmission.rateOverTime = 0f;
+            }
+            particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         void LateUpdate()
@@ -188,12 +224,16 @@ namespace Blockiverse.Gameplay
             ParticleSystem.EmissionModule emission = particles.emission;
             emission.rateOverTime = currentRate;
 
-            bool shouldPlay = currentRate > 0.01f;
+            if (currentRate <= 0.01f)
+            {
+                if (renderedKind != PrecipitationKind.None && targetRate <= 0f)
+                    StopImmediately();
+                return;
+            }
 
-            if (shouldPlay && !particles.isPlaying)
-                particles.Play();
-            else if (!shouldPlay && particles.isPlaying)
-                particles.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmitting);
+            // Starting snow must never wake the rain collision sampler.
+            if (!particles.isPlaying)
+                particles.Play(withChildren: false);
 
             if (samplerParticles != null)
             {
@@ -205,19 +245,30 @@ namespace Blockiverse.Gameplay
 
                 bool samplerShouldPlay = samplerTargetRate * rampFraction > 0.01f;
 
-                // withChildren FALSE, and NOT because stopping would discard live particles —
-                // StopEmitting leaves those alone, so that reasoning (an earlier version of this
-                // comment) was simply wrong. It is false because the splash system emits only on a
-                // collision event from this sampler: once the sampler stops, no further collisions
-                // occur and the splash system has nothing left to do, so reaching into it adds a
-                // state change that can only ever go out of step with the parent. Note the whole
-                // volume stopping (`particles.Stop(withChildren: true)` above) DOES recurse into
-                // both of these, which is what should happen when the weather clears.
                 if (samplerShouldPlay && !samplerParticles.isPlaying)
-                    samplerParticles.Play();
+                    samplerParticles.Play(withChildren: false);
                 else if (!samplerShouldPlay && samplerParticles.isPlaying)
                     samplerParticles.Stop(withChildren: false, ParticleSystemStopBehavior.StopEmitting);
+
+                if (water != null && samplerParticles.particleCount > 0)
+                    CatchWaterImpacts();
             }
+        }
+
+        void CatchWaterImpacts()
+        {
+            sampleBuffer ??= new ParticleSystem.Particle[MaxLiveSplashes];
+            int count = samplerParticles.GetParticles(sampleBuffer);
+            bool changed = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!water.EmitSurfaceContact(sampleBuffer[i].position, rain: true))
+                    continue;
+                sampleBuffer[i].remainingLifetime = -1f;
+                changed = true;
+            }
+            if (changed)
+                samplerParticles.SetParticles(sampleBuffer, count);
         }
 
         void ApplyKind(PrecipitationKind kind, float intensity)
@@ -234,16 +285,21 @@ namespace Blockiverse.Gameplay
             ParticleSystem.MainModule main = particles.main;
             main.startSpeed = fallSpeed;
             main.startSize = isSnow
-                ? Mathf.Lerp(SnowSizeLight, SnowSizeHeavy, intensity)
-                : Mathf.Lerp(RainSizeLight, RainSizeHeavy, intensity);
+                ? SizeRange(Mathf.Lerp(SnowSizeLight, SnowSizeHeavy, intensity))
+                : SizeRange(Mathf.Lerp(RainSizeLight, RainSizeHeavy, intensity));
+            main.startRotation = isSnow ? new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f) : 0f;
+            var tumble = particles.rotationOverLifetime;
+            tumble.enabled = isSnow;
+            if (isSnow)
+                tumble.z = new ParticleSystem.MinMaxCurve(-1.7f, 1.7f);
             // Distance-based, so a drop keeps falling until it is well below the player rather
             // than dying level with them.
             main.startLifetime = FallDistanceMeters / fallSpeed;
             main.startColor = isSnow
                 ? new Color(1.0f, 1.0f, 1.0f, 0.85f)
-                : new Color(0.62f, 0.78f, 0.95f, 0.55f);
+                : RainTint;
 
-            // Snow drifts; rain does not. Rain that wanders reads as ash.
+            // Snow drifts visibly. Wind-driven rain gets a much smaller lateral velocity.
             ParticleSystem.NoiseModule noise = particles.noise;
             noise.enabled = isSnow;
             noise.strength = isSnow ? Mathf.Lerp(0.55f, 1.6f, intensity) : 0.55f;
@@ -253,9 +309,10 @@ namespace Blockiverse.Gameplay
             // snow no matter how much of it there is -- the sideways component is most of what
             // makes a blizzard read as a blizzard, and it costs one module.
             ParticleSystem.VelocityOverLifetimeModule drift = particles.velocityOverLifetime;
-            drift.enabled = isSnow;
+            drift.enabled = isSnow || rainWind > 0f;
             drift.space = ParticleSystemSimulationSpace.World;
-            float wind = isSnow ? BlizzardWindMetersPerSecond * intensity : 0.0f;
+            drift.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+            float wind = isSnow ? BlizzardWindMetersPerSecond * intensity : rainWind;
             drift.x = new ParticleSystem.MinMaxCurve(wind * DriftMinFraction, wind);
             drift.z = new ParticleSystem.MinMaxCurve(-wind * 0.3f, wind * 0.3f);
 
@@ -276,26 +333,37 @@ namespace Blockiverse.Gameplay
 
             if (particleRenderer != null)
             {
-                // Rain is a stretched streak, which is most of what makes it read as rain rather
-                // than as floating dots. Snow stays a billboard.
-                particleRenderer.renderMode = isSnow
-                    ? ParticleSystemRenderMode.Billboard
-                    : ParticleSystemRenderMode.Stretch;
-                particleRenderer.velocityScale = isSnow ? 0.0f : 0.06f;
-                particleRenderer.lengthScale = isSnow ? 1.0f : 2.5f;
-
-                Sprite sprite = isSnow ? snow : rain;
-
-                if (sprite != null && sprite.texture != null)
+                if (isSnow)
                 {
-                    propertyBlock ??= new MaterialPropertyBlock();
-                    propertyBlock.Clear();
-                    particleRenderer.GetPropertyBlock(propertyBlock);
-                    propertyBlock.SetTexture(BaseMapId, sprite.texture);
-                    propertyBlock.SetTexture(MainTexId, sprite.texture);
-                    particleRenderer.SetPropertyBlock(propertyBlock);
+                    particleRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+                    particleRenderer.velocityScale = 0f;
+                    particleRenderer.lengthScale = 1f;
+                    particleRenderer.maxParticleSize = .038f;
+                    ApplyTexture(particleRenderer, snow != null ? snow.texture : Texture2D.whiteTexture);
                 }
+                else
+                    ConfigureDrop(particleRenderer);
             }
+        }
+
+        static readonly Color RainTint = new(.73f, .84f, .96f, .64f);
+
+        static ParticleSystem.MinMaxCurve SizeRange(float size) => new(.7f * size, 1.12f * size);
+
+        void ConfigureDrop(ParticleSystemRenderer target)
+        {
+            if (target == null)
+                return;
+
+            // Stretching the impact artwork produced a crossbar on each
+            // falling streak, most visible on the nearest drops.
+            if (dropMask == null)
+                dropMask = AtmosphericParticleMask.Create(AtmosphericParticleMask.Shape.Drop);
+            target.renderMode = ParticleSystemRenderMode.Stretch;
+            target.velocityScale = .038f;
+            target.lengthScale = 1.6f;
+            target.maxParticleSize = .065f;
+            ApplyTexture(target, dropMask);
         }
 
         MaterialPropertyBlock propertyBlock;
@@ -321,6 +389,7 @@ namespace Blockiverse.Gameplay
             // nothing ever falls past them.
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = MaxLiveParticles;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             main.gravityModifier = 0.0f;
             main.startRotation3D = false;
 
@@ -437,11 +506,12 @@ namespace Blockiverse.Gameplay
             main.loop = true;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = MaxLiveSplashes;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             main.gravityModifier = 0.0f;
             main.startRotation3D = false;
             main.startSpeed = RainFallSpeed;
             main.startLifetime = SplashSamplerFallMeters / RainFallSpeed;
-            main.startColor = new Color(0.62f, 0.78f, 0.95f, 0.55f);
+            main.startColor = RainTint;
 
             ParticleSystem.ShapeModule shape = samplerParticles.shape;
             shape.enabled = true;
@@ -489,9 +559,6 @@ namespace Blockiverse.Gameplay
                 if (particleMaterial != null)
                     samplerRenderer.sharedMaterial = particleMaterial;
 
-                samplerRenderer.renderMode = ParticleSystemRenderMode.Stretch;
-                samplerRenderer.velocityScale = 0.06f;
-                samplerRenderer.lengthScale = 2.5f;
                 samplerRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 samplerRenderer.receiveShadows = false;
                 samplerRenderer.alignment = ParticleSystemRenderSpace.View;
@@ -506,7 +573,7 @@ namespace Blockiverse.Gameplay
             main.playOnAwake = false;
             main.loop = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = MaxLiveSplashes * SplashesPerImpact;
+            main.maxParticles = MaxImpactParticles;
             main.startLifetime = SplashLifetimeSeconds;
             main.startSpeed = new ParticleSystem.MinMaxCurve(SplashRiseSpeedMin, SplashRiseSpeedMax);
             main.startSize = 0.06f;
@@ -539,7 +606,6 @@ namespace Blockiverse.Gameplay
                 splashRenderer.renderMode = ParticleSystemRenderMode.Billboard;
                 splashRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 splashRenderer.receiveShadows = false;
-                ApplySprite(splashRenderer, rain);
             }
         }
 
@@ -552,30 +618,35 @@ namespace Blockiverse.Gameplay
                 return 0.0f;
 
             ParticleSystem.MainModule main = samplerParticles.main;
-            main.startSize = Mathf.Lerp(RainSizeLight, RainSizeHeavy, intensity);
+            main.startSize = SizeRange(Mathf.Lerp(RainSizeLight, RainSizeHeavy, intensity));
             main.startSpeed = fallSpeed;
             main.startLifetime = SplashSamplerFallMeters / Mathf.Max(0.5f, fallSpeed);
 
-            ApplySprite(samplerRenderer, rain);
-            // The splash system is the ONLY emitter that had no sprite of its own, so every impact
-            // drew two untextured quads of whatever the shared particle material happened to carry.
-            // It is re-applied here rather than only at construction because Configure supplies the
-            // sprites AFTER EnsureParticles has already built the systems.
-            ApplySprite(splashRenderer, rain);
+            ConfigureDrop(samplerRenderer);
+            ApplyTexture(splashRenderer, rain != null ? rain.texture : dropMask);
 
-            return MaxSplashSamplersPerSecond * intensity;
+            // Keep the colliding subset on the same trajectory as the visible drops.
+            var drift = samplerParticles.velocityOverLifetime;
+            drift.enabled = rainWind > 0f;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+            drift.x = new ParticleSystem.MinMaxCurve(rainWind * DriftMinFraction, rainWind);
+            drift.z = new ParticleSystem.MinMaxCurve(-rainWind * .3f, rainWind * .3f);
+            var shape = samplerParticles.shape;
+            shape.position = new Vector3(-UpwindOffsetMeters(rainWind, fallSpeed), SpawnHeightMeters, 0f);
+            return MaxSplashSamplersPerSecond * intensity * density;
         }
 
-        void ApplySprite(ParticleSystemRenderer target, Sprite sprite)
+        void ApplyTexture(ParticleSystemRenderer target, Texture texture)
         {
-            if (target == null || sprite == null || sprite.texture == null)
+            if (target == null || texture == null)
                 return;
 
             propertyBlock ??= new MaterialPropertyBlock();
             propertyBlock.Clear();
             target.GetPropertyBlock(propertyBlock);
-            propertyBlock.SetTexture(BaseMapId, sprite.texture);
-            propertyBlock.SetTexture(MainTexId, sprite.texture);
+            propertyBlock.SetTexture(BaseMapId, texture);
+            propertyBlock.SetTexture(MainTexId, texture);
             target.SetPropertyBlock(propertyBlock);
         }
 

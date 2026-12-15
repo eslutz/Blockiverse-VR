@@ -18,4 +18,4 @@ MonoBehaviour:
   color: {r: 0.14074074, g: 0.16296296, b: 0.2, a: 0}
   colorHover: {r: 0.14117648, g: 0.16470589, b: 0.2, a: 0}
   colorOff: {r: 0.14117648, g: 0.16470589, b: 0.2, a: 0.5019608}
-  pixelDensityMultiplier: 4
+  pixelDensityMultiplier: 2.24

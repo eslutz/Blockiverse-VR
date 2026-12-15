@@ -13,6 +13,35 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void EveryTimedRecipeFitsItsRuntimeStationAndProducesTheListedOutput()
+        {
+            int checkedRecipes = 0;
+            foreach (CraftingRecipe recipe in CraftingRecipeBook.Default.All)
+            {
+                if (recipe.TimeTicks <= 0)
+                    continue;
+                checkedRecipes++;
+                var model = new SmeltingStationModel(recipe.RequiredStation,
+                    SmeltingStationModel.InputSlotCountFor(recipe.RequiredStation));
+                string output = recipe.Output.ItemId.Value;
+                foreach (ItemStack ingredient in recipe.AggregatedIngredients)
+                    for (int n = 0; n < ingredient.Count; n++)
+                        Assert.That(model.TryDepositInput(ingredient.WithCount(1)), Is.True, output);
+                var fuel = new ItemStack(ItemId.Embercoal, SmeltingModel.FuelUnitsRequired(
+                    recipe.TimeTicks, ItemId.Embercoal, recipe.RequiredStation));
+                Assert.That(model.TryDepositFuel(fuel), Is.True, output);
+                model.Tick(recipe.TimeTicks - 1);
+                Assert.That(model.Output.IsEmpty, Is.True, output);
+                model.Tick(1);
+                Assert.That(model.CollectOutput(), Is.EqualTo(recipe.Output), output);
+                Assert.That(model.Fuel.IsEmpty, Is.True, output);
+                for (int index = 0; index < model.InputSlotCount; index++)
+                    Assert.That(model.GetInput(index).IsEmpty, Is.True, output);
+            }
+            Assert.That(checkedRecipes, Is.GreaterThan(10));
+        }
+
+        [Test]
         public void KilnCraftsFiredBrickAfterItsDurationConsumingInputAndFuel()
         {
             SmeltingStationModel kiln = CreateKiln(out _);
@@ -176,6 +205,31 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(kiln.Output.IsEmpty, Is.True);
             Assert.That(kiln.IsActive, Is.False);
             Assert.That(kiln.ProgressTicks, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void InvalidOrObsoleteSmeltingWorkCannotCreateOutput()
+        {
+            var kiln = CreateKiln(out ItemRegistry registry);
+            CraftingRecipeBook book = CraftingRecipeBook.CreateDefault(registry);
+            CraftingRecipe brick = book.GetByOutput(ItemId.FiredBrick);
+            var inputs = new[] { new ItemStack(ItemId.ClayLump, 2) };
+            var output = new ItemStack(ItemId.FiredBrick, 1, ItemId.WorkPlank);
+            Assert.That(kiln.TryDepositInput(new ItemStack(new ItemId("retired"), 1)), Is.False);
+            Assert.That(kiln.TryDepositFuel(new ItemStack(ItemId.Embercoal,
+                registry.Get(ItemId.Embercoal).MaxStackSize + 1)), Is.False);
+            kiln.ApplyHostSnapshot(inputs, default, default, brick, int.MaxValue);
+            Assert.That(kiln.IsActive, Is.False);
+            kiln.ApplyHostSnapshot(inputs, default, default, book.GetByOutput(ItemId.WorkPlank), 0);
+            Assert.That(kiln.IsActive, Is.False);
+            kiln.ApplyHostSnapshot(null, default, default, brick, 1);
+            kiln.Tick(brick.TimeTicks);
+            Assert.That(kiln.Output.IsEmpty, Is.True);
+            kiln.ApplyHostSnapshot(inputs, new ItemStack(ItemId.Embercoal, 1), output, brick, 1);
+            kiln.Tick(brick.TimeTicks);
+            Assert.That(kiln.Output, Is.EqualTo(output));
+            Assert.That(kiln.GetInput(0), Is.EqualTo(inputs[0]));
+            Assert.That(kiln.Fuel.Count, Is.EqualTo(1));
         }
 
         [Test]

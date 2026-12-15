@@ -65,6 +65,10 @@ namespace Blockiverse.Tests.EditMode
             var dummy = new Dictionary<string, object>
             {
                 ["count"] = 3, ["place"] = "x", ["host"] = "h", ["name"] = "n",
+                ["slot"] = 4, ["mode"] = "Survival", ["hunger"] = 80, ["thirst"] = 70,
+                ["day"] = 2, ["time"] = "08:10", ["biome"] = "Meadow",
+                ["have"] = 2, ["need"] = 3, ["station"] = "Campfire", ["seconds"] = 2.5f,
+                ["current"] = 37, ["maximum"] = 90,
             };
 
             foreach (StringTableEntry entry in table.Values.Where(e => e.IsSmart))
@@ -131,7 +135,8 @@ namespace Blockiverse.Tests.EditMode
             var bindingPattern = new Regex(
                 "<UnityEngine\\.Localization\\.LocalizedString[^>]*property=\"text\"[^>]*" +
                 "table=\"([^\"]+)\"[^>]*entry=\"([^\"]+)\"");
-            var textPattern = new Regex("text=\"([^\"]*[A-Za-z][^\"]*)\"");
+            // Match the text attribute itself. enable-rich-text="false" is a rendering flag.
+            var textPattern = new Regex("\\s+text=\"([^\"]*[A-Za-z][^\"]*)\"");
 
             string[] files = Directory.GetFiles("Assets/Blockiverse", "*.uxml",
                 SearchOption.AllDirectories);

@@ -87,6 +87,21 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void CopiedSaveFoldersWithIdenticalMetadataRemainIndependentlySelectable()
+        {
+            LoadWorldScreenController screen = CreateLoadWorldScreen(out VisualElement root);
+            screen.SetSaves(new[]
+            {
+                new WorldSaveSummary("Home", "33", "survival", "normal", 1, CreatedUtc, CreatedUtc, "A.vxlworld"),
+                new WorldSaveSummary("Home", "33", "survival", "normal", 1, CreatedUtc, CreatedUtc, "B.vxlworld")
+            });
+            screen.SelectEntry(1);
+            Assert.That(screen.SelectedSave?.SlotId, Is.EqualTo("B.vxlworld"));
+            Assert.That(root.Q<Button>("bv-save-1").ClassListContains("hs-button--selected"), Is.False);
+            Assert.That(root.Q<Button>("bv-save-2").ClassListContains("hs-button--selected"), Is.True);
+        }
+
+        [Test]
         public void LoadWorldSelectionUpdatesSelectedSaveAndHighlight()
         {
             LoadWorldScreenController screen = CreateLoadWorldScreen(out VisualElement root);

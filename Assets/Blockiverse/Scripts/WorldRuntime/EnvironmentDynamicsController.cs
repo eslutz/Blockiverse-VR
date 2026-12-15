@@ -1,4 +1,5 @@
 using System;
+using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
@@ -35,6 +36,10 @@ namespace Blockiverse.Gameplay
         [SerializeField] MultiplayerEnvironmentRelay environmentRelay;
 
         WorldTimeClock worldTimeClock;
+        MultiplayerEnvironmentRelay boundRelay;
+        VoxelWorld simulationWorld;
+        SceneBinding<CreativeWorldManager> worldBinding;
+        float nextLookup;
         BlockiverseNetworkSession session;
         int lightningTickAccumulator;
         int snowTickAccumulator;
@@ -56,78 +61,160 @@ namespace Blockiverse.Gameplay
 
         public void Configure(CreativeWorldManager manager, MultiplayerChunkAuthoritySync authoritySync)
         {
-            worldManager = manager;
+            worldBinding.Assign(ref worldManager, manager);
             chunkAuthoritySync = authoritySync;
+            if (isActiveAndEnabled)
+                RefreshBindings();
         }
 
         void OnEnable()
         {
-            ResolveReferences();
-            if (environmentRelay != null)
-                environmentRelay.LightningStruck += OnRemoteLightningStruck;
+            nextLookup = 0;
+            RefreshBindings();
         }
 
         void OnDisable()
         {
+            BindClock(null);
+            BindRelay(null);
+            BindSimulation(null);
+        }
+
+        void Update() => RefreshBindings();
+
+        void RefreshBindings()
+        {
+            // The network prefab, world and clock may be activated in either order. Use the
+            // owning components first so two sessions never share a relay on local loopback.
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
+            if ((chunkAuthoritySync == null || environmentRelay == null || session == null)
+                && Time.unscaledTime >= nextLookup)
+            {
+                nextLookup = Time.unscaledTime + 1f;
+                if (chunkAuthoritySync == null)
+                    chunkAuthoritySync = GetComponent<MultiplayerChunkAuthoritySync>();
+                if (environmentRelay == null)
+                    environmentRelay = GetComponent<MultiplayerEnvironmentRelay>();
+                if (session == null)
+                    session = GetComponent<BlockiverseNetworkSession>();
+            }
+
+            BindRelay(environmentRelay);
+            BindClock(worldManager != null ? worldManager.WorldTimeClock : null);
+            if (simulationWorld != null && (worldManager == null || !ReferenceEquals(simulationWorld, worldManager.World)))
+                BindSimulation(null);
+        }
+
+        void BindRelay(MultiplayerEnvironmentRelay relay)
+        {
+            if (ReferenceEquals(boundRelay, relay))
+                return;
+            if (boundRelay != null)
+                boundRelay.LightningStruck -= OnRemoteLightningStruck;
+            boundRelay = relay;
+            if (boundRelay != null)
+                boundRelay.LightningStruck += OnRemoteLightningStruck;
+        }
+
+        void BindClock(WorldTimeClock clock)
+        {
+            if (ReferenceEquals(worldTimeClock, clock))
+                return;
             if (worldTimeClock != null)
-            {
                 worldTimeClock.Ticked -= OnWorldTick;
-                worldTimeClock = null;
-            }
-
-            if (environmentRelay != null)
-                environmentRelay.LightningStruck -= OnRemoteLightningStruck;
+            worldTimeClock = clock;
+            if (worldTimeClock != null)
+                worldTimeClock.Ticked += OnWorldTick;
         }
 
-        void Update()
+        void BindSimulation(VoxelWorld world)
         {
-            if (worldTimeClock == null)
+            // Reopening the same seed is a fresh simulation too.
+            if (ReferenceEquals(world, simulationWorld))
+                return;
+
+            if (simulationWorld != null)
+                simulationWorld.BlockChanged -= TrackLostSupport;
+            unsupported.Clear();
+            flares.Clear();
+            spent.Clear();
+            growingCount = 0;
+            simulationWorld = world;
+            if (simulationWorld != null)
             {
-                ResolveReferences();
-                if (worldManager != null && worldManager.WorldTimeClock != null)
-                {
-                    worldTimeClock = worldManager.WorldTimeClock;
-                    worldTimeClock.Ticked += OnWorldTick;
-                }
+                // A restored flare has already spent some of its fuel. Do not
+                // reset it when rebinding a save or resuming the host.
+                simulationWorld.CollectBlockPositions(BlockRegistry.SparkFlare, flares);
+                simulationWorld.BlockChanged += TrackLostSupport;
             }
+            snowTickAccumulator = lightningTickAccumulator = 0;
+            lightningRandom = world != null ? new System.Random(world.Seed ^ 0x110b7) : null;
+            snowRandom = world != null ? new System.Random(world.Seed ^ 0x5eed) : null;
         }
 
-        void ResolveReferences()
+        // Delay removal until the next simulation tick. A nested mutation in BlockChanged
+        // could publish the snow delta before the support edit on a shared chunk.
+        readonly System.Collections.Generic.Queue<BlockPosition> unsupported = new();
+        readonly System.Collections.Generic.HashSet<BlockPosition> flares = new();
+        readonly System.Collections.Generic.List<BlockPosition> spent = new();
+        // Revisit fresh deposits on the next two precipitation checks. Sampling only
+        // random columns would take hours to reach a second layer in a large world.
+        readonly BlockPosition[] growing = new BlockPosition[SnowColumnsPerCheck * 2];
+        int growingCount;
+
+        void TrackLostSupport(BlockChange change)
         {
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
-
-            if (chunkAuthoritySync == null)
-                chunkAuthoritySync = FindFirstObjectByType<MultiplayerChunkAuthoritySync>(FindObjectsInactive.Include);
-
-            if (environmentRelay == null)
-                environmentRelay = FindFirstObjectByType<MultiplayerEnvironmentRelay>(FindObjectsInactive.Include);
-
-            // Without this the field stays null forever and IsNearAnyPlayerHead silently degrades
-            // to a local-head-only check -- remote players could be struck point blank.
-            if (session == null)
-                session = FindFirstObjectByType<BlockiverseNetworkSession>(FindObjectsInactive.Include);
+            if (change.PreviousBlock == BlockRegistry.SparkFlare) flares.Remove(change.Position);
+            if (change.NewBlock == BlockRegistry.SparkFlare) flares.Add(change.Position);
+            if (change.Position.Y + 1 >= simulationWorld.Bounds.Height ||
+                !worldManager.Registry.Get(change.PreviousBlock).IsSolid ||
+                (worldManager.Registry.Get(change.NewBlock).IsSolid && CanHoldSnowLayer(change.NewBlock)))
+                return;
+            var above = change.Position + new BlockPosition(0, 1, 0);
+            if (BlockRegistry.SnowDepth(simulationWorld.GetBlock(above)) > 0)
+                unsupported.Enqueue(above);
         }
 
         void OnWorldTick(int ticks)
         {
-            TickDynamics(ticks);
+            if (worldManager != null && worldTimeClock == worldManager.WorldTimeClock)
+                TickDynamics(ticks);
         }
 
         // Advances the environment dynamics by world ticks. Public so tests drive it directly.
         public void TickDynamics(int ticks)
         {
-            if (ticks <= 0 || !OwnsWorldMutations())
-                return;
-
             VoxelWorld world = worldManager != null ? worldManager.World : null;
-            if (world == null)
+            if (ticks <= 0 || !OwnsWorldMutations(world))
                 return;
 
-            lightningRandom ??= new System.Random(world.Seed ^ 0x110b7);
-            snowRandom ??= new System.Random(world.Seed ^ 0x5eed);
+            BindSimulation(world);
+            while (unsupported.Count > 0)
+            {
+                var layer = unsupported.Dequeue();
+                var below = layer + new BlockPosition(0, -1, 0);
+                var support = world.GetBlock(below);
+                if (BlockRegistry.SnowDepth(world.GetBlock(layer)) > 0 &&
+                    (!CanHoldSnowLayer(support) || !worldManager.Registry.Get(support).IsSolid))
+                    SubmitMutation(layer, BlockRegistry.Air);
+            }
             WeatherSyncState weatherSync = worldManager.GetWeatherSyncState();
             WeatherState weather = weatherSync.State;
+
+            // Only the host consumes fuel. Persist remaining lifetime using the
+            // existing per-cell state, and send just the final removal to peers.
+            spent.Clear();
+            foreach (var cell in flares)
+            {
+                bool exposed = weather == WeatherState.Blizzard &&
+                    worldManager.SkyLight != null && worldManager.SkyLight.HasSkyAccess(cell);
+                int state = BlockState.BurnFlare(world.GetBlockState(cell), ticks, exposed);
+                world.SetBlockState(cell, state);
+                if (BlockState.IsSpentFlare(state)) spent.Add(cell);
+            }
+            foreach (var cell in spent)
+                if (world.GetBlock(cell) == BlockRegistry.SparkFlare)
+                    SubmitMutation(cell, BlockRegistry.Air);
 
             lightningTickAccumulator += ticks;
             while (lightningTickAccumulator >= LightningCheckIntervalTicks)
@@ -150,11 +237,29 @@ namespace Blockiverse.Gameplay
                 // or as snow is then a per-column question (see TryAccumulateSnowAt).
                 if (WeatherService.IsPrecipitating(weather))
                 {
+                    int retained = 0;
+                    for (int i = 0; i < growingCount; i++)
+                    {
+                        BlockPosition p = growing[i];
+                        int depth = BlockRegistry.SnowDepth(world.GetBlock(p));
+                        if (depth > 0 && TryAccumulateSnowAt(world, p.X, p.Z) && depth == 1)
+                            growing[retained++] = p;
+                    }
+                    growingCount = retained;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
-                        TryAccumulateSnowAt(world, snowRandom.Next(world.Bounds.Width), snowRandom.Next(world.Bounds.Depth));
+                    {
+                        int x = snowRandom.Next(world.Bounds.Width);
+                        int z = snowRandom.Next(world.Bounds.Depth);
+                        if (!TryAccumulateSnowAt(world, x, z) || growingCount == growing.Length)
+                            continue;
+                        var p = new BlockPosition(x, FindTopBlockY(world, x, z), z);
+                        if (world.GetBlock(p) == BlockRegistry.SnowDust)
+                            growing[growingCount++] = p;
+                    }
                 }
                 else if (weather == WeatherState.Clear)
                 {
+                    growingCount = 0;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
                         TryMeltSnowAt(world, snowRandom.Next(world.Bounds.Width), snowRandom.Next(world.Bounds.Depth));
                 }
@@ -188,10 +293,10 @@ namespace Blockiverse.Gameplay
             return false;
         }
 
-        // Pure stacking rule: snow settles on any solid surface but never on snowpack (one layer
-        // max) and never on fluids (still or flowing).
+        // A flat cap needs a full-width top. Leave the open basket, lid and bail exposed.
         public static bool CanHoldSnowLayer(BlockId surface) =>
-            surface != BlockRegistry.Snowpack &&
+            surface != BlockRegistry.Air && surface != BlockRegistry.Snowpack && BlockRegistry.SnowDepth(surface) == 0 &&
+            surface != BlockRegistry.LumenLamp && surface != BlockRegistry.PantryJar && surface != BlockRegistry.ReedBasket &&
             !FluidBlocks.IsFluid(surface);
 
         // The odds for a single lightning check, from this storm's character and how far through
@@ -236,10 +341,10 @@ namespace Blockiverse.Gameplay
         // scene, and so a rejected candidate no longer wastes the whole 10-second interval.
         public bool TryStrikeNearAnchor(VoxelWorld world, int anchorX, int anchorZ)
         {
-            if (!OwnsWorldMutations() || world == null)
+            if (!OwnsWorldMutations(world))
                 return false;
 
-            lightningRandom ??= new System.Random(world.Seed ^ 0x110b7);
+            BindSimulation(world);
 
             int count = LightningStrikeSelector.DrawRingCandidates(
                 lightningRandom, anchorX, anchorZ, world.Bounds, candidateX, candidateZ);
@@ -301,7 +406,7 @@ namespace Blockiverse.Gameplay
         // when a strike landed (even if the struck block had no scorch rule).
         public bool TryApplyLightningStrike(VoxelWorld world, int x, int z)
         {
-            if (!OwnsWorldMutations() || world == null)
+            if (!OwnsWorldMutations(world))
                 return false;
 
             int surfaceY = FindTopBlockY(world, x, z);
@@ -333,15 +438,22 @@ namespace Blockiverse.Gameplay
         // lookup) last, so a column that could never hold a layer never pays for one.
         public bool TryAccumulateSnowAt(VoxelWorld world, int x, int z)
         {
-            if (!OwnsWorldMutations() || world == null || worldManager == null)
+            if (!OwnsWorldMutations(world))
                 return false;
 
             int surfaceY = FindTopBlockY(world, x, z);
+            if (surfaceY < 0)
+                return false;
+            int depth = BlockRegistry.SnowDepth(world.GetBlock(new BlockPosition(x, surfaceY, z)));
+            if (depth == 3)
+                return false;
+            if (depth > 0)
+                surfaceY--;
             if (surfaceY < 0 || surfaceY + 1 >= world.Bounds.Height)
                 return false;
-
             var surface = new BlockPosition(x, surfaceY, z);
-            if (!CanHoldSnowLayer(world.GetBlock(surface)))
+            BlockId support = world.GetBlock(surface);
+            if (!CanHoldSnowLayer(support) || !worldManager.Registry.Get(support).IsSolid)
                 return false;
 
             if (IsInsideSpawnExclusion(x, z))
@@ -363,8 +475,9 @@ namespace Blockiverse.Gameplay
                 return false;
             }
 
-            SubmitMutation(new BlockPosition(x, surfaceY + 1, z), BlockRegistry.Snowpack);
-            return true;
+            BlockId next = depth == 0 ? BlockRegistry.SnowDust :
+                depth == 1 ? BlockRegistry.SnowCover : BlockRegistry.SnowDrift;
+            return SubmitMutation(new BlockPosition(x, surfaceY + 1, z), next);
         }
 
         // Melts exposed Snowpack during clear weather (the column's top block always has sky
@@ -377,7 +490,7 @@ namespace Blockiverse.Gameplay
         // the trade.
         public bool TryMeltSnowAt(VoxelWorld world, int x, int z)
         {
-            if (!OwnsWorldMutations() || world == null)
+            if (!OwnsWorldMutations(world))
                 return false;
 
             int surfaceY = FindTopBlockY(world, x, z);
@@ -385,30 +498,22 @@ namespace Blockiverse.Gameplay
                 return false;
 
             var top = new BlockPosition(x, surfaceY, z);
-            if (world.GetBlock(top) != BlockRegistry.Snowpack)
-                return false;
-
-            SubmitMutation(top, BlockRegistry.Air);
-            return true;
+            BlockId current = world.GetBlock(top);
+            if (current == BlockRegistry.SnowDrift)
+                return SubmitMutation(top, BlockRegistry.SnowCover);
+            if (current == BlockRegistry.SnowCover)
+                return SubmitMutation(top, BlockRegistry.SnowDust);
+            return (current == BlockRegistry.SnowDust || current == BlockRegistry.Snowpack) &&
+                SubmitMutation(top, BlockRegistry.Air);
         }
 
-        void SubmitMutation(BlockPosition position, BlockId newBlock)
-        {
+        bool SubmitMutation(BlockPosition position, BlockId newBlock) =>
             chunkAuthoritySync.TrySubmitMutation(
-                position,
-                newBlock,
-                out _,
-                out _,
-                BlockMutationSubmissionKind.WorldSimulation);
-        }
+                position, newBlock, out _, out _, BlockMutationSubmissionKind.WorldSimulation).Accepted;
 
-        bool OwnsWorldMutations()
-        {
-            if (chunkAuthoritySync == null)
-                return false;
-
-            return chunkAuthoritySync.CurrentBoundary.CanCommitMutations;
-        }
+        bool OwnsWorldMutations(VoxelWorld world) =>
+            worldManager != null && ReferenceEquals(worldManager.World, world) &&
+            chunkAuthoritySync != null && chunkAuthoritySync.CanSimulateWorld(world);
 
         bool IsInsideSpawnExclusion(int x, int z)
         {
@@ -430,6 +535,10 @@ namespace Blockiverse.Gameplay
 
         void OnRemoteLightningStruck(BlockPosition strike)
         {
+            if (worldManager == null || worldManager.World == null || !worldManager.World.Bounds.Contains(strike) ||
+                chunkAuthoritySync == null || !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
+                return;
+
             RaiseLightningStruck(strike, broadcastToClients: false);
         }
 

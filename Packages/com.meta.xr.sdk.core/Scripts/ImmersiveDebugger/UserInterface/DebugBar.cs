@@ -46,6 +46,8 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         private Label _titleLabel;
 
         private LayoutStyle _panelButtonStyle;
+        private LayoutStyle _miniButtonStyle;
+        private int _miniButtonCount;
 
         protected override void Setup(Controller owner)
         {
@@ -69,6 +71,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             _miniButtonsAnchor.LayoutStyle = Style.Load<LayoutStyle>("MiniButtons");
 
             _panelButtonStyle = Style.Load<LayoutStyle>("PanelButton");
+            _miniButtonStyle = Style.Load<LayoutStyle>("MiniButton");
             SetExpectedPixelsPerUnit(1000.0f, 10.0f, 2.24f);
 
             // Debug Bar is always shown by default
@@ -114,10 +117,13 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
             if (callback == null) throw new ArgumentNullException(nameof(callback));
 
             var toggle = _miniButtonsAnchor.Append<Toggle>(buttonName);
-            toggle.LayoutStyle = Style.Load<LayoutStyle>("MiniButton");
+            toggle.LayoutStyle = _miniButtonStyle;
             toggle.Icon = icon;
             toggle.IconStyle = Style.Load<ImageStyle>("MiniButtonIcon");
             toggle.Callback = callback;
+
+            _miniButtonCount++;
+            UpdateDebugBarWidth();
             return toggle;
         }
 
@@ -133,9 +139,12 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface
         {
             if (LayoutStyle == null) return;
 
-            // Calculate width based on number of panels
-            // Base width: 150px for left side (title + mini buttons)
-            const float baseWidth = 150f;
+            // Left side fits the title and the row of mini buttons
+            const float minLeftWidth = 150f;
+            var miniButtonsStyle = _miniButtonsAnchor.LayoutStyle;
+            var miniButtonsWidth = 2f * miniButtonsStyle.margin.x + _miniButtonCount * _miniButtonStyle.size.x +
+                                   Math.Max(0, _miniButtonCount - 1) * miniButtonsStyle.spacing;
+            var baseWidth = Math.Max(minLeftWidth, miniButtonsWidth);
             float buttonSpacing = _buttonsAnchor.LayoutStyle.spacing;
             float totalMargins = _buttonsAnchor.LayoutStyle.margin.x + _buttonsAnchor.LayoutStyle.margin.y;
 

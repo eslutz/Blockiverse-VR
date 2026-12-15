@@ -242,12 +242,81 @@ public class OVRCameraRig : MonoBehaviour
 
         _skipUpdate = true;
         EnsureGameObjectIntegrity();
+
+        // Configure the eye cameras from the rig that owns them, so a rig loaded in a later scene sets
+        // itself up without OVRManager having to search for a camera. When OVRManager has not awoken
+        // yet, it applies this itself once it initializes.
+        if (OVRManager.instance != null && OVRManager.instance.enableDynamicResolution)
+        {
+            SetCamerasAllowDynamicResolution(true);
+        }
+    }
+
+    // Eye cameras this rig turned Camera.allowDynamicResolution on for, so that turning dynamic
+    // resolution off reverts only the rig's own change. A camera the application already opted in is
+    // left untouched, which matters because the flag also disables temporal anti-aliasing and
+    // temporal upscalers.
+    private readonly List<Camera> _camerasWithAppliedDynamicResolution = new List<Camera>();
+
+    /// <summary>
+    /// Opts the rig's eye cameras into Unity's dynamic resolution path, or reverts them.
+    /// </summary>
+    /// <remarks>
+    /// Dynamic resolution renders into a sub-rect of the full-size eye texture. Unity folds that
+    /// applied scale into the <c>_ScaledScreenParams</c> and <c>_ScreenSize</c> shader constants only
+    /// when the camera has <c>allowDynamicResolution</c> set. URP's Forward+ clustered lighting derives
+    /// its light tile lookup from those constants, so without it the tile grid stays at full resolution
+    /// while the image is scaled down, producing misaligned, blocky additional lighting.
+    /// </remarks>
+    internal void SetCamerasAllowDynamicResolution(bool allow)
+    {
+        if (allow)
+        {
+            ApplyDynamicResolutionTo(_centerEyeCamera);
+            ApplyDynamicResolutionTo(_leftEyeCamera);
+            ApplyDynamicResolutionTo(_rightEyeCamera);
+            return;
+        }
+
+        foreach (var camera in _camerasWithAppliedDynamicResolution)
+        {
+            if (camera != null)
+            {
+                camera.allowDynamicResolution = false;
+            }
+        }
+
+        _camerasWithAppliedDynamicResolution.Clear();
+    }
+
+    private void ApplyDynamicResolutionTo(Camera camera)
+    {
+        if (camera == null || camera.allowDynamicResolution)
+        {
+            return;
+        }
+
+        camera.allowDynamicResolution = true;
+        _camerasWithAppliedDynamicResolution.Add(camera);
+    }
+
+    // Application.onBeforeRender is a static event, so its subscriber list survives entering play
+    // mode when "Enter Play Mode Settings" skips the domain reload. Pairing the subscription with
+    // OnEnable/OnDisable keeps it balanced no matter how many times the rig's lifecycle runs on the
+    // same instance, which is what stops a delegate bound to a destroyed rig from being left behind.
+    protected virtual void OnEnable()
+    {
+        Application.onBeforeRender += OnBeforeRenderCallback;
+    }
+
+    protected virtual void OnDisable()
+    {
+        Application.onBeforeRender -= OnBeforeRenderCallback;
     }
 
     protected virtual void Start()
     {
         UpdateAnchors(true, true);
-        Application.onBeforeRender += OnBeforeRenderCallback;
     }
 
     protected virtual void FixedUpdate()
@@ -263,7 +332,7 @@ public class OVRCameraRig : MonoBehaviour
         if (!useFixedUpdateForTracking)
             UpdateAnchors(true, true);
 
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
         CheckForAnchorsInParent();
 #endif
     }
@@ -321,10 +390,10 @@ public class OVRCameraRig : MonoBehaviour
                 Quaternion centerEyeRotation = Quaternion.identity;
 
                 if (OVRNodeStateProperties.GetNodeStatePropertyVector3(Node.CenterEye, NodeStatePropertyType.Position,
-                        OVRPlugin.Node.EyeCenter, OVRPlugin.Step.Render, out centerEyePosition))
+                        OVRPlugin.Node.Head, OVRPlugin.Step.Render, out centerEyePosition))
                     centerEyeAnchor.localPosition = centerEyePosition;
                 if (OVRNodeStateProperties.GetNodeStatePropertyQuaternion(Node.CenterEye,
-                        NodeStatePropertyType.Orientation, OVRPlugin.Node.EyeCenter, OVRPlugin.Step.Render,
+                        NodeStatePropertyType.Orientation, OVRPlugin.Node.Head, OVRPlugin.Step.Render,
                         out centerEyeRotation))
                     centerEyeAnchor.localRotation = centerEyeRotation;
             }
@@ -343,25 +412,31 @@ public class OVRCameraRig : MonoBehaviour
             }
             else
             {
-                Vector3 leftEyePosition = Vector3.zero;
-                Vector3 rightEyePosition = Vector3.zero;
-                Quaternion leftEyeRotation = Quaternion.identity;
-                Quaternion rightEyeRotation = Quaternion.identity;
+                // Unity's XR display applies each eye's pose relative to the head on top of the camera
+                // transform, so an eye camera must carry the head pose, not its eye's. The eye anchors
+                // always take the head rotation: with useForwardHeadPose the eye rotation carries the screen tilt.
+                if (usePerEyeCameras)
+                {
+                    leftEyeAnchor.localPosition = centerEyeAnchor.localPosition;
+                    rightEyeAnchor.localPosition = centerEyeAnchor.localPosition;
+                }
+                else
+                {
+                    Vector3 leftEyePosition = Vector3.zero;
+                    Vector3 rightEyePosition = Vector3.zero;
 
-                if (OVRNodeStateProperties.GetNodeStatePropertyVector3(Node.LeftEye, NodeStatePropertyType.Position,
-                        OVRPlugin.Node.EyeLeft, OVRPlugin.Step.Render, out leftEyePosition))
-                    leftEyeAnchor.localPosition = leftEyePosition;
-                if (OVRNodeStateProperties.GetNodeStatePropertyVector3(Node.RightEye, NodeStatePropertyType.Position,
-                        OVRPlugin.Node.EyeRight, OVRPlugin.Step.Render, out rightEyePosition))
-                    rightEyeAnchor.localPosition = rightEyePosition;
-                if (OVRNodeStateProperties.GetNodeStatePropertyQuaternion(Node.LeftEye,
-                        NodeStatePropertyType.Orientation, OVRPlugin.Node.EyeLeft, OVRPlugin.Step.Render,
-                        out leftEyeRotation))
-                    leftEyeAnchor.localRotation = leftEyeRotation;
-                if (OVRNodeStateProperties.GetNodeStatePropertyQuaternion(Node.RightEye,
-                        NodeStatePropertyType.Orientation, OVRPlugin.Node.EyeRight, OVRPlugin.Step.Render,
-                        out rightEyeRotation))
-                    rightEyeAnchor.localRotation = rightEyeRotation;
+                    if (OVRNodeStateProperties.GetNodeStatePropertyVector3(Node.LeftEye,
+                            NodeStatePropertyType.Position, OVRPlugin.Node.EyeLeft, OVRPlugin.Step.Render,
+                            out leftEyePosition))
+                        leftEyeAnchor.localPosition = leftEyePosition;
+                    if (OVRNodeStateProperties.GetNodeStatePropertyVector3(Node.RightEye,
+                            NodeStatePropertyType.Position, OVRPlugin.Node.EyeRight, OVRPlugin.Step.Render,
+                            out rightEyePosition))
+                        rightEyeAnchor.localPosition = rightEyePosition;
+                }
+
+                leftEyeAnchor.localRotation = centerEyeAnchor.localRotation;
+                rightEyeAnchor.localRotation = centerEyeAnchor.localRotation;
             }
         }
 
@@ -496,6 +571,15 @@ public class OVRCameraRig : MonoBehaviour
 
     protected virtual void OnBeforeRenderCallback()
     {
+        // A rig destroyed while still registered would throw out of Component.transform further
+        // down, and UnityEngine.BeforeRenderHelper.Invoke walks its subscribers in a single loop, so
+        // that throw also drops the callbacks registered after this one, including the live rig's
+        // pose update. Do not unsubscribe from here: that would mutate the list Unity is iterating.
+        if (this == null)
+        {
+            return;
+        }
+
         if (OVRManager.loadedXRDevice == OVRManager.XRDevice.Oculus) //Restrict late-update to only Oculus devices
         {
             bool controllersNeedUpdate = OVRManager.instance.LateControllerUpdate;

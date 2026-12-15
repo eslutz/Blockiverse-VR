@@ -209,6 +209,158 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
         }
 
+        [TestCase(0.65f, 0f)] // Crouched.
+        [TestCase(1.15f, 0.7f)] // Seated, leaning into the next column.
+        [TestCase(2.05f, 0f)] // Tall enough for a second voxel boundary.
+        public void GroundHazardsUseTheCapsuleEvenWhenHeadHeightOrColumnChanges(float eyeHeight, float lean)
+        {
+            SurvivalVitalsRuntime runtime = CreateHazardRig(eyeHeight, lean, out VoxelWorld world, out _);
+            world.SetBlock(new BlockPosition(2, 0, 2), BlockRegistry.Campfire, trackChange: false);
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+            BlockiverseRuntimeState.SetRouterState(false, true);
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth - BlockHazards.CampfireDamage));
+        }
+
+        [Test]
+        public void LeaningIntoThornsChecksTheHeadWithoutMovingTheFeetIntoFire()
+        {
+            SurvivalVitalsRuntime runtime = CreateHazardRig(1.45f, 0.7f, out VoxelWorld world, out _);
+            world.SetBlock(new BlockPosition(3, 2, 2), BlockRegistry.Thornbrush, trackChange: false);
+            world.SetBlock(new BlockPosition(3, 1, 2), BlockRegistry.Campfire, trackChange: false);
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth - BlockHazards.ThornbrushDamage));
+        }
+
+        [Test]
+        public void EmberflowTailOnlyBurnsAnImmersedPlayer()
+        {
+            var runtime = CreateHazardRig(1.35f, 0f, out VoxelWorld world, out Transform body);
+            var sim = new FluidFlowService();
+            sim.Configure(world, 59);
+            world.BlockChanged += e => sim.OnBlockChanged(world, e);
+            world.SetBlock(new BlockPosition(5, 1, 2), BlockRegistry.Emberflow);
+            sim.Tick(world, 48);
+            var tail = new BlockPosition(2, 1, 2);
+            Assert.That(world.GetBlock(tail), Is.EqualTo(BlockRegistry.EmberflowFlow));
+            float rim = FluidSurface.WorldY(world, tail, 2.5f, 2.5f);
+            Assert.That(rim, Is.InRange(1.30f, 1.65f));
+            body.position = new Vector3(2.5f, rim + .18f, 2.5f);
+            Physics.SyncTransforms();
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+            body.position = new Vector3(2.5f, 1f, 2.5f);
+            Physics.SyncTransforms();
+            SetPrivateField(runtime, "nextHazardScanTime", 0f);
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth - BlockHazards.EmberflowDamage));
+        }
+
+        [Test]
+        public void RisingClearOfFireStopsFootContactBeforeTheHeadChangesCells()
+        {
+            SurvivalVitalsRuntime runtime = CreateHazardRig(1.35f, 0f, out VoxelWorld world, out Transform body);
+            world.SetBlock(new BlockPosition(2, 0, 2), BlockRegistry.Campfire, trackChange: false);
+            body.position += Vector3.up * 0.4f;
+            Physics.SyncTransforms();
+            InvokePrivate(runtime, "TickHazards");
+            Assert.That(runtime.Vitals.CurrentHealth, Is.EqualTo(runtime.Vitals.MaxHealth));
+        }
+
+        [Test]
+        public void ANewLifeResetsContactAndDrinkTimersButDoesNotStackOneHazard()
+        {
+            SurvivalVitalsRuntime runtime = CreateHazardRig(1.5f, 0f, out VoxelWorld world, out _);
+            world.SetBlock(new BlockPosition(2, 1, 2), BlockRegistry.EmberflowFlow, trackChange: false);
+            world.SetBlock(new BlockPosition(2, 2, 2), BlockRegistry.Emberflow, trackChange: false);
+            for (int life = 0; life < 2; life++)
+            {
+                if (life != 0)
+                    runtime.RestorePlayerSaveState(null);
+                InvokePrivate(runtime, "TickHazards");
+                SetPrivateField(runtime, "nextHazardScanTime", 0f);
+                InvokePrivate(runtime, "TickHazards");
+                Assert.That(runtime.Vitals.CurrentHealth,
+                    Is.EqualTo(runtime.Vitals.MaxHealth - BlockHazards.EmberflowDamage), $"Life {life}");
+                Assert.That(runtime.TryDrinkFromWorldSource(), Is.True);
+                Assert.That(runtime.TryDrinkFromWorldSource(), Is.False);
+            }
+        }
+
+        [Test]
+        public void LosingTheWorldDetachesItsClockUntilExplicitlyRebound()
+        {
+            SurvivalVitalsRuntime runtime = CreateVitalsRuntime();
+            CreativeWorldManager first = CreateWorldManagerWithFlatWorld(withClock: true);
+            CreativeWorldManager second = CreateWorldManagerWithFlatWorld(withClock: true);
+            WorldTimeClock old = first.WorldTimeClock;
+            MultiplayerSurvivalSync sync = CreateSurvivalSync(first);
+            runtime.Configure(sync, first);
+            const float seconds = (float)SurvivalVitals.HungerTicksPerPoint / WorldConstants.TicksPerSecond;
+            old.AdvanceRuntime(seconds);
+            int hunger = runtime.SurvivalVitals.Hunger;
+            Assert.That(hunger, Is.EqualTo(runtime.SurvivalVitals.Max - 1));
+
+            UnityEngine.Object.DestroyImmediate(first);
+            InvokePrivate(runtime, "Update");
+            old.AdvanceRuntime(seconds);
+            second.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(hunger),
+                "Neither the detached clock nor another world can spend the player's hunger.");
+
+            runtime.Configure(CreateSurvivalSync(second), second);
+            second.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(hunger - 1));
+        }
+
+        [Test]
+        public void RebindingTheWorldClockReleasesTheOldWorldAndAvoidsDuplicateVitalTicks()
+        {
+            SurvivalVitalsRuntime runtime = CreateVitalsRuntime();
+            CreativeWorldManager first = CreateWorldManagerWithFlatWorld(withClock: true);
+            CreativeWorldManager second = CreateWorldManagerWithFlatWorld(withClock: true);
+            Assert.That(second.WorldTimeClock, Is.Not.SameAs(first.WorldTimeClock));
+            MultiplayerSurvivalSync sync = CreateSurvivalSync(first);
+            runtime.Configure(sync, first);
+            InvokePrivate(runtime, "Update");
+            const float seconds = (float)SurvivalVitals.HungerTicksPerPoint / WorldConstants.TicksPerSecond;
+            first.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(runtime.SurvivalVitals.Max - 1));
+            runtime.Configure(sync, second);
+            runtime.Configure(sync, second);
+            InvokePrivate(runtime, "Update");
+            first.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(runtime.SurvivalVitals.Max - 1));
+            second.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(runtime.SurvivalVitals.Max - 2));
+            InvokePrivate(runtime, "OnDisable");
+            second.WorldTimeClock.AdvanceRuntime(seconds);
+            Assert.That(runtime.SurvivalVitals.Hunger, Is.EqualTo(runtime.SurvivalVitals.Max - 2));
+        }
+
+        SurvivalVitalsRuntime CreateHazardRig(float eyeHeight, float lean, out VoxelWorld world, out Transform body)
+        {
+            body = CreateRig().transform;
+            body.position = new Vector3(2.5f, 1f, 2.5f);
+            var controller = body.gameObject.AddComponent<CharacterController>();
+            controller.radius = 0.2f;
+            controller.height = eyeHeight + 0.1f;
+            controller.center = Vector3.up * (controller.height * 0.5f);
+            var head = new GameObject("Tracked head").transform;
+            head.SetParent(body, false);
+            head.localPosition = new Vector3(lean, eyeHeight, 0f);
+            Physics.SyncTransforms();
+            Assert.That(controller.bounds.min.y, Is.EqualTo(1f).Within(0.01f));
+            SurvivalVitalsRuntime runtime = CreateVitalsRuntime();
+            CreativeWorldManager manager = CreateWorldManagerWithFlatWorld();
+            world = manager.World;
+            runtime.Configure(CreateSurvivalSync(manager), manager);
+            SetPrivateField(runtime, "cachedHeadTransform", head);
+            return runtime;
+        }
+
         [Test]
         public void RuntimeAppliesFallAndEnvironmentPressureOnlyInSurvivalMode()
         {
@@ -412,6 +564,52 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(deathCache.GetSlot(1), Is.EqualTo(new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(12)));
         }
 
+        [Test]
+        public void ATemporaryRigReleasesControlBackToThePreviousActiveRig()
+        {
+            var owner = CreateRig();
+            var other = CreateRig();
+            Assert.That(BlockiversePlayerRigAnchor.TryGetRigTransform(out var current), Is.True);
+            Assert.That(current, Is.EqualTo(other.transform));
+            InvokePrivate(other.GetComponent<BlockiversePlayerRigAnchor>(), "OnDisable");
+            Assert.That(BlockiversePlayerRigAnchor.TryGetRigTransform(out current), Is.True);
+            Assert.That(current, Is.EqualTo(owner.transform));
+        }
+
+        [Test]
+        public void RelocationAndSaveUseTheControllerThatOwnsTheVitals()
+        {
+            var owner = CreateRig();
+            owner.transform.position = new Vector3(1, 3, 2);
+            var capsule = owner.AddComponent<CharacterController>();
+            var runtime = CreateVitalsRuntime();
+            var other = CreateRig();
+            other.transform.position = new Vector3(10, 4, 6);
+            InvokePrivate(runtime, "OnDisable");
+            InvokePrivate(runtime, "OnEnable");
+
+            var state = runtime.BuildPlayerSaveState();
+            Assert.That(state.PositionX, Is.EqualTo(owner.transform.position.x));
+            state.PositionZ = 17;
+            runtime.RestorePlayerSaveState(state);
+            Assert.That(owner.transform.position.z, Is.EqualTo(17));
+            Assert.That(other.transform.position.z, Is.EqualTo(6));
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            Assert.That(typeof(SurvivalVitalsRuntime).GetField("characterController", flags).GetValue(runtime),
+                Is.EqualTo(capsule));
+            var falling = typeof(SurvivalVitalsRuntime).GetField("trackingFall", flags);
+            falling.SetValue(runtime, true);
+            BlockiverseRigPlacement.NotifyRelocation(other.transform);
+            Assert.That(falling.GetValue(runtime), Is.True);
+            BlockiverseRigPlacement.NotifyRelocation(owner.transform);
+            Assert.That(falling.GetValue(runtime), Is.False);
+
+            InvokePrivate(runtime, "OnDisable");
+            falling.SetValue(runtime, true);
+            BlockiverseRigPlacement.NotifyRelocation(owner.transform);
+            Assert.That(falling.GetValue(runtime), Is.True, "Disabled vitals still received teleport events.");
+        }
+
         SurvivalVitalsRuntime CreateVitalsRuntime()
         {
             var gameObject = new GameObject("Survival Vitals Runtime");
@@ -439,7 +637,7 @@ namespace Blockiverse.Tests.EditMode
             return rig;
         }
 
-        CreativeWorldManager CreateWorldManagerWithFlatWorld()
+        CreativeWorldManager CreateWorldManagerWithFlatWorld(bool withClock = false)
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var settings = new WorldGenerationSettings(6, 4, 6, chunkSize: 2, seed: 59, groundHeight: 1, spawnPosition: new BlockPosition(1, 2, 1));
@@ -450,6 +648,8 @@ namespace Blockiverse.Tests.EditMode
 
             var gameObject = new GameObject("Creative World Manager");
             objectsToDestroy.Add(gameObject);
+            if (withClock)
+                gameObject.AddComponent<WorldTimeClock>();
             CreativeWorldManager manager = gameObject.AddComponent<CreativeWorldManager>();
             manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, CreativeWorldGenerationPreset.FlatCreative));
             manager.SetGameMode(WorldGameMode.Survival);

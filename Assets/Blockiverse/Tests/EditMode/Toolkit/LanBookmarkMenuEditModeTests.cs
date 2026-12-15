@@ -1,10 +1,9 @@
-using System.IO;
+using Blockiverse.Core;
 using Blockiverse.Networking;
+using System.IO;
 using Blockiverse.Persistence;
 using Blockiverse.UI;
 using NUnit.Framework;
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -16,15 +15,11 @@ namespace Blockiverse.Tests.EditMode
     // BlockiverseServerBookmarkStore's most-recent-first order, so row index == store index
     // and a tap routes through the previously-unwired JoinRememberedServer.
     //
-    // The store has no path seam — it reads Application.persistentDataPath/servers.json —
-    // so these tests snapshot and restore the real file around every run. Not doing that
-    // would either leak fixture servers into the developer's own bookmark list or wipe it.
     public sealed class LanBookmarkMenuEditModeTests
     {
         const string DocumentPath = "Assets/Blockiverse/UI/Documents/LanMultiplayerScreen.uxml";
 
         GameObject screenObject;
-        GameObject sessionObject;
         LanMultiplayerScreenController controller;
         VisualElement root;
         string bookmarkFilePath;
@@ -33,8 +28,9 @@ namespace Blockiverse.Tests.EditMode
         [SetUp]
         public void SetUp()
         {
+            Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));
             bookmarkFilePath = Path.Combine(
-                Application.persistentDataPath, BlockiverseServerBookmarkStore.FileName);
+                BlockiversePlayerStorage.Root, BlockiverseServerBookmarkStore.FileName);
             preservedBookmarkFile = File.Exists(bookmarkFilePath)
                 ? File.ReadAllBytes(bookmarkFilePath)
                 : null;
@@ -60,8 +56,6 @@ namespace Blockiverse.Tests.EditMode
             if (screenObject != null)
                 Object.DestroyImmediate(screenObject);
 
-            if (sessionObject != null)
-                Object.DestroyImmediate(sessionObject);
         }
 
         Button BookmarkSlot(int oneBasedIndex) => root.Q<Button>($"bv-lan-bookmark-slot-{oneBasedIndex}");
@@ -131,22 +125,85 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void JoinRememberedServerSeedsTheFieldsFromTheBookmark()
         {
-            // The port is deliberately unparseable (the parser accepts any colon-free
-            // string as a bare host, so only a bad port actually fails TryParse): the fields
-            // are seeded BEFORE the join attempt, and the rejected address stops the flow at
-            // the join-failed status instead of reaching NetworkManager.StartClient, which
-            // NREs in EditMode with no transport wired. The successful-join path (including the
-            // store re-order) is what the invalid bookmark cannot cover; it needs a live
-            // Netcode session and belongs to the PlayMode multiplayer suite.
-            BlockiverseServerBookmarkStore.Remember("10.0.0.9:notaport", secret: "hunter2", useTls: true);
-            CreateSession();
+            // The screen is not bound to a live session in EditMode. A selected
+            // address must populate the fields safely even while the network is down.
+            BlockiverseServerBookmarkStore.Remember("10.0.0.9:7778", secret: "example", useTls: true);
             controller.RefreshBookmarkList();
 
             controller.JoinRememberedServer(0);
 
-            Assert.That(root.Q<TextField>("bv-lan-address").value, Is.EqualTo("10.0.0.9:notaport"));
-            Assert.That(root.Q<TextField>("bv-lan-secret").value, Is.EqualTo("hunter2"));
+            Assert.That(root.Q<TextField>("bv-lan-address").value, Is.EqualTo("10.0.0.9:7778"));
+            Assert.That(root.Q<TextField>("bv-lan-secret").value, Is.EqualTo("example"));
             Assert.That(root.Q<Toggle>("bv-lan-encryption").value, Is.True);
+            BlockiverseServerBookmarkStore.Remember("10.0.0.9:7778", useTls: false);
+            Assert.That(BlockiverseServerBookmarkStore.Find("10.0.0.9:7778").secret, Is.Empty);
+        }
+
+        [TestCase("Studio.local", "studio.local:7777")]
+        [TestCase("[::1]:7777", "0:0:0:0:0:0:0:1")]
+        public void EquivalentServerAddressesShareBookmarkAndEncryption(string initial, string equivalent)
+        {
+            BlockiverseServerBookmarkStore.Remember(initial, secret: "example", useTls: true);
+            Assert.That(BlockiverseServerBookmarkStore.Find(equivalent).useTls, Is.True);
+            BlockiverseServerBookmarkStore.Remember(equivalent);
+            Assert.That(BlockiverseServerBookmarkStore.Load(), Has.Count.EqualTo(1));
+            Assert.That(BlockiverseServerBookmarkStore.Find(initial).secret, Is.EqualTo("example"));
+            BlockiverseServerBookmarkStore.Forget(initial);
+            Assert.That(BlockiverseServerBookmarkStore.Find(equivalent), Is.Null);
+        }
+
+        [Test]
+        public void ReconnectCredentialIsBoundToDestinationPortAndTransport()
+        {
+            const string endpoints = "Blockiverse.LegacyEndpoints.v1";
+            string oldEndpoints = BlockiversePlayerStorage.GetString(endpoints);
+            const string prior = "Blockiverse.PlayerSecret";
+            const string rootKey = "Blockiverse.ReconnectKey.v2";
+            const string player = "Blockiverse.PlayerGuid";
+            string original = BlockiversePlayerStorage.GetString(prior);
+            string oldRoot = BlockiversePlayerStorage.GetString(rootKey);
+            string oldPlayer = BlockiversePlayerStorage.GetString(player);
+            try
+            {
+                string legacy = System.Guid.NewGuid().ToString("N");
+                BlockiversePlayerStorage.SetString(player, System.Guid.NewGuid().ToString("N"));
+                BlockiversePlayerStorage.SetString(prior, legacy);
+                BlockiversePlayerStorage.DeleteKey(rootKey);
+                BlockiversePlayerStorage.DeleteKey(endpoints);
+                BlockiverseServerBookmarkStore.Remember("old.example.test", useTls: true);
+                var old = BlockiverseReconnectIdentity.ForServer("OLD.example.test", 7777, true);
+                Assert.That(old.secret == legacy, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("old.example.test", 7777, false).secret != legacy, Is.True);
+                var next = BlockiverseReconnectIdentity.ForServer("new.example.test", 7777, true);
+                Assert.That(next.playerId, Is.EqualTo(old.playerId));
+                Assert.That(next.secret == legacy, Is.False);
+                Assert.That(WorldSavePlayerInventory.TryCreateReconnectKey(next.playerId, next.secret, out _), Is.True);
+                BlockiverseServerBookmarkStore.Remember("new.example.test", useTls: true);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("NEW.example.test", 7777, true).secret == next.secret, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("new.example.test.", 7777, true).secret != next.secret, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("new.example.test", 7777, false).secret != next.secret, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("new.example.test", 7778, true).secret != next.secret, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("other.example.test", 7777, true).secret != next.secret, Is.True);
+                Assert.That(BlockiverseReconnectIdentity.ForServer("::1", 7777, false).secret ==
+                    BlockiverseReconnectIdentity.ForServer("0:0:0:0:0:0:0:1", 7777, false).secret, Is.True);
+                BlockiversePlayerStorage.SetString(rootKey, "invalid");
+                Assert.Throws<System.FormatException>(() => BlockiverseReconnectIdentity.ForServer("new.example.test", 7777, true));
+            }
+            finally
+            {
+                Restore(endpoints, oldEndpoints);
+                Restore(prior, original);
+                Restore(rootKey, oldRoot);
+                Restore(player, oldPlayer);
+            }
+
+            static void Restore(string key, string previous)
+            {
+                if (string.IsNullOrEmpty(previous))
+                    BlockiversePlayerStorage.DeleteKey(key);
+                else
+                    BlockiversePlayerStorage.SetString(key, previous);
+            }
         }
 
         [Test]
@@ -171,14 +228,59 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
         }
 
-        BlockiverseNetworkSession CreateSession()
+        [Test]
+        public void InvalidBookmarksAreSkippedAndPreviouslySavedDuplicatesKeepTheMostRecentEntry()
         {
-            sessionObject = new GameObject("Network Session");
-            sessionObject.AddComponent<UnityTransport>();
-            sessionObject.AddComponent<NetworkManager>();
-            BlockiverseNetworkSession session = sessionObject.AddComponent<BlockiverseNetworkSession>();
-            controller.Configure(session);
-            return session;
+            File.WriteAllText(bookmarkFilePath,
+                @"{""servers"":[null,{""address"":""host/a""},{""address"":""HOST"",""nickname"":""new""},{""address"":""host""}]}");
+            BlockiverseServerBookmarkStore.Remember("room@host");
+            var bookmarks = BlockiverseServerBookmarkStore.Load();
+            Assert.That(bookmarks.Count, Is.EqualTo(1));
+            Assert.That(bookmarks[0].nickname, Is.EqualTo("new"));
+        }
+
+        [Test]
+        public void DisablingRoomPasswordsClearsAllRowsPreservesTrustAndBlocksNewSecrets()
+        {
+            bool previous = BlockiverseServerBookmarkStore.RememberPasswords;
+            try
+            {
+                Assert.That(BlockiverseServerBookmarkStore.TrySetRememberPasswords(true), Is.True);
+                for (int i = 0; i < BlockiverseServerBookmarkStore.MaxBookmarks; i++)
+                    BlockiverseServerBookmarkStore.Remember($"room{i}.local", $"Room {i}", "fixture",
+                        useTls: true, tlsServerName: "host.local", tlsPinnedCaPem: "stored-pin");
+                Assert.That(File.ReadAllText(bookmarkFilePath), Does.Contain("fixture"));
+                Assert.That(BlockiverseServerBookmarkStore.TrySetRememberPasswords(false), Is.True);
+                Assert.That(File.ReadAllText(bookmarkFilePath), Does.Not.Contain("fixture"));
+                Assert.That(BlockiverseServerBookmarkStore.Load().Count, Is.EqualTo(BlockiverseServerBookmarkStore.MaxBookmarks));
+                var oldest = BlockiverseServerBookmarkStore.Find("room0.local");
+                Assert.That(oldest.secret, Is.Empty);
+                Assert.That(oldest.nickname, Is.EqualTo("Room 0"));
+                Assert.That(oldest.useTls, Is.True);
+                Assert.That(oldest.tlsServerName, Is.EqualTo("host.local"));
+                Assert.That(oldest.tlsPinnedCaPem, Is.EqualTo("stored-pin"));
+                BlockiverseServerBookmarkStore.Remember("room0.local", secret: "another-key");
+                Assert.That(File.ReadAllText(bookmarkFilePath), Does.Not.Contain("another-key"));
+                Assert.That(BlockiverseServerBookmarkStore.TrySetRememberPasswords(true), Is.True);
+                Assert.That(BlockiverseServerBookmarkStore.Find("room0.local").secret, Is.Empty);
+            }
+            finally
+            {
+                BlockiverseServerBookmarkStore.TrySetRememberPasswords(previous);
+            }
+        }
+
+        [Test]
+        public void OversizedBookmarkFileIsNotOverwrittenAfterAFailedRead()
+        {
+            const int size = 1024 * 1024 + 1;
+            File.WriteAllBytes(bookmarkFilePath, new byte[size]);
+            Assert.That(BlockiverseServerBookmarkStore.Load(), Is.Empty);
+            bool original = BlockiverseServerBookmarkStore.RememberPasswords;
+            Assert.That(BlockiverseServerBookmarkStore.TrySetRememberPasswords(false), Is.False);
+            Assert.That(BlockiverseServerBookmarkStore.RememberPasswords, Is.EqualTo(original));
+            BlockiverseServerBookmarkStore.Remember("world.local");
+            Assert.That(new FileInfo(bookmarkFilePath).Length, Is.EqualTo(size));
         }
     }
 }

@@ -14,21 +14,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of SurvivalCraftingPanel (matrix row 16). The behaviour contract is the
-    // uGUI panel's, verbatim:
-    //  - GetSortedRecipes keeps registration order (early-game recipes stay on page one) and
-    //    excludes timed kiln/forge recipes, which run on the fueled station model.
-    //  - EffectiveStationFor claims the recipe's own station only when it is in reach and
-    //    otherwise None — never a substitute station (matrix §4 item 3).
-    //  - Host-authoritative submits treat accepted-or-pending as UI success (success cue,
-    //    pending status) but raise CraftingChanged only on Accepted (item 2).
-    //  - Row text rides a render-diff cache keyed on recipe identity, station set and an
-    //    inventory fingerprint; the cache is invalidated on SelectedLocaleChanged because it
-    //    keys on data values, not locale.
-    // Station availability is fed by the same 0.5 s proximity scan SurvivalHudController runs
-    // (same StationProximity.ScanNearby call, same origin derivation), rather than by reading
-    // the hidden uGUI panel's state — the uGUI panel exposes no station-set getter, and
-    // duplicating the scan's inputs is the only coupling that cannot drift.
+    // Selecting a row previews it. Only the Craft action submits the recipe.
     [UiToolkitScreen(MenuActions.CraftingScreen, "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml",
         1000, 904, UiToolkitPlacementProfile.Menu)]
     public sealed class CraftingScreenController : UiToolkitScreenController
@@ -41,8 +27,6 @@ namespace Blockiverse.UI
 
         const string ReadyKey = "ui.status.crafting.ready";
         const string RecipeUnavailableKey = "ui.status.crafting.recipe_unavailable";
-        const string RecipeKey = "ui.status.crafting.recipe";
-        const string NeedsStationKey = "ui.status.crafting.needs_station";
         const string CraftedKey = "ui.status.crafting.crafted";
         const string CannotCraftKey = "ui.status.crafting.cannot_craft";
         const string PendingKey = "ui.status.crafting.pending";
@@ -50,12 +34,10 @@ namespace Blockiverse.UI
         const string RepairingKey = "ui.status.crafting.repairing";
         const string CannotRepairKey = "ui.status.crafting.cannot_repair";
         const string PageKey = "ui.common.page";
-        const string ListSeparatorKey = "ui.common.list_separator";
         const string StackKey = "ui.common.stack";
 
         // The ui.value.* namespaces resolve almost entirely through humanized fallbacks by
         // design (same shape as BlockiverseLocalization.DisplayName).
-        const string CraftingStationValueKeyPrefix = "ui.value.crafting_station.";
         const string CraftingFailureValueKeyPrefix = "ui.value.crafting_failure.";
         const string SurvivalCommandFailureValueKeyPrefix = "ui.value.survival_command_failure.";
         const string RepairFailureValueKeyPrefix = "ui.value.repair_failure.";
@@ -67,13 +49,6 @@ namespace Blockiverse.UI
         // scan to unlock station-gated recipes without per-frame world reads).
         const float StationScanIntervalSeconds = 0.5f;
 
-        enum RecipeAvailability
-        {
-            Available,
-            MissingIngredients,
-            WrongStation
-        }
-
         enum StatusTone
         {
             Neutral,
@@ -81,16 +56,18 @@ namespace Blockiverse.UI
             Refused
         }
 
-        struct RecipeRowRenderState
-        {
-            public bool IsValid;
-            public bool HasRecipe;
-            public int RecipeIndex;
-            public CraftingRecipe Recipe;
-            public CraftingStationSet AvailableStations;
-            public int InventoryFingerprint;
-            public string Text;
-        }
+        JournalRecipeView details;
+        Label availability;
+        Label pinStatus;
+        Button pinButton;
+        Button craftButton;
+        Button inventoryButton;
+        int selectedRow;
+        CraftingRecipe selectedRecipe;
+        RecipePinState localPin;
+        RecipePinState Pin => survivalSync != null ? survivalSync.RecipePin : localPin;
+        uint pendingRequest;
+        ItemId pendingOutput;
 
         readonly Button[] recipeButtons = new Button[RecipeRowCount];
         readonly VisualElement[] recipeIcons = new VisualElement[RecipeRowCount];
@@ -98,7 +75,14 @@ namespace Blockiverse.UI
         Button repairButton;
         Button previousPageButton;
         Button nextPageButton;
+        Label titleLabel;
         Label pageLabel;
+        CraftingStation focusOnOpen;
+        CraftingStation openedFrom;
+        static readonly CraftingStation[] InstantStations =
+        {
+            CraftingStation.BuildTable, CraftingStation.PrepBoard, CraftingStation.Campfire, CraftingStation.MendBench
+        };
         Label statusLabel;
         Button closeButton;
 
@@ -122,7 +106,6 @@ namespace Blockiverse.UI
         CraftingRecipeBook sortedRecipesSource;
         int sortedRecipesSourceCount = -1;
         int recipePage;
-        readonly RecipeRowRenderState[] recipeRowRenderCache = new RecipeRowRenderState[RecipeRowCount];
 
         float nextStationScanTime;
         CraftingStationSet lastScannedStations;
@@ -130,8 +113,6 @@ namespace Blockiverse.UI
         string statusText = string.Empty;
         StatusTone statusTone = StatusTone.Neutral;
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
         BlockiverseVfxCuePlayer vfxCuePlayer;
 
         public event Action CraftingChanged;
@@ -143,7 +124,21 @@ namespace Blockiverse.UI
         // remote client cannot craft against its local inventory mirror without host
         // validation. Falls back to local CraftingService for isolated use (tests, no
         // networking) — same contract as the uGUI panel.
-        public void ConfigureSurvivalSync(MultiplayerSurvivalSync sync) => survivalSync = sync;
+        public void ConfigureSurvivalSync(MultiplayerSurvivalSync sync)
+        {
+            if (survivalSync != null)
+            {
+                survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
+                survivalSync.CommandFeedback -= OnHostReply;
+            }
+            pendingRequest = 0;
+            survivalSync = sync;
+            if (sync != null)
+            {
+                sync.LocalInventoryChanged += OnLocalInventoryChanged;
+                sync.CommandFeedback += OnHostReply;
+            }
+        }
 
         public void Bind(
             CraftingRecipeBook targetRecipeBook,
@@ -151,11 +146,18 @@ namespace Blockiverse.UI
             ItemRegistry registry = null,
             CraftingStation station = CraftingStation.None)
         {
+            if (!ReferenceEquals(recipeBook, targetRecipeBook) || !ReferenceEquals(inventory, targetInventory))
+            {
+                selectedRow = recipePage = 0;
+                localPin = null;
+                pendingRequest = 0;
+            }
             recipeBook = targetRecipeBook ?? throw new ArgumentNullException(nameof(targetRecipeBook));
+            if (survivalSync == null)
+                localPin ??= new RecipePinState(recipeBook);
             inventory = targetInventory ?? throw new ArgumentNullException(nameof(targetInventory));
             itemRegistry = registry ?? ItemRegistry.Default;
             availableStations = CraftingStationSet.Of(station);
-            InvalidateRecipeRowCache();
             SetStatus(UiText.Get(ReadyKey), StatusTone.Neutral);
             Refresh();
         }
@@ -165,7 +167,6 @@ namespace Blockiverse.UI
         public void SetAvailableStations(CraftingStationSet stations)
         {
             availableStations = stations;
-            InvalidateRecipeRowCache();
             Refresh();
         }
 
@@ -178,25 +179,16 @@ namespace Blockiverse.UI
             // for the uGUI crafting panel: the authoritative survival inventory when the sync
             // is present, a standalone inventory otherwise.
             itemRegistry = ItemRegistry.Default;
-            survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-            worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
-            iconLibrary = FindFirstObjectByType<BlockiverseItemIconLibrary>(FindObjectsInactive.Include);
+            ConfigureSurvivalSync(FindNetworkComponent<MultiplayerSurvivalSync>());
+            worldManager = FindWorldComponent<CreativeWorldManager>();
+            iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
 
             Inventory boundInventory = survivalSync != null ? survivalSync.LocalInventory : new Inventory(itemRegistry);
             Bind(CraftingRecipeBook.Default, boundInventory, itemRegistry, CraftingStation.None);
 
-            if (survivalSync != null)
-            {
-                survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
-                survivalSync.LocalInventoryChanged += OnLocalInventoryChanged;
-            }
         }
 
-        void OnDestroy()
-        {
-            if (survivalSync != null)
-                survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
-        }
+        void OnDestroy() => ConfigureSurvivalSync(null);
 
         protected override bool OnAttach(VisualElement root)
         {
@@ -213,8 +205,16 @@ namespace Blockiverse.UI
             repairButton = Require<Button>(root, "bv-repair", ref allFound);
             previousPageButton = Require<Button>(root, "bv-page-previous", ref allFound);
             nextPageButton = Require<Button>(root, "bv-page-next", ref allFound);
+            titleLabel = Require<Label>(root, "bv-crafting-title", ref allFound);
             pageLabel = Require<Label>(root, "bv-page-label", ref allFound);
             statusLabel = Require<Label>(root, "bv-crafting-status", ref allFound);
+            availability = Require<Label>(root, "bv-recipe-state", ref allFound);
+            pinStatus = Require<Label>(root, "bv-pin-status", ref allFound);
+            pinButton = Require<Button>(root, "bv-pin-recipe", ref allFound);
+            craftButton = Require<Button>(root, "bv-craft", ref allFound);
+            inventoryButton = Require<Button>(root, "bv-open-inventory", ref allFound);
+            details = new JournalRecipeView(root);
+            allFound &= details.Bound;
             closeButton = Require<Button>(root, "bv-crafting-close", ref allFound);
 
             // Runtime label (no table entry yet; the requested key resolves once it lands).
@@ -222,7 +222,6 @@ namespace Blockiverse.UI
                 repairButton.text = UiText.Get(RepairLabelKey);
 
             // Brand-new elements know nothing: re-render the pending state into them.
-            InvalidateRecipeRowCache();
             ApplyStatusToLabel();
             Refresh();
 
@@ -235,7 +234,7 @@ namespace Blockiverse.UI
             for (int i = 0; i < RecipeRowCount; i++)
             {
                 int visibleIndex = i;
-                recipeClickCallbacks[i] = _ => TryCraftVisibleIndex(visibleIndex);
+                recipeClickCallbacks[i] = _ => SelectRecipe(visibleIndex);
                 recipeButtons[i]?.RegisterCallback(recipeClickCallbacks[i]);
             }
 
@@ -243,9 +242,15 @@ namespace Blockiverse.UI
             // These three had no cue of their own and were audible only through the host's
             // route-change sound, which Eric's 2026-08-23 ruling removed — deleting it silenced
             // them by accident. Craft/repair rows keep outcome cues instead of a click.
-            previousPageClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiSelect); ShowPreviousRecipePage(); };
-            nextPageClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiSelect); ShowNextRecipePage(); };
-            closeClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiSelect); CloseScreen(); };
+            previousPageClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiPage); ShowPreviousRecipePage(); };
+            nextPageClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiPage); ShowNextRecipePage(); };
+            closeClickCallback = _ => { PlayFeedback(BlockiverseAudioCue.UiCancel); CloseScreen(); };
+            if (pinButton != null)
+                pinButton.clicked += TogglePin;
+            if (craftButton != null)
+                craftButton.clicked += CraftSelected;
+            if (inventoryButton != null)
+                inventoryButton.clicked += OpenInventory;
             repairButton?.RegisterCallback(repairClickCallback);
             previousPageButton?.RegisterCallback(previousPageClickCallback);
             nextPageButton?.RegisterCallback(nextPageClickCallback);
@@ -265,6 +270,12 @@ namespace Blockiverse.UI
                     recipeButtons[i]?.UnregisterCallback(recipeClickCallbacks[i]);
             }
 
+            if (pinButton != null)
+                pinButton.clicked -= TogglePin;
+            if (craftButton != null)
+                craftButton.clicked -= CraftSelected;
+            if (inventoryButton != null)
+                inventoryButton.clicked -= OpenInventory;
             recipeClickCallbacks = null;
 
             if (repairClickCallback != null)
@@ -293,16 +304,75 @@ namespace Blockiverse.UI
                 recipeLabels[i] = null;
             }
 
+            details = null;
+            availability = pinStatus = null;
+            pinButton = craftButton = inventoryButton = null;
             repairButton = null;
             previousPageButton = null;
             nextPageButton = null;
+            titleLabel = null;
             pageLabel = null;
             statusLabel = null;
             closeButton = null;
         }
 
+        public void FocusStationOnOpen(CraftingStation station) => focusOnOpen = station;
+
+        protected override void OnShown()
+        {
+            openedFrom = focusOnOpen;
+            focusOnOpen = CraftingStation.None;
+            nextStationScanTime = 0f;
+            ScanNearbyStations();
+            if (openedFrom != CraftingStation.None && availableStations.Contains(openedFrom))
+            {
+                int first = GetSortedRecipes().FindIndex(r => r.RequiredStation == openedFrom);
+                if (first >= 0)
+                {
+                    recipePage = first / PageSize;
+                    selectedRow = first % PageSize;
+                }
+            }
+            ClearFinishedStatus();
+            Refresh();
+        }
+
+        // A new world can restore its contents into the same Inventory. A receipt
+        // belongs to the current visit and selection, while a live request belongs
+        // to the sync and must still disable Craft and Repair after navigation.
+        void ClearFinishedStatus()
+        {
+            if (AwaitingHost)
+                return;
+            pendingRequest = 0;
+            SetStatus(string.Empty, StatusTone.Neutral);
+        }
+
+        bool AwaitingHost => pendingRequest != 0 && survivalSync != null && survivalSync.IsAwaitingHost(pendingRequest);
+
+        CraftingStation TitleStation()
+        {
+            if (selectedRecipe != null && selectedRecipe.RequiredStation != CraftingStation.None &&
+                availableStations.Contains(selectedRecipe.RequiredStation))
+                return selectedRecipe.RequiredStation;
+            if (openedFrom != CraftingStation.None && availableStations.Contains(openedFrom))
+                return openedFrom;
+            foreach (CraftingStation station in InstantStations)
+                if (availableStations.Contains(station))
+                    return station;
+            return CraftingStation.None;
+        }
+
         void Update()
         {
+            if (!IsVisible)
+                return;
+            if (pendingRequest != 0 && !AwaitingHost)
+            {
+                pendingRequest = 0;
+                SetStatus(UiText.Get("ui.journal.no_reply"), StatusTone.Refused);
+                Refresh();
+            }
             ScanNearbyStations();
         }
 
@@ -313,16 +383,21 @@ namespace Blockiverse.UI
             if (worldManager == null || worldManager.World == null)
                 return;
 
-            if (Time.time < nextStationScanTime)
+            if (Time.unscaledTime < nextStationScanTime)
                 return;
 
-            nextStationScanTime = Time.time + StationScanIntervalSeconds;
+            nextStationScanTime = Time.unscaledTime + StationScanIntervalSeconds;
 
-            Transform origin = Camera.main != null ? Camera.main.transform : transform;
-            BlockPosition center = CreativeInteractionController.ToBlockPosition(origin.position);
-
-            CraftingStationSet stations = StationProximity.ScanNearby(worldManager.World, center);
-            if (stations.Equals(lastScannedStations))
+            CraftingStationSet stations;
+            if (survivalSync != null)
+                stations = survivalSync.LocalCraftingStations();
+            else
+            {
+                Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
+                Transform origin = head != null ? head.transform : transform;
+                stations = StationProximity.ScanNearby(worldManager.World, CreativeInteractionController.ToBlockPosition(origin.position));
+            }
+            if (stations.Equals(availableStations))
                 return;
 
             lastScannedStations = stations;
@@ -348,7 +423,6 @@ namespace Blockiverse.UI
             if (repairButton != null)
                 repairButton.text = UiText.Get(RepairLabelKey);
 
-            InvalidateRecipeRowCache();
             Refresh();
         }
 
@@ -417,8 +491,11 @@ namespace Blockiverse.UI
             PlayFeedback(result.Succeeded ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
 
             if (result.Succeeded)
+            {
+                localPin?.OnRecipeCrafted(recipe.Output.ItemId);
+                RefreshDetail();
                 CraftingChanged?.Invoke();
-
+            }
             return result;
         }
 
@@ -434,7 +511,10 @@ namespace Blockiverse.UI
             if (command.Accepted)
                 SetStatus(UiText.Format(CraftedKey, FormatStack(recipe.Output)), StatusTone.Confirmed);
             else if (sentToHost)
+            {
+                WaitForHost(command, recipe.Output.ItemId);
                 SetStatus(UiText.Format(PendingKey, itemRegistry.Get(recipe.Output.ItemId).Name), StatusTone.Neutral);
+            }
             else
                 SetStatus(
                     UiText.Format(
@@ -443,7 +523,8 @@ namespace Blockiverse.UI
                         EnumDisplayName(CraftingFailureValueKeyPrefix, command.CraftingFailureReason.ToString())),
                     StatusTone.Refused);
             Refresh();
-            PlayFeedback(acceptedOrPending ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
+            if (!sentToHost)
+                PlayFeedback(command.Accepted ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
 
             if (command.Accepted)
                 CraftingChanged?.Invoke();
@@ -468,7 +549,10 @@ namespace Blockiverse.UI
                 if (command.Accepted)
                     SetStatus(UiText.Get(ToolRepairedKey), StatusTone.Confirmed);
                 else if (sentToHost)
+                {
+                    WaitForHost(command, ItemId.None);
                     SetStatus(UiText.Get(RepairingKey), StatusTone.Neutral);
+                }
                 else
                     SetStatus(
                         UiText.Format(
@@ -476,7 +560,8 @@ namespace Blockiverse.UI
                             EnumDisplayName(SurvivalCommandFailureValueKeyPrefix, command.FailureReason.ToString())),
                         StatusTone.Refused);
                 Refresh();
-                PlayFeedback(acceptedOrPending ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
+                if (!sentToHost)
+                PlayFeedback(command.Accepted ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
 
                 if (command.Accepted)
                     CraftingChanged?.Invoke();
@@ -510,7 +595,11 @@ namespace Blockiverse.UI
             List<CraftingRecipe> recipes = GetSortedRecipes();
             ClampRecipePage(recipes.Count);
             int offset = recipePage * PageSize;
-            int inventoryFingerprint = ComputeInventoryFingerprint();
+            selectedRow = Mathf.Clamp(selectedRow, 0, Mathf.Max(0, Math.Min(RecipeRowCount, recipes.Count - offset) - 1));
+            selectedRecipe = offset + selectedRow < recipes.Count ? recipes[offset + selectedRow] : null;
+            if (titleLabel != null)
+                SetTextIfChanged(titleLabel, BlockiverseLocalization.DisplayName(TitleStation()));
+            CraftingResult? selectedPreview = null;
             for (int i = 0; i < RecipeRowCount; i++)
             {
                 if (recipeLabels[i] == null)
@@ -519,12 +608,24 @@ namespace Blockiverse.UI
                 int recipeIndex = offset + i;
                 bool hasRecipe = recipeIndex < recipes.Count;
                 CraftingRecipe recipe = hasRecipe ? recipes[recipeIndex] : null;
-                SetTextIfChanged(recipeLabels[i], GetRecipeRowText(i, recipeIndex, recipe, hasRecipe, inventoryFingerprint));
+                string label = string.Empty;
+                if (hasRecipe)
+                {
+                    // Both the list and detail use the same transaction as the host,
+                    // including space recovered from ingredients and any byproducts.
+                    CraftingResult result = Preview(recipe);
+                    if (i == selectedRow)
+                        selectedPreview = result;
+                    label = AvailabilityMarker(result.FailureReason) + " " + itemRegistry.Get(recipe.Output.ItemId).Name;
+                }
+                SetTextIfChanged(recipeLabels[i], label);
+                recipeButtons[i]?.EnableInClassList("hs-button--selected", hasRecipe && i == selectedRow);
                 SetRecipeIcon(i, recipe);
                 recipeButtons[i]?.SetEnabled(hasRecipe);
             }
 
             RefreshPagingControls(recipes.Count);
+            RefreshDetail(selectedPreview);
         }
 
         public void ShowNextRecipePage()
@@ -532,7 +633,9 @@ namespace Blockiverse.UI
             int pageCount = RecipePageCount(GetSortedRecipes().Count);
             if (recipePage < pageCount - 1)
             {
+                selectedRow = 0;
                 recipePage++;
+                ClearFinishedStatus();
                 Refresh();
             }
         }
@@ -541,7 +644,9 @@ namespace Blockiverse.UI
         {
             if (recipePage > 0)
             {
+                selectedRow = 0;
                 recipePage--;
+                ClearFinishedStatus();
                 Refresh();
             }
         }
@@ -604,114 +709,118 @@ namespace Blockiverse.UI
             if (iconElement == null)
                 return;
 
-            Sprite icon = null;
-            if (recipe != null && iconLibrary != null)
-                iconLibrary.TryGetIcon(recipe.Output.ItemId, out icon);
-
-            iconElement.style.backgroundImage = icon != null
-                ? new StyleBackground(icon)
-                : new StyleBackground(StyleKeyword.None);
-            iconElement.style.visibility = icon != null ? Visibility.Visible : Visibility.Hidden;
+            var art = JournalItemArt.Resolve(iconLibrary, recipe?.Output.ItemId ?? ItemId.None);
+            JournalItemArt.Apply(iconElement, art, hideMissing: true);
         }
 
-        string FormatRecipe(CraftingRecipe recipe)
-        {
-            string marker = AvailabilityMarker(AvailabilityFor(recipe));
-            string text = UiText.Format(RecipeKey, FormatStack(recipe.Output), FormatIngredients(recipe));
-            if (!availableStations.Contains(recipe.RequiredStation))
-                text = UiText.Format(
-                    NeedsStationKey,
-                    FormatStack(recipe.Output),
-                    FormatIngredients(recipe),
-                    EnumDisplayName(CraftingStationValueKeyPrefix, recipe.RequiredStation.ToString()));
-            return marker + " " + text;
-        }
+        CraftingResult Preview(CraftingRecipe recipe) =>
+            inventory == null
+                ? CraftingResult.Failure(CraftingFailureReason.MissingIngredient)
+                : CraftingService.Preview(inventory, recipe, EffectiveStationFor(recipe));
 
-        RecipeAvailability AvailabilityFor(CraftingRecipe recipe)
-        {
-            if (!availableStations.Contains(recipe.RequiredStation))
-                return RecipeAvailability.WrongStation;
-
-            foreach (ItemStack ingredient in recipe.Ingredients)
-                if (inventory == null || inventory.CountOf(ingredient.ItemId) < ingredient.Count)
-                    return RecipeAvailability.MissingIngredients;
-
-            return RecipeAvailability.Available;
-        }
-
-        static string AvailabilityMarker(RecipeAvailability availability) =>
-            availability switch
+        static string AvailabilityMarker(CraftingFailureReason reason) =>
+            reason switch
             {
-                RecipeAvailability.Available => "✓",
-                RecipeAvailability.MissingIngredients => "✗",
-                RecipeAvailability.WrongStation => "!",
+                CraftingFailureReason.None => "✓",
+                CraftingFailureReason.MissingIngredient => "✗",
                 _ => "!"
             };
 
-        string GetRecipeRowText(
-            int rowIndex,
-            int recipeIndex,
-            CraftingRecipe recipe,
-            bool hasRecipe,
-            int inventoryFingerprint)
+        public void SelectRecipe(int row)
         {
-            RecipeRowRenderState previous = recipeRowRenderCache[rowIndex];
-            if (previous.IsValid &&
-                previous.HasRecipe == hasRecipe &&
-                previous.RecipeIndex == recipeIndex &&
-                ReferenceEquals(previous.Recipe, recipe) &&
-                previous.AvailableStations.Equals(availableStations) &&
-                previous.InventoryFingerprint == inventoryFingerprint)
-            {
-                return previous.Text;
-            }
+            if (row < 0 || row >= RecipeRowCount || recipePage * PageSize + row >= GetSortedRecipes().Count)
+                return;
+            selectedRow = row;
+            ClearFinishedStatus();
+            Refresh();
+            PlayFeedback(BlockiverseAudioCue.UiSelect);
+        }
 
-            string text = hasRecipe ? FormatRecipe(recipe) : string.Empty;
-            recipeRowRenderCache[rowIndex] = new RecipeRowRenderState
+        public void TogglePin()
+        {
+            if (selectedRecipe == null || Pin == null)
+                return;
+            RecipePinSource source = selectedRecipe.RequiredStation switch
             {
-                IsValid = true,
-                HasRecipe = hasRecipe,
-                RecipeIndex = recipeIndex,
-                Recipe = recipe,
-                AvailableStations = availableStations,
-                InventoryFingerprint = inventoryFingerprint,
-                Text = text,
+                CraftingStation.Campfire => RecipePinSource.Campfire,
+                CraftingStation.PrepBoard => RecipePinSource.PrepBoard,
+                _ => RecipePinSource.Crafting,
             };
-            return text;
+            Pin.Toggle(selectedRecipe.Output.ItemId, source);
+            RefreshDetail();
+            PlayFeedback(Pin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
         }
 
-        int ComputeInventoryFingerprint()
+        void OpenInventory()
         {
-            if (inventory == null)
-                return 0;
+            MenuController?.Router.ReplaceScreen(new ScreenRoute(MenuActions.InventoryScreen));
+        }
 
-            unchecked
+        public void CraftSelected()
+        {
+            if (pendingRequest == 0 && selectedRecipe != null)
+                TryCraft(selectedRecipe);
+        }
+
+        void WaitForHost(SurvivalCommandResult command, ItemId output)
+        {
+            pendingRequest = command.RequestId;
+            pendingOutput = output;
+        }
+
+        void OnHostReply(SurvivalCommandResult result, BlockPosition _)
+        {
+            if (pendingRequest == 0 || result.RequestId != pendingRequest ||
+                (result.CommandKind != SurvivalCommandKind.CraftRecipe && result.CommandKind != SurvivalCommandKind.RepairTool))
+                return;
+
+            pendingRequest = 0;
+            bool craft = result.CommandKind == SurvivalCommandKind.CraftRecipe;
+            if (result.Accepted)
             {
-                int hash = 17;
-                for (int slot = 0; slot < inventory.SlotCount; slot++)
-                {
-                    ItemStack stack = inventory.GetSlot(slot);
-                    hash = (hash * 31) ^ stack.ItemId.GetHashCode();
-                    hash = (hash * 31) ^ stack.Count;
-                    hash = (hash * 31) ^ stack.Durability;
-                }
-                return hash;
+                SetStatus(craft ? UiText.Format(CraftedKey, FormatStack(result.Item)) : UiText.Get(ToolRepairedKey),
+                    StatusTone.Confirmed);
+                CraftingChanged?.Invoke();
             }
+            else
+            {
+                string reason = result.CraftingFailureReason != CraftingFailureReason.None
+                    ? BlockiverseLocalization.DisplayName(result.CraftingFailureReason)
+                    : BlockiverseLocalization.DisplayName(result.FailureReason);
+                SetStatus(craft ? UiText.Format(CannotCraftKey, itemRegistry.Get(pendingOutput).Name, reason)
+                    : UiText.Format(CannotRepairKey, reason), StatusTone.Refused);
+            }
+            Refresh();
+            if (IsVisible)
+                PlayFeedback(result.Accepted ? BlockiverseAudioCue.CraftSuccess : BlockiverseAudioCue.CraftFail);
         }
 
-        void InvalidateRecipeRowCache()
+        void RefreshDetail(CraftingResult? selectedPreview = null)
         {
-            for (int i = 0; i < recipeRowRenderCache.Length; i++)
-                recipeRowRenderCache[i].IsValid = false;
-        }
+            if (details == null || !details.Bound || craftButton == null || pinButton == null || pinStatus == null ||
+                availability == null || selectedRecipe == null || itemRegistry == null || inventory == null)
+                return;
 
-        string FormatIngredients(CraftingRecipe recipe)
-        {
-            var parts = new string[recipe.Ingredients.Count];
-            for (int i = 0; i < recipe.Ingredients.Count; i++)
-                parts[i] = FormatStack(recipe.Ingredients[i]);
+            details.Display(selectedRecipe, inventory, itemRegistry, iconLibrary);
+            CraftingResult preview = selectedPreview ?? Preview(selectedRecipe);
+            craftButton.SetEnabled(preview.Succeeded && pendingRequest == 0);
+            repairButton?.SetEnabled(pendingRequest == 0);
+            craftButton.text = UiText.Get("ui.journal.craft_count", ("count", selectedRecipe.Output.Count));
+            bool pinned = Pin != null && Pin.HasPin;
+            bool selectedPinned = pinned && Pin.PinnedOutputId == selectedRecipe.Output.ItemId;
+            pinButton.text = UiText.Get(selectedPinned ? "ui.journal.unpin" : "ui.journal.pin");
+            pinStatus.text = pinned && itemRegistry.TryGet(Pin.PinnedOutputId, out ItemDefinition item)
+                ? UiText.Get("ui.journal.pinned_item", ("name", item.Name))
+                : UiText.Get("ui.journal.no_pin");
 
-            return string.Join(UiText.Get(ListSeparatorKey), parts);
+            availability.EnableInClassList("cr-state--blocked", !preview.Succeeded);
+            availability.text = preview.FailureReason switch
+            {
+                CraftingFailureReason.None => UiText.Get("ui.journal.ready"),
+                CraftingFailureReason.OutputBlocked => UiText.Get("ui.journal.output_blocked"),
+                CraftingFailureReason.MissingStation => BlockiverseLocalization.DisplayName(CraftingFailureReason.MissingStation),
+                _ => UiText.Get("ui.journal.missing"),
+            };
         }
 
         string FormatStack(ItemStack stack)
@@ -739,13 +848,15 @@ namespace Blockiverse.UI
                 return;
 
             statusLabel.text = statusText;
+            // Keep the footer in place when the result clears under a stationary ray.
+            statusLabel.style.visibility = string.IsNullOrEmpty(statusText) ? Visibility.Hidden : Visibility.Visible;
             statusLabel.EnableInClassList(StatusConfirmedClassName, statusTone == StatusTone.Confirmed);
             statusLabel.EnableInClassList(StatusRefusedClassName, statusTone == StatusTone.Refused);
         }
 
         void PlayFeedback(BlockiverseAudioCue cue)
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, cue);
+            PlayUiFeedback(cue);
             DiscoverVfxFeedback();
 
             // Visual punctuation at the panel itself: sparks on success, a dull puff on failure.
@@ -761,7 +872,7 @@ namespace Blockiverse.UI
                 return;
 
             if (vfxCuePlayer == null)
-                vfxCuePlayer = FindFirstObjectByType<BlockiverseVfxCuePlayer>();
+                vfxCuePlayer = FindRigComponent<BlockiverseVfxCuePlayer>();
         }
 
         void EnsureBound()

@@ -1,5 +1,7 @@
+using Blockiverse.Core;
 using Blockiverse.MetaPlatform;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode.MetaPlatform
 {
@@ -20,6 +22,19 @@ namespace Blockiverse.Tests.EditMode.MetaPlatform
         [Test]
         public void EmptyCacheReturnsFalse()
         {
+            Assert.That(BlockiverseUserAgeCategoryCache.TryLoad(out _), Is.False);
+        }
+
+        [TestCase("99", "42")]
+        [TestCase("2", "42")]
+        [TestCase("Adult", "0")]
+        [TestCase("Teen", "-3")]
+        [TestCase("Adult", "broken")]
+        [TestCase("Child", "9223372036854775807")]
+        public void InvalidOrFutureMetadataIsNotTrusted(string category, string timestamp)
+        {
+            BlockiversePlayerStorage.SetString("Blockiverse.MetaPlatform.UserAgeCategory", category);
+            BlockiversePlayerStorage.SetString("Blockiverse.MetaPlatform.UserAgeCategoryTimestamp", timestamp);
             Assert.That(BlockiverseUserAgeCategoryCache.TryLoad(out _), Is.False);
         }
 

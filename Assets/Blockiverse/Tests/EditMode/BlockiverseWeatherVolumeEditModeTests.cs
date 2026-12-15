@@ -265,7 +265,10 @@ namespace Blockiverse.Tests.EditMode
             Transform sampler = host.transform.Find("Weather Splash Sampler");
             Assert.That(sampler, Is.Not.Null, "There must be a colliding rain emitter.");
 
-            ParticleSystem.CollisionModule collision = sampler.GetComponent<ParticleSystem>().collision;
+            var sampleSystem = sampler.GetComponent<ParticleSystem>();
+            Assert.That(sampleSystem.shape.scale.x, Is.InRange(6f, 10f), "Keep the sparse impact budget nearby.");
+            Assert.That(sampleSystem.shape.scale.y, Is.EqualTo(sampleSystem.shape.scale.x));
+            ParticleSystem.CollisionModule collision = sampleSystem.collision;
             Assert.That(collision.enabled, Is.True);
             Assert.That(collision.type, Is.EqualTo(ParticleSystemCollisionType.World));
             Assert.That(collision.quality, Is.EqualTo(ParticleSystemCollisionQuality.High),
@@ -305,20 +308,12 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void EverySplashRendererGetsTheRainSprite()
+        public void FallingDropsShareAMaskAndImpactsKeepTheSplashSprite()
         {
-            // The splash system was the ONE emitter nothing ever handed a texture: the falling rain
-            // and the colliding sampler both get the sprite through a property block, and the
-            // splash drew two untextured quads of whatever the shared material carried.
-            //
-            // Worth a test of its own because it is invisible to every other assertion here — the
-            // collision wiring, the ballistics and the emission rates are all correct with or
-            // without a sprite, and EditMode renders nothing.
-            var rain = Sprite.Create(
-                new Texture2D(4, 4), new Rect(0.0f, 0.0f, 4.0f, 4.0f), new Vector2(0.5f, 0.5f));
-            var snow = Sprite.Create(
-                new Texture2D(4, 4), new Rect(0.0f, 0.0f, 4.0f, 4.0f), new Vector2(0.5f, 0.5f));
-
+            var rainTexture = new Texture2D(4, 4);
+            var snowTexture = new Texture2D(4, 4);
+            var rain = Sprite.Create(rainTexture, new Rect(0, 0, 4, 4), Vector2.one * .5f);
+            var snow = Sprite.Create(snowTexture, new Rect(0, 0, 4, 4), Vector2.one * .5f);
             try
             {
                 host = new GameObject("Weather Volume Under Test");
@@ -338,13 +333,31 @@ namespace Blockiverse.Tests.EditMode
                     "The splash renderer never received a sprite, so every impact draws untextured quads.");
 
                 sampler.GetComponent<ParticleSystemRenderer>().GetPropertyBlock(block);
-                Assert.That(block.GetTexture("_BaseMap"), Is.SameAs(rain.texture),
-                    "The sampled drops must look exactly like the rain they are drawn from.");
+                var mask = block.GetTexture("_BaseMap");
+                Assert.That(mask, Is.Not.Null.And.Not.SameAs(rain.texture));
+                var falling = host.GetComponent<ParticleSystemRenderer>();
+                falling.GetPropertyBlock(block);
+                Assert.That(block.GetTexture("_BaseMap"), Is.SameAs(mask));
+                Assert.That(falling.maxParticleSize, Is.LessThan(.07f));
+
+                volume.SetPrecipitation(PrecipitationKind.Snow, 1f);
+                falling.GetPropertyBlock(block);
+                Assert.That(block.GetTexture("_BaseMap"), Is.SameAs(snowTexture));
+                Assert.That(falling.maxParticleSize, Is.LessThan(.04f));
+                var system = host.GetComponent<ParticleSystem>();
+                Assert.That(system.rotationOverLifetime.enabled, Is.True);
+                Assert.That(system.main.startSize.mode, Is.EqualTo(ParticleSystemCurveMode.TwoConstants));
+                volume.SetPrecipitation(PrecipitationKind.Rain, 1f);
+                Assert.That(system.rotationOverLifetime.enabled, Is.False);
+                falling.GetPropertyBlock(block);
+                Assert.That(block.GetTexture("_BaseMap"), Is.SameAs(mask));
             }
             finally
             {
                 Object.DestroyImmediate(rain);
                 Object.DestroyImmediate(snow);
+                Object.DestroyImmediate(rainTexture);
+                Object.DestroyImmediate(snowTexture);
             }
         }
 

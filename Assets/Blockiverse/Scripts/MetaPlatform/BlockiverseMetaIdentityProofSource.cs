@@ -28,41 +28,67 @@ namespace Blockiverse.MetaPlatform
                 throw new ArgumentNullException(nameof(completed));
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+            if (!BlockiverseMetaPlatformRuntime.CanUseProfile)
+            {
+                completed(0, null);
+                return;
+            }
+
+            void Failed(Exception error)
+            {
+                BlockiverseLog.Warning(BlockiverseLogCategory.Networking,
+                    $"Could not fetch a Meta identity proof ({error.GetType().Name}).");
+                completed(0, null);
+            }
+
             try
             {
-                Oculus.Platform.Core.Initialize();
-
-                // Two platform round trips: who is signed in, then a proof only Meta can mint for
-                // that account. Either failing means no identity, which the server rejects with a
-                // named reason.
-                Oculus.Platform.Users.GetLoggedInUser().OnComplete(userMessage =>
+                var userRequest = Oculus.Platform.Users.GetLoggedInUser();
+                if (userRequest == null)
                 {
-                    if (userMessage == null || userMessage.IsError || userMessage.Data == null)
+                    completed(0, null);
+                    return;
+                }
+
+                userRequest.OnComplete(userMessage =>
+                {
+                    if (userMessage == null || userMessage.IsError || userMessage.Data == null ||
+                        userMessage.Data.ID == 0 || !BlockiverseMetaPlatformRuntime.CanUseProfile)
                     {
                         completed(0, null);
                         return;
                     }
 
                     ulong userId = userMessage.Data.ID;
-                    Oculus.Platform.Users.GetUserProof().OnComplete(proofMessage =>
+                    try
                     {
-                        if (proofMessage == null || proofMessage.IsError || proofMessage.Data == null ||
-                            string.IsNullOrEmpty(proofMessage.Data.Value))
+                        var proof = Oculus.Platform.Users.GetUserProof();
+                        if (proof == null)
                         {
                             completed(0, null);
                             return;
                         }
 
-                        completed(userId, proofMessage.Data.Value);
-                    });
+                        proof.OnComplete(message =>
+                        {
+                            if (message == null || message.IsError || message.Data == null ||
+                                string.IsNullOrWhiteSpace(message.Data.Value) || !BlockiverseMetaPlatformRuntime.CanUseProfile)
+                            {
+                                completed(0, null);
+                                return;
+                            }
+                            completed(userId, message.Data.Value);
+                        });
+                    }
+                    catch (Exception error)
+                    {
+                        Failed(error);
+                    }
                 });
             }
-            catch (Exception exception)
+            catch (Exception error)
             {
-                BlockiverseLog.Warning(
-                    BlockiverseLogCategory.Networking,
-                    $"Could not fetch a Meta identity proof: {exception.Message}");
-                completed(0, null);
+                Failed(error);
             }
 #else
             completed(0, null);

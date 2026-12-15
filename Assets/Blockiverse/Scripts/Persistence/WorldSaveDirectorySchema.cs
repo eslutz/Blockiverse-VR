@@ -1,5 +1,6 @@
 using System;
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 
 namespace Blockiverse.Persistence
 {
@@ -15,6 +16,7 @@ namespace Blockiverse.Persistence
         public int Depth;
         public int ChunkSize;
         public string WorldPreset;
+        public TerrainRevision TerrainRevision;
         public string TextureSet;
         public string GameMode;
         public string Difficulty;
@@ -66,6 +68,7 @@ namespace Blockiverse.Persistence
         public float PositionY;
         public float PositionZ;
         public float YawDegrees;
+        public bool CreativeFlight;
         public int Health;
         public int Hunger;
         public int Thirst;
@@ -77,24 +80,7 @@ namespace Blockiverse.Persistence
     {
         public string Format;
         public string SaveFormatVersion;
-        public VxlwContainer[] Containers;
-    }
-
-    [Serializable]
-    public sealed class VxlwContainer
-    {
-        public int X;
-        public int Y;
-        public int Z;
-        public VxlwContainerSlot[] Slots;
-    }
-
-    [Serializable]
-    public sealed class VxlwContainerSlot
-    {
-        public string CanonicalId;
-        public int Count;
-        public int Durability;
+        public SavedContainer[] Containers;
     }
 
     [Serializable]
@@ -105,6 +91,19 @@ namespace Blockiverse.Persistence
         public VxlwSaplingProgress[] Saplings;
         public VxlwWildRegrowthMarker[] WildRegrowth;
         public VxlwBerrybushRegrowth[] BerrybushRegrowth;
+        public VxlwGroundItem[] GroundItems;
+    }
+
+    [Serializable]
+    public sealed class VxlwGroundItem
+    {
+        public float X;
+        public float Y;
+        public float Z;
+        public SavedContainerSlot Stack;
+        public int RemainingTicks;
+        public int ProtectionTicks;
+        public bool LocalOwner;
     }
 
     [Serializable]

@@ -19,7 +19,7 @@ MonoBehaviour:
   size: {x: 0, y: 0}
   margin: {x: 16, y: 16}
   useBottomRightMargin: 1
-  bottomRightMargin: {x: 0, y: 48}
+  bottomRightMargin: {x: 16, y: 56}
   spacing: 0
   masks: 1
   adaptHeight: 0

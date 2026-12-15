@@ -53,7 +53,7 @@ namespace Blockiverse.VR
         // player re-crosses the line every time they stop holding rise. At 0.35 m/s a 2 x 0.06 m
         // band is a 0.34 s round trip, longer than the 0.25 s fog fade, so tapping the water line
         // reads as a slow pulse and can never strobe.
-        public const float SubmersionHysteresisMeters = 0.06f;
+        public const float SubmersionHysteresisMeters = FluidSubmersion.EyeHysteresisMeters;
 
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace Blockiverse.VR
             if (submersion.FeetSubmerged &&
                 submersion.HasSurface &&
                 submersion.SurfaceCellY <= feetCellY &&
-                !submersion.FluidBelowFeet)
+                !submersion.Afloat)
                 return SwimState.Wading;
 
             // Deeper than one block: how much of the player is under decides whether they are
@@ -109,7 +109,7 @@ namespace Blockiverse.VR
             // well before the feet do: for all but about one percent of vertical positions a
             // player treading deep water arrives here, not at the guard.
             if (submersion.FeetSubmerged)
-                return submersion.FluidBelowFeet ? SwimState.Surfaced : SwimState.Wading;
+                return submersion.Afloat ? SwimState.Surfaced : SwimState.Wading;
 
             return SwimState.Dry;
         }
@@ -280,7 +280,7 @@ namespace Blockiverse.VR
         /// <summary>
         /// How far the mid-body sample must stay below the water line while rising, in metres.
         /// </summary>
-        public const float SurfaceBodyMarginMeters = 0.10f;
+        public const float SurfaceBodyMarginMeters = FluidSubmersion.SurfaceBodyMarginMeters;
 
         /// <summary>
         /// Caps an upward swim velocity so this frame's step cannot lift the mid-body sample out

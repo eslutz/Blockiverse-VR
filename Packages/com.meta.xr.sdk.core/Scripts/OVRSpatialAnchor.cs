@@ -18,6 +18,26 @@
  * limitations under the License.
  */
 
+// Strictly preserves the historic bare-DEVELOPMENT_BUILD (dev-player-only) request
+// tracking across the full Unity 6000 line without naming the deprecated symbol
+// (UAC0009 fires on any DEVELOPMENT_BUILD directive, even in an inactive #else
+// branch, so it cannot appear in the file at all on 6000.6+):
+// - 6000.0-6000.5: UNITY_ENABLE_CHECKS is undefined (evaluates false), so the
+//   DEBUG && !UNITY_EDITOR fallback carries the weight. Pre-6.6, DEBUG is
+//   auto-injected for DEVELOPMENT_BUILD || UNITY_EDITOR, so
+//   DEBUG && !UNITY_EDITOR == DEVELOPMENT_BUILD exactly.
+// - 6000.6+: UNITY_ENABLE_CHECKS && !UNITY_EDITOR covers checks-enabled dev
+//   players; DEBUG && !UNITY_EDITOR covers Debug-variant dev players.
+// Note: a file-local #define is used because [Conditional] only supports OR semantics
+// and cannot express "dev-player-only" on its own. By gating both the field and
+// the [Conditional] on OVR_REQUEST_TRACKING, call sites stay stripped in the
+// Editor and in release players -- exactly matching the historic behavior.
+#if UNITY_ENABLE_CHECKS && !UNITY_EDITOR
+#define OVR_REQUEST_TRACKING
+#elif DEBUG && !UNITY_EDITOR
+#define OVR_REQUEST_TRACKING
+#endif
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -25,7 +45,10 @@ using System.Runtime.InteropServices;
 using Meta.XR.Util;
 using System.Threading.Tasks;
 using Unity.Collections;
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+// Matches Development.Log/LogWarning/LogError below (DEVELOPMENT_BUILD || UNITY_EDITOR):
+// UNITY_ENABLE_CHECKS covers checks-only dev players on 6000.6+ where DEBUG is no
+// longer auto-injected. Needed for the System.Linq usage in TryGetUnbound.
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
 #pragma warning disable OVR004
 using System.Linq;
 #pragma warning restore
@@ -1478,7 +1501,7 @@ public partial class OVRSpatialAnchor : MonoBehaviour
         // See if it supports localization
         var supportsLocatable = anchor.TryGetComponent<OVRLocatable>(out var locatable);
 
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
         using var _ = new OVRObjectPool.ListScope<OVRPlugin.SpaceComponentType>(out var supportedComponents);
         anchor.GetSupportedComponents(supportedComponents);
 #pragma warning disable OVR004
@@ -1533,16 +1556,20 @@ public partial class OVRSpatialAnchor : MonoBehaviour
 
     private static class Development
     {
-        [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+        // UNITY_ENABLE_CHECKS keeps this layer in sync with OVR_REQUEST_TRACKING below:
+        // on checks-only dev players the inner Log/LogError calls must still fire when
+        // LogRequest/LogRequestResult track. OR-semantics make this a no-op pre-6.6
+        // (undefined symbol) and in release (all undefined -> stripped).
+        [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void Log(string message) => Debug.Log($"[{nameof(OVRSpatialAnchor)}] {message}");
 
-        [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+        [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void LogWarning(string message) => Debug.LogWarning($"[{nameof(OVRSpatialAnchor)}] {message}");
 
-        [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+        [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void LogError(string message) => Debug.LogError($"[{nameof(OVRSpatialAnchor)}] {message}");
 
-        [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+        [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void LogRequestOrError(ulong requestId, OVRPlugin.Result result, string successMessage,
             string failureMessage)
         {
@@ -1556,26 +1583,28 @@ public partial class OVRSpatialAnchor : MonoBehaviour
             }
         }
 
-#if DEVELOPMENT_BUILD
+#if OVR_REQUEST_TRACKING
         private static readonly HashSet<ulong> _requests = new HashSet<ulong>();
-#endif // DEVELOPMENT_BUILD
-
-        [Conditional("DEVELOPMENT_BUILD")]
+#endif
+        // OVR_REQUEST_TRACKING (defined above) is the deprecation-free equivalent of
+        // the historic bare DEVELOPMENT_BUILD: call sites strip in the Editor and in
+        // release players on every 6000 minor.
+        [Conditional("OVR_REQUEST_TRACKING")]
         public static void LogRequest(ulong requestId, string message)
         {
-#if DEVELOPMENT_BUILD
+#if OVR_REQUEST_TRACKING
             _requests.Add(requestId);
-#endif // DEVELOPMENT_BUILD
+#endif
             Log($"({requestId}) {message}");
         }
 
-        [Conditional("DEVELOPMENT_BUILD")]
+        [Conditional("OVR_REQUEST_TRACKING")]
         public static void LogRequestResult(ulong requestId, bool result, string successMessage, string failureMessage)
         {
-#if DEVELOPMENT_BUILD
+#if OVR_REQUEST_TRACKING
             // Not a request we're tracking
             if (!_requests.Remove(requestId)) return;
-#endif // DEVELOPMENT_BUILD
+#endif
             if (result)
             {
                 Log($"({requestId}) {successMessage}");

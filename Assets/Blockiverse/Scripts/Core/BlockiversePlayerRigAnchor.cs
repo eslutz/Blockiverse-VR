@@ -1,46 +1,44 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Blockiverse.Core
 {
-    // Explicit runtime anchor for the generated player rig. Gameplay assemblies can depend on this
-    // Core component without referencing VR-specific rig types or string-searching the hierarchy.
+    // A temporary rig takes control while enabled. Return control to the previous
+    // player when an additive scene or preview leaves.
+    [DisallowMultipleComponent]
     [DefaultExecutionOrder(-10000)]
     public sealed class BlockiversePlayerRigAnchor : MonoBehaviour
     {
-        static BlockiversePlayerRigAnchor activeAnchor;
+        static readonly List<BlockiversePlayerRigAnchor> Active = new();
+
+        public event Action Relocated;
 
         public static bool TryGetRigTransform(out Transform rigTransform)
         {
-            if (activeAnchor != null)
+            while (Active.Count > 0)
             {
-                rigTransform = activeAnchor.transform;
-                return true;
+                var anchor = Active[Active.Count - 1];
+                if (anchor != null && anchor.isActiveAndEnabled)
+                {
+                    rigTransform = anchor.transform;
+                    return true;
+                }
+                Active.RemoveAt(Active.Count - 1);
             }
 
             rigTransform = null;
             return false;
         }
 
-        void Awake()
-        {
-            activeAnchor = this;
-        }
+        public void NotifyRelocation() => Relocated?.Invoke();
 
         void OnEnable()
         {
-            activeAnchor = this;
+            Active.RemoveAll(anchor => anchor == null || anchor == this);
+            Active.Add(this);
         }
 
-        void OnDisable()
-        {
-            if (activeAnchor == this)
-                activeAnchor = null;
-        }
-
-        void OnDestroy()
-        {
-            if (activeAnchor == this)
-                activeAnchor = null;
-        }
+        void OnDisable() => Active.Remove(this);
     }
 }

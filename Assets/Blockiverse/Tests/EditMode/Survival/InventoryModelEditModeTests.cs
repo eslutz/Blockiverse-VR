@@ -10,6 +10,96 @@ namespace Blockiverse.Tests.Survival.EditMode
     public sealed class InventoryModelEditModeTests
     {
         [Test]
+        public void FullGroundStoreCanMergeButNeverOverflowsOrSharesOneSpaceAcrossSeveralDrops()
+        {
+            var ground = new GroundItemStore();
+            int limit = ItemRegistry.Default.Get(ItemId.Graystone).MaxStackSize;
+            ItemStack almostFull = new ItemStack(ItemId.Graystone, limit - 1);
+            for (int i = 0; i < GroundItemStore.MaxSavedItems; i++)
+                ground.Spawn(almostFull, i * 2, 0, 0, 0, "a");
+
+            var inventory = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            inventory.SetSlot(0, almostFull);
+            ItemStack two = almostFull.WithCount(2);
+            int revision = ground.Revision;
+            Assert.That(ground.CanAcceptDrops(inventory, new[] { two }, 0, 0, 0, 1, "a"), Is.True);
+            Assert.That(ground.CanAcceptDrops(inventory, new[] { two, two }, 0, 0, 0, 1, "a"), Is.False);
+            Assert.That(ground.CanAcceptDrops(inventory, new[] { two }, 0, 0, 0, 1, "b"), Is.False);
+            Assert.That(ground.CanAcceptDrops(inventory, new[] { two }, 0, 0, 0, 1, "a", false), Is.False);
+            Assert.That(ground.Revision, Is.EqualTo(revision));
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(almostFull));
+
+            ItemStack one = almostFull.WithCount(1);
+            Assert.Throws<ArgumentOutOfRangeException>(() => ground.Spawn(one, 0, 0, 0, -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ground.Spawn(one, 0, 0, 0, long.MaxValue));
+            Assert.That(ground.TrySpawn(one, 0, 0, 0, 1, "a", out GroundItem merged), Is.True);
+            Assert.That(merged.Stack.Count, Is.EqualTo(limit));
+            Assert.That(ground.TrySpawn(one, 0, 0, 0, 1, "a", out _), Is.False);
+            Assert.Throws<InvalidOperationException>(() => ground.Spawn(one, 0, 0, 0, 1, "a"));
+            Assert.That(ground.Count, Is.EqualTo(GroundItemStore.MaxSavedItems));
+        }
+
+        [Test]
+        public void OnlyCompatibleNearbyDropsMergeAndExactPickupPreservesContents()
+        {
+            var store = new GroundItemStore();
+            var inventory = new Inventory();
+            var tagged = new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump);
+            GroundItem first = store.Spawn(tagged, 0, 0, 0, 0, "owner");
+            GroundItem second = store.Spawn(tagged, 1, 0, 0, 1, "owner");
+            Assert.That(second.Id, Is.EqualTo(first.Id));
+            Assert.That(second.Stack, Is.EqualTo(tagged.WithCount(2)));
+            store.Spawn(tagged, 0, 0, 0, 1, "neighbour");
+            store.Spawn(tagged.WithContent(ItemId.None), 0, 0, 0, 1, "owner");
+            store.Spawn(tagged, 2, 0, 0, 1, "owner");
+            Assert.That(store.Count, Is.EqualTo(4));
+            Assert.That(store.TryPickup(first.Id, inventory, 0, 0, 0, 2, "neighbour", out _), Is.False);
+            Assert.That(store.TryPickup(first.Id, inventory, float.NaN, 0, 0, 2, "owner", out _), Is.False);
+            Assert.That(store.TryPickup(first.Id, inventory, 3, 0, 0, 2, "owner", out _), Is.False);
+            Assert.That(store.TryPickup(first.Id, inventory, 0, 0, 0, 2, "owner", out var picked), Is.True);
+            Assert.That(picked, Is.EqualTo(tagged.WithCount(2)));
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(picked));
+            Assert.That(store.TryPickup(first.Id, inventory, 0, 0, 0, 2, "owner", out _), Is.False);
+        }
+
+        [Test]
+        public void ExpiredOrClearedHandlesCannotTakeNewItemsAndNearestSkipsAnUncollectableStack()
+        {
+            var store = new GroundItemStore();
+            var inventory = new Inventory(slotCount: 1, hotbarSlotCount: 1);
+            var plank = new ItemStack(ItemId.WorkPlank, 1);
+            var stone = new ItemStack(ItemId.Graystone, 1);
+            inventory.SetSlot(0, plank);
+            GroundItem old = store.Spawn(plank, 0, 0, 0, 0);
+            Assert.That(store.TryPickup(old.Id, inventory, 0, 0, 0, old.DespawnTick, null, out _), Is.False);
+            store.Clear();
+            var next = store.Spawn(stone, 0, 0, 0, 0);
+            Assert.That(next.Id, Is.Not.EqualTo(old.Id));
+            store.Spawn(plank, 2, 0, 0, 0);
+            Assert.That(store.TryPickupNearest(inventory, 0, 0, 0, 0, null, out var picked), Is.True);
+            Assert.That(picked, Is.EqualTo(plank));
+            Assert.That(store.Find(next.Id), Is.SameAs(next));
+            Assert.Throws<ArgumentOutOfRangeException>(() => store.Spawn(plank, float.PositiveInfinity, 0, 0, 0));
+        }
+
+        [Test]
+        public void CapacityRespectsContentsAndCannotReuseAnEmptySlotTwice()
+        {
+            var inventory = new Inventory(slotCount: 2, hotbarSlotCount: 1);
+            var plain = new ItemStack(ItemId.WorkPlank, 1);
+            var tagged = plain.WithContent(ItemId.ClayLump);
+            inventory.SetSlot(0, plain);
+            Assert.That(inventory.CountOverflowStacks(new[] { tagged, new ItemStack(ItemId.Graystone, 1) }), Is.EqualTo(1));
+            Assert.That(inventory.GetSlot(1).IsEmpty, Is.True);
+            inventory.SetSlot(1, new ItemStack(ItemId.Graystone, 1));
+            Assert.That(inventory.TryAddAll(tagged), Is.False);
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(plain));
+            inventory.SetSlot(0, tagged);
+            Assert.That(inventory.TryAddAll(tagged), Is.True);
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(tagged.WithCount(2)));
+        }
+
+        [Test]
         public void DefaultRegistryContainsCanonicalItemDefinitionsAndBlockMappings()
         {
             ItemRegistry registry = ItemRegistry.CreateDefault();

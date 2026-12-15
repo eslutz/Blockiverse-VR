@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
@@ -11,7 +10,6 @@ using NUnit.Framework;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
@@ -31,15 +29,6 @@ namespace Blockiverse.Tests.PlayMode
     // run read as the actual cause instead of a mystery fall-through failure.
     public sealed class BlockiverseWaterPhysicsPlayModeTests
     {
-        static int sandboxSceneCounter;
-
-        // Falling-rig tests are hypersensitive to leaked interaction-layer geometry, and earlier
-        // fixtures in the same play session leave the Boot scene loaded (a 128x256x128 title
-        // world with terrain colliders, a void safety catch floor, and a tagged MainCamera).
-        // Start every test in a fresh empty sandbox scene instead, using the same
-        // CreateScene/SetActiveScene/UnloadSceneAsync idiom as the locomotion fixture's Boot
-        // cleanup. Tests additionally park their scenery at distinct X offsets as defence in
-        // depth against anything leaked within this fixture.
         [UnitySetUp]
         public IEnumerator IsolateSandboxScene()
         {
@@ -52,35 +41,7 @@ namespace Blockiverse.Tests.PlayMode
             // mean the same simulated time in the editor and in batchmode. Reset in teardown.
             Time.captureDeltaTime = 1.0f / 60.0f;
 
-            yield return BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
-
-            Scene sandboxScene = SceneManager.CreateScene($"Water Physics Sandbox {sandboxSceneCounter++}");
-            SceneManager.SetActiveScene(sandboxScene);
-
-            var scenesToUnload = new List<Scene>();
-            for (int index = 0; index < SceneManager.sceneCount; index++)
-            {
-                Scene scene = SceneManager.GetSceneAt(index);
-
-                // Never unload the Unity Test Framework's own scene: it hosts the test-runner
-                // objects that pump this coroutine. Unloading it kills the runner mid-yield and
-                // the setup never resumes — the player loop then spins forever with no test
-                // progress. This only bites when the fixture runs standalone (-testFilter),
-                // where the scene list is exactly InitTestScene + the sandbox; in a full-suite
-                // run earlier fixtures have already replaced the scene inventory.
-                if (scene.name.StartsWith("InitTestScene", System.StringComparison.Ordinal))
-                    continue;
-
-                if (scene != sandboxScene)
-                    scenesToUnload.Add(scene);
-            }
-
-            foreach (Scene scene in scenesToUnload)
-            {
-                AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
-                if (unload != null)
-                    yield return unload;
-            }
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
         }
 
         [UnityTest]

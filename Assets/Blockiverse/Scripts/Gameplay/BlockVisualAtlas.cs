@@ -31,7 +31,7 @@ namespace Blockiverse.Gameplay
         public const int AtlasWidthPixels = Columns * TileStridePixels;
         public const int AtlasHeightPixels = Rows * TileStridePixels;
         public const string AuthoredAtlasName = "blockiverse_block_atlas";
-        public const string AuthoredAtlasPath = "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/enhanced/blockiverse_block_atlas.png";
+        public const string AuthoredAtlasPath = "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png";
         public const string VoxelLitShaderName = "Blockiverse/Voxel Lit";
 
         // Local multi_compile keyword on the one voxel shader. There is deliberately no second
@@ -119,6 +119,9 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.RiverSilt.Value,          0x16 },
             { BlockRegistry.PaleSand.Value,           0x17 },
             { BlockRegistry.ShingleGravel.Value,      0x18 },
+            { BlockRegistry.SnowDust.Value, 0x19 },
+            { BlockRegistry.SnowCover.Value, 0x19 },
+            { BlockRegistry.SnowDrift.Value, 0x19 },
             { BlockRegistry.Snowpack.Value,           0x19 },
             { BlockRegistry.Frostglass.Value,         0x1A },
             { BlockRegistry.Thornbrush.Value,         0x1B },
@@ -381,6 +384,14 @@ namespace Blockiverse.Gameplay
             material.SetShaderPassEnabled(WaterDepthPrimePassName, false);
             material.SetShaderPassEnabled(ForwardPassName, true);
 
+            // The fluid shader mirrors the animated coordinates inside the
+            // exact inset tile for both bundled and imported atlas scales.
+            if (material.HasProperty("_FluidAtlasGrid"))
+            {
+                Rect tile = GetTileRect(BlockRegistry.Freshwater);
+                material.SetVector("_FluidAtlasGrid", new Vector4(Columns, Rows,
+                    tile.width * Columns, tile.height * Rows));
+            }
             material.name = FluidMaterialName;
             return material;
         }
@@ -507,6 +518,26 @@ namespace Blockiverse.Gameplay
             SetFloatIfPresent(material, "_DstBlend", (float)dstBlend);
             SetFloatIfPresent(material, "_ZWrite", zWrite);
             SetFloatIfPresent(material, "_Cull", (float)cull);
+        }
+
+        public static void ConfigureTransparentUnlit(Material material, int priority)
+        {
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent + priority;
+            SetFloatIfPresent(material, "_QueueOffset", priority);
+
+            SetFloatIfPresent(material, "_Surface", 1.0f);
+            SetFloatIfPresent(material, "_Blend", 0.0f);
+            SetFloatIfPresent(material, "_AlphaClip", 0.0f);
+            SetFloatIfPresent(material, "_SrcBlend", (float)BlendMode.SrcAlpha);
+            SetFloatIfPresent(material, "_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            SetFloatIfPresent(material, "_SrcBlendAlpha", (float)BlendMode.One);
+            SetFloatIfPresent(material, "_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            SetFloatIfPresent(material, "_ZWrite", 0.0f);
+
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         }
 
         // The fallback shaders CreateBaseMaterial can land on (URP Lit, Standard, Sprites/Default)

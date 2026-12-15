@@ -54,6 +54,18 @@ namespace Blockiverse.Tests.EditMode
             // Keep this list in sync by hand. Nothing about a UIDocument screen makes it immune;
             // the HUD resolves a cue player and a vitals runtime exactly like its predecessor.
             (
+                "Assets/Blockiverse/Scripts/UI/BlockiverseMenuController.cs",
+                new[]
+                {
+                    @"\b(sessionController|vitalsRuntime|networkSession|survivalSync)\s*\?(\.|\?)",
+                }),
+            (
+                "Assets/Blockiverse/Scripts/UI/BlockiverseWorldSessionController.cs",
+                new[]
+                {
+                    @"\b(menuController|vitalsRuntime|worldManager|survivalSync|chunkAuthoritySync)\s*\?(\.|\?)",
+                }),
+            (
                 "Assets/Blockiverse/Scripts/UI/ToolkitScreens/Screens/GameplayHudController.cs",
                 new[]
                 {

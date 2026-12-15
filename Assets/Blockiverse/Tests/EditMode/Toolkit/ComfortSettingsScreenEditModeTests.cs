@@ -24,15 +24,8 @@ namespace Blockiverse.Tests.EditMode
     {
         const string DocumentPath = "Assets/Blockiverse/UI/Documents/ComfortSettingsScreen.uxml";
 
-        // 16 toggles + 6 sliders + close + height reset.
-        //
-        // Two arrived on 2026-08-25 and for opposite reasons. The view anchor's SETTING existed and
-        // persisted but had no control anywhere, so the comfort dot could never be switched on. The
-        // place-modifier toggle was the reverse: the control existed, rendered and was clickable,
-        // but was never registered for change callbacks — so flipping it and closing lost the value
-        // silently. It counted 15 registered callbacks against 16 controls, which is why this
-        // number moved by two rather than one.
-        const int ExpectedElementCallbackCount = 24;
+        // 20 boolean fields, 6 sliders, close, height reset, 3 tabs and 3 angle presets.
+        const int ExpectedElementCallbackCount = 34;
 
         readonly List<GameObject> objectsToDestroy = new();
 
@@ -60,6 +53,77 @@ namespace Blockiverse.Tests.EditMode
                 "Every named element in the document must resolve; a rename in either file is a break.");
             Assert.That(controller.RegisteredElementCallbackCount, Is.EqualTo(ExpectedElementCallbackCount));
             Assert.That(controller.CallbackRegistrationBalance, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TriggerOptionsFollowMiningMethodAndRememberToggle()
+        {
+            var settings = CreateSettings();
+            var controller = CreateController(settings);
+            var tree = InstantiateTree();
+            controller.AttachForTest(tree);
+            var method = tree.Q<JournalChoice>("bv-comfort-mining");
+            var toggle = tree.Q<Toggle>("bv-comfort-toggle-to-mine");
+            Assert.That(method.value, Is.False);
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.None));
+            method.SetValueWithoutNotify(true);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Trigger));
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            toggle.SetValueWithoutNotify(true);
+            method.SetValueWithoutNotify(false);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Swing));
+            Assert.That(settings.ToggleToMineEnabled, Is.True);
+            Assert.That(toggle.style.display.value, Is.EqualTo(DisplayStyle.None));
+        }
+
+        [Test]
+        public void DarkJournalIsAnIndependentLivePreferenceAndRebinds()
+        {
+            var settings = CreateSettings();
+            var controller = CreateController(settings);
+            var tree = InstantiateTree();
+            controller.AttachForTest(tree);
+            int changes = 0;
+            settings.JournalThemeChanged += _ => changes++;
+            JournalChoice dark = tree.Q<JournalChoice>("bv-comfort-dark-journal");
+            Assert.That(dark.value, Is.False);
+            dark.SetValueWithoutNotify(true);
+            controller.ApplyOtherControlsWithFeedback();
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.DarkJournal, Is.True);
+            Assert.That(changes, Is.EqualTo(1));
+            tree = InstantiateTree();
+            controller.AttachForTest(tree);
+            Assert.That(tree.Q<JournalChoice>("bv-comfort-dark-journal").value, Is.True);
+        }
+
+        [Test]
+        public void SingleControllerShowsOnlyItsOwnHandChoiceAndPreservesTwoHandedPreference()
+        {
+            var settings = CreateSettings();
+            settings.DominantHand = BlockiverseControllerRole.Left;
+            var controller = CreateController(settings);
+            var tree = InstantiateTree();
+            controller.AttachForTest(tree);
+            Toggle one = tree.Q<Toggle>("bv-comfort-single-controller");
+            JournalChoice dualLeft = tree.Q<JournalChoice>("bv-comfort-left-hand");
+            JournalChoice singleLeft = tree.Q<JournalChoice>("bv-comfort-single-left");
+            Assert.That(singleLeft.style.display.value, Is.EqualTo(DisplayStyle.None));
+            one.SetValueWithoutNotify(true);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.ActiveControllerHand, Is.EqualTo(BlockiverseControllerRole.Right));
+            Assert.That(dualLeft.style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(singleLeft.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            singleLeft.SetValueWithoutNotify(true);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.SingleControllerHand, Is.EqualTo(BlockiverseControllerRole.Left));
+            singleLeft.SetValueWithoutNotify(false);
+            one.SetValueWithoutNotify(false);
+            controller.ApplyOtherControlsWithFeedback();
+            Assert.That(settings.ActiveControllerHand, Is.EqualTo(BlockiverseControllerRole.Left));
+            Assert.That(dualLeft.style.display.value, Is.EqualTo(DisplayStyle.Flex));
         }
 
         [Test]
@@ -101,9 +165,9 @@ namespace Blockiverse.Tests.EditMode
 
             // Flip every shared-handler control to a value distinct from its settings default,
             // so a dropped mapping shows up as a stayed-default assertion failure below.
-            root.Q<Toggle>("bv-comfort-smooth-turn").SetValueWithoutNotify(true);
+            root.Q<JournalChoice>("bv-comfort-smooth-turn").SetValueWithoutNotify(true);
             root.Q<Toggle>("bv-comfort-turn-around").SetValueWithoutNotify(false);
-            root.Q<Toggle>("bv-comfort-left-hand").SetValueWithoutNotify(true);
+            root.Q<JournalChoice>("bv-comfort-left-hand").SetValueWithoutNotify(true);
             root.Q<Toggle>("bv-comfort-toggle-to-mine").SetValueWithoutNotify(true);
             root.Q<Toggle>("bv-comfort-real-height").SetValueWithoutNotify(true);
             root.Q<Toggle>("bv-comfort-sprint-toggle").SetValueWithoutNotify(true);
@@ -250,9 +314,9 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(glide.value, Is.False);
             Assert.That(root.Q<Toggle>("bv-comfort-teleport").value, Is.True);
-            Assert.That(root.Q<Toggle>("bv-comfort-smooth-turn").value, Is.True);
+            Assert.That(root.Q<JournalChoice>("bv-comfort-smooth-turn").value, Is.True);
             Assert.That(root.Q<Toggle>("bv-comfort-turn-around").value, Is.False);
-            Assert.That(root.Q<Toggle>("bv-comfort-left-hand").value, Is.True);
+            Assert.That(root.Q<JournalChoice>("bv-comfort-left-hand").value, Is.True);
             Assert.That(root.Q<Toggle>("bv-comfort-toggle-to-mine").value, Is.True);
             Assert.That(root.Q<Toggle>("bv-comfort-real-height").value, Is.True);
             Assert.That(root.Q<Toggle>("bv-comfort-sprint-toggle").value, Is.True);
@@ -364,7 +428,7 @@ namespace Blockiverse.Tests.EditMode
             // The PlayerPrefs first-run seen flag is BlockiverseMenuController's job; this
             // screen only dispatches the canonical action id. Snapshot and restore the flag so
             // the test leaves the developer's editor state alone.
-            int seenBefore = PlayerPrefs.GetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 0);
+            int seenBefore = BlockiversePlayerStorage.GetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 0);
             try
             {
                 BlockiverseComfortSettings settings = CreateSettings();
@@ -387,14 +451,14 @@ namespace Blockiverse.Tests.EditMode
 
                 Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(screenBefore),
                     "settings_comfort.close must pop the comfort route.");
-                Assert.That(PlayerPrefs.GetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 0),
+                Assert.That(BlockiversePlayerStorage.GetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 0),
                     Is.EqualTo(1),
                     "The seen flag is set by the menu controller when the close action routes through it.");
             }
             finally
             {
-                PlayerPrefs.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, seenBefore);
-                PlayerPrefs.Save();
+                BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, seenBefore);
+                BlockiversePlayerStorage.Save();
             }
         }
 

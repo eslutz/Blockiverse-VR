@@ -99,7 +99,7 @@ namespace Meta.XR.MetaWand.Editor
             {
                 Id = ActivePrompt.Id,
                 Prompt = ActivePrompt.PromptText,
-                Assets = ActivePrompt.Assets
+                Assets = ActivePrompt.Assets.ToList()
             });
 
 

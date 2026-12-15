@@ -138,13 +138,36 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void ABuiltInTokenResolvesWithoutTouchingTheFilesystem()
         {
-            foreach (string id in BlockTextureSetIds.All)
+            foreach (string id in BlockTextureSetIds.MenuOptions)
             {
                 BlockiverseTextureResolution resolution = BlockiverseTexturePackLibrary.Resolve(id);
                 Assert.That(resolution.Status, Is.EqualTo(BlockiverseTextureSelectionStatus.BuiltIn), id);
                 Assert.That(resolution.EffectiveToken, Is.EqualTo(id));
                 Assert.That(resolution.FellBack, Is.False);
             }
+        }
+
+        [TestCase("ai")]
+        [TestCase("ai_simplified")]
+        [TestCase("original")]
+        public void RetiredChoiceUsesGroveUntilTheMatchingArchiveIsInstalled(string token)
+        {
+            string id = "archive_" + token;
+            var missing = BlockiverseTexturePackLibrary.Resolve(token);
+            Assert.That(missing.Status, Is.EqualTo(BlockiverseTextureSelectionStatus.PackMissing));
+            Assert.That(missing.RequestedToken, Is.EqualTo(token));
+            Assert.That(missing.RequestedPackId, Is.EqualTo(id));
+            Assert.That(missing.EffectiveToken, Is.EqualTo(BlockTextureSetIds.Grove));
+            WritePack(id, ManifestJson(packId: "wrong_id"));
+            var invalid = BlockiverseTexturePackLibrary.Resolve(token);
+            Assert.That(invalid.Status, Is.EqualTo(BlockiverseTextureSelectionStatus.PackInvalid));
+            Assert.That(invalid.RequestedToken, Is.EqualTo(token));
+            Assert.That(invalid.EffectiveToken, Is.EqualTo(BlockTextureSetIds.Grove));
+            WritePack(id, ManifestJson(packId: id));
+            var restored = BlockiverseTexturePackLibrary.Resolve(token);
+            Assert.That(restored.RequestedToken, Is.EqualTo(token));
+            Assert.That(restored.EffectiveToken, Is.EqualTo(BlockiverseTextureSelection.ForPack(id)));
+            Assert.That(restored.FellBack, Is.False);
         }
 
         [Test]

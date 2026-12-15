@@ -20,6 +20,7 @@
 
 
 using System;
+using Meta.XR.FovSimulator;
 using Meta.XR.Telemetry;
 using Oculus.VR.Editor;
 using UnityEngine;
@@ -110,6 +111,7 @@ public class OVRProjectConfigEditor : Editor
         FaceTrackingSupport,
         InsightPassthroughSupport,
         ExperimentalSupport,
+        FovSimulation,
     }
 
     internal static ProjectConfigTab selectedTab = 0;
@@ -166,7 +168,7 @@ public class OVRProjectConfigEditor : Editor
                 OVREditorUtil.SetupEnumField(projectConfig, new GUIContent("Hand Tracking Frequency",
                         "Note that a higher tracking frequency will reserve some performance headroom from the application's budget."),
                     ref projectConfig.handTrackingFrequency, ref hasModified,
-                    "https://developers.meta.com/horizon/documentation/unity/fast-motion-mode");
+                    "https://developers.meta.com/vr/documentation/unity/fast-motion-mode");
 
                 // Enable Render Model Support
                 bool renderModelSupportAvailable = OVRPluginInfo.IsOVRPluginOpenXRActivated();
@@ -194,7 +196,7 @@ public class OVRProjectConfigEditor : Editor
                 // System Keyboard Support
                 OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Requires System Keyboard",
                         "If checked, the Oculus System keyboard will be enabled for Unity input fields and any calls to open/close the Unity TouchScreenKeyboard."),
-                    ref projectConfig.requiresSystemKeyboard, ref hasModified, "https://developers.meta.com/horizon/documentation/unity/unity-keyboard-overlay");
+                    ref projectConfig.requiresSystemKeyboard, ref hasModified, "https://developers.meta.com/vr/documentation/unity/unity-keyboard-overlay");
 
                 // Tracked Keyboard Support
                 bool trackedKeyboardSupportAvailable = OVRPluginInfo.IsOVRPluginOpenXRActivated();
@@ -207,7 +209,7 @@ public class OVRProjectConfigEditor : Editor
 
                     OVREditorUtil.SetupEnumField(projectConfig, new GUIContent("Tracked Keyboard Support",
                             "Show user's physical keyboard in correct position in VR."),
-                        ref projectConfig.trackedKeyboardSupport, ref hasModified, "https://developers.meta.com/horizon/documentation/unity/tk-overview");
+                        ref projectConfig.trackedKeyboardSupport, ref hasModified, "https://developers.meta.com/vr/documentation/unity/tk-overview");
                 }
 
                 // Anchor Support - linked to Shared Spatial Anchors and Scene
@@ -320,7 +322,7 @@ public class OVRProjectConfigEditor : Editor
                 OVREditorUtil.SetupTexture2DField(projectConfig, new GUIContent("System Splash Screen",
                         "If set, the Splash Screen will be presented by the Operating System as a high quality composition layer at launch time."),
                     ref projectConfig.systemSplashScreen, ref splashScreenTextureModified,
-                    "https://developers.meta.com/horizon/documentation/unity/unity-splash-screen/");
+                    "https://developers.meta.com/vr/documentation/unity/unity-splash-screen/");
 
                 if (splashScreenTextureModified)
                 {
@@ -390,10 +392,14 @@ public class OVRProjectConfigEditor : Editor
                         "If checked, application can work in both 6DoF and 3DoF modes. It's highly recommended to keep it unchecked unless your project strongly needs the 3DoF head tracking."),
                     ref projectConfig.allowOptional3DofHeadTracking, ref hasModified);
 
+                OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Use Forward Head Pose",
+                        "Adds the com.oculus.useForwardHeadPose manifest tag so the compositor compensates for tilted screens on devices with canted screens, such as Quest 3, improving pixel-density balance and distinguishing head pose from eye pose. Enabled by default. Not compatible with the deprecated Oculus XR Plugin (com.unity.xr.oculus), where turning the head left and right tilts the view up and down; the tag is omitted while that provider is active. The rendered view shifts slightly downward, but the effect is minimal."),
+                    ref projectConfig.useForwardHeadPose, ref hasModified);
+
                 // Processor favor (cpu/gpu level trading)
                 OVREditorUtil.SetupEnumField(projectConfig, new GUIContent("Processor Favor",
                         "Quest 3 family only. If selected, will increase the frequency of one processor at the expense of decreasing the frequency of the other."),
-                    ref projectConfig._processorFavor, ref hasModified, "https://developers.meta.com/horizon/documentation/unity/po-quest-boost/#trading-between-cpu-and-gpu-levels-meta-quest-3-only");
+                    ref projectConfig._processorFavor, ref hasModified, "https://developers.meta.com/vr/documentation/unity/po-quest-boost/#trading-between-cpu-and-gpu-levels-meta-quest-3-only");
 
                 break;
 
@@ -410,7 +416,7 @@ public class OVRProjectConfigEditor : Editor
                     OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Skip Unneeded Shaders",
                         "If checked, prevent building shaders (BiRP only) that are not used by default to reduce time spent when building."),
                         ref projectConfig.skipUnneededShaders, ref hasModified,
-                        "https://developers.meta.com/horizon/documentation/unity/unity-strip-shaders/");
+                        "https://developers.meta.com/vr/documentation/unity/unity-strip-shaders/");
                 }
 
                 OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("IL2CPP Link Time Optimization",
@@ -422,7 +428,7 @@ public class OVRProjectConfigEditor : Editor
                 OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Remove Existing Gradle AndroidManifest per Build",
                     "If checked, this will always delete the AndroidManifest file in the gradle project before a build which is known to prevent the AndroidManfiest from updating properly."),
                     ref projectConfig.removeGradleManifest, ref hasModified);
-                OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Disable Horizon OS SDK Tag", "Unless disabled, the application can specify the minimum required Horizon OS SDK version needed to run and the target version the application was created for."),
+                OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Disable OS SDK manifest element", "Unless disabled, the application can specify the minimum required OS SDK version needed to run and the target OS SDK version the application was created for."),
                     ref projectConfig.horizonOsSdkDisabled, ref hasModified);
                 if (!projectConfig.horizonOsSdkDisabled)
                 {
@@ -461,11 +467,30 @@ public class OVRProjectConfigEditor : Editor
 
             case ProjectConfigTab.Experimental:
 
-                // Experimental Features Enabled
-                OVREditorUtil.SetupBoolField(projectConfig, new GUIContent("Experimental Features Enabled",
+                bool experimentalFeaturesEnabled = projectConfig.experimentalFeaturesEnabled;
+                OVREditorUtil.SetupBoolField(projectConfig, new GUIContent(
+                        "Experimental Features Enabled",
                         "If checked, this application can use experimental features. Note that such features are for developer use only. This option must be disabled when submitting to the Oculus Store."),
-                    ref projectConfig.experimentalFeaturesEnabled, ref hasModified);
+                    ref projectConfig.experimentalFeaturesEnabled,
+                    ref hasModified);
                 Highlighter.HighlightIdentifier(GUILayoutUtility.GetLastRect(), HighlightLabel.ExperimentalSupport.ToString());
+
+                var runtimeSettings = OVRRuntimeSettings.GetRuntimeSettings();
+                if (experimentalFeaturesEnabled && !projectConfig.experimentalFeaturesEnabled &&
+                    runtimeSettings != null && runtimeSettings.FovSimulationEnabled)
+                {
+                    SetAndroidFovSimulationEnabled(
+                        runtimeSettings,
+                        false,
+                        OVRFovSimulationTelemetry.AndroidExperimentalFeaturesSource);
+                }
+
+                if (runtimeSettings != null)
+                {
+                    EditorGUILayout.Space();
+                    EditorGUILayout.LabelField("Device Simulation", EditorStyles.boldLabel);
+                    DrawAndroidFovSimulationInspector(runtimeSettings, projectConfig);
+                }
 
                 break;
         }
@@ -478,5 +503,127 @@ public class OVRProjectConfigEditor : Editor
         {
             OVRProjectConfig.CommitProjectConfig(projectConfig);
         }
+    }
+
+    internal static void DrawAndroidFovSimulationInspector(
+        OVRRuntimeSettings runtimeSettings,
+        OVRProjectConfig projectConfig)
+    {
+        if (runtimeSettings == null || projectConfig == null)
+        {
+            return;
+        }
+
+        bool fovSimulationEnabled = runtimeSettings.FovSimulationEnabled;
+        using (new EditorGUI.DisabledScope(!CanModifyAndroidFovSimulation(
+                   projectConfig.experimentalFeaturesEnabled,
+                   fovSimulationEnabled)))
+        {
+            EditorGUI.BeginChangeCheck();
+            fovSimulationEnabled = EditorGUILayout.Toggle(
+                new GUIContent("Simulate VR Glasses Field of View",
+                    "Masks the application view to approximate the field of view of VR glasses. " +
+                    "Quest requires Experimental Features Enabled. Android builds are marked experimental " +
+                    "while enabled and cannot be submitted to the Meta Horizon Store."),
+                fovSimulationEnabled);
+            Highlighter.HighlightIdentifier(
+                GUILayoutUtility.GetLastRect(),
+                HighlightLabel.FovSimulation.ToString());
+            if (EditorGUI.EndChangeCheck())
+            {
+                SetAndroidFovSimulationEnabled(
+                    runtimeSettings,
+                    fovSimulationEnabled,
+                    OVRFovSimulationTelemetry.AndroidProjectConfigSource);
+            }
+        }
+
+        bool drawDesignAreaGuideline = DrawDesignAreaGuidelineToggle(
+            fovSimulationEnabled,
+            runtimeSettings.FovSimulationDrawDesignAreaGuideline);
+        if (drawDesignAreaGuideline != runtimeSettings.FovSimulationDrawDesignAreaGuideline)
+        {
+            SetAndroidFovSimulationDrawDesignAreaGuideline(
+                runtimeSettings,
+                drawDesignAreaGuideline);
+        }
+    }
+
+    internal static void DrawEditorFovSimulationInspector()
+    {
+        bool fovSimulationEnabled = FovSimulationEditorController.Enabled;
+        EditorGUI.BeginChangeCheck();
+        fovSimulationEnabled = EditorGUILayout.Toggle(
+            new GUIContent("Simulate VR Glasses Field of View",
+                "Masks the application view to approximate the field of view of VR glasses in " +
+                "Editor Play Mode, Link, and Meta XR Simulator. " +
+                "This local preference does not affect Android builds or Store submission."),
+            fovSimulationEnabled);
+        if (EditorGUI.EndChangeCheck())
+        {
+            FovSimulationEditorController.SetEnabled(
+                fovSimulationEnabled,
+                OVRFovSimulationTelemetry.EditorLinkSource);
+        }
+
+        bool currentDrawDesignAreaGuideline = FovSimulationEditorController.DrawDesignAreaGuideline;
+        bool drawDesignAreaGuideline = DrawDesignAreaGuidelineToggle(
+            fovSimulationEnabled,
+            currentDrawDesignAreaGuideline);
+        if (drawDesignAreaGuideline != currentDrawDesignAreaGuideline)
+        {
+            FovSimulationEditorController.SetDrawDesignAreaGuideline(drawDesignAreaGuideline);
+        }
+    }
+
+    private static bool DrawDesignAreaGuidelineToggle(
+        bool fovSimulationEnabled,
+        bool drawDesignAreaGuideline)
+    {
+        using (new EditorGUI.DisabledScope(!fovSimulationEnabled))
+        using (new EditorGUI.IndentLevelScope())
+        {
+            return EditorGUILayout.Toggle(
+                new GUIContent("Draw Design Area Guideline",
+                    "Draws a 58 by 54 degree guideline inside the simulated VR glasses field of view. " +
+                    "Keep critical content inside this area and reserve the surrounding field of view " +
+                    "for peripheral, non-essential content."),
+                drawDesignAreaGuideline);
+        }
+    }
+
+    internal static bool CanModifyAndroidFovSimulation(
+        bool experimentalFeaturesEnabled,
+        bool fovSimulationEnabled) =>
+        experimentalFeaturesEnabled || fovSimulationEnabled;
+
+    private static void SetAndroidFovSimulationEnabled(
+        OVRRuntimeSettings runtimeSettings,
+        bool enabled,
+        string source)
+    {
+        if (runtimeSettings == null || runtimeSettings.FovSimulationEnabled == enabled)
+        {
+            return;
+        }
+
+        Undo.RecordObject(runtimeSettings, "Changed Android FoV Simulation");
+        OVRRuntimeSettings.SetAndroidFovSimulationEnabled(runtimeSettings, enabled, source);
+    }
+
+    private static void SetAndroidFovSimulationDrawDesignAreaGuideline(
+        OVRRuntimeSettings runtimeSettings,
+        bool enabled)
+    {
+        if (runtimeSettings == null ||
+            runtimeSettings.FovSimulationDrawDesignAreaGuideline == enabled)
+        {
+            return;
+        }
+
+        Undo.RecordObject(runtimeSettings, "Changed VR Glasses Design Area Guideline");
+        OVRRuntimeSettings.SetAndroidFovSimulationDrawDesignAreaGuideline(
+            runtimeSettings,
+            enabled);
     }
 }

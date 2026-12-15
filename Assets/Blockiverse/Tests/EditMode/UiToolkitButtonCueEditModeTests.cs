@@ -41,7 +41,7 @@ namespace Blockiverse.Tests.EditMode
         // real cancels), and pinning it here would turn every future design tweak into a test
         // edit. Silence is the bug; the choice of sound is not this test's business.
         static readonly Regex CuePlayed = new(
-            @"BlockiverseUiFeedback\.Play\(|\bPlayFeedback\(|\bPlayCue\(", RegexOptions.Compiled);
+            @"BlockiverseUiFeedback\.Play\(|\bPlayUiFeedback\(|\bPlayFeedback\(|\bPlayCue\(", RegexOptions.Compiled);
 
         [Test]
         public void EveryScreenThatWiresAButtonPlaysAFeedbackCue()
@@ -64,7 +64,7 @@ namespace Blockiverse.Tests.EditMode
                 "These screens wire a button click but play no audio/haptic cue, so the button is "
                 + "silent in the headset while everything still 'works':\n  "
                 + string.Join("\n  ", silent)
-                + "\n\nAdd BlockiverseUiFeedback.Play(...) on the click callback (not on the public "
+                + "\n\nAdd PlayUiFeedback(...) on the click callback (not on the public "
                 + "Submit*/Cycle* seam — the EditMode tests drive those directly and must not need "
                 + "an audio rig).");
         }
@@ -92,6 +92,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(ButtonWiring.IsMatch("button.RegisterCallbackOnce<ClickEvent>(OnClicked);"), Is.True,
                 "Failed to see RegisterCallbackOnce — unused today, and the exact kind of new "
                 + "idiom that reopens the blind spot silently.");
+            Assert.That(CuePlayed.IsMatch("PlayUiFeedback(BlockiverseAudioCue.UiSelect);"), Is.True);
             Assert.That(CuePlayed.IsMatch("PlayCue(BlockiverseAudioCue.UiSelect);"), Is.True,
                 "Failed to see a played cue.");
             Assert.That(CuePlayed.IsMatch(

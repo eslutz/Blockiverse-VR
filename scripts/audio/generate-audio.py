@@ -4,10 +4,13 @@
 Everything here is synthesized from scratch — no sampled or third-party audio —
 so it is safe to ship as original Blockiverse material. Run from the repo root:
 
-    python3 scripts/audio/generate-audio.py
+    python3 scripts/audio/generate-audio.py  # NumPy for the environmental mix
 
 WHAT THIS WRITES INTO THE PROJECT (see SHIPPED_CLIPS below):
 
+  bandage.wav            Applying a field bandage.
+  quench.wav             Freshwater cooling an Emberflow source.
+  snow_wind_loop.wav     Snow moving on the wind.
   music_*.wav            The music bed. Deliberately kept original; the
                          production audio pass replaced the sound effects but
                          not the music.
@@ -29,14 +32,14 @@ import os
 import random
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from audio_asset_common import (  # noqa: E402
-    ROOT,
+from audio_asset_common import (
     AUDIO_DIR,
+    ROOT,
     SAMPLE_RATE,
     TARGET_PEAK,
-    stable_guid,
     write_audio_meta,
 )
 
@@ -628,7 +631,51 @@ def music_cave():
         melody_harmonics=BELL_HARMONICS, melody_release=3.4)
 
 
+def bandage():
+    """Two quiet pulls of woven material with a short press at the end."""
+    rng = random.Random(8302)
+    cloth = bass = 0.
+    output = []
+    for i in range(seconds_to_samples(.68)):
+        t = i / SAMPLE_RATE
+        _, cloth = filtered_noise(rng, cloth, 2900 + 1400 * tone(3, t))
+        bass += .058 * (cloth - bass)
+        tug = gaussian(t, .113, .056) + .62 * gaussian(t, .344, .063)
+        weave = .86 + .14 * tone(128 + 64 * t, t)
+        wrap = (cloth - bass) * tug * weave
+        press = (.26 * tone(165, t) + .44 * cloth) * gaussian(t, .536, .023)
+        output.append(wrap + press)
+    return finalize(output)
+
+
+def quench():
+    """Short boiling contact followed by a widening release of steam."""
+    rng = random.Random(23011)
+    duration = .74
+    size = seconds_to_samples(duration)
+    output = [0.] * size
+    stream = bottom = 0.
+    for i in range(size):
+        t = i / SAMPLE_RATE
+        _, stream = filtered_noise(rng, stream, 5500 - 3800 * t)
+        bottom += .16 * (stream - bottom)
+        intensity = .81 * envelope(t / duration, .035, .67) + .22 * gaussian(t, .20, .14)
+        output[i] = (stream - bottom) * intensity
+    for _ in range(54):
+        start = int(rng.random() ** 1.6 * size * .65)
+        frequency = rng.uniform(570, 3380)
+        width = rng.uniform(.004, .021)
+        level = (.10 + rng.random() * .25) * (1 - start / size)
+        for i in range(seconds_to_samples(width)):
+            t = i / SAMPLE_RATE
+            attack = envelope(t / width, .07, .37)
+            output[start + i] += tone(frequency * (1 + .61 * t / width), t) * attack * level
+    return finalize(output)
+
+
 CLIPS = {
+    "bandage": bandage(),
+    "quench": quench(),
     "block_break": block_break(),
     "block_place": block_place(),
     "ui_select": ui_pluck(659.25, accent=24.0),
@@ -691,6 +738,9 @@ def write_wav(path, samples):
 #
 # Maps output asset name -> CLIPS key.
 SHIPPED_CLIPS = {
+    "bandage": "bandage",
+    "quench": "quench",
+    "snow_wind_loop": "snow_wind_loop",
     "music_menu": "music_menu",
     "music_day": "music_day",
     "music_night": "music_night",
@@ -711,6 +761,16 @@ def write_clip(out_dir, asset_name, samples, relative_path=None):
     return path
 
 
+def write_environment_originals(out_dir):
+    """Keep the original comparison clips in CLIPS and master only the game versions."""
+    from environment_score import render
+
+    with tempfile.TemporaryDirectory(prefix="blockiverse-steam-") as work:
+        steam = write_clip(work, "quench", CLIPS["quench"])
+        render("quench", {"quench": steam}, os.path.join(out_dir, "quench.wav"))
+    render("snow_wind_loop", {}, os.path.join(out_dir, "snow_wind_loop.wav"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -721,8 +781,14 @@ def main():
 
     audio_dir = os.path.join(ROOT, AUDIO_DIR)
     os.makedirs(audio_dir, exist_ok=True)
+    write_environment_originals(audio_dir)
     for asset_name, clip_key in SHIPPED_CLIPS.items():
         relative_path = f"{AUDIO_DIR}/{asset_name}.wav"
+        if asset_name in ("quench", "snow_wind_loop"):
+            snow = asset_name == "snow_wind_loop"
+            write_audio_meta(relative_path, streaming=snow, force_mono=not snow, normalize=not snow)
+            print(f"wrote {relative_path}")
+            continue
         samples = CLIPS[clip_key]
         write_clip(audio_dir, asset_name, samples, relative_path)
         print(f"wrote {relative_path} ({len(samples)} samples)")

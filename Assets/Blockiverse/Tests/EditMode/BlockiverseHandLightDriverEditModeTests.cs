@@ -90,6 +90,31 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(BlockiverseHandLightDriver.BlendSeconds, Is.GreaterThan(0.0f));
         }
 
+        [TestCase(72)]
+        [TestCase(90)]
+        [TestCase(120)]
+        public void CaveBrightnessBlendsBetweenSamplesAndIsIndependentOfRefreshRate(int hz)
+        {
+            const float target = BlockiverseHandLightDriver.MinimumHandLight;
+            float light = 1f;
+            float dt = 1f / hz;
+            float first = BlockiverseHandLightDriver.BlendLight(light, target, dt);
+            Assert.That(first, Is.LessThan(1f).And.GreaterThan(0.8f));
+            Assert.That(BlockiverseHandLightDriver.BlendLight(first, target, dt), Is.LessThan(first));
+
+            for (int frame = 0; frame < hz / 2; frame++)
+                light = BlockiverseHandLightDriver.BlendLight(light, target, dt);
+            Assert.That(light, Is.EqualTo(target));
+            for (int frame = 0; frame < hz / 2; frame++)
+                light = BlockiverseHandLightDriver.BlendLight(light, 1f, dt);
+            Assert.That(light, Is.EqualTo(1f));
+
+            float step = BlockiverseHandLightDriver.BlendSeconds / hz;
+            for (int frame = 0; frame < hz; frame++)
+                light = BlockiverseHandLightDriver.BlendLight(light, target, step);
+            Assert.That(light, Is.EqualTo(target + (1f - target) * .1f).Within(0.0001f));
+        }
+
         [Test]
         public void TheFallbackHandMaterialKeepsItsShading()
         {

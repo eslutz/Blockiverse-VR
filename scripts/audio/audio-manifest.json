@@ -19,11 +19,6 @@
     }
   },
   "packs": {
-    "kenney_interface": {
-      "name": "Kenney — Interface Sounds",
-      "license": "cc0",
-      "path": "extract/kenney_interface-sounds/Audio"
-    },
     "kenney_ui": {
       "name": "Kenney — UI Audio",
       "license": "cc0",
@@ -74,7 +69,11 @@
       "start": 0,
       "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_soil_01",
+        "footstep_earth_01"
+      ]
     },
     {
       "cue": "footstep_soil_02",
@@ -84,7 +83,11 @@
       "start": 0,
       "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_soil_02",
+        "footstep_earth_02"
+      ]
     },
     {
       "cue": "footstep_soil_03",
@@ -94,7 +97,11 @@
       "start": 0,
       "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_soil_03",
+        "footstep_earth_03"
+      ]
     },
     {
       "cue": "footstep_soil_04",
@@ -104,7 +111,11 @@
       "start": 0,
       "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_soil_04",
+        "footstep_earth_04"
+      ]
     },
     {
       "cue": "footstep_stone_01",
@@ -234,7 +245,11 @@
       "start": 0.05,
       "duration": 0.28,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_gravelsand_01",
+        "footstep_earth_01"
+      ]
     },
     {
       "cue": "footstep_gravelsand_02",
@@ -244,7 +259,11 @@
       "start": 0.06,
       "duration": 0.28,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_gravelsand_02",
+        "footstep_earth_02"
+      ]
     },
     {
       "cue": "footstep_gravelsand_03",
@@ -254,7 +273,11 @@
       "start": 0.02,
       "duration": 0.26,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_gravelsand_03",
+        "footstep_earth_03"
+      ]
     },
     {
       "cue": "footstep_gravelsand_04",
@@ -264,7 +287,11 @@
       "start": 0,
       "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_gravelsand_04",
+        "footstep_earth_04"
+      ]
     },
     {
       "cue": "footstep_leaf_01",
@@ -274,7 +301,11 @@
       "start": 0,
       "duration": 0.32,
       "kind": "oneshot",
-      "gain_db": -3
+      "gain_db": -3,
+      "mix": [
+        "footstep_leaf_01",
+        "footstep_earth_01"
+      ]
     },
     {
       "cue": "footstep_leaf_02",
@@ -284,27 +315,39 @@
       "start": 0,
       "duration": 0.32,
       "kind": "oneshot",
-      "gain_db": -3
+      "gain_db": -3,
+      "mix": [
+        "footstep_leaf_02",
+        "footstep_earth_02"
+      ]
     },
     {
       "cue": "footstep_leaf_03",
-      "source": "extract/oga_tinyworlds_steps/mud02.ogg",
+      "source": "extract/oga_tinyworlds_steps/leaves02.ogg",
       "pack": "oga_steps",
       "license": "cc0",
       "start": 0,
-      "duration": 0.3,
+      "duration": 0.32,
       "kind": "oneshot",
-      "gain_db": -3
+      "gain_db": -3,
+      "mix": [
+        "footstep_leaf_03",
+        "footstep_earth_03"
+      ]
     },
     {
       "cue": "footstep_leaf_04",
-      "source": "extract/kenney_impact-sounds/Audio/footstep_grass_004.ogg",
-      "pack": "kenney_impact",
+      "source": "extract/oga_tinyworlds_steps/leaves01.ogg",
+      "pack": "oga_steps",
       "license": "cc0",
       "start": 0,
-      "duration": 0.3,
+      "duration": 0.32,
       "kind": "oneshot",
-      "gain_db": -4
+      "gain_db": -3,
+      "mix": [
+        "footstep_leaf_04",
+        "footstep_earth_04"
+      ]
     },
     {
       "cue": "footstep_water_01",
@@ -314,7 +357,12 @@
       "start": 0.0,
       "duration": 0.34,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "spray_start": 3.22,
+      "mix": [
+        "footstep_water_01",
+        "water_splash"
+      ]
     },
     {
       "cue": "footstep_water_02",
@@ -324,7 +372,11 @@
       "start": 1.06,
       "duration": 0.34,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "footstep_water_02",
+        "water_splash"
+      ]
     },
     {
       "cue": "footstep_water_03",
@@ -334,7 +386,12 @@
       "start": 2.1,
       "duration": 0.34,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "spray_start": 1.06,
+      "mix": [
+        "footstep_water_03",
+        "water_splash"
+      ]
     },
     {
       "cue": "footstep_water_04",
@@ -344,27 +401,171 @@
       "start": 3.22,
       "duration": 0.34,
       "kind": "oneshot",
+      "gain_db": -2,
+      "mix": [
+        "footstep_water_04",
+        "water_splash"
+      ]
+    },
+    {
+      "cue": "footstep_earth_01",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_grass_000.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
       "gain_db": -2
     },
     {
-      "cue": "block_break_soil",
-      "source": "raw/sonniss2019/Matt Script - You Me & Debris__impact_gritty_grit_sandy_dirt_dig_shovel_shingle_roof_02.flac",
-      "pack": "s2019",
-      "license": "sonniss",
-      "start": 0.02,
-      "duration": 0.34,
+      "cue": "footstep_earth_02",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_grass_001.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
       "kind": "oneshot",
-      "gain_db": 0
+      "gain_db": -2
     },
     {
-      "cue": "block_break_stone",
-      "source": "raw/sonniss2020/PMSFX - Rocky Impacts__PM_RI_Source_53 Rocks Impact Hit Single Stone.flac",
+      "cue": "footstep_earth_03",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_grass_002.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_earth_04",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_grass_003.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_glass_01",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_000.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_metal_01",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_000.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_glass_02",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_001.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_metal_02",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_001.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_glass_03",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_002.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_metal_03",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_002.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_glass_04",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_003.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_metal_04",
+      "source": "extract/kenney_impact-sounds/Audio/footstep_concrete_003.ogg",
+      "pack": "kenney_impact",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_sand_01",
+      "source": "raw/sonniss2020/PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_113 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac",
       "pack": "s2020",
       "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.42,
+      "start": 0.05,
+      "duration": 0.28,
       "kind": "oneshot",
-      "gain_db": 0
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_sand_02",
+      "source": "raw/sonniss2020/PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_14 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac",
+      "pack": "s2020",
+      "license": "sonniss",
+      "start": 0.06,
+      "duration": 0.28,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_sand_03",
+      "source": "raw/sonniss2020/PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_186 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac",
+      "pack": "s2020",
+      "license": "sonniss",
+      "start": 0.02,
+      "duration": 0.26,
+      "kind": "oneshot",
+      "gain_db": -2
+    },
+    {
+      "cue": "footstep_sand_04",
+      "source": "extract/oga_tinyworlds_steps/gravel.ogg",
+      "pack": "oga_steps",
+      "license": "cc0",
+      "start": 0,
+      "duration": 0.3,
+      "kind": "oneshot",
+      "gain_db": -2
     },
     {
       "cue": "block_break_gravelsand",
@@ -373,16 +574,6 @@
       "license": "sonniss",
       "start": 0.0,
       "duration": 0.4,
-      "kind": "oneshot",
-      "gain_db": 0
-    },
-    {
-      "cue": "block_break_wood",
-      "source": "raw/sonniss2019/Matt Script - You Me & Debris__wood_breaking_cracking_snapping_breaking_peeling_bones_break_snap_crack_13.flac",
-      "pack": "s2019",
-      "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.38,
       "kind": "oneshot",
       "gain_db": 0
     },
@@ -404,7 +595,10 @@
       "start": 0.0,
       "duration": 0.45,
       "kind": "oneshot",
-      "gain_db": 0
+      "gain_db": 0,
+      "mix": [
+        "block_break_glass"
+      ]
     },
     {
       "cue": "block_break_crystal",
@@ -424,7 +618,10 @@
       "start": 0.0,
       "duration": 0.42,
       "kind": "oneshot",
-      "gain_db": 0
+      "gain_db": 0,
+      "mix": [
+        "block_break_oremetal"
+      ]
     },
     {
       "cue": "block_break_snow",
@@ -437,26 +634,6 @@
       "gain_db": 0
     },
     {
-      "cue": "block_place_soil",
-      "source": "extract/kenney_impact-sounds/Audio/impactSoft_medium_000.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.24,
-      "kind": "oneshot",
-      "gain_db": -1
-    },
-    {
-      "cue": "block_place_stone",
-      "source": "extract/kenney_impact-sounds/Audio/impactPlate_light_000.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.24,
-      "kind": "oneshot",
-      "gain_db": -1
-    },
-    {
       "cue": "block_place_gravelsand",
       "source": "extract/kenney_impact-sounds/Audio/impactSoft_heavy_001.ogg",
       "pack": "kenney_impact",
@@ -464,17 +641,11 @@
       "start": 0,
       "duration": 0.24,
       "kind": "oneshot",
-      "gain_db": -1
-    },
-    {
-      "cue": "block_place_wood",
-      "source": "extract/kenney_impact-sounds/Audio/impactWood_light_000.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.24,
-      "kind": "oneshot",
-      "gain_db": -1
+      "gain_db": -1,
+      "mix": [
+        "block_place_gravelsand",
+        "footstep_gravelsand_02"
+      ]
     },
     {
       "cue": "block_place_leaf",
@@ -484,7 +655,11 @@
       "start": 0,
       "duration": 0.24,
       "kind": "oneshot",
-      "gain_db": -4
+      "gain_db": -4,
+      "mix": [
+        "block_place_leaf",
+        "footstep_leaf_02"
+      ]
     },
     {
       "cue": "block_place_glass",
@@ -546,218 +721,16 @@
       "gain_db": -1
     },
     {
-      "cue": "tool_hit_stone_01",
-      "source": "extract/kenney_impact-sounds/Audio/impactMining_001.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.3,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "tool_hit_stone_02",
-      "source": "extract/kenney_impact-sounds/Audio/impactMining_002.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.3,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "tool_hit_stone_03",
-      "source": "extract/kenney_impact-sounds/Audio/impactMining_003.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.3,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "tool_hit_soft_01",
-      "source": "raw/sonniss2020/PMSFX - STEPS Dry Grass & Shrubs__PM_SDGS_113 Footstep Step Dry Grass Shrubs Pine Needles Meadow .flac",
-      "pack": "s2020",
-      "license": "sonniss",
-      "start": 0.05,
-      "duration": 0.26,
-      "kind": "oneshot",
-      "gain_db": -1
-    },
-    {
-      "cue": "tool_hit_soft_02",
-      "source": "extract/kenney_impact-sounds/Audio/impactSoft_medium_003.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.26,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "tool_hit_soft_03",
-      "source": "extract/kenney_impact-sounds/Audio/impactSoft_heavy_003.ogg",
-      "pack": "kenney_impact",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.26,
-      "kind": "oneshot",
-      "gain_db": -2
-    },
-    {
-      "cue": "tool_wrong",
-      "source": "raw/sonniss2026/Cinematic Sound Design - System & UI Feedback Elements__Interface Deny Low Fat Dark.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.34,
-      "kind": "oneshot",
-      "gain_db": -2
-    },
-    {
-      "cue": "ui_select",
-      "source": "extract/kenney_interface-sounds/Audio/drop_003.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.19,
-      "kind": "oneshot",
-      "gain_db": -8,
-      "fade_in": 0.004,
-      "$comment": "Eric on device: the old select_004 beep was too loud and too sharp for a menu click. drop_003 measures 19 dB less high-frequency energy (-30.1 dB vs -10.7 dB above 4 kHz, relative to mean), which is what 'sharp' actually is; the gain drop handles loudness and the 4 ms fade-in blunts the attack transient. Source is unused elsewhere - the click must not double as another cue."
-    },
-    {
-      "cue": "ui_confirm",
-      "source": "extract/kenney_interface-sounds/Audio/confirmation_001.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.29,
-      "kind": "oneshot",
-      "gain_db": -7,
-      "fade_in": 0.006,
-      "$comment": "Eric on device: this was the sound he actually disliked - it fired on every menu navigation and drowned the click. Navigation no longer plays it at all (UiToolkitMenuHost); it is now reserved for a real confirmation, so it can afford to be gentle. confirmation_001 measures -33.2 dB high-frequency energy against confirmation_002's -10.1, and this cue had NO gain applied at all - the only one in the manifest without it, which is why it sat 8 dB hotter than everything around it."
-    },
-    {
-      "cue": "ui_cancel",
-      "source": "extract/kenney_interface-sounds/Audio/back_002.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.3,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "inventory_open",
-      "source": "extract/kenney_interface-sounds/Audio/open_001.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.36,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "inventory_close",
-      "source": "extract/kenney_interface-sounds/Audio/close_002.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.32,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "craft_success",
-      "source": "raw/sonniss2026/Cinematic Sound Design - UI Interaction Elements__Accept Boing Crunch.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.55,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "craft_fail",
-      "source": "raw/sonniss2026/Cinematic Sound Design - UI Interaction Elements__Deny Muted.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.45,
-      "kind": "oneshot",
-      "gain_db": -2
-    },
-    {
-      "cue": "pickup_item",
-      "source": "raw/sonniss2026/Cinematic Sound Design - UI Interaction Elements__Ting Coins.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.0,
-      "duration": 0.4,
-      "kind": "oneshot",
-      "gain_db": -2
-    },
-    {
-      "cue": "multiplayer_join",
-      "source": "extract/kenney_interface-sounds/Audio/maximize_006.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.45,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "multiplayer_leave",
-      "source": "extract/kenney_interface-sounds/Audio/minimize_006.ogg",
-      "pack": "kenney_interface",
-      "license": "cc0",
-      "start": 0,
-      "duration": 0.45,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "container_open",
-      "source": "raw/sonniss2019/Soundopolis - Household Doors HD__Nightstand_Old_Drawers_Wood_Open_x11_Fienup_001.flac",
-      "pack": "s2019",
-      "license": "sonniss",
-      "start": 0.3,
-      "duration": 0.5,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "container_close",
-      "source": "raw/sonniss2019/Soundopolis - Household Doors HD__Nightstand_Modern_Drawers_Wood_Close_x6_Fienup_001.flac",
-      "pack": "s2019",
-      "license": "sonniss",
-      "start": 0.25,
-      "duration": 0.45,
-      "kind": "oneshot"
-    },
-    {
       "cue": "torch_ignite",
       "source": "raw/sonniss2026/Ivo Vicic - Campfire - Bonfire FX__24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac",
       "pack": "s2026",
       "license": "sonniss",
       "start": 2.1,
       "duration": 0.55,
-      "kind": "oneshot"
-    },
-    {
-      "cue": "torch_loop",
-      "source": "raw/sonniss2026/Epic Stock Media - Synthesized Nature Loops and Sounds__FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.5,
-      "duration": 9.0,
-      "kind": "bed",
-      "channels": 1,
-      "crossfade": 1.2,
-      "gain_db": -6
-    },
-    {
-      "cue": "campfire_loop",
-      "source": "raw/sonniss2026/Ivo Vicic - Campfire - Bonfire FX__24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 70.0,
-      "duration": 14.0,
-      "kind": "bed",
-      "crossfade": 2.0,
-      "gain_db": -3
+      "kind": "oneshot",
+      "mix": [
+        "torch_ignite"
+      ]
     },
     {
       "cue": "rain_light_loop",
@@ -768,7 +741,10 @@
       "duration": 20.0,
       "kind": "bed",
       "crossfade": 2.5,
-      "gain_db": -3
+      "gain_db": -3,
+      "mix": [
+        "rain_light_loop"
+      ]
     },
     {
       "cue": "rain_heavy_loop",
@@ -779,18 +755,11 @@
       "duration": 20.0,
       "kind": "bed",
       "crossfade": 2.5,
-      "gain_db": -2
-    },
-    {
-      "cue": "snow_wind_loop",
-      "source": "raw/sonniss2026/Epic Stock Media - Synthesized Nature Loops and Sounds__WINDInt_Loop Weather Wind Whipping Constricted Flow Turbulent 01_ESM_SNLS.flac",
-      "pack": "s2026",
-      "license": "sonniss",
-      "start": 0.3,
-      "duration": 6.0,
-      "kind": "bed",
-      "crossfade": 1.2,
-      "gain_db": -4
+      "gain_db": -2,
+      "mix": [
+        "rain_light_loop",
+        "rain_heavy_loop"
+      ]
     },
     {
       "cue": "thunder_near",
@@ -814,7 +783,11 @@
       "kind": "oneshot",
       "channels": 2,
       "gain_db": -4,
-      "fade_out": 0.5
+      "fade_out": 0.5,
+      "mix": [
+        "thunder_near",
+        "thunder_far"
+      ]
     },
     {
       "cue": "day_ambience_loop",
@@ -825,7 +798,10 @@
       "duration": 24.0,
       "kind": "bed",
       "crossfade": 3.0,
-      "gain_db": -5
+      "gain_db": -5,
+      "mix": [
+        "day_ambience_loop"
+      ]
     },
     {
       "cue": "night_ambience_loop",
@@ -836,7 +812,10 @@
       "duration": 24.0,
       "kind": "bed",
       "crossfade": 3.0,
-      "gain_db": -6
+      "gain_db": -6,
+      "mix": [
+        "night_ambience_loop"
+      ]
     },
     {
       "cue": "cave_ambience_loop",
@@ -847,7 +826,10 @@
       "duration": 22.0,
       "kind": "bed",
       "crossfade": 3.0,
-      "gain_db": -5
+      "gain_db": -5,
+      "mix": [
+        "cave_ambience_loop"
+      ]
     },
     {
       "cue": "player_hurt",
@@ -888,7 +870,10 @@
       "license": "sonniss",
       "start": 0.0,
       "duration": 1.1,
-      "kind": "oneshot"
+      "kind": "oneshot",
+      "mix": [
+        "water_splash"
+      ]
     },
     {
       "cue": "swim_stroke",
@@ -898,7 +883,11 @@
       "start": 0.0,
       "duration": 0.7,
       "kind": "oneshot",
-      "gain_db": -3
+      "gain_db": -3,
+      "mix": [
+        "swim_stroke",
+        "water_splash"
+      ]
     },
     {
       "cue": "water_scoop",
@@ -908,7 +897,11 @@
       "start": 0.2,
       "duration": 0.8,
       "kind": "oneshot",
-      "gain_db": -2
+      "gain_db": -2,
+      "mix": [
+        "water_scoop",
+        "swim_stroke"
+      ]
     },
     {
       "cue": "submerged_loop",
@@ -934,7 +927,10 @@
       "channels": 1,
       "crossfade": 1.5,
       "gain_db": -5,
-      "semitones": -7
+      "semitones": -7,
+      "mix": [
+        "emberflow_loop"
+      ]
     },
     {
       "cue": "eat",
@@ -964,7 +960,70 @@
       "license": "cc0",
       "start": 0,
       "duration": 0.34,
-      "kind": "oneshot"
+      "kind": "oneshot",
+      "mix": [
+        "landing",
+        "footstep_earth_03",
+        "footstep_wood_01"
+      ]
+    },
+    {
+      "cue": "wind_loop",
+      "kind": "bed",
+      "mix": [
+        "day_ambience_loop"
+      ]
+    },
+    {
+      "cue": "swim_stroke_02",
+      "kind": "oneshot",
+      "mix": [
+        "swim_stroke",
+        "water_splash"
+      ]
+    },
+    {
+      "cue": "swim_stroke_03",
+      "kind": "oneshot",
+      "mix": [
+        "swim_stroke",
+        "water_splash"
+      ]
     }
-  ]
+  ],
+  "fire_recordings": {
+    "campfire_loop": {
+      "sha256": "f0f457049b9ef98fc56c8664acfdb2ea035d715f9a0b553e004a9a47e0fae424",
+      "sources": [
+        "https://freesound.org/people/TheWoodlandNomad/sounds/363093/",
+        "https://freesound.org/people/Sadiquecat/sounds/800660/",
+        "https://freesound.org/people/FunWithSound/sounds/588401/"
+      ]
+    },
+    "torch_loop": {
+      "sha256": "b625dddf1179bf1394f28132fc9822bc7e5f88b7828e512b362bcf749792df0e",
+      "sources": [
+        "https://freesound.org/people/Sadiquecat/sounds/800660/",
+        "https://freesound.org/people/myLoop/sounds/852107/"
+      ]
+    },
+    "ember_pop_01": {
+      "sha256": "a0f695bf62ad6d83f96671bd5c010ac516bf57ef9f0c49c40c175cd30b576e76",
+      "sources": [
+        "https://freesound.org/people/FunWithSound/sounds/588401/"
+      ]
+    },
+    "ember_pop_02": {
+      "sha256": "2695011e6deeb56ac90074e6ab4c358086c1c6d7c3f5555cf6f3c2fca22aa6fe",
+      "sources": [
+        "https://freesound.org/people/TheWoodlandNomad/sounds/363093/"
+      ]
+    },
+    "ember_pop_03": {
+      "sha256": "26894c8c7112333ebc2f42337801a89bad8c7925bfb214ede308198481ee67f4",
+      "sources": [
+        "https://freesound.org/people/Sadiquecat/sounds/800660/"
+      ]
+    }
+  }
 }

@@ -27,6 +27,7 @@ using System.Reflection;
 using Meta.XR.Editor.Reflection;
 using UnityEditor;
 using UnityEngine;
+using Meta.XR.Compat;
 
 namespace Meta.XR.AI.AgentBridge
 {
@@ -228,7 +229,7 @@ namespace Meta.XR.AI.AgentBridge
             try
             {
                 // Get all loaded assemblies
-                var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+                var assemblies = OVRUnityObjectCompat.GetLoadedAssemblies();
 
                 foreach (var assembly in assemblies)
                 {

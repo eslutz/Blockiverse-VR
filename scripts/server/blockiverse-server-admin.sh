@@ -13,13 +13,15 @@
 # accidentally expose), but it means you cannot reach it with curl, and `nc` is not installed on a
 # minimal Debian server. Hence this helper: it uses whichever of python3 / socat / nc -U exists.
 #
-# Override the socket with BLOCKIVERSE_ADMIN_SOCKET, or --socket <path>.
+# Match admin.socket_path or the server's default under world.dir.
+# BLOCKIVERSE_ADMIN_SOCKET remains a legacy client-only alias.
 #
 # Exit codes: 0 command sent and answered, 1 no command given, 2 no usable client tool,
 #             3 socket missing or unreachable.
 set -eu
 
-SOCKET="${BLOCKIVERSE_ADMIN_SOCKET:-/var/lib/blockiverse-server/admin.sock}"
+WORLD="${BLOCKIVERSE_WORLD_DIR:-/var/lib/blockiverse-server}"
+SOCKET="${BLOCKIVERSE_ADMIN_SOCKET_PATH:-${BLOCKIVERSE_ADMIN_SOCKET:-$WORLD/admin.sock}}"
 
 if [ "${1:-}" = "--socket" ]; then
   [ $# -ge 2 ] || { echo "--socket needs a path" >&2; exit 1; }
@@ -39,7 +41,7 @@ if [ ! -S "$SOCKET" ]; then
   {
     echo "No admin socket at $SOCKET"
     echo "The server creates it inside its world directory once it is running."
-    echo "If the world directory is elsewhere, pass --socket <path> or set BLOCKIVERSE_ADMIN_SOCKET."
+    echo "If the world directory is elsewhere, pass --socket <path> or set BLOCKIVERSE_ADMIN_SOCKET_PATH."
   } >&2
   exit 3
 fi

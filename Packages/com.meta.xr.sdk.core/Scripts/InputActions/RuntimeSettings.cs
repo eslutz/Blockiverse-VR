@@ -194,7 +194,7 @@ namespace Meta.XR.InputActions
         /// The Interaction Profile these actions should be used with.
         /// See the OpenXR spec for info on Interaction Profiles and the Action system in general.
         /// </summary>
-        [InlineLink("https://registry.khronos.org/OpenXR/specs/1.0/html/xrspec.html#semantic-path-interaction-profiles")]
+        [InlineLink("https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#semantic-path-interaction-profiles")]
         [Tooltip("The interaction profile of the device these actions should be applied to.")]
         public string InteractionProfile;
 

@@ -3,7 +3,8 @@
 --- !u!129 &1
 PlayerSettings:
   m_ObjectHideFlags: 0
-  serializedVersion: 30
+  m_BuildProfilePlayerSettings: {fileID: 0}
+  serializedVersion: 32
   productGUID: c08cd974e230a488ba89b5a9a54b6650
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
@@ -45,6 +46,7 @@ PlayerSettings:
   defaultScreenHeight: 1080
   defaultScreenWidthWeb: 960
   defaultScreenHeightWeb: 600
+  webProgressiveAssetLoading: 0
   m_StereoRenderingPath: 2
   m_ActiveColorSpace: 1
   unsupportedMSAAFallback: 0
@@ -73,7 +75,15 @@ PlayerSettings:
   androidRenderOutsideSafeArea: 1
   androidUseSwappy: 1
   androidRequestedVisibleInsets: 0
+  m_AndroidWindowInsets:
+    2:
+      overlapping: 0
+      appearance: 0
+    1:
+      overlapping: 0
+      appearance: 0
   androidSystemBarsBehavior: 2
+  androidSystemBarsBackground: 0
   androidDisplayOptions: 1
   androidBlitType: 0
   androidResizeableActivity: 1
@@ -182,6 +192,7 @@ PlayerSettings:
   AndroidBundleVersionCode: 209332236
   AndroidMinSdkVersion: 32
   AndroidTargetSdkVersion: 34
+  AndroidCompileSdkVersion: 34000000
   AndroidPreferredInstallLocation: 0
   AndroidPreferredDataLocation: 1
   aotOptions: 
@@ -198,11 +209,11 @@ PlayerSettings:
   VertexChannelCompressionMask: 4054
   iPhoneSdkVersion: 988
   iOSSimulatorArchitecture: 0
-  iOSTargetOSVersionString: 15.0
+  iOSTargetOSVersionString: 16.0
   tvOSSdkVersion: 0
   tvOSSimulatorArchitecture: 0
   tvOSRequireExtendedGameController: 0
-  tvOSTargetOSVersionString: 15.0
+  tvOSTargetOSVersionString: 16.0
   VisionOSSdkVersion: 0
   VisionOSTargetOSVersionString: 1.0
   xcodeProjectType: 0
@@ -258,7 +269,6 @@ PlayerSettings:
   VisionOSManualSigningProvisioningProfileType: 0
   appleEnableAutomaticSigning: 0
   iOSRequireARKit: 0
-  iOSAutomaticallyDetectAndAddCapabilities: 1
   appleEnableProMotion: 0
   shaderPrecisionModel: 0
   clonedFromGUID: 00000000000000000000000000000000
@@ -285,10 +295,10 @@ PlayerSettings:
   androidAppCategory: 3
   useAndroidAppCategory: 1
   androidAppCategoryOther: 
-  AndroidEnableTango: 0
   androidEnableBanner: 1
   androidUseLowAccuracyLocation: 0
   androidUseCustomKeystore: 0
+  androidRenderServiceUseVirtualDisplay: 0
   m_AndroidBanners:
   - width: 320
     height: 180
@@ -300,6 +310,12 @@ PlayerSettings:
   AndroidAppBundleSizeToValidate: 200
   AndroidReportGooglePlayAppDependencies: 1
   androidSymbolsSizeThreshold: 800
+  androidIconSourceType: 1
+  androidAdaptiveIconVectorDrawableBackground: {fileID: 4900000, guid: 86e8db14c2754edd880862323e09269f, type: 3}
+  androidAdaptiveIconVectorDrawableForeground: {fileID: 4900000, guid: 50642a8497094ce78f8630d8ca4a5769, type: 3}
+  androidAdaptiveIconVectorDrawableMonochrome: {fileID: 4900000, guid: 5713a10595484bc59a069047c5f891e8, type: 3}
+  androidAdaptiveBannerVectorDrawableBackground: {fileID: 0}
+  androidAdaptiveBannerVectorDrawableForeground: {fileID: 0}
   m_BuildTargetIcons:
   - m_BuildTarget: 
     m_Icons:
@@ -386,11 +402,13 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 432
       m_Height: 432
       m_Kind: 2
       m_SubKind: 
     - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 324
@@ -400,11 +418,13 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 216
       m_Height: 216
       m_Kind: 2
       m_SubKind: 
     - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 162
@@ -414,6 +434,7 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 108
       m_Height: 108
       m_Kind: 2
@@ -421,9 +442,45 @@ PlayerSettings:
     - m_Textures:
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
       m_Width: 81
       m_Height: 81
       m_Kind: 2
+      m_SubKind: 
+    - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      m_Width: 640
+      m_Height: 360
+      m_Kind: 3
+      m_SubKind: 
+    - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      m_Width: 480
+      m_Height: 270
+      m_Kind: 3
+      m_SubKind: 
+    - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      m_Width: 320
+      m_Height: 180
+      m_Kind: 3
+      m_SubKind: 
+    - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      m_Width: 240
+      m_Height: 135
+      m_Kind: 3
+      m_SubKind: 
+    - m_Textures:
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      - {fileID: 2800000, guid: a7184a73e67f4e688ee627ea6a34c6d9, type: 3}
+      m_Width: 160
+      m_Height: 90
+      m_Kind: 3
       m_SubKind: 
   m_BuildTargetBatching:
   - m_BuildTarget: Android
@@ -432,6 +489,7 @@ PlayerSettings:
   - m_BuildTarget: Standalone
     m_StaticBatching: 1
     m_DynamicBatching: 0
+  m_UseLegacyStaticBatchingDefault: 1
   m_BuildTargetShaderSettings: []
   m_BuildTargetGraphicsJobs:
   - m_BuildTarget: AndroidPlayer
@@ -442,6 +500,11 @@ PlayerSettings:
   m_BuildTargetGraphicsAPIs:
   - m_BuildTarget: AndroidPlayer
     m_APIs: 15000000i
+    m_UGKFlags: 00000000i
+    m_Automatic: 0
+  - m_BuildTarget: WindowsStandaloneSupport
+    m_APIs: 0200000012000000i
+    m_UGKFlags: 0000000000000000i
     m_Automatic: 0
   m_DefaultShaderChunkSizeInMB: 16
   m_DefaultShaderChunkCount: 0
@@ -459,7 +522,10 @@ PlayerSettings:
   m_BuildTargetGroupLightmapSettings: []
   m_BuildTargetGroupLoadStoreDebugModeSettings: []
   m_BuildTargetNormalMapEncoding: []
-  m_BuildTargetDefaultTextureCompressionFormat: []
+  m_BuildTargetDefaultTextureCompressionFormat:
+  - serializedVersion: 3
+    m_BuildTarget: Android
+    m_Formats: 03000000i
   playModeTestRunnerEnabled: 0
   runPlayModeTestAsEditModeTest: 0
   actionOnDotNetUnhandledException: 1
@@ -619,6 +685,10 @@ PlayerSettings:
   switchUpgradedPlayerSettingsToNMETA: 0
   switchCaStoreSource: 0
   switchCaStoreFilePath: 
+  switchStorageMode: 0
+  switchStorageMounts: []
+  switchPersistentDataPathMountName: 
+  switchTemporaryCachePathMountName: 
   ps4NPAgeRating: 12
   ps4NPTitleSecret: 
   ps4NPTrophyPackPath: 
@@ -727,10 +797,9 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
-  webProgressiveAssetLoading: 0
   scriptingDefineSymbols:
-    Android: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING;USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS;APP_UI_EDITOR_ONLY
-    Standalone: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING;USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS;SENTIS_ANALYTICS_ENABLED
+    Android: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING;USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS
+    Standalone: OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING;USE_INPUT_SYSTEM_POSE_CONTROL;USE_STICK_CONTROL_THUMBSTICKS
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
@@ -753,6 +822,7 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
+  windowsCopyVCRuntime: 1
   metroPackageName: Blockiverse-VR
   metroPackageVersion: 
   metroCertificatePath: 

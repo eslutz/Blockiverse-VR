@@ -51,7 +51,7 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
-        public void GeneratedNetworkManagerPrefabCarriesTheLanDiscoveryComponent()
+        public void GeneratedNetworkManagerPrefabCarriesLanDiscoveryAndEnvironmentRelay()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.NetworkManagerPrefabPath);
             Assert.That(prefab, Is.Not.Null);
@@ -59,6 +59,7 @@ namespace Blockiverse.Tests.Networking.EditMode
             // Discovery lives here rather than on the LAN panel because a host has to keep
             // beaconing while the panel is closed.
             Assert.That(prefab.GetComponent<BlockiverseLanDiscovery>(), Is.Not.Null);
+            Assert.That(prefab.GetComponent<MultiplayerEnvironmentRelay>(), Is.Not.Null);
             Assert.That(prefab.GetComponent<NetworkManager>(), Is.Not.Null);
         }
     }

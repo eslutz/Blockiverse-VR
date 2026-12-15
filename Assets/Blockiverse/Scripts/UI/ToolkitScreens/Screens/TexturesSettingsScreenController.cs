@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // Settings > Textures. Lists the four built-in sets and any installed packs, and applies a
+    // Settings > Textures. Lists the shipped sets and any installed packs, and applies a
     // choice to the LIVE world -- no reload, no chunk re-mesh.
     //
     // Why a screen rather than another row on the New World cycler, which would have been cheaper:
@@ -19,7 +19,7 @@ namespace Blockiverse.UI
     [UiToolkitScreen(
         MenuActions.TexturesSettingsScreen,
         "Assets/Blockiverse/UI/Documents/TexturesSettingsScreen.uxml",
-        800, 1428, UiToolkitPlacementProfile.Menu)]
+        1020, 696, UiToolkitPlacementProfile.Menu)]
     public sealed class TexturesSettingsScreenController : UiToolkitScreenController
     {
         VisualElement builtInList;
@@ -32,9 +32,6 @@ namespace Blockiverse.UI
         const string CanonicalValueKeyPrefix = "ui.value.canonical.";
 
         readonly List<Button> rowButtons = new();
-
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
 
         public override string ScreenId => MenuActions.TexturesSettingsScreen;
 
@@ -93,13 +90,13 @@ namespace Blockiverse.UI
 
         public void RequestClose()
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiCancel);
             DispatchAction(MenuActions.TexturesSettingsClose);
         }
 
         void OnRefreshClicked()
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiSelect);
             Rebuild();
         }
 
@@ -131,7 +128,7 @@ namespace Blockiverse.UI
             if (emptyLabel != null)
                 emptyLabel.style.display = installed.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
-            MarkSelected(selected);
+            MarkSelected(BlockiverseTexturePackLibrary.Resolve(selected).EffectiveToken);
         }
 
         // Author, version, tile size and licence on one line. Composed from sanitised manifest
@@ -183,7 +180,7 @@ namespace Blockiverse.UI
 
         void OnRowSelected(string token)
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiSetting);
 
             // Both, deliberately. The preference is what a NEW world or a multiplayer join will
             // use; the session controller applies it to the world currently loaded and writes it

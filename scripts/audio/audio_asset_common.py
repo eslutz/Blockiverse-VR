@@ -1,26 +1,49 @@
 #!/usr/bin/env python3
-"""Shared asset-writing rules for the two Blockiverse audio pipelines.
+"""Shared asset-writing rules for the Blockiverse audio pipelines.
 
-Blockiverse has two audio pipelines that must agree on how a clip lands in the
+Blockiverse has three audio pipelines that must agree on how a clip lands in the
 Unity project:
 
-  generate-audio.py     synthesizes the original music bed and the classic block
-                        cues kept behind the Classic Block Sounds setting.
+  generate-audio.py     synthesizes the music, bandage, snow wind, quench and the
+                        two sounds for Classic Block Sounds.
+  generate-journal.py   renders the original interaction effects.
   build-audio-assets.py processes licensed third-party source recordings into
                         the shipping sound-effect cues.
 
-Both write into `Assets/Blockiverse/Audio`, so both must derive GUIDs the same
+All write into `Assets/Blockiverse/Audio`, so all must derive GUIDs the same
 way and emit `.meta` files Unity reads identically. That logic lives here rather
 than being duplicated, because a GUID disagreement between the two silently
 breaks every serialized clip reference on the XR rig prefab.
 """
+import array
 import hashlib
 import os
+import sys
+import wave
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 AUDIO_DIR = "Assets/Blockiverse/Audio"
 SAMPLE_RATE = 44100
 TARGET_PEAK = 0.82
+
+
+def read_mono(path):
+    with wave.open(str(path), "rb") as src:
+        params = src.getparams()
+        if (params.nchannels, params.sampwidth, params.framerate) != (1, 2, SAMPLE_RATE):
+            raise ValueError(f"{path} expected a 44.1 kHz mono 16-bit source")
+        data = array.array("h", src.readframes(params.nframes))
+    if sys.byteorder != "little":
+        data.byteswap()
+    return params, data
+
+
+def write_pcm(path, params, data):
+    if sys.byteorder != "little":
+        data.byteswap()
+    with wave.open(str(path), "wb") as dest:
+        dest.setparams(params)
+        dest.writeframes(data.tobytes())
 
 
 def stable_guid(relative_path):
@@ -44,7 +67,7 @@ def audio_meta_text(relative_path, streaming=False, force_mono=True, normalize=T
                 Off for beds, which play non-spatially and lose their sense of
                 space when folded down.
     normalize   On for one-shots, which the pipeline levels to a common peak.
-                Off for beds: Unity's import normalize re-levels professionally
+                Off for mastered Journal cues, footsteps and beds: Unity's import normalize re-levels professionally
                 mastered source and flattens the quiet-to-loud relationship that
                 makes a bed sound like a place rather than a texture.
     """

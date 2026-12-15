@@ -7,16 +7,14 @@ proves the synthesis is still reproducible (ruleset §7) — nothing more. The c
 that guards what players actually hear is `validate-audio-assets.py`, which reads
 the files on disk.
 
-The generator still synthesizes the full original cue set, but only the music bed
-and the classic block cues are written into `Assets/`; the rest of the catalog was
-replaced by licensed production audio. Both halves are asserted below: the whole
-catalog stays renderable, and the shipped subset stays correct.
+The generator writes the music bed, classic edits, bandage, snow and quench to
+`Assets/`. The rest of the catalog remains available for comparison with
+the licensed production recordings.
 """
 import importlib.util
 import math
 import pathlib
 import unittest
-
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERATOR_PATH = ROOT / "scripts" / "audio" / "generate-audio.py"
@@ -48,7 +46,7 @@ class GeneratedAudioTests(unittest.TestCase):
         ]
         self.assertEqual(milestone_generators, [])
 
-    def test_shipped_clips_are_limited_to_music_and_classic_cues(self):
+    def test_shipped_clips_are_limited_to_original_sounds(self):
         """The generator must not write over production audio.
 
         Before this split, any run of generate-audio.py overwrote all 34 cues in
@@ -62,6 +60,9 @@ class GeneratedAudioTests(unittest.TestCase):
                 "music_day",
                 "music_night",
                 "music_cave",
+                "quench",
+                "snow_wind_loop",
+                "bandage",
                 "classic_block_break",
                 "classic_block_place",
             },
@@ -109,6 +110,8 @@ class GeneratedAudioTests(unittest.TestCase):
                 "music_day",
                 "music_night",
                 "music_cave",
+                "quench",
+                "bandage",
             },
         )
 
@@ -151,6 +154,8 @@ class GeneratedAudioTests(unittest.TestCase):
             "music_day": (28.0, 40.0),
             "music_night": (30.0, 40.0),
             "music_cave": (30.0, 40.0),
+            "quench": (.72, .76),
+            "bandage": (.66, .70),
         }
 
         for name, (minimum, maximum) in expected_duration_ranges.items():

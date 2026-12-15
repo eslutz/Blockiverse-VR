@@ -27,7 +27,7 @@ using Unity.Collections.LowLevel.Unsafe;
 /// (Obsolete) The payload type of an <see cref="OVRMarkerPayload"/>.
 /// </summary>
 /// <remarks>
-/// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
+/// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
 ///
 /// For an <see cref="OVRAnchor"/> that supports the <see cref="OVRMarkerPayload"/> component, this enum is used to
 /// indicate how you should interpret the payload's data.
@@ -67,7 +67,7 @@ partial class OVRExtensions
     /// (Obsolete) Determines whether a <see cref="OVRMarkerPayloadType"/> refers to a QR Code.
     /// </summary>
     /// <remarks>
-    /// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
+    /// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
     /// </remarks>
     /// <param name="value">The <see cref="OVRMarkerPayloadType"/> to test.</param>
     /// <returns>Returns `true` if <paramref name="value"/> is a QR Code; otherwise, `false`.</returns>
@@ -85,7 +85,7 @@ partial class OVRExtensions
 /// (Obsolete) Represents a marker payload (QR Code) associated with an <see cref="OVRAnchor"/>.
 /// </summary>
 /// <remarks>
-/// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
+/// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
 ///
 /// Anchors with a payload support this component type. In order to access an anchor's payload, first get this component
 /// from the <see cref="OVRAnchor"/>, as in the following example:

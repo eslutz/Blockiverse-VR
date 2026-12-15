@@ -1,3 +1,5 @@
+using Blockiverse.Core;
+using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using UnityEngine;
 
@@ -22,9 +24,12 @@ namespace Blockiverse.Gameplay
 
         [SerializeField] CharacterController characterController;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
+        SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
         [SerializeField] BlockiverseGaitCycle gaitCycle;
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
 
+        BlockiverseWaterView waterView;
         Vector3 lastPosition;
         bool wasGrounded;
         float peakFallSpeed;
@@ -41,17 +46,24 @@ namespace Blockiverse.Gameplay
                 gaitCycle = gait;
 
             if (world != null)
-                worldManager = world;
+                worldBinding.Assign(ref worldManager, world);
 
-            Subscribe();
+            if (isActiveAndEnabled)
+                Subscribe();
         }
 
         void OnEnable()
         {
             ResolveReferences();
-            lastPosition = transform.position;
-            wasGrounded = gaitCycle != null && gaitCycle.IsGrounded;
+            ResetLanding();
             Subscribe();
+        }
+
+        public void ResetLanding()
+        {
+            lastPosition = transform.position;
+            peakFallSpeed = 0f;
+            wasGrounded = gaitCycle != null && gaitCycle.IsGrounded;
         }
 
         void OnDisable()
@@ -61,17 +73,16 @@ namespace Blockiverse.Gameplay
 
         void ResolveReferences()
         {
+            waterView = GetComponent<BlockiverseWaterView>();
             if (characterController == null)
                 characterController = GetComponent<CharacterController>() ?? GetComponentInParent<CharacterController>();
 
-            if (audioCuePlayer == null)
-                audioCuePlayer = GetComponent<BlockiverseAudioCuePlayer>() ?? FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+            audioBinding.Resolve(this, ref audioCuePlayer);
 
             if (gaitCycle == null)
                 gaitCycle = GetComponent<BlockiverseGaitCycle>() ?? GetComponentInParent<BlockiverseGaitCycle>();
 
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>();
+            worldBinding.Resolve(this, ref worldManager);
 
             // Rigs generated before the gait cycle existed still need one; the bootstrapper puts it
             // on the prefab, this only covers a stale prefab at runtime.
@@ -87,7 +98,7 @@ namespace Blockiverse.Gameplay
             if (subscribed || gaitCycle == null)
                 return;
 
-            gaitCycle.Footfall += OnFootfall;
+            gaitCycle.Footfall += PlaySurfaceStep;
             subscribed = true;
         }
 
@@ -102,72 +113,171 @@ namespace Blockiverse.Gameplay
             subscribed = false;
 
             if (gaitCycle != null)
-                gaitCycle.Footfall -= OnFootfall;
+                gaitCycle.Footfall -= PlaySurfaceStep;
         }
 
-        void OnFootfall()
+        // The server already relays the accepted pose to other authorized
+        // players. One tracker per rendered peer avoids a step RPC and any
+        // dependence on how quickly its avatar interpolates toward that pose.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ListenForRemotePlayers()
         {
-            if (audioCuePlayer == null)
+            BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= TrackRemote;
+            BlockiverseNetworkAvatarRig.RemoteClientRigSpawned += TrackRemote;
+        }
+
+        static void TrackRemote(BlockiverseNetworkAvatarRig rig)
+        {
+            var tracker = new RemoteFootstepTracker();
+            BlockiverseLocomotionFeedback local = null;
+            AudioListener listener = null;
+
+            void OnPose(BlockiverseNetworkAvatarRig.AvatarPose pose)
+            {
+                if (!BlockiverseRuntimeState.InTitleWorld && !BlockiverseRuntimeState.IsGamePaused &&
+                    BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform player))
+                {
+                    if (local == null || local.transform != player)
+                    {
+                        local = player.GetComponent<BlockiverseLocomotionFeedback>();
+                        listener = player.GetComponentInChildren<AudioListener>();
+                    }
+                    if (local != null && local.isActiveAndEnabled && listener != null && listener.isActiveAndEnabled &&
+                        local.audioCuePlayer != null && local.audioCuePlayer.isActiveAndEnabled && local.worldManager != null)
+                    {
+                        if (tracker.TryContact(local.worldManager.World, listener.transform.position,
+                            pose, Time.unscaledTimeAsDouble, out var surface, out var foot))
+                            local.audioCuePlayer.PlayFootstepAt(surface, foot);
+                        return;
+                    }
+                }
+                tracker.Reset();
+            }
+
+            void Detach()
+            {
+                rig.RemotePoseAccepted -= OnPose;
+                rig.RigDespawned -= Detach;
+            }
+
+            rig.RemotePoseAccepted += OnPose;
+            rig.RigDespawned += Detach;
+        }
+
+        public void PlaySurfaceStep() => PlayContact(false);
+
+        public void PlayTeleportArrival() => PlayContact(true);
+
+        void PlayContact(bool arrived)
+        {
+            // A late contact can outlive a support collider or arrive after swim entry.
+            // Surface banks already handle missing clips. A missing floor is silent.
+            if (!isActiveAndEnabled || !TryGetGroundSample(out var surface, out Vector3 footPoint))
                 return;
 
-            // Spatial, under the feet, using the bank for whatever is being walked
-            // on. Falls back to the flat bank when the world is not resolvable
-            // (menu states, a rig running without a world).
-            if (TryGetGroundSample(out BlockiverseSurfaceFamily surface, out Vector3 footPoint))
+            if (surface == BlockiverseSurfaceFamily.Water)
+            {
+                if (waterView != null && waterView.isActiveAndEnabled)
+                    waterView.EmitSurfaceContact(footPoint + Vector3.up * FeetSampleHeightMeters);
+            }
+            else if (arrived && TryGetComponent(out BlockiverseVfxCuePlayer effects) && effects.isActiveAndEnabled)
+                effects.PlayCue(BlockiverseVfxCue.TeleportArrivalPuff, footPoint);
+
+            if (audioCuePlayer != null && audioCuePlayer.isActiveAndEnabled)
                 audioCuePlayer.PlayFootstepAt(surface, footPoint);
-            else
-                audioCuePlayer.PlayCue(BlockiverseAudioCue.Footstep);
         }
 
-        // The block directly beneath the capsule base, translated into the surface
-        // family its footstep bank is keyed on. Sampled from the collision capsule
-        // rather than the rig transform so it stays correct while crouching and
-        // under real-player-height tracking, both of which move the capsule
-        // relative to the origin — the same reasoning as the vitals fluid probe.
         bool TryGetGroundSample(out BlockiverseSurfaceFamily surface, out Vector3 footPoint)
         {
             surface = BlockiverseSurfaceFamily.Soil;
             footPoint = transform.position;
 
-            if (characterController == null)
+            if (characterController == null || !characterController.enabled || !characterController.gameObject.activeInHierarchy)
                 return false;
 
             Bounds bounds = characterController.bounds;
             footPoint = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
 
-            VoxelWorld world = worldManager != null ? worldManager.World : null;
+            return TryResolveSurface(worldManager != null ? worldManager.World : null, bounds, out surface);
+        }
+
+        /// <summary>Use the nearest actual support inside the capsule's circular footprint.
+        /// Resolve on each contact, including the first step after a material boundary.</summary>
+        public static bool TryResolveSurface(VoxelWorld world, Bounds capsule, out BlockiverseSurfaceFamily surface)
+        {
+            surface = BlockiverseSurfaceFamily.Soil;
             if (world == null)
                 return false;
 
-            // Standing water is checked FIRST, at the feet rather than below them. Wading, the
-            // player stands on the solid block underneath the water, so the ground sample below the
-            // capsule reads that block and never the fluid — which left the Water footstep bank
-            // unreachable and shallow water sounding like dry land.
-            var feetPoint = new Vector3(bounds.center.x, bounds.min.y + FeetSampleHeightMeters, bounds.center.z);
-            BlockPosition feetCell = CreativeInteractionController.ToBlockPosition(feetPoint);
-            if (world.Bounds.Contains(feetCell) && FluidBlocks.IsFluid(world.GetBlock(feetCell)))
-            {
-                surface = BlockiverseSurfaceFamily.Water;
+            float x = capsule.center.x;
+            float z = capsule.center.z;
+            int cx = Mathf.FloorToInt(x);
+            int cz = Mathf.FloorToInt(z);
+            int floorY = Mathf.FloorToInt(capsule.min.y - GroundSampleDepthMeters);
+            var contact = new Vector3(x, capsule.min.y + FeetSampleHeightMeters, z);
+            float radius = Mathf.Min(capsule.extents.x, capsule.extents.z);
+            float best = float.PositiveInfinity;
+            var registry = BlockRegistry.Default;
+
+            // Resolve the center first. At an exact boundary two blocks can be
+            // equidistant, and whichever is below the new center must win.
+            if (TrySampleColumn(world, registry, cx, cz, floorY, contact, out surface))
                 return true;
+
+            for (int bx = Mathf.FloorToInt(x - radius); bx <= Mathf.FloorToInt(x + radius); bx++)
+            for (int bz = Mathf.FloorToInt(z - radius); bz <= Mathf.FloorToInt(z + radius); bz++)
+            {
+                if (bx == cx && bz == cz)
+                    continue;
+                float deltaX = x - Mathf.Clamp(x, bx, bx + 1);
+                float deltaZ = z - Mathf.Clamp(z, bz, bz + 1);
+                float distance = deltaX * deltaX + deltaZ * deltaZ;
+                if (distance > radius * radius || distance >= best)
+                    continue;
+
+                if (TrySampleColumn(world, registry, bx, bz, floorY, contact, out var nearby))
+                {
+                    best = distance;
+                    surface = nearby;
+                }
             }
 
-            var samplePoint = new Vector3(bounds.center.x, bounds.min.y - GroundSampleDepthMeters, bounds.center.z);
-            BlockPosition cell = CreativeInteractionController.ToBlockPosition(samplePoint);
-            if (!world.Bounds.Contains(cell))
+            return best < float.PositiveInfinity;
+        }
+
+        static bool TrySampleColumn(VoxelWorld world, BlockRegistry registry, int x, int z,
+            int floorY, Vector3 contact, out BlockiverseSurfaceFamily surface)
+        {
+            surface = BlockiverseSurfaceFamily.Soil;
+            var ground = new BlockPosition(x, floorY, z);
+            if (!world.Bounds.Contains(ground))
+                return false;
+            BlockId block = world.GetBlock(ground);
+            if (!registry.TryGet(block, out BlockDefinition definition) || !definition.HasGroundCollider)
                 return false;
 
-            BlockId block = world.GetBlock(cell);
-            if (block == BlockRegistry.Air)
-                return false;
+            int feetY = Mathf.FloorToInt(contact.y);
+            var feet = new BlockPosition(x, feetY, z);
+            if (feetY > floorY && world.Bounds.Contains(feet))
+            {
+                BlockId cover = world.GetBlock(feet);
+                if (cover == BlockRegistry.FallenLeaves || cover == BlockRegistry.MossCarpet ||
+                    cover == BlockRegistry.SnowLichen || BlockRegistry.SnowDepth(cover) > 0 ||
+                    (FluidSurface.TrySample(world, feet, contact.x, contact.y, contact.z, out var family) && family != FluidFamily.Emberflow))
+                    block = cover;
+            }
 
-            surface = BlockiverseBlockFeedbackCues.SurfaceForBlock(BlockRegistry.Default, block);
+            surface = BlockiverseBlockFeedbackCues.SurfaceForBlock(registry, block);
             return true;
         }
 
         void Update()
         {
-            if (gaitCycle == null)
+            if (gaitCycle == null || !gaitCycle.isActiveAndEnabled || gaitCycle.IsSuppressed)
+            {
+                ResetLanding();
                 return;
+            }
 
             Vector3 position = transform.position;
             Vector3 delta = position - lastPosition;
@@ -188,12 +298,11 @@ namespace Blockiverse.Gameplay
             // silent; footstep cues need no equivalent check because a suppressed gait raises no
             // Footfall events at all.
             // Landing now has its own weightier cue rather than borrowing a footstep.
-            if (grounded && !wasGrounded && !gaitCycle.IsSuppressed && peakFallSpeed > LandingMinFallSpeed)
+            if (grounded && !wasGrounded && peakFallSpeed > LandingMinFallSpeed)
             {
-                if (audioCuePlayer != null && TryGetGroundSample(out _, out Vector3 landPoint))
+                if (audioCuePlayer != null && audioCuePlayer.isActiveAndEnabled &&
+                    TryGetGroundSample(out _, out Vector3 landPoint))
                     audioCuePlayer.PlayCueAt(BlockiverseAudioCue.Landing, landPoint);
-                else
-                    audioCuePlayer?.PlayCue(BlockiverseAudioCue.Landing);
             }
 
             if (grounded)

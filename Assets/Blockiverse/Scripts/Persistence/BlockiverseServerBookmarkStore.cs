@@ -56,41 +56,101 @@ namespace Blockiverse.Persistence
     public static class BlockiverseServerBookmarkStore
     {
         public const int MaxBookmarks = 16;
+        const int FileLimitMiB = 1;
         public const string FileName = "servers.json";
 
-        static string ResolvePath() => Path.Combine(Application.persistentDataPath, FileName);
+        static string ResolvePath() => Path.Combine(BlockiversePlayerStorage.Root, FileName);
 
-        public static IReadOnlyList<BlockiverseServerBookmark> Load()
+        public static IReadOnlyList<BlockiverseServerBookmark> Load() =>
+            TryLoad(out var servers) ? servers : Array.Empty<BlockiverseServerBookmark>();
+
+        const string RememberPasswordsKey = "Blockiverse.Multiplayer.RememberRoomPasswords";
+
+        public static bool RememberPasswords => BlockiversePlayerStorage.GetInt(RememberPasswordsKey, 1) == 1;
+
+        // Called after an explicit confirmation. Clear every stored password, including
+        // duplicate and older records outside the displayed rows. Preserve endpoint order,
+        // certificate pins and nicknames, and leave reconnect identities alone.
+        public static bool TrySetRememberPasswords(bool remember)
         {
+            if (!remember)
+            {
+                if (!TryRead(out var raw))
+                    return false;
+
+                bool changed = false;
+                foreach (var entry in raw)
+                {
+                    if (entry == null || string.IsNullOrEmpty(entry.secret))
+                        continue;
+                    entry.secret = string.Empty;
+                    changed = true;
+                }
+                if (changed && !TrySave(raw))
+                    return false;
+            }
+
+            BlockiversePlayerStorage.SetInt(RememberPasswordsKey, remember ? 1 : 0);
+            BlockiversePlayerStorage.Save();
+            return true;
+        }
+
+        static bool TryLoad(out List<BlockiverseServerBookmark> servers)
+        {
+            servers = new List<BlockiverseServerBookmark>();
+            if (!TryRead(out var raw))
+                return false;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool allowPasswords = RememberPasswords;
+            foreach (BlockiverseServerBookmark entry in raw)
+            {
+                if (entry == null || !BlockiverseServerAddress.TryParse(entry.address, out var address))
+                    continue;
+                entry.address = address.ToString();
+                if (!seen.Add(address.EndpointKey))
+                    continue;
+                if (!allowPasswords)
+                    entry.secret = string.Empty;
+                servers.Add(entry);
+                if (servers.Count == MaxBookmarks)
+                    break;
+            }
+            return true;
+        }
+
+        static bool TryRead(out List<BlockiverseServerBookmark> servers)
+        {
+            servers = new List<BlockiverseServerBookmark>();
             try
             {
                 string path = ResolvePath();
                 if (!File.Exists(path))
-                    return Array.Empty<BlockiverseServerBookmark>();
+                    return true;
 
-                var file = JsonUtility.FromJson<BlockiverseServerBookmarkFile>(File.ReadAllText(path));
-                return file?.servers ?? new List<BlockiverseServerBookmark>();
+                string json = BoundedJsonFile.Read(path, FileLimitMiB);
+                var file = JsonUtility.FromJson<BlockiverseServerBookmarkFile>(json);
+                if (file?.servers == null)
+                    return false;
+                servers = file.servers;
+                return true;
             }
             catch (Exception exception)
             {
-                // A corrupt bookmark file must not stop a player reaching the menu; they can still
-                // type an address.
-                BlockiverseLog.Warning(
-                    BlockiverseLogCategory.Persistence,
-                    $"Could not read remembered servers: {exception.Message}");
-                return Array.Empty<BlockiverseServerBookmark>();
+                // Parser messages may contain bookmark contents, including room secrets.
+                BlockiverseLog.Warning(BlockiverseLogCategory.Persistence,
+                    $"Could not read remembered servers ({exception.GetType().Name}).");
+                return false;
             }
         }
 
-        /// <summary>Bookmark for an address, or null. Address comparison is case-insensitive.</summary>
         public static BlockiverseServerBookmark Find(string address)
         {
-            if (string.IsNullOrWhiteSpace(address))
+            if (!BlockiverseServerAddress.TryParse(address, out var parsed))
                 return null;
 
             foreach (BlockiverseServerBookmark entry in Load())
             {
-                if (entry != null && string.Equals(entry.address, address, StringComparison.OrdinalIgnoreCase))
+                if (parsed.Matches(entry.address))
                     return entry;
             }
 
@@ -100,35 +160,28 @@ namespace Blockiverse.Persistence
         // Records a successful join. Existing entries for the same address are moved to the front
         // rather than duplicated, so the list reflects recency without growing. Security fields
         // (secret, TLS) survive the move: passing null keeps what the entry already holds, so a
-        // plain re-join never wipes a stored secret.
+        // re-join keeps the secret only when the transport setting still matches.
         public static void Remember(string address, string nickname = null, string secret = null,
             bool? useTls = null, string tlsServerName = null, string tlsPinnedCaPem = null)
         {
-            if (string.IsNullOrWhiteSpace(address))
+            // A failed read must not turn the next join into a destructive reset.
+            if (!BlockiverseServerAddress.TryParse(address, out var parsed) || !TryLoad(out var servers))
                 return;
 
+            address = parsed.ToString();
             try
             {
-                var servers = new List<BlockiverseServerBookmark>(Load());
-                BlockiverseServerBookmark existing = null;
-                foreach (BlockiverseServerBookmark entry in servers)
-                {
-                    if (entry != null && string.Equals(entry.address, address, StringComparison.OrdinalIgnoreCase))
-                    {
-                        existing = entry;
-                        break;
-                    }
-                }
-
-                servers.RemoveAll(entry =>
-                    entry != null && string.Equals(entry.address, address, StringComparison.OrdinalIgnoreCase));
+                BlockiverseServerBookmark existing = servers.Find(entry => parsed.Matches(entry.address));
+                if (existing != null)
+                    servers.Remove(existing);
 
                 var refreshed = new BlockiverseServerBookmark(
                     string.IsNullOrWhiteSpace(nickname) ? (existing?.nickname ?? address) : nickname.Trim(),
                     address,
                     DateTimeOffset.UtcNow.ToUnixTimeSeconds())
                 {
-                    secret = secret ?? existing?.secret ?? string.Empty,
+                    secret = !RememberPasswords ? string.Empty : secret ?? (existing != null && (!useTls.HasValue || useTls.Value == existing.useTls)
+                        ? existing.secret : null) ?? string.Empty,
                     useTls = useTls ?? existing?.useTls ?? false,
                     tlsServerName = tlsServerName ?? existing?.tlsServerName ?? string.Empty,
                     tlsPinnedCaPem = tlsPinnedCaPem ?? existing?.tlsPinnedCaPem ?? string.Empty,
@@ -138,59 +191,43 @@ namespace Blockiverse.Persistence
                 if (servers.Count > MaxBookmarks)
                     servers.RemoveRange(MaxBookmarks, servers.Count - MaxBookmarks);
 
-                Save(servers);
+                TrySave(servers);
             }
             catch (Exception exception)
             {
                 BlockiverseLog.Warning(
                     BlockiverseLogCategory.Persistence,
-                    $"Could not remember server '{address}': {exception.Message}");
+                    $"Could not remember server ({exception.GetType().Name}).");
             }
         }
 
         public static void Forget(string address)
         {
-            var servers = new List<BlockiverseServerBookmark>(Load());
-            if (servers.RemoveAll(entry =>
-                    entry != null && string.Equals(entry.address, address, StringComparison.OrdinalIgnoreCase)) > 0)
+            if (!BlockiverseServerAddress.TryParse(address, out var parsed) || !TryLoad(out var servers))
+                return;
+            if (servers.RemoveAll(entry => parsed.Matches(entry.address)) > 0)
             {
-                Save(servers);
+                TrySave(servers);
             }
         }
 
-        static void Save(List<BlockiverseServerBookmark> servers)
+        static bool TrySave(List<BlockiverseServerBookmark> servers)
         {
             string path = ResolvePath();
-            string temporary = path + ".tmp";
 
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
-                File.WriteAllText(temporary, JsonUtility.ToJson(
-                    new BlockiverseServerBookmarkFile { servers = servers }, prettyPrint: true));
-
-                // Replace rather than overwrite: an interrupted write leaves the previous list
-                // intact instead of a truncated one.
-                if (File.Exists(path))
-                    File.Replace(temporary, path, destinationBackupFileName: null);
-                else
-                    File.Move(temporary, path);
+                string json = JsonUtility.ToJson(
+                    new BlockiverseServerBookmarkFile { servers = servers }, prettyPrint: true);
+                BoundedJsonFile.Write(path, json, FileLimitMiB);
+                return true;
             }
             catch (Exception exception)
             {
-                BlockiverseLog.Warning(
-                    BlockiverseLogCategory.Persistence,
-                    $"Could not write remembered servers: {exception.Message}");
-
-                try
-                {
-                    if (File.Exists(temporary))
-                        File.Delete(temporary);
-                }
-                catch (Exception)
-                {
-                    // Nothing further to do; the previous file is still the good one.
-                }
+                BlockiverseLog.Warning(BlockiverseLogCategory.Persistence,
+                    $"Could not write remembered servers ({exception.GetType().Name}).");
+                return false;
             }
         }
     }

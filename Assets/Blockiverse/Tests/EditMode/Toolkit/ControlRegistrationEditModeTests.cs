@@ -46,13 +46,14 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         // AudioSettingsScreenController toggles that are correctly wired through the second form.
         //
         //   RegisterToggle(field, handler)          -- the comfort screen's helper
-        //   field.RegisterValueChangedCallback(...) -- the audio screen's direct form
+        //   field.RegisterValueChangedCallback(...) -- direct registration, including
+        //   field?.RegisterValueChangedCallback(...) on the LAN screen
         static readonly Regex RegisteredToggle = new(
-            @"(?<!Un)RegisterToggle\s*\(\s*(\w+)|(\w+)\s*\.\s*RegisterValueChangedCallback",
+            @"(?<!Un)RegisterToggle\s*\(\s*(\w+)|(\w+)\s*\??\.\s*RegisterValueChangedCallback",
             RegexOptions.Compiled);
 
         static readonly Regex UnregisteredToggle = new(
-            @"UnregisterToggle\s*\(\s*(\w+)|(\w+)\s*\.\s*UnregisterValueChangedCallback",
+            @"UnregisterToggle\s*\(\s*(\w+)|(\w+)\s*\??\.\s*UnregisterValueChangedCallback",
             RegexOptions.Compiled);
 
         static HashSet<string> FieldsIn(Regex pattern, string source) =>
@@ -85,6 +86,15 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         }
 
         [Test]
+        public void DetectsConditionalAndDirectSubscriptionsSeparately()
+        {
+            const string source = "a?.RegisterValueChangedCallback(A); b.RegisterValueChangedCallback(B); "
+                + "a?.UnregisterValueChangedCallback(A); c.UnregisterValueChangedCallback(C);";
+            Assert.That(FieldsIn(RegisteredToggle, source), Is.EquivalentTo(new[] { "a", "b" }));
+            Assert.That(FieldsIn(UnregisteredToggle, source), Is.EquivalentTo(new[] { "a", "c" }));
+        }
+
+        [Test]
         public void EveryResolvedToggleIsRegisteredForChangeCallbacks()
         {
             var offenders = new List<string>();
@@ -102,15 +112,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
 
                 HashSet<string> registered = FieldsIn(RegisteredToggle, source);
 
-                // A screen that registers NOTHING is reading its toggles on demand rather than
-                // pushing on change, which is a legitimate design — LanMultiplayerScreenController
-                // reads its encryption toggle at the moment the player presses Host or Join, so
-                // there is nothing to apply until then and a change callback would have nothing to
-                // do. The defect is INCONSISTENCY: a screen that registers most of its toggles and
-                // silently misses one, which is what shipped on the comfort screen.
-                if (registered.Count == 0)
-                    continue;
-
+                // Every current screen has live toggle behavior. Do not skip a screen
+                // when its last registration disappears or changes syntax.
                 foreach (Match match in resolved)
                 {
                     togglesChecked++;

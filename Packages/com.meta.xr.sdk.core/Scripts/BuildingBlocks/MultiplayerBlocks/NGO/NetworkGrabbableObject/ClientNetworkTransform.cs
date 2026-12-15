@@ -33,9 +33,31 @@ namespace Meta.XR.MultiplayerBlocks.NGO
     [DisallowMultipleComponent]
     public class ClientNetworkTransform : NetworkTransform
     {
+        /// <summary>
+        /// Makes the transform owner-authoritative, so the owning client sends the transform updates instead of the server.
+        /// </summary>
+        /// <returns>Always <c>false</c>.</returns>
         protected override bool OnIsServerAuthoritative()
         {
             return false;
+        }
+
+        /// <summary>
+        /// Updates which instance has authority over the transform when the ownership of the networked object changes.
+        /// </summary>
+        /// <param name="previous">The client ID of the previous owner.</param>
+        /// <param name="current">The client ID of the new owner.</param>
+        protected override void OnOwnershipChanged(ulong previous, ulong current)
+        {
+            base.OnOwnershipChanged(previous, current);
+
+            // Netcode for GameObjects 1.12.0 reports the new owner as the previous owner on the host after the host
+            // hands ownership to a client, so the base class never drops the host's authority and the host keeps
+            // overwriting the new owner's transform updates.
+            if (CanCommitToTransform && !IsOwner)
+            {
+                Initialize();
+            }
         }
     }
 }

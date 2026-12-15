@@ -15,7 +15,7 @@
     "Oculus.AvatarSDK2",
     "Oculus.VR.Editor",
     "Unity.InputSystem",
-    "Unity.Netcode.Editor",
+    "Unity.Netcode.GameObjects.Editor",
     "Unity.Netcode.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",

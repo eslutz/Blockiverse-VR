@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) Meta Platforms, Inc. and affiliates.
  * All rights reserved.
  *
@@ -26,6 +26,7 @@ using Meta.XR.Util;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEngine;
+using Meta.XR.Compat;
 
 namespace Meta.XR.Samples.Editor
 {
@@ -156,7 +157,7 @@ namespace Meta.XR.Samples.Editor
         internal static Dictionary<string, HashSet<string>> FindAllMetaCodeSamplesAttributes()
         {
             var codeSamples = new Dictionary<string, HashSet<string>>();
-            var assemblies = System.AppDomain.CurrentDomain.GetAssemblies();
+            var assemblies = OVRUnityObjectCompat.GetLoadedAssemblies();
             foreach (var assembly in assemblies)
             {
                 foreach (var type in assembly.TryGetTypes())

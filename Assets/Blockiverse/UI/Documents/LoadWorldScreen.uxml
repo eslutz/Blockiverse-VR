@@ -15,6 +15,19 @@
             </engine:Label>
         </engine:VisualElement>
 
+        <engine:VisualElement name="bv-no-worlds" class="worlds-empty" picking-mode="Ignore">
+            <engine:VisualElement name="bv-empty-art" class="worlds-empty__art" picking-mode="Ignore" />
+            <engine:Label name="bv-no-worlds-label" text="No saved worlds yet" class="hs-heading" picking-mode="Ignore">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.no_worlds" />
+                </Bindings>
+            </engine:Label>
+            <engine:Button name="bv-first-world" text="New World" class="hs-button hs-button--primary">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.action.title.new_world" />
+                </Bindings>
+            </engine:Button>
+        </engine:VisualElement>
         <engine:ScrollView name="bv-save-list" class="hs-screen__content" mode="Vertical">
             <engine:Button name="bv-save-1" class="hs-button hs-figures" />
             <engine:Button name="bv-save-2" class="hs-button hs-figures" />

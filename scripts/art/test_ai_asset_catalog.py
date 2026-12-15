@@ -30,6 +30,42 @@ class AssetCatalogTests(unittest.TestCase):
         self.assertIn("Tundra", fern["scatter_biomes"])
         self.assertIn("Highlands", fern["ruleset_habitat"])
 
+    def test_rig_binds_each_catalog_item_to_its_own_imported_sprite(self):
+        bindings = catalog.rig_sprite_guids(ROOT)
+        items = {key: asset for (category, key), asset in self.assets.items() if category == "icons"}
+        self.assertCountEqual(bindings, items)
+        self.assertEqual(len(set(bindings.values())), len(items))
+        for item_id, asset in items.items():
+            self.assertTrue(asset["rig_sprite_bound"], item_id)
+            self.assertFalse(asset["missing_art"], item_id)
+
+    def test_sprite_lookup_stops_at_sibling_fields_and_keeps_empty_slots(self):
+        second = "a" * 32
+        rig = (
+            "  m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseItemIconLibrary\n"
+            "  unrelated:\n  - other\n"
+            "  itemIds:\n  - berry_cluster\n  - raw_paletin\n"
+            "  sprites:\n  - {fileID: 0}\n"
+            f"  - {{fileID: 21300000, guid: {second}, type: 3}}\n"
+            "  atlasMaterial: {fileID: 0}\n"
+            "  silhouettes:\n  - Id: berry_cluster\n    Mask: 01ab\n"
+            "--- !u!114 &2\n  itemIds:\n  - another_item\n"
+        )
+        with patch.object(catalog, "read", return_value=rig):
+            self.assertEqual(catalog.rig_sprite_guids(ROOT), {"raw_paletin": second})
+
+    def test_unrelated_lists_cannot_conceal_missing_sprites_or_duplicate_ids(self):
+        for item, extra in (("berry_cluster", "  - {fileID: 0}\n"), ("raw_paletin", "")):
+            rig = (
+                "  m_EditorClassIdentifier: Example.BlockiverseItemIconLibrary\n"
+                f"  itemIds:\n  - berry_cluster\n  - {item}\n"
+                "  sprites:\n  - {fileID: 0}\n"
+                f"{extra}  silhouettes:\n  - Id: raw_paletin\n"
+            )
+            with self.subTest(item=item), patch.object(catalog, "read", return_value=rig):
+                with self.assertRaisesRegex(ValueError, "misaligned or duplicate"):
+                    catalog.rig_sprite_guids(ROOT)
+
     def test_opaque_icon_is_detected_as_a_quality_gap(self):
         item = {"id": "deepmantle", "name": "Deepmantle", "item_kind": "Resource", "block_id": None}
         target = catalog.ITEM_ART / "deepmantle.png"

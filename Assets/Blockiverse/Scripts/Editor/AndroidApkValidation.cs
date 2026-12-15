@@ -5,13 +5,36 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Blockiverse.Core;
 using Blockiverse.Survival;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.EngineDiagnostics;
 
 namespace Blockiverse.Editor
 {
+#if UNITY_ANDROID
+    // With vector layers Unity 6.7 ignores the legacy textures in PlayerSettings
+    // and generates its own logo for consumers that read only the PNG.
+    internal sealed class AndroidLauncherIcon : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder => 0;
+
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            var module = new DirectoryInfo(path);
+            if (module.Name != "unityLibrary" || module.Parent == null)
+                throw new BuildFailedException("Unrecognized Unity Android library directory.");
+            string icon = Path.Combine(module.Parent.FullName, "launcher", "src", "main", "res",
+                "mipmap-mdpi", "app_icon.png");
+            if (!File.Exists(icon) || (File.GetAttributes(icon) & FileAttributes.ReparsePoint) != 0)
+                throw new BuildFailedException("Expected the generated Android launcher PNG.");
+            File.Copy(BlockiverseProject.AppIconPath, icon, overwrite: true);
+        }
+    }
+#endif
+
     // The Meta SDK's order-zero callback stages its examples in StreamingAssets. Leave
     // imported SDK sources alone and remove only the two copies made during this build.
     internal sealed class AndroidSamplePresetPreflight : IPreprocessBuildWithReport
@@ -37,9 +60,36 @@ namespace Blockiverse.Editor
         };
         public int callbackOrder => 1;
 
+        // As of 6.7 the old project-wide opt-out no longer sets this flag.
+        // Fresh CI workers have their own Android profile under Library.
+        internal static void ConfigureQuestDiagnostics()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new BuildFailedException("Switch to Android before configuring Quest diagnostics.");
+
+            if (EngineDiagnosticsSettings.enabled)
+                EngineDiagnosticsSettings.enabled = false;
+            VerifyDiagnosticsDisabled(EngineDiagnosticsSettings.enabled);
+        }
+
+        public static void VerifyDiagnosticsDisabled(bool enabled)
+        {
+            if (enabled)
+                throw new BuildFailedException("Disable Diagnostic Data Collection in the active Android build profile.");
+        }
+
         public void OnPreprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.Android) return;
+
+            // Check again at the player boundary, including direct Editor builds.
+            VerifyDiagnosticsDisabled(EngineDiagnosticsSettings.enabled);
+            UnityEngine.Debug.Log("Quest player profile verified with Unity diagnostic data collection disabled.");
+            // SDK 210 opts development APKs into its media-projection service at
+            // order zero. The project uses the desktop simulator operator only.
+            const string plugin = "Packages/com.meta.xr.sdk.core/Plugins/Android/XrApiLayer_METAX_operator_unity_android.aar";
+            if (AssetImporter.GetAtPath(plugin) is PluginImporter androidOperator)
+                androidOperator.SetIncludeInBuildDelegate(_ => false);
             foreach (string path in StagedPresets)
                 if (File.Exists(path) && !AssetDatabase.DeleteAsset(path))
                     throw new BuildFailedException($"Could not remove the SDK's staged copy of {path}.");
@@ -56,6 +106,8 @@ namespace Blockiverse.Editor
                     throw new BuildFailedException($"APK is missing {required}.");
             foreach (var entry in zip.Entries)
             {
+                if (entry.Name.IndexOf("XrApiLayer_METAX_operator", StringComparison.OrdinalIgnoreCase) >= 0)
+                    throw new BuildFailedException("APK contains the Meta XR Operator device service.");
                 if (entry.Name.StartsWith("PresetAvatars_", StringComparison.OrdinalIgnoreCase) &&
                     entry.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     throw new BuildFailedException($"APK includes SDK sample archive {entry.FullName}.");
@@ -66,6 +118,71 @@ namespace Blockiverse.Editor
             }
             if (missing.Count > 0)
                 throw new BuildFailedException("APK missing equipped tools: " + string.Join(", ", missing.OrderBy(id => id)));
+            VerifyLauncher(zip);
+        }
+
+        // aapt can losslessly recode a PNG. Compare the decoded icon instead of
+        // trusting the source settings, file name, compressed bytes or dimensions.
+        static void VerifyLauncher(ZipArchive zip)
+        {
+            if (!(zip.GetEntry("res/mipmap-anydpi-v26/app_icon.xml")?.Length > 0))
+                throw new BuildFailedException("APK is missing the adaptive launcher icon.");
+            var entry = zip.GetEntry("res/mipmap-mdpi-v4/app_icon.png");
+            if (entry == null || entry.Length == 0 || entry.Length > 4 * 1024 * 1024)
+                throw new BuildFailedException("APK is missing a usable launcher PNG.");
+            using var bytes = new MemoryStream();
+            using (var input = entry.Open()) input.CopyTo(bytes);
+            byte[] source = File.ReadAllBytes(BlockiverseProject.AppIconPath);
+            byte[] png = bytes.ToArray();
+            if (png.SequenceEqual(source)) return;
+            var expected = new UnityEngine.Texture2D(2, 2);
+            var actual = new UnityEngine.Texture2D(2, 2);
+            try
+            {
+                if (!UnityEngine.ImageConversion.LoadImage(expected, source) ||
+                    !UnityEngine.ImageConversion.LoadImage(actual, png) ||
+                    expected.width != actual.width || expected.height != actual.height ||
+                    !expected.GetPixels32().SequenceEqual(actual.GetPixels32()))
+                    throw new BuildFailedException("APK launcher PNG differs from the Blockiverse app icon.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(expected);
+                UnityEngine.Object.DestroyImmediate(actual);
+            }
+        }
+
+        // Check the merged APK. The source manifest alone misses permissions that
+        // Unity and Android libraries add during Gradle export.
+        public static void VerifyNetworkPermissions(string dump)
+        {
+            bool internet = false;
+            foreach (string line in dump.Split('\n'))
+            {
+                string text = line.Trim();
+                if (!text.StartsWith("uses-permission", StringComparison.Ordinal))
+                    continue;
+                Match match = Regex.Match(text, @"\bname='([^']+)'");
+                string permission = match.Groups[1].Value;
+                if (permission == "android.permission.INTERNET")
+                    internet = true;
+                else if (permission != "android.permission.ACCESS_NETWORK_STATE")
+                    throw new BuildFailedException($"Unexpected Android permission declaration {text}.");
+            }
+            if (!internet)
+                throw new BuildFailedException("APK is missing the Android internet permission.");
+        }
+
+        static string ValidateWithSdk(string executable, string arguments)
+        {
+            var start = new ProcessStartInfo(executable, arguments)
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using var process = Process.Start(start);
+            string output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new BuildFailedException($"Android SDK validation failed in {Path.GetFileName(executable)}.");
+            return output;
         }
 
         internal static void Verify(string apk)
@@ -80,13 +197,12 @@ namespace Blockiverse.Editor
                 .Select(dir => Path.Combine(dir, "lib", "apksigner.jar")).FirstOrDefault(File.Exists);
             if (signer == null) throw new BuildFailedException($"Android APK signer missing under {sdk}.");
             string java = Path.Combine(jdk, "bin", Environment.OSVersion.Platform == PlatformID.Win32NT ? "java.exe" : "java");
-            var start = new ProcessStartInfo(java, $"-jar \"{signer}\" verify --verbose \"{Path.GetFullPath(apk)}\"")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
-            using var process = Process.Start(start);
-            string output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            if (process.ExitCode != 0) throw new BuildFailedException($"Android SDK signature verification failed for {apk}.");
-            UnityEngine.Debug.Log($"Verified Android APK contents and signature: {apk}\n{output}");
+            string buildTools = Path.GetDirectoryName(Path.GetDirectoryName(signer));
+            string aapt = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt.exe" : "aapt");
+            string fullPath = Path.GetFullPath(apk);
+            VerifyNetworkPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""));
+            string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose \"{fullPath}\"");
+            UnityEngine.Debug.Log($"Verified Android APK contents, permissions and signature: {apk}\n{output}");
 #else
             throw new BuildFailedException("Select Android as the active build target to verify the APK signature.");
 #endif

@@ -1,61 +1,56 @@
-/*
- * Survival crafting screen — layout only. Every colour, spacing step, font size and focus
- * treatment resolves from Tokens.uss through Base.uss; this sheet arranges the Hearthstone
- * pieces for a 1000x760 panel and adds nothing to the design system.
- */
-
-#bv-crafting-header {
+.cr-row {
     flex-direction: row;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
 }
 
-#bv-crafting-title {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
+.cr-list { width: 382px; }
 
-#bv-crafting-close {
-    flex-shrink: 0;
-    margin-left: var(--hs-space-3);
-}
-
-/* A recipe row is one wide button: output icon, then the marker + recipe text. */
-.crafting-recipe-row {
+.cr-recipe {
     flex-direction: row;
     align-items: center;
-    -unity-text-align: middle-left;
+    justify-content: flex-start;
+    padding: 4px 10px;
+    height: 78px;
+    margin: 5px 0;
 }
 
-.crafting-recipe-icon {
-    width: var(--hs-space-6);
-    height: var(--hs-space-6);
-    margin-right: var(--hs-space-3);
+.cr-icon {
+    height: 52px;
+    width: 52px;
     flex-shrink: 0;
+    margin-right: var(--hs-space-2);
     -unity-background-scale-mode: scale-to-fit;
 }
 
-.crafting-recipe-label {
-    flex-grow: 1;
-    flex-shrink: 1;
+.cr-label {
+    font-size: var(--hs-type-body);
     white-space: normal;
     -unity-text-align: middle-left;
+    color: var(--hs-ink);
 }
 
-.crafting-paging-row {
-    flex-direction: row;
-    align-items: center;
-}
+.cr-recipe.hs-button--selected .cr-label { color: var(--hs-on-accent); }
 
-.crafting-page-button {
-    flex-shrink: 0;
-}
+.cr-page { width: 76px; padding: 0; }
 
-.crafting-page-label {
+.cr-detail {
     flex-grow: 1;
-    -unity-text-align: middle-center;
+    flex-basis: 0;
+    margin-left: var(--hs-space-4);
+    min-height: 510px;
+    justify-content: flex-start;
 }
 
-#bv-crafting-status {
+.cr-state {
     flex-grow: 1;
+    white-space: normal;
+    -unity-text-align: lower-left;
+    padding-bottom: var(--hs-space-2);
+    color: var(--hs-accent);
 }
+
+.cr-state--blocked { color: var(--hs-oxide-text); }
+.cr-pinned { flex-grow: 1; flex-basis: 0; -unity-text-align: middle-center; }
+.cr-pin { min-width: 152px; }
+.cr-craft { flex-grow: 1; margin-left: var(--hs-space-3); }

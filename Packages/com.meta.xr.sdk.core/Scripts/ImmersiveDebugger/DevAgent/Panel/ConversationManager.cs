@@ -35,7 +35,7 @@ namespace Meta.XR.ImmersiveDebugger.DevAgent
 
         // Status enums
         internal enum ConnectionStatus { Disconnected, Connected }
-        internal enum VoiceStatus { Waiting, Listening, Processing, Error }
+        internal enum VoiceStatus { Waiting, Listening, Processing, Error, Preparing }
 
         // Events for UI to subscribe to
         internal event Action<ConversationEntry> OnEntryAdded;

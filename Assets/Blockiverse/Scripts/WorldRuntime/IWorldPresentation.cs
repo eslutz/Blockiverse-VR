@@ -18,8 +18,12 @@ namespace Blockiverse.Gameplay
     // the interface reference. CreativeWorldManager.HasPresentation is the pattern.
     public interface IWorldPresentation : IVoxelWorldRenderer
     {
-        // True once the spawn neighbourhood is meshed and collidable; the loading-screen gate.
+        // Collision at the arrival point is available before the surrounding world.
         bool SpawnRegionReady { get; }
+        bool InitialViewReady { get; }
+
+        // The sky, music and simulation must advance on the same timeline.
+        WorldTimeClock LightingClock { get; }
 
         // Binds the presentation to a world. The sky map is supplied by the simulation rather than
         // built here: sky occlusion is a simulation input (crop growth, cave detection), so the

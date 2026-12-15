@@ -7,6 +7,9 @@ using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEngine;
+using UnityEngine.Rendering;
+using Blockiverse.Networking;
+using Blockiverse.VR;
 
 namespace Blockiverse.Tests.EditMode
 {
@@ -21,6 +24,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(items.Length, Is.EqualTo(141));
             foreach (var item in items)
             {
+                Assert.That(item.CanonicalId.Length, Is.LessThanOrEqualTo(40), "Must fit the ground snapshot.");
                 string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
                 Assert.That(library.TryGetIcon(item.Id, out var icon), Is.True, path);
                 Assert.That(AssetDatabase.GetAssetPath(icon), Is.EqualTo(path));
@@ -30,6 +34,88 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(importer.textureType, Is.EqualTo(TextureImporterType.Sprite), path);
                 Assert.That(importer.GetPlatformTextureSettings("Android").maxTextureSize, Is.GreaterThanOrEqualTo(64), path);
             }
+        }
+
+        [Test]
+        public void PaletinAndIronrootUseTheirOwnSpritesAndBakedSilhouettes()
+        {
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab");
+            var host = new GameObject("Metal bars");
+            try
+            {
+                var library = host.AddComponent<BlockiverseItemIconLibrary>();
+                EditorUtility.CopySerialized(source.GetComponent<BlockiverseItemIconLibrary>(), library);
+                var tin = library.ResolveArtwork(ItemId.PaletinBar.Value);
+                var iron = library.ResolveArtwork(ItemId.IronrootBar.Value);
+                Assert.That(AssetDatabase.GetAssetPath(tin.Sprite), Does.EndWith("/paletin_bar.png"));
+                Assert.That(tin.Sprite, Is.Not.SameAs(iron.Sprite));
+                Assert.That(tin.Tint, Is.EqualTo(Color.white));
+                Assert.That(library.TryCreateHeldItem(ItemId.PaletinBar.Value, host.transform, out var first), Is.True);
+                Assert.That(library.TryCreateHeldItem(ItemId.IronrootBar.Value, host.transform, out var second), Is.True);
+                Assert.That(first.GetComponent<MeshFilter>().sharedMesh, Is.Not.SameAs(second.GetComponent<MeshFilter>().sharedMesh));
+                var props = new MaterialPropertyBlock();
+                first.GetComponent<MeshRenderer>().GetPropertyBlock(props);
+                Assert.That(props.GetTexture("_BaseMap"), Is.SameAs(tin.Sprite.texture));
+                Assert.That(props.GetColor("_BaseColor"), Is.EqualTo(Color.white));
+                second.GetComponent<MeshRenderer>().GetPropertyBlock(props);
+                Assert.That(props.GetColor("_BaseColor"), Is.EqualTo(Color.white));
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void EachNonToolBuildsACachedThreeDimensionalGripWithoutPhysicsOrReadableTextures()
+        {
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Blockiverse/Prefabs/BlockiverseXRRig.prefab");
+            Assert.That(source.GetComponent<BlockiverseGroundItemPresenter>(), Is.Not.Null);
+            var host = new GameObject("Held inventory");
+            try
+            {
+                var library = host.AddComponent<BlockiverseItemIconLibrary>();
+                EditorUtility.CopySerialized(source.GetComponent<BlockiverseItemIconLibrary>(), library);
+                foreach (ItemDefinition item in ItemRegistry.Default.All.Where(i => !i.Id.IsNone && i.Kind != ItemKind.Tool))
+                {
+                    string id = item.CanonicalId;
+                    Assert.That(library.TryCreateHeldItem(id, host.transform, out var first), Is.True, id);
+                    Assert.That(library.TryCreateHeldItem(id, host.transform, out var second), Is.True, id);
+                    Assert.That(first.GetComponent<Collider>(), Is.Null, id);
+                    Assert.That(first.GetComponent<MeshRenderer>(), Is.Not.Null, id);
+                    var mesh = first.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.That(second.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(mesh), id);
+                    Assert.That(mesh.isReadable, Is.False, id);
+                    Assert.That(mesh.bounds.size.magnitude, Is.InRange(0.025f, 0.32f), id);
+                    if (!HeldItemGeometry.UsesBlockGeometry(item))
+                    {
+                        Assert.That(mesh.bounds.size.z, Is.GreaterThan(0.01f), id);
+                        Assert.That(mesh.vertexCount, Is.GreaterThan(8), id);
+                    }
+                    var renderer = first.GetComponent<MeshRenderer>();
+                    Assert.That(renderer.sharedMaterials.Length, Is.EqualTo(mesh.subMeshCount), id);
+                    Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off), id);
+                }
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void PickupSelectsThePalmBeforeTheNearestVisibleRayHitAndRespectsHeadReach()
+        {
+            var ray = new Ray(Vector3.zero, Vector3.forward);
+            var items = new[]
+            {
+                new GroundItemView(1, "work_plank", new Vector3(0, 0, 2f)),
+                new GroundItemView(2, "work_plank", new Vector3(0, 0, 1f)),
+                new GroundItemView(3, "field_bandage", new Vector3(0.3f, 0, 0)),
+            };
+            long Find(Vector3 hand, float distance, bool direct) =>
+                BlockiverseGroundItemPresenter.FindTarget(items, Vector3.zero, hand, ray, distance, direct);
+            Assert.That(Find(Vector3.zero, 2.5f, true), Is.Zero);
+            Assert.That(Find(Vector3.zero, 0.5f, false), Is.Zero);
+            Assert.That(Find(Vector3.zero, 2.5f, false), Is.EqualTo(2));
+            Assert.That(Find(new Vector3(0.25f, 0, 0), 2.5f, false), Is.EqualTo(3));
+            Assert.That(Find(new Vector3(0.25f, 0, 0), 2.5f, true), Is.EqualTo(3));
+            Assert.That(BlockiverseGroundItemPresenter.FindTarget(items, Vector3.back * 4f,
+                Vector3.zero, ray, 10f, false), Is.Zero);
         }
 
         [Test]
@@ -60,9 +146,22 @@ namespace Blockiverse.Tests.EditMode
                 var points = mesh.vertices.Select(v => prefab.transform.InverseTransformPoint(filter.transform.TransformPoint(v))).ToArray();
                 Assert.That(points.Min(v => v.y), Is.InRange(-.16f, -.05f), stem);
                 Assert.That(points.Max(v => v.y), Is.InRange(.20f, .65f), stem);
+                Quaternion grip = HeldItemGeometry.ToolGripRotation(item.CanonicalId);
+                var held = points.Select(v => grip * v).ToArray();
+                Assert.That(held.Min(v => v.z), Is.InRange(-.16f, -.05f), stem);
+                Assert.That(held.Max(v => v.z), Is.InRange(.40f, .60f), stem);
+                if (item.ToolClass == HarvestToolKind.Axe || item.ToolClass == HarvestToolKind.Sickle)
+                    Assert.That(-held.Min(v => v.y), Is.GreaterThan(held.Max(v => v.y) + .05f), stem);
+                if (item.ToolClass == HarvestToolKind.Spade || item.ToolClass == HarvestToolKind.Tiller)
+                    Assert.That(held.Max(v => v.x) - held.Min(v => v.x), Is.GreaterThan(.10f), stem);
                 var mat = prefab.GetComponentsInChildren<MeshRenderer>().Single().sharedMaterials.Single();
                 Assert.That(mat.shader.name, Is.EqualTo("Universal Render Pipeline/Simple Lit"));
                 Assert.That(AssetDatabase.GetAssetPath(mat.GetTexture("_BaseMap")), Is.EqualTo(stem + "_albedo.png"));
+                Assert.That(mat.IsKeywordEnabled("_EMISSION"), Is.True, stem);
+                Assert.That(mat.GetTexture("_EmissionMap"), Is.EqualTo(mat.GetTexture("_BaseMap")), stem);
+                float minimum = HeldItemGeometry.HandheldLight;
+                Assert.That(mat.GetColor("_EmissionColor"), Is.EqualTo(new Color(minimum, minimum, minimum)), stem);
+                Assert.That(mat.globalIlluminationFlags, Is.EqualTo(MaterialGlobalIlluminationFlags.RealtimeDirectEmission), stem);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(stem + "_albedo.png");
                 Assert.That(importer.GetPlatformTextureSettings("Android").format, Is.EqualTo(TextureImporterFormat.ASTC_6x6));
             }

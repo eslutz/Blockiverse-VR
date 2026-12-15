@@ -15,20 +15,34 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
-        // The two tests below pin the CONSUMERS of the occlusion split, not the flags. Asserting
-        // only that leafmoss has OccludesFaces:false / BlocksLight:true is not enough: swap which
-        // property the mesher and the sky map read and those flag assertions stay green, because
-        // every block except leafmoss has OccludesFaces == BlocksLight == IsSolid, making the swap
-        // a no-op everywhere else. These fail on that swap.
+        [Test]
+        public void InsetFixturesKeepTheSupportingWallVisibleAcrossAChunkBoundary()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), chunkSize: 16, seed: 1);
+            var wall = new BlockPosition(15, 4, 4);
+            var neighbor = new BlockPosition(16, 4, 4);
+            world.SetBlock(wall, BlockRegistry.Graystone, trackChange: false);
 
+            foreach (var id in new[] { BlockRegistry.Graystone, BlockRegistry.ReedBasket,
+                BlockRegistry.PantryJar, BlockRegistry.LumenLamp })
+            {
+                world.SetBlock(neighbor, id, trackChange: false);
+                var mesh = ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0));
+                Assert.That(mesh.FaceCount, Is.EqualTo(id == BlockRegistry.Graystone ? 5 : 6),
+                    $"Wrong visible wall face count beside {id}.");
+            }
+        }
+
+        // Cutout leaves alone use different values for face and light occlusion. Exercise
+        // both consumers to detect an accidental swap at either call site.
         [Test]
         public void CutoutLeavesEmitTheirInteriorFacesInsteadOfAHollowShell()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
             var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
 
-            // 2x2x2 solid block of leaves: 8 cells, 48 total faces. A shell would cull the 24
-            // interior ones and emit 24; non-occluding leaves emit all 48.
+            // A 2x2x2 canopy exposes 24 outer faces and 12 shared interior planes.
             for (int x = 0; x < 2; x++)
             for (int y = 0; y < 2; y++)
             for (int z = 0; z < 2; z++)
@@ -824,6 +838,51 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void InitialMeshesFinishUnderBudgetEvenWithRepeatedEditsAndResetOnWorldChange()
+        {
+            var owner = new GameObject("Initial render test");
+            Material material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = owner.AddComponent<VoxelWorldRenderer>();
+                var registry = BlockRegistry.CreateDefault();
+                var world = new VoxelWorld(new WorldBounds(80, 16, 80), 16, 9);
+                var center = new BlockPosition(40, 1, 40);
+                // Include a structure beyond the collidable spawn region, across a chunk border.
+                world.SetBlock(new BlockPosition(40, 2, 75), BlockRegistry.WorkPlank);
+                renderer.Configure(world, registry, material, -1, deferInitialRebuild: true);
+                renderer.VisualRebuildBudget = 1;
+                renderer.RebuildSpawnRegion(center);
+                Assert.That(renderer.SpawnRegionReady, Is.True);
+                Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(16));
+                for (int i = 0; i < 16; i++)
+                {
+                    Assert.That(renderer.InitialViewReady, Is.False);
+                    world.SetBlock(center, i % 2 == 0 ? BlockRegistry.Graystone : BlockRegistry.Air);
+                    renderer.RebuildDirty();
+                }
+                Assert.That(renderer.InitialViewReady, Is.True);
+                Assert.That(owner.transform.Find("Chunk 2,0,4"), Is.Not.Null);
+                Assert.That(renderer.PendingVisualRebuildCount, Is.GreaterThan(0));
+                renderer.RebuildAll();
+                Assert.That(renderer.PendingVisualRebuildCount, Is.Zero);
+                renderer.QueueFullRebuild();
+                Assert.That(renderer.InitialViewReady, Is.True, "Redrawing an existing view cannot re-enter loading.");
+                renderer.Configure(world, registry, material, -1, deferInitialRebuild: true);
+                Assert.That(renderer.InitialViewReady || renderer.SpawnRegionReady, Is.False);
+                renderer.RebuildAll();
+                Assert.That(renderer.InitialViewReady, Is.True);
+                Assert.That(renderer.PendingVisualRebuildCount, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(owner);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
         public void RebuildSpawnRegionBakesOnlyTheSpawnNeighbourhoodAndLeavesTheRestQueued()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
@@ -949,10 +1008,10 @@ namespace Blockiverse.Tests.EditMode
                 "Every renderable block must map to a positive-area atlas tile.");
 
             // Flow cells intentionally render with their family's source tile (flowing water
-            // reads as water), so they are the only permitted tile sharers. Every other
+            // reads as water). Deposits intentionally share the snowpack surface. Every other
             // renderable block must own a distinct tile.
             BlockDefinition[] nonFlowBlocks = renderableBlocks
-                .Where(block => !FluidBlocks.IsFlow(block.Id))
+                .Where(block => !FluidBlocks.IsFlow(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0)
                 .ToArray();
             Rect[] nonFlowRects = nonFlowBlocks
                 .Select(block => BlockVisualAtlas.GetTileRect(block.Id))
@@ -1118,8 +1177,8 @@ namespace Blockiverse.Tests.EditMode
             float lampEmission = mesh.Colors.Max(color => color.b);
             float stoneEmission = mesh.Colors.Min(color => color.b);
 
-            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f).Within(0.001f),
-                "An emitter's own faces carry its emissive level so it stays visible in the dark.");
+            Assert.That(lampEmission, Is.EqualTo(14.0f / 15.0f * .35f).Within(0.001f),
+                "Lamp faces retain a reduced emission floor while the light keeps full reach.");
             Assert.That(stoneEmission, Is.EqualTo(0.0f).Within(0.0001f));
         }
 
@@ -1278,6 +1337,130 @@ namespace Blockiverse.Tests.EditMode
                 UnityEngine.Object.DestroyImmediate(worldObject);
                 UnityEngine.Object.DestroyImmediate(blockMaterial);
                 UnityEngine.Object.DestroyImmediate(atlasTexture);
+            }
+        }
+
+        [Test]
+        public void PlantTargetsAcceptEveryApproachWithoutBlockingMovement()
+        {
+            var world = new VoxelWorld(new WorldBounds(112, 80, 112), chunkSize: 16, seed: 101652131);
+            BlockRegistry registry = BlockRegistry.CreateDefault();
+            var reed = new BlockPosition(99, 65, 99);
+            var soil = new BlockPosition(99, 64, 99);
+            world.SetBlock(reed, BlockRegistry.SaltReed, trackChange: false);
+            world.SetBlock(soil, BlockRegistry.MeadowTurf, trackChange: false);
+            var root = new GameObject("Harvest targeting");
+            Texture2D atlas = null;
+            Material material = null;
+            try
+            {
+                material = CreateBlockAtlasMaterial(out atlas);
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, registry, material, -1, deferInitialRebuild: true);
+                renderer.RebuildSpawnRegion(reed, radiusChunks: 0);
+                Physics.SyncTransforms();
+                var plant = root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
+                var target = plant.GetComponentInParent<VoxelChunkTarget>();
+                var visual = plant.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(visual.vertexCount, Is.EqualTo(4 * ChunkMeshBuilder.CrossQuadsPerBlock));
+                Assert.That(plant.sharedMesh, Is.Not.SameAs(visual));
+                Assert.That(plant.gameObject.layer, Is.EqualTo(BlockiverseProject.PassableLayerIndex));
+                Assert.That(plant.excludeLayers.value, Is.EqualTo(~0));
+                Assert.That(plant.GetComponent<TeleportationArea>(), Is.Null);
+                int mask = 1 << plant.gameObject.layer;
+                Assert.That(mask & BlockiverseProject.VoxelGroundLayerMask, Is.Zero);
+                Assert.That(mask & BlockiverseProject.VrUiRaycastLayerMask, Is.Zero);
+                Assert.That(mask & BlockiverseProject.VoxelInteractionRaycastLayerMask, Is.Not.Zero);
+
+                void CheckRay(Ray ray)
+                {
+                    Assert.That(plant.Raycast(ray, out RaycastHit hit, 6), Is.True, ray.ToString());
+                    Assert.That(target.TryGetHitBlock(hit, out BlockPosition cell), Is.True);
+                    Assert.That(cell, Is.EqualTo(reed));
+                }
+
+                // Actual simulator ray that hit all three back faces in the initial Survival run.
+                CheckRay(new Ray(new Vector3(98.464f, 66.470f, 96.462f), new Vector3(0.308f, -0.303f, 0.902f)));
+                var centre = new Vector3(99.5f, 65.35f, 99.5f);
+                for (int yaw = 0; yaw < 360; yaw += 15)
+                {
+                    Vector3 direction = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                    CheckRay(new Ray(centre - 2 * direction, direction));
+                }
+                CheckRay(new Ray(centre + Vector3.up * 2, Vector3.down));
+                CheckRay(new Ray(centre - Vector3.up * 2, Vector3.up));
+                var interaction = root.AddComponent<CreativeInteractionController>();
+                interaction.Configure(world, registry, null, null, null);
+                Assert.That(interaction.ResolvePlacementPosition(reed, Vector3.right), Is.EqualTo(reed));
+                Assert.That(interaction.ResolvePlacementPosition(soil, Vector3.up), Is.EqualTo(reed));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
+        public void PlantTargetsFollowRemeshAndReleaseTheirNativeMeshes()
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
+            BlockRegistry registry = BlockRegistry.CreateDefault();
+            var reed = new BlockPosition(3, 2, 3);
+            var moss = new BlockPosition(5, 2, 3);
+            world.SetBlock(reed, BlockRegistry.Reedgrass, trackChange: false);
+            world.SetBlock(moss, BlockRegistry.MossCarpet, trackChange: false);
+            var root = new GameObject("Foliage remesh");
+            Texture2D atlas = null;
+            Material material = null;
+            try
+            {
+                ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0), out _, out ChunkMeshData data);
+                Assert.That(data.FaceCount, Is.EqualTo(4));
+                Assert.That(data.TriangleCount, Is.EqualTo(2 * data.FaceCount));
+                material = CreateBlockAtlasMaterial(out atlas);
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, registry, material, -1);
+                MeshCollider Plant() => root.GetComponentsInChildren<MeshCollider>().Single(c => c.name == "Foliage");
+                void Refresh()
+                {
+                    renderer.RebuildDirty();
+                    renderer.ProcessPendingColliderRebuilds(int.MaxValue);
+                    Physics.SyncTransforms();
+                }
+
+                MeshCollider plant = Plant();
+                Mesh mesh = plant.sharedMesh;
+                var fromAbove = new Ray(new Vector3(5.5f, 4, 3.5f), Vector3.down);
+                Assert.That(plant.Raycast(fromAbove, out RaycastHit hit, 4), Is.True);
+                Assert.That(hit.point.y, Is.EqualTo(2 + ChunkMeshBuilder.DecalGroundOffset).Within(0.0001f));
+                world.SetBlock(reed, BlockRegistry.Air);
+                Refresh();
+                Assert.That(plant.sharedMesh, Is.SameAs(mesh));
+                Assert.That(plant.Raycast(new Ray(new Vector3(3.5f, 4, 3.5f), Vector3.down), out _, 4), Is.False);
+                Assert.That(plant.Raycast(fromAbove, out _, 4), Is.True);
+                world.SetBlock(moss, BlockRegistry.Graystone);
+                Refresh();
+                Assert.That(plant.sharedMesh, Is.Null);
+                world.SetBlock(moss, BlockRegistry.Reedgrass);
+                Refresh();
+                Assert.That(plant.sharedMesh, Is.SameAs(mesh));
+                Assert.That(plant.Raycast(fromAbove, out _, 4), Is.True);
+                world.SetBlock(moss, BlockRegistry.Air);
+                Refresh();
+                Assert.That(mesh == null, Is.True, "Unloading an empty chunk releases the targeting mesh.");
+                world.SetBlock(reed, BlockRegistry.Reedgrass);
+                Refresh();
+                mesh = Plant().sharedMesh;
+                renderer.Configure(world, registry, material, -1);
+                Assert.That(mesh == null, Is.True, "Changing worlds releases the targeting mesh.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
             }
         }
 

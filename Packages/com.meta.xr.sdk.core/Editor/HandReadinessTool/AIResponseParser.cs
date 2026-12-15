@@ -289,7 +289,7 @@ namespace Meta.HandReadinessTool.Editor
                 var jsonText = ExtractJsonBlock(responseText);
                 if (string.IsNullOrEmpty(jsonText))
                 {
-                    result.ErrorMessage = "No valid JSON block found in AI response.";
+                    result.ErrorMessage = "No valid JSON block found in AI response. Retry the analysis.";
                     return result;
                 }
 

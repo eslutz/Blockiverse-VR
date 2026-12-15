@@ -19,8 +19,10 @@
  */
 
 using System;
+using System.Text.RegularExpressions;
 using System.Xml;
 using UnityEditor;
+using UnityEngine;
 
 namespace Meta.XR.Editor.Rules
 {
@@ -128,19 +130,41 @@ namespace Meta.XR.Editor.Rules
                 level: OVRProjectSetup.TaskLevel.Required,
                 group: OVRProjectSetup.TaskGroup.Compatibility,
                 platform: BuildTargetGroup.Android,
+                conditionalValidity: _ => !HasAnrProneGameActivity(Application.unityVersion),
                 isDone: _ => PlayerSettings.Android.applicationEntry == AndroidApplicationEntry.GameActivity &&
-                             ValidateManifestApplicationEntry(),
+                             ManifestDeclaresGameActivity(),
                 message: "Always specify single \"GameActivity\" application entry on Unity 2023.2+",
                 fix: _ =>
                     PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.GameActivity,
                 fixMessage: "PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.GameActivity",
                 tags: OVRProjectSetup.TaskTags.RegenerateAndroidManifest | OVRProjectSetup.TaskTags.HeavyProcessing
             );
+
+            var gameActivityAnrFixedVersions =
+                string.Join(", ", Array.ConvertAll(GameActivityAnrFixedVersions, entry => entry.Version));
+
+            // [Recommended] Move off GameActivity on the Unity versions that regress ANRs (reference: T287340711)
+            OVRProjectSetup.AddTask(
+                level: OVRProjectSetup.TaskLevel.Recommended,
+                group: OVRProjectSetup.TaskGroup.Compatibility,
+                platform: BuildTargetGroup.Android,
+                conditionalValidity: _ => HasAnrProneGameActivity(Application.unityVersion),
+                isDone: _ => (PlayerSettings.Android.applicationEntry & AndroidApplicationEntry.GameActivity) == 0 &&
+                             !ManifestDeclaresGameActivity(),
+                message: "The \"GameActivity\" application entry causes a significant increase in ANRs on this Unity "
+                         + $"version. Either upgrade the Editor to {gameActivityAnrFixedVersions} or a later release "
+                         + "of one of those streams, or switch the application entry back to \"Activity\", which may "
+                         + "have performance consequences",
+                fix: _ =>
+                    PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity,
+                fixMessage: "PlayerSettings.Android.applicationEntry = AndroidApplicationEntry.Activity",
+                tags: OVRProjectSetup.TaskTags.RegenerateAndroidManifest | OVRProjectSetup.TaskTags.HeavyProcessing
+            );
 #endif
         }
 
 #if UNITY_2023_2_OR_NEWER
-        private static bool ValidateManifestApplicationEntry()
+        private static bool ManifestDeclaresGameActivity()
         {
             var xmlDoc = OVRManifestPreprocessor.GetAndroidManifestXmlDocument();
 
@@ -164,9 +188,106 @@ namespace Meta.XR.Editor.Rules
             }
 
             var activityName = activityNode.GetAttribute("name", androidNamespaceUri);
-            return activityName == "com.unity3d.player.UnityPlayerGameActivity";
+            return activityName == OVRManifestPreprocessor.GameActivityClassName;
         }
 #endif
+
+        // First release of each Unity 6000 stream shipping a GameActivity that no longer regresses ANRs.
+        // The retired 6000.1 and 6000.2 streams never received the fix, hence their absence here.
+        internal static readonly (int Minor, string Version)[] GameActivityAnrFixedVersions =
+        {
+            (0, "6000.0.76f1"),
+            (3, "6000.3.13f1"),
+            (4, "6000.4.2f1"),
+            (5, "6000.5.0b2"),
+            (6, "6000.6.0a2"),
+        };
+
+        private const int GameActivityAnrMajorVersion = 6000;
+
+        // Deliberately not anchored at the end: Application.unityVersion carries trailing suffixes on some
+        // builds (Unity China appends "c<n>", as in 6000.0.76f1c1, and custom internal Editors append their
+        // own text). Those Editors still ship the ANR-prone GameActivity, so they have to classify like the
+        // release they branch from instead of failing to parse, which would report them as unaffected. The
+        // greedy digit groups make the leading numeric core unambiguous, so a suffix cannot shift it.
+        private static readonly Regex UnityVersionRegex = new Regex(@"^(\d+)\.(\d+)\.(\d+)(?:([abfp])(\d+))?");
+
+        // Release types in ascending order, so that alpha < beta < final < patch for an otherwise equal
+        // version. A version without a release type is treated as a final release.
+        private const string UnityReleaseTypes = "abfp";
+        private static readonly int UnityFinalReleaseType = UnityReleaseTypes.IndexOf('f');
+
+        internal static bool HasAnrProneGameActivity(string unityVersion)
+        {
+            // Unity 6000 is the only major bundling the ANR-prone GameActivity: earlier majors predate it
+            // and later ones branch off a fixed 6000 stream.
+            if (!TryParseUnityVersion(unityVersion, out var version) ||
+                version[0] != GameActivityAnrMajorVersion)
+            {
+                return false;
+            }
+
+            var minor = version[1];
+            var newestFixedMinor = int.MinValue;
+            foreach (var entry in GameActivityAnrFixedVersions)
+            {
+                if (entry.Minor == minor)
+                {
+                    return TryParseUnityVersion(entry.Version, out var fixedVersion) &&
+                           CompareUnityVersions(version, fixedVersion) < 0;
+                }
+
+                // Taken as a maximum rather than off the last entry, so that reordering the table or adding a
+                // stream in a non-terminal position cannot silently reclassify the unlisted minors.
+                if (entry.Minor > newestFixedMinor)
+                {
+                    newestFixedMinor = entry.Minor;
+                }
+            }
+
+            // Streams with no fixed release listed above are affected, while streams newer than every listed
+            // one are branched off a fixed release.
+            return minor < newestFixedMinor;
+        }
+
+        // Splits a Unity version such as 6000.0.76f1 into its components in comparison order: major, minor,
+        // patch, release type and release build.
+        private static bool TryParseUnityVersion(string unityVersion, out int[] components)
+        {
+            components = null;
+
+            var match = UnityVersionRegex.Match(unityVersion ?? string.Empty);
+            if (!match.Success ||
+                !int.TryParse(match.Groups[1].Value, out var major) ||
+                !int.TryParse(match.Groups[2].Value, out var minor) ||
+                !int.TryParse(match.Groups[3].Value, out var patch))
+            {
+                return false;
+            }
+
+            var releaseType = match.Groups[4].Success
+                ? UnityReleaseTypes.IndexOf(match.Groups[4].Value[0])
+                : UnityFinalReleaseType;
+            int.TryParse(match.Groups[5].Value, out var releaseBuild);
+
+            components = new[] { major, minor, patch, releaseType, releaseBuild };
+            return true;
+        }
+
+        private static int CompareUnityVersions(int[] left, int[] right)
+        {
+            for (var i = 0; i < left.Length; i++)
+            {
+                var comparison = left[i].CompareTo(right[i]);
+                if (comparison != 0)
+                {
+                    return comparison;
+                }
+            }
+
+            return 0;
+        }
+
         private static AndroidSdkVersions MinimumAPILevel
             => Enum.TryParse("AndroidApiLevel32", out AndroidSdkVersions androidSdkVersion)
                 ? androidSdkVersion

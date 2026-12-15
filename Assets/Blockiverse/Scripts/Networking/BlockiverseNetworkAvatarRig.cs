@@ -15,11 +15,9 @@ namespace Blockiverse.Networking
     public sealed class BlockiverseNetworkAvatarRig : NetworkBehaviour
     {
         const string FallbackRootName = "Fallback Proxy Avatar";
-        const string BodyName = "Fallback Body";
         const string HeadAnchorName = "Fallback Head Anchor";
         const string LeftHandAnchorName = "Fallback Left Hand Anchor";
         const string RightHandAnchorName = "Fallback Right Hand Anchor";
-        const string HeadVisualName = "Fallback Head";
         const string LeftHandVisualName = "Fallback Left Hand";
         const string RightHandVisualName = "Fallback Right Hand";
         const string CameraOffsetName = "Camera Offset";
@@ -27,7 +25,7 @@ namespace Blockiverse.Networking
         const string RightControllerName = "Right Controller";
 
         // The shadow body: a full articulated block body (head, torso, arms, hands, legs) that is
-        // never seen directly — every renderer under it is ShadowsOnly — and exists so the player
+        // never seen directly â€” every renderer under it is ShadowsOnly â€” and exists so the player
         // casts a body-shaped shadow in BOTH avatar modes (Eric's design, 2026-08-24). The Meta
         // avatar cannot cast (its shaders have no ShadowCaster pass), and the visible proxy is
         // just hands in first person; this rig is the one silhouette both modes share.
@@ -40,7 +38,6 @@ namespace Blockiverse.Networking
         const string ShadowRightHandName = "Shadow Right Hand";
         const string ShadowLeftLegName = "Shadow Left Leg";
         const string ShadowRightLegName = "Shadow Right Leg";
-        const float TrackingFallbackSearchIntervalSeconds = 1.0f;
 
         static readonly Vector3 DefaultHeadLocalPosition = new(0.0f, 1.62f, 0.0f);
         static readonly Vector3 DefaultLeftHandLocalPosition = new(-0.38f, 1.18f, 0.28f);
@@ -69,11 +66,12 @@ namespace Blockiverse.Networking
 
         Renderer[] fallbackRenderers = Array.Empty<Renderer>();
         Material fallbackMaterial;
+        TrackedBlockBody peerBody;
 
-        // Runtime-ensured (found or created by name), like the proxy children — not serialized,
+        // Runtime-ensured (found or created by name), like the proxy children â€” not serialized,
         // so EXISTING prefabs pick the body up without an edit. A fresh bootstrapper regeneration
         // does bake the parts into the prefab (its Configure* calls run the ensure at authoring
-        // time); that is fine — generated prefab, and the ensure path re-finds baked parts by
+        // time); that is fine â€” generated prefab, and the ensure path re-finds baked parts by
         // name, re-asserting ShadowsOnly and the material rather than duplicating them.
         Transform shadowBodyRoot;
         Transform shadowHead;
@@ -91,7 +89,7 @@ namespace Blockiverse.Networking
         AvatarPose smoothedRemotePose = AvatarPose.Default;
         bool hasRemotePose;
         float nextPoseSendTime;
-        float nextTrackingFallbackSearchTime;
+        readonly PerClientRequestRateLimiter poseRate = new(60, 1d);
 
         internal struct EquippedTool : INetworkSerializable
         {
@@ -108,6 +106,8 @@ namespace Blockiverse.Networking
         EquippedTool equippedTool;
         MultiplayerSurvivalSync survivalSync;
         BlockiverseServerAuthGate authGate;
+        const byte LeftTracked = 1, RightTracked = 2;
+        byte remoteTrackedHands;
         int requestedToolSlot = -1;
         bool requestedToolLeft;
         int lastSentToolSlot = int.MinValue;
@@ -115,9 +115,11 @@ namespace Blockiverse.Networking
 
         public static event Action<BlockiverseNetworkAvatarRig> RemoteClientRigSpawned;
         public event Action RigDespawned;
+        public event Action<AvatarPose> RemotePoseAccepted;
         public string EquippedToolId { get; private set; }
         public bool EquippedToolIsLeft => equippedTool.Left;
-        public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale;
+        bool RemotePoseExpired => Time.unscaledTime - LastRemotePoseTime > stalenessThreshold;
+        public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
         public bool FallbackProxyEnabled => fallbackProxyEnabled;
         public bool FirstPersonFallbackVisualsEnabled => firstPersonFallbackVisualsEnabled;
@@ -127,10 +129,13 @@ namespace Blockiverse.Networking
         public bool FallbackRenderersVisible { get; private set; }
         public float RemotePoseInterpolationSpeed => remotePoseInterpolationSpeed;
         public Transform FallbackRoot => fallbackRoot;
+        public Transform TrackingRoot => rootTrackingSource;
         public Transform HeadAnchor => headAnchor;
         public Transform LeftHandAnchor => leftHandAnchor;
         public Transform RightHandAnchor => rightHandAnchor;
         public Transform ShadowBodyRoot => shadowBodyRoot;
+        // The mirror reuses the local pose, even when there is no profile or connection.
+        public ShadowBodyLayout TrackedBody { get; private set; }
         public float LastRemotePoseTime { get; private set; }
         public bool IsPoseStale { get; private set; }
         public bool IsStreamStale { get; private set; }
@@ -149,9 +154,30 @@ namespace Blockiverse.Networking
             rightHandTrackingSource = rightHand;
         }
 
+        // NGO assigns roles after Awake. Until spawn only the standalone XR rig may
+        // render. Servers still need live pose anchors for reach and lightning checks.
+#if !UNITY_SERVER || UNITY_EDITOR
+        bool? standaloneRig;
+#endif
+
+        bool CanPresent
+        {
+            get
+            {
+#if UNITY_SERVER && !UNITY_EDITOR
+                return false;
+#else
+                if (IsSpawned)
+                    return IsClient;
+
+                standaloneRig ??= !Application.isPlaying || !TryGetComponent<NetworkObject>(out _);
+                return standaloneRig.Value;
+#endif
+            }
+        }
+
         void Awake()
         {
-            EnsureFallbackProxy();
             RefreshAvatarMode();
         }
 
@@ -159,16 +185,17 @@ namespace Blockiverse.Networking
         {
             survivalSync = NetworkManager.GetComponent<MultiplayerSurvivalSync>();
             authGate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
+            poseRate.Clear();
             requestedToolSlot = -1;
+            remoteTrackedHands = 0;
             lastSentToolSlot = int.MinValue;
             if (authGate != null)
                 authGate.ClientAuthorized += SendEquipmentTo;
-            EnsureFallbackProxy();
             RefreshAvatarMode();
-            ApplyFallbackPalette();
 
             if (IsOwner)
             {
+                ApplyTrackingSources();
                 PublishPose();
             }
             else
@@ -186,11 +213,18 @@ namespace Blockiverse.Networking
             if (authGate != null)
                 authGate.ClientAuthorized -= SendEquipmentTo;
             ApplyEquippedTool(default);
+            survivalSync = null;
+            ConfigureTrackingSources(null, null, null, null);
             hasRemotePose = false;
             IsPoseStale = false;
             IsStreamStale = false;
             lastAppliedPoseSequence = 0;
             targetRemotePose = smoothedRemotePose = AvatarPose.Default;
+            IsUsingFallbackProxy = FallbackRenderersVisible = false;
+            if (fallbackRoot != null)
+                fallbackRoot.gameObject.SetActive(false);
+            if (shadowBodyRoot != null)
+                shadowBodyRoot.gameObject.SetActive(false);
         }
 
         void ApplyEquippedTool(EquippedTool current)
@@ -205,19 +239,19 @@ namespace Blockiverse.Networking
         protected override void OnSynchronize<T>(ref BufferSerializer<T> serializer)
         {
             EquippedTool initial = default;
-            if (serializer.IsWriter && CanDiscloseEquipment(m_TargetIdBeingSynchronized))
+            if (serializer.IsWriter && CanShareAvatarWith(m_TargetIdBeingSynchronized))
                 initial = equippedTool;
             initial.NetworkSerialize(serializer);
             if (serializer.IsReader)
                 ApplyEquippedTool(initial);
         }
 
-        bool CanDiscloseEquipment(ulong recipient) => authGate == null || authGate.IsClientAuthorized(recipient);
+        bool CanShareAvatarWith(ulong recipient) => authGate == null || authGate.IsClientAuthorized(recipient);
 
         void SendEquipmentTo(ulong recipient)
         {
             if (recipient == NetworkManager.ServerClientId || !NetworkObject.IsNetworkVisibleTo(recipient) ||
-                !CanDiscloseEquipment(recipient))
+                !CanShareAvatarWith(recipient))
                 return;
             ReceiveEquipmentRpc(equippedTool, RpcTarget.Single(recipient, RpcTargetUse.Temp));
         }
@@ -249,7 +283,7 @@ namespace Blockiverse.Networking
                 return;
 
             string id = requestedToolSlot >= 0 && (authGate == null || authGate.IsClientAuthorized(OwnerClientId))
-                ? survivalSync.ResolveEquippedToolId(OwnerClientId, requestedToolSlot) : null;
+                ? survivalSync.ResolveEquippedItemId(OwnerClientId, requestedToolSlot) : null;
             bool showLeft = id != null && requestedToolLeft;
             if (id == EquippedToolId && showLeft == EquippedToolIsLeft)
                 return;
@@ -285,7 +319,7 @@ namespace Blockiverse.Networking
             else
             {
                 ApplySmoothedRemotePose();
-                bool poseStale = hasRemotePose && (Time.unscaledTime - LastRemotePoseTime) > stalenessThreshold;
+                bool poseStale = hasRemotePose && RemotePoseExpired;
                 if (poseStale != IsPoseStale)
                 {
                     IsPoseStale = poseStale;
@@ -356,8 +390,6 @@ namespace Blockiverse.Networking
         public void RefreshAvatarMode()
         {
             EnsureFallbackProxy();
-            IsUsingFallbackProxy = fallbackProxyEnabled && !metaAvatarAvailable;
-
             UpdateStalenessVisibility();
         }
 
@@ -376,7 +408,12 @@ namespace Blockiverse.Networking
                 rightHandAnchor);
             pose.Sequence = AllocatePoseSequence();
 
-            SubmitAvatarPoseRpc(pose);
+            // The owner reports valid controllers with this pose. Fallback transforms
+            // may remain visible to peers but never count as a tracked contact.
+            byte hands = 0;
+            if (IsControllerTracked(leftHandTrackingSource)) hands |= LeftTracked;
+            if (IsControllerTracked(rightHandTrackingSource)) hands |= RightTracked;
+            SubmitAvatarPoseRpc(pose, hands);
         }
 
         uint AllocatePoseSequence()
@@ -397,56 +434,65 @@ namespace Blockiverse.Networking
         // InvokePermission.Owner preserves the old [ServerRpc] default (which required
         // ownership): only the player this rig belongs to may publish its pose.
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitAvatarPoseRpc(AvatarPose pose)
+        void SubmitAvatarPoseRpc(AvatarPose pose, byte trackedHands)
         {
-            // No explicit server-side apply here, and do not add one back.
-            //
-            // The fan-out below already applies the pose on a dedicated server. SendTo.NotOwner
-            // does not mean "clients other than the owner" -- NotOwnerRpcTarget re-adds the server
-            // whenever the owner is not the server, ServerRpcTarget selects LocalSendRpcTarget when
-            // IsServer, and that invokes the handler in-process. So ReceiveAvatarPoseRpc runs here
-            // on host AND dedicated server alike, and IsOwner is false for a remote player's rig.
-            //
-            // An earlier version added `if (IsServer && !IsHost) ApplyRemotePose(pose);` on the
-            // belief that a dedicated server never received this leg. It did receive it; the extra
-            // call was discarded by the pose-sequence guard in ApplyRemotePose, so the line was a
-            // no-op whose comment was the actual harm -- it was quoted as evidence elsewhere that
-            // server-side head positions go stale, which they do not.
-            ReceiveAvatarPoseRpc(pose);
+            if (trackedHands > (LeftTracked | RightTracked) || !CanShareAvatarWith(OwnerClientId) ||
+                pose.Sequence == 0 || !pose.IsUsable ||
+                !poseRate.TryConsume(OwnerClientId, Time.unscaledTimeAsDouble))
+                return;
+
+            // A headless server also needs the latest report for reach checks. Drop
+            // reordered packets before forwarding them to observers who just joined.
+            if (!IsOwner && !TryApplyRemotePose(pose))
+                return;
+            remoteTrackedHands = trackedHands;
+            foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
+            {
+                if (clientId == NetworkManager.ServerClientId || clientId == OwnerClientId ||
+                    !CanShareAvatarWith(clientId) || !NetworkObject.IsNetworkVisibleTo(clientId))
+                    continue;
+                ReceiveAvatarPoseRpc(pose, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            }
         }
 
         public void ApplyRemotePose(AvatarPose pose)
         {
+            if (pose.IsUsable)
+                TryApplyRemotePose(pose);
+        }
+
+        bool TryApplyRemotePose(AvatarPose pose)
+        {
             // Poses travel unreliably, so they can arrive out of order. Applying an older pose
-            // after a newer one snaps a remote head backwards — the kind of jitter VR punishes
+            // after a newer one snaps a remote head backwards â€” the kind of jitter VR punishes
             // hardest. Sequence 0 means "unsequenced" (a directly applied pose) and is accepted.
             if (pose.Sequence != 0)
             {
                 if (hasRemotePose && lastAppliedPoseSequence != 0 && !IsNewerPoseSequence(pose.Sequence, lastAppliedPoseSequence))
-                    return;
+                    return false;
 
                 lastAppliedPoseSequence = pose.Sequence;
             }
 
+            bool resume = !HasFreshRemotePose;
             targetRemotePose = pose;
             LastRemotePoseTime = Time.unscaledTime;
-            if (IsPoseStale)
+            if (resume)
             {
-                IsPoseStale = false;
-                UpdateStalenessVisibility();
-            }
-            if (!hasRemotePose)
-            {
+                // Restore the hands at the new position before showing an equipped item.
                 smoothedRemotePose = pose;
                 hasRemotePose = true;
                 ApplyPose(smoothedRemotePose);
+                IsPoseStale = false;
+                UpdateStalenessVisibility();
             }
+            if (IsSpawned && IsClient && !IsOwner)
+                RemotePoseAccepted?.Invoke(pose);
+            return true;
         }
 
-        // SendTo.NotOwner reproduces the old hand-built recipient list (every connected client
-        // except the owner, host included) without the per-send list rebuild.
-        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
-        void ReceiveAvatarPoseRpc(AvatarPose pose)
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
+        void ReceiveAvatarPoseRpc(AvatarPose pose, RpcParams rpcParams = default)
         {
             if (IsOwner)
                 return;
@@ -456,7 +502,7 @@ namespace Blockiverse.Networking
 
         // Serial-number comparison: correct across the uint wrap, unlike a plain '>'.
         static bool IsNewerPoseSequence(uint incoming, uint lastApplied) =>
-            (int)(incoming - lastApplied) > 0;
+            unchecked((int)(incoming - lastApplied)) > 0;
 
         public void SetStreamStale(bool stale)
         {
@@ -467,16 +513,58 @@ namespace Blockiverse.Networking
             }
         }
 
+        internal static bool IsControllerTracked(Transform controller) =>
+            controller != null && controller.gameObject.activeInHierarchy &&
+            controller.TryGetComponent(out Blockiverse.Core.IControllerTrackingState state) && state.IsTracked;
+
+        internal static Transform FindController(Transform parent, bool left) =>
+            parent.Find(left ? LeftControllerName : RightControllerName);
+
+        internal bool TryResolveRemoteSwing(bool left, int slot, bool tool, out Vector3 head, out Vector3 hand)
+        {
+            head = hand = default;
+            // Rendering may continue interpolating through a short network stall.
+            // Interaction needs a recent authenticated sample, never the displayed fallback.
+            if (!isActiveAndEnabled || !HasFreshRemotePose || Time.unscaledTime - LastRemotePoseTime > .25f ||
+                (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
+                requestedToolSlot != slot || (tool && requestedToolLeft != left))
+                return false;
+            var pose = targetRemotePose;
+            head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
+            hand = pose.RootPosition + pose.RootRotation * (left ? pose.LeftHandLocalPosition : pose.RightHandLocalPosition);
+            return true;
+        }
+
         public static bool TryResolvePlayerHeadWorldPosition(NetworkObject playerObject, out Vector3 position)
         {
-            position = default;
+            bool found = TryResolvePlayerHeadWorldPose(playerObject, out Pose head);
+            position = head.position;
+            return found;
+        }
+
+        internal static bool TryResolvePlayerHeadWorldPose(NetworkObject playerObject, out Pose head)
+        {
+            head = default;
             if (playerObject == null)
                 return false;
 
-            BlockiverseNetworkAvatarRig avatarRig = playerObject.GetComponent<BlockiverseNetworkAvatarRig>();
-            Transform headTransform = avatarRig?.HeadAnchor != null ? avatarRig.HeadAnchor : playerObject.transform;
-            position = headTransform.position;
-            return true;
+            var rig = playerObject.GetComponent<BlockiverseNetworkAvatarRig>();
+            if ((playerObject.IsSpawned && !playerObject.IsOwner) || (rig != null && rig.IsSpawnedForTest))
+            {
+                // Rendering interpolates between reports. Interaction and environmental
+                // checks must never use the spawn placeholder or a point in mid-teleport.
+                if (rig == null || !rig.isActiveAndEnabled || !rig.HasFreshRemotePose)
+                    return false;
+                AvatarPose pose = rig.targetRemotePose;
+                head = new Pose(pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition,
+                    pose.RootRotation * pose.HeadLocalRotation);
+            }
+            else
+            {
+                Transform tracked = rig != null && rig.HeadAnchor != null ? rig.HeadAnchor : playerObject.transform;
+                head = new Pose(tracked.position, tracked.rotation);
+            }
+            return float.IsFinite(head.position.sqrMagnitude);
         }
 
         public void UpdateStalenessVisibility()
@@ -484,49 +572,28 @@ namespace Blockiverse.Networking
             // Meta entity visibility is presenter-owned (BlockiverseMetaAvatarPresenter ->
             // provider -> entity view flags). The rig must never SetActive the entity node:
             // the Avatar SDK only advances an entity's load pipeline while the behaviour is
-            // active, so deactivating a not-yet-renderable entity deadlocks it — it can
+            // active, so deactivating a not-yet-renderable entity deadlocks it â€” it can
             // never load, so it can never become available, so it is never reactivated.
-            bool fallbackVisible = fallbackProxyEnabled && (IsStreamStale || !metaAvatarAvailable) && !IsPoseStale;
+            bool present = CanPresent && fallbackProxyEnabled;
+            bool fallbackVisible = present && (IsStreamStale || !metaAvatarAvailable) && !IsPoseStale;
 
             if (fallbackRoot != null)
             {
                 fallbackRoot.gameObject.SetActive(fallbackVisible);
             }
 
-            // The SHADOW BODY is what casts the player's shadow, in every avatar mode — the
-            // visible proxy above and the Meta avatar both cast nothing (the proxy by renderer
-            // setting, the avatar because its shaders have no ShadowCaster pass). It stays active
-            // regardless of which body is on screen; only two things turn it off:
-            //  - a stale pose, because a shadow standing where a player no longer is, is worse
-            //    than none; and
-            //  - the OWNER'S OWN spawned network mirror. The local unspawned rig already casts
-            //    the local player's shadow, and the mirror would stack a second, fighting caster
-            //    on exactly the same spot (the relay hides the mirror's visuals for the same
-            //    reason — see MetaAvatarStreamRelay).
+            // The standalone rig casts the owner's shadow. A remote rig only
+            // has a location after its first pose and until tracking times out.
             bool ownerMirror = IsSpawned && IsOwner && !IsSpawnedForTest;
-            bool shadowBodyActive = fallbackProxyEnabled && !IsPoseStale && !ownerMirror;
+            bool shadowBodyActive = present && !IsPoseStale && !ownerMirror && (!IsSpawned || hasRemotePose);
 
             if (shadowBodyRoot != null)
             {
                 shadowBodyRoot.gameObject.SetActive(shadowBodyActive);
             }
 
-            // The fallback proxy serves both the never-available and the stale-stream
-            // cases; keep the renderer state in lockstep with the root, otherwise a
-            // stale Meta stream activates a root whose renderers were disabled when
-            // the Meta avatar first became available and the player disappears.
             IsUsingFallbackProxy = fallbackVisible;
-
-            if (IsPoseStale)
-            {
-                // Everything is hidden while the pose itself is stale; the fallback
-                // root is inactive so no renderer state needs to change.
-                FallbackRenderersVisible = false;
-            }
-            else
-            {
-                ApplyFallbackRendererVisibility();
-            }
+            ApplyFallbackRendererVisibility();
         }
 
         void ApplyTrackingSources()
@@ -597,7 +664,7 @@ namespace Blockiverse.Networking
             if (rightHandAnchor != null)
                 rightHandAnchor.SetLocalPositionAndRotation(rightHandPose.position, rightHandPose.rotation);
 
-            // Every pose path — local tracking, test injection, relayed remote — ends here, so
+            // Every pose path â€” local tracking, test injection, relayed remote â€” ends here, so
             // the shadow body follows whichever body is being driven. This is also what fixes the
             // old single-capsule caster being pinned to the play-space origin: the layout is
             // rebuilt from the head pose, roomscale offset included.
@@ -606,6 +673,13 @@ namespace Blockiverse.Networking
 
         void EnsureFallbackProxy()
         {
+            // A local pose arrives every frame. Keep the existing anchors and renderers
+            // intact when the rig is ready, including while switching avatar providers.
+            if (fallbackRoot != null && headAnchor != null && leftHandAnchor != null &&
+                rightHandAnchor != null && (!CanPresent || (shadowBodyRoot != null &&
+                fallbackRenderers.Length > 0 && shadowBodyRenderers.Length > 0)))
+                return;
+
             fallbackRoot = EnsureChild(transform, fallbackRoot, FallbackRootName);
             headAnchor = EnsureChild(fallbackRoot, headAnchor, HeadAnchorName);
             leftHandAnchor = EnsureChild(fallbackRoot, leftHandAnchor, LeftHandAnchorName);
@@ -615,27 +689,12 @@ namespace Blockiverse.Networking
             leftHandAnchor.SetLocalPositionAndRotation(DefaultLeftHandLocalPosition, Quaternion.identity);
             rightHandAnchor.SetLocalPositionAndRotation(DefaultRightHandLocalPosition, Quaternion.identity);
 
+            if (!CanPresent)
+                return;
+
             // VISIBLE parts never cast (ShadowCastingMode.Off): the shadow body below is the one
             // and only shadow source, so both avatar modes throw the identical full-body
             // silhouette and nothing can double-cast against it.
-            EnsurePrimitive(
-                fallbackRoot,
-                BodyName,
-                PrimitiveType.Capsule,
-                new Vector3(0.0f, 0.85f, 0.0f),
-                Quaternion.identity,
-                new Vector3(0.36f, 0.72f, 0.36f),
-                ShadowCastingMode.Off);
-
-            EnsurePrimitive(
-                headAnchor,
-                HeadVisualName,
-                PrimitiveType.Cube,
-                Vector3.zero,
-                Quaternion.identity,
-                new Vector3(0.28f, 0.24f, 0.28f),
-                ShadowCastingMode.Off);
-
             EnsurePrimitive(
                 leftHandAnchor,
                 LeftHandVisualName,
@@ -663,7 +722,7 @@ namespace Blockiverse.Networking
         // LOAD-BEARING: a ShadowsOnly renderer needs a shader with a ShadowCaster pass, and the
         // palette's URP/Lit (via Shader.Find) is proven to survive Quest shader stripping because
         // the visible hands ship on it. CreatePrimitive's default material is NOT safe to rely on
-        // — URP's pipeline defaultMaterial is editor-only, so a player build falls back to the
+        // â€” URP's pipeline defaultMaterial is editor-only, so a player build falls back to the
         // built-in Standard shader, which a URP Android build strips: the shadow would vanish on
         // device only, silently.
         void EnsureShadowBody()
@@ -699,7 +758,7 @@ namespace Blockiverse.Networking
             return part.transform;
         }
 
-        // Lays the block body out from the same three poses that drive the anchors — local
+        // Lays the block body out from the same three poses that drive the anchors â€” local
         // tracking and relayed remote poses both funnel through ApplyLocalPose, so this is the
         // single seam through which every mode's movement reaches the shadow.
         void ApplyShadowBodyLayout(Pose headPose, Pose leftHandPose, Pose rightHandPose)
@@ -708,6 +767,9 @@ namespace Blockiverse.Networking
                 return;
 
             ShadowBodyLayout layout = BlockiverseShadowBodySolver.Solve(headPose, leftHandPose, rightHandPose);
+            TrackedBody = layout;
+            if (peerBody != null && peerBody.gameObject.activeInHierarchy)
+                peerBody.Apply(layout);
             ApplyShadowPart(shadowHead, layout.Head);
             ApplyShadowPart(shadowTorso, layout.Torso);
             ApplyShadowPart(shadowLeftArm, layout.LeftArm);
@@ -734,6 +796,9 @@ namespace Blockiverse.Networking
 
             Color color = fallbackColor;
             fallbackMaterial ??= CreateFallbackMaterial(color);
+            if (fallbackMaterial == null)
+                return;
+
             ApplyFallbackMaterialColor(fallbackMaterial, color);
 
             foreach (Renderer fallbackRenderer in fallbackRenderers)
@@ -746,8 +811,8 @@ namespace Blockiverse.Networking
 
             // The shadow body gets the same material, and NOT because of its colour (a
             // ShadowsOnly renderer is never seen): the material's shader is what supplies the
-            // ShadowCaster pass, and this one — URP/Lit via Shader.Find in
-            // CreateFallbackMaterial — is proven to survive Quest shader stripping because the
+            // ShadowCaster pass, and this one â€” URP/Lit via Shader.Find in
+            // CreateFallbackMaterial â€” is proven to survive Quest shader stripping because the
             // visible hands ship on it. CreatePrimitive's default material carries no such
             // guarantee on a stripped Android build, and a shadow body whose shader lost its
             // caster pass would fail the way this codebase always fails: silently.
@@ -762,42 +827,29 @@ namespace Blockiverse.Networking
 
         void ApplyFallbackRendererVisibility()
         {
-            bool showThirdPersonProxy = IsUsingFallbackProxy && ShouldRenderThirdPersonFallbackVisuals();
-            bool showFirstPersonHands = IsUsingFallbackProxy &&
-                firstPersonFallbackVisualsEnabled &&
-                !firstPersonFallbackVisualsSuppressed;
-            bool anyVisible = false;
-
-            if (fallbackRenderers == null)
-                return;
-
-            foreach (Renderer fallbackRenderer in fallbackRenderers)
+            // The hand renderers (and old prefab head/body) are cached before
+            // creating the peer mesh. None should draw over its tracked parts.
+            bool showPeer = IsUsingFallbackProxy && IsSpawned && IsClient && !IsOwner && HasFreshRemotePose;
+            if (showPeer && peerBody == null)
+                peerBody = TrackedBlockBody.CreateForPeer(fallbackRoot);
+            if (peerBody != null)
             {
-                if (fallbackRenderer == null)
-                    continue;
-
-                bool visible = showThirdPersonProxy ||
-                    (showFirstPersonHands && IsFirstPersonFallbackRenderer(fallbackRenderer));
-                fallbackRenderer.enabled = visible;
-
-                // Never casts — re-asserted here so a stray write elsewhere self-heals. The
-                // player's shadow comes from the dedicated Shadow Body rig instead (Eric's
-                // design, 2026-08-24): a full block body, ShadowsOnly, driven by the same poses,
-                // so BOTH avatar modes throw one identical full-body silhouette. This line has
-                // flip-flopped twice before (no-shadow when hands were all a player had, then
-                // cast-everything once full avatars worked); the shadow body is what ended the
-                // oscillation by splitting "what you see" from "what casts".
-                fallbackRenderer.shadowCastingMode = ShadowCastingMode.Off;
-
-                anyVisible |= visible;
+                if (showPeer)
+                    peerBody.Apply(TrackedBody);
+                peerBody.gameObject.SetActive(showPeer);
             }
 
-            FallbackRenderersVisible = anyVisible;
-        }
-
-        bool ShouldRenderThirdPersonFallbackVisuals()
-        {
-            return IsSpawned && !IsOwner;
+            bool showHands = IsUsingFallbackProxy && !IsSpawned &&
+                firstPersonFallbackVisualsEnabled && !firstPersonFallbackVisualsSuppressed;
+            FallbackRenderersVisible = showPeer;
+            foreach (Renderer renderer in fallbackRenderers)
+            {
+                if (renderer == null)
+                    continue;
+                renderer.enabled = showHands && IsFirstPersonFallbackRenderer(renderer);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                FallbackRenderersVisible |= renderer.enabled;
+            }
         }
 
         static bool IsFirstPersonFallbackRenderer(Renderer fallbackRenderer)
@@ -808,36 +860,42 @@ namespace Blockiverse.Networking
 
         void ResolveTrackingSources()
         {
-            if (headTrackingSource == null && Camera.main != null)
-                headTrackingSource = Camera.main.transform;
+            // The local input bridge knows the player's head even while an additive
+            // scene has another MainCamera. Switch both hands with that head.
+            if (IsSpawned && IsOwner && survivalSync != null && survivalSync.LocalTrackedHead != null &&
+                headTrackingSource != survivalSync.LocalTrackedHead)
+                ConfigureTrackingSources(survivalSync.LocalTrackedHead, null, null);
 
-            ResolveHandSourcesFromKnownRig();
-
-            if ((leftHandTrackingSource == null || rightHandTrackingSource == null) &&
-                Time.unscaledTime >= nextTrackingFallbackSearchTime)
+            if (headTrackingSource == null && rootTrackingSource == null && IsSpawned && IsOwner &&
+                Blockiverse.Core.BlockiversePlayerRigAnchor.TryGetRigTransform(out var rig))
+                rootTrackingSource = rig;
+            if (headTrackingSource == null && rootTrackingSource != null)
+                headTrackingSource = rootTrackingSource.Find(CameraOffsetName + "/Main Camera");
+            if (headTrackingSource == null)
             {
-                nextTrackingFallbackSearchTime = Time.unscaledTime + TrackingFallbackSearchIntervalSeconds;
-
-                if (leftHandTrackingSource == null)
-                    leftHandTrackingSource = FindNamedTransformGlobally(LeftControllerName);
-
-                if (rightHandTrackingSource == null)
-                    rightHandTrackingSource = FindNamedTransformGlobally(RightControllerName);
+                Camera camera = Camera.main;
+                if (camera != null && (rootTrackingSource == null || camera.transform.IsChildOf(rootTrackingSource)))
+                    headTrackingSource = camera.transform;
             }
 
             if (rootTrackingSource == null)
                 rootTrackingSource = InferTrackingRootSource();
-        }
 
-        void ResolveHandSourcesFromKnownRig()
-        {
-            Transform cameraOffset = ResolveCameraOffset();
+            if (leftHandTrackingSource != null && rightHandTrackingSource != null)
+                return;
+
+            // Only resolve siblings of this player's tracked head. Scanning every Transform in
+            // the world can capture another rig's controller during a one-handed session.
+            Transform parent = ResolveCameraOffset();
+            if (parent == null)
+                parent = rootTrackingSource;
+            if (parent == null)
+                return;
 
             if (leftHandTrackingSource == null)
-                leftHandTrackingSource = cameraOffset != null ? cameraOffset.Find(LeftControllerName) : null;
-
+                leftHandTrackingSource = FindController(parent, true);
             if (rightHandTrackingSource == null)
-                rightHandTrackingSource = cameraOffset != null ? cameraOffset.Find(RightControllerName) : null;
+                rightHandTrackingSource = FindController(parent, false);
         }
 
         Transform ResolveCameraOffset()
@@ -861,20 +919,17 @@ namespace Blockiverse.Networking
 
         Transform InferTrackingRootSource()
         {
-            Transform source = headTrackingSource ?? leftHandTrackingSource ?? rightHandTrackingSource;
-            Transform root = source != null ? source.root : null;
-            return root != null && root != source && root != transform ? root : null;
-        }
+            Transform source = headTrackingSource != null ? headTrackingSource
+                : leftHandTrackingSource != null ? leftHandTrackingSource : rightHandTrackingSource;
+            if (source == null)
+                return null;
+            if (source.IsChildOf(transform))
+                return transform;
 
-        static Transform FindNamedTransformGlobally(string targetName)
-        {
-            foreach (Transform candidate in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                if (candidate.name == targetName)
-                    return candidate;
-            }
-
-            return null;
+            var parent = source.parent;
+            if (parent != null && parent.name == CameraOffsetName && parent.parent != null)
+                return parent.parent;
+            return parent;
         }
 
         static Transform EnsureChild(Transform parent, Transform current, string name)
@@ -893,8 +948,8 @@ namespace Blockiverse.Networking
         }
 
         // shadowCastingMode is a required argument on purpose: this method builds both the
-        // VISIBLE proxy parts (Off — they must never cast, the shadow body is the single caster)
-        // and the SHADOW BODY parts (ShadowsOnly — they must never be seen). A default here would
+        // VISIBLE proxy parts (Off â€” they must never cast, the shadow body is the single caster)
+        // and the SHADOW BODY parts (ShadowsOnly â€” they must never be seen). A default here would
         // be an invitation to add a part that silently does the wrong one.
         static GameObject EnsurePrimitive(
             Transform parent,
@@ -944,6 +999,10 @@ namespace Blockiverse.Networking
             if (shader == null)
                 shader = Shader.Find("Sprites/Default");
 
+            // A player with stripped shaders can retain the prefab's materials.
+            if (shader == null)
+                return null;
+
             var material = new Material(shader)
             {
                 name = "Blockiverse Fallback Proxy Avatar",
@@ -992,6 +1051,16 @@ namespace Blockiverse.Networking
             public Quaternion LeftHandLocalRotation;
             public Vector3 RightHandLocalPosition;
             public Quaternion RightHandLocalRotation;
+
+            // Root coordinates are the only unquantized position on the network. Reject
+            // non-finite transforms before smoothing or resolving a player's interaction reach.
+            public bool IsUsable =>
+                float.IsFinite(RootPosition.sqrMagnitude) && float.IsFinite(HeadLocalPosition.sqrMagnitude) &&
+                float.IsFinite(LeftHandLocalPosition.sqrMagnitude) && float.IsFinite(RightHandLocalPosition.sqrMagnitude) &&
+                IsRotation(RootRotation) && IsRotation(HeadLocalRotation) &&
+                IsRotation(LeftHandLocalRotation) && IsRotation(RightHandLocalRotation);
+
+            static bool IsRotation(Quaternion value) => Mathf.Abs(Quaternion.Dot(value, value) - 1f) < 0.01f;
 
             public static AvatarPose Default => new()
             {
@@ -1119,7 +1188,7 @@ namespace Blockiverse.Networking
             /// <summary>
             /// Smallest-three packing: 2 bits naming the largest component, then the other three
             /// at 10 bits each. The dropped component is rebuilt from unit length, and its sign
-            /// costs nothing because q and -q are the same rotation — the whole quaternion is
+            /// costs nothing because q and -q are the same rotation â€” the whole quaternion is
             /// negated so the dropped one is always positive.
             /// </summary>
             public static uint CompressRotation(Quaternion rotation)

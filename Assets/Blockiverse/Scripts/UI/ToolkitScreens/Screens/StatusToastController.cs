@@ -20,7 +20,7 @@ namespace Blockiverse.UI
     // is unchanged: only FINAL harvest rejections (not accepted, not pending, not duplicate)
     // produce a toast.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
-        640, 120, UiToolkitPlacementProfile.Hud, HudLocalY = 0.34f, NonInteractive = true)]
+        420, 138, UiToolkitPlacementProfile.Hud, HudLocalY = 0.299f, HudPitchDegrees = 0f, NonInteractive = true)]
     public sealed class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).
@@ -237,7 +237,7 @@ namespace Blockiverse.UI
         {
             UnsubscribeSync();
 
-            subscribedSync = BlockiverseSceneLookup.Find<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+            subscribedSync = FindNetworkComponent<MultiplayerSurvivalSync>();
             if (subscribedSync != null)
                 subscribedSync.CommandFeedback += OnCommandFeedback;
         }

@@ -111,6 +111,14 @@ namespace Meta.XR.BuildingBlocks.Editor
 
         internal override async Task<List<GameObject>> InstallWithDependencies(List<GameObject> selectedGameObjects)
         {
+            // The selection is shared, so another block can't start installing while the window waits for the user.
+            if (Selection.IsAwaitingUserChoice)
+            {
+                Selection.FocusAwaitingWindow();
+                throw new InstallationCancelledException(
+                    $"Confirm or cancel the installation of {Selection.BlockData.BlockName} before adding {BlockName}.");
+            }
+
             Selection.SetupForSelection(this);
 
             try

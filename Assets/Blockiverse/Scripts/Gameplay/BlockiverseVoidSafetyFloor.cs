@@ -16,7 +16,7 @@ namespace Blockiverse.Gameplay
 
         [SerializeField] float topY;
         [SerializeField] bool hasRecoverySpawnPosition;
-        [SerializeField] BlockPosition recoverySpawnPosition;
+        [SerializeField] Vector3Int recoverySpawnPosition;
         [SerializeField] float recoveryContactY;
 
         Transform cachedRigTransform;
@@ -25,7 +25,8 @@ namespace Blockiverse.Gameplay
 
         public float TopY => topY;
         public bool HasRecoverySpawnPosition => hasRecoverySpawnPosition;
-        public BlockPosition RecoverySpawnPosition => recoverySpawnPosition;
+        public BlockPosition RecoverySpawnPosition =>
+            new(recoverySpawnPosition.x, recoverySpawnPosition.y, recoverySpawnPosition.z);
         public float RecoveryContactY => recoveryContactY;
 
         public void Configure(
@@ -77,7 +78,8 @@ namespace Blockiverse.Gameplay
                 gameObject.layer = layer;
 
             hasRecoverySpawnPosition = recoverySpawnPosition.HasValue;
-            this.recoverySpawnPosition = recoverySpawnPosition.GetValueOrDefault();
+            BlockPosition spawn = recoverySpawnPosition.GetValueOrDefault();
+            this.recoverySpawnPosition = new Vector3Int(spawn.X, spawn.Y, spawn.Z);
             recoveryContactY = topY + DefaultRecoveryContactToleranceMeters;
             cachedRigTransform = null;
             cachedHeadTransform = null;
@@ -112,18 +114,18 @@ namespace Blockiverse.Gameplay
             if (!rigReachedFloor && !headReachedFloor)
                 return false;
 
-            BlockiverseRigPlacement.PositionAtSpawn(recoverySpawnPosition);
+            BlockiverseRigPlacement.PositionAtSpawn(RecoverySpawnPosition, rig);
             return true;
         }
 
         Transform ResolveRigTransform()
         {
-            if (cachedRigTransform != null)
-                return cachedRigTransform;
-
-            cachedRigTransform = BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig)
-                ? rig
-                : null;
+            BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig);
+            if (rig != cachedRigTransform)
+            {
+                cachedHeadTransform = null;
+                cachedRigTransform = rig;
+            }
             return cachedRigTransform;
         }
 
@@ -132,7 +134,7 @@ namespace Blockiverse.Gameplay
             if (cachedHeadTransform != null)
                 return cachedHeadTransform;
 
-            Camera head = Camera.main;
+            Camera head = BlockiverseRigPlacement.ResolveHeadCamera(cachedRigTransform);
             cachedHeadTransform = head != null ? head.transform : null;
             return cachedHeadTransform;
         }

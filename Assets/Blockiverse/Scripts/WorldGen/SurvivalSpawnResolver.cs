@@ -4,9 +4,8 @@ using Blockiverse.Voxel;
 
 namespace Blockiverse.WorldGen
 {
-    // Chooses a stable spawn elevation from the terrain surrounding the centre of a world. The
-    // annulus deliberately starts outside the protected pad so the pad meets its real landscape
-    // rather than inheriting an arbitrary sea-level height.
+    // Sample outside the protected pad to follow the natural terrain. Water fills to
+    // SeaLevel - 1 outside the pad, so new worlds need a dry lower bound as well.
     public static class SurvivalSpawnResolver
     {
         const int InnerSampleRadius = 6;
@@ -14,6 +13,15 @@ namespace Blockiverse.WorldGen
         const int SpawnHeadroom = 3;
 
         public static BlockPosition Resolve(int seed, int width, int height, int depth)
+        {
+            var center = ResolveOriginalTerrain(seed, width, height, depth);
+            int highest = height - SpawnHeadroom - 1;
+            return new BlockPosition(center.X, Math.Min(highest, Math.Max(center.Y, WorldConstants.SeaLevel + 1)), center.Z);
+        }
+
+        // A save without explicit coordinates still needs the original pad elevation
+        // before applying player changes. Raising it would bury existing builds.
+        public static BlockPosition ResolveOriginalTerrain(int seed, int width, int height, int depth)
         {
             if (width < 1)
                 throw new ArgumentOutOfRangeException(nameof(width));

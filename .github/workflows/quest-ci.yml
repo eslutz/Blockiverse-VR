@@ -20,17 +20,16 @@ jobs:
     name: Repository checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
-
-      - name: Pull Git LFS assets
-        run: git lfs pull
+          persist-credentials: false
 
       - name: Check shell script syntax
         run: |
-          bash -n scripts/unity/*.sh
+          for script in scripts/unity/*.sh; do bash -n "$script"; done
           bash -n scripts/server/install.sh
+          bash -n scripts/server/smoke-installer.sh
           # The admin helper is /bin/sh on purpose -- it runs on a minimal server where bash may
           # not be installed -- so check it with sh, which is the stricter grammar here.
           sh -n scripts/server/blockiverse-server-admin.sh
@@ -65,30 +64,71 @@ jobs:
       - name: Check server configuration keys
         run: python3 scripts/server/check-config-keys.py
 
-      # A mismatch in any field Netcode hashes drops clients BEFORE connection approval, so no
-      # rejection reason is produced and the server looks healthy while nobody can join.
+      # Live editor commands and pose capture use local package and OpenXR settings.
+      # Check the versioned inputs separately from the installed developer tools.
+      - name: Check Unity player inputs for local automation
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          problems = []
+          for name in ("manifest.json", "packages-lock.json"):
+              file = Path("Packages") / name
+              if "com.unity.pipeline" in json.loads(file.read_text(encoding="utf-8-sig"))["dependencies"]:
+                  problems.append(f"{file} includes the local Unity Pipeline package")
+          xr = Path("Assets/XR/Settings/OpenXR Package Settings.asset")
+          if "XR_APILAYER_METAX_operator" in xr.read_text(encoding="utf-8-sig"):
+              problems.append(f"{xr} contains the desktop XR Operator registration")
+          if problems:
+              raise SystemExit("\n".join(problems))
+          PY
+
+      - name: Verify Meta package pins and embedded Core contents
+        run: |
+          python3 scripts/unity/test_meta_packages.py
+          python3 scripts/unity/verify-meta-packages.py
+
+      # NGO rejects a configuration hash mismatch before connection approval.
       - name: Check client/server Netcode config parity
         run: python3 scripts/unity/check-netcode-config-parity.py
+
+      - name: Check Grove, archived packs, the inventory catalog and Field Journal contrast
+        run: |
+          python3 scripts/art/test_ai_asset_catalog.py
+          python3 scripts/art/test_grove_tiles.py
+          python3 scripts/art/test_tool_surfaces.py
+          python3 scripts/design/check-hearthstone-contrast.py
+
+      - name: Validate committed audio, footsteps and overlapping thunder
+        run: |
+          python3 scripts/audio/validate-audio-assets.py
+          python3 -m unittest discover -s scripts/unity/review -p 'test_environment_*.py'
+
+      - name: Check Unity reports, render resources and player data
+        run: |
+          python3 scripts/unity/test_unity_results.py
+          python3 scripts/unity/review/check_urp_resources.py
+          python3 scripts/unity/review/test_urp_resources.py
+          python3 scripts/unity/review/test_player_boundary.py
 
   unity-validation:
     name: Unity validation
     needs: repository-checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
-
-      - name: Pull Git LFS assets
-        run: git lfs pull
+          persist-credentials: false
 
       - name: Restore Unity Library cache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Library
-          key: unity-library-ci-${{ runner.os }}-Android-6000.6.11f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
+          key: unity-library-ci-${{ runner.os }}-Android-6000.7.0f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
           restore-keys: |
-            unity-library-ci-${{ runner.os }}-Android-6000.6.11f1-
+            unity-library-ci-${{ runner.os }}-Android-6000.7.0f1-
             unity-library-ci-${{ runner.os }}-Android-
 
       - name: Compute smoke build settings
@@ -127,14 +167,15 @@ jobs:
       # This smoke build is the GitHub-hosted Unity validation gate. It catches
       # package import, compile, Android target, and APK packaging failures.
       - name: Build Android smoke APK
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          containerRegistryImageVersion: '4'
-          unityVersion: 6000.6.11f1
+          cliVersion: v0.1.80
+          customImage: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
+          unityVersion: 6000.7.0f1
           targetPlatform: Android
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
           versioning: None
@@ -144,7 +185,7 @@ jobs:
             -blockiverseBuildVersionCode ${{ steps.settings.outputs.version_code }}
 
       - name: Upload CI APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blockiverse-ci-${{ steps.settings.outputs.version_name }}
           path: ${{ steps.settings.outputs.output_path }}

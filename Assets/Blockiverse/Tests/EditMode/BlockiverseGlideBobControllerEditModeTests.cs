@@ -106,6 +106,70 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void SmoothOrSuppressionClearsAnExistingOffsetInTheSameFrame()
+        {
+            TestStack stack = CreateTestStack(GlideStyle.Bobbing);
+            stack.Walk(SettleFrames);
+            Assert.That(Mathf.Abs(stack.CameraOffsetY), Is.GreaterThan(0f));
+            var settings = stack.Bob.GetComponent<BlockiverseComfortSettings>();
+            settings.GlideStyle = GlideStyle.Smooth;
+            stack.Walk(1);
+            Assert.That(stack.CameraOffsetY, Is.EqualTo(0f).Within(1e-5f));
+            settings.GlideStyle = GlideStyle.Bobbing;
+            stack.Walk(SettleFrames);
+            stack.Gait.ExternallySuppressed = true;
+            stack.Walk(1);
+            Assert.That(stack.CameraOffsetY, Is.EqualTo(0f).Within(1e-5f));
+        }
+
+        [Test]
+        public void SprintOffsetIsBoundedAndDisableReturnsTheCurrentBaseHeight()
+        {
+            TestStack stack = CreateTestStack(GlideStyle.Bobbing);
+            stack.CameraOffset.localPosition += Vector3.up * 1.42f;
+            for (int i = 0; i < 180; i++)
+            {
+                stack.Gait.transform.position += Vector3.forward * (8.8f * FrameSeconds);
+                stack.RunFrame();
+                Assert.That(Mathf.Abs(stack.CameraOffsetY - 1.42f),
+                    Is.LessThanOrEqualTo(BlockiverseGlideBobController.MaximumOffsetMeters + 1e-5f));
+            }
+
+            Assert.That(stack.CameraOffsetY, Is.Not.EqualTo(1.42f).Within(1e-5f));
+            var disable = typeof(BlockiverseGlideBobController).GetMethod(
+                "OnDisable", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Assert.That(disable, Is.Not.Null);
+            disable.Invoke(stack.Bob, null);
+            Assert.That(stack.CameraOffsetY, Is.EqualTo(1.42f).Within(1e-5f));
+        }
+
+        [TestCase(60, 3.96f, .015f)]
+        [TestCase(72, 3.96f, .015f)]
+        [TestCase(90, 3.96f, .015f)]
+        [TestCase(120, 3.96f, .015f)]
+        [TestCase(90, 8.8f, .006f)]
+        public void ReleasingSprintSettlesImmediatelyAndReturnsToBaseWithinPointTwoSeconds(
+            int hz, float speed, float amplitude)
+        {
+            TestStack stack = CreateTestStack(GlideStyle.Bobbing);
+            stack.Bob.Amplitude = amplitude;
+            float dt = 1f / hz;
+            for (int i = 0; i < 2 * hz + 1; i++)
+            {
+                stack.Gait.transform.position += Vector3.forward * (speed * dt);
+                stack.RunFrame(dt);
+            }
+
+            float peak = Mathf.Abs(stack.CameraOffsetY);
+            Assert.That(peak, Is.GreaterThan(1e-5f));
+            stack.RunFrame(dt);
+            Assert.That(Mathf.Abs(stack.CameraOffsetY), Is.LessThan(peak));
+            for (int i = 1; i < Mathf.CeilToInt(.2f * hz); i++)
+                stack.RunFrame(dt);
+            Assert.That(stack.CameraOffsetY, Is.Zero.Within(1e-5f));
+        }
+
+        [Test]
         public void BobTroughLandsOnGaitPhaseZero()
         {
             TestStack stack = CreateTestStack(GlideStyle.Bobbing);
@@ -234,10 +298,6 @@ namespace Blockiverse.Tests.EditMode
 
         sealed class TestStack
         {
-            static readonly System.Reflection.MethodInfo LateUpdateMethod =
-                typeof(BlockiverseGlideBobController).GetMethod(
-                    "LateUpdate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
             readonly GameObject rig;
 
             public TestStack(GameObject rig, BlockiverseGaitCycle gait, BlockiverseGlideBobController bob, Transform cameraOffset)
@@ -248,7 +308,6 @@ namespace Blockiverse.Tests.EditMode
                 CameraOffset = cameraOffset;
                 Grounded = true;
                 gait.GroundedOverride = () => Grounded;
-                Assert.That(LateUpdateMethod, Is.Not.Null, "LateUpdate method not found via reflection.");
             }
 
             public BlockiverseGaitCycle Gait { get; }
@@ -257,10 +316,10 @@ namespace Blockiverse.Tests.EditMode
             public bool Grounded { get; set; }
             public float CameraOffsetY => CameraOffset.localPosition.y;
 
-            public void RunFrame()
+            public void RunFrame(float seconds = FrameSeconds)
             {
-                Gait.Advance(FrameSeconds);
-                LateUpdateMethod.Invoke(Bob, null);
+                Gait.Advance(seconds);
+                Bob.Advance(seconds);
             }
 
             public void Walk(int frames)

@@ -19,56 +19,56 @@ namespace Blockiverse.Networking
                 if (!store.TryGet(position, out Inventory inventory) || inventory == null)
                     continue;
 
-                var slots = new List<SavedContainerSlot>();
-                for (int index = 0; index < inventory.SlotCount; index++)
-                {
-                    ItemStack stack = inventory.GetSlot(index);
-                    if (stack.IsEmpty)
-                        continue;
-
-                    slots.Add(new SavedContainerSlot
-                    {
-                        CanonicalId = stack.ItemId.Value,
-                        Count = stack.Count,
-                        Durability = stack.Durability
-                    });
-                }
+                // v1 already supports empty slots. Preserve interior gaps, and keep
+                // all slots of larger death caches so their capacity survives a save.
+                int size = inventory.SlotCount;
+                if (size <= ContainerInventoryStore.DefaultContainerSlotCount)
+                    while (size > 0 && inventory.GetSlot(size - 1).IsEmpty)
+                        size--;
+                var slots = new SavedContainerSlot[size];
+                for (int index = 0; index < slots.Length; index++)
+                    slots[index] = WorldSaveStateMapper.ToSavedSlot(inventory.GetSlot(index));
 
                 result.Add(new SavedContainer
                 {
                     X = position.X,
                     Y = position.Y,
                     Z = position.Z,
-                    Slots = slots.ToArray()
+                    Slots = slots
                 });
             }
 
             return result.Count > 0 ? result : null;
         }
 
-        public static IReadOnlyList<(BlockPosition Position, IEnumerable<(string ItemId, int Count, int Durability)> Items)> BuildRestoredContainers(
+        public static IReadOnlyList<(BlockPosition Position, IEnumerable<ItemStack> Items)> BuildRestoredContainers(
             SavedContainer[] saved,
             Action<SavedContainer, SavedContainerSlot> invalidSlot = null)
         {
             if (saved == null || saved.Length == 0)
                 return null;
 
-            var restored = new List<(BlockPosition, IEnumerable<(string, int, int)>)>(saved.Length);
+            var restored = new List<(BlockPosition, IEnumerable<ItemStack>)>(saved.Length);
             foreach (SavedContainer container in saved)
             {
+                if (container == null)
+                    continue;
                 SavedContainerSlot[] slots = container.Slots ?? Array.Empty<SavedContainerSlot>();
-                var items = new List<(string, int, int)>(slots.Length);
+                var items = new List<ItemStack>(slots.Length);
                 foreach (SavedContainerSlot slot in slots)
                 {
-                    if (slot == null ||
-                        string.IsNullOrWhiteSpace(slot.CanonicalId) ||
-                        slot.Count <= 0)
+                    ItemStack stack = WorldSaveStateMapper.FromSavedSlot(slot);
+                    if (stack.IsEmpty)
                     {
-                        invalidSlot?.Invoke(container, slot);
+                        if (slot != null && string.IsNullOrEmpty(slot.CanonicalId) && slot.Count == 0 &&
+                            slot.Durability == 0 && string.IsNullOrEmpty(slot.ContentId))
+                            items.Add(ItemStack.Empty);
+                        else
+                            invalidSlot?.Invoke(container, slot);
                         continue;
                     }
 
-                    items.Add((slot.CanonicalId, slot.Count, slot.Durability));
+                    items.Add(stack);
                 }
 
                 restored.Add((new BlockPosition(container.X, container.Y, container.Z), items));

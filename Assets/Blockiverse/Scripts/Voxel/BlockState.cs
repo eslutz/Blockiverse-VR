@@ -27,5 +27,20 @@ namespace Blockiverse.Voxel
         public const int Persistent = 1 << 0;
 
         public static bool IsPersistent(int state) => (state & Persistent) != 0;
+
+        // Spark flares store spent fuel in thirds of a simulation tick. This
+        // avoids rounding a blizzard's 4/3 burn rate on every one-tick update.
+        // Zero in an older save is a fresh flare. Bit zero belongs to leaves.
+        public const int FlareLifetimeTicks = 45 * SimulationTime.TicksPerSecond;
+        public const int FlareFuel = 3 * FlareLifetimeTicks;
+
+        public static int BurnFlare(int state, int ticks, bool exposedBlizzard)
+        {
+            long spent = (uint)state >> 1;
+            spent += (long)System.Math.Max(0, ticks) * (exposedBlizzard ? 4 : 3);
+            return (int)System.Math.Min(spent, FlareFuel) << 1;
+        }
+
+        public static bool IsSpentFlare(int state) => ((uint)state >> 1) >= FlareFuel;
     }
 }

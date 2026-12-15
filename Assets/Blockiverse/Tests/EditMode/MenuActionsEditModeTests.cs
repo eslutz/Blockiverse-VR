@@ -46,10 +46,18 @@ namespace Blockiverse.Tests.EditMode
                 .ToArray();
 
             Assert.That(survivalIds, Does.Contain(MenuActions.PauseResume));
+            Assert.That(survivalIds, Does.Not.Contain(MenuActions.TitleMultiplayer));
+            Assert.That(MenuActions.PauseMenu(false, false, showLan: true)
+                .Select(action => action.ActionId), Does.Contain(MenuActions.TitleMultiplayer));
             Assert.That(survivalIds, Does.Contain(MenuActions.PauseSaveGame));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseToggleMode));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseCreativeTools));
             Assert.That(survivalIds, Does.Not.Contain(MenuActions.PauseQuit));
+
+            var guestIds = MenuActions.PauseMenu(false, false, canQuit: false, canSave: false)
+                .Select(a => a.ActionId).ToArray();
+            Assert.That(guestIds, Does.Not.Contain(MenuActions.PauseSaveGame));
+            Assert.That(guestIds, Does.Contain(MenuActions.PauseReturnToTitle));
 
             string[] creativeIds = MenuActions.PauseMenu(canToggleMode: true, canOpenCreativeTools: true, canQuit: true)
                 .Select(a => a.ActionId)

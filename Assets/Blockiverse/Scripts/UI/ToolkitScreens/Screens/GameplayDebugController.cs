@@ -59,7 +59,7 @@ namespace Blockiverse.UI
     // with everything else the moment a player switches it on.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/GameplayDebug.uxml",
         520, 360, UiToolkitPlacementProfile.Hud,
-        HudLocalX = 0.48f, HudLocalY = -0.02f, HudLocalZ = 1.10f, NonInteractive = true)]
+        HudLocalX = -0.5f, HudLocalY = 0.100f, HudPitchDegrees = 0f, NonInteractive = true)]
     public sealed class GameplayDebugController : UiToolkitScreenController
     {
         // Fast enough to feel live, slow enough that the readout is legible rather than a blur —
@@ -258,14 +258,14 @@ namespace Blockiverse.UI
 
         void BindFromScene()
         {
-            comfortSettings ??= BlockiverseSceneLookup.Find<BlockiverseComfortSettings>(FindObjectsInactive.Include);
-            worldManager ??= BlockiverseSceneLookup.Find<CreativeWorldManager>(FindObjectsInactive.Include);
-            interactionController ??= BlockiverseSceneLookup.Find<CreativeInteractionController>(FindObjectsInactive.Include);
-            networkSession ??= BlockiverseSceneLookup.Find<BlockiverseNetworkSession>(FindObjectsInactive.Include);
+            comfortSettings ??= FindRigComponent<BlockiverseComfortSettings>();
+            worldManager ??= FindWorldComponent<CreativeWorldManager>();
+            interactionController ??= FindWorldComponent<CreativeInteractionController>();
+            networkSession ??= FindNetworkComponent<BlockiverseNetworkSession>();
 
             if (head == null)
             {
-                Camera main = Camera.main;
+                Camera main = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
                 head = main != null ? main.transform : null;
             }
         }
@@ -388,8 +388,7 @@ namespace Blockiverse.UI
                 // wall clock. The day number and clock time are for the human reading it.
                 long ticks = clock.TotalElapsedTicks;
                 int day = (int)(ticks / WorldConstants.TicksPerDay) + 1;
-                float normalized = clock.NormalizedTime;
-                int minutesOfDay = Mathf.Clamp(Mathf.FloorToInt(normalized * 1440f), 0, 1439);
+                int minutesOfDay = WorldTimeClock.ClockMinutes(clock.NormalizedTime);
 
                 builder.Clear();
                 builder.Append("day ").Append(day).Append("  ");

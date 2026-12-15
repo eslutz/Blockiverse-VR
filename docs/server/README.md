@@ -9,50 +9,76 @@ Architecture and rationale: [ADR 0007](../adr/0007-self-hosted-dedicated-server.
 
 ## Before you start
 
-**The server version must match the clients it serves.** A client on a different version is refused
-with `GameVersionMismatch`. This is deliberate — it stops a stale server serving new clients — but it
-means one server build serves exactly one client version.
+**Upgrade host and clients together.** The join protocol is version 5. The game version,
+registry and join protocol must all match. Before an upgrade, back up the world directory and
+the private server configuration. Changing the server address, port or encryption mode may start
+a fresh inventory for a returning player. Read the [identity notes](security-posture.md)
+before changing how players connect.
 
 **Read [security-posture.md](security-posture.md) before exposing a port.** It is specific about what
 the server protects against and, more usefully, what it does not.
 
-**Set a `server.secret` before exposing a port.** Players type it once into the multiplayer panel's
-password field; it is verified with a challenge, never sent in the clear. Without one, anyone with a
-Blockiverse client can join. For per-account bans add `security.identity = meta`, and for encrypted
-transport add `security.tls.*` — details in [configuration.md](configuration.md).
+**Set a `server.secret` before exposing a port.** Players type it into LAN Multiplayer.
+The server verifies a challenge response. The panel explains the default local
+plain-text storage. Turning **Remember room passwords** off and confirming removes
+those passwords and requires re-entry. Use `security.identity = meta` for per-account
+access control and `security.tls.*` for encrypted transport. See the [configuration
+guide](configuration.md).
 
 **Four players is the supported ceiling.** `server.max_players` is honoured as you set it, but above
 four is unmeasured and unsupported.
 
 ## Running the container
 
-The quickest path. Uses the image published to `ghcr.io`.
+The [Compose example](../../docker-compose.yml) runs as uid 10001 with a read-only
+program filesystem. The saved world is in `./world`. The join password is in a
+[Compose secret](https://docs.docker.com/compose/how-tos/use-secrets/) mounted at
+`/run/secrets/server_config`. Use a private directory with the Compose file. Keep
+the secret and the save directory out of Git, issue reports and shared folders.
 
-```sh
-mkdir -p world
-# The container runs unprivileged as uid 10001. A bind-mounted directory keeps the HOST's
-# ownership -- the image's own chown only applies to named volumes -- so without this the server
-# can see /data and still not be able to write its world.
-sudo chown -R 10001:10001 world
-docker run -d --name blockiverse-server \
-  -p 7777:7777/udp \
-  -v "$PWD/world:/data" \
-  -e BLOCKIVERSE_SERVER_NAME="My Server" \
-  ghcr.io/eslutz/blockiverse-server:latest
+For a **new** Linux installation with Docker Engine 28 or newer and Compose,
+run the following in Bash. Use a unique password you can enter on a headset.
+
+```bash
+(
+  set -euC
+  umask 077
+  mkdir world
+  read -rsp 'New server password ' join_secret
+  printf '\n'
+  test -n "$join_secret"
+  printf 'server.secret = %s\n' "$join_secret" > .blockiverse-server.conf
+  sudo chown 10001:10001 world .blockiverse-server.conf
+)
 ```
 
-The server checks this at startup and refuses to run with an explicit message rather than failing
-at the first autosave. If you would rather not chown, use a named volume (`-v blockiverse-world:/data`),
-which Docker seeds with the image's ownership.
+If you already have a world, keep it in place. Check the ownership of that directory
+and its contents. Supply the password in a mode 0600 `.blockiverse-server.conf`
+readable by uid 10001. Compose requires a nonempty `server.secret` even on upgrades.
+The secret gates entry. It does not encrypt traffic.
 
-Or with the committed [docker-compose.yml](../../docker-compose.yml):
+With that setup complete, check a local launch.
 
 ```sh
 docker compose up -d
 docker compose logs -f
+docker compose exec server blockiverse-server-admin status
 ```
 
-Stop it cleanly — this saves the world and records an orderly shutdown:
+Docker [publishes the UDP port on loopback](https://docs.docker.com/engine/network/port-publishing/)
+by default in this example. To allow headsets on a trusted LAN, set
+`BLOCKIVERSE_BIND_ADDRESS` to the server computer's private IPv4 address and run
+`docker compose up -d` again. Keep the value in the deployment's local `.env` across
+restarts. Limit inbound UDP 7777 to that LAN. Do not forward it to the internet
+without reviewing [transport security](security-posture.md).
+
+When forwarding a different host port to UDP 7777, clients must dial the host port.
+The signed connection data contains that destination. The server validates the field
+and keeps listening on its configured internal port. A different client address or
+port also selects a different saved reconnect identity.
+
+To stop cleanly, ask the server to save and exit. Compose retries a crash up to three
+times. A clean stop stays down until you start it again.
 
 ```sh
 docker compose exec server blockiverse-server-admin stop
@@ -78,10 +104,12 @@ sudo ./install.sh
 config to `/etc/blockiverse-server/blockiverse-server.properties`, installs the
 `blockiverse-server-admin` helper, and registers a systemd unit.
 
-**It does not start the server.** Read the config and [security-posture.md](security-posture.md)
-first, then:
+The installer leaves the service stopped. Open the configuration and set `server.secret`.
+The starter file sets `security.require_secret = true`. Check [security-posture.md](security-posture.md)
+and restrict network access before starting.
 
 ```sh
+sudoedit /etc/blockiverse-server/blockiverse-server.properties
 sudo systemctl enable --now blockiverse-server
 ```
 
@@ -94,9 +122,11 @@ Override the locations with environment variables if the defaults do not suit yo
 sudo INSTALL_DIR=/srv/blockiverse WORLD_DIR=/srv/blockiverse-world ./install.sh
 ```
 
-**Upgrading** is the same command against a newer archive. The program directory is replaced
-wholesale, but the world directory and your config file are never touched. Stop the service first
-so the world is saved cleanly:
+For an upgrade, use the same paths with a new verified archive. Choose separate absolute
+paths under root-owned directories, without links or spaces. The installer stages the program
+beside the destination, checks the existing installation and replaces the old program.
+Move extra files out of the program directory before upgrading. It preserves the existing
+configuration and world. Review older configurations for an empty password.
 
 ```sh
 sudo systemctl stop blockiverse-server
@@ -112,7 +142,7 @@ matching client build too.
 For a quick trial, or on a machine without systemd, run the binary directly:
 
 ```sh
-./BlockiverseServer -batchmode -nographics --world-dir ./world
+./BlockiverseServer -batchmode -nographics --world-dir ./world --server-listen-address 127.0.0.1
 ```
 
 `-batchmode -nographics` are required: there is no display, and without them the player looks for
@@ -123,6 +153,7 @@ Create `blockiverse-server.properties` beside the binary to avoid repeating flag
 
 ```ini
 server.name = My Server
+server.listen_address = 127.0.0.1
 server.port = 7777
 world.dir = ./world
 persistence.autosave_seconds = 60
@@ -147,12 +178,10 @@ Servers you join successfully are remembered, most recent first, so you only typ
 
 ### Reaching a server over the internet
 
-The server listens on **UDP 7777**. Forward that port on your router to the machine running the
-server, then give players your public address.
-
-A VPN is the better option where practical. A mesh VPN such as Tailscale or WireGuard gives you real
-per-device identity, which the game protocol does not have — see the security page for why that
-matters more than it might sound.
+For remote players, prefer a private VPN with an access list. Bind the server or Docker
+port to that interface, enable DTLS, require a strong join password and allow only the
+game port (UDP 7777 by default) through the firewall. Keep the administration socket local.
+See [security-posture.md](security-posture.md) for trust and identity limitations.
 
 ## Backing up the world
 
@@ -198,8 +227,8 @@ In a container, the same helper is on the PATH:
 docker compose exec server blockiverse-server-admin status
 ```
 
-The socket is **not** a network port. Its file permissions are its access control, so do not put the
-world directory on a share other users can write to. One consequence of the socket living inside the
+The server creates a local Unix socket with mode 0600. Keep the world directory private to the
+server account. The installer creates it with mode 0700. One consequence of the socket living inside the
 world directory: a very deep `world.dir` can exceed the operating system's ~104-byte limit on Unix
 socket paths, and the server logs a warning naming `admin.socket_path` as the fix.
 

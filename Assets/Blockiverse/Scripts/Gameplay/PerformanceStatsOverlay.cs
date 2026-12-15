@@ -42,14 +42,14 @@ namespace Blockiverse.Gameplay
 
         void Awake()
         {
-#if !DEVELOPMENT_BUILD && !UNITY_EDITOR
+#if !DEBUG && !UNITY_EDITOR
             enabled = false;
-            return;
-#endif
+#else
             sampler = new FrameStatisticsSampler(Mathf.Max(1, sampleWindow));
 
             if (worldRenderer == null)
-                worldRenderer = FindFirstObjectByType<VoxelWorldRenderer>();
+                worldRenderer = FindAnyObjectByType<VoxelWorldRenderer>();
+#endif
         }
 
         void Update()
@@ -80,7 +80,7 @@ namespace Blockiverse.Gameplay
                 this);
         }
 
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+#if DEBUG || UNITY_EDITOR
         void OnGUI()
         {
             if (!visible || !Sampler.HasSamples)

@@ -13,7 +13,6 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;

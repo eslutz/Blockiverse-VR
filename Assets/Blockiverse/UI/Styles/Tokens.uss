@@ -1,93 +1,39 @@
 /*
- * Hearthstone — shared design tokens for every Blockiverse UI Toolkit surface.
- *
- * Hewn from the world's own material: sandstone and basalt faces, 3px extruded edges lit from
- * above, and a single ember light. Chosen 2026-08-22 over three alternatives; see
- * docs/adr/0010-ui-toolkit-runtime-ui.md and the design canvas.
- *
- * No screen stylesheet may invent its own colour, font scale, focus treatment or spacing step.
- * If a value is needed twice, it belongs here.
- *
- * Physical size in the headset is
- *   metres = UIDocument.worldSpaceSize / PanelSettings.pixelsPerUnit * transform.localScale
- * so at the project's 100 pixels-per-unit and 0.1 panel scale, 1000 px reads as 1.0 m wide.
- * That is why the control minimum is 64 px: 64 mm of physical target, large enough to hit
- * reliably with controller tremor at 0.95 m. It is NOT a screen-UI number.
+ * Field Journal, shared by every world-space document. The hs class prefix
+ * stays stable for the existing templates and XR bindings. At 100 pixels
+ * per unit and 0.1 panel scale, 64 units gives a 64 mm target before scaling.
+ * Keep both palettes opaque. Test the actual USS with scripts/design/check-hearthstone-contrast.py.
  */
 
 :root {
-    /* ── Surfaces ──────────────────────────────────────────────────────────
-       Deliberately opaque and deliberately dark. Translucency costs fill rate
-       the Quest has none spare of, and loses contrast exactly where the world
-       behind the panel is busiest. These values were darkened from the first
-       sketch after measurement: warm mid-tones need headroom above them, and
-       eight foreground pairs failed 4.5:1 at the lighter values. */
-    --hs-void: #120F0B;
-    --hs-panel: #2A241E;
-    --hs-header: #1E1915;
-    --hs-control: #372F27;
-    --hs-hover: #4A3F34;
-    --hs-pressed: #1E1915;
-    --hs-muted: #241F1A;
-    --hs-chip: #1A1611;
+    --hs-panel: #FFF3D5;
+    --hs-control: #ECDFBB;
+    --hs-line: #B8A779;
+    --hs-shadow: #CBAB72;
+    --hs-hover: #F7E9C5;
+    --hs-pressed: #E6D6A9;
+    --hs-muted: #FFF3D5;
+    --hs-chip: #EDDFBB;
+    --hs-ink: #163B33;
+    --hs-ink-soft: #475941;
+    --hs-dim: #475941;
+    --hs-disabled: #475941;
+    --hs-accent: #176044;
+    --hs-on-accent: #FFF9DF;
+    --hs-focus: #163B33;
+    --hs-void: #FFF3D5;
+    --hs-moss: #176044;
+    --hs-moss-text: #176044;
+    --hs-ochre: #945209;
+    --hs-ochre-text: #774000;
+    --hs-oxide: #AE3924;
+    --hs-oxide-text: #922B1C;
+    --hs-health: #AE3924;
+    --hs-stamina: #176044;
+    --hs-selection: #A4C789;
 
-    /* ── Ink ───────────────────────────────────────────────────────────────
-       Every pair below clears 4.5:1 against every surface it is used on. The
-       worst is --hs-disabled on --hs-panel at 5.20:1. Disabled drops contrast
-       and never opacity: a faded control at 0.95 m reads as a rendering fault,
-       not as unavailable. */
-    --hs-ink: #EDE2D0;
-    --hs-ink-soft: #CBB89B;
-    --hs-dim: #B9A88F;
-    --hs-disabled: #A5947C;
-
-    /* ── Signals ───────────────────────────────────────────────────────────
-       Four earth pigments. Each ships in two values because the fill tones are
-       too dark to read as type on a dark panel. None of them works alone —
-       every signal also carries an icon and a word, which is an accessibility
-       floor and also the only thing that reliably separates ember from oxide
-       at arm's length, since both are warm. */
-    --hs-ember: #E2703A;          /* action — you can act here */
-    --hs-ember-lit: #F5A374;      /* ember as text, and the lit edge */
-    --hs-on-ember: #201408;
-    --hs-moss: #6E8043;           /* confirmed — the host accepted it */
-    --hs-moss-text: #A3B472;
-    --hs-ochre: #B5813A;          /* refused — try again differently */
-    --hs-ochre-text: #E0B475;
-    --hs-oxide: #A63A2C;          /* rejected — it will not work */
-    --hs-oxide-text: #E08878;
-
-    /* Focus is bone and never ember. Ember already means "act here", and a ray
-       can hover one control while focus rests on another. */
-    --hs-focus: #EDE2D0;
-
-    /* ── Edges ─────────────────────────────────────────────────────────────
-       Every surface is lit from above and behind the player's left. 3px, never
-       rounded: a 1px hairline shimmers under reprojection, and a radius fights
-       the voxel world the panel floats in. */
-    --hs-edge-panel-lit: #55483B;
-    --hs-edge-panel-mid: #443A31;
-    --hs-edge-panel-dark: #17130F;
-    --hs-edge-panel-deep: #120F0B;
-
-    --hs-edge-control-lit: #55483B;
-    --hs-edge-control-mid: #453B32;
-    --hs-edge-control-dark: #211C17;
-    --hs-edge-control-deep: #1A1611;
-
-    --hs-edge-ember-lit: #F5A374;
-    --hs-edge-ember-mid: #EE8A55;
-    --hs-edge-ember-dark: #A94D22;
-    --hs-edge-ember-deep: #8C3D1A;
-
-    --hs-edge-muted-lit: #3A3129;
-    --hs-edge-muted-mid: #2F281F;
-    --hs-edge-muted-dark: #1A1611;
-    --hs-edge-muted-deep: #15110D;
-
-    --hs-edge-width: 3px;
-
-    /* ── Space ─────────────────────────────────────────────────────────────*/
+    --hs-radius: 20px;
+    --hs-edge-width: 2px;
     --hs-space-1: 4px;
     --hs-space-2: 8px;
     --hs-space-3: 16px;
@@ -131,4 +77,32 @@
        change. They are pinned by a test for exactly that reason. */
     --hs-slider-track-offset: -7px;
     --hs-slider-dragger-offset: -26px;
+}
+
+.journal-dark {
+    --hs-panel: #2A241E;
+    --hs-control: #44382F;
+    --hs-line: #81694F;
+    --hs-shadow: #19110E;
+    --hs-hover: #514237;
+    --hs-pressed: #342A22;
+    --hs-muted: #2A241E;
+    --hs-chip: #44382F;
+    --hs-ink: #FFF0DA;
+    --hs-ink-soft: #DECAAC;
+    --hs-dim: #DECAAC;
+    --hs-disabled: #DECAAC;
+    --hs-accent: #FFBE60;
+    --hs-on-accent: #30200E;
+    --hs-focus: #FFF0DA;
+    --hs-void: #19110E;
+    --hs-moss: #8BE2AA;
+    --hs-moss-text: #8BE2AA;
+    --hs-ochre: #FFBE60;
+    --hs-ochre-text: #FFCA78;
+    --hs-oxide: #FF7869;
+    --hs-oxide-text: #FF9B86;
+    --hs-health: #FF7869;
+    --hs-stamina: #8BE2AA;
+    --hs-selection: #785332;
 }

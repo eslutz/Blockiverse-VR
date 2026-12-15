@@ -54,12 +54,49 @@ public class OVRTextEditor : TMPro.EditorUtilities.TMP_EditorPanel
 /// Custom inspector for Canvas components that adds an OVROverlayCanvas upgrade prompt for world-space canvases.
 /// Offers preset options for animated UI or static text when upgrading to OVROverlayCanvas for improved VR rendering clarity.
 /// </summary>
+/// <remarks>
+/// Registering for Canvas displaces Unity's own Canvas inspector, so this one draws Unity's as a nested editor.
+/// Falling back to the generic inspector instead would drop Canvas-specific UI.
+/// </remarks>
 [CustomEditor(typeof(Canvas))]
 [CanEditMultipleObjects]
 public class OVRCanvasEditor : Editor
 {
+    private const string BuiltInCanvasEditorTypeName = "UnityEditor.CanvasEditor";
+
     private int _presetSelection = 0;
     private GUIStyle _presetAreaStyle;
+    private Editor _builtInCanvasEditor;
+
+    private static System.Type _builtInCanvasEditorType;
+    private static bool _builtInCanvasEditorTypeResolved;
+
+    /// <summary>
+    /// Unity's own Canvas inspector type, or null if this Unity version does not expose it.
+    /// </summary>
+    /// <remarks>
+    /// The type is internal to Unity, so it is resolved by name instead of derived from. UnityEditor.CoreModule
+    /// declares it and the UnityEditor facade forwards it; both are tried so a module reshuffle does not break us.
+    /// </remarks>
+    internal static System.Type BuiltInCanvasEditorType
+    {
+        get
+        {
+            if (!_builtInCanvasEditorTypeResolved)
+            {
+                _builtInCanvasEditorTypeResolved = true;
+                _builtInCanvasEditorType = typeof(Editor).Assembly.GetType(BuiltInCanvasEditorTypeName)
+                                           ?? System.Type.GetType(BuiltInCanvasEditorTypeName + ", UnityEditor");
+            }
+
+            return _builtInCanvasEditorType;
+        }
+    }
+
+    /// <summary>
+    /// The nested instance of Unity's Canvas inspector, or null if it could not be created.
+    /// </summary>
+    internal Editor BuiltInCanvasEditorInstance => _builtInCanvasEditor;
 
     void OnEnable()
     {
@@ -70,6 +107,22 @@ public class OVRCanvasEditor : Editor
                 background = Styles.Colors.DarkGray.ToTexture(),
             }
         };
+
+        // Passing the type explicitly bypasses CustomEditor resolution, so this cannot recurse into OVRCanvasEditor.
+        if (BuiltInCanvasEditorType != null)
+        {
+            _builtInCanvasEditor = CreateEditor(targets, BuiltInCanvasEditorType);
+        }
+    }
+
+    void OnDisable()
+    {
+        // A nested editor is not owned by the inspector window, so it has to be torn down by hand.
+        if (_builtInCanvasEditor != null)
+        {
+            DestroyImmediate(_builtInCanvasEditor);
+            _builtInCanvasEditor = null;
+        }
     }
 
     /// <summary>
@@ -93,7 +146,21 @@ public class OVRCanvasEditor : Editor
             _presetSelection = GUILayout.SelectionGrid(_presetSelection, new[] { " Animated UI", " Static Text" }, 1, EditorStyles.radioButton);
         },
         $"{nameof(Canvas)}/{(_presetSelection == 0 ? "UI" : "Text")}");
-        base.OnInspectorGUI();
+        DrawCanvasInspector();
+    }
+
+    // The generic inspector can only render the named members of AdditionalCanvasShaderChannels, so it silently
+    // drops channels Unity's own inspector exposes by index, such as the one Application SpaceWarp needs.
+    private void DrawCanvasInspector()
+    {
+        if (_builtInCanvasEditor != null)
+        {
+            _builtInCanvasEditor.OnInspectorGUI();
+        }
+        else
+        {
+            base.OnInspectorGUI();
+        }
     }
 
     private static RenderMode GetRenderMode(Canvas canvas)
@@ -144,7 +211,7 @@ public class OVRCanvasEditor : Editor
 
                     if (GUILayout.Button(Styles.Contents.InfoIcon, Styles.GUIStyles.MiniButton))
                     {
-                        Application.OpenURL("https://developers.meta.com/horizon/documentation/unity/unity-ovroverlay/");
+                        Application.OpenURL("https://developers.meta.com/vr/documentation/unity/unity-ovroverlay/");
                     }
                 }
 

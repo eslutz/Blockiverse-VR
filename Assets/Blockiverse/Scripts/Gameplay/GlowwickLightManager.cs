@@ -5,13 +5,14 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    public sealed class GlowwickLightManager : MonoBehaviour
+    [DefaultExecutionOrder(120)] // after local and remote hand poses
+    public sealed partial class GlowwickLightManager : MonoBehaviour
     {
         // Realtime punctual-light budget. Quest fills additional lights per object, so this caps
         // total scene cost; the slots are spent on the emitters NEAREST the viewer.
         public const int MaxRuntimePointLights = 24;
 
-        // Only the single closest emitter casts shadows. Point-light shadows are cube maps — six
+        // Only the carried light or the closest placed emitter casts shadows. Cube maps need six
         // atlas slices each — and in the 1024 additional-light atlas both 6 slices (one caster) and
         // 12 slices (two casters) pack onto a 4x4 grid at 256 px per face. A second caster therefore
         // buys no resolution at all while costing another full six-slice shadow sweep.
@@ -33,9 +34,15 @@ namespace Blockiverse.Gameplay
         const float ViewerMoveReselectDistance = 4.0f;
         const float ReselectIntervalSeconds = 0.5f;
 
-        readonly HashSet<BlockPosition> emitterPositions = new();
+        // Eight-metre cells keep local heat queries independent of the 24 light
+        // slots. One index serves both purposes, including while fluids move.
+        const int CellShift = 3;
+        const int CellSize = 1 << CellShift;
+        static readonly Vector3 FlameOffset = new(.5f, 1.02f, .5f);
+        readonly Dictionary<BlockPosition, HashSet<BlockPosition>> emitters = new();
         readonly Dictionary<BlockPosition, Light> lightsByPosition = new();
-        readonly List<BlockPosition> selectionScratch = new();
+        readonly List<BlockPosition> selectionScratch = new(MaxRuntimePointLights);
+        readonly float[] selectionDistances = new float[MaxRuntimePointLights];
         readonly HashSet<BlockPosition> selectedScratch = new();
         readonly List<BlockPosition> staleScratch = new();
 
@@ -46,13 +53,15 @@ namespace Blockiverse.Gameplay
         Transform viewer;
         Vector3 lastSelectionViewerPosition;
         float nextReselectTime;
+        bool bound;
         bool slotsDirty;
         // Suppressed during the initial full-world rebuild so loading a save does not chorus
         // dozens of ignite cues at once; only live placements crackle.
         bool igniteFeedbackEnabled;
 
-        public int ActiveEmitterCount => emitterPositions.Count;
-        public int ActiveLightCount => lightsByPosition.Count;
+        public int ActiveEmitterCount { get; private set; }
+        public int ActiveLightCount => lightsByPosition.Count + (CarriedLight != null ? 1 : 0);
+        int PlacedBudget => CarriedLight != null ? MaxRuntimePointLights - 1 : MaxRuntimePointLights;
 
         public static bool IsLightEmitter(BlockId block, BlockRegistry registry)
         {
@@ -72,17 +81,37 @@ namespace Blockiverse.Gameplay
         public static float GetLightIntensity(int emissiveLight) =>
             MaxEmitterIntensity * (emissiveLight / MaxEmissiveLevel);
 
-        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry)
+        public void Configure(VoxelWorld voxelWorld, BlockRegistry blockRegistry, Camera headCamera = null)
         {
-            if (world != null)
-                world.BlockChanged -= OnBlockChanged;
+            if (voxelWorld == null)
+                throw new ArgumentNullException(nameof(voxelWorld));
+            if (blockRegistry == null)
+                throw new ArgumentNullException(nameof(blockRegistry));
+            UnbindWorld();
+            world = voxelWorld;
+            this.blockRegistry = blockRegistry;
+            BindViewer(headCamera);
+            if (isActiveAndEnabled)
+                BindWorld();
+        }
 
-            world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
-            this.blockRegistry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
+        void BindWorld()
+        {
+            if (bound)
+                return;
+            bound = true;
             world.BlockChanged += OnBlockChanged;
+            slotsDirty = false;
+            nextReselectTime = 0f;
             igniteFeedbackEnabled = false;
             RebuildAllLights();
             igniteFeedbackEnabled = true;
+        }
+
+        void OnEnable()
+        {
+            if (world != null)
+                BindWorld();
         }
 
         public bool TryGetLight(BlockPosition position, out Light light)
@@ -92,13 +121,28 @@ namespace Blockiverse.Gameplay
 
         public bool IsTrackingEmitter(BlockPosition position)
         {
-            return emitterPositions.Contains(position);
+            return emitters.TryGetValue(Cell(position), out var bucket) && bucket.Contains(position);
+        }
+
+        static BlockPosition Cell(BlockPosition p) =>
+            new(p.X >> CellShift, p.Y >> CellShift, p.Z >> CellShift);
+
+        static BlockPosition Cell(Vector3 p) =>
+            new(Mathf.FloorToInt(p.x / CellSize), Mathf.FloorToInt(p.y / CellSize), Mathf.FloorToInt(p.z / CellSize));
+
+        bool Track(BlockPosition p)
+        {
+            var key = Cell(p);
+            if (!emitters.TryGetValue(key, out var bucket))
+                emitters.Add(key, bucket = new HashSet<BlockPosition>());
+            if (!bucket.Add(p))
+                return false;
+            ActiveEmitterCount++;
+            return true;
         }
 
         void RebuildAllLights()
         {
-            ClearLights();
-
             for (int y = 0; y < world.Bounds.Height; y++)
             {
                 for (int z = 0; z < world.Bounds.Depth; z++)
@@ -106,8 +150,9 @@ namespace Blockiverse.Gameplay
                     for (int x = 0; x < world.Bounds.Width; x++)
                     {
                         var position = new BlockPosition(x, y, z);
-                        if (IsLightEmitter(world.GetBlock(position), blockRegistry))
-                            emitterPositions.Add(position);
+                        var block = world.GetBlock(position);
+                        if (IsLightEmitter(block, blockRegistry) && !VoxelEmitterIndex.WickUnderFluid(world, position, block))
+                            Track(position);
                     }
                 }
             }
@@ -117,24 +162,43 @@ namespace Blockiverse.Gameplay
 
         void OnBlockChanged(BlockChange change)
         {
-            if (IsLightEmitter(change.PreviousBlock, blockRegistry))
-                RemoveLight(change.Position);
+            if (VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
+            {
+                if (FluidBlocks.IsFluid(change.NewBlock)) RemoveLight(wick);
+                else AddLight(wick);
+            }
 
-            if (IsLightEmitter(change.NewBlock, blockRegistry))
+            bool wasEmitter = IsLightEmitter(change.PreviousBlock, blockRegistry) &&
+                !VoxelEmitterIndex.WickUnderFluid(world, change.Position, change.PreviousBlock);
+            bool isEmitter = IsLightEmitter(change.NewBlock, blockRegistry) &&
+                !VoxelEmitterIndex.WickUnderFluid(world, change.Position, change.NewBlock);
+            if (wasEmitter && isEmitter)
+            {
+                // A source turning into flowing Emberflow still owns the same slot.
+                if (lightsByPosition.TryGetValue(change.Position, out Light current))
+                    AssignLight(change.Position, current);
+                if (!IsFlame(change.PreviousBlock))
+                    PlayIgniteFeedback(change.Position);
+                return;
+            }
+
+            if (wasEmitter)
+                RemoveLight(change.Position);
+            if (isEmitter)
                 AddLight(change.Position);
         }
 
         void AddLight(BlockPosition position)
         {
-            if (!emitterPositions.Add(position))
+            if (!Track(position))
                 return;
 
             // Deliberately O(budget), never O(all emitters): Emberflow is a live fluid that fires
             // BlockChanged every simulation tick, so a full distance re-sort here would rank
             // thousands of lava cells 20x a second.
-            if (lightsByPosition.Count < MaxRuntimePointLights)
+            if (lightsByPosition.Count < PlacedBudget)
             {
-                Light created = CreateLight(position);
+                Light created = AssignLight(position);
                 if (created != null)
                     RefreshShadowCasters();
             }
@@ -145,8 +209,7 @@ namespace Blockiverse.Gameplay
                 float candidateDistance = (GetLightPosition(position) - ResolveViewerPosition()).sqrMagnitude;
                 if (candidateDistance < farthestDistance)
                 {
-                    DestroyLight(farthest);
-                    if (CreateLight(position) != null)
+                    if (AssignLight(position, TakeLight(farthest)) != null)
                         RefreshShadowCasters();
                 }
             }
@@ -175,35 +238,123 @@ namespace Blockiverse.Gameplay
         void RefreshShadowCasters()
         {
             Vector3 viewerPosition = ResolveViewerPosition();
+            // Pick a single winner even when several emitters are exactly equidistant.
+            Light nearest = null;
+            float bestDistance = float.PositiveInfinity;
             foreach (KeyValuePair<BlockPosition, Light> entry in lightsByPosition)
             {
-                if (entry.Value != null)
-                    entry.Value.shadows = ShouldCastShadows(entry.Key, viewerPosition)
-                        ? LightShadows.Hard
-                        : LightShadows.None;
+                float distance = (GetLightPosition(entry.Key) - viewerPosition).sqrMagnitude;
+                if (entry.Value != null && distance < bestDistance)
+                {
+                    nearest = entry.Value;
+                    bestDistance = distance;
+                }
             }
+
+            foreach (Light light in lightsByPosition.Values)
+            {
+                LightShadows shadows = CarriedLight == null && light == nearest ? LightShadows.Hard : LightShadows.None;
+                if (light != null && light.shadows != shadows)
+                    light.shadows = shadows;
+            }
+        }
+
+        // A flame can be in earshot even when nearby lamps or underground
+        // fluid own every realtime light. Look up just the cells within reach.
+        public void FindHeatSources(Vector3 listener, out Vector3? campfire, out Vector3? torch, out Vector3? molten)
+        {
+            campfire = torch = molten = null;
+            if (emitters.Count == 0 || !isActiveAndEnabled)
+                return;
+
+            float fireRange = BlockiverseAudioCuePlayer.MaxDistanceFor(BlockiverseAudioCue.CampfireLoop);
+            float wickRange = BlockiverseAudioCuePlayer.MaxDistanceFor(BlockiverseAudioCue.TorchLoop);
+            float lavaRange = BlockiverseAudioCuePlayer.MaxDistanceFor(BlockiverseAudioCue.MoltenShore);
+            float campDistance = fireRange * fireRange;
+            float torchDistance = wickRange * wickRange;
+            float moltenDistance = lavaRange * lavaRange;
+            Vector3 radius = Vector3.one * Mathf.Max(fireRange, Mathf.Max(wickRange, lavaRange));
+            BlockPosition min = Cell(listener - FlameOffset - radius);
+            BlockPosition max = Cell(listener - FlameOffset + radius);
+            for (int x = min.X; x <= max.X; x++)
+            for (int y = min.Y; y <= max.Y; y++)
+            for (int z = min.Z; z <= max.Z; z++)
+            {
+                if (!emitters.TryGetValue(new BlockPosition(x, y, z), out var bucket))
+                    continue;
+
+                foreach (var cell in bucket)
+                {
+                    Vector3 point = FlamePosition(cell);
+                    float distance = (point - listener).sqrMagnitude;
+                    if (distance >= campDistance && distance >= torchDistance && distance >= moltenDistance)
+                        continue;
+
+                    BlockId block = world.GetBlock(cell);
+                    bool liquid = block == BlockRegistry.Emberflow || (block == BlockRegistry.EmberflowFlow &&
+                        (!world.HasFlowField || world.FlowLevel(cell) > 0));
+                    if (!liquid && !IsFlame(block))
+                        continue;
+                    bool camp = block == BlockRegistry.Campfire;
+                    if (distance >= (liquid ? moltenDistance : camp ? campDistance : torchDistance) || Covered(cell))
+                        continue;
+
+                    if (liquid)
+                        (molten, moltenDistance) = (point, distance);
+                    else if (camp)
+                        (campfire, campDistance) = (point, distance);
+                    else
+                        (torch, torchDistance) = (point, distance);
+                }
+            }
+        }
+
+        bool Covered(BlockPosition cell)
+        {
+            var top = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
+            if (!world.Bounds.Contains(top))
+                return false;
+            BlockId cover = world.GetBlock(top);
+            return FluidBlocks.IsFluid(cover) ||
+                (blockRegistry.TryGet(cover, out var definition) && definition.HasGroundCollider);
+        }
+
+        static bool IsFlame(BlockId block) => block == BlockRegistry.Campfire ||
+            block == BlockRegistry.Glowwick || block == BlockRegistry.SparkFlare;
+
+        Vector3 FlamePosition(BlockPosition cell)
+        {
+            BlockId id = world.GetBlock(cell);
+            float height = id == BlockRegistry.Campfire ? .17f : id == BlockRegistry.Glowwick ? .77f :
+                id == BlockRegistry.SparkFlare ? .82f : FlameOffset.y;
+            return new Vector3(cell.X + .5f, cell.Y + height, cell.Z + .5f);
         }
 
         void PlayIgniteFeedback(BlockPosition position)
         {
-            if (!igniteFeedbackEnabled || !Application.isPlaying)
+            if (!igniteFeedbackEnabled || !Application.isPlaying || !IsFlame(world.GetBlock(position)) ||
+                !Blockiverse.Core.BlockiverseRuntimeState.AllowWorldInput)
                 return;
 
-            if (audioCuePlayer == null)
-                audioCuePlayer = FindFirstObjectByType<BlockiverseAudioCuePlayer>();
-            if (vfxCuePlayer == null)
-                vfxCuePlayer = FindFirstObjectByType<BlockiverseVfxCuePlayer>();
+            if (viewer == null)
+                BindViewer(Camera.main);
 
-            Vector3 lightPosition = GetLightPosition(position);
+            Vector3 lightPosition = FlamePosition(position);
             audioCuePlayer?.PlayCueAt(BlockiverseAudioCue.TorchIgnite, lightPosition);
             vfxCuePlayer?.PlayCue(BlockiverseVfxCue.TorchSpark, lightPosition);
         }
 
         void RemoveLight(BlockPosition position)
         {
-            if (!emitterPositions.Remove(position))
+            var key = Cell(position);
+            if (!emitters.TryGetValue(key, out var bucket) || !bucket.Remove(position))
                 return;
+            ActiveEmitterCount--;
+            if (bucket.Count == 0)
+                emitters.Remove(key);
 
+            if (!lightsByPosition.ContainsKey(position))
+                return;
             DestroyLight(position);
             // Refilling the freed slot needs a scan over every emitter, so defer it to the
             // throttled reselect instead of paying it on each lava tick.
@@ -212,11 +363,16 @@ namespace Blockiverse.Gameplay
 
         void ClearLights()
         {
+            ClearCarriers();
+            DestroyLight(CarriedLight);
+            CarriedLight = null;
+            CarriedBlock = BlockRegistry.Air;
             foreach (Light light in lightsByPosition.Values)
                 DestroyLight(light);
 
             lightsByPosition.Clear();
-            emitterPositions.Clear();
+            emitters.Clear();
+            ActiveEmitterCount = 0;
         }
 
         void Update()
@@ -236,8 +392,8 @@ namespace Blockiverse.Gameplay
             // Re-ranking which emitters own slots only matters when the budget is oversubscribed
             // or a slot was freed.
             bool needsReselect = slotsDirty ||
-                                 emitterPositions.Count > MaxRuntimePointLights ||
-                                 lightsByPosition.Count != emitterPositions.Count;
+                                 ActiveEmitterCount > PlacedBudget ||
+                                 lightsByPosition.Count != ActiveEmitterCount;
 
             if (needsReselect && (slotsDirty || viewerMoved))
             {
@@ -255,22 +411,45 @@ namespace Blockiverse.Gameplay
             }
         }
 
+        void BindViewer(Camera camera)
+        {
+            viewer = camera != null ? camera.transform : null;
+            waterView = camera != null ? camera.GetComponentInParent<BlockiverseWaterView>(true) : null;
+            audioCuePlayer = camera != null ? camera.GetComponentInParent<BlockiverseAudioCuePlayer>(true) : null;
+            vfxCuePlayer = camera != null ? camera.GetComponentInParent<BlockiverseVfxCuePlayer>(true) : null;
+        }
+
         Vector3 ResolveViewerPosition()
         {
             if (viewer == null)
-            {
-                Camera camera = Camera.main;
-                if (camera != null)
-                    viewer = camera.transform;
-            }
+                BindViewer(Camera.main);
 
             // With no camera (EditMode fixtures, headless tests) fall back to the manager's own
             // position so selection stays deterministic instead of silently creating no lights.
             return viewer != null ? viewer.position : transform.position;
         }
 
-        // Chooses which emitters own the limited light slots, nearest-to-viewer first, and keeps
-        // the shadow-casting subset to the closest few.
+        // Keep just the closest 24 candidates. A distant emitter costs one
+        // comparison once the buffer fills. No world-sized sort or closure.
+        void ConsiderLight(BlockPosition position, float distance)
+        {
+            int count = selectionScratch.Count;
+            if (count == PlacedBudget && distance >= selectionDistances[count - 1])
+                return;
+
+            if (count < PlacedBudget)
+                selectionScratch.Add(position);
+            int slot = selectionScratch.Count - 1;
+            while (slot > 0 && selectionDistances[slot - 1] > distance)
+            {
+                selectionScratch[slot] = selectionScratch[slot - 1];
+                selectionDistances[slot] = selectionDistances[slot - 1];
+                slot--;
+            }
+            selectionScratch[slot] = position;
+            selectionDistances[slot] = distance;
+        }
+
         void FillLightSlots()
         {
             if (world == null || blockRegistry == null)
@@ -280,97 +459,58 @@ namespace Blockiverse.Gameplay
             lastSelectionViewerPosition = viewerPosition;
 
             selectionScratch.Clear();
-            selectionScratch.AddRange(emitterPositions);
+            foreach (var bucket in emitters.Values)
+                foreach (var position in bucket)
+                    ConsiderLight(position, (GetLightPosition(position) - viewerPosition).sqrMagnitude);
 
-            if (selectionScratch.Count > MaxRuntimePointLights)
+            // Reassign lights that lose their slot in this pass. Crossing a dense
+            // cave never needs more than the budget, even before end-of-frame Destroy.
+            staleScratch.Clear();
+            selectedScratch.Clear();
+            foreach (BlockPosition position in selectionScratch)
+                selectedScratch.Add(position);
+            foreach (BlockPosition position in lightsByPosition.Keys)
+                if (!selectedScratch.Contains(position))
+                    staleScratch.Add(position);
+
+            int available = staleScratch.Count;
+            foreach (BlockPosition position in selectionScratch)
             {
-                selectionScratch.Sort((a, b) =>
-                {
-                    float distanceA = (GetLightPosition(a) - viewerPosition).sqrMagnitude;
-                    float distanceB = (GetLightPosition(b) - viewerPosition).sqrMagnitude;
-                    return distanceA.CompareTo(distanceB);
-                });
-
-                selectionScratch.RemoveRange(
-                    MaxRuntimePointLights,
-                    selectionScratch.Count - MaxRuntimePointLights);
-            }
-
-            // Drop lights that lost their slot.
-            if (lightsByPosition.Count > 0)
-            {
-                selectedScratch.Clear();
-                foreach (BlockPosition position in selectionScratch)
-                    selectedScratch.Add(position);
-
-                staleScratch.Clear();
-                foreach (BlockPosition position in lightsByPosition.Keys)
-                {
-                    if (!selectedScratch.Contains(position))
-                        staleScratch.Add(position);
-                }
-
-                foreach (BlockPosition position in staleScratch)
-                    DestroyLight(position);
-            }
-
-            for (int i = 0; i < selectionScratch.Count; i++)
-            {
-                BlockPosition position = selectionScratch[i];
                 if (!lightsByPosition.ContainsKey(position))
-                    CreateLight(position);
+                    AssignLight(position, available > 0 ? TakeLight(staleScratch[--available]) : null);
             }
 
-            // Ranked only once the full set exists — doing it inside the creation loop would rank
-            // each light against a half-built dictionary.
+            while (available > 0)
+                DestroyLight(staleScratch[--available]);
+
             RefreshShadowCasters();
         }
 
-        bool ShouldCastShadows(BlockPosition position, Vector3 viewerPosition)
-        {
-            if (MaxShadowCastingLights <= 0)
-                return false;
-
-            float distance = (GetLightPosition(position) - viewerPosition).sqrMagnitude;
-            int closer = 0;
-
-            foreach (BlockPosition other in lightsByPosition.Keys)
-            {
-                if (other.Equals(position))
-                    continue;
-
-                if ((GetLightPosition(other) - viewerPosition).sqrMagnitude < distance && ++closer >= MaxShadowCastingLights)
-                    return false;
-            }
-
-            return true;
-        }
-
-        Light CreateLight(BlockPosition position)
+        Light AssignLight(BlockPosition position, Light light = null)
         {
             if (!blockRegistry.TryGet(world.GetBlock(position), out BlockDefinition definition) ||
                 definition.EmissiveLight <= 0)
+            {
+                DestroyLight(light);
                 return null;
+            }
 
-            var lightObject = new GameObject($"Glowwick Light {position}");
-            lightObject.transform.SetParent(transform, worldPositionStays: false);
-            lightObject.transform.position = GetLightPosition(position);
+            if (light == null)
+            {
+                var lightObject = new GameObject("Glowwick Light");
+                lightObject.transform.SetParent(transform, worldPositionStays: false);
+                light = lightObject.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.shadows = LightShadows.None;
+                // PunctualOcclusion is the sole occluder for these shadows.
+                light.shadowStrength = 1f;
+                // Emitters sit inside their own voxel. Bias beyond the block face.
+                light.shadowNearPlane = .6f;
+                light.renderMode = LightRenderMode.ForcePixel;
+            }
 
-            Light light = lightObject.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.shadows = LightShadows.None;
-            // Full strength, because the shadow map is now this light's ONLY occluder. 0.7 was
-            // tuned while the baked emitterReach gate also zeroed the punctual term, so it never
-            // actually governed anything -- wherever it mattered the bake had already won. The
-            // shader resolves occlusion per light now (PunctualOcclusion in BlockiverseVoxelLit),
-            // so this is the sole control over how dark an emitter shadow is, and 1.0 is what
-            // preserves the shipped "no punctual light through a wall" contract. Back it off only
-            // if shadow acne proves objectionable on device.
-            light.shadowStrength = 1.0f;
-            // Emitters sit inside their own voxel, so bias the near plane out past the block face
-            // to stop the source cube self-shadowing into a black halo.
-            light.shadowNearPlane = 0.6f;
-            light.renderMode = LightRenderMode.ForcePixel;
+            light.transform.position = GetLightPosition(position);
+            light.shadowNearPlane = .6f;
             light.range = GetLightRange(definition.EmissiveLight);
             light.intensity = GetLightIntensity(definition.EmissiveLight);
             light.color = LightColorForBlock(definition.Id);
@@ -379,20 +519,21 @@ namespace Blockiverse.Gameplay
             return light;
         }
 
-        void DestroyLight(BlockPosition position)
+        Light TakeLight(BlockPosition position)
         {
-            if (!lightsByPosition.TryGetValue(position, out Light light))
-                return;
-
-            lightsByPosition.Remove(position);
-            DestroyLight(light);
+            lightsByPosition.Remove(position, out Light light);
+            return light;
         }
+
+        void DestroyLight(BlockPosition position) => DestroyLight(TakeLight(position));
 
         static void DestroyLight(Light light)
         {
             if (light == null)
                 return;
 
+            // Runtime destruction is deferred until the end of the frame.
+            light.enabled = false;
             GameObject lightObject = light.gameObject;
             if (Application.isPlaying)
                 Destroy(lightObject);
@@ -400,10 +541,10 @@ namespace Blockiverse.Gameplay
                 DestroyImmediate(lightObject);
         }
 
-        static Color LightColorForBlock(BlockId block)
+        public static Color LightColorForBlock(BlockId block)
         {
             if (block == BlockRegistry.LumenLamp)
-                return new Color(1.0f, 0.92f, 0.64f);
+                return new Color(0.74f, 0.94f, 1.0f);
             if (block == BlockRegistry.SparkFlare)
                 return new Color(1.0f, 0.72f, 0.28f);
             if (block == BlockRegistry.Campfire || block == BlockRegistry.Emberflow || block == BlockRegistry.EmberflowFlow)
@@ -416,11 +557,17 @@ namespace Blockiverse.Gameplay
             return new Color(1.0f, 0.78f, 0.36f);
         }
 
-        void OnDestroy()
-        {
-            if (world != null)
-                world.BlockChanged -= OnBlockChanged;
+        void OnDisable() => UnbindWorld();
 
+        void OnDestroy() => UnbindWorld();
+
+        void UnbindWorld()
+        {
+            if (!bound)
+                return;
+            bound = false;
+            igniteFeedbackEnabled = false;
+            world.BlockChanged -= OnBlockChanged;
             ClearLights();
         }
     }

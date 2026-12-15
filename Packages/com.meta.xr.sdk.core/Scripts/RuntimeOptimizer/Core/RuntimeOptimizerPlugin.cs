@@ -18,12 +18,17 @@
  * limitations under the License.
  */
 
-#if !(UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX || (UNITY_ANDROID && !UNITY_EDITOR))
+#if !(UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR))
 #define OVRPLUGIN_UNSUPPORTED_PLATFORM
 #endif
 
-#if !(UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX || (UNITY_ANDROID && !UNITY_EDITOR))
+#if !(UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || (UNITY_ANDROID && !UNITY_EDITOR))
 #define OVRPLUGIN_QPL_UNSUPPORTED_PLATFORM
+#endif
+
+#if OVRROPLUGIN_TESTING && UNITY_EDITOR && OVRPLUGIN_UNSUPPORTED_PLATFORM
+#define OVRPLUGIN_EDITOR_MOCK_ENABLED
+#undef OVRPLUGIN_UNSUPPORTED_PLATFORM
 #endif
 
 using System;
@@ -32,11 +37,6 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 using RO = Meta.XR.RuntimeOptimizer.Core;
-
-#if OVRROPLUGIN_TESTING && UNITY_EDITOR && OVRPLUGIN_UNSUPPORTED_PLATFORM
-#define OVRPLUGIN_EDITOR_MOCK_ENABLED
-#undef OVRPLUGIN_UNSUPPORTED_PLATFORM
-#endif
 
 namespace Meta.XR.RuntimeOptimizer.Core
 {
@@ -80,6 +80,9 @@ namespace Meta.XR.RuntimeOptimizer.Core
             try
             {
                 OVRROP_0_0_1.ovrro_Shutdown("Unity", minVersion.ToString(), sessionId);
+#if UNITY_ANDROID
+                gpuProfilingInitialized = false;
+#endif
                 RO.Util.DebugLog("RuntimeOptimizer_Plugin Shutdown");
             }
             catch (DllNotFoundException)
@@ -104,15 +107,63 @@ namespace Meta.XR.RuntimeOptimizer.Core
             return true;
         }
 
+        /// <summary>
+        /// Returns the leading run of real samples from a NaN-prefilled native buffer.
+        /// </summary>
+        /// <remarks>
+        /// Native writes from index 0 upwards and leaves the remainder untouched, so the first NaN
+        /// marks the end of the data. An empty result means "the profiler produced no samples", which
+        /// callers must not confuse with "the GPU measured 0 ms".
+        /// </remarks>
+        internal static float[] ExtractWrittenSamples(float[] buffer)
+        {
+            if (buffer == null)
+            {
+                return new float[0];
+            }
+
+            int sampleCount = 0;
+            while (sampleCount < buffer.Length && !float.IsNaN(buffer[sampleCount]))
+            {
+                sampleCount++;
+            }
+
+            if (sampleCount == buffer.Length)
+            {
+                return buffer;
+            }
+
+            var samples = new float[sampleCount];
+            Array.Copy(buffer, samples, sampleCount);
+            return samples;
+        }
+
 #if UNITY_ANDROID
+    private static bool gpuProfilingInitialized;
+
+    private static bool EnsureGpuProfilingInitialized()
+    {
+        if (gpuProfilingInitialized)
+        {
+            return true;
+        }
+
+        gpuProfilingInitialized = OVRROP_0_0_1.ovrro_InitializeGpuProfiling();
+        return gpuProfilingInitialized;
+    }
+
     public static bool InitializeGpuProfiling()
     {
-        bool result = OVRROP_0_0_1.ovrro_InitializeGpuProfiling();
-        return result;
+        return EnsureGpuProfilingInitialized();
     }
 
     public static bool StartRealtimeMetrics(uint[] metricIds, int intervalMs)
     {
+        if (!EnsureGpuProfilingInitialized())
+        {
+            return false;
+        }
+
         bool result = OVRROP_0_0_1.ovrro_StartRealtimeMetrics(metricIds, metricIds.Length, intervalMs);
         UnityEngine.Debug.Log("RuntimeOptimizer_Plugin realtime metrics started: " + result);
         return result;
@@ -122,6 +173,12 @@ namespace Meta.XR.RuntimeOptimizer.Core
     {
         // Pre-allocate the array for the values
         float[] buffer = new float[metricCount];
+
+        if (!EnsureGpuProfilingInitialized())
+        {
+            value = buffer;
+            return false;
+        }
 
         // Call the native function with the pre-allocated buffer
         bool result = OVRROP_0_0_1.ovrro_GetMetrics(metricId, buffer, metricCount);
@@ -134,26 +191,50 @@ namespace Meta.XR.RuntimeOptimizer.Core
 
     public static bool GetFrameTime(int frameCount, out float[] frameTimes, string processName = "", bool stop = false)
     {
-        // Allocate buffer for frame times
+        if (!EnsureGpuProfilingInitialized())
+        {
+            frameTimes = new float[0];
+            return false;
+        }
+
+        // Allocate buffer for frame times.
+        //
+        // The native call reports success for three different outcomes: it started a trace, it
+        // stopped one, or it polled one. Only the poll writes samples, and a poll that matched no
+        // frames writes nothing while still returning true. Pre-filling with NaN lets us tell
+        // "no samples" apart from "measured 0 ms" -- without it the caller receives a zero-filled
+        // buffer of the requested length and records a fabricated 0 for every GameObject.
         float[] buffer = new float[frameCount];
+        for (int i = 0; i < frameCount; i++)
+        {
+            buffer[i] = float.NaN;
+        }
 
         bool result = OVRROP_0_0_1.ovrro_GetFrameTime(frameCount, buffer, processName, stop);
 
-        if (result)
-        {
-            frameTimes = buffer;
-        }
-        else
+        if (!result)
         {
             frameTimes = new float[0];
+            return false;
         }
 
-        return result;
+        frameTimes = ExtractWrittenSamples(buffer);
+        return true;
+    }
+
+    public static bool ReleaseFrameTimeTrace()
+    {
+        if (!gpuProfilingInitialized)
+        {
+            return true;
+        }
+
+        return OVRROP_0_0_1.ovrro_ReleaseFrameTimeTrace();
     }
 #endif
 
 #if (UNITY_ANDROID && !UNITY_EDITOR)
-    private const string pluginName = "LibRuntimeOptimizer";
+    private const string pluginName = "RuntimeOptimizer";
 #else
         private const string pluginName = "RuntimeOptimizer_Plugin_dll";
 #endif
@@ -189,7 +270,10 @@ namespace Meta.XR.RuntimeOptimizer.Core
             public static extern bool ovrro_GetMetrics([In] uint[] metricId, [Out] float[] value, int metricCount);
 
             [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
-            public static extern bool ovrro_GetFrameTime(int frameTimesCapacity, [Out] float[] frameTimes, string processName, bool stop = false);
+            public static extern bool ovrro_GetFrameTime(int frameTimesCapacity, [In, Out] float[] frameTimes, string processName, bool stop = false);
+
+            [DllImport(pluginName, CallingConvention = CallingConvention.Cdecl)]
+            public static extern bool ovrro_ReleaseFrameTimeTrace();
 #endif
         }
     }

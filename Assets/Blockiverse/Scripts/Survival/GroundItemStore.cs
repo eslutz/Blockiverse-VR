@@ -58,7 +58,9 @@ namespace Blockiverse.Survival
 
     public sealed class GroundItemStore
     {
+        public const int MaxSavedItems = 128;
         public const float PickupRadiusBlocks = 2.5f;
+        public const float MergeRadiusBlocks = 1.25f;
         public const int RecentDropProtectionSeconds = 3;
         public const int DespawnSeconds = 10 * 60;
         public const int RecentDropProtectionTicks = RecentDropProtectionSeconds * SimulationTime.TicksPerSecond;
@@ -75,21 +77,112 @@ namespace Blockiverse.Survival
 
         public IReadOnlyList<GroundItem> Items => items;
         public int Count => items.Count;
+        public int Revision { get; private set; }
 
-        public GroundItem Spawn(
+        public GroundItem Find(long id)
+        {
+            for (int i = 0; i < items.Count; i++)
+                if (items[i].Id == id)
+                    return items[i];
+            return null;
+        }
+
+        public void Clear()
+        {
+            if (items.Count == 0)
+                return;
+
+            // Never reuse an ID across a world change while a previous request is in flight.
+            items.Clear();
+            Revision++;
+        }
+
+        // Check the complete harvest before mutating the world. A partial stack can fill an
+        // inventory slot and its remainder can merge on the ground, even at the save limit.
+        public bool CanAcceptDrops(Inventory inventory, IReadOnlyList<ItemStack> drops,
+            float x, float y, float z, long worldTick, string owner, bool allowOverflow = true)
+        {
+            if (drops.Count == 0 || (drops.Count == 1 &&
+                (drops[0].IsEmpty || inventory.GetAvailableCapacity(drops[0]) >= drops[0].Count)))
+                return true;
+
+            Inventory trial = inventory.Copy();
+            GroundItemStore overflow = null;
+            for (int i = 0; i < drops.Count; i++)
+            {
+                ItemStack remainder = trial.Add(drops[i]);
+                if (remainder.IsEmpty)
+                    continue;
+
+                if (!allowOverflow)
+                    return false;
+                if (overflow == null)
+                {
+                    // GroundItem is immutable. Trial merges replace references only in this copy.
+                    overflow = new GroundItemStore(itemRegistry) { nextId = this.nextId };
+                    overflow.items.AddRange(items);
+                }
+                if (!overflow.TrySpawn(remainder, x, y, z, worldTick, owner, out _))
+                    return false;
+            }
+            return true;
+        }
+
+        public GroundItem Spawn(ItemStack stack, float x, float y, float z, long worldTick,
+            string droppedByPlayerId = null)
+        {
+            if (worldTick < 0 || worldTick > long.MaxValue - DespawnTicks)
+                throw new ArgumentOutOfRangeException(nameof(worldTick));
+            if (!TrySpawn(stack, x, y, z, worldTick, droppedByPlayerId, out GroundItem item))
+                throw new InvalidOperationException("No space for a new ground item.");
+            return item;
+        }
+
+        public bool TrySpawn(
             ItemStack stack,
             float x,
             float y,
             float z,
             long worldTick,
-            string droppedByPlayerId = null)
+            string droppedByPlayerId,
+            out GroundItem item)
         {
+            item = null;
+            if (worldTick < 0 || worldTick > long.MaxValue - DespawnTicks)
+                return false;
             if (stack.IsEmpty)
                 throw new ArgumentException("Ground items require a non-empty stack.", nameof(stack));
 
-            itemRegistry.Get(stack.ItemId);
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                throw new ArgumentOutOfRangeException(nameof(x), "Ground items require finite coordinates.");
 
-            var item = new GroundItem(
+            int maxStack = itemRegistry.Get(stack.ItemId).MaxStackSize;
+            if (stack.Count > maxStack)
+                throw new ArgumentOutOfRangeException(nameof(stack));
+
+            RemoveExpired(worldTick);
+            // A new protected drop must never give the dropper ownership of a neighbour's items.
+            string owner = droppedByPlayerId ?? string.Empty;
+            for (int i = 0; i < items.Count; i++)
+            {
+                GroundItem nearby = items[i];
+                if (nearby.DroppedByPlayerId != owner || !nearby.Stack.CanStackWith(stack) ||
+                    nearby.DistanceSquaredTo(x, y, z) > MergeRadiusBlocks * MergeRadiusBlocks ||
+                    nearby.Stack.Count + stack.Count > maxStack)
+                    continue;
+
+                items[i] = new GroundItem(nearby.Id, nearby.Stack.WithCount(nearby.Stack.Count + stack.Count),
+                    nearby.X, nearby.Y, nearby.Z, worldTick, owner,
+                    owner.Length == 0 ? worldTick : worldTick + RecentDropProtectionTicks,
+                    worldTick + DespawnTicks);
+                Revision++;
+                item = items[i];
+                return true;
+            }
+
+            if (items.Count >= MaxSavedItems)
+                return false;
+            item = new GroundItem(
                 nextId++,
                 stack,
                 x,
@@ -100,7 +193,26 @@ namespace Blockiverse.Survival
                 string.IsNullOrEmpty(droppedByPlayerId) ? worldTick : worldTick + RecentDropProtectionTicks,
                 worldTick + DespawnTicks);
             items.Add(item);
-            return item;
+            Revision++;
+            return true;
+        }
+
+        // Reload each saved stack independently. Spawning would merge adjacent stacks and
+        // restart both timers. Fresh monotonic IDs invalidate picks from the previous world.
+        public void RestoreStack(ItemStack stack, float x, float y, float z, long worldTick,
+            int remainingTicks, int protectionTicks, string owner)
+        {
+            if (stack.IsEmpty || stack.Count > itemRegistry.Get(stack.ItemId).MaxStackSize ||
+                !float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) ||
+                remainingTicks <= 0 || remainingTicks > DespawnTicks || protectionTicks < 0 ||
+                protectionTicks > RecentDropProtectionTicks || protectionTicks > remainingTicks ||
+                items.Count >= MaxSavedItems || worldTick < 0 || worldTick > long.MaxValue - remainingTicks)
+                throw new ArgumentException("Invalid stored ground item.");
+
+            long expiry = worldTick + remainingTicks;
+            items.Add(new GroundItem(nextId++, stack, x, y, z, expiry - DespawnTicks, owner,
+                worldTick + protectionTicks, expiry));
+            Revision++;
         }
 
         public int RemoveExpired(long worldTick)
@@ -115,6 +227,8 @@ namespace Blockiverse.Survival
                 removed++;
             }
 
+            if (removed > 0)
+                Revision++;
             return removed;
         }
 
@@ -142,7 +256,7 @@ namespace Blockiverse.Survival
                     continue;
 
                 float distanceSquared = item.DistanceSquaredTo(x, y, z);
-                if (distanceSquared > bestDistanceSquared)
+                if (!(distanceSquared <= bestDistanceSquared) || inventory.GetAvailableCapacity(item.Stack) < item.Stack.Count)
                     continue;
 
                 bestDistanceSquared = distanceSquared;
@@ -152,12 +266,33 @@ namespace Blockiverse.Survival
             if (bestIndex < 0)
                 return false;
 
-            GroundItem pickup = items[bestIndex];
+            return TryCollect(bestIndex, inventory, out pickedUp);
+        }
+
+        public bool TryPickup(long id, Inventory inventory, float x, float y, float z, long worldTick,
+            string playerId, out ItemStack pickedUp)
+        {
+            pickedUp = ItemStack.Empty;
+            for (int i = 0; i < items.Count; i++)
+            {
+                GroundItem item = items[i];
+                if (item.Id == id && !item.IsExpired(worldTick) && !item.IsProtectedFrom(playerId, worldTick) &&
+                    item.DistanceSquaredTo(x, y, z) <= PickupRadiusBlocks * PickupRadiusBlocks)
+                    return TryCollect(i, inventory, out pickedUp);
+            }
+            return false;
+        }
+
+        bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp)
+        {
+            pickedUp = ItemStack.Empty;
+            GroundItem pickup = items[index];
             if (!inventory.TryAddAll(pickup.Stack))
                 return false;
 
             pickedUp = pickup.Stack;
-            items.RemoveAt(bestIndex);
+            items.RemoveAt(index);
+            Revision++;
             return true;
         }
     }

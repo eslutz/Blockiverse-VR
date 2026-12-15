@@ -19,7 +19,8 @@
         "Meta.XR.MultiplayerBlocks.Shared",
         "Meta.XR.Movement.Networking.Editor",
         "Meta.XR.Movement.Networking.Fusion",
-        "Photon.Realtime"
+        "Photon.Realtime",
+        "Unity.TestTools.CodeCoverage.Editor.Compatibility"
     ],
     "includePlatforms": [
         "Editor"

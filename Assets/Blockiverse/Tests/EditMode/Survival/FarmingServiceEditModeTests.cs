@@ -90,6 +90,20 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void TillingDrySoilLeavesTheEmptyFlaskInItsOwnSlot()
+        {
+            var inventory = new Inventory(slotCount: 4, hotbarSlotCount: 2);
+            inventory.SetSlot(2, new ItemStack(ItemId.CleanWaterFlask, 1));
+            inventory.SetSlot(3, new ItemStack(ItemId.CleanWaterFlask, 1));
+
+            Assert.That(farming.Till(world, SoilPos, inventory, (_, _) => false), Is.EqualTo(FarmingResult.Success));
+            Assert.That(inventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(inventory.GetSlot(1).IsEmpty, Is.True);
+            Assert.That(inventory.GetSlot(2), Is.EqualTo(new ItemStack(ItemId.WaterFlask, 1)));
+            Assert.That(inventory.GetSlot(3), Is.EqualTo(new ItemStack(ItemId.CleanWaterFlask, 1)));
+        }
+
+        [Test]
         public void TillWithoutWaterOrFlaskRequiresWater()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();

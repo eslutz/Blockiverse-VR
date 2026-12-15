@@ -1,6 +1,10 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.VR;
+using Blockiverse.WorldGen;
 using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEngine;
@@ -14,12 +18,237 @@ namespace Blockiverse.Tests.PlayMode
         const string BootSceneName = "Boot";
 
         [UnityTest]
+        public IEnumerator DisabledOrReplacedWorldHasNoOldHeatSourcesOrLightSlots()
+        {
+            var host = new GameObject("Fire lifetime");
+            try
+            {
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 4, seed: 7);
+                var manager = host.AddComponent<GlowwickLightManager>();
+                var registry = BlockRegistry.CreateDefault();
+                var camp = new BlockPosition(4, 2, 4);
+                var torch = new BlockPosition(5, 2, 4);
+                var eye = new Vector3(4.5f, 3f, 4.5f);
+                manager.Configure(world, registry);
+                world.SetBlock(camp, BlockRegistry.Campfire);
+                Assert.That(manager.TryGetLight(camp, out var first), Is.True);
+                manager.enabled = false;
+                Assert.That(first.enabled, Is.False, "Disable light immediately even when Destroy is deferred.");
+                world.SetBlock(torch, BlockRegistry.Glowwick);
+                Assert.That(manager.ActiveLightCount, Is.Zero);
+                manager.FindHeatSources(eye, out var fire, out var wick, out _);
+                Assert.That(fire.HasValue || wick.HasValue, Is.False);
+                yield return null;
+                Assert.That(first == null, Is.True);
+                manager.enabled = true;
+                manager.FindHeatSources(eye, out fire, out wick, out _);
+                Assert.That(fire.HasValue && wick.HasValue, Is.True);
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(2));
+
+                manager.Configure(new VoxelWorld(world.Bounds, world.ChunkSize, 4), registry);
+                world.SetBlock(new BlockPosition(3, 2, 4), BlockRegistry.Glowwick);
+                manager.FindHeatSources(eye, out fire, out wick, out _);
+                Assert.That(fire.HasValue || wick.HasValue, Is.False);
+                Assert.That(manager.ActiveEmitterCount, Is.Zero);
+                yield return null;
+                Assert.That(host.GetComponentsInChildren<Light>(true), Is.Empty);
+            }
+            finally
+            {
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MobileSourceUsesTheShadowSlotAndSurvivesSwapsWithoutLeakingLights()
+        {
+            var host = new GameObject("Moving source");
+            var eye = new GameObject("Light observer");
+            var local = new GameObject("Local torch");
+            var remote = new GameObject("Remote lantern");
+            try
+            {
+                var registry = BlockRegistry.CreateDefault();
+                var world = new VoxelWorld(new WorldBounds(32, 8, 32), 8, 7);
+                for (int x = 0; x < 30; x++)
+                    world.SetBlock(new BlockPosition(x, 1, 2), BlockRegistry.Emberflow);
+                var manager = host.AddComponent<GlowwickLightManager>();
+                eye.transform.position = new Vector3(3, 4, 3);
+                manager.Configure(world, registry, eye.AddComponent<Camera>());
+                local.transform.position = new Vector3(4.5f, 4.2f, 3.5f);
+                remote.transform.position = new Vector3(3.3f, 4.1f, 3.5f);
+                manager.Carry(remote.transform, BlockRegistry.LumenLamp, false);
+                manager.Carry(local.transform, BlockRegistry.Glowwick, true);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                var mobile = manager.CarriedLight;
+                Assert.That(mobile.range, Is.EqualTo(9));
+                Assert.That(mobile.shadows, Is.EqualTo(LightShadows.Hard));
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(host.GetComponentsInChildren<Light>().Count(l => l.shadows != LightShadows.None), Is.EqualTo(1));
+                local.transform.position += Vector3.right;
+                yield return null;
+                Assert.That(mobile.transform.position, Is.EqualTo(HeldItemGeometry.LightSocket(local.transform, BlockRegistry.Glowwick)));
+                var water = new BlockPosition(5, 4, 3);
+                world.SetBlock(water, BlockRegistry.Freshwater);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.LumenLamp));
+                Assert.That(manager.CarriedLight, Is.SameAs(mobile));
+                Assert.That(mobile.range, Is.EqualTo(14));
+                Assert.That(manager.MovingWick, Is.Null);
+                remote.SetActive(false);
+                yield return null;
+                Assert.That(manager.CarriedLight, Is.Null);
+                world.SetBlock(water, BlockRegistry.Air);
+                yield return null;
+                Assert.That(manager.CarriedBlock, Is.EqualTo(BlockRegistry.Glowwick));
+                manager.PutAway(local.transform);
+                yield return new WaitForSeconds(.65f);
+                Assert.That(manager.CarriedLight, Is.Null);
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(host.GetComponentsInChildren<Light>().Count(l => l.shadows == LightShadows.Hard), Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(local);
+                Object.Destroy(remote);
+                Object.Destroy(eye);
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MovingTheBoundViewerReassignsExactlyTheNearestLightsAndOneShadow()
+        {
+            var host = new GameObject("Subterranean lights");
+            var eye = new GameObject("Local viewer");
+            try
+            {
+                Camera viewer = eye.AddComponent<Camera>();
+                var registry = BlockRegistry.CreateDefault();
+                var world = new VoxelWorld(new WorldBounds(32, 8, 32), chunkSize: 8, seed: 7);
+                var positions = new List<BlockPosition>();
+                for (int z = 0; z < 32; z++)
+                    for (int x = 0; x < 32; x++)
+                    {
+                        var cell = new BlockPosition(x, 1, z);
+                        positions.Add(cell);
+                        world.SetBlock(cell, BlockRegistry.Emberflow, trackChange: false);
+                    }
+
+                var manager = host.AddComponent<GlowwickLightManager>();
+                eye.transform.position = new Vector3(1.153f, 3f, 1.723f);
+                manager.Configure(world, registry, viewer);
+                AssertNearest();
+                var original = host.GetComponentsInChildren<Light>(true);
+                eye.transform.position = new Vector3(30.249f, 3f, 30.677f);
+                yield return null;
+                AssertNearest();
+                var moved = host.GetComponentsInChildren<Light>(true);
+                int reused = original.Intersect(moved).Count();
+                Assert.That(reused, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights),
+                    "Crossing a crowded cave should retarget existing lights without destroying and rebuilding them.");
+                Assert.That(moved.Length, Is.EqualTo(reused));
+                var nearest = positions[0];
+                Assert.That(manager.TryGetLight(nearest, out Light current), Is.True);
+                var orange = current.color;
+                float intensity = current.intensity;
+                world.SetBlock(nearest, BlockRegistry.LumenLamp);
+                Assert.That(manager.TryGetLight(nearest, out var lamp), Is.True);
+                Assert.That(lamp, Is.SameAs(current));
+                Assert.That(lamp.shadows, Is.EqualTo(LightShadows.Hard));
+                Assert.That(lamp.color, Is.Not.EqualTo(orange));
+                Assert.That(lamp.intensity, Is.GreaterThan(intensity));
+
+                void AssertNearest()
+                {
+                    float Distance(BlockPosition cell) =>
+                        (GlowwickLightManager.GetLightPosition(cell) - eye.transform.position).sqrMagnitude;
+                    positions.Sort((a, b) => Distance(a).CompareTo(Distance(b)));
+                    Assert.That(manager.ActiveEmitterCount, Is.EqualTo(positions.Count));
+                    Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                    for (int i = 0; i < manager.ActiveLightCount; i++)
+                    {
+                        Assert.That(manager.TryGetLight(positions[i], out var light), Is.True, $"Nearest slot {i}");
+                        Assert.That(light.shadows, Is.EqualTo(i == 0 ? LightShadows.Hard : LightShadows.None));
+                    }
+                }
+            }
+            finally
+            {
+                Object.Destroy(host);
+                Object.Destroy(eye);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HandLightFollowsItsOwnAnchorRestoresPropertyBlocksAndLeavesTheOldCave()
+        {
+            var host = new GameObject("Hand Light Test");
+            try
+            {
+                host.AddComponent<WorldTimeClock>();
+                var manager = host.AddComponent<CreativeWorldManager>();
+                var registry = BlockRegistry.CreateDefault();
+                var settings = new WorldGenerationSettings(
+                    width: 16, height: 32, depth: 16, chunkSize: 16, seed: 7, groundHeight: 4);
+                var cave = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                for (int x = 0; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                for (int y = 0; y < 20; y++)
+                    cave.SetBlock(new BlockPosition(x, y, z), BlockRegistry.Graystone, trackChange: false);
+                cave.SetBlock(new BlockPosition(8, 8, 8), BlockRegistry.Air, trackChange: false);
+                manager.InitializeGeneratedWorld(registry, settings, cave, CreativeWorldGenerationPreset.FlatCreative);
+
+                var rig = host.AddComponent<BlockiverseNetworkAvatarRig>();
+                rig.ConfigureFirstPersonFallbackVisuals(true);
+                rig.SetMetaAvatarAvailable(false);
+                rig.enabled = false; // Keep both test poses fixed.
+                rig.LeftHandAnchor.position = new Vector3(8.5f, 8.5f, 8.5f);
+                rig.RightHandAnchor.position = new Vector3(8.5f, 25f, 8.5f);
+                Renderer hand = rig.LeftHandAnchor.GetComponentInChildren<Renderer>(true);
+                Assert.That(hand, Is.Not.Null);
+                var baseline = new MaterialPropertyBlock();
+                baseline.SetFloat("_HandLightTest", 0.375f);
+                hand.SetPropertyBlock(baseline);
+
+                var driver = host.AddComponent<BlockiverseHandLightDriver>();
+                driver.Configure(rig, manager);
+                yield return new WaitForSecondsRealtime(0.65f);
+                Assert.That(driver.LeftHandLight, Is.GreaterThanOrEqualTo(BlockiverseHandLightDriver.MinimumHandLight)
+                    .And.LessThan(0.5f));
+                Assert.That(driver.RightHandLight, Is.GreaterThan(driver.LeftHandLight));
+                var props = new MaterialPropertyBlock();
+                hand.GetPropertyBlock(props);
+                Assert.That(props.GetColor("_BaseColor").a, Is.GreaterThan(0f));
+                Assert.That(props.GetFloat("_HandLightTest"), Is.EqualTo(0.375f));
+                driver.enabled = false;
+                hand.GetPropertyBlock(props);
+                Assert.That(props.GetColor("_BaseColor").a, Is.Zero);
+                Assert.That(props.GetFloat("_HandLightTest"), Is.EqualTo(0.375f));
+
+                driver.enabled = true;
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.That(driver.LeftHandLight, Is.LessThan(0.5f));
+                var outside = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(registry, settings, outside, CreativeWorldGenerationPreset.FlatCreative);
+                yield return new WaitForSecondsRealtime(0.65f);
+                Assert.That(driver.LeftHandLight, Is.EqualTo(driver.RightHandLight).Within(0.01f));
+                Assert.That(driver.LeftHandLight, Is.GreaterThan(0.5f));
+            }
+            finally
+            {
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BootSceneCreatesLightingCycleAndShadowCastingSun()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            BlockiverseLightingCycleController controller = Object.FindFirstObjectByType<BlockiverseLightingCycleController>();
+            BlockiverseLightingCycleController controller = Object.FindAnyObjectByType<BlockiverseLightingCycleController>();
 
             Assert.That(controller, Is.Not.Null);
             Assert.That(controller.Clock, Is.Not.Null);
@@ -32,7 +261,7 @@ namespace Blockiverse.Tests.PlayMode
             // Exactly one directional light drives both bodies — URP only ever promotes one
             // directional to the main light, so a separate moon object would silently become a
             // costly additional light (and would leak past the by-name teardown in EditMode tests).
-            Light[] directionals = Object.FindObjectsByType<Light>(FindObjectsSortMode.None)
+            Light[] directionals = Object.FindObjectsByType<Light>()
                 .Where(light => light.type == LightType.Directional)
                 .ToArray();
             Assert.That(directionals, Has.Length.EqualTo(1));
@@ -44,7 +273,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            BlockiverseLightingCycleController controller = Object.FindFirstObjectByType<BlockiverseLightingCycleController>();
+            BlockiverseLightingCycleController controller = Object.FindAnyObjectByType<BlockiverseLightingCycleController>();
             Assert.That(controller, Is.Not.Null);
 
             controller.Clock.SetNormalizedTime(0.75f);
@@ -69,7 +298,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            BlockiverseLightingCycleController controller = Object.FindFirstObjectByType<BlockiverseLightingCycleController>();
+            BlockiverseLightingCycleController controller = Object.FindAnyObjectByType<BlockiverseLightingCycleController>();
             Assert.That(controller, Is.Not.Null);
 
             controller.Clock.SetNormalizedTime(0.75f);
@@ -105,7 +334,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            BlockiverseLightingCycleController controller = Object.FindFirstObjectByType<BlockiverseLightingCycleController>();
+            BlockiverseLightingCycleController controller = Object.FindAnyObjectByType<BlockiverseLightingCycleController>();
             Assert.That(controller, Is.Not.Null);
 
             controller.Clock.SetNormalizedTime(0.75f);
@@ -134,7 +363,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            BlockiverseLightingCycleController controller = Object.FindFirstObjectByType<BlockiverseLightingCycleController>();
+            BlockiverseLightingCycleController controller = Object.FindAnyObjectByType<BlockiverseLightingCycleController>();
             Assert.That(controller, Is.Not.Null);
 
             controller.PulseSkyFlash(1.0f);
@@ -162,7 +391,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            MeshRenderer chunkRenderer = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            MeshRenderer chunkRenderer = Object.FindObjectsByType<MeshRenderer>()
                 .FirstOrDefault(renderer => renderer.gameObject.name.StartsWith("Chunk "));
 
             Assert.That(chunkRenderer, Is.Not.Null, "The Boot scene should generate at least one chunk.");

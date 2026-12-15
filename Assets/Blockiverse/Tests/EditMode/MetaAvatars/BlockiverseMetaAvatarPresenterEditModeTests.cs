@@ -157,6 +157,38 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
             Assert.That(decoded.FragmentCount, Is.EqualTo((ushort)4));
         }
 
+        [TestCase(CAPI.ovrAvatar2LoadRequestFailure.MissingAvatar, 0)]
+        [TestCase(CAPI.ovrAvatar2LoadRequestFailure.NoAssetProfile, 0)]
+        [TestCase(CAPI.ovrAvatar2LoadRequestFailure.MismatchedLoadFilters, 0)]
+        [TestCase(CAPI.ovrAvatar2LoadRequestFailure.HttpLoadFailed, 403)]
+        [TestCase(CAPI.ovrAvatar2LoadRequestFailure.HttpLoadFailed, 404)]
+        public void StableFailuresKeepTheProxyWithoutPolling(CAPI.ovrAvatar2LoadRequestFailure failure, int http)
+        {
+            var budget = new AvatarLoadRetry();
+            Assert.That(budget.Schedule(1, failure, http), Is.False);
+            Assert.That(budget.Stopped, Is.True);
+            Assert.That(budget.CanAttempt(float.MaxValue), Is.False);
+            Assert.That(budget.Schedule(200, CAPI.ovrAvatar2LoadRequestFailure.HttpLoadFailed, 503), Is.False);
+        }
+
+        [Test]
+        public void AvatarTransientRetriesBackOffAndStop()
+        {
+            var budget = new AvatarLoadRetry();
+            float now = 12f;
+            foreach (float wait in new[] { 2f, 4f, 8f, 16f, 30f, 60f })
+            {
+                Assert.That(budget.CanAttempt(now), Is.True);
+                Assert.That(budget.Schedule(now, CAPI.ovrAvatar2LoadRequestFailure.HttpLoadFailed, 503), Is.True);
+                Assert.That(budget.CanAttempt(now + wait - 0.1f), Is.False);
+                now += wait;
+            }
+            Assert.That(budget.Schedule(now, CAPI.ovrAvatar2LoadRequestFailure.SpecRequestFailed, 0), Is.False);
+            Assert.That(budget.CanAttempt(now + 600f), Is.False);
+            budget = default;
+            Assert.That(budget.CanAttempt(now), Is.True, "The next peer has its own budget.");
+        }
+
         [Test]
         public void AvatarEntityPresentationConfigurationDoesNotCreateNativeEntityBeforeInputIsAssigned()
         {
@@ -172,7 +204,13 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
             // (the SDK's first-person geometry never includes head or legs); Full
             // manifestation loads the whole body so remote viewers of the recorded stream
             // and third-person views get legs.
-            Assert.That(GetCreationInfoRenderFilters(entity).viewFlags, Is.EqualTo(CAPI.ovrAvatar2EntityViewFlags.FirstPerson));
+            var local = GetCreationInfoRenderFilters(entity);
+            Assert.That(local, Is.EqualTo(CAPI.OvrAvatar2_DefaultLoadFiltersFullManifestation));
+            Assert.That(local.viewFlags, Is.EqualTo(CAPI.ovrAvatar2EntityViewFlags.All));
+            Assert.That(local.quality, Is.EqualTo(CAPI.ovrAvatar2EntityQuality.Light));
+            entity.SetPresentationVisible(false);
+            entity.SetPresentationVisible(true);
+            Assert.That(entity.PresentationView, Is.EqualTo(CAPI.ovrAvatar2EntityViewFlags.FirstPerson));
             Assert.That(
                 GetCreationInfoRenderFilters(entity).manifestationFlags,
                 Is.EqualTo(CAPI.ovrAvatar2EntityManifestationFlags.Full));
@@ -183,7 +221,11 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
 
             entity.ConfigurePresentation(MetaAvatarPresentationMode.RemoteThirdPerson, hideHeadForFirstPerson: false);
 
-            Assert.That(GetCreationInfoRenderFilters(entity).viewFlags, Is.EqualTo(CAPI.ovrAvatar2EntityViewFlags.ThirdPerson));
+            Assert.That(GetCreationInfoRenderFilters(entity), Is.EqualTo(local),
+                "The same model must load with identical filters for player and mirror.");
+            entity.SetPresentationVisible(false);
+            entity.SetPresentationVisible(true);
+            Assert.That(entity.PresentationView, Is.EqualTo(CAPI.ovrAvatar2EntityViewFlags.ThirdPerson));
             Assert.That(
                 GetCreationInfoRenderFilters(entity).manifestationFlags,
                 Is.EqualTo(CAPI.ovrAvatar2EntityManifestationFlags.Full));
@@ -203,9 +245,13 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
             entityObject.transform.SetParent(root.transform, false);
             BlockiverseMetaAvatarEntity entity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
 
+            entity.ConfigurePresentation(MetaAvatarPresentationMode.LocalFirstPerson, true);
             entity.EnsureInputManager();
-
             Assert.That(entity.InputManager, Is.SameAs(inputManager));
+
+            entity.ConfigurePresentation(MetaAvatarPresentationMode.RemoteThirdPerson, false);
+            entity.EnsureInputManager(inputManager);
+            Assert.That(entity.InputManager, Is.Null, "Loopback must consume stream poses only.");
         }
 
         [Test]
@@ -253,7 +299,7 @@ namespace Blockiverse.Tests.MetaAvatars.EditMode
             // Newer Meta Core families have crashed here in Linux batchmode when
             // OVRPlugin reports an unsupported 0.0.0 wrapper version.
             Type updaterType = Type.GetType("OVRProjectSetupUpdater, Oculus.VR.Editor")
-                ?? AppDomain.CurrentDomain.GetAssemblies()
+                ?? UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
                     .Select(assembly => assembly.GetType("OVRProjectSetupUpdater"))
                     .FirstOrDefault(type => type != null);
             MethodInfo setupTemporaryRegistry = updaterType?.GetMethod(

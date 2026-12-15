@@ -54,7 +54,7 @@ namespace Blockiverse.Persistence
             string resolved;
             try
             {
-                if (!Path.IsPathRooted(root))
+                if (!Path.IsPathFullyQualified(root))
                 {
                     failureReason = "path is not absolute";
                     return false;
@@ -118,6 +118,9 @@ namespace Blockiverse.Persistence
             string normalizedRoot;
             try
             {
+                if (!Path.IsPathFullyQualified(root) || !Path.IsPathFullyQualified(fullPath))
+                    return false;
+                fullPath = Path.GetFullPath(fullPath);
                 normalizedRoot = Path.GetFullPath(root)
                     .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             }
@@ -126,8 +129,10 @@ namespace Blockiverse.Persistence
                 return false;
             }
 
-            return fullPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
-                   string.Equals(fullPath, normalizedRoot, StringComparison.Ordinal);
+            var comparison = Path.DirectorySeparatorChar == '\\'
+                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return fullPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, comparison) ||
+                   string.Equals(fullPath, normalizedRoot, comparison);
         }
     }
 }

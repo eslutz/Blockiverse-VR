@@ -255,7 +255,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 blockMaterial = CreateBlockAtlasMaterial(out atlasTexture);
-                VoxelWorldRenderer renderer = worldObject.AddComponent<VoxelWorldRenderer>();
+                VoxelWorldRenderer renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(worldObject);
                 renderer.Configure(world, registry, blockMaterial, -1);
 
                 CreativeHotbar hotbar = hotbarObject.AddComponent<CreativeHotbar>();
@@ -446,6 +446,60 @@ namespace Blockiverse.Tests.PlayMode
             {
                 Object.DestroyImmediate(labelObject);
                 Object.DestroyImmediate(hotbarObject);
+            }
+        }
+
+        [Test]
+        public void PlacementGhostFollowsEquippedShapeAndReusesItsMeshAcrossAimChanges()
+        {
+            var host = new GameObject("Ghost selection");
+            var shape = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var registry = BlockRegistry.CreateDefault();
+                var world = new VoxelWorld(new WorldBounds(8, 8, 8), chunkSize: 4, seed: 37);
+                var bench = new BlockPosition(3, 2, 3);
+                var wall = new BlockPosition(4, 3, 3);
+                world.SetBlock(bench, BlockRegistry.WorkPlank);
+                world.SetBlock(wall, BlockRegistry.Graystone);
+                var preview = shape.AddComponent<PlacementPreview>();
+                var filter = shape.GetComponent<MeshFilter>();
+                var cube = filter.sharedMesh;
+                preview.Configure(shape.GetComponent<MeshRenderer>());
+                var hotbar = host.AddComponent<CreativeHotbar>();
+                hotbar.Configure(registry, new[] { BlockRegistry.Glowwick, BlockRegistry.Graystone }, null);
+                var controller = host.AddComponent<CreativeInteractionController>();
+                controller.Configure(world, registry, hotbar, preview, null);
+
+                controller.UpdatePreview(bench, Vector3.up);
+                var ghost = filter.sharedMesh;
+                Assert.That(ghost, Is.Not.SameAs(cube));
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.25f));
+                Assert.That(ghost.bounds.min.y, Is.EqualTo(-.5f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(.75f));
+                world.SetBlock(bench, BlockRegistry.Air);
+                controller.UpdatePreview(wall, Vector3.left);
+                Assert.That(filter.sharedMesh, Is.SameAs(ghost));
+                Assert.That(ghost.bounds.max.x, Is.EqualTo(.5f), "Bracket must touch the wall.");
+                world.SetBlock(bench, BlockRegistry.WorkPlank);
+                controller.UpdatePreview(bench, Vector3.up, BlockRegistry.LumenLamp);
+                Assert.That(filter.sharedMesh, Is.SameAs(ghost));
+                Assert.That(ghost.bounds.size.x, Is.EqualTo(.625f));
+                Assert.That(ghost.bounds.size.y, Is.EqualTo(1f));
+                Assert.That(world.GetBlock(preview.CurrentPosition), Is.EqualTo(BlockRegistry.Air));
+                hotbar.SelectNext();
+                controller.UpdatePreview(bench, Vector3.up);
+                Assert.That(filter.sharedMesh, Is.SameAs(cube));
+                controller.UpdatePreview(bench, Vector3.up, BlockRegistry.ReedBasket);
+                Assert.That(filter.sharedMesh, Is.SameAs(ghost));
+                controller.UpdatePreviewAtTarget(bench);
+                Assert.That(filter.sharedMesh, Is.SameAs(cube));
+                Assert.That(shape.transform.localScale.x, Is.GreaterThan(1), "Keep the highlight outside the target.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(shape);
+                Object.DestroyImmediate(host);
             }
         }
 

@@ -37,7 +37,7 @@ namespace Blockiverse.Tests.PlayMode
 
             // 2. Set up renderer
             GameObject worldObject = new GameObject("PlayMode Renderer - " + presetId);
-            VoxelWorldRenderer renderer = worldObject.AddComponent<VoxelWorldRenderer>();
+            VoxelWorldRenderer renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(worldObject);
             
             // BlockVisualAtlas.CreateMaterial requires the source material to carry the
             // authored atlas texture; synthesize one the way the sibling tests do.

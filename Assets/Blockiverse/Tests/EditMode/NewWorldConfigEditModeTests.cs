@@ -17,7 +17,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(config.Difficulty, Is.EqualTo("normal"));
             Assert.That(config.WorldSize, Is.EqualTo("small"));
             Assert.That(config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
-            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("enhanced"));
+            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("grove"));
             Assert.That(config.Seed, Is.EqualTo(918273645UL));
         }
 
@@ -51,15 +51,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain), "World preset should wrap after flat_builder.");
 
             config.CycleTextureSet();
-            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("ai_simplified"));
-            Assert.That(BlockiverseLocalization.DisplayNameForCanonicalId("ai_simplified"), Is.EqualTo("AI Simplified"));
+            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("enhanced"));
             config.CycleTextureSet();
-            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("ai"));
-            config.CycleTextureSet();
-            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("original"));
-            config.CycleTextureSet();
-            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("enhanced"),
-                "Texture set should wrap after Original back to the default Enhanced set.");
+            Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("grove"),
+                "Texture set should wrap after Enhanced back to the default Grove set.");
         }
 
         [Test]

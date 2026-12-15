@@ -20,6 +20,25 @@ namespace Blockiverse.Tests.Survival.EditMode
         }
 
         [Test]
+        public void PlacedStorageUsesItsBlockCapacityAndDoesNotResizeAnExistingCache()
+        {
+            var store = new ContainerInventoryStore();
+            foreach (var (block, size) in new[]
+            {
+                (BlockRegistry.ReedBasket, 8), (BlockRegistry.StorageCrate, 24),
+                (BlockRegistry.PantryJar, 12), (BlockRegistry.ToolRack, 6), (BlockRegistry.DeepLocker, 48)
+            })
+            {
+                store.Remove(Pos);
+                var slots = store.GetOrCreate(Pos, block);
+                Assert.That(slots.SlotCount, Is.EqualTo(size));
+                Assert.That(slots.HotbarSlotCount, Is.Zero);
+                Assert.That(store.GetOrCreate(Pos, BlockRegistry.StorageCrate), Is.SameAs(slots));
+            }
+            Assert.That(ContainerInventoryStore.IsContainerBlock(BlockRegistry.Air), Is.False);
+        }
+
+        [Test]
         public void PopulateCreatesContainerWithGivenItems()
         {
             var store = new ContainerInventoryStore(ItemRegistry.CreateDefault());

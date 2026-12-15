@@ -43,7 +43,7 @@ internal static class OVRProjectSetupXRRuntimeTasks
                 "the cases of no boundaries (i.e. boundaryless), roomscale boundaries, and stationary boundaries.\n\n" +
                 "You can click the 'Apply' button to set the tracking origin to Floor Level, and " +
                 "use a Spatial Anchor to achieve that. Click the Documentation link to find more details.",
-            url: "https://developers.meta.com/horizon/documentation/unity/unity-spatial-anchors-overview/",
+            url: "https://developers.meta.com/vr/documentation/unity/unity-spatial-anchors-overview/",
             fix: buildTargetGroup =>
             {
                 var ovrManager = OVRProjectSetupUtils.FindComponentInScene<OVRManager>();

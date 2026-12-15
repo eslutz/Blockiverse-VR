@@ -1,0 +1,271 @@
+using UnityEditor;
+using System.IO;
+using System.Linq;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Blockiverse.Tests.EditMode
+{
+    public sealed class GroveGeometryTests
+    {
+        [TestCase(1, 0, 0)]
+        [TestCase(-1, 0, 0)]
+        [TestCase(0, 0, 1)]
+        [TestCase(0, 0, -1)]
+        [TestCase(0, 1, 0)]
+        public void PlacedLightsMeetTheirSupportAcrossAChunkSeam(int dx, int dy, int dz)
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(12, 12, 12), chunkSize: 4, seed: 3);
+            var light = new BlockPosition(dx > 0 ? 7 : 4, dy > 0 ? 7 : 4, dz > 0 ? 7 : 4);
+            var support = light + new BlockPosition(dx, dy, dz);
+            var floor = light + new BlockPosition(0, -1, 0);
+            var chunk = new ChunkCoordinate(1, 1, 1);
+            var direction = new Vector3(dx, dy, dz);
+            var centre = new Vector3(light.X + .5f, light.Y + .5f, light.Z + .5f);
+            foreach (var id in new[] { BlockRegistry.Glowwick, BlockRegistry.LumenLamp })
+            {
+                world.SetBlock(light, id);
+                var free = ChunkMeshBuilder.Build(world, registry, chunk);
+                world.SetBlock(support, BlockRegistry.WorkPlank);
+                var mounted = ChunkMeshBuilder.Build(world, registry, chunk);
+                Assert.That(mounted.FaceCount, Is.GreaterThan(free.FaceCount));
+                Assert.That(mounted.Vertices.Max(v => Vector3.Dot(v - centre, direction)), Is.EqualTo(.5f));
+                var bounds = new Bounds(centre, Vector3.one);
+                Assert.That(mounted.Vertices.All(bounds.Contains), Is.True);
+
+                if (dy == 0)
+                {
+                    world.SetBlock(floor, BlockRegistry.Graystone);
+                    var grounded = ChunkMeshBuilder.Build(world, registry, chunk);
+                    Assert.That(grounded.Vertices, Is.EqualTo(free.Vertices), "A resting light needs no bracket.");
+                    world.SetBlock(floor, BlockRegistry.Air);
+                }
+                world.SetBlock(support, BlockRegistry.Air);
+                var detached = ChunkMeshBuilder.Build(world, registry, chunk);
+                Assert.That(detached.Vertices, Is.EqualTo(free.Vertices));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GlowwickHasFourContinuousPanelsASeparateCrownAndADarkBase(bool submerged)
+        {
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), chunkSize: 8, seed: 3);
+            world.SetBlock(new BlockPosition(3, 2, 3), BlockRegistry.Glowwick);
+            if (submerged) world.SetBlock(new BlockPosition(3, 3, 3), BlockRegistry.Freshwater);
+            var mesh = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default);
+            var charcoal = BlockVisualAtlas.GetTileRect(BlockRegistry.CharredLog);
+            var tile = submerged ? charcoal : BlockVisualAtlas.GetTileRect(BlockRegistry.Glowwick);
+            int panels = 0, crowns = 0, bases = 0;
+            int[] strips = new int[4];
+            for (int i = 0; i < mesh.Vertices.Count; i += 4)
+            {
+                float low = (mesh.Vertices.Skip(i).Take(4).Min(v => v.y) - 2) * 16;
+                float high = (mesh.Vertices.Skip(i).Take(4).Max(v => v.y) - 2) * 16;
+                bool side = Mathf.Approximately(low, 8.5f) && Mathf.Abs(high - 11.6f) < .001f;
+                bool cap = Mathf.Abs(low - 11.8f) < .001f && Mathf.Abs(high - low) < .001f;
+                bool under = Mathf.Approximately(low, 8.5f) && Mathf.Approximately(high, low) &&
+                    mesh.Vertices[i].x == 3 + 6f / 16; // Exclude the narrower collar's upper face.
+                if (!side && !cap && !under) continue;
+
+                Rect chart = under ? charcoal : tile;
+                Vector2 Local(int k) => (mesh.Uvs[i + k] - chart.position) / chart.size;
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector2 uv = Local(k);
+                    Assert.That(uv.x, Is.InRange(-.001f, 1.001f));
+                    Assert.That(uv.y, Is.InRange(-.001f, 1.001f));
+                    if (cap) Assert.That(uv.y, Is.GreaterThan(.62f));
+                    if (side) Assert.That(uv.y, Is.LessThan(.62f));
+                    Assert.That(mesh.Colors[i + k].b > 0, Is.EqualTo(!under && !submerged));
+                }
+                if (side)
+                {
+                    Vector3 start = mesh.Vertices[i];
+                    int strip = start.z < 3.5f ? (start.x < 3.5f ? 0 : 1) : (start.x > 3.5f ? 2 : 3);
+                    Assert.That(Local(0).x, Is.EqualTo(strip * .25f).Within(.001f));
+                    Assert.That(Local(3).x, Is.EqualTo((strip + 1) * .25f).Within(.001f));
+                    Assert.That(Local(1).y, Is.GreaterThan(Local(0).y), "Upright binding");
+                    strips[strip]++;
+                    panels++;
+                }
+                if (cap) crowns++;
+                if (under) bases++;
+            }
+            Assert.That(panels, Is.EqualTo(4));
+            Assert.That(strips, Is.All.EqualTo(1));
+            Assert.That(crowns, Is.EqualTo(1));
+            Assert.That(bases, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WeatherAndFixtureHeightsAndOptionalReviewExport()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 1);
+            var origin = new BlockPosition(5, 5, 5);
+            string output = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_MESH_REVIEW");
+            if (!string.IsNullOrEmpty(output))
+                Directory.CreateDirectory(output);
+
+            foreach (var block in registry.All.Where(d => d.IsRenderable))
+            {
+                world.SetBlock(origin, block.Id, trackChange: false);
+                var solid = ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(0, 0, 0),
+                    out var water, out var foliage);
+                var mesh = new[] { solid, water, foliage }.First(m => m != null && m.Vertices.Count > 0);
+                var depth = BlockRegistry.SnowDepth(block.Id);
+                float height = mesh.Vertices.Max(p => p.y) - origin.Y;
+                if (depth > 0)
+                {
+                    Assert.That(height, Is.EqualTo(depth / 16f));
+                    Assert.That(block.IsSolid, Is.False);
+                    Assert.That(block.OccludesFaces, Is.False);
+                    Assert.That(solid.FaceCount, Is.Zero, "Weather must stay out of the locomotion collider.");
+                    Assert.That(mesh, Is.SameAs(foliage));
+                }
+                if (block.Id == BlockRegistry.Campfire)
+                    Assert.That(height, Is.EqualTo(.375f));
+                if (block.Id == BlockRegistry.Glowwick)
+                    Assert.That(height, Is.EqualTo(.75f));
+                if (block.Id == BlockRegistry.Snowpack || block.Id == BlockRegistry.SnowBlock)
+                    Assert.That(height, Is.EqualTo(1f));
+                Assert.That(mesh.Uvs.Count, Is.EqualTo(mesh.Vertices.Count));
+                if (string.IsNullOrEmpty(output))
+                    continue;
+                using var writer = new StreamWriter(Path.Combine(output, block.CanonicalId + ".obj"));
+                foreach (var p in mesh.Vertices)
+                    writer.WriteLine(System.FormattableString.Invariant($"v {p.x-5} {p.y-5} {p.z-5}"));
+                foreach (var uv in mesh.Uvs)
+                    writer.WriteLine(System.FormattableString.Invariant($"vt {uv.x} {uv.y}"));
+                var triangles = mesh.Triangles.Concat(mesh.CutoutTriangles ?? Enumerable.Empty<int>()).ToArray();
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    int x = triangles[i]+1, y = triangles[i+1]+1, z = triangles[i+2]+1;
+                    writer.WriteLine($"f {x}/{x} {y}/{y} {z}/{z}");
+                }
+            }
+        }
+        [Test]
+        public void RenderGroveLightingAndSnowForReview()
+        {
+            string folder = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_MESH_REVIEW");
+            if (string.IsNullOrEmpty(folder) || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                return;
+            Directory.CreateDirectory(folder);
+
+            var registry = BlockRegistry.CreateDefault();
+            var scene = new PreviewRenderUtility();
+            bool asyncCompilation = ShaderUtil.allowAsyncCompilation;
+            var mesh = new Mesh();
+            var caps = new Mesh();
+            var source = AssetDatabase.LoadAssetAtPath<Material>("Assets/Blockiverse/Materials/BlockiverseChunkAtlas.mat");
+            var solid = BlockVisualAtlas.CreateMaterial(source);
+            var leaves = BlockVisualAtlas.CreateCutoutMaterial(source, null, "grove");
+            var previous = RenderTexture.active;
+            var capture = new Texture2D(896, 560, TextureFormat.RGB24, false);
+            try
+            {
+                ShaderUtil.allowAsyncCompilation = false;
+                var root = new GameObject("Weather and fixture study");
+                scene.AddSingleGO(root);
+                root.AddComponent<MeshFilter>().sharedMesh = mesh;
+                root.AddComponent<MeshRenderer>().sharedMaterials = new[] { solid, leaves };
+                var overlay = new GameObject("Passable layer");
+                overlay.transform.SetParent(root.transform, false);
+                overlay.AddComponent<MeshFilter>().sharedMesh = caps;
+                overlay.AddComponent<MeshRenderer>().sharedMaterial = leaves;
+                scene.camera.orthographic = true;
+                scene.camera.nearClipPlane = .05f;
+                scene.camera.farClipPlane = 40f;
+                scene.camera.clearFlags = CameraClearFlags.SolidColor;
+                scene.camera.backgroundColor = new Color(.18f, .28f, .33f);
+                scene.camera.transform.rotation = Quaternion.Euler(23, -28, 0);
+                scene.camera.transform.position = new Vector3(5.5f, 2.6f, 5.5f) - scene.camera.transform.forward * 10;
+                scene.lights[0].transform.rotation = Quaternion.Euler(55, 28, 0);
+                scene.lights[1].intensity = .22f;
+                scene.ambientColor = Color.gray;
+                var anchor = new BlockPosition(5, 2, 5);
+                var lampObject = new GameObject("Light source");
+                lampObject.transform.SetParent(root.transform);
+                var lamp = lampObject.AddComponent<Light>();
+                lamp.type = LightType.Point;
+                lamp.transform.position = GlowwickLightManager.GetLightPosition(anchor);
+                foreach (var id in new[] { BlockRegistry.Campfire, BlockRegistry.Glowwick, BlockRegistry.LumenLamp,
+                    BlockRegistry.SparkFlare, BlockRegistry.PantryJar, BlockRegistry.ReedBasket,
+                    BlockRegistry.Air, BlockRegistry.SnowDust, BlockRegistry.SnowCover, BlockRegistry.SnowDrift })
+                {
+                    var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 1);
+                    bool canopy = id == BlockRegistry.Air || BlockRegistry.SnowDepth(id) > 0;
+                    scene.camera.orthographicSize = canopy ? 2.65f : 1.15f;
+                    scene.camera.transform.rotation = Quaternion.Euler(canopy ? 22 : 33, -28, 0);
+                    scene.camera.transform.position = new Vector3(5.5f, canopy ? 3f : 2.4f, 5.5f)
+                        - scene.camera.transform.forward * 10;
+                    for (int x = 2; x < 9; ++x)
+                    for (int z = 2; z < 9; ++z)
+                    {
+                        world.SetBlock(new BlockPosition(x, 1, z), canopy ? BlockRegistry.MeadowTurf : BlockRegistry.WorkPlank, false);
+                        if (canopy)
+                        {
+                            bool crown = x >= 4 && x <= 6 && z >= 5 && z <= 7;
+                            if (crown)
+                                world.SetBlock(new BlockPosition(x, 3, z), BlockRegistry.Leafmoss, false);
+                            world.SetBlock(new BlockPosition(x, crown ? 4 : 2, z), id, false);
+                        }
+                    }
+                    if (canopy)
+                        world.SetBlock(new BlockPosition(5, 2, 6), BlockRegistry.BranchwoodLog, false);
+                    else
+                        world.SetBlock(anchor, id, false);
+
+                    var data = ChunkMeshBuilder.Build(world, registry, default, out _, out var passable);
+                    caps.Clear();
+                    if (passable.FaceCount > 0)
+                    {
+                        caps.SetVertices(passable.Vertices);
+                        caps.SetUVs(0, passable.Uvs);
+                        caps.SetColors(passable.Colors);
+                        caps.SetNormals(passable.Normals);
+                        caps.SetTriangles(passable.Triangles, 0);
+                    }
+                    mesh.Clear();
+                    mesh.SetVertices(data.Vertices);
+                    mesh.SetUVs(0, data.Uvs);
+                    mesh.SetColors(data.Colors);
+                    mesh.subMeshCount = 2;
+                    mesh.SetTriangles(data.Triangles, 0);
+                    mesh.SetTriangles(data.CutoutTriangles, 1);
+                    mesh.RecalculateNormals();
+                    mesh.RecalculateBounds();
+                    lamp.enabled = registry.Get(id).EmissiveLight > 0;
+                    lamp.range = GlowwickLightManager.GetLightRange(registry.Get(id).EmissiveLight);
+                    lamp.intensity = GlowwickLightManager.GetLightIntensity(registry.Get(id).EmissiveLight);
+                    lamp.color = GlowwickLightManager.LightColorForBlock(id);
+                    scene.lights[0].intensity = 1.0f;
+                    scene.BeginPreview(new Rect(0, 0, capture.width, capture.height), GUIStyle.none);
+                    scene.Render(allowScriptableRenderPipeline: true);
+                    var rendered = (RenderTexture)scene.EndPreview();
+                    RenderTexture.active = rendered;
+                    capture.ReadPixels(new Rect(0, 0, capture.width, capture.height), 0, 0);
+                    if (!rendered.sRGB && QualitySettings.activeColorSpace == ColorSpace.Linear)
+                        capture.SetPixels(capture.GetPixels().Select(c => c.gamma).ToArray());
+                    capture.Apply();
+                    RenderTexture.active = previous;
+                    File.WriteAllBytes(Path.Combine(folder, registry.Get(id).CanonicalId + ".png"), capture.EncodeToPNG());
+                    Assert.That(capture.GetPixels32().Distinct().Take(32).Count(), Is.EqualTo(32));
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                ShaderUtil.allowAsyncCompilation = asyncCompilation;
+                scene.Cleanup();
+                foreach (var asset in new UnityEngine.Object[] { mesh, caps, solid, leaves, capture })
+                    UnityEngine.Object.DestroyImmediate(asset);
+            }
+        }
+    }
+}

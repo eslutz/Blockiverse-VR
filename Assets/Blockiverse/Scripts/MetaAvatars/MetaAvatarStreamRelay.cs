@@ -13,20 +13,18 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] BlockiverseMetaAvatarPresenter remotePresenter;
         [SerializeField] float streamSendRateHz = 15.0f;
 
-        // Owner-published Meta user id: remote peers load the owner's real profile avatar
-        // from it instead of posing a generic default. Zero means "not resolved" — a child
-        // account (or a failed platform chain) never publishes one, by policy.
-        readonly NetworkVariable<ulong> ownerMetaUserId = new(
-            0,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Owner);
+        // Do not put a profile ID in a public NetworkVariable. NGO synchronizes variables
+        // before the dedicated server's admission checks have run.
+        BlockiverseServerAuthGate gate;
+        ulong requestedProfile;
+        ulong approvedProfile;
+        ulong sentProfile;
+        readonly PerClientRequestRateLimiter streamRate = new(20 * MetaAvatarStreamMessage.MaxFragments, 1d);
 
-        BlockiverseMetaAvatarPresenter localFirstPersonPresenter;
         BlockiverseNetworkAvatarRig ownerNetworkFallbackRig;
         readonly List<MetaAvatarStreamMessage> _sendBuffer = new();
         readonly MetaAvatarStreamReassembler _reassembler = new();
         double nextSendTime;
-        double nextPresenterSearchTime;
         uint localFrameSequence;
         double nextOversizeWarningTime;
         double LastRemoteStreamTime;
@@ -35,7 +33,8 @@ namespace Blockiverse.MetaAvatars
 
         void Awake()
         {
-            remotePresenter ??= GetComponent<BlockiverseMetaAvatarPresenter>();
+            if (remotePresenter == null)
+                remotePresenter = GetComponent<BlockiverseMetaAvatarPresenter>();
             ownerNetworkFallbackRig = GetComponent<BlockiverseNetworkAvatarRig>();
         }
 
@@ -43,23 +42,80 @@ namespace Blockiverse.MetaAvatars
         {
             base.OnNetworkSpawn();
 
-            if (!IsOwner)
-            {
-                ownerMetaUserId.OnValueChanged += OnOwnerMetaUserIdChanged;
-                ApplyOwnerMetaUserId(ownerMetaUserId.Value);
-            }
+            gate = IsServer ? NetworkManager.GetComponent<BlockiverseServerAuthGate>() : null;
+            if (gate != null)
+                gate.ClientAuthorized += HandleAuthorized;
+            if (!IsOwner && IsClient)
+                ApplyOwnerMetaUserId(approvedProfile);
         }
 
         public override void OnNetworkDespawn()
         {
-            ownerMetaUserId.OnValueChanged -= OnOwnerMetaUserIdChanged;
+            if (gate != null)
+                gate.ClientAuthorized -= HandleAuthorized;
+            gate = null;
+            requestedProfile = approvedProfile = 0;
+            sentProfile = 0;
+            nextSendTime = 0d;
+            _sendBuffer.Clear();
+            if (remotePresenter != null)
+                remotePresenter.ConfigureRemoteUserAvatar(0);
+            LastRemoteStreamTime = 0d;
+            streamRate.Clear();
             _reassembler.Clear();
             base.OnNetworkDespawn();
         }
 
-        void OnOwnerMetaUserIdChanged(ulong previousValue, ulong newValue)
+        protected override void OnSynchronize<T>(ref BufferSerializer<T> serializer)
         {
-            ApplyOwnerMetaUserId(newValue);
+            ulong initial = serializer.IsWriter && IsAdmitted(m_TargetIdBeingSynchronized) ? approvedProfile : 0UL;
+            serializer.SerializeValue(ref initial);
+            if (serializer.IsReader)
+                approvedProfile = initial;
+        }
+
+        bool IsAdmitted(ulong id) => gate == null || gate.IsClientAuthorized(id);
+
+        bool IsRecipient(ulong id) => id != OwnerClientId && IsAdmitted(id) &&
+            (id == Unity.Netcode.NetworkManager.ServerClientId ? IsClient : NetworkObject.IsNetworkVisibleTo(id));
+
+        void HandleAuthorized(ulong id)
+        {
+            if (id == OwnerClientId)
+                PublishProfile();
+            else if (approvedProfile != 0 && IsRecipient(id))
+                ReceiveProfileRpc(approvedProfile, RpcTarget.Single(id, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void SubmitProfileRpc(ulong userId)
+        {
+            if (requestedProfile != 0 || userId == 0)
+                return;
+            requestedProfile = userId;
+            PublishProfile();
+        }
+
+        void PublishProfile()
+        {
+            if (approvedProfile != 0 || requestedProfile == 0 || !IsAdmitted(OwnerClientId))
+                return;
+            if (gate != null && gate.TryGetMetaUserId(OwnerClientId, out ulong verified) && verified != requestedProfile)
+                return;
+
+            approvedProfile = requestedProfile;
+            foreach (ulong id in NetworkManager.ConnectedClientsIds)
+            {
+                if (IsRecipient(id))
+                    ReceiveProfileRpc(approvedProfile, RpcTarget.Single(id, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void ReceiveProfileRpc(ulong id, RpcParams rpcParams = default)
+        {
+            approvedProfile = id;
+            ApplyOwnerMetaUserId(id);
         }
 
         void ApplyOwnerMetaUserId(ulong userId)
@@ -67,12 +123,16 @@ namespace Blockiverse.MetaAvatars
             if (userId == 0)
                 return;
 
-            remotePresenter ??= GetComponent<BlockiverseMetaAvatarPresenter>();
-            remotePresenter?.ConfigureRemoteUserAvatar(userId);
+            if (remotePresenter == null)
+                remotePresenter = GetComponent<BlockiverseMetaAvatarPresenter>();
+            if (remotePresenter != null)
+                remotePresenter.ConfigureRemoteUserAvatar(userId);
         }
 
         public override void OnDestroy()
         {
+            if (gate != null)
+                gate.ClientAuthorized -= HandleAuthorized;
             _reassembler.Clear();
             base.OnDestroy();
         }
@@ -94,31 +154,36 @@ namespace Blockiverse.MetaAvatars
                 return;
             }
 
-            // The local presenter may not exist (avatar disabled): throttle the scene walk
-            // instead of running FindObjectsByType every frame until one appears.
-            if (localFirstPersonPresenter == null && Time.unscaledTimeAsDouble >= nextPresenterSearchTime)
-            {
-                nextPresenterSearchTime = Time.unscaledTimeAsDouble + 1.0;
-                localFirstPersonPresenter = FindLocalFirstPersonPresenter();
-            }
-
-            HideOwnerNetworkFallbackWhenLocalAvatarIsReady();
-
-            if (localFirstPersonPresenter == null || NetworkManager == null)
+            if (ownerNetworkFallbackRig == null || NetworkManager == null)
                 return;
 
-            if (ownerMetaUserId.Value == 0 &&
-                localFirstPersonPresenter.TryGetLocalMetaUserId(out ulong localMetaUserId))
-            {
-                ownerMetaUserId.Value = localMetaUserId;
-            }
+            // A preview rig in an additive scene must never supply the player's profile or poses.
+            var presenter = BlockiverseMetaAvatarPresenter.LocalFor(ownerNetworkFallbackRig.TrackingRoot);
+            ownerNetworkFallbackRig.ConfigureFallbackProxy(true);
+            ownerNetworkFallbackRig.ConfigureFirstPersonFallbackVisuals(false);
+            ownerNetworkFallbackRig.SetMetaAvatarAvailable(presenter != null && presenter.AvatarReady);
 
             double nowLocal = Time.unscaledTimeAsDouble;
-            double minInterval = streamSendRateHz <= 0.0f ? 0.0f : 1.0f / streamSendRateHz;
-            if (minInterval > 0.0f && nowLocal < nextSendTime)
+            if (presenter == null || nowLocal < nextSendTime)
+                return;
+            nextSendTime = nowLocal + (streamSendRateHz > 0f ? 1.0 / streamSendRateHz : 0.0);
+
+            // Default avatars may stream before a profile is available. A different
+            // account must start a new session to publish under its own identity.
+            if (presenter.TryGetLocalMetaUserId(out var userId))
+            {
+                if (sentProfile != 0 && sentProfile != userId)
+                    return;
+                if (sentProfile == 0 && userId != 0)
+                {
+                    sentProfile = userId;
+                    SubmitProfileRpc(userId);
+                }
+            }
+            else if (sentProfile != 0)
                 return;
 
-            if (!localFirstPersonPresenter.TryRecordLocalStream(out byte[] streamData) ||
+            if (!presenter.TryRecordLocalStream(out byte[] streamData) ||
                 streamData == null ||
                 streamData.Length == 0)
             {
@@ -147,7 +212,6 @@ namespace Blockiverse.MetaAvatars
             if (fragmentCount == 0)
                 return;
 
-            nextSendTime = nowLocal + minInterval;
             for (int i = 0; i < _sendBuffer.Count; i++)
                 SubmitAvatarStreamRpc(_sendBuffer[i]);
         }
@@ -157,7 +221,8 @@ namespace Blockiverse.MetaAvatars
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
         void SubmitAvatarStreamRpc(MetaAvatarStreamMessage message)
         {
-            if (!message.HasValidPayload)
+            if (!message.HasValidPayload || !IsAdmitted(OwnerClientId) ||
+                !streamRate.TryConsume(OwnerClientId, Time.unscaledTimeAsDouble))
                 return;
 
             // Re-stamp the sender id server-side: a modified client could spoof any identity.
@@ -170,13 +235,15 @@ namespace Blockiverse.MetaAvatars
                 message.FragmentCount,
                 message.Payload);
 
-            ReceiveAvatarStreamRpc(stamped);
+            foreach (ulong id in NetworkManager.ConnectedClientsIds)
+            {
+                if (IsRecipient(id))
+                    ReceiveAvatarStreamRpc(stamped, RpcTarget.Single(id, RpcTargetUse.Temp));
+            }
         }
 
-        // SendTo.NotOwner reproduces the old hand-built recipient list (every connected client
-        // except the owner, host included) without the per-fragment list rebuild.
-        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
-        void ReceiveAvatarStreamRpc(MetaAvatarStreamMessage message)
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
+        void ReceiveAvatarStreamRpc(MetaAvatarStreamMessage message, RpcParams rpcParams = default)
         {
             if (!message.HasValidPayload)
                 return;
@@ -199,29 +266,11 @@ namespace Blockiverse.MetaAvatars
             // asks the provider, which also requires the entity to be renderable. Forcing it
             // used to hide the proxy while the entity had no drawable model yet, leaving the
             // remote player invisible.
-            remotePresenter ??= GetComponent<BlockiverseMetaAvatarPresenter>();
-            remotePresenter?.ApplyRemoteStream(complete);
+            if (remotePresenter == null)
+                remotePresenter = GetComponent<BlockiverseMetaAvatarPresenter>();
+            if (remotePresenter != null)
+                remotePresenter.ApplyRemoteStream(complete);
         }
 
-        void HideOwnerNetworkFallbackWhenLocalAvatarIsReady()
-        {
-            if (ownerNetworkFallbackRig == null || localFirstPersonPresenter == null)
-                return;
-
-            ownerNetworkFallbackRig.ConfigureFallbackProxy(true);
-            ownerNetworkFallbackRig.ConfigureFirstPersonFallbackVisuals(false);
-            ownerNetworkFallbackRig.SetMetaAvatarAvailable(localFirstPersonPresenter.AvatarReady);
-        }
-
-        static BlockiverseMetaAvatarPresenter FindLocalFirstPersonPresenter()
-        {
-            foreach (BlockiverseMetaAvatarPresenter presenter in FindObjectsByType<BlockiverseMetaAvatarPresenter>(FindObjectsSortMode.None))
-            {
-                if (presenter.PresentationMode == MetaAvatarPresentationMode.LocalFirstPerson)
-                    return presenter;
-            }
-
-            return null;
-        }
     }
 }

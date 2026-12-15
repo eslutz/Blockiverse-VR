@@ -7,6 +7,32 @@ namespace Blockiverse.Tests.Survival.EditMode
 {
     public sealed class ResourceLoopEditModeTests
     {
+        [TestCase(0.59f, 0)]
+        [TestCase(0.6f, 16)]
+        [TestCase(1.05f, 23)]
+        [TestCase(1.5f, 32)]
+        [TestCase(2.4f, 64)]
+        [TestCase(8f, 64)]
+        [TestCase(float.NaN, 0)]
+        public void SwingWorkScalesWithInwardSpeed(float speed, int work)
+            => Assert.That(MiningFormula.SwingWork(speed), Is.EqualTo(work));
+
+        [Test]
+        public void ClearingABurningFlareCannotCreateNewFuel()
+        {
+            var items = ItemRegistry.CreateDefault();
+            var inventory = new Inventory(items, slotCount: 2, hotbarSlotCount: 1);
+            var world = CreateSingleBlockWorld(BlockRegistry.SparkFlare);
+            var service = CreateService(items);
+            var result = service.TryHarvest(world, inventory, HarvestPosition, ItemStack.Empty);
+            Assert.That(result.Succeeded, Is.True);
+            Assert.That(result.Drops.Count, Is.Zero);
+            Assert.That(service.RollHarvestDrops(result), Is.Empty);
+            Assert.That(service.RollHarvestDrops(BlockRegistry.SparkFlare, HarvestToolKind.Hand), Is.Empty);
+            Assert.That(inventory.CountOf(ItemId.SparkFlare), Is.Zero);
+            Assert.That(world.GetBlock(HarvestPosition), Is.EqualTo(BlockRegistry.Air));
+        }
+
         [Test]
         public void HarvestingBlockAddsConfiguredDropAndClearsWorldBlock()
         {
@@ -77,7 +103,12 @@ namespace Blockiverse.Tests.Survival.EditMode
             // Canonical mining formula (§6.1): correct tool mines faster than bare hands,
             // wrong tool class mines slower than the correct tool, and meeting the tier
             // requirement mines faster than being below tier.
-            Assert.That(log.HandMineTicks, Is.GreaterThan(0));
+            var preview = BlockHarvestResult.Success(log, HarvestToolKind.Hand, toolTier: 0);
+            Assert.That(preview.WorkRequired, Is.EqualTo(log.HandMineTicks), "Trigger uses the original timer.");
+            int swingTicks = MiningFormula.RequiredSwingTicks(preview, toolTier: 0);
+            Assert.That(swingTicks, Is.EqualTo(256));
+            foreach (var (speed, strikes) in new[] { (.6f, 16), (1.5f, 8), (2.4f, 4) })
+                Assert.That(MiningFormula.SwingWork(speed) * strikes, Is.EqualTo(swingTicks));
             Assert.That(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1), Is.LessThan(log.HandMineTicks));
             Assert.That(log.GetMineTicks(HarvestToolKind.Pickaxe, toolTier: 1),
                 Is.GreaterThan(log.GetMineTicks(HarvestToolKind.Axe, toolTier: 1)));
@@ -163,6 +194,26 @@ namespace Blockiverse.Tests.Survival.EditMode
             BlockHarvestResult tier2Result = service.TryPreviewHarvest(world, inventory, HarvestPosition, tier2Pickaxe);
             Assert.That(tier2Result.Succeeded, Is.True);
             Assert.That(tier2Result.Drops, Is.Not.Empty);
+        }
+
+        [Test]
+        public void HighTierWrongClassBreaksOreButNeverGrantsTheDrop()
+        {
+            ItemRegistry items = ItemRegistry.CreateDefault();
+            var inventory = new Inventory(items, slotCount: 2, hotbarSlotCount: 1);
+            VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.RosycopperBloom);
+            var service = CreateService(items);
+            ItemStack axe = items.CreateItemStack(ItemId.FlintAxe);
+            inventory.SetSlot(0, axe);
+            var preview = service.TryPreviewHarvest(world, inventory, HarvestPosition, axe);
+            Assert.That(preview.Succeeded, Is.True);
+            Assert.That(preview.Drops, Is.Empty);
+            var mined = service.TryHarvest(world, inventory, HarvestPosition, axe, 0);
+            Assert.That(mined.Succeeded, Is.True);
+            Assert.That(mined.Drops, Is.Empty);
+            Assert.That(inventory.CountOf(ItemId.RawRosycopper), Is.Zero);
+            Assert.That(inventory.GetSlot(0).Durability, Is.LessThan(axe.Durability));
+            Assert.That(world.GetBlock(HarvestPosition), Is.EqualTo(BlockRegistry.Air));
         }
 
         [Test]
@@ -737,6 +788,35 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.Zero);
             Assert.That(groundItems.Count, Is.EqualTo(1));
             Assert.That(groundItems.Items[0].Stack, Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 1)));
+        }
+
+        [Test]
+        public void NoRoomForOverflowPreservesBlockToolAndAllGroundItemsUntilExpiry()
+        {
+            ItemRegistry ir = ItemRegistry.CreateDefault();
+            var service = CreateService(ir);
+            var inventory = new Inventory(ir, slotCount: 1, hotbarSlotCount: 1);
+            ItemStack axe = new ItemStack(ItemId.ReedwoodAxe, 1).WithDurability(5);
+            inventory.SetSlot(0, axe);
+            VoxelWorld world = CreateSingleBlockWorld(BlockRegistry.BranchwoodLog);
+            var ground = new GroundItemStore(ir);
+            for (int i = 0; i < GroundItemStore.MaxSavedItems; i++)
+                ground.Spawn(new ItemStack(ItemId.Graystone, 1), i * 2, 0, 0, 0);
+
+            BlockHarvestResult Harvest(long tick) => service.TryHarvestToGround(world, inventory,
+                HarvestPosition, axe, ground, 1.5f, 1.5f, 1.5f, tick, "player", equippedSlotIndex: 0);
+            int revision = ground.Revision;
+            Assert.That(Harvest(GroundItemStore.DespawnTicks - 1).FailureReason,
+                Is.EqualTo(BlockHarvestFailureReason.InventoryFull));
+            Assert.That(ground.Revision, Is.EqualTo(revision));
+            Assert.That(world.GetBlock(HarvestPosition), Is.EqualTo(BlockRegistry.BranchwoodLog));
+            Assert.That(inventory.GetSlot(0), Is.EqualTo(axe));
+
+            Assert.That(Harvest(GroundItemStore.DespawnTicks).Succeeded, Is.True);
+            Assert.That(ground.Count, Is.EqualTo(1));
+            Assert.That(ground.Items[0].Stack.ItemId, Is.EqualTo(ItemId.BranchwoodLog));
+            Assert.That(inventory.GetSlot(0).Durability, Is.EqualTo(4));
+            Assert.That(world.GetBlock(HarvestPosition), Is.EqualTo(BlockRegistry.Air));
         }
 
         static readonly BlockPosition HarvestPosition = new(1, 1, 1);

@@ -37,4 +37,4 @@ MonoBehaviour:
     If the block imported in
     an empty space, a Quad will be spawned to show Passthrough feed.'
   featureDocumentationName: Passthrough Windows
-  featureDocumentationUrl: https://developers.meta.com/horizon/documentation/unity/unity-customize-passthrough-passthrough-windows
+  featureDocumentationUrl: https://developers.meta.com/vr/documentation/unity/unity-customize-passthrough-passthrough-windows

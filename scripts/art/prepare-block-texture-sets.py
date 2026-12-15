@@ -21,7 +21,6 @@ TEXTURE_SET_ROOT = PROJECT_ROOT / "Assets/Blockiverse/Art/Textures/Blocks/Textur
 GENERATE_ART_ASSETS_PATH = PROJECT_ROOT / "scripts/art/generate-art-assets.py"
 
 
-SET_IDS = ("original", "enhanced", "ai_simplified", "ai")
 TILE_PIXELS = 32
 
 MVP_LEGACY_TO_CANONICAL = {
@@ -51,6 +50,7 @@ def load_art_generator():
 
 
 ART = load_art_generator()
+SET_IDS = ART.BLOCK_TEXTURE_SET_IDS
 
 
 def all_block_source_names() -> list[str]:
@@ -404,7 +404,7 @@ def write_summary(summary: dict[str, object]) -> None:
 
 
 def recompose_atlases_only() -> None:
-    """Rebuild the four atlas PNGs from the per-set Source/ PNGs already on disk.
+    """Rebuild all atlas PNGs from the per-set Source/ PNGs already on disk.
 
     This is a pure recomposition: write_texture_set_atlas reads only
     <TextureSets>/<set>/Source/*.png, all of which are committed. It needs neither the
@@ -426,7 +426,7 @@ def main() -> None:
     parser.add_argument(
         "--atlas-only",
         action="store_true",
-        help="Recompose the four atlas PNGs from existing per-set Source/ PNGs and exit. "
+        help="Recompose all atlas PNGs from existing per-set Source/ PNGs and exit. "
              "Does not rebuild source textures, so it needs no git-LFS baseline and no ffmpeg.",
     )
     arguments = parser.parse_args()
@@ -442,6 +442,7 @@ def main() -> None:
 
     write_folder_metas()
     prepare_enhanced_set(names)
+    ART.write_grove_sources()
     prepare_original_set(names, lookup)
     missing_ai_simplified = prepare_existing_ai_set("ai_simplified", "ai_simplified", names, lookup)
     missing_ai = prepare_existing_ai_set("ai", "ai", names, lookup)
@@ -455,6 +456,7 @@ def main() -> None:
             "sets": {
                 "original": {"sourceCount": len(list((TEXTURE_SET_ROOT / "original" / "Source").glob("*.png")))},
                 "enhanced": {"sourceCount": len(list((TEXTURE_SET_ROOT / "enhanced" / "Source").glob("*.png")))},
+                "grove": {"sourceCount": len(list((TEXTURE_SET_ROOT / "grove" / "Source").glob("*.png")))},
                 "ai_simplified": {
                     "sourceCount": len(list((TEXTURE_SET_ROOT / "ai_simplified" / "Source").glob("*.png"))),
                     "missingCount": len(missing_ai_simplified),

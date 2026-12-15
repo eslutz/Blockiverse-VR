@@ -49,14 +49,36 @@ namespace Blockiverse.Gameplay
             out Vector3 studioPosition,
             out Quaternion studioRotation)
         {
+            // Sampling the texture already flips X. Undo that flip for translation
+            // and yaw too, or a step or a turn to the right moves the image left.
+            paneLocalPosition.x = -paneLocalPosition.x;
             studioPosition = studioCenter + studioBasis * paneLocalPosition;
-
             Vector3 forward = paneLocalForward;
+            forward.x = -forward.x;
             forward.y = 0.0f;
             if (forward.sqrMagnitude < 1e-6f)
                 forward = Vector3.forward;
 
             studioRotation = studioBasis * Quaternion.LookRotation(forward.normalized, Vector3.up);
+        }
+
+        /// <summary>
+        /// Frame the floor and the head in a one-block pane, even if it is on the
+        /// ground or the player walks away from the center of their tracking space.
+        /// Leave some lateral parallax and keep a seated or crouched body low.
+        /// </summary>
+        public static Vector3 FrameBody(Vector3 root, Vector3 eye, float verticalFieldOfView)
+        {
+            Vector3 trackingOffset = eye - root;
+            float height = Mathf.Max(1.65f, trackingOffset.y) + 0.16f;
+            float halfHeight = height * .5f;
+            float minimumDistance = (halfHeight + .11f) /
+                Mathf.Tan(verticalFieldOfView * .5f * Mathf.Deg2Rad) + .15f;
+            float distance = Mathf.Clamp(-eye.z, minimumDistance, Mathf.Max(minimumDistance, 3.25f));
+            return new Vector3(
+                Mathf.Clamp(eye.x, -.46f, .46f) - trackingOffset.x,
+                -halfHeight,
+                -distance - trackingOffset.z);
         }
 
         /// <summary>
@@ -71,19 +93,31 @@ namespace Blockiverse.Gameplay
             System.Func<Vector3Int, bool> isFaceOpen,
             out Vector3Int faceNormal)
         {
-            Vector3 toViewer = viewerPosition - blockCenter;
-            Vector3Int[] candidates =
-            {
-                new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1)
-            };
+            return TryChooseVisibleFace(blockCenter, viewerPosition, isFaceOpen,
+                static (predicate, normal) => predicate(normal), out faceNormal);
+        }
 
+        static readonly Vector3Int[] HorizontalFaces =
+        {
+            Vector3Int.right, Vector3Int.left, Vector3Int.forward, Vector3Int.back
+        };
+
+        // Pass the cell separately so scanning every pane does not allocate a closure per cell.
+        internal static bool TryChooseVisibleFace<T>(
+            Vector3 blockCenter,
+            Vector3 viewerPosition,
+            T cell,
+            System.Func<T, Vector3Int, bool> isFaceOpen,
+            out Vector3Int faceNormal)
+        {
+            Vector3 toViewer = viewerPosition - blockCenter;
             float bestDot = 0.0f;
             faceNormal = default;
             bool found = false;
-            foreach (Vector3Int candidate in candidates)
+            foreach (Vector3Int candidate in HorizontalFaces)
             {
                 float dot = toViewer.x * candidate.x + toViewer.z * candidate.z;
-                if (dot <= bestDot || !isFaceOpen(candidate))
+                if (dot <= bestDot || !isFaceOpen(cell, candidate))
                     continue;
 
                 bestDot = dot;

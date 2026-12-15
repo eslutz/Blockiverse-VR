@@ -43,19 +43,44 @@ namespace Blockiverse.Gameplay
             world.CollectBlockPositions(emissiveBlocks, scanScratch);
 
             foreach (BlockPosition position in scanScratch)
-                Add(position);
+                if (!WickUnderFluid(world, position, world.GetBlock(position)))
+                    Add(position);
 
             scanScratch.Clear();
+        }
+
+        // A placed light occupies its voxel. Fluid directly over a wick covers
+        // it, but rain, adjacent water and roofs do not. Derive this on load
+        // and on both peers rather than storing a second state for the item.
+        public static bool WickUnderFluid(VoxelWorld world, BlockPosition cell, BlockId id) =>
+            id == BlockRegistry.Glowwick && cell.Y + 1 < world.Bounds.Height &&
+            FluidBlocks.IsFluid(world.GetBlock(new BlockPosition(cell.X, cell.Y + 1, cell.Z)));
+
+        public static bool ChangesWickBelow(VoxelWorld world, BlockChange change, out BlockPosition wick)
+        {
+            BlockPosition p = change.Position;
+            wick = new BlockPosition(p.X, p.Y - 1, p.Z);
+            return p.Y > 0 && FluidBlocks.IsFluid(change.PreviousBlock) != FluidBlocks.IsFluid(change.NewBlock) &&
+                   world.GetBlock(wick) == BlockRegistry.Glowwick;
         }
 
         // Returns true when the set of emitters changed.
         public bool ApplyChange(BlockChange change)
         {
-            bool wasEmitter = emissiveBlocks.Contains(change.PreviousBlock);
-            bool isEmitter = emissiveBlocks.Contains(change.NewBlock);
+            bool wickChanged = ChangesWickBelow(world, change, out BlockPosition wick);
+            if (wickChanged)
+            {
+                if (FluidBlocks.IsFluid(change.NewBlock)) Remove(wick);
+                else Add(wick);
+            }
+
+            bool wasEmitter = emissiveBlocks.Contains(change.PreviousBlock) &&
+                !WickUnderFluid(world, change.Position, change.PreviousBlock);
+            bool isEmitter = emissiveBlocks.Contains(change.NewBlock) &&
+                !WickUnderFluid(world, change.Position, change.NewBlock);
 
             if (wasEmitter == isEmitter)
-                return false;
+                return wickChanged;
 
             if (isEmitter)
                 Add(change.Position);

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using Blockiverse.Gameplay;
 using Blockiverse.Survival;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
@@ -59,7 +60,16 @@ namespace Blockiverse.Editor
                     AssetDatabase.CreateAsset(material, stem + ".mat");
                 }
                 material.shader = shader;
-                material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(atlasPath));
+                var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(atlasPath);
+                material.SetTexture("_BaseMap", atlas);
+                // Match the self-lit detail on handheld block and silhouette meshes.
+                // Sample the same albedo so the grip and head keep their markings at dusk.
+                float floor = HeldItemGeometry.HandheldLight;
+                material.SetTexture("_EmissionMap", atlas);
+                material.SetColor("_EmissionColor", new Color(floor, floor, floor));
+                // URP checks this flag on import. Direct affects the visible surface only.
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
+                material.EnableKeyword("_EMISSION");
                 material.SetColor("_SpecColor", Color.black);
                 EditorUtility.SetDirty(material);
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(stem + ".obj");

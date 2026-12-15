@@ -140,14 +140,19 @@ namespace Blockiverse.UI
             return actions;
         }
 
-        public static IReadOnlyList<MenuAction> PauseMenu(bool canToggleMode, bool canOpenCreativeTools, bool canQuit = true)
+        public static IReadOnlyList<MenuAction> PauseMenu(
+            bool canToggleMode, bool canOpenCreativeTools, bool canQuit = true, bool canSave = true,
+            bool showLan = false)
         {
             var actions = new List<MenuAction>(7)
             {
                 Localized(PauseResume, BlockiverseLocalization.Keys.PauseResume, "Resume"),
-                Localized(PauseSaveGame, BlockiverseLocalization.Keys.PauseSaveGame, "Save Game"),
             };
 
+            if (showLan)
+                actions.Add(Localized(TitleMultiplayer, BlockiverseLocalization.Keys.TitleMultiplayer, "LAN Multiplayer"));
+            if (canSave)
+                actions.Add(Localized(PauseSaveGame, BlockiverseLocalization.Keys.PauseSaveGame, "Save Game"));
             if (canToggleMode)
                 actions.Add(Localized(PauseToggleMode, BlockiverseLocalization.Keys.PauseToggleMode, "Switch Survival/Creative"));
             if (canOpenCreativeTools)

@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Survival;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
+using Unity.XR.CoreUtils;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -22,12 +22,12 @@ namespace Blockiverse.Tests.EditMode
     {
         const string CraftingDocumentPath = "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml";
 
-        readonly List<GameObject> objectsToDestroy = new();
+        readonly List<Object> objectsToDestroy = new();
 
         [TearDown]
         public void TearDown()
         {
-            foreach (GameObject target in objectsToDestroy)
+            foreach (Object target in objectsToDestroy)
             {
                 if (target != null)
                     Object.DestroyImmediate(target);
@@ -51,28 +51,11 @@ namespace Blockiverse.Tests.EditMode
             return gameObject.AddComponent<BlockiverseAudioCuePlayer>();
         }
 
-        static AudioClip CreateClip(string name) => AudioClip.Create(name, 16, 1, 44100, false);
-
-        // CraftingScreenController has no ConfigureFeedback seam of its own — it resolves the
-        // cue player and haptics lazily, and that resolution is a no-op outside Play mode. The
-        // fields are set directly rather than adding a public seam for a test's benefit.
-        static void InjectFeedback(
-            CraftingScreenController controller,
-            BlockiverseAudioCuePlayer audioCuePlayer,
-            IBlockiverseInteractionHaptics haptics)
+        AudioClip CreateClip(string name)
         {
-            SetPrivateField(controller, "audioCuePlayer", audioCuePlayer);
-            SetPrivateField(controller, "interactionHaptics", haptics);
-        }
-
-        static void SetPrivateField(object target, string fieldName, object value)
-        {
-            FieldInfo field = target
-                .GetType()
-                .GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(field, Is.Not.Null,
-                $"{target.GetType().Name} must expose private field '{fieldName}' for this feedback test.");
-            field.SetValue(target, value);
+            var clip = AudioClip.Create(name, 16, 1, 44100, false);
+            objectsToDestroy.Add(clip);
+            return clip;
         }
 
         // Ported from SurvivalUiEditModeTests.CraftingPanelPlaysSuccessAndFailureFeedback.
@@ -96,14 +79,14 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseAudioCuePlayer audioCuePlayer = CreateCuePlayer();
             BlockiverseInteractionHaptics haptics = CreateComponent<BlockiverseInteractionHaptics>("Interaction Haptics");
             var playedCues = new List<BlockiverseAudioCue>();
-            int uiTicks = 0;
+            var patterns = new List<BlockiverseHapticPattern>();
 
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.CraftSuccess, CreateClip("craft_success"));
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.CraftFail, CreateClip("craft_fail"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
-            haptics.UiTickRequested += () => uiTicks++;
+            haptics.PatternRequested += patterns.Add;
 
-            InjectFeedback(controller, audioCuePlayer, haptics);
+            controller.ConfigureFeedback(audioCuePlayer, haptics);
             controller.Bind(recipeBook, inventory, itemRegistry, CraftingStation.None);
 
             CraftingResult success = controller.TryCraftByOutput(ItemId.WorkPlank);
@@ -116,7 +99,94 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseAudioCue.CraftSuccess,
                 BlockiverseAudioCue.CraftFail
             }));
-            Assert.That(uiTicks, Is.EqualTo(2), "Both outcomes get a haptic tick; only the cue differs.");
+            Assert.That(patterns, Is.EqualTo(new[]
+            {
+                BlockiverseHapticPattern.CraftSuccess,
+                BlockiverseHapticPattern.CraftFail
+            }), "Crafting feedback must be distinct and must not double-pulse.");
+        }
+
+        [Test]
+        public void HeightResetFollowsTheMenuEvenWhenThePanelMovesToAnotherRig()
+        {
+            var first = CreateComponent<BlockiverseMenuController>("First player");
+            var second = CreateComponent<BlockiverseMenuController>("Second player");
+            var firstOrigin = HeightOwner(first);
+            var secondOrigin = HeightOwner(second);
+            var host = CreateComponent<UiToolkitMenuHost>("Menu host");
+            host.Configure(first);
+            var screen = CreateComponent<ComfortSettingsScreenController>("Comfort");
+            screen.transform.SetParent(second.transform);
+            screen.ConfigureHost(host);
+            screen.ResetPlayerHeight();
+            Assert.That(firstOrigin.CameraYOffset, Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight));
+            Assert.That(secondOrigin.CameraYOffset, Is.EqualTo(1.1f));
+            host.Configure(second);
+            screen.ResetPlayerHeight();
+            Assert.That(secondOrigin.CameraYOffset, Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight));
+
+            static XROrigin HeightOwner(BlockiverseMenuController menu)
+            {
+                var origin = menu.gameObject.AddComponent<XROrigin>();
+                origin.CameraFloorOffsetObject = new GameObject("Floor");
+                origin.CameraFloorOffsetObject.transform.SetParent(menu.transform, false);
+                origin.CameraYOffset = 1.1f;
+                menu.gameObject.AddComponent<BlockiverseHeightReset>().Configure(origin, null);
+                return origin;
+            }
+        }
+
+        [Test]
+        public void ReparentedScreenFollowsItsMenuAndReleasesAReplacedHapticReceiver()
+        {
+            var audio = new List<(string rig, BlockiverseAudioCue cue)>();
+            var pulses = new List<(string rig, BlockiverseHapticPattern pulse)>();
+            var first = Player("first");
+            var second = Player("second");
+            var host = CreateComponent<UiToolkitMenuHost>("Host");
+            host.Configure(first);
+            var screen = CreateComponent<CraftingScreenController>("Wrist panel");
+            screen.ConfigureHost(host);
+            screen.transform.SetParent(second.transform);
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(CraftingDocumentPath);
+            screen.AttachForTest(tree.Instantiate());
+            var items = ItemRegistry.CreateDefault();
+            var inventory = new Inventory(items);
+            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
+            screen.Bind(CraftingRecipeBook.CreateDefault(items), inventory, items, CraftingStation.None);
+
+            Assert.That(screen.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.True);
+            host.Configure(second);
+            Assert.That(screen.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
+            Object.DestroyImmediate(second.GetComponent<BlockiverseInteractionHaptics>());
+            second.gameObject.AddComponent<BlockiverseInteractionHaptics>().PatternRequested += p =>
+                pulses.Add(("replacement", p));
+            Assert.That(screen.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
+
+            Assert.That(audio, Is.EqualTo(new[]
+            {
+                ("first", BlockiverseAudioCue.CraftSuccess),
+                ("second", BlockiverseAudioCue.CraftFail),
+                ("second", BlockiverseAudioCue.CraftFail)
+            }));
+            Assert.That(pulses, Is.EqualTo(new[]
+            {
+                ("first", BlockiverseHapticPattern.CraftSuccess),
+                ("second", BlockiverseHapticPattern.CraftFail),
+                ("replacement", BlockiverseHapticPattern.CraftFail)
+            }));
+
+            BlockiverseMenuController Player(string name)
+            {
+                var player = CreateCuePlayer();
+                player.gameObject.AddComponent<BlockiversePlayerRigAnchor>();
+                player.ConfigureClip(BlockiverseAudioCue.CraftSuccess, CreateClip(name + " ok"));
+                player.ConfigureClip(BlockiverseAudioCue.CraftFail, CreateClip(name + " fail"));
+                player.CuePlayed += (cue, _) => audio.Add((name, cue));
+                player.gameObject.AddComponent<BlockiverseInteractionHaptics>().PatternRequested +=
+                    pulse => pulses.Add((name, pulse));
+                return player.gameObject.AddComponent<BlockiverseMenuController>();
+            }
         }
 
         // Ported from SurvivalUiEditModeTests.UiPanelsUseSharedFeedbackHelper, re-pointed from
@@ -128,14 +198,15 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void ToolkitScreensUseSharedFeedbackHelper()
         {
-            // Every screen that plays feedback at all. StationScreenController is deliberately
-            // absent — it plays none, same as its uGUI predecessor.
+            // The five availability-filtered menus inherit their click handling.
+            foreach (System.Type type in new[] { typeof(TitleScreenController), typeof(PauseScreenController),
+                typeof(DeathScreenController), typeof(SettingsHubScreenController), typeof(GameplayScreensScreenController) })
+                Assert.That(typeof(ActionListScreenController).IsAssignableFrom(type), Is.True, type.Name);
+
             string[] sourceFiles =
             {
-                "TitleScreenController.cs",
-                "PauseScreenController.cs",
-                "DeathScreenController.cs",
-                "SettingsHubScreenController.cs",
+                "../ActionListScreenController.cs",
+                "StationScreenController.cs",
                 "ConfirmDialogController.cs",
                 "ErrorDialogController.cs",
                 "WorldDetailsScreenController.cs",
@@ -144,16 +215,20 @@ namespace Blockiverse.Tests.EditMode
                 "CrateScreenController.cs",
                 "CraftingScreenController.cs",
                 "GameplayHudController.cs",
-                "GameplayScreensScreenController.cs",
                 "LanMultiplayerScreenController.cs",
             };
 
+            string shared = File.ReadAllText(Path.Combine(Application.dataPath, "Blockiverse", "Scripts", "UI",
+                "ToolkitScreens", "UiToolkitScreenController.cs"));
+            Assert.That(shared, Does.Contain("BlockiverseUiFeedback.Play("));
             foreach (string sourceFile in sourceFiles)
             {
                 string source = File.ReadAllText(Path.Combine(
                     Application.dataPath, "Blockiverse", "Scripts", "UI", "ToolkitScreens", "Screens", sourceFile));
 
-                Assert.That(source, Does.Contain("BlockiverseUiFeedback.Play"), sourceFile);
+                Assert.That(source, Does.Contain("PlayUiFeedback("), sourceFile);
+                Assert.That(source, Does.Not.Contain("FindObjectsByType<MonoBehaviour>"), sourceFile);
+                Assert.That(source, Does.Not.Contain("FindAll<MonoBehaviour>"), sourceFile);
                 Assert.That(source, Does.Not.Contain("void DiscoverFeedback("), sourceFile);
             }
         }

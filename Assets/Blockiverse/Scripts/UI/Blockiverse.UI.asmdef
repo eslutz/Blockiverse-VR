@@ -7,6 +7,7 @@
     "Blockiverse.Persistence",
     "Blockiverse.Survival",
     "Blockiverse.Networking",
+    "Blockiverse.MetaPlatform",
     "Blockiverse.WorldRuntime",
     "Blockiverse.Voxel",
     "Blockiverse.WorldGen",

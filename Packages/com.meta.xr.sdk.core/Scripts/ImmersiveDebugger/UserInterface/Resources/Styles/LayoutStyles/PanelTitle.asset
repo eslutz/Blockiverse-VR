@@ -15,4 +15,4 @@ MonoBehaviour:
   layout: 2
   anchor: 7
   pivot: 7
-  size: {x: 0, y: 40}
+  size: {x: 0, y: 48}

@@ -19,8 +19,8 @@ namespace Blockiverse.UI
     [UiToolkitScreen(
         MenuActions.WorldDetailsScreen,
         "Assets/Blockiverse/UI/Documents/WorldDetailsScreen.uxml",
-        700,
-        766,
+        850,
+        790,
         UiToolkitPlacementProfile.Menu)]
     public sealed class WorldDetailsScreenController : UiToolkitScreenController, IUiToolkitWorldDetailsScreen, IUiToolkitActionMenuScreen
     {
@@ -41,9 +41,6 @@ namespace Blockiverse.UI
         readonly List<string> actionIds = new();
         string pendingTitle;
         IReadOnlyList<MenuAction> pendingActions;
-
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
 
         public override string ScreenId => MenuActions.WorldDetailsScreen;
 
@@ -78,9 +75,7 @@ namespace Blockiverse.UI
             RenderActionMenu();
         }
 
-        // Mirrors BlockiverseActionMenu.InvokeActionAt: same guards, same UiSelect cue before
-        // the action routes. Public seam — EditMode tests cannot raise ClickEvent without a
-        // live panel.
+        // EditMode tests use the same action guards and cue mapping as the live panel.
         public void SimulateActionClicked(int index) => InvokeActionAt(index);
 
         protected override bool OnAttach(VisualElement root)
@@ -179,6 +174,10 @@ namespace Blockiverse.UI
                     text = pendingActions[i].Label,
                 };
                 button.AddToClassList("hs-button");
+                if (pendingActions[i].ActionId == MenuActions.WorldDetailsPlay)
+                    button.AddToClassList("hs-button--primary");
+                if (pendingActions[i].ActionId == MenuActions.WorldDetailsDeleteRequested)
+                    button.AddToClassList("hs-button--danger");
                 button.RegisterCallback<ClickEvent, int>(OnActionClicked, i);
                 actionList.Add(button);
                 actionButtons.Add(button);
@@ -203,7 +202,13 @@ namespace Blockiverse.UI
             if (string.IsNullOrEmpty(actionId))
                 return;
 
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(actionId switch
+            {
+                MenuActions.WorldDetailsBack => BlockiverseAudioCue.UiCancel,
+                MenuActions.WorldDetailsPlay or MenuActions.WorldDetailsRename or MenuActions.WorldDetailsDuplicate
+                    => BlockiverseAudioCue.UiConfirm,
+                _ => BlockiverseAudioCue.UiSelect
+            });
             DispatchAction(actionId);
         }
     }

@@ -17,11 +17,13 @@ Shader "Blockiverse/Sky"
         _GroundColor("Ground Color", Color) = (0.14, 0.15, 0.17, 1)
         _HorizonSharpness("Horizon Sharpness", Range(0.5, 8)) = 2.2
 
+        [HideInInspector] _LunarLight("Lunar Light", Vector) = (0, 0, 0, 1)
         _SunDirection("Sun Direction", Vector) = (0, 1, 0, 0)
         _SunColor("Sun Color", Color) = (1, 0.96, 0.86, 1)
         _SunSize("Sun Size", Range(0.9, 0.9999)) = 0.9975
         _SunGlow("Sun Glow", Range(0, 200)) = 40
 
+        _StarVisibility("Star Visibility", Range(0, 1)) = 0
         _CloudColor("Cloud Color", Color) = (1, 1, 1, 1)
         _CloudCoverage("Cloud Coverage", Range(0, 1)) = 0
         _CloudScale("Cloud Scale", Range(0.2, 8)) = 2.2
@@ -66,9 +68,11 @@ Shader "Blockiverse/Sky"
                 half4 _GroundColor;
                 half _HorizonSharpness;
                 float4 _SunDirection;
+                float4 _LunarLight;
                 half4 _SunColor;
-                half _SunSize;
+                float _SunSize;
                 half _SunGlow;
+                half _StarVisibility;
                 half4 _CloudColor;
                 half _CloudCoverage;
                 half _CloudScale;
@@ -133,8 +137,26 @@ Shader "Blockiverse/Sky"
                 return ValueNoise(p) * 0.65 + ValueNoise(p * 2.17 + 41.3) * 0.35;
             }
 
+            // Equal area upper hemisphere. Project the same world direction in both
+            // eyes. Static centres and pixel-footprint filtering avoid twinkle.
+            half3 Stars(float3 dir)
+            {
+                float2 uv = dir.xz * (32.0 * rsqrt(1.0 + max(0.0, dir.y)));
+                float2 cell = floor(uv);
+                float seed = Hash2(cell);
+                float2 centre = .22 + .56 * frac(seed * float2(175.13, 23.72));
+                float2 local = frac(uv) - centre;
+                float size = lerp(.026, .057, frac(seed * 87.51));
+                float pixel = clamp(max(fwidth(uv.x), fwidth(uv.y)), .005, .16);
+                float alpha = 1.0 - smoothstep(size - .62 * pixel, size + .62 * pixel, length(local));
+                float fade = smoothstep(.035, .32, dir.y) * step(.82, seed);
+                half3 tint = lerp(half3(.50h, .68h, 1.0h), half3(1.0h, .90h, .72h), frac(seed * 51.3));
+                return tint * (half)(alpha * fade * lerp(.27, .88, frac(seed * 12.3)));
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 dir = normalize(input.directionWS);
 
                 // Gradient. The sharpness term keeps the horizon a band rather than a linear
@@ -149,10 +171,31 @@ Shader "Blockiverse/Sky"
                 color = lerp(color, _GroundColor.rgb, below);
 
                 // Sun or moon disk, plus a glow that keeps a low sun from looking pasted on.
-                half alignment = saturate(dot(dir, normalize(_SunDirection.xyz)));
-                half disk = smoothstep(_SunSize, 1.0h, alignment);
-                half glow = pow(alignment, max(_SunGlow, 1.0h)) * 0.35h;
-                color += _SunColor.rgb * (disk + glow);
+                // Keep the small angular radius in float on mobile. On a
+                // mediump dot product the crescent breaks into visible steps.
+                float alignment = saturate(dot(dir, normalize(_SunDirection.xyz)));
+                half disk = smoothstep(_SunSize, 1.0, alignment);
+                half glow = pow(alignment, max(_SunGlow, 1.0h)) * .35h;
+                half lit = 1.0h;
+                UNITY_BRANCH
+                if (_LunarLight.w < .999)
+                {
+                    glow *= saturate(.5 * (_LunarLight.w + 1.0));
+                    if (alignment > _SunSize)
+                    {
+                        float radiusSq = max(1e-6, 1.0 - _SunSize * _SunSize);
+                        float r2 = (1.0 - alignment * alignment) / radiusSq;
+                        float side = dot(dir, _LunarLight.xyz) * rsqrt(radiusSq);
+                        float normalLight = side + _LunarLight.w * sqrt(saturate(1.0 - r2));
+                        lit = smoothstep(-.055, .055, normalLight);
+                        disk = 1.0 - smoothstep(.75, 1.0, r2);
+                    }
+                }
+                color += _SunColor.rgb * (disk * lit + glow);
+
+                UNITY_BRANCH
+                if (_StarVisibility > .001h)
+                    color += Stars(dir) * (_StarVisibility * (1.0h - disk));
 
                 // Clouds, on the visible hemisphere only. Direction is projected onto a plane
                 // overhead, so they converge toward the horizon the way a real cloud deck does

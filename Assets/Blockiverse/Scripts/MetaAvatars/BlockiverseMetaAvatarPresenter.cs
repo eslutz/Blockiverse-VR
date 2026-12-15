@@ -19,21 +19,46 @@ namespace Blockiverse.MetaAvatars
         IBlockiverseMetaAvatarProvider provider;
 
         public MetaAvatarPresentationMode PresentationMode => presentationMode;
-        public bool AvatarReady => provider != null && provider.IsAvatarReady;
+        public bool AvatarReady => ActiveProvider?.IsAvatarReady == true;
         public string LastFallbackReason => lastFallbackReason;
 
-        void Awake()
+        // Interface references survive destruction of the underlying Unity component.
+        // Keep access to disabled providers only to hide a previously rendered entity.
+        IBlockiverseMetaAvatarProvider LiveProvider =>
+            provider is UnityEngine.Object obj && obj == null ? null : provider;
+
+        IBlockiverseMetaAvatarProvider ActiveProvider
         {
-            ResolveReferences();
-            ConfigureProvider();
-            RefreshAvatarState();
+            get
+            {
+                var current = LiveProvider;
+                return !isActiveAndEnabled || (current is Behaviour component && !component.isActiveAndEnabled)
+                    ? null : current;
+            }
+        }
+
+        internal static BlockiverseMetaAvatarPresenter LocalFor(Transform rig)
+        {
+            if (rig != null && rig.TryGetComponent<BlockiverseMetaAvatarPresenter>(out var presenter) &&
+                presenter.isActiveAndEnabled && presenter.presentationMode == MetaAvatarPresentationMode.LocalFirstPerson)
+                return presenter;
+            return null;
+        }
+
+        void Awake() => RefreshAvatarState();
+
+        void OnDisable()
+        {
+            LiveProvider?.SetEntityVisible(false);
+            if (fallbackRig != null && fallbackRig.isActiveAndEnabled)
+                fallbackRig.SetMetaAvatarAvailable(false);
         }
 
         void LateUpdate()
         {
             ResolveReferences();
-            provider?.TickProvider();
-            RefreshAvatarState();
+            ActiveProvider?.TickProvider();
+            ApplyAvatarState();
         }
 
         public void Configure(
@@ -42,6 +67,10 @@ namespace Blockiverse.MetaAvatars
             MetaAvatarTrackingSources sources,
             MetaAvatarPresentationMode mode)
         {
+            if (!ReferenceEquals(provider, avatarProvider))
+                LiveProvider?.SetEntityVisible(false);
+            if (fallbackRig != null && fallbackRig != avatarFallbackRig)
+                fallbackRig.SetMetaAvatarAvailable(false);
             provider = avatarProvider;
             providerBehaviour = avatarProvider as MonoBehaviour;
             fallbackRig = avatarFallbackRig;
@@ -71,24 +100,8 @@ namespace Blockiverse.MetaAvatars
 
         bool firstPersonVisualsSuppressed;
 
-        /// <summary>
-        /// Hides the avatar entity while something outside the game owns the player's view of
-        /// their own body — today, the Quest system keyboard overlay.
-        /// </summary>
-        /// <remarks>
-        /// BlockiverseNetworkAvatarRig.SetFirstPersonFallbackVisualsSuppressed does the same job
-        /// for the block-hand proxy, and for a long time it was the whole story because the proxy
-        /// was all anyone saw. With Meta avatars loading, that call suppresses nothing a player
-        /// with a real avatar can see: Eric reported his hands staying put while the keyboard was
-        /// up, and frozen rather than tracking, because the entity keeps its last pose when the
-        /// overlay takes focus. Both paths have to be told, or "hide the hands" hides whichever
-        /// body the player does not have.
-        ///
-        /// Routed through the presenter rather than the provider directly, because the presenter
-        /// owns entity visibility — it is computed from several inputs at once and set through
-        /// view flags, never by deactivating the GameObject, which would stall a loading entity
-        /// forever.
-        /// </remarks>
+        /// <summary>Pause hands and outgoing poses while a system overlay owns input.
+        /// The SDK must stay active so it can finish loading the entity.</summary>
         public void SetFirstPersonVisualsSuppressed(bool suppressed)
         {
             if (firstPersonVisualsSuppressed == suppressed)
@@ -102,7 +115,12 @@ namespace Blockiverse.MetaAvatars
         {
             ResolveReferences();
 
-            bool avatarReady = provider != null && provider.IsAvatarReady;
+            ApplyAvatarState();
+        }
+
+        void ApplyAvatarState()
+        {
+            bool avatarReady = AvatarReady;
             if (fallbackRig != null)
             {
                 fallbackRig.ConfigureFallbackProxy(true);
@@ -119,12 +137,12 @@ namespace Blockiverse.MetaAvatars
             bool ownedNetworkObject = fallbackRig != null &&
                 (fallbackRig.IsSpawned || fallbackRig.IsSpawnedForTest) &&
                 fallbackRig.IsOwner && !fallbackRig.IsSpawnedForTest;
-            provider?.SetEntityVisible(
+            LiveProvider?.SetEntityVisible(
                 avatarReady && !streamStale && !ownedNetworkObject && !firstPersonVisualsSuppressed);
 
             lastFallbackReason = avatarReady
                 ? string.Empty
-                : provider?.FallbackReason ?? "Meta avatar provider is not configured.";
+                : ActiveProvider?.FallbackReason ?? "Meta avatar provider is not configured.";
         }
 
         public bool TryRecordLocalStream(out byte[] streamData)
@@ -132,21 +150,20 @@ namespace Blockiverse.MetaAvatars
             ResolveReferences();
             streamData = Array.Empty<byte>();
 
-            if (presentationMode != MetaAvatarPresentationMode.LocalFirstPerson || provider == null)
-                return false;
-
-            return provider.TryRecordStream(out streamData);
+            var current = ActiveProvider;
+            return !firstPersonVisualsSuppressed && presentationMode == MetaAvatarPresentationMode.LocalFirstPerson &&
+                current != null && current.TryRecordStream(out streamData);
         }
 
         public void ApplyRemoteStream(byte[] streamData)
         {
             ResolveReferences();
-
-            if (presentationMode != MetaAvatarPresentationMode.RemoteThirdPerson || provider == null)
+            var current = ActiveProvider;
+            if (presentationMode != MetaAvatarPresentationMode.RemoteThirdPerson || current == null)
                 return;
 
-            provider.ApplyStreamData(streamData ?? Array.Empty<byte>());
-            RefreshAvatarState();
+            current.ApplyStreamData(streamData ?? Array.Empty<byte>());
+            ApplyAvatarState();
         }
 
         /// <summary>The signed-in Meta user id, once the local profile chain has resolved it.</summary>
@@ -154,7 +171,8 @@ namespace Blockiverse.MetaAvatars
         {
             ResolveReferences();
             userId = 0;
-            return provider != null && provider.TryGetLocalUserId(out userId);
+            var current = ActiveProvider;
+            return !firstPersonVisualsSuppressed && current != null && current.TryGetLocalUserId(out userId);
         }
 
         /// <summary>Ask the remote provider to load this peer's real profile avatar.</summary>
@@ -165,7 +183,7 @@ namespace Blockiverse.MetaAvatars
             if (presentationMode != MetaAvatarPresentationMode.RemoteThirdPerson)
                 return;
 
-            provider?.ConfigureRemoteUserAvatar(userId);
+            LiveProvider?.ConfigureRemoteUserAvatar(userId);
         }
 
         void ResolveReferences()
@@ -173,33 +191,21 @@ namespace Blockiverse.MetaAvatars
             if (fallbackRig == null)
                 fallbackRig = GetComponent<BlockiverseNetworkAvatarRig>();
 
+            if (LiveProvider != null)
+                return;
+
+            provider = providerBehaviour != null && providerBehaviour is IBlockiverseMetaAvatarProvider configured
+                ? configured : GetComponent<IBlockiverseMetaAvatarProvider>();
             if (provider == null)
-            {
-                if (providerBehaviour is IBlockiverseMetaAvatarProvider typedProvider)
-                    provider = typedProvider;
-                else
-                    provider = FindProviderOnGameObject();
-            }
-
-            if (providerBehaviour == null && provider is MonoBehaviour behaviour)
-                providerBehaviour = behaviour;
-        }
-
-        IBlockiverseMetaAvatarProvider FindProviderOnGameObject()
-        {
-            foreach (MonoBehaviour behaviour in GetComponents<MonoBehaviour>())
-            {
-                if (behaviour is IBlockiverseMetaAvatarProvider typedProvider)
-                    return typedProvider;
-            }
-
-            return null;
+                return;
+            providerBehaviour = provider as MonoBehaviour;
+            ConfigureProvider();
         }
 
         void ConfigureProvider()
         {
             ResolveTrackingSources();
-            provider?.Configure(
+            LiveProvider?.Configure(
                 new MetaAvatarTrackingSources(headTrackingSource, leftHandTrackingSource, rightHandTrackingSource),
                 presentationMode,
                 hideFirstPersonHead && presentationMode == MetaAvatarPresentationMode.LocalFirstPerson);

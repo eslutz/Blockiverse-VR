@@ -20,7 +20,7 @@ MonoBehaviour:
   margin: {x: 0, y: 0}
   useBottomRightMargin: 0
   bottomRightMargin: {x: 0, y: 0}
-  spacing: 8
+  spacing: 12
   masks: 1
   adaptHeight: 1
   autoFitChildren: 0

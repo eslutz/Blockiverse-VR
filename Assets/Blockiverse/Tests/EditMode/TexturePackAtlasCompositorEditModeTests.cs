@@ -68,6 +68,54 @@ namespace Blockiverse.Tests.EditMode
                 real.TryDecodeTile(pngBytes, out pixels, out size);
         }
 
+        [TestCase("original")]
+        [TestCase("enhanced")]
+        [TestCase("ai")]
+        [TestCase("ai_simplified")]
+        public void ArchivedPackCanSupplyTheEntireAtlas(string source)
+        {
+            string id = "archive_" + source;
+            string exported = Environment.GetEnvironmentVariable("BLOCKIVERSE_ARCHIVE_REVIEW");
+            if (!string.IsNullOrEmpty(exported))
+                BlockiverseTexturePackLibrary.SetPackRootForTesting(exported);
+            else
+            {
+                string dir = Path.Combine(packRoot, id);
+                string tiles = Path.Combine(dir, "blocks");
+                Directory.CreateDirectory(tiles);
+                var manifest = new BlockiverseTexturePackManifest
+                {
+                    formatVersion = 1, packId = id, displayName = source, tilePixels = 32, baseTextureSet = "enhanced"
+                };
+                File.WriteAllText(Path.Combine(dir, "blockiverse-pack.json"), JsonUtility.ToJson(manifest));
+                foreach (string file in Directory.GetFiles($"Assets/Blockiverse/Art/Textures/Blocks/TextureSets/{source}/Source", "*.png"))
+                    if (!file.EndsWith("_flow.png", StringComparison.Ordinal))
+                        File.Copy(file, Path.Combine(tiles, Path.GetFileName(file)));
+            }
+
+            var parsed = BlockiverseTexturePackLibrary.TryGetManifest(id);
+            Assert.That(parsed, Is.Not.Null);
+            var legacy = BlockiverseTexturePackLibrary.Resolve(source);
+            Assert.That(legacy.RequestedToken, Is.EqualTo(source));
+            Assert.That(legacy.EffectiveToken, Is.EqualTo(source == "enhanced" ? source : "pack:" + id));
+            var names = BlockiverseTexturePackLibrary.ListTileNames(id);
+            Assert.That(names.Count, Is.EqualTo(97));
+            var basis = new Texture2D(2, 2);
+            Texture2D composed = null;
+            try
+            {
+                composed = BlockiverseTexturePackAtlasBuilder.Compose(
+                    basis, id, names, parsed.tilePixels, new FakeBaseAtlasPixelSource());
+                Assert.That(composed, Is.Not.Null);
+                Assert.That(logSink.Messages.Exists(m => m.Contains("97 tile(s)")), Is.True, string.Join(" | ", logSink.Messages));
+            }
+            finally
+            {
+                if (composed != null) UnityEngine.Object.DestroyImmediate(composed);
+                UnityEngine.Object.DestroyImmediate(basis);
+            }
+        }
+
         void WriteTile(string packId, string tileName, int size)
         {
             string blocks = Path.Combine(packRoot, packId, BlockiverseTexturePackLibrary.TileDirectoryName);

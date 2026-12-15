@@ -3,6 +3,8 @@ using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.WorldGen;
+using Blockiverse.Networking;
+using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -146,20 +148,26 @@ namespace Blockiverse.Tests.EditMode
 
             pool.ConfigureForTests(poolSize: 1);
             player.Configure(pool, settings: null);
-            SetPrivateField(feedback, "worldManager", worldManager);
-            SetPrivateField(feedback, "vfxCuePlayer", player);
-            SetPrivateField(feedback, "lastWeatherState", WeatherState.Fog);
+            root.AddComponent<WorldTimeClock>();
+            var settings = new WorldGenerationSettings(16, 12, 16, 4, 72, 1, new BlockPosition(8, 2, 8));
+            var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+            worldManager.InitializeGeneratedWorld(new GeneratedCreativeWorld(
+                BlockRegistry.CreateDefault(), settings, world, CreativeWorldGenerationPreset.FlatCreative));
+            worldManager.SetWeather(WeatherState.Fog);
+            feedback.Configure(null, player, worldManager);
 
             BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
-
-            InvokePrivate(feedback, "TickPrecipitationVfx");
-
+            InvokePrivate(feedback, "Update");
             Assert.That(pool.PlayCount, Is.Zero,
-                "Weather fog/snow VFX must not spawn from the headset while the app is at menu input.");
+                "Weather effects must not spawn while menus own input.");
+
+            BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+            InvokePrivate(feedback, "Update");
+            Assert.That(pool.PlayCount, Is.EqualTo(1), "Fog should resume immediately with gameplay.");
         }
 
         [Test]
-        public void WeatherFeedbackDoesNotStartAmbientLoopByDefault()
+        public void WeatherFeedbackDoesNotStartAmbientLoopWithoutFeedbackSettings()
         {
             root = new GameObject("Weather Feedback Root");
             GameObject cameraObject = new("Main Camera");
@@ -179,7 +187,7 @@ namespace Blockiverse.Tests.EditMode
             InvokePrivate(feedback, "UpdateAmbienceLoop");
 
             Assert.That(audioCuePlayer.IsLoopActive(BlockiverseAudioCue.DayAmbienceLoop), Is.False,
-                "The weather controller must not auto-start a constant day/night/cave ambience loop in clear weather.");
+                "Ambience requires a bound feedback settings component.");
         }
 
         [Test]

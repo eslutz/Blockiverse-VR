@@ -15,6 +15,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(loud.DurationSeconds, Is.EqualTo(1f));
             Assert.That(negative.Amplitude, Is.EqualTo(0f));
             Assert.That(negative.DurationSeconds, Is.EqualTo(0f));
+            var invalid = new BlockiverseHapticPattern(float.NaN, float.PositiveInfinity);
+            Assert.That(invalid.Amplitude, Is.Zero);
+            Assert.That(invalid.DurationSeconds, Is.Zero);
         }
 
         [Test]
@@ -25,6 +28,11 @@ namespace Blockiverse.Tests.EditMode
                 BlockiverseHapticPattern.BlockBreak,
                 BlockiverseHapticPattern.BlockPlace,
                 BlockiverseHapticPattern.UiTick,
+                BlockiverseHapticPattern.UiClick,
+                BlockiverseHapticPattern.CraftSuccess,
+                BlockiverseHapticPattern.CraftFail,
+                BlockiverseHapticPattern.TeleportLand,
+                BlockiverseHapticPattern.SnapTurn,
                 BlockiverseHapticPattern.PlayerDamage,
                 BlockiverseHapticPattern.LowHealth,
                 BlockiverseHapticPattern.PlayerDeath
@@ -33,7 +41,7 @@ namespace Blockiverse.Tests.EditMode
             foreach (BlockiverseHapticPattern pattern in patterns)
             {
                 Assert.That(pattern.Amplitude, Is.InRange(0f, 1f));
-                Assert.That(pattern.DurationSeconds, Is.GreaterThan(0f));
+                Assert.That(pattern.DurationSeconds, Is.GreaterThan(0f).And.LessThanOrEqualTo(0.12f));
             }
 
             Assert.That(BlockiverseHapticPattern.BlockBreak.Amplitude,

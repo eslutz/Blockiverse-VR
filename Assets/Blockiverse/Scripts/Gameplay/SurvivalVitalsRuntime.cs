@@ -35,7 +35,6 @@ namespace Blockiverse.Gameplay
         // per-frame fall step at damaging speeds so a genuinely airborne frame never reads as
         // grounded (a fall just past the 3 m safe distance already moves ~0.13 m per 60 Hz frame).
         const float LandingProbeDepthMeters = 0.1f;
-        const float ClockSearchIntervalSeconds = 1.0f;
         const float WorldDrinkCooldownSeconds = 1.5f;
         public const int HarvestStaminaCost = 2;
         public const int WorldDrinkThirstRestore = 15;
@@ -45,9 +44,10 @@ namespace Blockiverse.Gameplay
         [SerializeField] CharacterController characterController;
 
         WorldTimeClock worldTimeClock;
-        Transform cachedRigTransform;
+        BlockiversePlayerRigAnchor rigAnchor;
         Transform cachedHeadTransform;
-        float nextClockSearchTime;
+        SceneBinding<CreativeWorldManager> worldBinding;
+        SceneBinding<MultiplayerSurvivalSync> syncBinding;
         float nextHazardScanTime;
         float nextWorldDrinkTime;
         bool trackingFall;
@@ -92,8 +92,11 @@ namespace Blockiverse.Gameplay
         public void Configure(MultiplayerSurvivalSync sync, CreativeWorldManager manager)
         {
             UnwireSurvivalSync();
-            survivalSync = sync;
-            worldManager = manager;
+            syncBinding.Assign(ref survivalSync, sync);
+            worldBinding.Assign(ref worldManager, manager);
+            if (!isActiveAndEnabled)
+                return;
+            RefreshClock();
             WireSurvivalSync();
         }
 
@@ -105,24 +108,21 @@ namespace Blockiverse.Gameplay
         void OnEnable()
         {
             WireVitalsEvents();
-            cachedHeadTransform = Camera.main != null ? Camera.main.transform : null;
             ResolveReferences();
+            BindRig(ResolveRigTransform());
+            ResolveHeadTransform();
+            RefreshClock();
             WireSurvivalSync();
         }
 
         void OnDisable()
         {
             UnwireVitalsEvents();
-            cachedRigTransform = null;
+            BindRig(null);
             cachedHeadTransform = null;
-            characterController = null;
             trackingFall = false;
             UnwireSurvivalSync();
-            if (worldTimeClock != null)
-            {
-                worldTimeClock.Ticked -= OnWorldTick;
-                worldTimeClock = null;
-            }
+            SetClock(null);
         }
 
         void WireVitalsEvents()
@@ -145,41 +145,37 @@ namespace Blockiverse.Gameplay
             vitalsEventsWired = false;
         }
 
+        void SetClock(WorldTimeClock clock)
+        {
+            if (worldTimeClock == clock)
+                return;
+
+            if (worldTimeClock != null)
+                worldTimeClock.Ticked -= OnWorldTick;
+            worldTimeClock = clock;
+            if (worldTimeClock != null)
+                worldTimeClock.Ticked += OnWorldTick;
+        }
+
+        void RefreshClock()
+        {
+            // A manager may swap its clock. A detached manager must stop ticking this player,
+            // even when its old clock or an unrelated additive scene is still alive.
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
+            SetClock(worldManager != null ? worldManager.WorldTimeClock : null);
+        }
+
         void Update()
         {
-            // The clock may not exist until a world is loaded; bind lazily. The world manager
-            // exposes it directly; the scene-wide search is a throttled fallback for setups
-            // without a manager (it walks all loaded objects, too costly to run per frame).
-            if (worldTimeClock == null)
-            {
-                if (worldManager != null && worldManager.WorldTimeClock != null)
-                {
-                    worldTimeClock = worldManager.WorldTimeClock;
-                }
-                else if (Time.time >= nextClockSearchTime)
-                {
-                    nextClockSearchTime = Time.time + ClockSearchIntervalSeconds;
-                    worldTimeClock = BlockiverseSceneLookup.Find<WorldTimeClock>();
-                }
-
-                if (worldTimeClock != null)
-                    worldTimeClock.Ticked += OnWorldTick;
-            }
-
+            RefreshClock();
             TickHazards();
             TickFallDamage();
         }
 
         void ResolveReferences()
         {
-            if (survivalSync == null)
-                survivalSync = BlockiverseSceneLookup.Find<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-
-            if (worldManager == null)
-                worldManager = BlockiverseSceneLookup.Find<CreativeWorldManager>(FindObjectsInactive.Include);
-
-            if (characterController == null)
-                characterController = ResolveRigTransform()?.GetComponent<CharacterController>();
+            syncBinding.Resolve(this, ref survivalSync, FindObjectsInactive.Include);
+            ResolveCharacterController();
         }
 
         void WireSurvivalSync()
@@ -189,6 +185,7 @@ namespace Blockiverse.Gameplay
 
             survivalSync.ConsumableConsumed -= OnConsumableConsumed;
             survivalSync.ConsumableConsumed += OnConsumableConsumed;
+            survivalSync.ConfigureLocalConsumableCheck(WouldBenefitFrom);
             survivalSync.WorldDrinkRequested -= OnWorldDrinkRequested;
             survivalSync.WorldDrinkRequested += OnWorldDrinkRequested;
             survivalSync.CommandFeedback -= OnCommandFeedback;
@@ -200,6 +197,7 @@ namespace Blockiverse.Gameplay
             if (survivalSync == null)
                 return;
 
+            survivalSync.ReleaseLocalConsumableCheck(WouldBenefitFrom);
             survivalSync.ConsumableConsumed -= OnConsumableConsumed;
             survivalSync.WorldDrinkRequested -= OnWorldDrinkRequested;
             survivalSync.CommandFeedback -= OnCommandFeedback;
@@ -207,7 +205,8 @@ namespace Blockiverse.Gameplay
 
         // Vitals only deplete (and hazards only damage) in survival mode; creative players are immune.
         bool InSurvivalMode =>
-            survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival;
+            survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival &&
+            (!worldBinding.HasBound || worldManager != null);
 
         void OnWorldTick(int ticks)
         {
@@ -236,31 +235,47 @@ namespace Blockiverse.Gameplay
             nextHazardScanTime = Time.time + HazardScanIntervalSeconds;
 
             // XR cameras can spawn after enable; refresh the cache lazily until one exists.
-            if (cachedHeadTransform == null)
-                cachedHeadTransform = Camera.main != null ? Camera.main.transform : null;
+            ResolveHeadTransform();
 
             VoxelWorld world = worldManager != null ? worldManager.World : null;
             if (world == null || cachedHeadTransform == null)
                 return;
 
-            BlockPosition headCell = CreativeInteractionController.ToBlockPosition(cachedHeadTransform.position);
-            var feetCell = new BlockPosition(headCell.X, headCell.Y - 1, headCell.Z);
-            var groundCell = new BlockPosition(headCell.X, headCell.Y - 2, headCell.Z);
+            Vector3 headPoint = cachedHeadTransform.position;
+            CharacterController controller = ResolveCharacterController();
+            Vector3 feetPoint, groundPoint;
+            if (controller != null && controller.enabled && controller.gameObject.activeInHierarchy)
+            {
+                // Leaning or crouching moves the eyes independently of the collision capsule.
+                Bounds bounds = controller.bounds;
+                var sole = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                feetPoint = sole + Vector3.up * FeetSampleHeightMeters;
+                groundPoint = sole - Vector3.up * LandingProbeDepthMeters;
+            }
+            else
+            {
+                // Head-only fallback for a rig that has not yet acquired its controller.
+                feetPoint = headPoint - Vector3.up;
+                groundPoint = feetPoint - Vector3.up;
+            }
 
-            CheckHazardCell(world, headCell, HazardContactCells.Head);
-            CheckHazardCell(world, feetCell, HazardContactCells.Feet);
-            CheckHazardCell(world, groundCell, HazardContactCells.GroundBelow);
+            CheckHazardCell(world, headPoint, HazardContactCells.Head);
+            CheckHazardCell(world, feetPoint, HazardContactCells.Feet);
+            CheckHazardCell(world, groundPoint, HazardContactCells.GroundBelow);
         }
 
         // Applies the cell's hazard when the block is hazardous and triggers on this contact
         // cell; TryApplyHazard's per-hazard throttle dedupes multi-cell contact in one scan.
-        void CheckHazardCell(VoxelWorld world, BlockPosition cell, HazardContactCells contact)
+        void CheckHazardCell(VoxelWorld world, Vector3 point, HazardContactCells contact)
         {
+            BlockPosition cell = CreativeInteractionController.ToBlockPosition(point);
             if (!world.Bounds.Contains(cell))
                 return;
 
-            if (BlockHazards.TryGetHazard(world.GetBlock(cell), out BlockHazard hazard) &&
-                (hazard.ContactCells & contact) != 0)
+            BlockId id = world.GetBlock(cell);
+            if (BlockHazards.TryGetHazard(id, out BlockHazard hazard) &&
+                (hazard.ContactCells & contact) != 0 &&
+                (!FluidBlocks.IsFlow(id) || FluidSurface.TrySample(world, cell, point.x, point.y, point.z, out _)))
             {
                 TryApplyHazard(hazard.Hazard);
             }
@@ -296,16 +311,33 @@ namespace Blockiverse.Gameplay
             bool isNight = worldTimeClock != null && !WorldTimeClock.IsDay(worldTimeClock.NormalizedTime);
             var exposure = new SurvivalEnvironmentExposure(
                 environment.Temperature,
-                skyExposed: !worldManager.IsHeadUnderground(headPosition),
+                // Light transmission and exposure to precipitation differ
+                // under clear glass, in fluid and under a thin roof.
+                skyExposed: WeatherExposure.Sample(worldManager.World, headCell, headPosition).IsOpen,
                 isNight,
                 environment.PrecipitationIntensity,
                 environment.StormIntensity);
             return SurvivalVitals.TickEnvironmentExposure(ticks, exposure, difficulty);
         }
 
+        public void ResetFallTracking() => trackingFall = false;
+
+        void ResetContactState()
+        {
+            ResetFallTracking();
+            nextHazardScanTime = 0f;
+            nextWorldDrinkTime = 0f;
+            nextHazardApplyTimes.Clear();
+            deathDropSubmitted = false;
+        }
+
         void TickFallDamage()
         {
-            if (BlockiverseRuntimeState.IsGamePaused || !InSurvivalMode || Vitals.IsDead)
+            // Freeze an actual fall across pause. Only a relocation or a change
+            // in player state should discard its peak.
+            if (BlockiverseRuntimeState.IsGamePaused)
+                return;
+            if (!InSurvivalMode || Vitals.IsDead)
             {
                 trackingFall = false;
                 return;
@@ -403,10 +435,7 @@ namespace Blockiverse.Gameplay
             var feetPoint = new Vector3(bounds.center.x, bounds.min.y + FeetSampleHeightMeters, bounds.center.z);
             BlockPosition feetCell = CreativeInteractionController.ToBlockPosition(feetPoint);
 
-            if (!world.Bounds.Contains(feetCell))
-                return false;
-
-            return FluidBlocks.TryGetFamily(world.GetBlock(feetCell), out family);
+            return FluidSurface.TrySample(world, feetCell, feetPoint.x, feetPoint.y, feetPoint.z, out family);
         }
 
         public int ApplyFallImpact(float fallMeters)
@@ -437,14 +466,14 @@ namespace Blockiverse.Gameplay
                 return characterController;
 
             Transform rig = ResolveRigTransform();
+            BindRig(rig);
             characterController = rig != null ? rig.GetComponent<CharacterController>() : null;
             return characterController;
         }
 
         bool TryResolveHeadPosition(out Vector3 position)
         {
-            if (cachedHeadTransform == null)
-                cachedHeadTransform = Camera.main != null ? Camera.main.transform : null;
+            ResolveHeadTransform();
 
             if (cachedHeadTransform != null)
             {
@@ -465,14 +494,34 @@ namespace Blockiverse.Gameplay
 
         Transform ResolveRigTransform()
         {
-            if (cachedRigTransform != null)
-                return cachedRigTransform;
-
-            cachedRigTransform = BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig)
-                ? rig
-                : null;
-            return cachedRigTransform;
+            if (characterController != null)
+                return characterController.transform;
+            return BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig) ? rig : null;
         }
+
+        void BindRig(Transform rig)
+        {
+            var next = rig != null ? rig.GetComponent<BlockiversePlayerRigAnchor>() : null;
+            if (rigAnchor == next)
+                return;
+            if (rigAnchor != null)
+                rigAnchor.Relocated -= ResetFallTracking;
+            rigAnchor = next;
+            if (rigAnchor != null)
+                rigAnchor.Relocated += ResetFallTracking;
+            cachedHeadTransform = null;
+            ResetFallTracking();
+        }
+
+        void ResolveHeadTransform()
+        {
+            if (cachedHeadTransform != null)
+                return;
+            var camera = BlockiverseRigPlacement.ResolveHeadCamera(ResolveRigTransform());
+            cachedHeadTransform = camera != null ? camera.transform : null;
+        }
+
+        bool WouldBenefitFrom(ItemId item) => ConsumableEffects.WouldBenefit(item, Vitals, SurvivalVitals);
 
         void OnConsumableConsumed(ItemStack consumed)
         {
@@ -506,7 +555,8 @@ namespace Blockiverse.Gameplay
         // Returns null when no rig exists (headless/server contexts).
         public SavedPlayerState BuildPlayerSaveState()
         {
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig))
+            Transform rig = ResolveRigTransform();
+            if (rig == null)
                 return null;
 
             Vector3 position = rig.position;
@@ -547,18 +597,17 @@ namespace Blockiverse.Gameplay
         // never leaks into the loaded world (the caller positions the rig at the world spawn).
         public void RestorePlayerSaveState(SavedPlayerState state)
         {
-            deathDropSubmitted = false;
-            hasLastDeathDropPosition = false;
-
             if (state == null)
             {
                 ResetVitalsToFull();
                 return;
             }
 
+            ResetContactState();
+            hasLastDeathDropPosition = false;
             BlockiverseRigPlacement.PositionAt(
                 new Vector3(state.PositionX, state.PositionY, state.PositionZ),
-                state.YawDegrees);
+                state.YawDegrees, ResolveRigTransform());
             Vitals.RestoreHealth(state.Health);
             SurvivalVitals.RestoreFrom(state.Hunger, state.Thirst, state.Stamina);
         }
@@ -566,7 +615,7 @@ namespace Blockiverse.Gameplay
         // Full health/hunger/thirst/stamina without moving the rig.
         public void ResetVitalsToFull()
         {
-            deathDropSubmitted = false;
+            ResetContactState();
             hasLastDeathDropPosition = false;
             Vitals.RestoreHealth(Vitals.MaxHealth);
             SurvivalVitals.RestoreFrom(SurvivalVitals.Max, SurvivalVitals.Max, SurvivalVitals.Max);
@@ -622,10 +671,10 @@ namespace Blockiverse.Gameplay
 
         void RespawnAt(BlockPosition spawn)
         {
-            deathDropSubmitted = false;
+            ResetContactState();
             Vitals.RespawnAt(spawn);
             SurvivalVitals.ResetToFull();
-            BlockiverseRigPlacement.PositionAtSpawn(spawn);
+            BlockiverseRigPlacement.PositionAtSpawn(spawn, ResolveRigTransform());
         }
 
         void SubmitDeathDropIfNeeded()
@@ -645,7 +694,8 @@ namespace Blockiverse.Gameplay
 
         BlockPosition ResolveCurrentRigBlockPosition()
         {
-            if (BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig))
+            Transform rig = ResolveRigTransform();
+            if (rig != null)
                 return CreativeInteractionController.ToBlockPosition(rig.position);
 
             if (cachedHeadTransform != null)

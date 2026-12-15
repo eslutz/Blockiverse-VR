@@ -44,7 +44,7 @@ This document defines the multiplayer/networking rules for the canonical Blockiv
 | Transport | Use Unity Transport for LAN host/client transport. |
 | Session prefab | A single network session object should own `NetworkManager`, `UnityTransport`, and the Blockiverse session wrapper. |
 | Gameplay sync | Use custom named messages for high-frequency or compact gameplay commands where explicit payload control is useful. |
-| Avatar fallback sync | Use owner-written `NetworkVariable` pose data for fallback proxy avatars. |
+| Avatar fallback sync | Relay sequenced poses to admitted peers through unreliable RPCs. |
 | Meta avatar stream | Use owner-to-server-to-client avatar stream relay when Meta Horizon avatar data is available. |
 | Session discovery | Hosts broadcast a signed UDP beacon so clients can find them without typing an address. Manual address entry remains supported and is the fallback when broadcast is filtered. |
 | Voice | Do not create an in-app microphone transport for the initial LAN release. Use platform party chat outside the game protocol. |
@@ -110,10 +110,10 @@ offline-attackable from one captured join. The secret is instead verified after 
    Mismatch or timeout disconnects the client.
 ```
 
-The join secret is deliberately **not** the approval-payload HMAC key, which stays at its default
-so approval keeps passing for stock clients — keying approval with the join secret would make that
-key replayable and offline-attackable exactly the way the challenge avoids, and would reject every
-client that doesn't know the secret before it could even receive the challenge.
+The pre-shared key in the approval payload is a version compatibility check. It cannot
+authenticate a player. Use a long random room password and encrypted transport. The
+challenge prevents replay, but a captured answer can still expose a weak password to
+guessing. A pending challenge, account proof or access check expires on the host.
 
 **Transport encryption (TLS).** UnityTLS has no OS trust store, so the client validates the server
 certificate against ISRG (Let's Encrypt) root certificates **embedded in the client build**; a
@@ -126,12 +126,15 @@ the client path must never require or reference the server's private key.
 unverified. Verified identities can be banned in the form `meta:<userId>`; the ban check runs after
 proof verification so an unverified id can't probe ban state.
 
-**Client UI.** The LAN/server panel offers a "Server password" field and an "Encrypted" toggle
-alongside address/port entry. Each server the player has joined is remembered per-address by a
-bookmark store (address, port, encrypted flag, saved password) — **stored in plaintext by
-decision**: it is a room key on a single-user device, not an account credential. A changed server
-password is a matter of retyping it; the freshly typed password always wins over a stale bookmarked
-one for the current join attempt.
+**Client UI.** Alongside address, port and encrypted transport, the LAN screen offers
+a masked server password. A freshly typed password wins over a bookmark for the
+same endpoint and transport. Record it only if the server requested a secret and
+the player received both the initial world and inventory snapshots for this
+connection. Clear the input on address change, transport downgrade and exit. The default single-user preference remembers
+accepted passwords in plain text on this device. Turning **Remember room passwords**
+off asks for confirmation, clears saved passwords across the server list and stops
+future saves. Keep addresses, ordering, TLS pins and reconnect identities. A failed
+read or write must not report a successful opt-out.
 
 **Join-port rule.** A bare or empty address always means the discovery/session default port — a
 port adopted from a previous join (typed manually, or picked up from the discovery beacon) must
@@ -203,6 +206,18 @@ stateDiagram-v2
 ```
 
 ### Host start rules
+
+Bind the scene's session, authority, inventory and persistence to one world.
+An unloaded manager is unavailable, even if another world is active. Only an
+explicit new binding can transfer authority. Host startup may load a saved
+world or create a fresh world. Manual save, autosave, application pause and
+shutdown must never generate terrain to replace a missing world. Preserve
+the last successful save if the current terrain cannot be read.
+
+A client generation request owns the accompanying weather, time, pending
+mutations and queued edits. Stop its transfer and discard that state on a
+disconnect or a change of session or world. Do not let completion of an
+earlier generation task replace the newly bound terrain.
 
 ```ts
 function StartLanHost(): bool {
@@ -349,11 +364,12 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` (currently 3, including equipped-tool state). |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 6. Both peers must agree on the world mode header, pose tracking flags and swing commands, as well as inventory, storage, station messages and terrain baselines. The late join preset selects original survival (0), flat (1) or spaced vegetation (2). Rebuild the selected terrain, then apply host edits including starter supplies. |
+| `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
 | `blockRegistryHash` / `itemRegistryHash` / `recipeRegistryHash` | `WorldSaveService.Compute*RegistryHash`, the same hashes the save manifest stores. |
-| `maxPlayers` | The joiner's own configured capacity. Carried for diagnostics and **not** compared: capacity is the host's business, enforced by the connected-player count. |
+| `maxPlayers` | The joiner's own positive integer capacity is signed for diagnostics. The server checks the connected-player count against its own limit. |
 
 Validation order is deliberate. Capacity is checked first, then the protocol version (before the
 field-count check, so a peer on an older payload shape gets `ProtocolMismatch` rather than a
@@ -409,6 +425,7 @@ The host snapshot header must include:
 ```json
 {
   "worldPreset": "survival_terrain | flat_builder",
+  "gameMode": "Survival | Creative",
   "width": 128,
   "height": 64,
   "depth": 128,
@@ -429,8 +446,11 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The snapshot header additionally carries the world's `spawnPosition`, a `snapshotId`, and the
-`batchCount` describing how many block batches follow it.
+The fixed 60-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+`batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
+Only the accepted generation sets the guest's mode, so a cancelled or stale generation
+cannot change permissions. Reject unsupported modes and headers of the wrong length.
+The save format is unchanged.
 
 ### Late-join snapshot
 
@@ -671,26 +691,30 @@ Survival commands use host-authoritative validation just like block edits.
 
 ### Message names
 
-| Message | Direction | Purpose |
+All names in this table carry the `Blockiverse.Survival.` prefix.
+
+| Name | Direction | Purpose |
 |---|---|---|
-| `Blockiverse.Survival.HarvestRequest` | Client → Host | Request harvest of a block with equipped item. |
-| `Blockiverse.Survival.CraftRequest` | Client → Host | Request recipe craft with an available station. |
-| `Blockiverse.Survival.CrateTransferRequest` | Client → Host | Request shared crate deposit/withdraw. |
-| `Blockiverse.Survival.CommandResult` | Host → Client | Accepted/rejected survival command result. |
-| `Blockiverse.Survival.InventorySnapshot` | Host → Client | Full per-player inventory state. |
-| `Blockiverse.Survival.SharedCrateSnapshot` | Host → Client(s) | Full shared crate state. |
+| `InventoryReady` | Host → Client | Invite a player identity after the configured challenges. |
+| `PlayerHello` | Client → Host | Supply the public player ID and reconnect credential. The host checks access before releasing protected state. |
+| `CommandRequest` | Client → Host | Request one action with a request number and its typed arguments. |
+| `CommandResult` | Host → Client | Resolve an action or explain refusal. Successful opens are acknowledged by the initial view. |
+| `InventorySnapshot` | Host → Client | Replace the player's slots, including stack contents and durability. |
+| `SharedCrateSnapshot` | Host → Clients | Replace the communal 12-slot inventory. |
+| `GroundItems` | Host → Clients | Replace the list of recoverable ground stacks. |
+| `ContainerSnapshot` | Host → Viewer | Open, update or invalidate a specific placed storage visit. |
+| `StationSnapshot` | Host → Viewer | Open, update or invalidate a specific timed station visit. |
+| `PlayerCrouchState` | Client → Host | Supply crouch state for world interactions. |
 
-### Survival command kinds
+### Survival commands
 
-```ts
-enum SurvivalCommandKind {
-  None,
-  HarvestResource,
-  CraftRecipe,
-  SharedCrateDeposit,
-  SharedCrateWithdraw
-}
-```
+`SurvivalCommandKind` in `MultiplayerSurvivalSync.cs` defines the wire order. Append new
+commands without renumbering existing ones and update both game and server together.
+
+- Block interactions cover harvest, placement, stripping, tilling, planting and buckets.
+- Inventory actions cover swaps, drops, pickups, consumables, repairs and death drops.
+- Recipes use immediate crafting or timed stations, with separate input, fuel and output actions.
+- Shared storage uses deposit and withdrawal. Placed storage and stations also have open and close actions.
 
 ### General command rules
 
@@ -702,6 +726,26 @@ enum SurvivalCommandKind {
 | Shared crate | Host owns shared crate inventory; canonical slot count comes from container rules. |
 | Client snapshots | Clients replace local inventory/crate views from host snapshots. |
 | Command result | Clients clear pending request when matching result is received. |
+
+### Swing mining
+
+A Survival swing sends a unique command request ID, block coordinates and expected
+block ID, stroke group, hand, world contact, striking point 40 ms earlier, outward
+normal and expected hotbar slot and stack. The group follows one target across hits.
+The host uses the most recent accepted pose, at most 250 ms old. The owner-to-host
+pose RPC carries one tracking byte (bit 0 left, bit 1 right). The server never counts
+a missing controller's fallback transform as a hit. The tracking flags stay on the host.
+
+The host checks the slot, block, tool hand, reach, contacted face and voxel clearance.
+It prices work from the inward component of motion using `MiningFormula.SwingWork`.
+The host accepts one strike per player every 200 ms, with up to 40 ms tolerance
+that cannot accumulate. The two hands share progress and cadence. A new group,
+target, block or equipped stack starts fresh. Work expires after 1.25 s of inactivity.
+Replayed IDs cannot earn work. Rejections and partial progress use the private
+`Blockiverse.Survival.SwingProgress` reply with the request ID, earned and required ticks.
+Zero earned and required clears the matching indicator. Only completion runs the
+regular harvest transaction and sends `HarvestResource` feedback, with one drop and
+wear decision. The timed Trigger path keeps its original cost and cooldown.
 
 ### Harvest processing
 
@@ -747,33 +791,23 @@ function ProcessHostCraft(clientId, requestId, outputItemId, station): SurvivalC
 }
 ```
 
-### Shared crate processing
+### Item transfers, placed storage and timed stations
 
-```ts
-function ProcessCrateTransfer(clientId, itemId, count, direction): SurvivalCommandResult {
-  if itemId == None || count <= 0:
-    return Reject(InvalidTransfer)
+The sender describes the source slot and stack it actually saw. The host validates the
+source, destination, count, item identity, contents and durability before committing.
+A failed transfer leaves both sides unchanged. The shared crate is available to admitted
+players. A placed container or station requires a real matching block in reach. The host
+maintains one current placed view per remote player. The ID of its opening request
+identifies the visit, even when the same cell is opened twice. A late close cannot cancel
+a newer visit. Only current viewers receive changes. Moving out of reach, replacing the
+block, disconnecting or explicitly closing ends the visit. Timed processing continues
+while the menu is closed. The client renders the host's progress and never ticks a second
+station simulation.
 
-  player = GetInventory(clientId)
-  crate = SharedCrateInventory
-
-  if direction == Deposit:
-    require player.CountOf(itemId) >= count
-    require crate.AvailableCapacity(itemId) >= count
-    player.Remove(itemId, count)
-    crate.TryAddAll(itemId, count)
-
-  if direction == Withdraw:
-    require crate.CountOf(itemId) >= count
-    require player.AvailableCapacity(itemId) >= count
-    crate.Remove(itemId, count)
-    player.TryAddAll(itemId, count)
-
-  SendInventorySnapshot(clientId)
-  BroadcastSharedCrateSnapshot()
-  return Accept(direction)
-}
-```
+Ground pickups identify a host-assigned stack ID. The host checks proximity (2.5 blocks),
+obstruction, recent ownership and inventory capacity. A new drop is protected for three
+simulation seconds and expires after ten simulation minutes. A world can hold 128 stacks.
+Late joiners receive current ground state. A new session assigns fresh IDs.
 
 ---
 
@@ -784,11 +818,18 @@ function ProcessCrateTransfer(clientId, itemId, count, direction): SurvivalComma
 | Player Type | Representation |
 |---|---|
 | Local player | Meta Horizon avatar in first-person when available: Full manifestation with FirstPerson view — hands, arms, and torso. The Avatars SDK's first-person geometry never includes the head or legs (deliberate SDK design with no override; the SDK is End-of-Feature at 40.0.1, so this is final). |
-| Remote player | Meta Horizon avatar in third-person when available: Full manifestation with ThirdPerson view — complete body including legs. The owner's Meta user id is synced (owner-written `NetworkVariable`) so peers load each other's real profile avatars; before it resolves, the stream poses the SDK default avatar. |
+| Remote player | The ThirdPerson view of the Full manifestation includes legs. After admission, the server can share a profile ID with other admitted players via a filtered spawn snapshot or targeted RPC. Until it resolves the stream can pose the SDK default avatar. |
 | Profile avatar unavailable (platform failure, no created avatar) | Present the SDK default Meta avatar once the first load attempt settles; keep retrying the profile load with backoff in the background. The fallback proxy shows only until the entity has something drawable. |
-| Avatar SDK unavailable (editor, load failure) | Use Blockiverse fallback proxy avatar. |
+| Avatar SDK unavailable (editor, load failure) | Show only the local player's hands in first person. In a mirror and for a remote player, use one tracked block character. |
 | Child account or child-restricted Meta profile path | Use Blockiverse fallback proxy avatar; do not request Meta profile/avatar lookup from Blockiverse code unless current Meta policy review explicitly permits it. A child device also never publishes a Meta user id and never fetches peers' profile avatars (its platform token chain never runs). |
 | NPC/mob | Original Blockiverse voxel character; never Meta Horizon avatar. |
+
+Wait for the first accepted pose before drawing a remote character or its shadow.
+The visible block character follows the smoothed head and hand anchors. It uses
+the shadow rig's pose without casting another shadow. A silent avatar stream
+restores the block character while head and hand poses are fresh. Stale tracking
+hides the body, shadow and equipped item. Keep the SDK entity running while hidden
+so that it can resume. A dedicated server only needs tracking anchors.
 
 The owning client sends its selected hotbar slot and tracked hand when either changes.
 The host resolves the visible tool from that player's current inventory and replicates
@@ -807,8 +848,8 @@ rig root (local) or the network player object (remote); it must never be moved t
 
 | Field | Rule |
 |---|---|
-| Authority | Owner sends its own pose; the host relays it to everyone else. |
-| Transport | Unreliable RPC (`SendTo.Server` then `SendTo.NotOwner`), not a `NetworkVariable` — pose is disposable presentation data and a dropped frame is cheaper than a retransmit. |
+| Authority | The owner reports a pose. The host filters it for admission, sequence and validity, then forwards it to other admitted observers. |
+| Transport | Unreliable RPC (`SendTo.Server` then `SendTo.SpecifiedInParams`). Skip late and duplicate poses. |
 | Send rate | 30 Hz target. |
 | Pose fields | Root position/rotation, head local pose, left hand local pose, right hand local pose, plus a send sequence. |
 | Ordering | Each pose carries a monotonic sequence; a receiver drops any pose not newer than the last one applied. Unreliable delivery reorders, and applying a stale pose snaps a remote head backwards — the jitter VR punishes hardest. Comparison uses serial-number arithmetic so it survives the counter wrap. |
@@ -820,17 +861,20 @@ rig root (local) or the network player object (remote); it must never be moved t
 
 | Field | Rule |
 |---|---|
-| Stream source | Owner records local first-person avatar stream. |
+| Stream source | The owner records the first-person avatar on the same tracking rig as the local player. System overlays suspend capture. Replacing or disabling the provider ends access to its profile and frames. |
 | Send rate | 15 Hz target. |
-| Relay | Owner sends to server; server relays to remote clients. |
-| Identity | Owner publishes its Meta user id once resolved (owner-written `NetworkVariable`, zero = unresolved); remote peers use it to load the owner's real profile avatar. Child devices never publish one. |
+| Relay | The server forwards size-limited fragments from admitted owners to admitted observers. Reassemble only once per frame. |
+| Identity | An entitled owner with a current eligible age result can publish a Meta user ID for avatar display. Zero means unresolved. Treat this display value as unverified. A device needs its own current eligibility result before it can request a peer's avatar. The server uses a separate proof for account-based admission. |
 | Owner display | Hide fallback proxy when Meta avatar is ready. |
 | Remote display | The proxy hides only when the remote entity is actually renderable AND a stream frame has posed it — a stream applied to a model-less entity must not hide the proxy (that renders the player invisible). |
 | Failure mode | Continue showing fallback proxy when avatar stream is unavailable. |
 
 ### Gameplay authority separation
 
-Avatar pose and visual streams are presentation data only. They must not authorize block edits, inventory state, collision, or damage.
+Avatar streams and rendered bodies are visual data. Never use a Meta profile or
+animation frame to grant access. The server can reject an action using distance
+from the most recent reported head. It must still validate admission, inventory,
+world rules and the operation itself.
 
 ---
 
@@ -910,8 +954,8 @@ worldSaveSchemaVersion
 | In-app voice moderation | Not implemented because the app does not transmit voice. |
 | Player invites | Use platform-level flow later; LAN join by IP for the initial LAN release. |
 | Player identity | Use Meta account/platform identity only when needed for avatars/platform features. |
-| Age group policy | Mixed Ages builds request Meta's user age category once per online session; `UNKNOWN`, offline, and failed responses do not block base LAN gameplay. Child accounts use fallback identity/avatar behavior for child-sensitive Meta social/profile features. |
-| Privacy | LAN devices exchange IP addresses and gameplay state only to maintain the active session. |
+| Age group policy | Signed-in avatar and identity-proof requests require current Teen or Adult eligibility and ownership. The detailed age signal, when available, must agree with the broad category. Both teen groups share the same policy. The game never stores the finer band. Cached data alone cannot grant access. Unknown, offline or child results preserve ordinary LAN play with fallback visuals. A server requiring a proof can decline the join. |
+| Privacy | Joining can create a local bookmark with a room password. Peers exchange poses, equipment, gameplay state and eligible avatar data. The host receives the player's network address, local ID and inventory credential. A configured server sends the account ID and proof to Meta to verify access. |
 
 If Blockiverse later adds in-app voice, this document must be updated before implementation. Required additions would include microphone permission flow, mute/block UI, moderation/reporting rules, voice privacy disclosures, parental controls, platform policy review, and packet-level voice transport rules.
 
@@ -1056,7 +1100,13 @@ function RejoinPreviousHost(): void {
 }
 ```
 
-The reconnecting client must be treated like a late joiner and receive a fresh authoritative snapshot.
+The reconnecting client receives a fresh authoritative snapshot. A local GUID identifies
+the player for access lists. A device-local random key derives a separate 128-bit
+reconnect credential per destination and transport via HMAC-SHA256. Equivalent default
+ports and IPv6 spellings reuse the same destination. Different ports, names, IPs and
+encryption modes can select different inventories. Only the list of endpoints remembered
+before the first upgraded connection retains access to the old shared credential. See
+[server security](../server/security-posture.md) for the residual trust and backup risks.
 
 ### Host stop behavior
 
@@ -1146,20 +1196,15 @@ required to use it, which is why this is now a rule rather than an observation.
 Gates currently bound by it: `MultiplayerChunkAuthoritySync.IsWithinHostValidatedReach` and
 `MultiplayerSurvivalSync.IsBlockWithinInteractionReach`.
 
-### Unresolvable requester position *(amended 2026-08-22)*
+### Unresolvable requester position *(amended 2026-12-13)*
 
-A requester's position fails to resolve only when that client has no player object or has left the
-connected set. It is **not** related to whether an avatar pose has arrived: the head anchor is
-created on spawn and the resolver falls back to the player object's transform, so a position
-resolves whether or not any pose was ever published.
-
-- On a **host**, the gate fails **open**. This is a transient startup state and a cooperative peer
-  must not have legitimate edits dropped because presence data has not landed yet.
-- On a **dedicated server**, the survival gate fails **closed**. A server with no local player has
-  no reason to accept an edit from a client that has no avatar at all.
-
-This asymmetry is deliberate but nearly unreachable in practice, and it is not a security control —
-see "What the reach check is for" above.
+On both a listen host and a dedicated server, require a fresh, finite pose from
+a connected guest for block edits, targeted survival commands, pickup and drop.
+Reject before the first pose, while the rig is unavailable and after three
+seconds without an update. Rotate the tracked head offset into world space
+using the latest accepted root. Display interpolation would allow interactions
+along a teleport path. Resume on the first fresh report. The client still
+reports its position, so these checks cannot prove movement was legitimate.
 
 Recommended additional host checks before public/cloud multiplayer:
 
@@ -1222,6 +1267,16 @@ moderation/reporting if public social features expand
 ```
 
 ---
+
+### Quest invitations (opt-in, #317)
+
+The [Quest social session proposal](../plans/quest-social-sessions.md) selects Group Presence,
+Destinations and native invitations for optional discovery. The initial proposal only resolves
+nearby hosts on the same network. Keep normal LAN and self-hosted joining independent. A join
+intent must never authorize access, select an arbitrary network target, bypass capacity or
+transfer world authority. Preserve existing NGO and Unity Transport validation. Keep voice
+outside the app. Do not add a cloud directory, Relay or a second identity service as part of
+this change. Activation requires the roadmap, privacy and two-device gates in the proposal.
 
 ## 19. Testing and validation
 

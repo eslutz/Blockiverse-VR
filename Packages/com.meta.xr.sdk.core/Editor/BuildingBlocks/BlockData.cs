@@ -21,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Reflection;
 using System.Threading.Tasks;
 using Meta.XR.Editor.Id;
@@ -34,6 +35,7 @@ using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.Assertions;
 using UnityEngine.SceneManagement;
+using Meta.XR.Compat;
 
 namespace Meta.XR.BuildingBlocks.Editor
 {
@@ -79,7 +81,6 @@ namespace Meta.XR.BuildingBlocks.Editor
                 };
             }
         }
-
 
         /// <summary>
         /// Gets the other blocks that must be installed before this block.
@@ -223,20 +224,46 @@ namespace Meta.XR.BuildingBlocks.Editor
             await InstallWithDependenciesAndCommit(new List<GameObject> { selectedGameObject });
         }
 
+        /// <summary>Project Setup Tool fixes applied by the most recent <see cref="FixSetupRules"/> call.</summary>
+        internal static IReadOnlyList<string> LastProjectSetupFixes { get; private set; } = Array.Empty<string>();
+
+        private static bool IsFixedOnInstall(OVRConfigurationTask task, BuildTargetGroup buildTargetGroup,
+            ICollection<OVRConfigurationTask> additionalRules) =>
+            (task.FixAction != null || task.AsyncFixAction != null)
+            && !task.IsDone(buildTargetGroup)
+            && !task.IsIgnored(buildTargetGroup)
+            && OVRProjectSetup.IsTaskVisibleInProjectSetupTool(task)
+            && (task.Level.GetValue(buildTargetGroup) == OVRProjectSetup.TaskLevel.Required
+                || additionalRules.Contains(task));
+
+        /// <summary>
+        /// Outstanding Project Setup Tool fixes that installing a block applies to the project, as of the last
+        /// Project Setup Tool update. Rules that only fail once a block is in the scene are not included.
+        /// </summary>
+        internal static IReadOnlyList<string> GetPendingProjectSetupFixes()
+        {
+            var buildTargetGroup = BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget);
+            var noRules = Array.Empty<OVRConfigurationTask>();
+            return OVRProjectSetup.GetTasks(buildTargetGroup)
+                .Where(task => IsFixedOnInstall(task, buildTargetGroup, noRules))
+                .Select(task => task.Message.GetValue(buildTargetGroup))
+                .ToList();
+        }
+
         internal static async Task FixSetupRules(IEnumerable<BuildingBlock> blocks)
         {
             var buildTargetGroup = BuildPipeline.GetBuildTargetGroup(EditorUserBuildSettings.activeBuildTarget);
 
             await OVRProjectSetup.UpdateTasksAsync(buildTargetGroup, logMessages: OVRProjectSetup.LogMessages.Disabled);
 
-            var additionalRules = blocks
+            var blockList = blocks.ToList();
+            var additionalRules = blockList
                 .SelectMany(block => block.GetAssociatedRules()).ToList();
 
-            bool IsRequired(OVRConfigurationTask task) =>
-                !task.IsDone(buildTargetGroup)
-                && !task.IsIgnored(buildTargetGroup)
-                && (task.Level.GetValue(buildTargetGroup) == OVRProjectSetup.TaskLevel.Required
-                    || additionalRules.Contains(task));
+            bool IsRequired(OVRConfigurationTask task) => IsFixedOnInstall(task, buildTargetGroup, additionalRules);
+
+            var pendingTasks = OVRProjectSetup.GetTasks(buildTargetGroup).Where(IsRequired).ToList();
+            var settingsTracker = ProjectSettingsChangeTracker.Begin();
 
             await OVRProjectSetup.FixTasksAsync(buildTargetGroup, tasks => tasks
                 .Where(IsRequired)
@@ -245,6 +272,42 @@ namespace Meta.XR.BuildingBlocks.Editor
             AssetDatabase.SaveAssets();
 
             await OVRProjectSetup.UpdateTasksAsync(buildTargetGroup, logMessages: OVRProjectSetup.LogMessages.Disabled);
+
+            settingsTracker.CommitToUndo("Project Setup Tool fixes");
+            AssetDatabase.SaveAssets();
+            LastProjectSetupFixes = pendingTasks
+                .Where(task => task.IsDone(buildTargetGroup))
+                .Select(task => task.Message.GetValue(buildTargetGroup))
+                .ToList();
+            LogProjectSetupFixes(blockList, LastProjectSetupFixes);
+        }
+
+        private static void LogProjectSetupFixes(IReadOnlyCollection<BuildingBlock> blocks,
+            IReadOnlyCollection<string> fixes)
+        {
+            if (fixes.Count == 0)
+            {
+                return;
+            }
+
+            var blockNames = string.Join(", ", blocks
+                .Select(block => block.GetBlockData())
+                .Where(data => data != null)
+                .Select(data => $"{data.BlockName}")
+                .Distinct());
+            var report = new StringBuilder();
+            report.AppendLine(string.IsNullOrEmpty(blockNames)
+                ? $"[{Utils.BlocksPublicName}] Project Setup Tool fixes applied ({fixes.Count}):"
+                : $"[{Utils.BlocksPublicName}] Installing {blockNames} applied Project Setup Tool fixes ({fixes.Count}):");
+            foreach (var fix in fixes)
+            {
+                report.AppendLine($"  \u2022 {fix}");
+            }
+
+            report.Append("Edit > Undo reverts the block and these fixes' edits to existing Player, Tags, " +
+                          "Graphics, Quality, XR and OVR settings assets. Settings assets a fix creates, and " +
+                          "changes outside them, stay.");
+            Debug.Log(report.ToString());
         }
 
         internal override bool IsInstallable =>
@@ -410,7 +473,7 @@ namespace Meta.XR.BuildingBlocks.Editor
 
         private static bool IsBlockPresentInScene(string blockId)
         {
-            return FindObjectsByType<BuildingBlock>(FindObjectsSortMode.None).Any(x => x.BlockId == blockId);
+            return OVRUnityObjectCompat.FindObjectsByType<BuildingBlock>().Any(x => x.BlockId == blockId);
         }
 
         protected virtual bool IsBlockPresentInScene()
@@ -469,7 +532,6 @@ namespace Meta.XR.BuildingBlocks.Editor
             var scenePath = SceneManager.GetActiveScene().path;
             return !string.IsNullOrEmpty(scenePath);
         }
-
 
         internal override bool OverridesInstallRoutine
         {

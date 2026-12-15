@@ -117,38 +117,19 @@ namespace Blockiverse.Tests.EditMode
             return (menuController, host);
         }
 
-        [TestCase(typeof(TitleScreenController), MenuActions.TitleScreen)]
-        [TestCase(typeof(PauseScreenController), MenuActions.PauseScreen)]
-        [TestCase(typeof(DeathScreenController), MenuActions.DeathScreen)]
-        [TestCase(typeof(SettingsHubScreenController), MenuActions.SettingsScreen)]
-        public void ScreenAttributesDeclareTheCanonicalRoutesAndDocuments(Type controllerType, string expectedScreenId)
+        [TestCase(typeof(TitleScreenController), MenuActions.TitleScreen, 900, 576)]
+        [TestCase(typeof(PauseScreenController), MenuActions.PauseScreen, 900, 650)]
+        [TestCase(typeof(DeathScreenController), MenuActions.DeathScreen, 670, 420)]
+        [TestCase(typeof(SettingsHubScreenController), MenuActions.SettingsScreen, 670, 660)]
+        public void ScreenAttributesDeclareTheCanonicalRoutesAndDocuments(
+            Type controllerType, string expectedScreenId, int expectedWidth, int expectedHeight)
         {
             var attribute = (UiToolkitScreenAttribute)Attribute.GetCustomAttribute(
                 controllerType, typeof(UiToolkitScreenAttribute));
 
             Assert.That(attribute, Is.Not.Null);
             Assert.That(attribute.ScreenId, Is.EqualTo(expectedScreenId));
-            Assert.That(attribute.WidthPixels, Is.EqualTo(570));
-
-            // Each of these is sized to its own worst-case action count. These numbers are
-            // MEASURED, not derived — that distinction is the whole reason they changed.
-            //
-            // They used to come from arithmetic: a button row is 64 px plus 8 px margins, so
-            // seven pause actions "need" 860 and the shorter lists "fit in" 700. That reasoning
-            // is plausible and was wrong, because it counts rows and ignores everything else the
-            // panel spends height on. A Play-mode layout sweep against worst-case action lists
-            // (Blockiverse/UI Toolkit/Report Screen Content Fit) put the real figures 46 px, 284 px
-            // and 204 px below the estimates. Title is the exception and the tell: it was
-            // hand-corrected from 860 to 740 after Eric saw the dead space, and measurement then
-            // agreed with it to within 6 px — the one value anybody had checked against a real
-            // screen was the one the arithmetic could not fault.
-            //
-            // Re-measure rather than re-derive if content changes. Residual slack at lower action
-            // counts is centred rather than pooled, see .hs-action-list.
-            int expectedHeight =
-                controllerType == typeof(PauseScreenController) ? 814 :
-                controllerType == typeof(TitleScreenController) ? 740 :
-                controllerType == typeof(DeathScreenController) ? 416 : 496;
+            Assert.That(attribute.WidthPixels, Is.EqualTo(expectedWidth));
             Assert.That(attribute.HeightPixels, Is.EqualTo(expectedHeight));
             Assert.That(attribute.PlacementProfile, Is.EqualTo(UiToolkitPlacementProfile.Menu));
 

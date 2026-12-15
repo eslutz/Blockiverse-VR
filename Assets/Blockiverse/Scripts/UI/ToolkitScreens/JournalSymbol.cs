@@ -1,0 +1,128 @@
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Blockiverse.UI
+{
+    // Small vector marks keep the meters and slot selection legible without
+    // depending on the font atlas for pictographs. Geometry is cached by Toolkit.
+    [UxmlElement]
+    public partial class JournalSymbol : VisualElement
+    {
+        public enum Mark { Pointer, Heart, Bolt, Pin, Check, Sun, Moon, Drop, Food, Missing }
+
+        Mark symbol;
+
+        [UxmlAttribute]
+        public Mark Symbol
+        {
+            get => symbol;
+            set
+            {
+                if (symbol == value)
+                    return;
+                symbol = value;
+                MarkDirtyRepaint();
+            }
+        }
+
+        public JournalSymbol()
+        {
+            pickingMode = PickingMode.Ignore;
+            generateVisualContent += Paint;
+        }
+
+        void Paint(MeshGenerationContext context)
+        {
+            Painter2D pen = context.painter2D;
+            float size = Mathf.Min(contentRect.width, contentRect.height);
+            if (size <= 0f)
+                return;
+            float scale = size / 24f;
+            Vector2 Point(float x, float y) => contentRect.center + new Vector2(x - 12f, y - 12f) * scale;
+            pen.fillColor = pen.strokeColor = resolvedStyle.color;
+            pen.lineWidth = 2.5f * scale;
+            pen.lineJoin = LineJoin.Round;
+            pen.lineCap = LineCap.Round;
+            pen.BeginPath();
+            switch (symbol)
+            {
+                case Mark.Pointer:
+                    pen.MoveTo(Point(0, 5));
+                    pen.LineTo(Point(24, 5));
+                    pen.LineTo(Point(12, 18));
+                    break;
+                case Mark.Heart:
+                    pen.MoveTo(Point(12, 22));
+                    pen.BezierCurveTo(Point(-8, 9), Point(5, -3), Point(12, 6));
+                    pen.BezierCurveTo(Point(19, -3), Point(32, 9), Point(12, 22));
+                    break;
+                case Mark.Bolt:
+                    pen.MoveTo(Point(14, 0));
+                    pen.LineTo(Point(3, 14));
+                    pen.LineTo(Point(11, 14));
+                    pen.LineTo(Point(9, 24));
+                    pen.LineTo(Point(21, 9));
+                    pen.LineTo(Point(13, 9));
+                    break;
+                case Mark.Pin:
+                    pen.MoveTo(Point(13, 1));
+                    pen.LineTo(Point(23, 11));
+                    pen.LineTo(Point(20, 12));
+                    pen.LineTo(Point(15, 15));
+                    pen.LineTo(Point(14, 20));
+                    pen.LineTo(Point(10, 16));
+                    pen.LineTo(Point(1, 23));
+                    pen.LineTo(Point(8, 14));
+                    pen.LineTo(Point(4, 10));
+                    pen.LineTo(Point(9, 9));
+                    pen.LineTo(Point(12, 4));
+                    break;
+                case Mark.Check:
+                    pen.MoveTo(Point(3, 12));
+                    pen.LineTo(Point(9, 18));
+                    pen.LineTo(Point(21, 5));
+                    pen.Stroke();
+                    return;
+                case Mark.Missing:
+                    pen.MoveTo(Point(5, 12));
+                    pen.LineTo(Point(19, 12));
+                    pen.Stroke();
+                    return;
+                case Mark.Sun:
+                    pen.Arc(Point(12, 12), 5f * scale, Angle.Degrees(0), Angle.Degrees(360));
+                    pen.Fill();
+                    pen.BeginPath();
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float angle = i * Mathf.PI / 4f;
+                        Vector2 direction = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * scale;
+                        pen.MoveTo(contentRect.center + direction * 8f);
+                        pen.LineTo(contentRect.center + direction * 10.5f);
+                    }
+                    pen.Stroke();
+                    return;
+                case Mark.Moon:
+                    pen.MoveTo(Point(11, 1));
+                    pen.BezierCurveTo(Point(-9, 6), Point(9, 36), Point(23, 15));
+                    pen.BezierCurveTo(Point(13, 18), Point(7, 10), Point(11, 1));
+                    break;
+                case Mark.Drop:
+                    pen.MoveTo(Point(12, 1));
+                    pen.BezierCurveTo(Point(-17, 32), Point(41, 27), Point(12, 1));
+                    break;
+                case Mark.Food:
+                    pen.MoveTo(Point(11, 7));
+                    pen.BezierCurveTo(Point(5, 2), Point(-3, 11), Point(9, 22));
+                    pen.LineTo(Point(15, 22));
+                    pen.BezierCurveTo(Point(27, 11), Point(19, 2), Point(13, 7));
+                    pen.LineTo(Point(17, 1));
+                    pen.LineTo(Point(13, 1));
+                    break;
+                default:
+                    return;
+            }
+            pen.ClosePath();
+            pen.Fill();
+        }
+    }
+}

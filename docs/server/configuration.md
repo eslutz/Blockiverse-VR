@@ -6,20 +6,18 @@ Every setting can be supplied three ways. Later sources win:
 built-in defaults  →  config file  →  environment variables  →  command-line arguments
 ```
 
-That order is chosen for containers: the image ships a baseline file, a deployment overrides it with
-environment variables, and a one-off run overrides that with an argument on the command line.
+Use a private file for the join password. Command lines and environment variables may
+be visible in process diagnostics. The provided Compose deployment mounts a file and
+supplies non-sensitive defaults through the environment.
 
-**Naming.** A setting written `world.dir` in the config file is `BLOCKIVERSE_WORLD_DIR` as an
-environment variable and `--world-dir` as an argument. The mapping is mechanical: uppercase, dots and
-dots-to-underscores with a `BLOCKIVERSE_` prefix for the environment; lowercase with dashes for the
-command line.
-
-**Unknown keys are fatal.** A misspelled setting stops the server at startup with a message naming
-every problem it found, and exits `78`. It does not start with a silently defaulted value.
+For example, the config key `world.dir` maps to `BLOCKIVERSE_WORLD_DIR` and
+`--world-dir`. The server exits with code 78 on a duplicate file key, a malformed
+line or an unknown setting. Messages give the relevant setting or line number.
+The config file, TLS files and Meta app secret each have a 1 MiB limit.
 
 ## Config file
 
-Plain `KEY=VALUE`, one per line. `#` begins a comment. Blank lines are ignored. Values are not
+Plain `KEY=VALUE`, one per line. A line beginning with `#` is a comment. Blank lines are ignored. Values are not
 quoted.
 
 ```ini
@@ -97,15 +95,17 @@ move the old world directory aside.
 
 ### The join secret
 
-`server.secret` is the server's shared password. Players type it once into the multiplayer panel's
-password field; it is remembered per server after a successful join. It is verified with a
-per-connection challenge — the server sends a random nonce and the client answers with an HMAC over
-it — so **the secret itself never crosses the wire**, a captured join cannot be replayed, and one
-observation is not enough for an offline dictionary attack. A client that fails or ignores the
-challenge is disconnected within ten seconds and receives no world data.
+`server.secret` is the shared join password. A fresh challenge binds the HMAC response
+to the connection. The client sends the response and keeps the password local.
+A new challenge prevents reuse of an old response. A weak password can still be
+guessed from an observed exchange. Use a long, random password and enable DTLS.
+The default response deadline is ten seconds. The server gates world data on
+authorization. Rotate the password when membership changes. Use
+`security.identity = meta` for account-level checks.
 
-Use a long random value. It is still one password shared by everyone you invite; revoking it means
-changing it for all of them. For per-person control, use `security.identity = meta`.
+Fresh systemd configurations and the Compose example require a password.
+Direct invocation keeps the existing opt-in setting. Review older configurations
+before making the port reachable on a network.
 
 Setting `security.require_secret = true` without a `server.secret` is a fatal startup error: an
 operator asking for a private server must not get an open one.

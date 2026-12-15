@@ -53,8 +53,8 @@ namespace Meta.XR.MultiplayerBlocks.NGO
             SpawnServerRpc();
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void SpawnServerRpc(ServerRpcParams serverRpcParams = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void SpawnServerRpc(RpcParams serverRpcParams = default)
         {
             var go = Instantiate(playerNameTagPrefab);
             go.GetComponent<NetworkObject>().SpawnWithOwnership(serverRpcParams.Receive.SenderClientId);

@@ -14,7 +14,7 @@ using Blockiverse.VR;
 using Oculus.Avatar2;
 using TMPro;
 using Unity.Netcode;
-using Unity.Netcode.Editor.Configuration;
+using Unity.Netcode.GameObjects.Editor.Configuration;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
@@ -97,7 +97,7 @@ namespace Blockiverse.Editor
             "com.unity.openxr.feature.input.metaquestpro",
         };
 
-        // ── Game menu panel names ────────────────────────────────────────────────
+        // â”€â”€ Game menu panel names â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         const string TitleMenuName = "Title Menu";
         const string PauseMenuName = "Pause Menu";
         const string DeathScreenName = "Death Screen";
@@ -180,7 +180,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
         // Grown from 860 to fit the sprint/crouch control-style checkboxes.
         static readonly Vector2 ComfortMenuSize = new(1040.0f, 980.0f);
         static readonly Vector2 ComfortMenuCompositionSize = ComfortMenuSize * GameMenuScale;
-        // Sized for the catalog browser: category/page controls, search, and a 3×4 pick grid.
+        // Sized for the catalog browser: category/page controls, search, and a 3Ã—4 pick grid.
         static readonly Vector2 BlockMenuSize = new(560.0f, 470.0f);
         const float SurvivalHudScale = 0.00105f;
         static readonly Vector2 SurvivalHudSize = new(560.0f, 180.0f);
@@ -223,6 +223,12 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseAudioCue.UiSelect, "ui_select"),
             (BlockiverseAudioCue.UiConfirm, "ui_confirm"),
             (BlockiverseAudioCue.UiCancel, "ui_cancel"),
+            (BlockiverseAudioCue.UiSetting, "ui_setting"),
+            (BlockiverseAudioCue.UiPage, "ui_page"),
+            (BlockiverseAudioCue.UiSlot, "ui_slot"),
+            (BlockiverseAudioCue.UiSwap, "ui_swap"),
+            (BlockiverseAudioCue.UiPin, "ui_pin"),
+            (BlockiverseAudioCue.UiUnpin, "ui_unpin"),
             (BlockiverseAudioCue.InventoryOpen, "inventory_open"),
             (BlockiverseAudioCue.InventoryClose, "inventory_close"),
             (BlockiverseAudioCue.CraftSuccess, "craft_success"),
@@ -243,6 +249,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseAudioCue.RainHeavyLoop, "rain_heavy_loop"),
             (BlockiverseAudioCue.ThunderNear, "thunder_near"),
             (BlockiverseAudioCue.ThunderFar, "thunder_far"),
+            (BlockiverseAudioCue.WindLoop, "wind_loop"),
             (BlockiverseAudioCue.SnowWindLoop, "snow_wind_loop"),
             (BlockiverseAudioCue.CaveAmbienceLoop, "cave_ambience_loop"),
             (BlockiverseAudioCue.DayAmbienceLoop, "day_ambience_loop"),
@@ -251,15 +258,19 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseAudioCue.MultiplayerLeave, "multiplayer_leave"),
             (BlockiverseAudioCue.Eat, "eat"),
             (BlockiverseAudioCue.Drink, "drink"),
+            (BlockiverseAudioCue.Bandage, "bandage"),
             (BlockiverseAudioCue.WaterScoop, "water_scoop"),
             (BlockiverseAudioCue.WaterSplash, "water_splash"),
-            (BlockiverseAudioCue.SwimStroke, "swim_stroke"),
             (BlockiverseAudioCue.SubmergedLoop, "submerged_loop"),
             (BlockiverseAudioCue.EmberflowLoop, "emberflow_loop"),
+            (BlockiverseAudioCue.MoltenShore, "emberflow_loop"),
+            (BlockiverseAudioCue.WaterfallLoop, "waterfall_loop"),
+            (BlockiverseAudioCue.EmberfallLoop, "emberfall_loop"),
+            (BlockiverseAudioCue.Quench, "quench"),
             (BlockiverseAudioCue.Landing, "landing"),
         };
 
-        // Per-material break/place clips (ruleset §13). The generic block_break /
+        // Per-material break/place clips (ruleset Â§13). The generic block_break /
         // block_place cues above remain the fallback for an unmapped block.
         static readonly (BlockiverseMaterialFamily Family, string BreakAsset, string PlaceAsset)[] MaterialAudioAssets =
         {
@@ -274,7 +285,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseMaterialFamily.Snow,       "block_break_snow",       "block_place_snow"),
         };
 
-        // Per-surface footstep variants (ruleset §5). Four takes per surface so a
+        // Per-surface footstep variants (ruleset Â§5). Four takes per surface so a
         // walk cycle does not repeat within earshot.
         static readonly (BlockiverseSurfaceFamily Surface, string Prefix)[] FootstepSurfaceAssets =
         {
@@ -285,6 +296,10 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseSurfaceFamily.Leaf, "footstep_leaf"),
             (BlockiverseSurfaceFamily.Snow, "footstep_snow"),
             (BlockiverseSurfaceFamily.Water, "footstep_water"),
+            (BlockiverseSurfaceFamily.PackedEarth, "footstep_earth"),
+            (BlockiverseSurfaceFamily.Sand, "footstep_sand"),
+            (BlockiverseSurfaceFamily.Glass, "footstep_glass"),
+            (BlockiverseSurfaceFamily.Metal, "footstep_metal"),
         };
 
         const int FootstepVariantsPerSurface = 4;
@@ -424,6 +439,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 
+            AndroidApkValidation.ConfigureQuestDiagnostics();
             PlayerSettings.companyName = BlockiverseProject.CompanyName;
             PlayerSettings.productName = BlockiverseProject.ProductName;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BlockiverseProject.AndroidApplicationIdentifier);
@@ -435,9 +451,19 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.androidTVCompatibility = false;
             PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            // Persist the Quest format in the project, including when the active build
+            // profile resets its machine-local texture override on a target switch.
+            PlayerSettings.Android.textureCompressionFormats = new[] { TextureCompressionFormat.ASTC };
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+#if UNITY_EDITOR_WIN
+            // Explicit D3D11 support for Meta XR Simulator. Keep D3D12 available
+            // for development machines that select it on the command line.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
+                new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 });
+#endif
             SetActiveInputHandlerToInputSystemOnly();
 
 #if UNITY_2023_2_OR_NEWER
@@ -457,35 +483,25 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(BlockiverseProject.AppIconPath);
 
             if (icon == null)
-            {
-                BlockiverseLog.Warning(BlockiverseLogCategory.Bootstrap, $"App icon asset is missing: {BlockiverseProject.AppIconPath}");
-                return;
-            }
+                throw new BuildFailedException($"App icon asset is missing: {BlockiverseProject.AppIconPath}");
 
             PlayerSettings.SetIcons(NamedBuildTarget.Android, new[] { icon }, IconKind.Application);
             PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
-            ConfigureAndroidPlatformIcons(icon);
+            // The adaptive icon is masked and can move independently of its background.
+            // A flattened square in all three slots clips the mark and breaks themed icons.
+            PlayerSettings.Android.iconSourceType = AndroidIconSourceType.VectorDrawable;
+            PlayerSettings.Android.adaptiveIconVectorDrawableBackground = LoadLauncherLayer("background");
+            PlayerSettings.Android.adaptiveIconVectorDrawableForeground = LoadLauncherLayer("foreground");
+            PlayerSettings.Android.adaptiveIconVectorDrawableMonochrome = LoadLauncherLayer("monochrome");
         }
 
-        static void ConfigureAndroidPlatformIcons(Texture2D icon)
+        static TextAsset LoadLauncherLayer(string layer)
         {
-            foreach (PlatformIconKind kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
-            {
-                PlatformIcon[] platformIcons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
-                if (platformIcons == null || platformIcons.Length == 0)
-                    continue;
-
-                foreach (PlatformIcon platformIcon in platformIcons)
-                {
-                    int layerCount = Math.Max(1, platformIcon.minLayerCount);
-                    var layerTextures = new Texture2D[layerCount];
-                    for (int i = 0; i < layerTextures.Length; i++)
-                        layerTextures[i] = icon;
-                    platformIcon.SetTextures(layerTextures);
-                }
-
-                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, platformIcons);
-            }
+            string path = $"{BlockiverseProject.BrandingArtFolderPath}/blockiverse_launcher_{layer}.xml";
+            TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            if (asset == null)
+                throw new BuildFailedException($"Missing Android adaptive icon layer: {path}");
+            return asset;
         }
 
         static void EnsureAndroidStringResources()
@@ -533,8 +549,8 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
                 BlockiverseProject.AndroidAppStringsPath,
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                 "<resources>\n" +
-                $"    <string name=\"app_name\">{BlockiverseProject.ProductName}</string>\n" +
-                $"    <string name=\"game_view_content_description\">{BlockiverseProject.ProductName}</string>\n" +
+                $"    <string name=\"app_name\">{BlockiverseProject.DisplayName}</string>\n" +
+                $"    <string name=\"game_view_content_description\">{BlockiverseProject.DisplayName}</string>\n" +
                 "</resources>\n");
             AssetDatabase.ImportAsset(libraryManifestPath, ImportAssetOptions.ForceSynchronousImport);
             AssetDatabase.ImportAsset(libraryGradlePath, ImportAssetOptions.ForceSynchronousImport);
@@ -587,20 +603,34 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             SetAndroidAttribute(manifest, activityNode, "theme", activityTheme);
             SetAndroidAttribute(manifest, activityNode, "label", "@string/app_name");
 
+            // API references inside optional SDKs make Unity add voice permissions
+            // during export. Party chat runs on Quest OS, outside this application.
+            foreach (string permission in new[] { "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH" })
+                ExcludeAndroidCapability(manifest, namespaceManager, "uses-permission", "android.permission." + permission);
+            ExcludeAndroidCapability(manifest, namespaceManager, "uses-feature", "android.hardware.microphone");
+
             manifest.Save(manifestPath);
             AssetDatabase.ImportAsset(manifestPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        static void ExcludeAndroidCapability(XmlDocument manifest, XmlNamespaceManager namespaces, string tag, string name)
+        {
+            var node = manifest.SelectSingleNode($"/manifest/{tag}[@android:name='{name}']", namespaces) as XmlElement;
+            if (node == null)
+            {
+                node = manifest.CreateElement(tag);
+                SetAndroidAttribute(manifest, node, "name", name);
+                manifest.DocumentElement.AppendChild(node);
+            }
+            node.SetAttribute("node", "http://schemas.android.com/tools", "remove");
         }
 
         // Defines this project owns, written to both build targets so the two lists cannot drift
         // apart depending on which target happened to be active when the editor last ran.
         //
-        // Package-managed defines are deliberately absent, because their owners add and remove
-        // them on the active build target themselves and listing one here would oscillate: the
-        // bootstrapper would force it onto a target and the owning package's next editor pass
-        // would strip it again. Sentis (com.unity.ai.inference) manages SENTIS_ANALYTICS_ENABLED
-        // from the machine's EditorAnalytics opt-in, and App UI manages APP_UI_EDITOR_ONLY from
-        // its settings asset. ApplyScriptingDefineSymbols preserves anything already present, so
-        // both stay wherever their owner puts them.
+        // Packages can adjust their own defines when the active target changes.
+        // Keep those choices intact. Only the project-owned symbols below are
+        // required on both targets.
         static readonly string[] BlockiverseScriptingDefineSymbols =
         {
             "OVR_DISABLE_HAND_PINCH_BUTTON_MAPPING",
@@ -656,6 +686,10 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             projectConfig.targetDeviceTypes.Clear();
             projectConfig.targetDeviceTypes.Add(global::OVRProjectConfig.DeviceType.Quest3);
             projectConfig.targetDeviceTypes.Add(global::OVRProjectConfig.DeviceType.Quest3S);
+            // On unsupported editor platforms the plugin reports its minimum as a
+            // fallback. A Linux CI build must retain the target generated on Windows.
+            projectConfig.targetHorizonOsSdkVersion = System.Math.Max(
+                projectConfig.targetHorizonOsSdkVersion, global::OVRProjectConfig.currentSdkVersion);
             projectConfig.handTrackingSupport = global::OVRProjectConfig.HandTrackingSupport.ControllersOnly;
             projectConfig.anchorSupport = global::OVRProjectConfig.AnchorSupport.Disabled;
             projectConfig.sharedAnchorSupport = global::OVRProjectConfig.FeatureSupport.None;
@@ -739,7 +773,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
         }
 
         // Shadow distance in metres. Voxel chunks are 16 blocks, so 30 m is roughly a two-chunk
-        // radius — enough that shadows read as grounded without dragging distant terrain into the
+        // radius â€” enough that shadows read as grounded without dragging distant terrain into the
         // shadow pass. Past ~48 m this shadow-casts most of the world and blows the draw budget.
         public const float QuestShadowDistanceMeters = 30f;
 
@@ -749,11 +783,11 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
 
         // Pins the renderer to plain Forward. Meta measures the Forward/Forward+ crossover at around
         // five simultaneous lights; this game sits below that (emitters are capped and the player is
-        // near a handful at most), and Forward keeps URP 17.5's Quest-only single-light unroll fast
+        // near a handful at most), and Forward keeps URP 17.7's Quest-only single-light unroll fast
         // path, which the clustered loop forfeits. Left unpinned this silently drifts on regenerate.
         static void ConfigureQuestRendererMode()
         {
-            var rendererData = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(
+            var rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(
                 BlockiverseProject.AndroidUrpRendererPath);
 
             if (rendererData == null)
@@ -763,7 +797,62 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             SetSerializedInt(serializedRenderer, "m_RenderingMode", 0);
             SetSerializedInt(serializedRenderer, "m_IntermediateTextureMode", 0);
             serializedRenderer.ApplyModifiedPropertiesWithoutUndo();
+            ConfigureWorldSpaceUiPass(rendererData);
             EditorUtility.SetDirty(rendererData);
+        }
+
+        // A world-space panel is about a metre from the eye. Primed water depth
+        // can cut through the hotbar when the viewer is just above the surface.
+        // Route the interaction layer's transparent queue through one native pass
+        // on the eye camera. Terrain on this layer is opaque, and all fluids and
+        // passable geometry stay on their own layers with normal depth testing.
+        static void ConfigureWorldSpaceUiPass(UniversalRendererData renderer)
+        {
+            const string label = "Blockiverse World UI";
+            var feature = renderer.rendererFeatures.OfType<RenderObjects>().FirstOrDefault(x => x != null && x.name == label);
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<RenderObjects>();
+                feature.name = label;
+                AssetDatabase.AddObjectToAsset(feature, renderer);
+                renderer.rendererFeatures.Add(feature);
+            }
+
+            // Match the URP inspector's subasset map so a later script reload
+            // or a feature reorder can recover the correct local identifier.
+            var saved = new SerializedObject(renderer);
+            var map = saved.FindProperty("m_RendererFeatureMap");
+            map.arraySize = renderer.rendererFeatures.Count;
+            for (int i = 0; i < renderer.rendererFeatures.Count; i++)
+            {
+                var entry = renderer.rendererFeatures[i];
+                if (entry != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(entry, out _, out long id))
+                    map.GetArrayElementAtIndex(i).longValue = id;
+            }
+            saved.ApplyModifiedPropertiesWithoutUndo();
+            feature.hideFlags |= HideFlags.HideInHierarchy;
+
+            // Remove this layer from the standard transparent pass. Drawing the
+            // same text twice makes thin strokes look heavy and costs extra fills.
+            renderer.transparentLayerMask = renderer.transparentLayerMask.value & ~BlockiverseProject.InteractionLayerMask;
+            feature.settings = new RenderObjects.RenderObjectsSettings
+            {
+                passTag = label,
+                overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.None,
+                Event = RenderPassEvent.AfterRenderingTransparents,
+                filterSettings = new RenderObjects.FilterSettings
+                {
+                    LayerMask = BlockiverseProject.InteractionLayerMask,
+                    RenderQueueType = RenderQueueType.Transparent
+                },
+                overrideDepthState = true,
+                depthCompareFunction = CompareFunction.Always,
+                enableWrite = false
+            };
+            feature.SetActive(true);
+            feature.Create();
+            EditorUtility.SetDirty(feature);
+            renderer.SetDirty();
         }
 
         static void ConfigureQuestUrpShadowPolicy(UniversalRenderPipelineAsset pipelineAsset)
@@ -1030,7 +1119,7 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
 
             // Silent import (false = no dialog). This copies fonts, settings and shaders into
             // Assets/TextMesh Pro/ and makes TMP_Settings.defaultFontAsset available.
-            AssetDatabase.ImportPackage(resourcePackage, false);
+            UnityEditor.AssetPackage.Package.Import(resourcePackage, false);
             // AssetDatabase.Refresh();
             BlockiverseLog.Info(BlockiverseLogCategory.Bootstrap, "Imported TMP Essential Resources.");
         }
@@ -1159,7 +1248,7 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
             // cleared from every other row as well as the fluid row itself.
             //
             // Rows MUST be read and written through longValue: the elements serialize as unsigned,
-            // and SerializedProperty.intValue clamps negative writes to zero — writing 0xFFFFDFFF
+            // and SerializedProperty.intValue clamps negative writes to zero â€” writing 0xFFFFDFFF
             // as a signed int once zeroed the ENTIRE matrix, silently disabling every collision
             // pair in the game (caught in PR review; the landing tests were masked by gravity's
             // own grounding cast). The verification pass below makes any regression of this fail
@@ -1233,7 +1322,7 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
             return (LayerMask)BlockiverseProject.VrUiRaycastLayerMask;
         }
 
-        // Interaction ray only — adds the passable layer so vegetation can be aimed at and mined.
+        // Interaction ray only â€” adds the passable layer so vegetation can be aimed at and mined.
         // The teleport ray keeps GetVrUiRaycastLayerMask so its arc passes through grass to the
         // ground beneath. Both values are BAKED into the rig prefab, so widening the wrong one here
         // silently changes teleport behaviour on device.

@@ -12,15 +12,42 @@ namespace Blockiverse.Gameplay
     public static class BlockiverseRigPlacement
     {
         // Places the rig standing on the given block's centre, preserving its current heading.
-        public static void PositionAtSpawn(BlockPosition spawnPosition)
+        // A discontinuous placement is neither a free fall nor a stride.
+        // Use the same boundary for the comfort fade and direct movement.
+        public static void NotifyRelocation(Transform rig)
         {
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig))
+            if (rig == null)
+                return;
+            if (rig.TryGetComponent(out BlockiverseGaitCycle gait))
+                gait.ResetMotion();
+            if (rig.TryGetComponent(out BlockiverseLocomotionFeedback feet))
+                feet.ResetLanding();
+            if (rig.TryGetComponent(out BlockiversePlayerRigAnchor anchor))
+                anchor.NotifyRelocation();
+        }
+
+        // An additive scene may have an unrelated camera tagged MainCamera. Never use its
+        // position as a room-scale offset or its rotation to turn the player.
+        internal static Camera ResolveHeadCamera(Transform rig)
+        {
+            Camera primary = Camera.main;
+            if (rig == null || (primary != null && primary.transform.IsChildOf(rig)))
+                return primary;
+            return rig.GetComponentInChildren<Camera>();
+        }
+
+        public static void PositionAtSpawn(BlockPosition spawnPosition, Transform rig = null)
+        {
+            if (rig == null && !BlockiversePlayerRigAnchor.TryGetRigTransform(out rig))
                 return;
 
             Vector3 position = new(spawnPosition.X + 0.5f, spawnPosition.Y, spawnPosition.Z + 0.5f);
             float yawDegrees = rig.eulerAngles.y;
             if (!BlockiverseComfortTransition.TryMoveRigWithComfort(rig, position, yawDegrees))
+            {
                 rig.position = position;
+                NotifyRelocation(rig);
+            }
         }
 
         /// <summary>
@@ -57,17 +84,16 @@ namespace Blockiverse.Gameplay
         /// virtual forward no longer matches room forward afterwards, which is unavoidable for any
         /// behaviour that keeps the menu fixed and still has the player facing it.
         /// </remarks>
-        public static void PositionAtSpawnFacing(BlockPosition spawnPosition, float headingDegrees)
+        public static void PositionAtSpawnFacing(BlockPosition spawnPosition, float headingDegrees, Transform rig = null)
         {
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig))
+            if (rig == null && !BlockiversePlayerRigAnchor.TryGetRigTransform(out rig))
                 return;
 
             Vector3 headTarget = new(spawnPosition.X + 0.5f, spawnPosition.Y, spawnPosition.Z + 0.5f);
             float targetRigYaw = ResolveRigYawForViewHeading(rig, headingDegrees);
             Vector3 position = ResolveRigPositionForHead(rig, headTarget, targetRigYaw);
 
-            if (!BlockiverseComfortTransition.TryMoveRigWithComfort(rig, position, targetRigYaw))
-                rig.SetPositionAndRotation(position, Quaternion.Euler(0.0f, targetRigYaw, 0.0f));
+            PositionAt(position, targetRigYaw, rig);
         }
 
         /// <summary>
@@ -90,7 +116,7 @@ namespace Blockiverse.Gameplay
             if (rig == null)
                 return headTarget;
 
-            Camera head = Camera.main;
+            Camera head = ResolveHeadCamera(rig);
             if (head == null)
                 return headTarget;
 
@@ -110,7 +136,7 @@ namespace Blockiverse.Gameplay
             if (rig == null)
                 return headingDegrees;
 
-            Camera head = Camera.main;
+            Camera head = ResolveHeadCamera(rig);
             if (head == null)
                 return headingDegrees;
 
@@ -129,13 +155,16 @@ namespace Blockiverse.Gameplay
         }
 
         // Places the rig at a saved player position/heading (world load with saved player state).
-        public static void PositionAt(Vector3 position, float yawDegrees)
+        public static void PositionAt(Vector3 position, float yawDegrees, Transform rig = null)
         {
-            if (!BlockiversePlayerRigAnchor.TryGetRigTransform(out Transform rig))
+            if (rig == null && !BlockiversePlayerRigAnchor.TryGetRigTransform(out rig))
                 return;
 
             if (!BlockiverseComfortTransition.TryMoveRigWithComfort(rig, position, yawDegrees))
+            {
                 rig.SetPositionAndRotation(position, Quaternion.Euler(0f, yawDegrees, 0f));
+                NotifyRelocation(rig);
+            }
         }
     }
 }

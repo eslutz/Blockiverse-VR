@@ -92,6 +92,38 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(BlockiverseSwimMotion.OwnsVerticalMotion(SwimState.Surfaced), Is.True);
         }
 
+        [TestCase(8.20f, 8.50f, 0f, false, SwimState.Wading)]
+        [TestCase(8.31f, 8.50f, 0f, false, SwimState.Surfaced)]
+        [TestCase(8.20f, 8.50f, 0.25f, false, SwimState.Surfaced)]
+        [TestCase(8.18f, 8.18f, 0f, true, SwimState.Wading)]
+        [TestCase(8.24f, 8.24f, 0f, true, SwimState.Surfaced)]
+        public void SubmergedShelfSupportsOnlyTheIntersectingFootprint(
+            float x, float z, float lift, bool corner, SwimState expected)
+        {
+            VoxelWorld world = WorldWithWaterColumn(4);
+            int y = GroundY + 4;
+            int shelfZ = corner ? 7 : 8;
+            var floor = new BlockPosition(7, y - 1, shelfZ);
+            world.SetBlock(floor, BlockRegistry.Graystone);
+            world.SetBlock(new BlockPosition(7, y, shelfZ), BlockRegistry.Freshwater);
+            var feet = new BlockPosition(8, y, 8);
+            var body = new BlockPosition(8, FloorToCell(y + lift + 0.99f), 8);
+            var head = new BlockPosition(8, FloorToCell(y + lift + 1.8f), 8);
+            SwimState Sample() => BlockiverseSwimMotion.ResolveState(
+                FluidSubmersion.Sample(world, feet, body, head, capsuleX: x, capsuleBaseY: y + lift,
+                    capsuleZ: z, radius: 0.30f, skinWidth: 0.03f), y);
+
+            Assert.That(Sample(), Is.EqualTo(expected));
+            world.SetBlock(floor, BlockRegistry.ClearpaneGlass);
+            Assert.That(Sample(), Is.EqualTo(expected));
+            world.SetBlock(floor, BlockRegistry.MirrorPane);
+            Assert.That(Sample(), Is.EqualTo(expected));
+            world.SetBlock(floor, BlockRegistry.MeadowTuft);
+            Assert.That(Sample(), Is.EqualTo(SwimState.Surfaced));
+            world.SetBlock(floor, BlockRegistry.Freshwater);
+            Assert.That(Sample(), Is.EqualTo(SwimState.Surfaced));
+        }
+
         [Test]
         public void DeepWaterStillSwimsWhenTheHeadGoesUnder()
         {

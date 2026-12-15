@@ -3,6 +3,7 @@ using Blockiverse.Gameplay;
 using Blockiverse.UI;
 using Blockiverse.Voxel;
 using Blockiverse.VR;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEngine;
 using TMPro;
@@ -23,6 +24,82 @@ namespace Blockiverse.Tests.EditMode
             }
 
             objectsToDestroy.Clear();
+        }
+
+        [TestCase(BlockiverseAudioCue.UiSetting, "ui_setting")]
+        [TestCase(BlockiverseAudioCue.UiPage, "ui_page")]
+        [TestCase(BlockiverseAudioCue.UiSlot, "ui_slot")]
+        [TestCase(BlockiverseAudioCue.UiSwap, "ui_swap")]
+        [TestCase(BlockiverseAudioCue.UiPin, "ui_pin")]
+        [TestCase(BlockiverseAudioCue.UiUnpin, "ui_unpin")]
+        public void JournalActionsUseTheirOwnClipAndRespectUiVolume(BlockiverseAudioCue cue, string name)
+        {
+            Assert.That(BlockiverseAudioCuePlayer.GetCategory(cue), Is.EqualTo(BlockiverseAudioCategory.Ui));
+            var player = CreateCuePlayer();
+            var settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
+            player.ConfigureFeedbackSettings(settings);
+            var played = new List<string>();
+            player.ConfigureClip(cue, CreateClip(name));
+            player.CuePlayed += (_, clip) => played.Add(clip.name);
+            settings.UiVolume = 0f;
+            player.PlayCue(cue);
+            Assert.That(played, Is.Empty);
+            settings.UiVolume = 1f;
+            player.PlayCue(cue);
+            Assert.That(played, Is.EqualTo(new[] { name }));
+        }
+
+        [Test]
+        public void SwimStrokesShareOneRotationAcrossTheSurfaceAndSkipMutedAttempts()
+        {
+            const BlockiverseAudioCue stroke = BlockiverseAudioCue.SwimStroke;
+            var player = CreateCuePlayer();
+            var settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
+            player.ConfigureFeedbackSettings(settings);
+            settings.WeatherVolume = 0f;
+            var played = new List<string>();
+            player.CuePlayed += (_, clip) => played.Add(clip.name);
+            player.ConfigureSwimStrokeClips(CreateClip("one"), null, CreateClip("two"), CreateClip("three"));
+
+            Assert.That(player.HasClipForCue(stroke), Is.True);
+            player.PlaySwimStroke(false);
+            settings.EffectsVolume = 0f;
+            player.PlaySwimStroke(true);
+            settings.EffectsVolume = 1f;
+            player.PlaySwimStroke(true);
+            player.PlayCue(stroke);
+            player.PlaySwimStroke(false);
+            Assert.That(played, Is.EqualTo(new[] { "one", "two", "three", "one" }));
+
+            player.ConfigureClip(stroke, CreateClip("single"));
+            player.PlaySwimStroke(true);
+            player.PlaySwimStroke(false);
+            Assert.That(played, Is.EqualTo(new[] { "one", "two", "three", "one", "single", "single" }));
+            player.ConfigureClip(stroke, null);
+            Assert.That(player.HasClipForCue(stroke), Is.False);
+        }
+
+        [Test]
+        public void DryAndSnowWindUseTheirOwnBusesAndNativePitch()
+        {
+            var player = CreateCuePlayer();
+            var settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
+            player.ConfigureFeedbackSettings(settings);
+            var breeze = CreateClip("wind_loop");
+            var snow = CreateClip("snow_wind_loop");
+            player.ConfigureClip(BlockiverseAudioCue.WindLoop, breeze);
+            player.ConfigureClip(BlockiverseAudioCue.SnowWindLoop, snow);
+            settings.AmbienceVolume = 1f;
+            settings.WeatherVolume = 0f;
+            Assert.That(player.StartLoop(BlockiverseAudioCue.WindLoop), Is.True);
+            Assert.That(player.StartLoop(BlockiverseAudioCue.SnowWindLoop), Is.False);
+            var source = System.Array.Find(player.GetComponentsInChildren<AudioSource>(), s => s.clip == breeze);
+            Assert.That(source.pitch, Is.EqualTo(1f));
+            player.StopLoop(BlockiverseAudioCue.WindLoop);
+            settings.AmbienceVolume = 0f;
+            settings.WeatherVolume = 1f;
+            Assert.That(player.StartLoop(BlockiverseAudioCue.WindLoop), Is.False);
+            Assert.That(player.StartLoop(BlockiverseAudioCue.SnowWindLoop), Is.True);
         }
 
         [Test]
@@ -192,7 +269,7 @@ namespace Blockiverse.Tests.EditMode
             var playedCues = new List<BlockiverseAudioCue>();
 
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.InventoryOpen, CreateClip("inventory_open"));
-            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSelect, CreateClip("ui_select"));
+            audioCuePlayer.ConfigureClip(BlockiverseAudioCue.UiSlot, CreateClip("ui_slot"));
             audioCuePlayer.ConfigureClip(BlockiverseAudioCue.InventoryClose, CreateClip("inventory_close"));
             audioCuePlayer.CuePlayed += (cue, _) => playedCues.Add(cue);
 
@@ -209,7 +286,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(playedCues, Is.EqualTo(new[]
             {
                 BlockiverseAudioCue.InventoryOpen,
-                BlockiverseAudioCue.UiSelect,
+                BlockiverseAudioCue.UiSlot,
                 BlockiverseAudioCue.InventoryClose
             }));
         }
@@ -247,6 +324,71 @@ namespace Blockiverse.Tests.EditMode
             settings.MuteAll = true;
             player.PlayCue(BlockiverseAudioCue.ThunderFar, volumeScale: 1.0f);
             Assert.That(played, Has.Count.EqualTo(1), "Mute All must still win over a full-volume strike.");
+        }
+
+        [Test]
+        public void SourceLevelsRespectTheMixAndAreReusedAfterSilence()
+        {
+            var player = CreateCuePlayer();
+            var settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
+            player.ConfigureFeedbackSettings(settings);
+            player.ConfigureClip(BlockiverseAudioCue.DayAmbienceLoop, CreateClip("day"));
+            settings.AmbienceVolume = 0f;
+            player.BlendLoop(BlockiverseAudioCue.DayAmbienceLoop, 1f);
+            Assert.That(player.ActiveLoopCount, Is.Zero);
+
+            settings.MasterVolume = 0.5f;
+            settings.AmbienceVolume = 0.4f;
+            settings.WeatherVolume = 0f;
+            player.BlendLoop(BlockiverseAudioCue.DayAmbienceLoop, 0.25f, 900f);
+            AudioSource source = player.transform.GetChild(0).GetComponent<AudioSource>();
+            Assert.That(source.volume, Is.EqualTo(0.8f * 0.5f * 0.4f * 0.25f).Within(1e-5f));
+            Assert.That(source.GetComponent<AudioLowPassFilter>().cutoffFrequency, Is.EqualTo(900f).Within(1f));
+            player.BlendLoop(BlockiverseAudioCue.DayAmbienceLoop, 0f);
+            Assert.That(source.clip, Is.Null);
+            player.BlendLoop(BlockiverseAudioCue.DayAmbienceLoop, 1f);
+            Assert.That(player.transform.childCount, Is.EqualTo(1));
+            Assert.That(source.GetComponent<AudioLowPassFilter>().enabled, Is.False);
+            Assert.That(player.ActiveLoopCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void WeatherRetriesAfterMutedStartAndStopsPreviousLoopOnChange()
+        {
+            BlockiverseAudioCuePlayer player = CreateCuePlayer();
+            var settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
+            var weather = player.gameObject.AddComponent<WeatherFeedbackController>();
+            weather.Configure(player);
+            player.ConfigureFeedbackSettings(settings);
+            player.ConfigureClip(BlockiverseAudioCue.RainHeavyLoop, CreateClip("rain"));
+            player.ConfigureClip(BlockiverseAudioCue.SnowWindLoop, CreateClip("snow"));
+            var update = typeof(WeatherFeedbackController).GetMethod("UpdatePrecipitationLoop",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            void Apply(PrecipitationKind kind) => update.Invoke(weather, new object[]
+            {
+                new EnvironmentState { Precipitation = kind, PrecipitationIntensity = 1f }
+            });
+
+            settings.WeatherVolume = 0f;
+            Apply(PrecipitationKind.Rain);
+            Assert.That(player.ActiveLoopCount, Is.Zero);
+            settings.WeatherVolume = 1f;
+            Apply(PrecipitationKind.Rain);
+            Assert.That(player.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop), Is.True);
+            AudioSource loop = player.transform.GetChild(0).GetComponent<AudioSource>();
+            settings.WeatherVolume = 0f;
+            player.ConfigureFeedbackSettings(settings);
+            Assert.That(loop.mute, Is.True);
+            Assert.That(loop.volume, Is.Zero);
+            settings.WeatherVolume = 1f;
+            player.ConfigureFeedbackSettings(settings);
+            Assert.That(loop.mute, Is.False);
+            Assert.That(loop.volume, Is.Positive);
+            Apply(PrecipitationKind.Snow);
+            Assert.That(player.ActiveLoopCount, Is.EqualTo(1));
+            Assert.That(player.IsLoopActive(BlockiverseAudioCue.SnowWindLoop), Is.True);
+            Apply(PrecipitationKind.None);
+            Assert.That(player.ActiveLoopCount, Is.Zero);
         }
 
         BlockiverseAudioCuePlayer CreateCuePlayer()

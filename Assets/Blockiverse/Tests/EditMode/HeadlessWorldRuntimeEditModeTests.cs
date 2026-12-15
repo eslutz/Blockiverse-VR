@@ -24,7 +24,7 @@ namespace Blockiverse.Tests.EditMode
         public void SetUp()
         {
             // The clock has to be on an ACTIVE object: ConfigureEnvironmentServices resolves it with
-            // FindFirstObjectByType, which does not see inactive objects.
+            // FindAnyObjectByType, which does not see inactive objects.
             clockObject = new GameObject("Headless World Time Clock");
             WorldTimeClock clock = clockObject.AddComponent<WorldTimeClock>();
             clock.Configure(dayLengthSeconds: 1200.0f, startNormalizedTime: 0.25f, timeScale: 1.0f);

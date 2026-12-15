@@ -194,6 +194,20 @@ Blocks stack to `99` unless otherwise noted.
 | Clearpane Glass | `clearpane_glass` | Transparent glass block. Fragile. | 0.4 | Mallet / 1 | 50% `glass_shard ×1–2` |
 | Mirror Pane | `mirror_pane` | Silvered glass pane. Shows the player their own avatar (issue #340). Fragile. | 0.4 | Mallet / 1 | `mirror_pane ×1` |
 
+### Mirror Pane
+
+A player may place several panes. Only the nearest unobstructed vertical face in
+view within six metres shows a reflection. Check both eyes, and stop drawing the
+reflection when no face qualifies. The mining prompt moves below the clock while
+the mirror is active. One 512 × 512 view shows the local full-body avatar, including
+in multiplayer. If the Horizon avatar is unavailable, show the tracked block body.
+The reflection shows the player alone. Confirm GPU cost and legibility on both
+target headsets before shipping.
+
+The front surface counts for visibility. Do not test a ray into the solid
+centre of the block. Both Mirror Pane and Clearpane Glass pass light while
+blocking movement and pickups. Either can support a swimmer or block headroom.
+
 ---
 
 ## 3. Resource Nodes and Raw Resources
@@ -375,6 +389,21 @@ most 8 blocks horizontally. Pouring over an edge resets the budget — a fall re
 full horizontal distance from the landing cell. Sources are permanent blocks; flowing cells
 are simulated (spread and retract with the source) and are never collectable.
 
+Falls take priority over lateral spread. At a ledge, prefer an open drop over a
+level path and resume ordinary spread if it is sealed. Thin weather snow washes
+away. Full-height snow remains a bank. Removing a feed recomputes the affected
+gradient from all surviving feeds. Each cell takes the strongest remaining
+path. Disconnected water thins, falling columns drain from the top and the
+outer edges recede on the fluid's own cadence. Loading a save or joining a
+host reconstructs the same gradients from the cells. Determine which cells can
+advance at the start of each step so a newly fed edge waits for the next step
+on every peer.
+
+The edge of a stream can be shallower than a block. Use the two triangles of
+the rendered surface for foot, body, eye and contact samples. A swimmer can
+lean into the air beside a column while remaining buoyant in it. The small
+visual ripple does not move the player's camera or change immersion.
+
 ### 5.5 Cave Generation
 
 Use 3D noise plus random tunnels.
@@ -397,18 +426,29 @@ Additional rules:
 
 ### 5.6 The Player In Fluid
 
-Fluids are not floors. The player falls into them, and what happens next depends on how deep
-they are, measured at three points on the collision capsule — feet, mid-body, head:
+The player can enter fluids at the feet, mid-body or head. Check the support under the
+capsule before assigning vertical control.
 
 | State | Condition | Gravity | Vertical control |
 |---|---|---|---|
 | Dry | no fluid at any sample | normal | normal |
-| Wading | feet in fluid, body dry | **normal** | normal |
+| Wading | Feet in shallow fluid with support under the capsule | normal | normal |
 | Surfaced | body in fluid, head in air | suspended | swim |
 | Swimming | body and head in fluid | suspended | swim |
 
-Wading deliberately keeps normal gravity, so a puddle and the one-block shoreline step from
-§5.4 stay walkable rather than becoming swimmable.
+One-block water stays walkable while the capsule rests on the bottom or overlaps the top
+of a neighbouring submerged shelf within its skin width. Use the circular footprint
+against all eight neighbours. Standing with the centre just over the edge still counts
+as supported. Once the footprint leaves the shelf, deep water takes over. The eye uses
+a separate 6 cm band on each side of the surface to avoid rapid submersion changes.
+
+A teleport onto deep fluid starts at treading depth with no fall momentum.
+Keep the aim ring at the surface. Use the player's capsule height to place the
+torso sample 10 cm below the top, then apply the player's passive sinking
+setting. In the shallows or on a shelf use the supported floor. Reject a
+blocked landing, a stale surface or a landing that puts the eyes within 6 cm
+of the water or lower. Walking off a ledge or falling into water still carries
+the normal entry momentum.
 
 **Swimming is negatively buoyant by default.** A player who is not actively swimming sinks:
 the surface is not a resting state, and treading water is an active act. Descent is a constant
@@ -501,6 +541,24 @@ Convert to ticks:
 ```ts
 mineTicks = ceil(getMineTimeSeconds(block, tool) * 20);
 ```
+
+#### Survival mining input
+
+Swing is the default. Move a tracked Quest controller to make contact with a block or plant.
+Either fist works when no tool is equipped. With a tool, strike with its working edge on
+the tool hand. Single-controller mode uses the active hand. Grip still collects loose items.
+
+Use the inward component of the contact point's motion over the last 40 ms in tracking
+space. Require 8 cm of travel within 180 ms. Below 0.6 m/s award zero work. Otherwise award
+`round(16 × 2 ^ ((min(speed, 2.4) − 0.6) / 0.9))` ticks per strike. A 256-tick Branchwood
+Log takes about 16, 8 or 4 punches at 0.6, 1.5 or 2.4 m/s. Speeds between those examples
+also count. Faster movement beyond the cap adds no benefit. For Swing only, ignore a
+single extra ceiling tick if reducing hardness by one part per million eliminates it.
+
+Withdraw at least 6 cm and clear contact to strike again. Both hands share a 200 ms
+cooldown. Target or equipment changes and 1.25 seconds of inactivity end progress.
+Trigger uses the existing timed ray interaction. Both methods use the same tool, drop
+and durability rules.
 
 ### 6.2 Harvest Success
 
@@ -638,7 +696,7 @@ Examples:
 |---|---|---|---:|
 | Handcraft | `handcraft` | Basic recipes available anywhere | None |
 | Build Table | `build_table` | Main 3×3-style crafting station | None |
-| Clay Kiln | `clay_kiln` | Smelting clay, glass, copper, tin | Input 1, Fuel 1, Output 1 |
+| Clay Kiln | `clay_kiln` | Clay, glass, copper, tin and mirror panes | Input 2, Fuel 1, Output 1 |
 | Bellows Forge | `bellows_forge` | Alloys, iron, advanced tools | Input 3, Fuel 1, Output 1 |
 | Prep Board | `prep_board` | Food, bandages, small utility items | Input 3, Output 1 |
 | Mend Bench | `mend_bench` | Repair tools | Tool 1, Material 1, Output 1 |
@@ -669,7 +727,7 @@ Kiln consumes fuel normally. Forge consumes fuel at `2×` speed.
 | `stone_rubble ×4` | Handcraft | `graystone ×1` or `cutstone_block ×1` | Converts stone blocks to raw material |
 | `glowwick ×4` | Handcraft | `stout_pole ×1`, `embercoal ×1`, `fiber_cord ×1` | Placeable light |
 | `campfire ×1` | Handcraft | `stone_pebble ×4`, `stout_pole ×3`, `resin_blob ×1` | Cooking and light |
-| `reed_basket ×1` | Handcraft | `reed_fiber ×8`, `fiber_cord ×2` | Portable 8-slot container |
+| `reed_basket ×1` | Handcraft | `reed_fiber ×8`, `fiber_cord ×2` | 8-slot placed storage |
 | `flint_knife ×1` | Handcraft | `flint_shard ×1`, `stout_pole ×1`, `fiber_cord ×1` | Early cutting tool |
 
 ### 9.2 Build Table Recipes
@@ -774,11 +832,13 @@ Pouring a filled bucket places its source block and hands the empty bucket back.
 | Inventory Area | Slots | Notes |
 |---|---:|---|
 | Hotbar | 10 | Active quick-use slots |
-| Backpack | 30 | General inventory |
-| Equipment | 4 | Optional: head, body, charm, satchel |
-| Cursor / Held Stack | 1 | For UI movement and crafting |
+| Backpack | 34 | General inventory, paged ten slots at a time |
 
-Default total: `40` regular item slots.
+The current player inventory has 44 slots. The equipped item refers to the selected
+hotbar slot. Pointing, focusing and choosing a backpack source never create extra stacks.
+Use **Swap** to exchange that source with the selected hotbar slot. **Hold** returns to
+play, **Use** consumes an applicable item, and **Drop One** releases a single item.
+Equipment and cursor slots remain future design options.
 
 ### 10.2 Stack Sizes
 
@@ -814,7 +874,7 @@ Examples:
 |---|---|---|
 | `loose_loam ×20` | `loose_loam ×40` | Yes |
 | `flint_pickaxe` at 90 durability | `flint_pickaxe` at 30 durability | No |
-| Empty bucket | Empty bucket | Yes, up to stack limit |
+| Empty bucket | Empty bucket | No, the stack limit is one |
 | Freshwater bucket | Brine bucket | No |
 | Empty crate | Empty crate | Yes |
 | Filled crate | Filled crate | No |
@@ -825,7 +885,12 @@ Examples:
 pickupRadius = 2.5 blocks;
 ```
 
-When picking up items:
+With block interaction active and the ray clear of menus, squeeze the tool-hand grip
+near a drop or aim at it with grip and trigger. The host checks an unobstructed path and
+the pickup radius. On a successful pickup, the player holds the item when it enters a
+hotbar slot. A backpack stack can be moved to the hotbar through Inventory.
+
+When picking up items, the host uses this order.
 
 1. Merge with existing partial stacks first.
 2. Then place into the first empty hotbar slot.
@@ -836,20 +901,31 @@ Dropped item rules:
 
 | Rule | Value |
 |---|---:|
-| Ground item despawn time | 10 minutes in loaded chunks |
+| Ground item despawn time | 10 minutes of world simulation, with remaining ticks saved |
 | Recently dropped by player | Cannot be picked up by another player for 3 seconds |
 | Stack merge radius | 1.25 blocks |
 | Max merged ground stack | Same as item stack max |
+| World limit | 128 stacks. Reject a drop that cannot fit and keep its source intact. |
+
+Before harvesting, check all rolled loot, station inputs, fuel, output and container
+contents together. Fill partial stacks, then empty slots, then place only the remaining
+items on the ground. An existing compatible stack can absorb a drop at the limit.
+A failed check leaves the block, tool durability and inventories unchanged.
 
 ### 10.5 Container Rules
 
 | Container | ID | Slots | Special Rule |
 |---|---|---:|---|
-| Reed Basket | `reed_basket` | 8 | Can be carried while filled |
+| Reed Basket | `reed_basket` | 8 | Placed storage |
 | Storage Crate | `storage_crate` | 24 | Drops contents when broken |
-| Deep Locker | `deep_locker` | 48 | Requires `ironroot_bar ×6`; keeps contents when moved only with Mallet tier 5+ |
+| Deep Locker | `deep_locker` | 48 | Four pages of 12 |
 | Tool Rack | `tool_rack` | 6 | Holds tools only |
-| Pantry Jar | `pantry_jar` | 12 | Food lasts 2× longer inside |
+| Pantry Jar | `pantry_jar` | 12 | General storage |
+
+The shared crate has 12 slots. Death drops can occupy the full player inventory. Placed
+storage retains slot positions in the save. A successful harvest returns contents as
+inventory items or ground drops. Carrying filled baskets, moving a loaded locker with
+a high-tier mallet and slowing food decay in a pantry are deferred design goals.
 
 ### 10.6 Crafting Inventory Consumption
 
@@ -957,6 +1033,25 @@ if random() < growthChance:
 | Lumen Lamp | `lumen_lamp` | 14 | Permanent |
 | Spark Flare | `spark_flare` | 15 | 45 seconds |
 | Emberflow | `emberflow` | 10 | Permanent fluid light |
+
+Equipping a Glowwick or Lumen Lamp lights the tracked tool hand without
+spending an item. The wick is at the tip of the torch. Dipping it into liquid
+puts out the flame until it clears the surface by 6 cm. The lantern hangs upright
+from its handle and stays lit underwater. Stowing, losing tracking or leaving
+gameplay removes the carried light. A successful Survival placement spends
+one unit and leaves a stationary light. A light sits directly on a solid floor.
+Without a floor it uses a wall bracket or, under a ceiling, a hanging support.
+Fittings follow adjacent blocks and do not change the item ID, inventory or
+save format. Creative selection grants no items.
+
+A placed Glowwick goes dark when the cell directly above it fills with
+liquid and relights when it drains. A Lumen Lamp keeps shining in either
+state. Rain and water touching only the side leave the torch lit.
+
+The Spark Flare is a single-use placed signal. It cannot be harvested for
+another use. Its normal lifetime is 900 simulation ticks. Exposed blizzard
+ticks consume fuel at 4/3 speed, for a lifetime of 33.75 seconds in uninterrupted
+exposure. Shelter restores the normal rate. Saves retain the fuel already spent.
 
 ### 12.2 Campfire Rules
 

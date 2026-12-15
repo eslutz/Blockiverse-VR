@@ -25,8 +25,8 @@ using UnityEngine;
 
 #if USING_META_XR_MOVEMENT_SDK
 using System;
-using Meta.XR.Movement.Networking.Editor;
 using Meta.XR.Movement.Networking.NGO;
+using Meta.XR.MultiplayerBlocks.Shared.Editor;
 #endif // USING_META_XR_MOVEMENT_SDK
 
 namespace Meta.XR.MultiplayerBlocks.NGO.Editor
@@ -47,7 +47,7 @@ namespace Meta.XR.MultiplayerBlocks.NGO.Editor
         public override List<GameObject> Install(BlockData block, GameObject selectedGameObject)
         {
 #if USING_META_XR_MOVEMENT_SDK
-            var characterPrefab = NetworkCharacterSpawnerEditor.CreateCharacterPrefabFromModel();
+            var characterPrefab = NetworkedCharacterPrefabUtility.CreateCharacterPrefab(selectedGameObject);
             if (characterPrefab == null)
             {
                 throw new InvalidOperationException("Must have a configured retargeted character for networking!");

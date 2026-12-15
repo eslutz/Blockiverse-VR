@@ -30,7 +30,7 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
     /// It's used for the float/int debug data's tweaking in the Inspector panel of Immersive Debugger.
     /// For more info about Immersive Debugger, check out the [official doc](https://developer.oculus.com/documentation/unity/immersivedebugger-overview)
     /// </summary>
-    public class Slider : Button, IDragHandler, IInitializePotentialDragHandler
+    public class Slider : Button, IDragHandler, IInitializePotentialDragHandler, IPointerDownHandler
     {
         private Background _emptyBackground;
         private Background _fillBackground;
@@ -89,12 +89,16 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
             _pill.RaycastTarget = true;
         }
 
+        // The pill is centered on the value, so the track is inset by half its width to keep it inside the slider.
+        private float PillInset => Mathf.Min(_pill.RectTransform.rect.width * 0.5f, RectTransform.rect.width * 0.5f);
+
         private void UpdatePillPosition()
         {
             if (Tweak is not { Valid: true }) return;
 
             var width = RectTransform.rect.width;
-            var idealPosition = Tweak.Tween * width;
+            var inset = PillInset;
+            var idealPosition = inset + Tweak.Tween * Mathf.Max(0f, width - 2f * inset);
             _pill.RectTransform.anchoredPosition = new Vector2(idealPosition, 0.0f);
             _fillBackground.RectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, idealPosition);
         }
@@ -108,14 +112,32 @@ namespace Meta.XR.ImmersiveDebugger.UserInterface.Generic
         /// The callback implementation for the <see cref="OnDrag"/> event.
         /// </summary>
         /// <param name="eventData">The pointer event data for the drag gesture</param>
-        public void OnDrag(PointerEventData eventData)
+        public void OnDrag(PointerEventData eventData) => SetTweenFromPointer(eventData);
+
+        /// <summary>
+        /// Jumps the value to the pressed position, so a single tap or pinch sets it without dragging.
+        /// </summary>
+        public void OnPointerDown(PointerEventData eventData) => SetTweenFromPointer(eventData);
+
+        /// <summary>
+        /// Moves the value by a fraction of its range, clamped to the range.
+        /// </summary>
+        internal void Step(float tweenDelta)
+        {
+            if (Tweak is not { Valid: true }) return;
+
+            Tweak.Tween = Mathf.Clamp01(Tweak.Tween + tweenDelta);
+        }
+
+        private void SetTweenFromPointer(PointerEventData eventData)
         {
             if (!MayDrag(eventData)) return;
 
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(RectTransform, eventData.position, eventData.enterEventCamera, out var position)) return;
 
             var rect = RectTransform.rect;
-            Tweak.Tween = Mathf.InverseLerp(rect.min.x, rect.max.x, position.x);
+            var inset = PillInset;
+            Tweak.Tween = Mathf.InverseLerp(rect.min.x + inset, rect.max.x - inset, position.x);
         }
 
         private bool MayDrag(PointerEventData eventData)

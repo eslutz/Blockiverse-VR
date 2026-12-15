@@ -40,6 +40,7 @@ namespace Blockiverse.Gameplay
         [SerializeField] Sprite emberParticle;
 
         readonly List<ParticleSystem> systems = new();
+        readonly List<BlockiverseVfxCue> cues = new();
         readonly ParticleSystem.Burst[] burstScratch = new ParticleSystem.Burst[1];
         MaterialPropertyBlock propertyBlock;
         int nextIndex;
@@ -90,15 +91,13 @@ namespace Blockiverse.Gameplay
 
         public Sprite SnowSprite => snowflakeParticle;
 
-        // Bubbles reuse the fog wisp. A soft round blob is a perfectly serviceable bubble, and it
-        // costs no new art asset and none of the generated-art validation tail that would come
-        // with one.
-        public Sprite BubbleSprite => fogWispParticle;
-
         public void Prewarm()
         {
             while (systems.Count < poolSize)
+            {
                 systems.Add(CreateSystem(systems.Count));
+                cues.Add(default);
+            }
         }
 
         public void Play(BlockiverseVfxCue cue, Vector3 position, Color tint, float intensity)
@@ -106,6 +105,9 @@ namespace Blockiverse.Gameplay
             Prewarm();
 
             ParticleSystem system = systems[nextIndex];
+            cues[nextIndex] = cue;
+            if (system.isPlaying)
+                system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             nextIndex = (nextIndex + 1) % systems.Count;
             LastIntensity = Mathf.Clamp01(intensity);
             PlayCount++;
@@ -113,6 +115,38 @@ namespace Blockiverse.Gameplay
             system.transform.position = position;
             ConfigureParticleSystem(system, cue, tint, LastIntensity);
             system.Play(withChildren: false);
+            if (cue == BlockiverseVfxCue.TeleportArrivalPuff)
+                EmitArrival(system, position);
+        }
+
+        // Emit a small, level puff in world space under the capsule.
+        // Explicit velocities avoid shooting a pooled cone along the view.
+        static void EmitArrival(ParticleSystem system, Vector3 position)
+        {
+            int count = system.main.maxParticles;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * (2f * Mathf.PI / count);
+                Vector3 radial = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                system.Emit(new ParticleSystem.EmitParams
+                {
+                    position = position + radial * .16f + Vector3.up * .025f,
+                    velocity = radial * .36f + Vector3.up * (i % 2 == 0 ? .12f : .21f),
+                    startLifetime = .3f
+                }, 1);
+            }
+        }
+
+        public void StopEnvironment(bool flashOnly = false)
+        {
+            for (int i = 0; i < systems.Count; i++)
+            {
+                if (cues[i] == BlockiverseVfxCue.LightningFlash || (!flashOnly &&
+                    cues[i] is BlockiverseVfxCue.FogWisp or BlockiverseVfxCue.CampfireEmber or
+                        BlockiverseVfxCue.TorchSpark or BlockiverseVfxCue.RainSplash or BlockiverseVfxCue.SnowflakeDrift or
+                        BlockiverseVfxCue.TeleportArrivalPuff))
+                    systems[i].Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
         }
 
         void Awake()
@@ -137,6 +171,7 @@ namespace Blockiverse.Gameplay
             ParticleSystem.MainModule main = system.main;
             main.loop = false;
             main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = 0.05f;
             main.startSpeed = 0.0f;
             main.startSize = 0.01f;
@@ -162,7 +197,7 @@ namespace Blockiverse.Gameplay
             main.maxParticles = Mathf.Max(1, Mathf.RoundToInt(DefaultParticleCount(cue) * Mathf.Clamp01(intensity)));
 
             ParticleSystem.EmissionModule emission = system.emission;
-            emission.enabled = true;
+            emission.enabled = cue != BlockiverseVfxCue.TeleportArrivalPuff;
             emission.rateOverTime = 0f;
             burstScratch[0] = new ParticleSystem.Burst(0f, (short)main.maxParticles);
             emission.SetBursts(burstScratch);
@@ -173,6 +208,7 @@ namespace Blockiverse.Gameplay
             return cue switch
             {
                 BlockiverseVfxCue.BlockBreakDust => 12,
+                BlockiverseVfxCue.BlockChipBurst => 10,
                 BlockiverseVfxCue.BlockPlacePuff => 8,
                 BlockiverseVfxCue.ResourceSpark => 8,
                 BlockiverseVfxCue.CraftSuccessSpark => 10,

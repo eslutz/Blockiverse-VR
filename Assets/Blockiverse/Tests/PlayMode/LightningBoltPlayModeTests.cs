@@ -3,6 +3,7 @@ using Blockiverse.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Rendering;
 
 namespace Blockiverse.Tests.PlayMode
 {
@@ -27,6 +28,8 @@ namespace Blockiverse.Tests.PlayMode
         LightningBoltView CreateBolt()
         {
             cameraObject = new GameObject("Main Camera") { tag = "MainCamera" };
+            if (Object.FindAnyObjectByType<AudioListener>() == null)
+                cameraObject.AddComponent<AudioListener>();
             cameraObject.AddComponent<Camera>();
             cameraObject.transform.position = new Vector3(0.0f, 1.7f, -20.0f);
 
@@ -60,6 +63,57 @@ namespace Blockiverse.Tests.PlayMode
 
             Assert.That(bolt.IsStriking, Is.False);
             Assert.That(bolt.Renderer.enabled, Is.False, "A bolt left enabled would hang in the sky forever.");
+        }
+
+        [UnityTest]
+        public IEnumerator ImpactAddsALocalGlowWithoutAnOpaqueBillboard()
+        {
+            LightningBoltView bolt = CreateBolt();
+            bolt.Strike(Vector3.zero, seed: 7, distance: 20f, reducedParticles: false);
+            var mesh = boltObject.GetComponent<MeshFilter>().sharedMesh;
+            var material = bolt.Renderer.sharedMaterial;
+            Assert.That(material.shader.name, Is.EqualTo(LightningBoltView.ShaderName));
+            Assert.That(material.GetTexture("_Ramp").width, Is.EqualTo(64));
+            var uv = mesh.uv;
+            Assert.That(uv[^5].y, Is.LessThanOrEqualTo(1f));
+            Assert.That(uv[^4].y, Is.EqualTo(2f));
+            Assert.That(uv[^1].y, Is.EqualTo(3f));
+
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                yield break;
+            // Render the actual impact geometry in isolation so a white-hot fork
+            // cannot be mistaken for a bright corner. Read both vertical directions
+            // to work with either render texture origin.
+            var indices = mesh.triangles;
+            mesh.SetIndices(indices, indices.Length - 6, 6, MeshTopology.Triangles, 0);
+            const int size = 96;
+            var target = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                using var draw = new CommandBuffer();
+                draw.SetRenderTarget(target);
+                draw.ClearRenderTarget(false, true, Color.black);
+                var projection = Matrix4x4.Ortho(-2f, 2f, -2f, 2f, .1f, 20f);
+                draw.SetViewProjectionMatrices(Matrix4x4.identity, GL.GetGPUProjectionMatrix(projection, true));
+                draw.DrawMesh(mesh, Matrix4x4.Translate(Vector3.back * 8f), material, 0, 0);
+                Graphics.ExecuteCommandBuffer(draw);
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                float LightAt(int x, int y) => Mathf.Max(pixels.GetPixel(x, 48 + y).b, pixels.GetPixel(x, 47 - y).b);
+                Assert.That(LightAt(48, 2), Is.GreaterThan(.45f), "The bolt must reach the terrain.");
+                Assert.That(LightAt(48, 20), Is.LessThan(LightAt(48, 2)));
+                Assert.That(LightAt(48, 36), Is.LessThan(.15f), "Visible top edge.");
+                Assert.That(LightAt(84, 2), Is.LessThan(.15f), "Visible side edge.");
+                Assert.That(LightAt(15, 32), Is.LessThan(.02f), "Visible corner.");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(pixels);
+            }
         }
 
         [UnityTest]

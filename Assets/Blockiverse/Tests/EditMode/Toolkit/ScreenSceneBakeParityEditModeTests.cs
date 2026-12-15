@@ -74,6 +74,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                          .SelectMany(root => root.GetComponentsInChildren<UiToolkitScreenController>(true)))
             {
                 var document = controller.GetComponent<UIDocument>();
+                Assert.That(document.pivotReferenceSize, Is.EqualTo(PivotReferenceSize.Layout),
+                    controller.name + " moves with overflow content. Re-run the bootstrapper.");
 
                 if (document == null)
                     continue;

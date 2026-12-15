@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Persistence;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -32,7 +33,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(112358)]
         [TestCase(424242)]
         [TestCase(97531)]
-        public void SurvivalTerrainSpawnFloorMatchesTheSurroundingTerrain(int seed)
+        public void SurvivalTerrainSpawnFloorMatchesSurroundingTerrainAboveSeaLevel(int seed)
         {
             // This catches a return to the old fixed sea-level spawn pad, which could carve a
             // deep hole when the terrain around the world centre was elevated.
@@ -55,8 +56,31 @@ namespace Blockiverse.Tests.EditMode
             }
 
             surroundingHeights.Sort();
-            int expectedFloor = surroundingHeights[surroundingHeights.Count / 2];
+            int expectedFloor = Math.Max(WorldConstants.SeaLevel, surroundingHeights[surroundingHeights.Count / 2]);
             Assert.That(settings.SpawnPosition.Y - 1, Is.EqualTo(expectedFloor));
+        }
+
+        [Test]
+        public void WetSpawnStartsAboveWaterAndExistingSavesKeepTheirOriginalTerrain()
+        {
+            const int seed = 6401;
+            var fresh = WorldSaveGeneration.GenerateDefaultWorld(seed);
+            BlockPosition spawn = fresh.Settings.SpawnPosition;
+            Assert.That(spawn, Is.EqualTo(new BlockPosition(64, WorldConstants.SeaLevel + 1, 64)));
+            Assert.That(fresh.World.GetBlock(spawn), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(fresh.World.GetBlock(new BlockPosition(64, spawn.Y - 1, 64)), Is.Not.EqualTo(BlockRegistry.Air));
+            var save = new WorldSaveData
+            {
+                SchemaVersion = WorldSaveService.CurrentSchemaVersion, Seed = seed,
+                Width = 128, Height = 128, Depth = 128, ChunkSize = WorldConstants.ChunkSize,
+                WorldPreset = "survival_terrain",
+            };
+            Assert.That(WorldSaveGeneration.Regenerate(save).Settings.SpawnPosition, Is.EqualTo(new BlockPosition(64, 61, 64)));
+            save.HasSpawnPosition = true;
+            save.SpawnX = 64;
+            save.SpawnZ = 64;
+            save.SpawnY = 63;
+            Assert.That(WorldSaveGeneration.Regenerate(save).Settings.SpawnPosition, Is.EqualTo(new BlockPosition(64, 63, 64)));
         }
 
         [Test]

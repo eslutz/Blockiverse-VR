@@ -16,10 +16,7 @@ namespace Blockiverse.UI
     // categories, page through a 3x4 grid of the category's blocks, or search the whole catalog
     // by display name. Picking an entry selects that block in the scene's CreativeHotbar — the
     // same consumer the uGUI panel feeds, and the source CreativeInteractionController reads for
-    // placement. Cue split: category/page/close play the click here, but ENTRY PICKS DO NOT — the
-    // hotbar plays UiSelect inside SelectBlock, and a cue here too double-plays the same clip in
-    // the same frame (~+6 dB louder than every other click); the hotbar's cue is simply the only
-    // one, so this screen stays silent on the pick itself.
+    // placement. Entry picks use the hotbar's slot cue. The screen owns paging and visibility.
     [UiToolkitScreen(MenuActions.CatalogScreen, "Assets/Blockiverse/UI/Documents/CatalogScreen.uxml",
         1000, 760, UiToolkitPlacementProfile.Menu)]
     public sealed class CatalogScreenController : UiToolkitScreenController
@@ -104,25 +101,24 @@ namespace Blockiverse.UI
             }
 
             if (hotbar == null)
-                hotbar = BlockiverseSceneLookup.Find<CreativeHotbar>(FindObjectsInactive.Include);
+                hotbar = FindRigComponent<CreativeHotbar>();
 
             Refresh();
             return allFound;
         }
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
+        protected override void OnShown() => PlayUiFeedback(BlockiverseAudioCue.InventoryOpen);
 
-        // Cue rides the click, never the Submit*/Cycle* seams the tests drive directly.
-        void PlayCue() =>
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+        protected override void OnHidden() => PlayUiFeedback(BlockiverseAudioCue.InventoryClose);
+
+        void PlayPageCue() => PlayUiFeedback(BlockiverseAudioCue.UiPage);
 
         protected override void OnRegisterCallbacks()
         {
-            categoryClickCallback = _ => { PlayCue(); CycleCategory(); };
-            previousPageClickCallback = _ => { PlayCue(); PreviousPage(); };
-            nextPageClickCallback = _ => { PlayCue(); NextPage(); };
-            closeClickCallback = _ => { PlayCue(); SubmitClose(); };
+            categoryClickCallback = _ => { PlayPageCue(); CycleCategory(); };
+            previousPageClickCallback = _ => { PlayPageCue(); PreviousPage(); };
+            nextPageClickCallback = _ => { PlayPageCue(); NextPage(); };
+            closeClickCallback = _ => SubmitClose();
             categoryButton?.RegisterCallback(categoryClickCallback);
             previousPageButton?.RegisterCallback(previousPageClickCallback);
             nextPageButton?.RegisterCallback(nextPageClickCallback);
@@ -132,7 +128,6 @@ namespace Blockiverse.UI
             for (int i = 0; i < EntryCount; i++)
             {
                 int index = i;
-                // No PlayCue: SelectEntry -> hotbar.SelectBlock -> hotbar plays UiSelect.
                 entryClickCallbacks[i] = _ => SelectEntry(index);
                 entryButtons[i]?.RegisterCallback(entryClickCallbacks[i]);
             }
@@ -226,7 +221,7 @@ namespace Blockiverse.UI
                 return;
 
             if (hotbar == null)
-                hotbar = BlockiverseSceneLookup.Find<CreativeHotbar>(FindObjectsInactive.Include);
+                hotbar = FindRigComponent<CreativeHotbar>();
 
             if (hotbar == null)
                 return;

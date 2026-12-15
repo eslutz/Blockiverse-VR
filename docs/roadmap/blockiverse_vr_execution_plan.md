@@ -2145,6 +2145,7 @@ This is the canonical home for later expansion feature definitions. When a futur
 | Full survival expansion | Future feature | Promote after the Store / Early Access candidate is stable and deeper survival is the next product goal. |
 | Self-hosted dedicated server | **Promoted 2026-08-21** | Active scope. Tracked as EPIC-11 and M11; see [ADR 0007](../adr/0007-self-hosted-dedicated-server.md). |
 | Managed hosted private worlds | Future feature | Promote after the self-hosted server is stable in the field and entitlement, privacy, billing, and cost guardrails are proven enough for a paid service. |
+| [Quest social sessions](../plans/quest-social-sessions.md) | Feature gated in #317 | Promote after portal access, age and privacy review, and a two-headset validation plan. Keep direct LAN access. |
 | Hand tracking and hand motion control | Future feature (V2 target) | Promote after the first Store / Early Access candidate ships and controller-based interaction is stable enough to add a second input mode. |
 | Mixed reality room play | Future feature (V3 target) | Promote after the V2 hand-tracking release is stable; MR room play builds on the hand-interaction layer and Meta scene/passthrough capabilities. |
 
@@ -2426,6 +2427,16 @@ Cloud save/spin-down/spin-up works.
 Authorized Quest users can resume persisted world over internet.
 Privacy/cost/quota diagnostics are documented.
 ```
+
+## Opt-in feature — Quest social sessions
+
+Use [the #317 proposal](../plans/quest-social-sessions.md) as the scope for an opt-in, same-network
+invite experiment. Before enabling, verify the Quest destination and DUC grants, document privacy changes
+and test the join-intent parser without a live host. Then add host presence, the native invite
+panel, confirmation and resolution against nearby sessions. Reuse existing authority and saves.
+Ship only after the two-headset matrix passes cold starts, foreground joins, declines, full
+sessions, offline and restricted users, party chat and manual fallback. Internet reachability
+and hosted-world membership remain separate decisions.
 
 ## Future feature — Hand tracking and hand motion control (V2 target)
 

@@ -29,6 +29,7 @@ Material:
     - _CloudScale: 2.2
     - _CloudSoftness: 0.22
     - _HorizonSharpness: 2.2
+    - _StarVisibility: 0
     - _SunGlow: 40
     - _SunSize: 0.9975
     m_Colors:
@@ -36,6 +37,7 @@ Material:
     - _CloudScroll: {r: 0, g: 0, b: 0, a: 0}
     - _GroundColor: {r: 0.3, g: 0.3, b: 0.31, a: 1}
     - _HorizonColor: {r: 0.66, g: 0.78, b: 0.92, a: 1}
+    - _LunarLight: {r: 0, g: 0, b: 0, a: 1}
     - _SunColor: {r: 1, g: 0.94, b: 0.8, a: 1}
     - _SunDirection: {r: 0, g: 1, b: 0, a: 0}
     - _ZenithColor: {r: 0.16, g: 0.36, b: 0.68, a: 1}

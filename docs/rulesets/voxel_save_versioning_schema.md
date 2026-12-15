@@ -83,7 +83,31 @@ if manifest.blockRegistryHash != engine.currentBlockRegistryHash:
 
 ## 3. Save directory layout
 
-Recommended folder layout:
+### Alpha v1 on disk
+
+The current writer keeps the manifest at the root. Dimension, environment, container,
+simulation and region files live in `dimensions/main/`. Player files live in `players/`.
+The wider target layout below includes optional and future files. The v1 reader does
+not require every proposed directory.
+
+`simulation.json` has an optional `GroundItems` array. Each entry holds finite world
+coordinates `X`, `Y`, `Z`, a `Stack`, `RemainingTicks`, `ProtectionTicks` and a `LocalOwner`
+flag. Reject invalid stacks, out-of-world positions and impossible lifetimes. On load,
+give items fresh session IDs and restore the time left. Only the local owner can reclaim
+their own protection. Other recent drops remain reserved until the short interval ends.
+Never persist a network client number as proof of ownership.
+
+For remote inventories, the current identifier is the public local GUID, `_h1_`, and
+a truncated HMAC derived from the reconnect token. Older v1 GUID/token records can be
+read, and the writer uses the derived identifier on subsequent saves. Treat old files and
+backups as sensitive. The private per-device derivation key stays on the joining device.
+
+The reader and writer bound UTF-8 file sizes by role. Small metadata is limited to
+1 MiB, world data to 64 MiB and individual region files to 512 MiB. Save-slot operations
+use direct child directories, reject filesystem links and stage copies before exposing
+the destination. Validate the current slot before acting on an earlier list selection.
+
+### Recommended folder layout
 
 ```txt
 <saveId>.vxlworld/
@@ -185,6 +209,7 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
+  terrainRevision?: 0 | 1;         // missing or 0 = original, 1 = spaced vegetation
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.
 
@@ -226,6 +251,7 @@ Example:
   "gameMode": "survival",
   "worldSeed": "1384750923847509238",
   "worldPreset": "survival_terrain",
+  "terrainRevision": 1,
   "environmentPreset": "normal",
   "spawn": { "x": 8, "y": 70, "z": -12 },
   "spawnBiomePreference": "balanced",
@@ -245,26 +271,26 @@ Example:
 
 ### 5.1 Texture token vocabulary
 
-`textureSet` holds a **token**, not just a built-in id:
+`textureSet` holds a local texture token.
 
 | Form | Example | Meaning |
 |---|---|---|
-| built-in set id | `enhanced` | One of `original`, `enhanced`, `ai_simplified`, `ai` |
+| built-in set id | `grove` | `grove` (default) or `enhanced` |
+| archived set id | `original` | `original`, `ai_simplified` or `ai` from a previous version |
 | pack token | `pack:mossy_stones` | A user-supplied texture pack, by id |
 
 A pack id is 1-48 characters of `a-z`, `0-9` or `_`. Tokens are matched case-insensitively and stored lowercase. `.`, `/` and `\` are excluded so a pack id can never become a path when it is resolved against the filesystem.
 
-Normalization is **deliberately asymmetric**, and this is the rule that matters:
+`Blockiverse.Core.BlockiverseTextureSelection.NormalizeToken` normalizes these forms before checking which packs are installed.
 
 ```txt
 unknown BUILT-IN id   -> coerced to the default set
 malformed pack token  -> coerced to the default set
-well-formed pack token -> PRESERVED VERBATIM, even if no such pack is installed
+archived set id        -> keep the normalized id
+well-formed pack token -> keep the normalized pack token
 ```
 
-An unrecognised built-in id can only be corruption — there are exactly four — so there is nothing to preserve. A pack that is not installed is an ordinary, recoverable situation: the player moved it, renamed it, or has not reinstalled it yet. Coercing that token on load would render the default *and* write the default back on the next autosave, permanently destroying a selection the player never changed. `Blockiverse.Core.BlockiverseTextureSelection.NormalizeToken` is the single implementation of this rule.
-
-Whether a named pack actually exists is a **separate** question, resolved against the installed packs at load time and surfaced to the player when it fails. The token itself never depends on the filesystem.
+When a requested archive or user pack is missing, the game tells the player and displays Grove. Autosave retains the original selection. Reinstalling the matching [pack](voxel_texture_pack_format.md) restores the artwork when the world reopens.
 
 **The token is local to each peer and is never transmitted.** It is not in the connection-approval payload, the world-snapshot header, or any RPC. In multiplayer each peer renders with its own token, so a host and a client may legitimately disagree about textures; no pack file is ever sent between players.
 
@@ -639,6 +665,13 @@ type StationBlockEntityData = {
 
 ### 12.1 Item stack
 
+Alpha v1 writes canonical item IDs, count, durability and optional `ContentId`. The
+last field distinguishes otherwise identical stacks with different contents. Missing
+values mean empty contents. Keep the discriminator when transferring a stack between
+the backpack, hotbar, ground, placed storage and station slots. Reject incompatible
+merges and occupied slots beyond the inventory limit. The broader metadata model below
+describes the target schema.
+
 ```ts
 type ItemStack = {
   itemId: string;
@@ -714,6 +747,7 @@ type PlayerSave = {
   velocity: Vec3d;
 
   gameMode: "survival" | "creative";
+  creativeFlight?: boolean;        // false if absent, ignored for Survival
   spawnPoint?: PlayerSpawnPoint;
 
   hotbar: InventorySave;
@@ -1014,6 +1048,15 @@ Save transaction sequence:
 7. Update `manifest.json` last, also using temporary write + atomic rename.
 8. Clear dirty flags only for data included in the successful transaction.
 ```
+
+The current region writer stages the entire `regions.tmp` directory, moves the
+last complete `regions` to `regions.bak`, then promotes the staged directory.
+If Windows briefly denies a rename, the writer retries only that move while
+the source exists and the destination remains vacant. The five waits total
+31 ms. A failed promotion restores the previous region directory where
+possible and reports a failed save. Loading recovers a lone backup after an
+interruption. The picker sees a new world only once `manifest.json` exists.
+The region swap protects terrain edits. Other files are replaced individually.
 
 Crash safety rule:
 

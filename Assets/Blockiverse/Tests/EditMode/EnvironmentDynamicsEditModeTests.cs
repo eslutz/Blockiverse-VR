@@ -67,6 +67,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(EnvironmentDynamicsController.CanHoldSnowLayer(BlockRegistry.Snowpack), Is.False, "Snow must not stack on snowpack.");
             Assert.That(EnvironmentDynamicsController.CanHoldSnowLayer(BlockRegistry.Freshwater), Is.False);
             Assert.That(EnvironmentDynamicsController.CanHoldSnowLayer(BlockRegistry.Brine), Is.False);
+            Assert.That(EnvironmentDynamicsController.CanHoldSnowLayer(BlockRegistry.Air), Is.False);
         }
 
         [Test]
@@ -145,8 +146,17 @@ namespace Blockiverse.Tests.EditMode
                     "Snow that falls on a column must settle there, whatever the sky-wide weather state is called.");
                 Assert.That(
                     fixture.World.GetBlock(new BlockPosition(FreezingColumnX, FreezingSurfaceY + 1, FreezingColumnZ)),
-                    Is.EqualTo(BlockRegistry.Snowpack),
+                    Is.EqualTo(BlockRegistry.SnowDust),
                     "The layer settles on the block above the column's surface.");
+                var layer = new BlockPosition(FreezingColumnX, FreezingSurfaceY + 1, FreezingColumnZ);
+                foreach (var next in new[] { BlockRegistry.SnowCover, BlockRegistry.SnowDrift })
+                {
+                    Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, layer.X, layer.Z), Is.True);
+                    Assert.That(fixture.World.GetBlock(layer), Is.EqualTo(next));
+                }
+                Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, layer.X, layer.Z), Is.False);
+                Assert.That(fixture.Dynamics.TryMeltSnowAt(fixture.World, layer.X, layer.Z), Is.True);
+                Assert.That(fixture.World.GetBlock(layer), Is.EqualTo(BlockRegistry.SnowCover));
             }
         }
 
@@ -171,6 +181,68 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [Test]
+        public void LitFlareExpiresAfterFortyFiveSecondsAndDoesNotExpireAReplacement()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var pos = new BlockPosition(3, 4, 5);
+            var other = new BlockPosition(6, 4, 6);
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.World.SetBlock(pos, BlockRegistry.SparkFlare);
+            fixture.Dynamics.TickDynamics(1);
+            fixture.World.SetBlock(other, BlockRegistry.SparkFlare);
+            fixture.Dynamics.TickDynamics(898);
+            Assert.That(fixture.World.GetBlock(pos), Is.EqualTo(BlockRegistry.SparkFlare));
+            int used = fixture.World.GetBlockState(pos);
+            Assert.That(used, Is.Not.Zero);
+            fixture.World.SetBlock(other, BlockRegistry.LumenLamp);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(pos), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(fixture.World.GetBlockState(pos), Is.Zero);
+            Assert.That(fixture.World.GetBlock(other), Is.EqualTo(BlockRegistry.LumenLamp));
+            var restored = fixture.LoadReplacement(BiomelessSettings());
+            restored.SetBlock(pos, BlockRegistry.SparkFlare);
+            restored.SetBlockState(pos, used);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(restored.GetBlock(pos), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
+        public void BlizzardBurnsExposedFlaresInThreeQuartersOfTheirLifetime()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var exposed = new BlockPosition(3, 4, 5);
+            var sheltered = new BlockPosition(6, 4, 6);
+            fixture.Manager.SetWeather(WeatherState.Blizzard);
+            fixture.World.SetBlock(sheltered + new BlockPosition(0, 1, 0), BlockRegistry.Graystone);
+            fixture.World.SetBlock(exposed, BlockRegistry.SparkFlare);
+            fixture.World.SetBlock(sheltered, BlockRegistry.SparkFlare);
+            for (int i = 0; i < 674; ++i) fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(exposed), Is.EqualTo(BlockRegistry.SparkFlare));
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(exposed), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(fixture.World.GetBlock(sheltered), Is.EqualTo(BlockRegistry.SparkFlare));
+            fixture.Dynamics.TickDynamics(225);
+            Assert.That(fixture.World.GetBlock(sheltered), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
+        public void CanopyHoldsThinSnowAndLosingTheBranchClearsIt()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            fixture.RaiseColumnTo(FreezingColumnX, FreezingColumnZ, FreezingSurfaceY);
+            fixture.Manager.SetWeather(WeatherState.HeavyRain);
+            fixture.Dynamics.TickDynamics(1);
+            var leaf = new BlockPosition(FreezingColumnX, FreezingSurfaceY, FreezingColumnZ);
+            var top = leaf + new BlockPosition(0, 1, 0);
+            fixture.World.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            Assert.That(fixture.Dynamics.TryAccumulateSnowAt(fixture.World, leaf.X, leaf.Z), Is.True);
+            Assert.That(fixture.World.GetBlock(top), Is.EqualTo(BlockRegistry.SnowDust));
+            fixture.World.SetBlock(leaf, BlockRegistry.Air, trackChange: true);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(top), Is.EqualTo(BlockRegistry.Air));
+        }
+
         // Regression guard for the behaviour the old tundra-only gate provided.
         [Test]
         public void TundraColumnUnderASnowStateStillAccumulates()
@@ -188,7 +260,7 @@ namespace Blockiverse.Tests.EditMode
                     "Snowfall on tundra must still build snowpack after the per-column routing change.");
                 Assert.That(
                     fixture.World.GetBlock(new BlockPosition(x, BiomeSurfaceY + 1, z)),
-                    Is.EqualTo(BlockRegistry.Snowpack));
+                    Is.EqualTo(BlockRegistry.SnowDust));
             }
         }
 
@@ -326,6 +398,101 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [Test]
+        public void FirstStrikeIsReproducibleAfterAReloadEvenWithTheSameSeed()
+        {
+            using var fixture = new SnowAccumulationFixture(RingSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var strikes = new System.Collections.Generic.List<BlockPosition>();
+            fixture.Dynamics.LightningStruck += strikes.Add;
+            for (int i = 0; i < 9; i++)
+                Assert.That(fixture.Dynamics.TryStrikeNearAnchor(fixture.World, RingAnchorX, RingAnchorZ), Is.True);
+
+            VoxelWorld loaded = fixture.LoadReplacement(RingSettings());
+            Assert.That(fixture.Dynamics.TryStrikeNearAnchor(loaded, RingAnchorX, RingAnchorZ), Is.True);
+            Assert.That(strikes[9], Is.EqualTo(strikes[0]));
+        }
+
+        [Test]
+        public void SnowWaitsAFullIntervalAndUsesTheNewSeedAfterALoad()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            int interval = EnvironmentDynamicsController.SnowCheckIntervalTicks;
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.Dynamics.TickDynamics(2 * interval - 1);
+            VoxelWorld world = fixture.LoadReplacement(BiomelessSettings(seed: 923));
+            fixture.Manager.SetWeather(WeatherState.Clear);
+
+            var covered = new System.Collections.Generic.List<BlockPosition>();
+            for (int x = 0; x < world.Bounds.Width; x++)
+            for (int z = 0; z < world.Bounds.Depth; z++)
+            {
+                var snow = new BlockPosition(x, BiomelessGroundHeight, z);
+                world.SetBlock(snow, BlockRegistry.Snowpack, trackChange: false);
+                covered.Add(snow);
+            }
+
+            fixture.Dynamics.TickDynamics(interval - 1);
+            foreach (BlockPosition column in covered)
+                Assert.That(world.GetBlock(column), Is.EqualTo(BlockRegistry.Snowpack),
+                    "Old-world time triggered a melt before the first full interval.");
+
+            fixture.Dynamics.TickDynamics(1);
+            var random = new System.Random(world.Seed ^ 0x5eed);
+            var sampled = new System.Collections.Generic.HashSet<BlockPosition>();
+            for (int i = 0; i < EnvironmentDynamicsController.SnowColumnsPerCheck; i++)
+                sampled.Add(new BlockPosition(random.Next(world.Bounds.Width), BiomelessGroundHeight, random.Next(world.Bounds.Depth)));
+            foreach (BlockPosition column in covered)
+                Assert.That(world.GetBlock(column), Is.EqualTo(sampled.Contains(column) ? BlockRegistry.Air : BlockRegistry.Snowpack));
+        }
+
+        [Test]
+        public void OldColumnsCannotMeltOrScorchTheReplacementWorld()
+        {
+            using var fixture = new SnowAccumulationFixture(RingSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var snow = new BlockPosition(RingAnchorX + 30, RingGroundHeight, RingAnchorZ);
+            fixture.World.SetBlock(snow, BlockRegistry.Snowpack, trackChange: false);
+            VoxelWorld replacement = fixture.LoadReplacement(RingSettings());
+            replacement.SetBlock(snow, BlockRegistry.Graystone, trackChange: false);
+            int events = 0;
+            fixture.Dynamics.LightningStruck += _ => events++;
+
+            Assert.That(fixture.Dynamics.TryMeltSnowAt(fixture.World, snow.X, snow.Z), Is.False);
+            Assert.That(replacement.GetBlock(snow), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(fixture.Dynamics.TryApplyLightningStrike(fixture.World, snow.X, snow.Z), Is.False);
+            Assert.That(fixture.Dynamics.TryStrikeNearAnchor(fixture.World, RingAnchorX, RingAnchorZ), Is.False);
+            Assert.That(events, Is.Zero);
+        }
+
+        [Test]
+        public void ReloadingWeatherEffectsCannotAdoptAnotherLoadedWorld()
+        {
+            using var a = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            using var b = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var type = typeof(EnvironmentDynamicsController);
+            Object.DestroyImmediate(a.Manager.gameObject);
+            type.GetMethod("OnEnable", flags).Invoke(a.Dynamics, null);
+            var current = (CreativeWorldManager)type.GetField("worldManager", flags).GetValue(a.Dynamics);
+            Assert.That(current == null, Is.True, "Weather must remain detached even while another world is active.");
+            a.Dynamics.Configure(b.Manager, b.Authority);
+            Assert.That(type.GetField("worldManager", flags).GetValue(a.Dynamics), Is.SameAs(b.Manager));
+        }
+
+        [Test]
+        public void AChunkAuthorityBoundToAnotherWorldCannotAcceptWeatherWork()
+        {
+            using var a = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            using var b = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var snow = new BlockPosition(3, BiomelessGroundHeight, 3);
+            a.World.SetBlock(snow, BlockRegistry.Snowpack, trackChange: false);
+            b.World.SetBlock(snow, BlockRegistry.Graystone, trackChange: false);
+            a.Dynamics.Configure(a.Manager, b.Authority);
+
+            Assert.That(a.Dynamics.TryMeltSnowAt(a.World, snow.X, snow.Z), Is.False);
+            Assert.That(b.World.GetBlock(snow), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(a.World.GetBlock(snow), Is.EqualTo(BlockRegistry.Snowpack));
+        }
+
         static WorldGenerationSettings RingSettings() =>
             new(
                 width: RingWidth,
@@ -336,13 +503,13 @@ namespace Blockiverse.Tests.EditMode
                 groundHeight: RingGroundHeight,
                 spawnPosition: new BlockPosition(16, RingGroundHeight + 1, 16));
 
-        static WorldGenerationSettings BiomelessSettings() =>
+        static WorldGenerationSettings BiomelessSettings(int seed = 4242) =>
             new(
                 width: BiomelessWidth,
                 height: BiomelessHeight,
                 depth: BiomelessDepth,
                 chunkSize: 16,
-                seed: 4242,
+                seed: seed,
                 groundHeight: BiomelessGroundHeight,
                 // Corner spawn: every column the tests touch clears the spawn exclusion radius.
                 spawnPosition: new BlockPosition(0, BiomelessGroundHeight + 1, 0));
@@ -428,18 +595,28 @@ namespace Blockiverse.Tests.EditMode
 
                 authorityObject = new GameObject("Snow Accumulation Chunk Authority");
                 authorityObject.SetActive(false);
-                MultiplayerChunkAuthoritySync authoritySync = authorityObject.AddComponent<MultiplayerChunkAuthoritySync>();
-                authoritySync.Configure(null, Manager);
+                Authority = authorityObject.AddComponent<MultiplayerChunkAuthoritySync>();
+                Authority.Configure(null, Manager);
 
                 dynamicsObject = new GameObject("Snow Accumulation Environment Dynamics");
                 dynamicsObject.SetActive(false);
                 Dynamics = dynamicsObject.AddComponent<EnvironmentDynamicsController>();
-                Dynamics.Configure(Manager, authoritySync);
+                Dynamics.Configure(Manager, Authority);
             }
 
             public CreativeWorldManager Manager { get; }
             public EnvironmentDynamicsController Dynamics { get; }
             public VoxelWorld World { get; }
+            public MultiplayerChunkAuthoritySync Authority { get; }
+
+            public VoxelWorld LoadReplacement(WorldGenerationSettings settings)
+            {
+                BlockRegistry registry = BlockRegistry.CreateDefault();
+                VoxelWorld world = new FlatBuilderPreset(registry, settings).Generate();
+                Manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(
+                    registry, settings, world, CreativeWorldGenerationPreset.FlatCreative));
+                return world;
+            }
 
             // Puts the column's topmost block at `surfaceY` so the accumulation path reads that
             // altitude — the fixture stand-in for a peak.

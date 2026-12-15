@@ -4,13 +4,13 @@ using Blockiverse.Core;
 using Blockiverse.Voxel;
 using Unity.Profiling;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
 namespace Blockiverse.Gameplay
 {
     public sealed class VoxelWorldRenderer : MonoBehaviour, Blockiverse.Networking.IVoxelWorldRenderer
     {
-        const int LargeDirtyRebuildWarningThreshold = 8;
+        const int LargeDirtyRebuildWarningThreshold = 2 * DefaultVisualRebuildBudget;
+        double nextRebuildWarning;
 
         static readonly ProfilerMarker RebuildAllMarker = new("Blockiverse.VoxelWorldRenderer.RebuildAll");
         static readonly ProfilerMarker RebuildDirtyMarker = new("Blockiverse.VoxelWorldRenderer.RebuildDirty");
@@ -21,9 +21,8 @@ namespace Blockiverse.Gameplay
         public const int DefaultColliderRebuildBudget = 4;
         public const int DefaultVisualRebuildBudget = 8;
 
-        // How many chunks out from the spawn chunk the deferred initial render eagerly bakes (with
-        // colliders) before the loading screen lifts, so the player lands on solid, collidable
-        // ground while the rest of the world fills in incrementally under the per-frame budgets.
+        // Provide a collidable landing area immediately. The rest of the view is built
+        // incrementally while the loading screen still owns input.
         public const int DefaultSpawnRegionRadiusChunks = 1;
 
         readonly Dictionary<ChunkCoordinate, GameObject> chunkObjects = new();
@@ -39,9 +38,11 @@ namespace Blockiverse.Gameplay
         // rendered, ray-targetable so plants stay harvestable, but excluded from physics contacts
         // so the player walks through grass instead of into it.
         readonly Dictionary<ChunkCoordinate, GameObject> foliageObjects = new();
+        readonly Dictionary<ChunkCoordinate, Mesh> foliageTargetMeshes = new();
         readonly Queue<ChunkCoordinate> pendingFoliageColliderRebuilds = new();
         readonly HashSet<ChunkCoordinate> pendingFoliageColliderSet = new();
         readonly List<ChunkCoordinate> dirtyChunkScratch = new();
+        readonly HashSet<ChunkCoordinate> initialMeshes = new();
         // Reused by ApplyChunkMaterials so reading a renderer's material count costs no allocation.
         readonly List<Material> sharedMaterialScratch = new();
 
@@ -58,6 +59,8 @@ namespace Blockiverse.Gameplay
         // Alpha-cutout clone of the same authored atlas material, shared by leaf canopies
         // (submesh 1 of the chunk mesh) and the foliage child's cross quads.
         Material cutoutMaterial;
+        internal Material SolidMaterial => chunkMaterial;
+        internal Material CutoutMaterial => cutoutMaterial;
         /// <summary>
         /// Repaints every chunk with a different atlas WITHOUT re-meshing.
         ///
@@ -124,11 +127,11 @@ namespace Blockiverse.Gameplay
         public int ColliderRebuildBudget { get; set; } = DefaultColliderRebuildBudget;
         public int VisualRebuildBudget { get; set; } = DefaultVisualRebuildBudget;
 
-        // World-ready gate: true once the spawn area is meshed and collidable. The synchronous
-        // RebuildAll path sets it when the whole world is built; the deferred path sets it after
-        // RebuildSpawnRegion bakes just the spawn neighbourhood, letting the loading screen lift
-        // before the rest of the world has drained in. Configure resets it for the new world.
         public bool SpawnRegionReady { get; private set; }
+
+        // Track the finite first pass separately from ordinary dirty work. Fluids and
+        // vegetation can invalidate already visible chunks while terrain is still loading.
+        public bool InitialViewReady => SpawnRegionReady && initialMeshes.Count == 0;
 
         public void Configure(
             VoxelWorld voxelWorld,
@@ -170,6 +173,7 @@ namespace Blockiverse.Gameplay
 
             // The new world is not walkable until either RebuildAll (synchronous) or
             // RebuildSpawnRegion (deferred) bakes its collision; gate consumers on that.
+            initialMeshes.Clear();
             SpawnRegionReady = false;
 
             if (deferInitialRebuild)
@@ -194,6 +198,7 @@ namespace Blockiverse.Gameplay
                     for (int x = 0; x < ChunkCount(world.Bounds.Width); x++)
                     {
                         ChunkCoordinate chunk = new(x, y, z);
+                        rebuildQueue.ClearDirty(chunk);
                         RebuildChunk(chunk);
                     }
                 }
@@ -203,6 +208,7 @@ namespace Blockiverse.Gameplay
             // every queued collider rebuild rather than throttling the initial bake.
             ProcessPendingColliderRebuilds(int.MaxValue);
 
+            initialMeshes.Clear();
             SpawnRegionReady = true;
             RefreshStats();
 
@@ -221,7 +227,12 @@ namespace Blockiverse.Gameplay
                 for (int z = 0; z < ChunkCount(world.Bounds.Depth); z++)
                 {
                     for (int x = 0; x < ChunkCount(world.Bounds.Width); x++)
-                        rebuildQueue.MarkDirty(new ChunkCoordinate(x, y, z));
+                    {
+                        var chunk = new ChunkCoordinate(x, y, z);
+                        rebuildQueue.MarkDirty(chunk);
+                        if (!SpawnRegionReady)
+                            initialMeshes.Add(chunk);
+                    }
                 }
             }
 
@@ -233,9 +244,8 @@ namespace Blockiverse.Gameplay
         }
 
         // Eagerly meshes and collider-bakes just the chunks around the spawn so the deferred
-        // initial render can drop the player onto solid ground immediately, then lift the loading
-        // screen. The rest of the queued world keeps draining incrementally under the per-frame
-        // budgets. Unlike RebuildAll this deliberately never flushes the whole world's colliders —
+        // initial render can place the player safely. The rest of the world keeps draining
+        // under the per-frame budgets. This only flushes collision in the spawn area —
         // only the spawn neighbourhood's, which is what PendingColliderRebuildCount counts here.
         public void RebuildSpawnRegion(BlockPosition spawn, int radiusChunks = DefaultSpawnRegionRadiusChunks)
         {
@@ -265,6 +275,7 @@ namespace Blockiverse.Gameplay
                         // does not rebuild it a second time.
                         rebuildQueue.ClearDirty(chunk);
                         RebuildChunk(chunk);
+                        initialMeshes.Remove(chunk);
                         bakedChunks++;
                     }
                 }
@@ -290,7 +301,27 @@ namespace Blockiverse.Gameplay
             using ProfilerMarker.AutoScope scope = RebuildDirtyMarker.Auto();
 
             int visualBudget = Math.Max(1, VisualRebuildBudget);
-            rebuildQueue.DrainDirtyChunks(dirtyChunkScratch, visualBudget);
+            if (initialMeshes.Count == 0)
+            {
+                rebuildQueue.DrainDirtyChunks(dirtyChunkScratch, visualBudget);
+            }
+            else
+            {
+                // A frequently updated cell must not take the same slot at the front
+                // of the dirty set on every frame and starve never-rendered terrain.
+                dirtyChunkScratch.Clear();
+                foreach (ChunkCoordinate chunk in initialMeshes)
+                {
+                    dirtyChunkScratch.Add(chunk);
+                    if (dirtyChunkScratch.Count == visualBudget)
+                        break;
+                }
+                foreach (ChunkCoordinate chunk in dirtyChunkScratch)
+                {
+                    initialMeshes.Remove(chunk);
+                    rebuildQueue.ClearDirty(chunk);
+                }
+            }
 
             foreach (ChunkCoordinate chunk in dirtyChunkScratch)
                 RebuildChunk(chunk);
@@ -301,8 +332,12 @@ namespace Blockiverse.Gameplay
 
             RefreshStats();
 
-            if (!Application.isBatchMode && dirtyChunkScratch.Count >= LargeDirtyRebuildWarningThreshold)
+            // A budget-sized batch is routine during world entry. Logging its full
+            // stack every frame can itself dominate the cost of streaming a world.
+            if (!Application.isBatchMode && dirtyChunkScratch.Count >= LargeDirtyRebuildWarningThreshold &&
+                Time.unscaledTimeAsDouble >= nextRebuildWarning)
             {
+                nextRebuildWarning = Time.unscaledTimeAsDouble + 5d;
                 BlockiverseLog.Warning(
                     BlockiverseLogCategory.Renderer,
                     $"Large dirty chunk rebuild: drainedChunks={dirtyChunkScratch.Count} chunks={stats.ChunkCount} triangles={stats.TriangleCount} queuedRebuilds={stats.QueuedRebuildCount}",
@@ -382,7 +417,7 @@ namespace Blockiverse.Gameplay
             return triangleCount;
         }
 
-        static void FillMesh(Mesh mesh, ChunkMeshData data, float boundsPaddingDownY = 0.0f)
+        internal static void FillMesh(Mesh mesh, ChunkMeshData data, float boundsPaddingDownY = 0.0f)
         {
             mesh.Clear();
             mesh.SetVertices(data.Vertices);
@@ -403,8 +438,8 @@ namespace Blockiverse.Gameplay
             mesh.SetColors(data.Colors);
 
             // Use the stream's own normals when it supplies them. RecalculateNormals on the foliage
-            // mesh would derive sideways normals from two intersecting vertical quads, lighting
-            // grass as a pair of walls that read near-black from above; the builder writes explicit
+            // mesh would derive sideways normals from intersecting vertical quads, lighting
+            // grass as walls that read near-black from above; the builder writes explicit
             // up-normals instead. Cube geometry is still happy to be recalculated.
             if (data.Normals != null && data.Normals.Count == data.Vertices.Count)
                 mesh.SetNormals(data.Normals);
@@ -490,6 +525,7 @@ namespace Blockiverse.Gameplay
 
                 foliageObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
                 foliageObject.GetComponent<MeshCollider>().sharedMesh = null;
+                foliageTargetMeshes[chunk].Clear();
                 return;
             }
 
@@ -505,6 +541,9 @@ namespace Blockiverse.Gameplay
             }
 
             FillMesh(mesh, foliageData);
+            // Copy pooled targeting data before the next Build. The existing per-frame
+            // collider budget still controls when PhysX cooks the updated mesh.
+            foliageData.FoliageTargets.Fill(foliageTargetMeshes[chunk]);
             EnqueueFoliageColliderRebuild(chunk);
         }
 
@@ -535,10 +574,8 @@ namespace Blockiverse.Gameplay
             collider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
             collider.excludeLayers = ~0;
 
-            // Deliberately NO TeleportationArea. XRI stops the arc at the first collider with no
-            // registered interactable, so leaving it off is what lets the arc pass through grass
-            // and land on the ground beneath (§4a.4) — the opposite of the water behaviour.
-
+            // The teleport ray ignores this layer and lands on the ground beneath (§4a.4).
+            foliageTargetMeshes[chunk] = new Mesh { name = $"Chunk {chunk} Plant Targets" };
             foliageObjects[chunk] = foliageObject;
             return foliageObject;
         }
@@ -557,10 +594,7 @@ namespace Blockiverse.Gameplay
             if (!foliageObjects.TryGetValue(chunk, out GameObject foliageObject) || foliageObject == null)
                 return false;
 
-            Mesh currentMesh = foliageObject.GetComponent<MeshFilter>().sharedMesh;
-            MeshCollider collider = foliageObject.GetComponent<MeshCollider>();
-
-            AssignColliderMesh(collider, currentMesh);
+            AssignColliderMesh(foliageObject.GetComponent<MeshCollider>(), foliageTargetMeshes[chunk]);
             return true;
         }
 
@@ -637,6 +671,8 @@ namespace Blockiverse.Gameplay
                 if (foliageObject != null)
                     DestroyGeneratedObject(foliageObject.GetComponent<MeshFilter>()?.sharedMesh);
 
+                DestroyGeneratedObject(foliageTargetMeshes[chunk]);
+                foliageTargetMeshes.Remove(chunk);
                 foliageObjects.Remove(chunk);
             }
 
@@ -819,19 +855,11 @@ namespace Blockiverse.Gameplay
             if (!Application.isPlaying)
                 return;
 
-            TeleportationArea area = chunkObject.GetComponent<TeleportationArea>();
-
-            if (area == null)
-                area = chunkObject.AddComponent<TeleportationArea>();
+            if (!chunkObject.TryGetComponent(out VoxelTeleportationArea area))
+                area = chunkObject.AddComponent<VoxelTeleportationArea>();
 
             if (!area.colliders.Contains(chunkCollider))
                 area.colliders.Add(chunkCollider);
-
-            area.matchOrientation = MatchOrientation.WorldSpaceUp;
-            // OnSelectExited: the player releases the thumbstick to commit the teleport.
-            // Teleport Mode and Teleport Select are both bound to thumbstick/y, so OnSelectEntered
-            // would teleport instantly on aim; Exited gives hold-to-aim / release-to-land behavior.
-            area.teleportTrigger = BaseTeleportationInteractable.TeleportTrigger.OnSelectExited;
         }
 
         void RefreshStats()
@@ -872,6 +900,11 @@ namespace Blockiverse.Gameplay
 
                 DestroyGeneratedObject(fluidObject.GetComponent<MeshFilter>()?.sharedMesh);
             }
+
+            foreach (Mesh targets in foliageTargetMeshes.Values)
+                DestroyGeneratedObject(targets);
+
+            foliageTargetMeshes.Clear();
 
             foreach (GameObject foliageObject in foliageObjects.Values)
             {
@@ -919,6 +952,7 @@ namespace Blockiverse.Gameplay
     public sealed class VoxelChunkTarget : MonoBehaviour
     {
         VoxelWorld world;
+        internal VoxelWorld World => world;
 
         public void Configure(VoxelWorld voxelWorld)
         {

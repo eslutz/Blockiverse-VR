@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace Blockiverse.Core
 {
+    public enum SurvivalMiningMethod { Swing, Trigger }
+
     public sealed class BlockiverseComfortSettings : MonoBehaviour
     {
         const float MinSnapTurnDegrees = 15.0f;
@@ -27,6 +29,7 @@ namespace Blockiverse.Core
         [SerializeField] float snapTurnDegrees = 45.0f;
         [SerializeField] bool snapTurnAroundEnabled = true;
         [SerializeField] float uiScale = 1.0f;
+        [SerializeField] bool darkJournal;
         // Comfort-first baseline: the motion tunneling vignette only renders during locomotion, so
         // shipping it on at a low strength reduces nausea without obscuring a static title/menu.
         [SerializeField] bool vignetteEnabled = true;
@@ -49,6 +52,8 @@ namespace Blockiverse.Core
         // the default comfort aid present without making the aperture feel heavy.
         [SerializeField] float vignetteStrength = 0.3f;
         [SerializeField] BlockiverseControllerRole dominantHand = BlockiverseControllerRole.Right;
+        [SerializeField] bool singleControllerEnabled;
+        [SerializeField] BlockiverseControllerRole singleControllerHand = BlockiverseControllerRole.Right;
         [SerializeField] bool toggleToMineEnabled;
         // Off by default: every player is the same size in the world, so the same gaps fit
         // everyone and level design is predictable. Turning it on makes the player's collision
@@ -128,10 +133,26 @@ namespace Blockiverse.Core
         /// </summary>
         public const float FixedStandingEyeHeight = 1.7f;
 
+        // Local accessibility preference. Lighting, host time and save data never change it.
+        public event System.Action<bool> JournalThemeChanged;
+        public event System.Action ControllerLayoutChanged;
+
+        public bool DarkJournal
+        {
+            get => darkJournal;
+            set
+            {
+                if (darkJournal == value)
+                    return;
+                darkJournal = value;
+                JournalThemeChanged?.Invoke(value);
+            }
+        }
+
         public float UiScale
         {
             get => uiScale;
-            set => uiScale = Mathf.Clamp(value, MinUiScale, MaxUiScale);
+            set => uiScale = float.IsFinite(value) ? Mathf.Clamp(value, MinUiScale, MaxUiScale) : 1f;
         }
 
         public bool VignetteEnabled
@@ -155,8 +176,49 @@ namespace Blockiverse.Core
         public BlockiverseControllerRole DominantHand
         {
             get => dominantHand;
-            set => dominantHand = value;
+            set
+            {
+                if (dominantHand == value)
+                    return;
+                dominantHand = value;
+                if (!singleControllerEnabled)
+                    ControllerLayoutChanged?.Invoke();
+            }
         }
+
+        // Keep the two-controller preference intact when switching modes.
+        public bool SingleControllerEnabled
+        {
+            get => singleControllerEnabled;
+            set
+            {
+                if (singleControllerEnabled == value)
+                    return;
+                singleControllerEnabled = value;
+                ControllerLayoutChanged?.Invoke();
+            }
+        }
+
+        public BlockiverseControllerRole SingleControllerHand
+        {
+            get => singleControllerHand;
+            set
+            {
+                var hand = value == BlockiverseControllerRole.Left
+                    ? BlockiverseControllerRole.Left
+                    : BlockiverseControllerRole.Right;
+                if (singleControllerHand == hand)
+                    return;
+                singleControllerHand = hand;
+                if (singleControllerEnabled)
+                    ControllerLayoutChanged?.Invoke();
+            }
+        }
+
+        public BlockiverseControllerRole ActiveControllerHand =>
+            singleControllerEnabled ? singleControllerHand : dominantHand;
+
+        public SurvivalMiningMethod MiningMethod { get; set; }
 
         public bool ToggleToMineEnabled
         {

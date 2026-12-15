@@ -112,6 +112,32 @@ namespace Meta.XR.AI.AgentBridge
         }
 
         /// <summary>
+        /// Store <paramref name="state"/> as the state for a specific caller.
+        /// </summary>
+        /// <param name="callerId">The caller identifier string.</param>
+        /// <param name="state">The state to store.</param>
+        internal void SetStateForCaller(string callerId, ConversationState state)
+        {
+            if (string.IsNullOrEmpty(callerId))
+            {
+                _state = state;
+            }
+            else
+            {
+                var entry = _callerStates.Find(e => e.CallerId == callerId);
+                if (entry == null)
+                {
+                    _callerStates.Add(new CallerStateEntry { CallerId = callerId, State = state });
+                }
+                else
+                {
+                    entry.State = state;
+                }
+            }
+            Save(true);
+        }
+
+        /// <summary>
         /// Clear all per-caller states and the default state.
         /// </summary>
         public void ClearAllStates()
@@ -144,6 +170,9 @@ namespace Meta.XR.AI.AgentBridge
         private static ConversationState? _cachedState;
         private static readonly Dictionary<string, ConversationState> _callerStates = new Dictionary<string, ConversationState>();
         private static readonly object _lock = new object();
+
+        // Set while a ClearAll from another thread waits for the main thread to clear the asset. Guarded by _lock.
+        private static bool _assetClearPending;
 
         static ConversationPersistence()
         {
@@ -178,9 +207,10 @@ namespace Meta.XR.AI.AgentBridge
                     return cachedState;
                 }
 
-                // Load from asset
-                var asset = ConversationStateAsset.instance;
-                var state = asset.GetStateForCaller(normalizedId);
+                // Load from asset, unless a pending ClearAll is about to discard what it holds
+                var state = _assetClearPending
+                    ? new ConversationState()
+                    : ConversationStateAsset.instance.GetStateForCaller(normalizedId);
 
                 // Cache it
                 _callerStates[normalizedId] = state;
@@ -210,7 +240,7 @@ namespace Meta.XR.AI.AgentBridge
             lock (_lock)
             {
                 _callerStates[normalizedId] = state;
-                Save();
+                SyncAssetStateForCaller(normalizedId);
             }
         }
 
@@ -297,37 +327,45 @@ namespace Meta.XR.AI.AgentBridge
             {
                 _callerStates[normalizedId] = new ConversationState();
 
-                ClearAssetStateForCaller(normalizedId);
+                SyncAssetStateForCaller(normalizedId);
             }
         }
 
         /// <summary>
-        /// Clears the asset-level state for a specific caller.
-        /// Dispatches to main thread if needed since Unity serialization APIs
+        /// Stores the caller's cached state object in the asset, so the messages added to it are serialized
+        /// and survive a domain reload. Dispatches to main thread if needed since Unity serialization APIs
         /// can only be called from the main thread.
         /// </summary>
-        private static void ClearAssetStateForCaller(string normalizedId)
+        private static void SyncAssetStateForCaller(string normalizedId)
         {
-            void DoClear()
+            void DoSync()
             {
-                try
+                lock (_lock)
                 {
-                    var asset = ConversationStateAsset.instance;
-                    asset.ClearStateForCaller(normalizedId);
-                }
-                catch (System.Exception ex)
-                {
-                    Log.Error($"Error clearing conversation state: {ex.Message}");
+                    // Store the state cached now: a later call may have replaced it while this was queued.
+                    if (!_callerStates.TryGetValue(normalizedId, out var state))
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        ConversationStateAsset.instance.SetStateForCaller(normalizedId, state);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        Log.Error($"Error saving conversation state: {ex.Message}");
+                    }
                 }
             }
 
             if (IsMainThread())
             {
-                DoClear();
+                DoSync();
             }
             else
             {
-                MainThreadDispatcher.ExecuteOnMainThread(DoClear);
+                MainThreadDispatcher.ExecuteOnMainThread(DoSync);
             }
         }
 
@@ -348,22 +386,34 @@ namespace Meta.XR.AI.AgentBridge
         }
 
         /// <summary>
-        /// Clears all asset-level states.
+        /// Clears all asset-level states, then stores the cached states in the asset.
         /// Dispatches to main thread if needed since Unity serialization APIs
-        /// can only be called from the main thread.
+        /// can only be called from the main thread. Call while holding _lock.
         /// </summary>
         private static void ClearAllAssetStates()
         {
             void DoClear()
             {
-                try
+                lock (_lock)
                 {
-                    var asset = ConversationStateAsset.instance;
-                    asset.ClearAllStates();
-                }
-                catch (System.Exception ex)
-                {
-                    Log.Error($"Error clearing all conversation states: {ex.Message}");
+                    try
+                    {
+                        var asset = ConversationStateAsset.instance;
+                        asset.ClearAllStates();
+                        // Includes the states created while this was queued.
+                        foreach (var entry in _callerStates)
+                        {
+                            asset.SetStateForCaller(entry.Key, entry.Value);
+                        }
+                    }
+                    catch (System.Exception ex)
+                    {
+                        Log.Error($"Error clearing all conversation states: {ex.Message}");
+                    }
+                    finally
+                    {
+                        _assetClearPending = false;
+                    }
                 }
             }
 
@@ -373,6 +423,7 @@ namespace Meta.XR.AI.AgentBridge
             }
             else
             {
+                _assetClearPending = true;
                 MainThreadDispatcher.ExecuteOnMainThread(DoClear);
             }
         }

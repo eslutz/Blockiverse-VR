@@ -21,7 +21,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Meta.XR.Editor.RemoteContent;
@@ -42,6 +41,69 @@ namespace Meta.XR.Editor
     {
         private static readonly string MetaXRDirectory = Path.Combine("Assets", "MetaXR");
 
+        // Stable feature identifier per rule (e.g. "faceTrackingSupport"), declared at the
+        // registration site below and keyed by the task's identity. Adoption/velocity telemetry
+        // (FEATURE_ACTIVE) logs this identifier instead of the verbose human-readable description,
+        // so DS tables are queryable by a stable name. The identifier is chosen explicitly at
+        // registration — it is NOT derived from the description text, so rewording a message never
+        // changes what gets logged.
+        //
+        // Naming convention: the OVRProjectConfig field the rule reads (e.g. "faceTrackingSupport"),
+        // or, for rules that check for a component in the scene rather than a config field, the
+        // component/prefab type name (e.g. "OVRCameraRig"). Once logged, an identifier is a
+        // DS-facing name — renaming one forks the metric, so treat it as append-only.
+        private static readonly Dictionary<Hash128, string> FeatureIdentifiers = new();
+
+        private static readonly List<OVRConfigurationTask> FeatureTasks = new();
+
+        /// <summary>
+        /// The feature-adoption rules registered by this class, in registration order. Tests read
+        /// the real rules from here: <see cref="OVRProjectSetup.SetupTemporaryRegistry"/> hides
+        /// production tasks from the active registry, and re-creating a task from a copy of its
+        /// message text would only assert that the copy still matches the original.
+        /// </summary>
+        internal static IReadOnlyList<OVRConfigurationTask> RegisteredFeatureTasks => FeatureTasks;
+
+        /// <summary>
+        /// Registers a feature-adoption rule and records its stable telemetry identifier.
+        /// Mirrors the subset of <see cref="OVRProjectSetup.AddTask"/> parameters these rules use.
+        /// </summary>
+        private static void AddFeatureTask(
+            string featureIdentifier,
+            OVRProjectSetup.TaskGroup group,
+            Func<BuildTargetGroup, bool> isDone,
+            string message,
+            OVRProjectSetup.TaskLevel level = OVRProjectSetup.TaskLevel.Recommended,
+            BuildTargetGroup platform = BuildTargetGroup.Unknown,
+            Action<BuildTargetGroup> fix = null,
+            string fixMessage = null,
+            Func<BuildTargetGroup, bool> conditionalValidity = null)
+        {
+            var task = OVRProjectSetup.RegisterTask(
+                group: group,
+                isDone: isDone,
+                platform: platform,
+                fix: fix,
+                level: level,
+                message: message,
+                fixMessage: fixMessage,
+                conditionalValidity: conditionalValidity);
+            if (task != null)
+            {
+                FeatureIdentifiers[task.Uid] = featureIdentifier;
+                FeatureTasks.Add(task);
+            }
+        }
+
+        /// <summary>
+        /// Returns the stable telemetry identifier for a feature-adoption rule, so telemetry can log
+        /// that identifier rather than the verbose description.
+        /// </summary>
+        internal static bool TryGetFeatureIdentifier(OVRConfigurationTask task, out string featureIdentifier)
+        {
+            return FeatureIdentifiers.TryGetValue(task.Uid, out featureIdentifier);
+        }
+
         static FeatureActiveRules()
         {
             RegisterAppSpaceWarpTask();
@@ -55,7 +117,6 @@ namespace Meta.XR.Editor
             RegisterEyeTrackingTask();
             RegisterFoveatedRenderingTask();
             RegisterPassthroughTask();
-            RegisterPassthroughOverlayTask();
             RegisterSpatialAnchorsTask();
             RegisterSharedSpatialAnchorsTask();
             RegisterSceneUnderstandingTask();
@@ -69,7 +130,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterAppSpaceWarpTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "applicationSpaceWarp",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Optional,
                 platform: BuildTargetGroup.Android,
@@ -125,7 +187,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterOVRCameraRigTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "OVRCameraRig",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -136,7 +199,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterOVRManagerTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "OVRManager",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -147,7 +211,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterHandTrackingPrefabTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "OVRHandPrefab",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -158,7 +223,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterEyeLevelOrFloorLevelTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "trackingOriginType",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -175,7 +241,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterFloorLevelTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "floorLevelTrackingOrigin",
                 conditionalValidity: _ =>
                 {
                     var ovrManager = OVRProjectSetupUtils.FindComponentInScene<OVRManager>();
@@ -196,7 +263,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterHandTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "handTrackingSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -209,7 +277,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterControllerTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "controllerTrackingSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -222,7 +291,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterEyeTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "eyeTrackingSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -235,7 +305,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterFoveatedRenderingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "foveatedRenderingLevel",
                 conditionalValidity: _ => OVRProjectSetupUtils.FindComponentInScene<OVRManager>() != null,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -247,7 +318,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterPassthroughTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "insightPassthroughSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -259,27 +331,10 @@ namespace Meta.XR.Editor
             );
         }
 
-        private static void RegisterPassthroughOverlayTask()
-        {
-            OVRProjectSetup.AddTask(
-                conditionalValidity: _ =>
-                    OVRProjectSetupUtils.FindComponentInScene<OVRPassthroughLayer>() != null,
-                level: OVRProjectSetup.TaskLevel.Hidden,
-                group: OVRProjectSetup.TaskGroup.Features,
-                isDone: _ =>
-                {
-                    var layers = OVRProjectSetupUtils.FindComponentsInScene<OVRPassthroughLayer>();
-#pragma warning disable CS0618 // Intentional use of deprecated overlayType for feature detection
-                    return layers.Any(layer => layer.overlayType == OVROverlay.OverlayType.Overlay);
-#pragma warning restore CS0618
-                },
-                message: "Use Passthrough overlay for passthrough compositing"
-            );
-        }
-
         private static void RegisterSpatialAnchorsTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "anchorSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -293,7 +348,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterSharedSpatialAnchorsTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "sharedAnchorSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -306,7 +362,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterSceneUnderstandingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "sceneSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -323,7 +380,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterTrackedKeyboardTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "trackedKeyboardSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -336,7 +394,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterBodyTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "bodyTrackingSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -349,7 +408,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterFaceTrackingTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "faceTrackingSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -362,7 +422,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterRenderModelTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "renderModelSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -375,7 +436,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterBoundaryVisibilityTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "boundaryVisibilitySupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,
@@ -388,7 +450,8 @@ namespace Meta.XR.Editor
 
         private static void RegisterColocationSessionTask()
         {
-            OVRProjectSetup.AddTask(
+            AddFeatureTask(
+                "colocationSessionSupport",
                 conditionalValidity: _ => true,
                 level: OVRProjectSetup.TaskLevel.Hidden,
                 group: OVRProjectSetup.TaskGroup.Features,

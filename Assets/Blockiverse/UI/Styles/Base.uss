@@ -1,14 +1,4 @@
-/*
- * Hearthstone — base presentation shared by every Blockiverse UI Toolkit surface.
- * Tokens.uss must be applied alongside this sheet; every value here resolves from it.
- *
- * Extrusion is the load-bearing idea: each surface is lit on its top and left edges and
- * shadowed on its right and bottom, so a control reads as a face of a block rather than a
- * rectangle. That is why there are four border colours per surface instead of one, and why
- * the pressed state inverts them rather than tinting.
- */
-
-/* ── Screen shell ───────────────────────────────────────────────────────── */
+/* Field Journal. Tokens.uss precedes this sheet on every UI Toolkit document. */
 
 .hs-screen {
     flex-grow: 1;
@@ -23,30 +13,22 @@
     border-left-width: var(--hs-edge-width);
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
-    border-top-color: var(--hs-edge-panel-lit);
-    border-left-color: var(--hs-edge-panel-mid);
-    border-right-color: var(--hs-edge-panel-dark);
-    border-bottom-color: var(--hs-edge-panel-deep);
+    border-color: var(--hs-line);
+    border-bottom-color: var(--hs-shadow);
+    border-bottom-width: 5px;
+    border-radius: var(--hs-radius);
 }
 
-/* The header is recessed rather than raised — the light inverts, so the title band reads as
-   cut into the slab. */
 .hs-screen__header {
     flex-shrink: 0;
-    background-color: var(--hs-header);
-    padding-left: var(--hs-space-4);
-    padding-right: var(--hs-space-4);
-    padding-top: var(--hs-space-4);
     padding-bottom: var(--hs-space-3);
     margin-bottom: var(--hs-space-3);
-    border-top-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
-    border-top-color: var(--hs-control);
-    border-bottom-color: var(--hs-void);
+    border-bottom-color: var(--hs-line);
 }
 
 .hs-screen__title {
-    font-size: var(--hs-type-heading);
+    font-size: 46px;
     -unity-font-style: bold;
     color: var(--hs-ink);
 }
@@ -74,67 +56,38 @@
     border-left-width: var(--hs-edge-width);
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
-    border-top-color: var(--hs-edge-control-lit);
-    border-left-color: var(--hs-edge-control-mid);
-    border-right-color: var(--hs-edge-control-dark);
-    border-bottom-color: var(--hs-edge-control-deep);
+    border-color: var(--hs-line);
+    border-radius: var(--hs-radius);
+    -unity-text-align: middle-center;
 }
 
-/* Hover fills and catches ember on the lit edges. Focus outlines in bone and changes nothing
-   else. They co-occur constantly — a ray can sit on one control while focus rests on another —
-   so they must never be confusable. */
-.hs-button:hover {
-    background-color: var(--hs-hover);
-    border-top-color: var(--hs-ember);
-    border-left-color: var(--hs-ember);
-}
-
-.hs-button:focus {
-    border-top-color: var(--hs-focus);
-    border-left-color: var(--hs-focus);
-    border-right-color: var(--hs-focus);
-    border-bottom-color: var(--hs-focus);
-}
-
-/* The only state that changes geometry rather than colour: the light inverts and the control
-   reads as pushed into the slab. It survives being looked at from an angle, which a tint does
-   not. */
-.hs-button:active {
-    background-color: var(--hs-pressed);
-    color: var(--hs-ember-lit);
-    border-top-color: var(--hs-edge-control-dark);
-    border-left-color: var(--hs-edge-control-deep);
-    border-right-color: var(--hs-edge-control-mid);
-    border-bottom-color: var(--hs-edge-control-lit);
-}
-
-/* Contrast drops, opacity holds. 5.20:1 is the floor and this is the pair that sets it. */
-.hs-button:disabled {
-    color: var(--hs-disabled);
-    background-color: var(--hs-muted);
-    opacity: 1;
-    border-top-color: var(--hs-edge-muted-lit);
-    border-left-color: var(--hs-edge-muted-mid);
-    border-right-color: var(--hs-edge-muted-dark);
-    border-bottom-color: var(--hs-edge-muted-deep);
-}
-
-.hs-button--primary {
-    background-color: var(--hs-ember);
-    color: var(--hs-on-ember);
-    -unity-font-style: bold;
-    border-top-color: var(--hs-edge-ember-lit);
-    border-left-color: var(--hs-edge-ember-mid);
-    border-right-color: var(--hs-edge-ember-dark);
-    border-bottom-color: var(--hs-edge-ember-deep);
+.hs-button--primary,
+.hs-button--selected {
+    background-color: var(--hs-accent);
+    color: var(--hs-on-accent);
+    border-color: var(--hs-accent);
 }
 
 .hs-button--danger { color: var(--hs-oxide-text); }
 
-.hs-button--selected {
-    background-color: var(--hs-hover);
-    border-top-color: var(--hs-ember);
-    border-left-color: var(--hs-ember);
+/* Outline without resizing the ray target or losing a primary button's contrast. */
+.hs-button:hover,
+.hs-button:focus {
+    border-color: var(--hs-focus);
+    border-width: 4px;
+}
+
+.hs-button:active {
+    background-color: var(--hs-pressed);
+    color: var(--hs-ink);
+    border-color: var(--hs-accent);
+}
+
+.hs-button:disabled {
+    color: var(--hs-disabled);
+    background-color: var(--hs-muted);
+    border-color: var(--hs-line);
+    opacity: 1;
 }
 
 /* Button-list screens (title, pause, death, settings hub) centre their actions in
@@ -180,6 +133,8 @@
 /* ── Fields ─────────────────────────────────────────────────────────────── */
 
 .hs-field {
+    border-radius: var(--hs-radius);
+    color: var(--hs-ink);
     min-height: var(--hs-control-min-height);
     margin-top: var(--hs-space-2);
     margin-bottom: var(--hs-space-2);
@@ -189,10 +144,7 @@
     border-left-width: var(--hs-edge-width);
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
-    border-top-color: var(--hs-edge-control-lit);
-    border-left-color: var(--hs-edge-control-mid);
-    border-right-color: var(--hs-edge-control-dark);
-    border-bottom-color: var(--hs-edge-control-deep);
+    border-color: var(--hs-line);
 }
 
 /* Focus on every control, not just buttons.
@@ -217,7 +169,8 @@
    both. */
 .hs-field #unity-text-input,
 .hs-field .unity-base-text-field__input {
-    background-color: var(--hs-control);
+    background-color: transparent;
+    border-radius: var(--hs-radius);
     border-top-width: 0;
     border-left-width: 0;
     border-right-width: 0;
@@ -236,7 +189,7 @@
        turned into a failure — the styling silently did nothing while the sheet still loaded. The
        engine's own deprecation text names these as the correct spelling. */
     --unity-cursor-color: var(--hs-ink);
-    --unity-selection-color: var(--hs-focus);
+    --unity-selection-color: var(--hs-selection);
 }
 
 /* Placeholder text must stay distinguishable from a real value, or an empty seed field looks
@@ -246,7 +199,8 @@
 }
 
 .hs-field:focus,
-.hs-field:focus-within {
+.hs-field.hs-field--focused {
+    border-width: 4px;
     border-top-color: var(--hs-focus);
     border-left-color: var(--hs-focus);
     border-right-color: var(--hs-focus);
@@ -256,9 +210,9 @@
 /* Unity tints the focused label/checkmark of a composite control from its own theme
    variables; re-assert the palette so focus never recolours type. */
 .hs-field:focus .unity-base-field__label,
-.hs-field:focus-within .unity-base-field__label,
+.hs-field.hs-field--focused .unity-base-field__label,
 .hs-field:focus .unity-text-element,
-.hs-field:focus-within .unity-text-element {
+.hs-field.hs-field--focused .unity-text-element {
     color: var(--hs-ink);
 }
 
@@ -266,15 +220,13 @@
    The inverted light is what makes an empty slot read as a recess rather than just a darker
    square, which is what keeps a wall of them legible as a grid. */
 .hs-well {
+    border-radius: var(--hs-radius);
     background-color: var(--hs-chip);
     border-top-width: 2px;
     border-left-width: 2px;
     border-right-width: 2px;
     border-bottom-width: 2px;
-    border-top-color: var(--hs-edge-control-dark);
-    border-left-color: var(--hs-edge-control-deep);
-    border-right-color: var(--hs-edge-control-mid);
-    border-bottom-color: var(--hs-edge-control-lit);
+    border-color: var(--hs-line);
 }
 
 /* ── Text ───────────────────────────────────────────────────────────────── */
@@ -309,12 +261,18 @@
    The input is pushed to the trailing edge so every checkbox in a column lines
    up on one axis instead of hanging off the end of ragged labels. */
 
+.hs-field.unity-toggle {
+    padding-left: var(--hs-space-3);
+    padding-right: var(--hs-space-3);
+}
+
 .hs-field .unity-toggle__input {
     flex-grow: 1;
     justify-content: flex-end;
 }
 
 .hs-field .unity-toggle__checkmark {
+    border-radius: 12px;
     width: var(--hs-checkbox-size);
     height: var(--hs-checkbox-size);
     margin-left: var(--hs-space-3);
@@ -327,10 +285,7 @@
     border-left-width: 2px;
     border-right-width: 2px;
     border-bottom-width: 2px;
-    border-top-color: var(--hs-edge-control-dark);
-    border-left-color: var(--hs-edge-control-deep);
-    border-right-color: var(--hs-edge-control-mid);
-    border-bottom-color: var(--hs-edge-control-lit);
+    border-color: var(--hs-line);
 }
 
 /* Checked draws a tick INSIDE the well rather than filling it. A solid ember square
@@ -341,12 +296,9 @@
    already generates for the uGUI checkboxes. */
 .hs-field.unity-toggle:checked .unity-toggle__checkmark {
     background-image: url("/Assets/Blockiverse/Art/Sprites/UI/checkbox_check.png");
-    -unity-background-image-tint-color: var(--hs-ember-lit);
+    -unity-background-image-tint-color: var(--hs-accent);
     background-color: var(--hs-chip);
-    border-top-color: var(--hs-edge-ember-lit);
-    border-left-color: var(--hs-edge-ember-mid);
-    border-right-color: var(--hs-edge-ember-dark);
-    border-bottom-color: var(--hs-edge-ember-deep);
+    border-color: var(--hs-accent);
 }
 
 .hs-field.unity-toggle:disabled .unity-toggle__checkmark {
@@ -367,6 +319,7 @@
 }
 
 .hs-field .unity-base-slider__tracker {
+    border-radius: 12px;
     height: var(--hs-slider-track-height);
     margin-top: var(--hs-slider-track-offset);
     background-color: var(--hs-chip);
@@ -374,31 +327,26 @@
     border-left-width: 2px;
     border-right-width: 2px;
     border-bottom-width: 2px;
-    border-top-color: var(--hs-edge-control-dark);
-    border-left-color: var(--hs-edge-control-deep);
-    border-right-color: var(--hs-edge-control-mid);
-    border-bottom-color: var(--hs-edge-control-lit);
+    border-color: var(--hs-line);
 }
 
 .hs-field .unity-base-slider__dragger {
+    border-radius: 12px;
     width: var(--hs-slider-dragger-width);
     height: var(--hs-slider-dragger-height);
     margin-top: var(--hs-slider-dragger-offset);
-    background-color: var(--hs-control);
+    background-color: var(--hs-accent);
     border-top-width: var(--hs-edge-width);
     border-left-width: var(--hs-edge-width);
     border-right-width: var(--hs-edge-width);
     border-bottom-width: var(--hs-edge-width);
-    border-top-color: var(--hs-edge-control-lit);
-    border-left-color: var(--hs-edge-control-mid);
-    border-right-color: var(--hs-edge-control-dark);
-    border-bottom-color: var(--hs-edge-control-deep);
+    border-color: var(--hs-accent);
 }
 
 .hs-field .unity-base-slider__dragger:hover {
-    background-color: var(--hs-hover);
-    border-top-color: var(--hs-ember);
-    border-left-color: var(--hs-ember);
+    background-color: var(--hs-focus);
+    border-top-color: var(--hs-accent);
+    border-left-color: var(--hs-accent);
 }
 
 /* ── Status ─────────────────────────────────────────────────────────────── */
@@ -441,12 +389,13 @@
 }
 
 .hs-screen__title,
+.hs-display,
 .hs-heading {
     -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/ZillaSlab-SemiBold.ttf");
     -unity-font-style: normal;
 }
 
-.hs-button {
+.hs-semibold, .hs-button {
     -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
 }
 
@@ -462,4 +411,282 @@
 .hs-list__row {
     flex-direction: column;
     margin-bottom: 8px;
+}
+
+
+.hs-kicker {
+    font-size: var(--hs-type-caption);
+    letter-spacing: 1.5px;
+    color: var(--hs-accent);
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+
+.hs-detail {
+    background-color: var(--hs-control);
+    border-radius: var(--hs-radius);
+    padding: var(--hs-space-3);
+    border-left-color: var(--hs-accent);
+    border-left-width: 5px;
+}
+
+.hs-detail .hs-button {
+    background-color: var(--hs-panel);
+}
+.hs-detail .hs-button--primary {
+    background-color: var(--hs-accent);
+    color: var(--hs-on-accent);
+}
+.hs-detail .hs-button:disabled {
+    background-color: var(--hs-muted);
+    color: var(--hs-disabled);
+}
+
+.hs-air {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding: 0;
+    overflow: visible;
+}
+
+.hs-paper {
+    background-color: var(--hs-panel);
+    border-color: var(--hs-line);
+    border-width: var(--hs-edge-width);
+    border-radius: var(--hs-radius);
+    border-bottom-width: 5px;
+    border-bottom-color: var(--hs-shadow);
+}
+
+/* A count is attached to the rim. The center stays clear for the actual item. */
+.hs-slot {
+    flex-grow: 0;
+    flex-shrink: 0;
+    width: 76px;
+    height: 76px;
+    padding: 0;
+    margin: 0;
+    border-width: 2px;
+    border-color: var(--hs-line);
+    border-bottom-width: 4px;
+    border-bottom-color: var(--hs-shadow);
+    border-radius: 48px;
+    background-color: var(--hs-control);
+    overflow: visible;
+    color: var(--hs-ink);
+}
+
+.hs-slot:disabled {
+    background-color: var(--hs-panel);
+    opacity: 1;
+}
+
+.hs-slot.hs-slot--active {
+    background-color: var(--hs-hover);
+    border-color: var(--hs-focus);
+    border-width: 4px;
+}
+
+.hs-slot__icon {
+    position: absolute;
+    top: 11%;
+    left: 11%;
+    bottom: 11%;
+    right: 11%;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.hs-slot__count {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 0 4px;
+    font-size: var(--hs-type-caption);
+    color: var(--hs-ink);
+    background-color: var(--hs-panel);
+    border-radius: 6px;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+
+.hs-slot__pointer {
+    display: none;
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 50%;
+    top: -9px;
+    margin-left: -11px;
+    color: var(--hs-accent);
+}
+
+.hs-slot.hs-button--selected, .hs-slot.hb-slot--selected {
+    border-width: 4px;
+    background-color: var(--hs-control);
+    border-color: var(--hs-accent);
+    translate: 0 -4px;
+}
+
+.hs-button--selected > .hs-slot__pointer, .hb-slot--selected > .hs-slot__pointer {
+    display: flex;
+}
+
+.hs-slot--active > .hs-slot__count {
+    background-color: var(--hs-ink);
+    color: var(--hs-panel);
+}
+
+.hs-name-anchor {
+    position: absolute;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.transfer-bar, .transfer-caption {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.transfer-bar {
+    justify-content: space-between;
+    padding: 10px 0;
+}
+
+.transfer-caption {
+    height: 58px;
+    border-top-width: 2px;
+    border-top-color: var(--hs-line);
+    margin-top: 8px;
+}
+
+.hs-slot.transfer-slot {
+    width: 78px;
+    height: 78px;
+}
+
+.journal-name-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.hs-slot-name {
+    display: none;
+    font-size: var(--hs-type-body);
+    color: var(--hs-accent);
+    padding: var(--hs-space-2) var(--hs-space-3);
+    max-width: 100%;
+    white-space: normal;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+
+
+/* Recipe details share their requirements and status marks with the passive pin. */
+.jr-heading, .jr-ingredient {
+    flex-direction: row;
+    align-items: center;
+}
+
+.jr-heading {
+    padding-bottom: var(--hs-space-2);
+    border-bottom-color: var(--hs-line);
+    border-bottom-width: var(--hs-edge-width);
+}
+.jr-output-art, .jr-ingredient-art {
+    flex-shrink: 0;
+    margin-right: var(--hs-space-2);
+    -unity-background-scale-mode: scale-to-fit;
+}
+.jr-output-art { width: 72px; height: 72px; }
+.jr-ingredient-art { width: 40px; height: 40px; }
+.jr-name, .jr-item {
+    flex-grow: 1;
+    flex-basis: 0;
+    white-space: normal;
+    color: var(--hs-ink);
+}
+.jr-name { font-size: 32px; }
+.jr-item { font-size: 24px; }
+.jr-count {
+    font-size: 24px;
+    color: var(--hs-ink);
+    -unity-text-align: middle-right;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+    margin-left: var(--hs-space-2);
+    flex-shrink: 0;
+}
+.jr-ingredient { min-height: 50px; }
+.jr-marker {
+    width: 21px;
+    height: 21px;
+    color: var(--hs-moss-text);
+    margin-left: var(--hs-space-1);
+    flex-shrink: 0;
+}
+.jr-ingredient--missing .jr-marker, .jr-ingredient--missing .jr-count {
+    color: var(--hs-oxide-text);
+}
+.jr-station, .jr-materials { margin-top: var(--hs-space-2); }
+.jr-material-list { margin-top: var(--hs-space-1); }
+
+
+.jr-compact .jr-name { font-size: 27px; }
+.jr-compact .jr-item, .jr-compact .jr-count { font-size: 21px; }
+.jr-compact .jr-output-art { width: 46px; height: 46px; }
+.jr-compact .jr-ingredient-art { width: 32px; height: 32px; }
+.jr-compact .jr-ingredient { min-height: 40px; }
+
+.hs-spread { flex-direction: row; align-items: stretch; }
+.hs-cover {
+    width: 48%;
+    justify-content: center;
+    align-items: center;
+    margin-right: var(--hs-space-4);
+}
+.hs-cover__art {
+    width: 128px;
+    height: 128px;
+    margin-bottom: var(--hs-space-3);
+    -unity-background-scale-mode: scale-to-fit;
+}
+.hs-cover__summary, .hs-cover .hs-screen__title, .hs-cover .hs-status {
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+.hs-cover__summary { margin-top: var(--hs-space-3); }
+.hs-cover .hs-status {
+    margin-top: var(--hs-space-3);
+    border-left-width: 0;
+    padding-left: 0;
+    font-size: var(--hs-type-body);
+    color: var(--hs-ink);
+}
+.hs-spread .hs-action-list { flex-basis: 0; flex-grow: 1; }
+.hs-spread .hs-action-list .hs-button { white-space: normal; }
+
+/* Shorter pages keep the primary controls together at seated eye height. */
+.journal-heading {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+.journal-columns {
+    flex-direction: row;
+    align-items: flex-start;
+}
+.journal-column {
+    flex-basis: 0;
+    flex-grow: 1;
+    min-width: 0;
+}
+.journal-column--first { margin-right: var(--hs-space-5); }
+.journal-column .unity-base-field__label {
+    color: var(--hs-ink);
+    min-width: 0;
+    font-size: var(--hs-type-body);
+}
+.journal-column .hs-secondary {
+    color: var(--hs-ink);
+    font-size: var(--hs-type-body);
 }

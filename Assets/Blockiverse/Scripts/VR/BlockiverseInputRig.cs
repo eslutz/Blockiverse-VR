@@ -6,7 +6,6 @@ using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
@@ -20,7 +19,7 @@ using Unity.XR.CoreUtils;
 namespace Blockiverse.VR
 {
     [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders - 1)]
-    public sealed class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig
+    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig
     {
         const float DefaultContinuousMoveSpeed = 1.8f;
         const float SprintMoveMultiplier = 2.2f;
@@ -145,7 +144,7 @@ namespace Blockiverse.VR
         public UnityEvent BreakPressed => breakPressed;
         public UnityEvent BreakReleased => breakReleased;
         // Live held-state of the break input (hold-to-mine polls this as a release safety net).
-        public bool IsBreakHeld => cachedBreakAction != null && cachedBreakAction.IsPressed();
+        public bool IsBreakHeld => CanUseToolHand && cachedBreakAction != null && cachedBreakAction.IsPressed();
         public UnityEvent PlacePressed => placePressed;
 
         /// <summary>Whether the trigger should PLACE rather than BREAK this frame.
@@ -182,12 +181,24 @@ namespace Blockiverse.VR
         // the same availability rule as movement instead of AllowWorldInput. AllowWorldInput is
         // false whenever a menu holds focus — which is the entire title mini-world — where the
         // player can walk but previously could neither sprint nor crouch.
-        bool LocomotionModifiersAllowed => !locomotionSuppressed;
+        bool LocomotionModifiersAllowed => !LocomotionSuppressed;
         public TrackedPoseDriver HeadPoseDriver => headPoseDriver;
         public XRBodyTransformer BodyTransformer => bodyTransformer;
         public LocomotionMediator LocomotionMediator => locomotionMediator;
         public ContinuousMoveProvider ContinuousMoveProvider => continuousMoveProvider;
         public TeleportationProvider TeleportationProvider => teleportationProvider;
+
+        internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
+            isActiveAndEnabled && !LocomotionSuppressed && !creativeFlightLocomotionActive && !SwimLocomotionActive &&
+            (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld) &&
+            settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
+
+        void CancelPendingTeleport()
+        {
+            if (teleportationProvider is BlockiverseTeleportationProvider provider)
+                provider.CancelPendingTeleport();
+        }
+
         public SnapTurnProvider SnapTurnProvider => snapTurnProvider;
         public ContinuousTurnProvider ContinuousTurnProvider => continuousTurnProvider;
         public GravityProvider GravityProvider => gravityProvider;
@@ -217,6 +228,11 @@ namespace Blockiverse.VR
         {
             get
             {
+                if (InputSuspended)
+                    return Vector2.zero;
+                if (SingleControllerEnabled)
+                    return singleMove.manualValue;
+
                 string mapName = GetControllerMapName(GetMoveHand());
                 return TryFindAction(mapName, BlockiverseInputActionNames.Move, out InputAction moveAction)
                     ? moveAction.ReadValue<Vector2>()
@@ -225,13 +241,15 @@ namespace Blockiverse.VR
         }
         public bool LocomotionSuppressed
         {
-            get => locomotionSuppressed;
+            get => locomotionSuppressed || InputSuspended;
             set
             {
                 if (locomotionSuppressed == value)
                     return;
 
                 locomotionSuppressed = value;
+                if (value)
+                    CancelPendingTeleport();
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
@@ -305,7 +323,6 @@ namespace Blockiverse.VR
         {
             inputActions = actions;
             ConfigureXriProviderInputs();
-            BlockiverseXrUiInputConfigurator.ConfigureAll(inputActions, GetToolHand());
 
             if (isActiveAndEnabled)
                 inputActions?.Enable();
@@ -359,7 +376,7 @@ namespace Blockiverse.VR
             EnsureXriLocomotionProviders();
             EnsureRayInteractorInputs();
             EnsureFoveatedRenderingController();
-            BlockiverseXrUiInputConfigurator.ConfigureAll(inputActions, GetToolHand());
+            BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
         }
 
         public InputAction FindAction(string mapName, string actionName)
@@ -373,6 +390,9 @@ namespace Blockiverse.VR
 
         public InputAction ResolveJumpActionForCurrentControls()
         {
+            if (InputSuspended || (SingleControllerEnabled && (singlePrimary.Consumed || !CanUseToolHand || locomotionSuppressed)))
+                return null;
+
             return TryFindAction(
                 GetControllerMapName(GetDominantHand()),
                 BlockiverseInputActionNames.PrimaryButton,
@@ -511,6 +531,8 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
+            CancelPendingTeleport();
+            ResetControllerState();
             ClearTransientSprintState();
             ClearTransientCrouchState();
             UnsubscribeLocomotionFeedback();
@@ -520,16 +542,23 @@ namespace Blockiverse.VR
 
         void OnDestroy()
         {
+            ResetControllerState();
             ClearTransientSprintState();
             ClearTransientCrouchState();
             UnsubscribeLocomotionFeedback();
             inputActions?.Disable();
             DisableTrackedPoseDrivers();
+            ReleaseActionReferences();
         }
 
         void Update()
         {
             RefreshCachedActions();
+            if (WaitingForInput())
+                return;
+            UpdatePlaceModifier();
+            if (SingleControllerEnabled)
+                UpdateSingleControllerInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
             UpdateCrouchInput();
@@ -562,11 +591,14 @@ namespace Blockiverse.VR
             BlockiverseControllerRole dominantHand = GetDominantHand();
 
             if (cachedActionAsset == inputActions &&
-                cachedDominantHand == dominantHand)
+                cachedDominantHand == dominantHand &&
+                cachedSingleController == SingleControllerEnabled)
             {
                 return;
             }
 
+            ResetControllerState();
+            cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
             cachedDominantHand = dominantHand;
 
@@ -592,7 +624,10 @@ namespace Blockiverse.VR
             // crouch and swim-down, and the pointer toggle moved to the dominant stick click.
             TryFindAction(dominantMap, BlockiverseInputActionNames.BlockEditingToggle, out cachedBlockEditingToggleAction);
             TryFindAction(dominantMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
-            TryFindAction(supportMap, BlockiverseInputActionNames.Sprint, out cachedSprintAction);
+            TryFindAction(SingleControllerEnabled ? dominantMap : supportMap,
+                BlockiverseInputActionNames.Sprint, out cachedSprintAction);
+            TryFindAction(dominantMap, BlockiverseInputActionNames.PrimaryButton, out cachedPrimaryAction);
+            TryFindAction(dominantMap, BlockiverseInputActionNames.Move, out cachedStickAction);
         }
 
         void UpdateSprintInput()
@@ -606,6 +641,12 @@ namespace Blockiverse.VR
 
             // Dropping out of toggle mode must not leave the player latched into a sprint they
             // can no longer switch off.
+            if (SingleControllerEnabled && (singleClick.Consumed || !CanUseToolHand))
+            {
+                sprintHeld = false;
+                return;
+            }
+
             if (!SprintToggleEnabled)
                 sprintToggled = false;
             else if (cachedSprintAction.WasPressedThisFrame())
@@ -625,6 +666,12 @@ namespace Blockiverse.VR
             {
                 ClearTransientCrouchState();
                 crouchToggled = false;
+                return;
+            }
+
+            if (SingleControllerEnabled && (singleSecondary.Consumed || !CanUseToolHand))
+            {
+                crouchHeld = false;
                 return;
             }
 
@@ -704,13 +751,15 @@ namespace Blockiverse.VR
 
         void UpdateMenu()
         {
+            if (SingleControllerEnabled && GetToolHand() != BlockiverseControllerRole.Left)
+                return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
                 menuPressed?.Invoke();
         }
 
         void UpdateScreensPressed()
         {
-            if (cachedScreensAction != null && cachedScreensAction.WasPressedThisFrame())
+            if (!SingleControllerEnabled && cachedScreensAction != null && cachedScreensAction.WasPressedThisFrame())
                 screensPressed?.Invoke();
         }
 
@@ -718,7 +767,7 @@ namespace Blockiverse.VR
         // the held item behind it — the same gate the place binding uses below.
         void UpdateHotbar()
         {
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (SingleControllerEnabled || !BlockiverseRuntimeState.AllowWorldInput)
                 return;
 
             if (cachedHotbarNextAction != null && cachedHotbarNextAction.WasPressedThisFrame())
@@ -728,42 +777,30 @@ namespace Blockiverse.VR
                 hotbarPreviousPressed?.Invoke();
         }
 
-        void UpdateCreativeBindings()
+        // Resolve grip before reading the same frame's trigger or one-controller chords.
+        void UpdatePlaceModifier()
         {
-            if (!BlockiverseRuntimeState.AllowWorldInput)
+            if (!BlockiverseRuntimeState.AllowWorldInput || !CanUseToolHand || cachedPlaceAction == null)
             {
-                // Menus swallow the grip, so a held modifier would otherwise persist across the
-                // whole menu session and the trigger would still be in place mode on return.
-                placeModifierHeld = false;
-
-                if (cachedBreakAction != null && cachedBreakAction.WasPressedThisFrame())
-                    breakPressed?.Invoke();
-
-                if (cachedBreakAction != null && cachedBreakAction.WasReleasedThisFrame())
-                    breakReleased?.Invoke();
-
+                placeModifierHeld = placeModifierToggled = false;
                 return;
             }
 
-            // The grip is a MODIFIER now, not an action. Resolve it BEFORE the trigger events fire
-            // below — a listener on breakPressed reads PlaceModifierActive to decide break vs place,
-            // and a same-frame grip squeeze must be visible to that read, not lag a frame behind it.
-            if (cachedPlaceAction != null)
-            {
-                if (cachedPlaceAction.WasPressedThisFrame() && PlaceModifierToggleEnabled)
-                    placeModifierToggled = !placeModifierToggled;
-
-                placeModifierHeld = cachedPlaceAction.IsPressed();
-            }
-            else
-            {
-                placeModifierHeld = false;
-            }
-
-            // Leaving toggle mode must not strand the player latched into place mode with no
-            // button that turns it off — the same guard sprint needs for the same reason.
             if (!PlaceModifierToggleEnabled)
                 placeModifierToggled = false;
+            else if (cachedPlaceAction.WasPressedThisFrame())
+                placeModifierToggled = !placeModifierToggled;
+            placeModifierHeld = cachedPlaceAction.IsPressed();
+        }
+
+        void UpdateCreativeBindings()
+        {
+            if (!CanUseToolHand)
+                return;
+
+            // Let a direct grip claim a pickup before a simultaneous trigger can use it.
+            if (BlockiverseRuntimeState.AllowWorldInput && cachedPlaceAction != null && cachedPlaceAction.WasPressedThisFrame())
+                placePressed?.Invoke();
 
             if (cachedBreakAction != null && cachedBreakAction.WasPressedThisFrame())
                 breakPressed?.Invoke();
@@ -771,12 +808,8 @@ namespace Blockiverse.VR
             if (cachedBreakAction != null && cachedBreakAction.WasReleasedThisFrame())
                 breakReleased?.Invoke();
 
-            // PlacePressed still fires so anything that wants the raw grip press keeps working,
-            // after the modifier state above so its own listeners see the same-frame value too.
-            if (cachedPlaceAction != null && cachedPlaceAction.WasPressedThisFrame())
-                placePressed?.Invoke();
-
-            if (cachedBlockEditingToggleAction != null && cachedBlockEditingToggleAction.WasPressedThisFrame())
+            if (!SingleControllerEnabled && BlockiverseRuntimeState.AllowWorldInput &&
+                cachedBlockEditingToggleAction != null && cachedBlockEditingToggleAction.WasPressedThisFrame())
                 blockEditingTogglePressed?.Invoke();
         }
 
@@ -826,6 +859,7 @@ namespace Blockiverse.VR
 
         void EnsureControllerPoseDrivers()
         {
+            leftAnchor = rightAnchor = null;
             foreach (BlockiverseControllerAnchor anchor in GetComponentsInChildren<BlockiverseControllerAnchor>(true))
             {
                 TrackedPoseDriver driver = anchor.GetComponent<TrackedPoseDriver>();
@@ -836,6 +870,10 @@ namespace Blockiverse.VR
                 ConfigureControllerPoseDriverActions(driver, anchor.Role);
                 driver.enabled = true;
                 anchor.Configure(anchor.Role, driver);
+                if (anchor.Role == BlockiverseControllerRole.Left)
+                    leftAnchor = anchor;
+                else
+                    rightAnchor = anchor;
             }
         }
 
@@ -905,7 +943,10 @@ namespace Blockiverse.VR
             if (bodyTransformer == null)
                 bodyTransformer = gameObject.AddComponent<XRBodyTransformer>();
 
-            bodyTransformer.xrOrigin = origin;
+            // XRI's mediator delegates to this same transformer once Awake has run.
+            // Assigning through the mediator during our Awake can precede its own.
+            if (bodyTransformer.xrOrigin != origin)
+                bodyTransformer.xrOrigin = origin;
 
             if (locomotionMediator == null)
                 locomotionMediator = GetComponent<LocomotionMediator>();
@@ -913,14 +954,11 @@ namespace Blockiverse.VR
             if (locomotionMediator == null)
                 locomotionMediator = gameObject.AddComponent<LocomotionMediator>();
 
-            if (Application.isPlaying)
-                locomotionMediator.xrOrigin = origin;
-
             if (teleportationProvider == null)
                 teleportationProvider = GetComponent<TeleportationProvider>();
 
             if (teleportationProvider == null)
-                teleportationProvider = gameObject.AddComponent<TeleportationProvider>();
+                teleportationProvider = gameObject.AddComponent<BlockiverseTeleportationProvider>();
 
             if (continuousMoveProvider == null)
                 continuousMoveProvider = GetComponent<ContinuousMoveProvider>();
@@ -1003,11 +1041,8 @@ namespace Blockiverse.VR
         {
             XROrigin origin = GetComponent<XROrigin>();
 
-            if (bodyTransformer != null)
+            if (bodyTransformer != null && bodyTransformer.xrOrigin != origin)
                 bodyTransformer.xrOrigin = origin;
-
-            if (Application.isPlaying && locomotionMediator != null)
-                locomotionMediator.xrOrigin = origin;
 
             if (teleportationProvider != null)
             {
@@ -1077,6 +1112,13 @@ namespace Blockiverse.VR
 
         void ConfigureXriProviderInputs()
         {
+            if (SingleControllerEnabled)
+            {
+                ConfigureSingleControllerProviders();
+                BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
+                return;
+            }
+
             if (continuousMoveProvider != null)
             {
                 BlockiverseControllerRole moveHand = GetMoveHand();
@@ -1153,7 +1195,7 @@ namespace Blockiverse.VR
                     ResolveJumpActionForCurrentControls());
             }
 
-            BlockiverseXrUiInputConfigurator.ConfigureAll(inputActions, GetToolHand());
+            BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
         }
 
         // Re-wire ray readers from the live InputActionAsset every run. These
@@ -1218,6 +1260,9 @@ namespace Blockiverse.VR
 
                 rayMediator.Configure(this, comfortSettings, interactionRay, teleportRay, rayMediator.Hand, anchor);
             }
+
+            if (Application.isPlaying && TryGetComponent(out BlockiverseCreativeInputBridge bridge))
+                bridge.InvalidateInteractionRayCache();
         }
 
         // The controller transform rides the OpenXR grip pose; Meta's system pointer rides the aim
@@ -1285,12 +1330,12 @@ namespace Blockiverse.VR
                 : BlockiverseControllerRole.Left;
 
         BlockiverseControllerRole GetDominantHand() =>
-            comfortSettings != null ? comfortSettings.DominantHand : BlockiverseControllerRole.Right;
+            comfortSettings != null ? comfortSettings.ActiveControllerHand : BlockiverseControllerRole.Right;
 
         BlockiverseControllerRole GetMoveHand()
         {
             BlockiverseControllerRole dominantHand = GetDominantHand();
-            return OppositeHand(dominantHand);
+            return SingleControllerEnabled ? dominantHand : OppositeHand(dominantHand);
         }
 
         BlockiverseControllerRole GetTurnHand() => GetDominantHand();
@@ -1347,6 +1392,8 @@ namespace Blockiverse.VR
             return (LayerMask)(GetVoxelTargetingLayerMask().value | passableMask);
         }
 
+        public const float BodyRadiusMeters = 0.3f;
+
         public static void ConfigureCharacterController(CharacterController controller)
         {
             if (controller == null)
@@ -1354,7 +1401,7 @@ namespace Blockiverse.VR
 
             // The CharacterControllerBodyManipulator rewrites height/center each move from the camera, so
             // these are starting values; radius/slope/step define how the capsule clears voxel edges.
-            controller.radius = 0.3f;
+            controller.radius = BodyRadiusMeters;
             controller.height = 1.6f;
             controller.center = new Vector3(0.0f, 0.8f, 0.0f);
             controller.slopeLimit = 45.0f;
@@ -1392,6 +1439,7 @@ namespace Blockiverse.VR
             bool controlHandChanged =
                 !comfortApplied ||
                 dominantHand != lastDominantHand ||
+                lastSingleController != SingleControllerEnabled ||
                 turnWithBothHands != lastTurnWithBothHands;
 
             // Update runs hot; only push to the providers when a comfort value actually changed
@@ -1420,6 +1468,7 @@ namespace Blockiverse.VR
             lastSnapTurnDegrees = snapTurnDegrees;
             lastSnapTurnAroundEnabled = snapTurnAroundEnabled;
             lastDominantHand = dominantHand;
+            lastSingleController = SingleControllerEnabled;
             lastTurnWithBothHands = turnWithBothHands;
             lastSprintActive = sprintActive;
             lastSwimming = swimming;
@@ -1427,13 +1476,10 @@ namespace Blockiverse.VR
             lastSwimSpeedFactor = swimSpeedFactor;
 
             if (controlHandChanged)
-            {
                 ConfigureXriProviderInputs();
-                cachedActionAsset = null;
-            }
 
             bool isGlide = mode == BlockiverseLocomotionMode.Glide;
-            bool locomotionAllowed = !locomotionSuppressed && !creativeFlightLocomotionActive;
+            bool locomotionAllowed = !LocomotionSuppressed && !creativeFlightLocomotionActive;
 
             if (continuousMoveProvider != null)
             {
@@ -1478,8 +1524,8 @@ namespace Blockiverse.VR
         {
             bool smoothTurn = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
             bool suppressTurnForUi = IsActiveTurnRayOverUi();
-            bool enableSnapTurn = !locomotionSuppressed && !smoothTurn && !suppressTurnForUi;
-            bool enableContinuousTurn = !locomotionSuppressed && smoothTurn && !suppressTurnForUi;
+            bool enableSnapTurn = !LocomotionSuppressed && !smoothTurn && !suppressTurnForUi;
+            bool enableContinuousTurn = !LocomotionSuppressed && smoothTurn && !suppressTurnForUi;
 
             if (snapTurnProvider != null && snapTurnProvider.enabled != enableSnapTurn)
                 snapTurnProvider.enabled = enableSnapTurn;
@@ -1490,11 +1536,20 @@ namespace Blockiverse.VR
 
         bool IsActiveTurnRayOverUi()
         {
-            XRRayInteractor interactionRay = GetToolHand() == BlockiverseControllerRole.Left
-                ? leftInteractionRay
-                : rightInteractionRay;
+            return RayTargetsUi(ActiveUiHand == BlockiverseControllerRole.Left
+                ? leftInteractionRay : rightInteractionRay);
+        }
 
-            return interactionRay != null && interactionRay.IsOverUIGameObject();
+        // XRI sends world-space UI Toolkit events from its 3D hit on the UIDocument
+        // collider. The legacy EventSystem query alone misses that hit, letting the
+        // same press select a slot and act on the world.
+        public static bool RayTargetsUi(XRRayInteractor interactionRay)
+        {
+            if (interactionRay == null || !interactionRay.isActiveAndEnabled)
+                return false;
+            return interactionRay.IsOverUIGameObject() ||
+                (interactionRay.TryGetCurrent3DRaycastHit(out RaycastHit hit) && hit.collider != null &&
+                 hit.collider.TryGetComponent<UnityEngine.UIElements.UIDocument>(out _));
         }
 
         void SubscribeLocomotionFeedback()
@@ -1546,10 +1601,21 @@ namespace Blockiverse.VR
 
         void PlayTeleportCue()
         {
-            if (audioCuePlayer == null && Application.isPlaying)
-                audioCuePlayer = FindFirstObjectByType<BlockiverseAudioCuePlayer>();
+            if (!isActiveAndEnabled || LocomotionSuppressed)
+                return;
+            BlockiverseRigPlacement.NotifyRelocation(transform);
+            if (gravityProvider != null)
+                gravityProvider.ResetFallForce();
+            if (swimProvider != null)
+                swimProvider.NotifyTeleport();
+            if (TryGetComponent(out BlockiverseLocomotionFeedback footsteps) && footsteps.isActiveAndEnabled)
+                footsteps.PlayTeleportArrival();
 
-            audioCuePlayer?.PlayCue(BlockiverseAudioCue.Footstep);
+            if (SingleControllerEnabled)
+            {
+                GetHapticsForRole(GetToolHand())?.SendPattern(BlockiverseHapticPattern.TeleportLand);
+                return;
+            }
             leftControllerHaptics?.SendPattern(BlockiverseHapticPattern.TeleportLand);
             rightControllerHaptics?.SendPattern(BlockiverseHapticPattern.TeleportLand);
         }
@@ -1594,82 +1660,6 @@ namespace Blockiverse.VR
             }
 
             return false;
-        }
-
-        static XRInputValueReader<Vector2> CreateVector2ActionReader(
-            XRInputValueReader<Vector2> currentReader,
-            string name,
-            InputAction action)
-        {
-            if (ReaderAlreadyTargetsAction(currentReader, action))
-                return currentReader;
-
-            if (action == null)
-                return ReaderAlreadyUnused(currentReader) ? currentReader : CreateUnusedVector2Reader(name);
-
-            // Reference the action rather than owning it (InputAction mode): the rig enables/disables
-            // the whole InputActionAsset, so a reader must not toggle the action's lifecycle. Snap and
-            // continuous turn both read the same Turn action, and disabling the inactive provider must
-            // not disable that shared action for the active one.
-            return new XRInputValueReader<Vector2>(name, XRInputValueReader.InputSourceMode.InputActionReference)
-            {
-                inputActionReference = InputActionReference.Create(action)
-            };
-        }
-
-        static XRInputValueReader<Vector2> CreateUnusedVector2Reader(string name)
-        {
-            return new XRInputValueReader<Vector2>(name, XRInputValueReader.InputSourceMode.Unused);
-        }
-
-        static XRInputButtonReader CreateButtonActionReader(XRInputButtonReader currentReader, string name, InputAction action)
-        {
-            if (ReaderAlreadyTargetsAction(currentReader, action))
-                return currentReader;
-
-            if (action == null)
-            {
-                return ReaderAlreadyUnused(currentReader)
-                    ? currentReader
-                    : new XRInputButtonReader(name, inputSourceMode: XRInputButtonReader.InputSourceMode.Unused);
-            }
-
-            // Reference the live action instead of embedding it (see CreateVector2ActionReader): a direct
-            // InputAction serialized into the prefab loses its map-owned bindings, so the press never reads.
-            return new XRInputButtonReader(name, inputSourceMode: XRInputButtonReader.InputSourceMode.InputActionReference)
-            {
-                inputActionReferencePerformed = InputActionReference.Create(action)
-            };
-        }
-
-        static bool ReaderAlreadyTargetsAction(XRInputValueReader<Vector2> reader, InputAction action)
-        {
-            return action != null &&
-                   reader != null &&
-                   reader.inputSourceMode == XRInputValueReader.InputSourceMode.InputActionReference &&
-                   reader.inputActionReference != null &&
-                   reader.inputActionReference.action == action;
-        }
-
-        static bool ReaderAlreadyTargetsAction(XRInputButtonReader reader, InputAction action)
-        {
-            return action != null &&
-                   reader != null &&
-                   reader.inputSourceMode == XRInputButtonReader.InputSourceMode.InputActionReference &&
-                   reader.inputActionReferencePerformed != null &&
-                   reader.inputActionReferencePerformed.action == action;
-        }
-
-        static bool ReaderAlreadyUnused(XRInputValueReader<Vector2> reader)
-        {
-            return reader != null &&
-                   reader.inputSourceMode == XRInputValueReader.InputSourceMode.Unused;
-        }
-
-        static bool ReaderAlreadyUnused(XRInputButtonReader reader)
-        {
-            return reader != null &&
-                   reader.inputSourceMode == XRInputButtonReader.InputSourceMode.Unused;
         }
     }
 }

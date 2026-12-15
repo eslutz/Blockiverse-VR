@@ -46,7 +46,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
     ///
     /// This class provides an automatic mechanism to host/join local sessions on Start() depending on whether an existing colocation sessions available.
     ///
-    /// For more information about the <see cref="OVRColocationSession"/> API, checkout the [official documentation](https://developers.meta.com/horizon/documentation/unity/unity-colocation-discovery)
+    /// For more information about the <see cref="OVRColocationSession"/> API, checkout the [official documentation](https://developers.meta.com/vr/documentation/unity/unity-colocation-discovery)
     ///
     /// <remarks>If wish to explicitly host / join the session with own game UI, developers could also use several async functions provided to trigger manually.</remarks>
     /// </summary>
@@ -91,9 +91,7 @@ namespace Meta.XR.MultiplayerBlocks.Shared
         #region Lifecyle Events
         private void Awake()
         {
-#pragma warning disable CS0618 // Type or member is obsolete
-            _customMatchmaking = FindObjectOfType<CustomMatchmaking>();
-#pragma warning restore CS0618 // Type or member is obsolete
+            _customMatchmaking = FindAnyObjectByType<CustomMatchmaking>();
             if (_customMatchmaking == null)
             {
                 throw new InvalidOperationException($"{nameof(LocalMatchmaking)}] No {nameof(CustomMatchmaking)} component was found in the scene");

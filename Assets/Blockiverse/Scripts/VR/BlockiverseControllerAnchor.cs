@@ -12,7 +12,7 @@ namespace Blockiverse.VR
     /// <see cref="TrackedPoseDriver"/> on the same GameObject (configured by the rig), so this
     /// component only carries the role used by haptics, avatars, and interaction wiring.
     /// </summary>
-    public sealed class BlockiverseControllerAnchor : MonoBehaviour
+    public sealed class BlockiverseControllerAnchor : MonoBehaviour, IControllerTrackingState
     {
         [SerializeField] BlockiverseControllerRole role;
         [SerializeField] TrackedPoseDriver poseDriver;
@@ -28,7 +28,7 @@ namespace Blockiverse.VR
         {
             get
             {
-                if (poseDriver == null || !poseDriver.enabled)
+                if (!isActiveAndEnabled || poseDriver == null || !poseDriver.isActiveAndEnabled)
                     return false;
 
                 InputAction trackingStateAction = poseDriver.trackingStateInput.action;

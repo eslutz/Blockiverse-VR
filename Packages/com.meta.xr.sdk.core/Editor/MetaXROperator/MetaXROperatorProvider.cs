@@ -27,6 +27,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Meta.XR.AI.AgentBridge;
+using Meta.XR.Editor.ToolingSupport;
+using Meta.XR.Guides.Editor.Welcome;
 using Meta.XR.Editor.UserInterface;
 using Meta.XR.Json;
 using Meta.XR.Editor.UserInterface.RLDS;
@@ -46,6 +48,21 @@ namespace Meta.XR.Editor
         static MetaXROperatorProvider()
         {
             AIToolsSetupRegistry.Register(Instance);
+
+            // The Step-1 CTA depends on two things this provider does not own and that both settle
+            // asynchronously: whether a Meta VR CLI install is in flight (the Welcome card can
+            // start one too) and whether remote content enables direct install at all. Re-render
+            // when either lands, rather than leaving a stale button until the next panel focus.
+            MetaVrCliInstaller.StateChanged += OnMetaVrCliInstallerStateChanged;
+            WelcomeContentManager.OnContentChanged +=
+                AIToolsSetupModel.NotifyProviderStateChanged;
+        }
+
+        private static void OnMetaVrCliInstallerStateChanged()
+        {
+            // The CLI may have just appeared on disk, so the cached "not found" lookup is stale.
+            MetaVrCliXrOperator.ResetProbe();
+            AIToolsSetupModel.NotifyProviderStateChanged();
         }
 
         internal enum TransportMode
@@ -57,6 +74,10 @@ namespace Meta.XR.Editor
         private const string DefaultSSEUrl = "http://localhost:8720/sse";
         private const string SkillsDirectoryName = "Skills";
         private const int VerifyTimeoutMs = 30000;
+
+        // Short budget: removing a legacy entry is best-effort housekeeping and must not stall the
+        // registration it precedes.
+        private const int LegacyCleanupTimeoutMs = 10000;
 
         internal TransportMode SelectedTransport { get; set; } = TransportMode.McpProxy;
         internal bool ShowMcpExplainer { get; set; }
@@ -83,7 +104,7 @@ namespace Meta.XR.Editor
             {
                 new SetupAction
                 {
-                    Label = "Register meta-xr-operator",
+                    Label = "Register metavr (XR Operator)",
                     Order = 10,
                     Execute = RegisterAsync
                 }
@@ -95,21 +116,45 @@ namespace Meta.XR.Editor
             var serviceId = Meta.XR.AI.AgentBridge.Settings.SelectedServiceId.Value;
             var projectRoot = AIToolsSetupModel.GetCurrentProjectRoot();
 
-            // OpenCode has no `mcp add`/`mcp list` CLI (manual-only registration; see
-            // GetRegistrationInfo). Skip CLI verification so we don't spawn a guaranteed-failing
-            // process — or launch OpenCode's interactive TUI on unknown args and hang until
-            // VerifyTimeoutMs. Manual-only setups can't be auto-verified.
-            if (serviceId == OpenCodeService.ServiceId)
-                return false;
+            // The two transports register DIFFERENT server names: McpProxy federates XR Operator's
+            // tools into metavr's own server (registered as "metavr"), while DirectSSE still
+            // registers "meta-xr-operator". Matching the wrong one silently fails verification.
+            var federated = SelectedTransport == TransportMode.McpProxy
+                || MetaVrCliXrOperator.AlwaysRegistersViaProxy(serviceId);
+            var serverName = federated ? MetaVrCliXrOperator.MetavrServerName : OperatorMcpName;
 
-            // Gemini's `mcp list` is unreliable to parse
-            // so read its settings.json directly when present; if no settings file exists, fall
-            // through to `mcp list`. Every other CLI uses `mcp list`, which runs in Unity's
-            // environment (the same one the panel registered from) and so authoritatively reflects
-            // the config actually in use, honoring CODEX_HOME / CLAUDE_CONFIG_DIR, etc.
+            // OpenCode has no `mcp list` CLI, and spawning `opencode` with unknown args launches
+            // its interactive TUI, which hangs until VerifyTimeoutMs. On the federated path metavr
+            // writes opencode.json itself, so read that back instead. DirectSSE remains
+            // manual-only and therefore unverifiable.
+            if (serviceId == OpenCodeService.ServiceId)
+                return federated && OpenCodeConfigHasServer(projectRoot, serverName);
+
+            // Muse Code: no usable `mcp list` CLI, and spawning `muse` may launch its TUI. metavr
+            // writes ~/.config/muse/settings.json itself on the federated path, so read it back.
+            if (serviceId == MuseCodeService.ServiceId)
+                return federated && (MuseConfigHasServer(serverName) ?? false);
+
+            // Read each agent's config file directly instead of spawning a slow `mcp list`; the
+            // paths/keys/scopes mirror what `metavr mcp install <agent>` writes. A null result
+            // means no known config file exists, so we fall through to `mcp list`.
             if (serviceId == GeminiCliService.ServiceId)
             {
-                var fromConfig = GeminiConfigHasOperator(projectRoot);
+                var fromConfig = GeminiConfigHasServer(projectRoot, serverName);
+                if (fromConfig.HasValue)
+                    return fromConfig.Value;
+            }
+
+            if (serviceId == ClaudeCodeService.ServiceId)
+            {
+                var fromConfig = ClaudeConfigHasServer(projectRoot, serverName);
+                if (fromConfig.HasValue)
+                    return fromConfig.Value;
+            }
+
+            if (serviceId == CodexService.ServiceId)
+            {
+                var fromConfig = CodexConfigHasServer(serverName);
                 if (fromConfig.HasValue)
                     return fromConfig.Value;
             }
@@ -118,8 +163,52 @@ namespace Meta.XR.Editor
             var result = await AIToolsSetupModel.RunProcessAsync(
                 resolved, "mcp list", token, VerifyTimeoutMs, projectRoot);
             if (token.IsCancellationRequested) return false;
-            var combined = (result.stdout ?? string.Empty) + "\n" + (result.stderr ?? string.Empty);
-            return result.exitCode >= 0 && !result.timedOut && OperatorAppearsInMcpList(combined);
+            if (result.exitCode < 0 || result.timedOut) return false;
+
+            // Match the registered-server table on stdout only. All four agent CLIs print the
+            // `mcp list` table to stdout; stderr carries warnings/errors, and folding it into
+            // the match let an stderr line that merely mentions the server name (e.g.
+            // "metavr: could not reach ...") read as a successful verification.
+            var listOutput = result.stdout ?? string.Empty;
+            return federated
+                ? MetaVrCliXrOperator.MetavrAppearsInMcpList(listOutput)
+                : OperatorAppearsInMcpList(listOutput);
+        }
+
+        // --- OpenCode config-file check (no `mcp list` CLI to ask) ---
+
+        /// <summary>
+        /// True when an opencode.json (project scope, then user scope) registers
+        /// <paramref name="serverName"/>. OpenCode nests servers under "mcp"; "mcpServers" is also
+        /// accepted so a hand-written config in the more common shape still verifies.
+        /// </summary>
+        private static bool OpenCodeConfigHasServer(string projectRoot, string serverName)
+        {
+            var projectContent = string.IsNullOrEmpty(projectRoot)
+                ? null
+                : ReadFileOrNull(Path.Combine(projectRoot, "opencode.json"));
+            var userContent = ReadFileOrNull(Path.Combine(
+                AIToolsSetupModel.GetUserHome(), ".config", "opencode", "opencode.json"));
+
+            return OpenCodeSettingsContainServer(projectContent, serverName)
+                || OpenCodeSettingsContainServer(userContent, serverName);
+        }
+
+        /// <summary>True when an opencode.json registers <paramref name="serverName"/>.</summary>
+        internal static bool OpenCodeSettingsContainServer(string settingsJson, string serverName)
+        {
+            if (string.IsNullOrEmpty(settingsJson))
+                return false;
+            try
+            {
+                var root = JsonObject.Parse(settingsJson);
+                return root["mcp"]?[serverName] != null
+                    || root["mcpServers"]?[serverName] != null;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         // --- Gemini config-file check (Gemini's `mcp list` is too noisy to parse reliably) ---
@@ -128,7 +217,7 @@ namespace Meta.XR.Editor
 
         // Gemini defaults to project scope; also accept a user-scope registration. Returns null when
         // no settings file exists so the caller falls back to `mcp list`.
-        private static bool? GeminiConfigHasOperator(string projectRoot)
+        private static bool? GeminiConfigHasServer(string projectRoot, string serverName)
         {
             var projectContent = string.IsNullOrEmpty(projectRoot)
                 ? null
@@ -139,24 +228,202 @@ namespace Meta.XR.Editor
             if (projectContent == null && userContent == null)
                 return null;
 
-            return GeminiSettingsContainOperator(projectContent)
-                || GeminiSettingsContainOperator(userContent);
+            return GeminiSettingsContainServer(projectContent, serverName)
+                || GeminiSettingsContainServer(userContent, serverName);
         }
 
         /// <summary>True when a Gemini settings.json registers meta-xr-operator under mcpServers.</summary>
-        internal static bool GeminiSettingsContainOperator(string settingsJson)
+        internal static bool GeminiSettingsContainOperator(string settingsJson) =>
+            GeminiSettingsContainServer(settingsJson, OperatorMcpName);
+
+        /// <summary>True when a Gemini settings.json registers <paramref name="serverName"/>.</summary>
+        internal static bool GeminiSettingsContainServer(string settingsJson, string serverName) =>
+            JsonMcpServersContain(settingsJson, serverName);
+
+        // --- Claude Code config-file check (faster than spawning `claude mcp list`) ---
+
+        // metavr registers Claude at local scope (~/.claude.json projects[cwd].mcpServers); user
+        // scope and .mcp.json are also checked. Null when no config file exists.
+        private static bool? ClaudeConfigHasServer(string projectRoot, string serverName)
         {
-            if (string.IsNullOrEmpty(settingsJson))
+            var claudeJson = ReadFileOrNull(GetClaudeConfigJsonPath());
+            var mcpJson = string.IsNullOrEmpty(projectRoot)
+                ? null
+                : ReadFileOrNull(Path.Combine(projectRoot, ".mcp.json"));
+
+            if (claudeJson == null && mcpJson == null)
+                return null;
+
+            return ClaudeJsonHasServer(claudeJson, projectRoot, serverName)
+                || JsonMcpServersContain(mcpJson, serverName);
+        }
+
+        // $CLAUDE_CONFIG_DIR/.claude.json when set, else ~/.claude.json.
+        private static string GetClaudeConfigJsonPath()
+        {
+            var configDir = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+            var baseDir = string.IsNullOrEmpty(configDir)
+                ? AIToolsSetupModel.GetUserHome()
+                : configDir;
+            return Path.Combine(baseDir, ".claude.json");
+        }
+
+        /// <summary>
+        /// True when a .claude.json registers <paramref name="serverName"/> at user scope
+        /// (mcpServers) or local scope (projects[projectRoot].mcpServers). Project keys are
+        /// path-normalized: Claude stores them with forward slashes even on Windows.
+        /// </summary>
+        internal static bool ClaudeJsonHasServer(
+            string claudeJson, string projectRoot, string serverName)
+        {
+            if (string.IsNullOrEmpty(claudeJson))
                 return false;
             try
             {
-                return JsonObject.Parse(settingsJson)["mcpServers"]?[OperatorMcpName] != null;
+                var root = JsonObject.Parse(claudeJson);
+                if (root["mcpServers"]?[serverName] != null)
+                    return true;
+
+                var projects = root["projects"] as JsonObject;
+                if (string.IsNullOrEmpty(projectRoot) || projects == null)
+                    return false;
+
+                foreach (var project in projects)
+                {
+                    if (PathsEqual(project.Key, projectRoot)
+                        && project.Value?["mcpServers"]?[serverName] != null)
+                        return true;
+                }
+                return false;
             }
             catch
             {
                 return false;
             }
         }
+
+        // --- Codex config-file check (faster than spawning `codex mcp list`) ---
+
+        // metavr writes ~/.codex/config.toml (honors CODEX_HOME); user scope only. Null when absent.
+        private static bool? CodexConfigHasServer(string serverName)
+        {
+            var content = ReadFileOrNull(GetCodexConfigTomlPath());
+            if (content == null)
+                return null;
+            return CodexConfigContainsServer(content, serverName);
+        }
+
+        private static string GetCodexConfigTomlPath()
+        {
+            var codexHome = Environment.GetEnvironmentVariable("CODEX_HOME");
+            var baseDir = string.IsNullOrEmpty(codexHome)
+                ? Path.Combine(AIToolsSetupModel.GetUserHome(), ".codex")
+                : codexHome;
+            return Path.Combine(baseDir, "config.toml");
+        }
+
+        /// <summary>
+        /// True when a Codex config.toml declares the [mcp_servers.<paramref name="serverName"/>]
+        /// table. Anchored to the table header so a sibling like [mcp_servers.meta-xr-operator]
+        /// isn't matched.
+        /// </summary>
+        internal static bool CodexConfigContainsServer(string configToml, string serverName)
+        {
+            if (string.IsNullOrEmpty(configToml))
+                return false;
+            var name = System.Text.RegularExpressions.Regex.Escape(serverName);
+            var pattern = $@"(?m)^\s*\[mcp_servers\.(?:{name}|""{name}"")[\].]";
+            return System.Text.RegularExpressions.Regex.IsMatch(configToml, pattern);
+        }
+
+        // --- Muse Code config-file check (Muse has no usable `mcp list`; read settings.json) ---
+
+        // metavr writes Muse's settings.json (user scope only) with a standard mcpServers map. Null
+        // when the file is absent so VerifyAsync can treat "no file" as "not registered" rather than
+        // spawning `muse`, whose `mcp` subcommand is OAuth-only and whose bare launch opens the
+        // interactive TUI.
+        private static bool? MuseConfigHasServer(string serverName)
+        {
+            var content = ReadFileOrNull(MuseSettingsPathFrom(
+                GetMuseHome(), Environment.GetEnvironmentVariable("XDG_CONFIG_HOME")));
+            if (content == null)
+                return null;
+            return MuseSettingsContainServer(content, serverName);
+        }
+
+        // Mirrors metavr's muse_config_path_from: an absolute XDG_CONFIG_HOME wins, a relative one
+        // is ignored, otherwise <home>/.config. Path is <root>/muse/settings.json.
+        internal static string MuseSettingsPathFrom(string home, string xdgConfigHome)
+        {
+            var root = (!string.IsNullOrEmpty(xdgConfigHome) && Path.IsPathRooted(xdgConfigHome))
+                ? xdgConfigHome
+                : Path.Combine(home, ".config");
+            return Path.Combine(root, "muse", "settings.json");
+        }
+
+        // Mirrors metavr's skills::home() (HOME then USERPROFILE) so the Muse skill and MCP entry
+        // land under the same root.
+        private static string GetMuseHome()
+        {
+            var home = Environment.GetEnvironmentVariable("HOME");
+            if (!string.IsNullOrEmpty(home))
+                return home;
+            var userProfile = Environment.GetEnvironmentVariable("USERPROFILE");
+            if (!string.IsNullOrEmpty(userProfile))
+                return userProfile;
+            return AIToolsSetupModel.GetUserHome();
+        }
+
+        /// <summary>
+        /// True when a Muse settings.json registers <paramref name="serverName"/> under mcpServers
+        /// WITH a `mode` field. metavr always writes "mode":"optional"; an entry missing `mode` is
+        /// Muse's broken `required` default that the installer exists to repair, so it must not
+        /// verify green.
+        /// </summary>
+        internal static bool MuseSettingsContainServer(string settingsJson, string serverName)
+        {
+            if (string.IsNullOrEmpty(settingsJson))
+                return false;
+            try
+            {
+                var entry = JsonObject.Parse(settingsJson)["mcpServers"]?[serverName];
+                return entry != null && entry["mode"] != null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether the pre-install legacy-entry cleanup should spawn the agent CLI. False for agents
+        /// with no `mcp remove` command (OpenCode, Muse Code), where the spawn is useless and can
+        /// stall or launch an interactive TUI.
+        /// </summary>
+        internal static bool ShouldRunLegacyCleanup(string serviceId) =>
+            serviceId != OpenCodeService.ServiceId && serviceId != MuseCodeService.ServiceId;
+
+        /// <summary>True when a JSON document registers mcpServers.<paramref name="serverName"/>.</summary>
+        internal static bool JsonMcpServersContain(string json, string serverName)
+        {
+            if (string.IsNullOrEmpty(json))
+                return false;
+            try
+            {
+                return JsonObject.Parse(json)["mcpServers"]?[serverName] != null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // Separator- and case-insensitive compare (Claude project keys use forward slashes on Windows).
+        private static bool PathsEqual(string a, string b) =>
+            string.Equals(NormalizePath(a), NormalizePath(b), StringComparison.OrdinalIgnoreCase);
+
+        private static string NormalizePath(string path) =>
+            string.IsNullOrEmpty(path) ? string.Empty : path.Replace('\\', '/').TrimEnd('/');
 
         private static string ReadFileOrNull(string path)
         {
@@ -216,21 +483,79 @@ namespace Meta.XR.Editor
 
         public PrerequisiteInstall GetPrerequisiteInstall()
         {
+            // The wizard re-invokes this on every refresh (focus, service change, bridge toggle),
+            // which is the hook we use to notice a CLI or tool installed outside the editor. It is
+            // TTL-throttled, so repeated calls within one UI build reuse the cache instead of
+            // rescanning. Done here rather than on EditorApplication.focusChanged so it can't race
+            // AIToolsSetupWindow.OnFocus (which refreshes step state on the same event) and so no
+            // probe runs while the panel is closed.
+            MetaVrCliXrOperator.InvalidateIfStale();
+
+            var cliInstalled = MetaVrCliXrOperator.IsMetaVrCliInstalled();
+
+            // Only State A consults the direct-install gate, and resolving it walks the resolved
+            // remote content, so don't pay for it once the CLI is present.
+            var directInstall = !cliInstalled && MetaVrCliXrOperator.IsDirectCliInstallAvailable();
+
+            return BuildPrerequisiteInstall(cliInstalled, directInstall);
+        }
+
+        /// <summary>
+        /// Composes the Step-1 descriptor from the two pieces of state that decide it. Split out
+        /// from <see cref="GetPrerequisiteInstall"/> — which reads that state from the filesystem
+        /// and the remote content — so each state's descriptor can be asserted without putting the
+        /// machine into that state.
+        /// </summary>
+        internal static PrerequisiteInstall BuildPrerequisiteInstall(
+            bool metaVrCliInstalled, bool directCliInstallAvailable)
+        {
+            // State A: no Meta VR CLI. Which CTA to show is the Welcome card's decision, read from
+            // the same remote `enableDirectInstall` flag and the same platform check so the two
+            // entry points cannot disagree:
+            //   - enabled  -> "Install Meta VR CLI", running the Welcome card's own installer and
+            //                 then continuing into the XR Operator install (one click, whole step).
+            //   - disabled -> a CtaUrl link to the public prerequisites page, so the panel never
+            //                 pipes a downloaded script into a shell. CtaUrl keeps the step
+            //                 Incomplete: no sticky Error and no false install telemetry.
+            if (!metaVrCliInstalled)
+            {
+                var directInstall = directCliInstallAvailable;
+                return new PrerequisiteInstall
+                {
+                    Label = AIToolsSetupStrings.SubSteps.InstallXROperator,
+                    Description = AIToolsSetupStrings.Descriptions.InstallXROperatorViaCli,
+                    InstalledStatusText = AIToolsSetupStrings.ConnectionStatus.XROperatorInstalled,
+                    NotInstalledStatusText = AIToolsSetupStrings.ConnectionStatus.MetaVrCliNotInstalled,
+                    InstallButtonText = directInstall
+                        ? AIToolsSetupStrings.Buttons.InstallMetaVrCli
+                        : AIToolsSetupStrings.Buttons.DownloadMetaVrCli,
+                    InstallingText = AIToolsSetupStrings.Processing.InstallingMetaVrCli,
+                    IsInstalled = MetaVrCliXrOperator.IsXrOperatorInstalled,
+                    // Exactly one of these is ever set: CtaUrl short-circuits InstallAsync in the
+                    // window's Incomplete branch.
+                    CtaUrl = directInstall ? null : AIToolsSetupStrings.Links.MetaVrCliDownloadUrl,
+                    InstallAsync = directInstall
+                        ? MetaVrCliXrOperator.InstallMetaVrCliAsync
+                        : null
+                };
+            }
+
+            // States B and C: the CLI is present. IsInstalled() drives Incomplete (B) vs Complete
+            // (C); NeedsUpdate adds the Update button on top of Complete. InstallAsync doubles as
+            // the update action, matching how the wizard's onUpdate is wired.
             return new PrerequisiteInstall
             {
-                Label = AIToolsSetupStrings.SubSteps.InstallMcpProxy,
-                Description = AIToolsSetupStrings.Descriptions.InstallMcpProxy,
-                InstalledStatusText = AIToolsSetupStrings.ConnectionStatus.ProxyInstalled,
-                NotInstalledStatusText = AIToolsSetupStrings.ConnectionStatus.ProxyNotInstalled,
-                InstallButtonText = AIToolsSetupStrings.Buttons.InstallMcpProxy,
-                ReinstallButtonText = AIToolsSetupStrings.Buttons.ReinstallMcpProxy,
-                InstallingText = AIToolsSetupStrings.Processing.InstallingProxy,
-                IsInstalled = IsProxyInstalled,
-                InstallAsync = async token =>
-                {
-                    var install = await Task.Run(() => InstallProxy(), token);
-                    return (install.path != null, install.error);
-                }
+                Label = AIToolsSetupStrings.SubSteps.InstallXROperator,
+                Description = AIToolsSetupStrings.Descriptions.InstallXROperatorViaCli,
+                InstalledStatusText = AIToolsSetupStrings.ConnectionStatus.XROperatorInstalled,
+                NotInstalledStatusText = AIToolsSetupStrings.ConnectionStatus.XROperatorNotInstalled,
+                InstallButtonText = AIToolsSetupStrings.Buttons.InstallXROperator,
+                ReinstallButtonText = AIToolsSetupStrings.Buttons.ReinstallXROperator,
+                UpdateButtonText = AIToolsSetupStrings.Buttons.UpdateXROperator,
+                InstallingText = AIToolsSetupStrings.Processing.InstallingXROperator,
+                IsInstalled = MetaVrCliXrOperator.IsXrOperatorInstalled,
+                NeedsUpdate = MetaVrCliXrOperator.XrOperatorNeedsUpdate,
+                InstallAsync = MetaVrCliXrOperator.InstallXrOperatorAsync
             };
         }
 
@@ -238,28 +563,90 @@ namespace Meta.XR.Editor
 
         private async Task<bool> RegisterAsync(SetupContext ctx, CancellationToken token)
         {
-            if (SelectedTransport == TransportMode.McpProxy)
+            if (SelectedTransport == TransportMode.McpProxy
+                || MetaVrCliXrOperator.AlwaysRegistersViaProxy(ctx.ServiceId))
                 return await RegisterProxyAsync(ctx, token);
             return await RegisterSSEAsync(ctx, token);
         }
 
         private async Task<bool> RegisterProxyAsync(SetupContext ctx, CancellationToken token)
         {
-            var proxyPath = GetInstalledProxyPath();
-            if (!File.Exists(proxyPath))
+            var metavr = MetaVrCliXrOperator.FindMetaVrCli();
+            if (metavr == null)
             {
                 UnityEngine.Debug.LogError(
-                    "[MetaXROperator] MCP Proxy is not installed. " +
-                    "Click \"Install MCP Proxy\" in Step 1 of the AI Tools setup wizard.");
+                    "[MetaXROperator] Meta VR CLI is not installed. " +
+                    "Complete the XR Operator install step in the AI Tools setup wizard first.");
                 return false;
             }
 
-            var result = await AIToolsSetupModel.RunProcessAsync(
-                ctx.ServiceExecutable,
-                BuildProxyAddArgs(ctx.ServiceId, $"\"{proxyPath}\""), token,
-                workingDirectory: AIToolsSetupModel.GetCurrentProjectRoot());
+            var projectRoot = AIToolsSetupModel.GetCurrentProjectRoot();
+
+            // Migration cleanup: best-effort removal of a stale meta-xr-operator entry left by the
+            // old bundled-proxy flow, so the agent doesn't end up with both it and metavr.
+            //
+            // Skipped for OpenCode and Muse Code: neither has an `mcp remove` CLI (OpenCode's old
+            // flow was manual-only; Muse's `mcp` subcommand is OAuth login/out only), and spawning
+            // them with unknown args risks launching an interactive TUI that hangs until the
+            // timeout — the same reason VerifyAsync special-cases them. metavr writes their config
+            // itself, so there is nothing to clean up here anyway.
+            //
+            // MUST be try/catch: RunProcessAsync does not return an error code for a missing
+            // executable, it throws. Unguarded, an agent CLI that isn't on Unity's PATH would fail
+            // the whole registration even though `metavr mcp install <agent>` writes the config file
+            // itself and never needs that CLI.
+            if (ShouldRunLegacyCleanup(ctx.ServiceId))
+            {
+                try
+                {
+                    var cleanup = await AIToolsSetupModel.RunProcessAsync(
+                        ctx.ServiceExecutable, MetaVrCliXrOperator.BuildRemoveLegacyEntryArgs(),
+                        token, LegacyCleanupTimeoutMs, projectRoot);
+
+                    // Best-effort housekeeping. A non-zero exit is the only genuine failure
+                    // signal RunProcessAsync surfaces here (it returns rather than throws), so
+                    // leave a breadcrumb — a stale meta-xr-operator entry may persist beside
+                    // metavr (locked/corrupt config), or the CLI simply had nothing to remove.
+                    // Diagnosable rather than fully silent; never fails registration.
+                    if (!cleanup.timedOut && cleanup.exitCode != 0)
+                    {
+                        var detail = string.IsNullOrWhiteSpace(cleanup.stderr)
+                            ? cleanup.stdout : cleanup.stderr;
+                        UnityEngine.Debug.Log(
+                            "[MetaXROperator] Legacy meta-xr-operator cleanup exited " +
+                            $"{cleanup.exitCode} (nothing to remove, or a real failure). {detail}");
+                    }
+                }
+                catch
+                {
+                    // Expected and benign: no legacy entry, or the agent CLI isn't on Unity's
+                    // PATH (metavr writes the config itself and never needs it). Not fatal; not
+                    // logged, so an expected condition doesn't read as a problem.
+                }
+
+                if (token.IsCancellationRequested) return false;
+            }
+
+            var agent = MetaVrCliXrOperator.MetaVrAgentForService(ctx.ServiceId);
+            (int exitCode, string stdout, string stderr, bool timedOut) result;
+            if (agent != null)
+            {
+                result = await AIToolsSetupModel.RunProcessAsync(
+                    metavr, MetaVrCliXrOperator.BuildMcpInstallArgs(agent), token,
+                    workingDirectory: projectRoot);
+            }
+            else
+            {
+                // devmate and anything unmapped: register metavr's stdio server through the
+                // agent's own `mcp add`.
+                result = await AIToolsSetupModel.RunProcessAsync(
+                    ctx.ServiceExecutable,
+                    MetaVrCliXrOperator.BuildFallbackMcpAddArgs($"\"{metavr}\""), token,
+                    workingDirectory: projectRoot);
+            }
+
             if (token.IsCancellationRequested) return false;
-            return result.exitCode == 0 || result.stderr.Contains("already exists");
+            return result.exitCode == 0 || (result.stderr?.Contains("already exists") ?? false);
         }
 
         /// <summary>
@@ -286,7 +673,7 @@ namespace Meta.XR.Editor
                 $"mcp add meta-xr-operator -t sse {DefaultSSEUrl}", token,
                 workingDirectory: AIToolsSetupModel.GetCurrentProjectRoot());
             if (token.IsCancellationRequested) return false;
-            return result.exitCode == 0 || result.stderr.Contains("already exists");
+            return result.exitCode == 0 || (result.stderr?.Contains("already exists") ?? false);
         }
 
         private Task<bool> ActivateAsync(SetupContext ctx, CancellationToken token)
@@ -320,34 +707,67 @@ namespace Meta.XR.Editor
         {
             var serviceId = Meta.XR.AI.AgentBridge.Settings.SelectedServiceId.Value;
 
-            // OpenCode has no `mcp add` CLI — MCP servers are configured by editing opencode.json.
-            // Surface the proxy path to copy plus a link to OpenCode's docs instead of a runnable
-            // command + auto-register button.
-            if (serviceId == OpenCodeService.ServiceId)
+            // DirectSSE is unchanged: it still registers the server under its own name, pointing at
+            // the OpenXR layer's SSE endpoint rather than at metavr.
+            // Services that can't register the SSE server at all (Muse Code) skip this block and
+            // fall through to the proxy command below, so the card still offers a working Run.
+            if (SelectedTransport == TransportMode.DirectSSE
+                && !MetaVrCliXrOperator.AlwaysRegistersViaProxy(serviceId))
             {
+                var sseCommand = $"{serviceExecutable} mcp add {OperatorMcpName} -t sse {DefaultSSEUrl}";
+
+                // OpenCode has no `mcp add` CLI and metavr isn't involved on this path, so it stays
+                // manual: show the command to copy plus OpenCode's docs, with no Run button.
+                if (serviceId == OpenCodeService.ServiceId)
+                {
+                    return new RegistrationInfo
+                    {
+                        Label = AIToolsSetupStrings.Registration.RuntimeToolsLabel,
+                        Description = AIToolsSetupStrings.Registration.RuntimeToolsDescription,
+                        Command = sseCommand,
+                        DocsUrl = AIToolsSetupStrings.Links.OpenCodeMcpDocsUrl,
+                        DocsLinkText = AIToolsSetupStrings.OpenCode.DocsLinkText,
+                        ManualInstructions = AIToolsSetupStrings.OpenCode.ManualInstructions,
+                        ManualOnly = true
+                    };
+                }
+
                 return new RegistrationInfo
                 {
                     Label = AIToolsSetupStrings.Registration.RuntimeToolsLabel,
                     Description = AIToolsSetupStrings.Registration.RuntimeToolsDescription,
-                    Command = GetProxyPathForCommand(),
-                    DocsUrl = AIToolsSetupStrings.Links.OpenCodeMcpDocsUrl,
-                    DocsLinkText = AIToolsSetupStrings.OpenCode.DocsLinkText,
-                    ManualInstructions = AIToolsSetupStrings.OpenCode.ManualInstructions,
-                    ManualOnly = true
+                    Command = sseCommand
                 };
             }
 
-            string command;
-            if (SelectedTransport == TransportMode.DirectSSE)
-                command = $"{serviceExecutable} mcp add meta-xr-operator -t sse {DefaultSSEUrl}";
-            else
-                command = $"{serviceExecutable} {BuildProxyAddArgs(serviceId, GetProxyPathForCommand())}";
+            // McpProxy (federated): register metavr's own MCP server; XR Operator's tools reach the
+            // assistant through it.
+            //
+            // Shown as the bare `metavr`, not the resolved absolute path: this command is for the
+            // user to paste into a terminal, where the CLI is on PATH. The absolute path is long
+            // enough to wrap badly in the narrow command block, and the panel's own execution
+            // resolves the binary independently (RegisterProxyAsync -> FindMetaVrCli) rather than
+            // parsing this string.
+            var agent = MetaVrCliXrOperator.MetaVrAgentForService(serviceId);
+            var command = agent != null
+                ? $"{MetaVrCliXrOperator.MetavrCommandName} " +
+                  MetaVrCliXrOperator.BuildMcpInstallArgs(agent)
+                : $"{serviceExecutable} " + MetaVrCliXrOperator.BuildFallbackMcpAddArgs(
+                    MetaVrCliXrOperator.MetavrCommandName);
 
+            // OpenCode auto-registers on this path: `metavr mcp install open-code -y` writes
+            // opencode.json directly without ever spawning `opencode`, and VerifyAsync reads that
+            // file back — so it no longer needs to be manual-only.
             return new RegistrationInfo
             {
                 Label = AIToolsSetupStrings.Registration.RuntimeToolsLabel,
                 Description = AIToolsSetupStrings.Registration.RuntimeToolsDescription,
-                Command = command
+                Command = command,
+                // Reached with Direct SSE selected only for services that can't register it. The
+                // command then contradicts the selected transport, so explain why.
+                HelperText = SelectedTransport == TransportMode.DirectSSE
+                    ? AIToolsSetupStrings.Registration.ProxyFallbackHelper
+                    : null
             };
         }
 
@@ -369,7 +789,7 @@ namespace Meta.XR.Editor
             return "~/meta-xr-operator/meta-xr-operator-mcp-proxy";
         }
 
-        internal static string FindProxyBinary([CallerFilePath] string sourceFilePath = "")
+        internal static string FindProxyBinary()
         {
             string platformDir;
             string proxyName;
@@ -390,25 +810,13 @@ namespace Meta.XR.Editor
                 proxyName = "meta-xr-operator-mcp-proxy";
             }
 
-            if (string.IsNullOrEmpty(sourceFilePath))
-                return null;
-
-            var scriptDir = Path.GetDirectoryName(sourceFilePath);
-            if (!string.IsNullOrEmpty(scriptDir))
-            {
-                var path = Path.Combine(scriptDir, "Tools~", platformDir, proxyName);
-                if (File.Exists(path))
-                    return path;
-            }
-
-            return null;
+            return MetaXROperatorPaths.GetProxyBinaryPath(platformDir, proxyName);
         }
 
-        internal (string path, string error) InstallProxy()
+        internal (string path, string error) InstallProxy(string sourcePath)
         {
             try
             {
-                var sourcePath = FindProxyBinary();
                 if (sourcePath == null)
                     return (null, AIToolsSetupStrings.Errors.ProxyBinaryNotFound);
 
@@ -448,6 +856,31 @@ namespace Meta.XR.Editor
         {
             var path = GetInstalledProxyPath();
             return path != null && File.Exists(path);
+        }
+
+        // Installed but stale? Compare the on-disk copy against the SDK-bundled binary byte-for-byte.
+        // Returns false when not installed (that's "install", not "update") or when the source can't be
+        // resolved (don't show an Update button we can't satisfy).
+        internal bool ProxyNeedsUpdate()
+        {
+            try
+            {
+                var installedPath = GetInstalledProxyPath();
+                if (installedPath == null || !File.Exists(installedPath))
+                    return false;
+
+                var sourcePath = FindProxyBinary(); // main-thread UPM resolution
+                if (sourcePath == null || !File.Exists(sourcePath))
+                    return false;
+
+                return !FileComparison.ContentsEqual(sourcePath, installedPath);
+            }
+            catch (Exception)
+            {
+                // Never let a detection hiccup (transient IO, resolution failure) break the panel refresh
+                // or nag with a spurious Update button.
+                return false;
+            }
         }
 
         // --- Activation ---
@@ -524,22 +957,6 @@ namespace Meta.XR.Editor
             return null;
         }
 
-        internal static string GetSkillsDestinationForService(string serviceId, string projectRoot)
-        {
-            if (string.IsNullOrEmpty(projectRoot))
-                return null;
-
-            var service = AIServiceRegistry.GetService(serviceId);
-            var subPath = service?.SkillsSubPath ?? Path.Combine(".ai", "skills");
-            var combined = Path.Combine(projectRoot, subPath);
-
-            // SkillsSubPath may use forward slashes (e.g. ".claude/skills"); normalize so the
-            // whole path uses one consistent separator for the platform.
-            return combined
-                .Replace('/', Path.DirectorySeparatorChar)
-                .Replace('\\', Path.DirectorySeparatorChar);
-        }
-
         internal static int CountBundledSkills()
         {
             var sourceDir = FindSkillsDirectory();
@@ -555,7 +972,7 @@ namespace Meta.XR.Editor
         internal static int CountInstalledSkills(string serviceId, string projectRoot)
         {
             var sourceDir = FindSkillsDirectory();
-            var destDir = GetSkillsDestinationForService(serviceId, projectRoot);
+            var destDir = SkillsSupport.GetDestinationForService(serviceId, projectRoot);
             if (sourceDir == null || destDir == null || !Directory.Exists(destDir))
                 return 0;
 
@@ -592,10 +1009,48 @@ namespace Meta.XR.Editor
 
         internal static bool IsSkillInstalled(string skillName, string serviceId, string projectRoot)
         {
-            var destDir = GetSkillsDestinationForService(serviceId, projectRoot);
+            var destDir = SkillsSupport.GetDestinationForService(serviceId, projectRoot);
             if (string.IsNullOrEmpty(destDir))
                 return false;
             return File.Exists(Path.Combine(destDir, skillName, "SKILL.md"));
+        }
+
+        /// <summary>
+        /// True when a skill is installed for the service but its on-disk copy differs from the
+        /// SDK-bundled source, so an update is available. False when the skill isn't installed (that
+        /// is "install", not "update") or when the bundled source can't be resolved — never surface
+        /// an Update we can't satisfy.
+        /// </summary>
+        internal static bool SkillNeedsUpdate(string skillName, string serviceId, string projectRoot)
+        {
+            try
+            {
+                if (!IsSkillInstalled(skillName, serviceId, projectRoot))
+                    return false;
+
+                var sourceDir = FindSkillsDirectory();
+                if (sourceDir == null)
+                    return false;
+
+                var sourceSkillDir = Path.Combine(sourceDir, skillName);
+                if (!Directory.Exists(sourceSkillDir) || !HasSkillEntryFile(sourceSkillDir))
+                    return false;
+
+                var destDir = SkillsSupport.GetDestinationForService(serviceId, projectRoot);
+                if (string.IsNullOrEmpty(destDir))
+                    return false;
+
+                return !SkillDirectoryMatches(sourceSkillDir, Path.Combine(destDir, skillName));
+            }
+            catch (Exception e)
+            {
+                // A detection hiccup (transient IO, resolution failure) must never nag with a
+                // spurious Update button or break the panel refresh. Log it (verbose-gated) so a
+                // persistent failure — e.g. restricted read permissions that keep an available
+                // Update hidden forever — is still diagnosable.
+                MetaXROperatorLog.Warning($"SkillNeedsUpdate('{skillName}') failed: {e}");
+                return false;
+            }
         }
 
         internal (int count, string destination, string error) InstallSkills(
@@ -611,15 +1066,18 @@ namespace Meta.XR.Editor
                 if (sourceDir == null)
                     return (0, null, AIToolsSetupStrings.Errors.SkillsDirectoryNotFound);
 
-                var destDir = GetSkillsDestinationForService(serviceId, projectRoot);
+                var destDir = SkillsSupport.GetDestinationForService(serviceId, projectRoot);
                 Directory.CreateDirectory(destDir);
 
                 var count = 0;
                 foreach (var skillDir in Directory.GetDirectories(sourceDir))
                 {
                     if (!HasSkillEntryFile(skillDir)) continue;
-                    CopySkillDirectory(skillDir,
-                        Path.Combine(destDir, Path.GetFileName(skillDir)));
+                    var skillName = Path.GetFileName(skillDir);
+                    var target = Path.Combine(destDir, skillName);
+
+                    InstallSingleSkill(skillDir, target);
+                    RemovePreRenameCopy(destDir, skillName);
                     count++;
                 }
 
@@ -634,10 +1092,13 @@ namespace Meta.XR.Editor
             }
         }
 
-        internal async Task InstallSkillsManualAsync(string serviceId, Action onStateChanged)
+        internal async Task InstallSkillsManualAsync(
+            string serviceId, Action onStateChanged)
         {
             var projectRoot = AIToolsSetupModel.GetCurrentProjectRoot();
+            var stopwatch = Stopwatch.StartNew();
             var result = await Task.Run(() => InstallSkills(serviceId, projectRoot));
+            stopwatch.Stop();
 
             _skillsInstallServiceId = serviceId;
             if (result.error == null)
@@ -653,6 +1114,19 @@ namespace Meta.XR.Editor
                 SkillsInstallResultSuccess = false;
             }
 
+            // InstallSkills walks the same bundled folders this lists, so it is both the id list and
+            // the attempted total.
+            var bundledSkillNames = GetBundledSkillNames();
+
+            SkillsSupport.SendInstallEvent(
+                AIToolsSetupTelemetryConstants.Subject.Skills,
+                serviceId,
+                result.count,
+                AIToolsSetupTelemetry.FormatSkillIds(bundledSkillNames),
+                stopwatch.ElapsedMilliseconds,
+                result.error,
+                bundledSkillNames.Count);
+
             onStateChanged?.Invoke();
         }
 
@@ -660,6 +1134,48 @@ namespace Meta.XR.Editor
         {
             return File.Exists(Path.Combine(skillDir, "SKILL.md"))
                 || File.Exists(Path.Combine(skillDir, "skill.md"));
+        }
+
+        // The pre-rename directory names migrated to the `hz-` prefix in this change. Only these
+        // are cleaned up, so the installer never removes a folder that was not a renamed SDK skill.
+        private static readonly HashSet<string> PreRenameSkillDirs = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "meta-xr-operator",
+            "meta-xr-operator-coordinates",
+            "meta-xr-operator-grabbed-objects",
+            "meta-xr-operator-hand-tracking",
+            "meta-xr-operator-interaction-grab",
+            "meta-xr-operator-interaction-poke",
+            "meta-xr-operator-unity-cli-workflow",
+            "meta-xr-operator-unity-meta-quest",
+            "meta-xr-operator-unity-test-mechanics",
+        };
+
+        // After installing hz-<base>, remove the pre-rename copy at <base> for the skills this
+        // change renamed. Best-effort so a leftover can never fail the install.
+        internal static void RemovePreRenameCopy(string destDir, string skillName)
+        {
+            if (!skillName.StartsWith("hz-", StringComparison.OrdinalIgnoreCase))
+                return;
+            var legacyName = skillName.Substring(3);
+            if (!PreRenameSkillDirs.Contains(legacyName))
+                return;
+            TryDeleteDirectory(Path.Combine(destDir, legacyName));
+        }
+
+        // Best-effort recursive delete; swallows IO errors so cleanup of a stale or legacy skill
+        // copy never fails the install itself.
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, recursive: true);
+            }
+            catch
+            {
+                // Leave the stale copy rather than aborting the install.
+            }
         }
 
         private static void CopySkillDirectory(string sourceDir, string destDir)
@@ -683,6 +1199,43 @@ namespace Meta.XR.Editor
                 CopySkillDirectory(childDir,
                     Path.Combine(destDir, Path.GetFileName(childDir)));
             }
+        }
+
+        // Overlay SDK content onto any existing install; files the user added are left in place.
+        internal static void InstallSingleSkill(string sourceSkillDir, string target)
+        {
+            CopySkillDirectory(sourceSkillDir, target);
+        }
+
+        // True when every current-source file is present and byte-equal in destDir, under the rules
+        // CopySkillDirectory applies (.meta ignored, skill.md -> SKILL.md). Files and subdirs the
+        // user added themselves are not stale.
+        internal static bool SkillDirectoryMatches(string sourceDir, string destDir)
+        {
+            if (!Directory.Exists(destDir))
+                return false;
+
+            foreach (var file in Directory.GetFiles(sourceDir))
+            {
+                if (file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var fileName = Path.GetFileName(file);
+                if (string.Equals(fileName, "skill.md", StringComparison.OrdinalIgnoreCase))
+                    fileName = "SKILL.md";
+
+                if (!FileComparison.ContentsEqual(file, Path.Combine(destDir, fileName)))
+                    return false;
+            }
+
+            foreach (var childDir in Directory.GetDirectories(sourceDir))
+            {
+                if (!SkillDirectoryMatches(
+                        childDir, Path.Combine(destDir, Path.GetFileName(childDir))))
+                    return false;
+            }
+
+            return true;
         }
 
         // --- Advanced settings UI ---
@@ -834,10 +1387,21 @@ namespace Meta.XR.Editor
 
             var projectRoot = AIToolsSetupModel.GetCurrentProjectRoot();
             var skillNames = GetBundledSkillNames();
+
+            // Compute each skill's install/update status once per render. Both the button state
+            // (the updatable count) and the per-skill list icons derive from this snapshot, so the
+            // recursive byte comparison in SkillNeedsUpdate runs at most once per skill per render
+            // instead of once for the count and again for the list.
+            var installedByName = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            var needsUpdateByName = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var installedCount = 0;
             foreach (var name in skillNames)
             {
-                if (IsSkillInstalled(name, serviceId, projectRoot))
+                var isInstalled = IsSkillInstalled(name, serviceId, projectRoot);
+                installedByName[name] = isInstalled;
+                needsUpdateByName[name] =
+                    isInstalled && SkillNeedsUpdate(name, serviceId, projectRoot);
+                if (isInstalled)
                     installedCount++;
             }
 
@@ -854,30 +1418,38 @@ namespace Meta.XR.Editor
 
             var allInstalled = skillNames.Count > 0 && installedCount == skillNames.Count;
 
+            // Only meaningful once everything is present: while any skill is still missing the CTA
+            // is "Install" (which also refreshes stale ones), so an update count would go unused.
+            var updatableCount = 0;
+            if (allInstalled)
+            {
+                foreach (var name in skillNames)
+                {
+                    if (needsUpdateByName[name])
+                        updatableCount++;
+                }
+            }
+
+            container.Add(SkillsSupport.BuildSectionHeading(AIToolsSetupStrings.Skills.SectionTitle));
+
             var description = new Label(AIToolsSetupStrings.Descriptions.SkillsSection);
             description.AddToClassList(RLDSConstants.Typography.Body2SupportingText);
             description.style.whiteSpace = WhiteSpace.Normal;
             description.style.marginBottom = RLDSConstants.Spacing.SizeSM;
             container.Add(description);
 
-            var destination = GetSkillsDestinationForService(serviceId, projectRoot);
-            if (!string.IsNullOrEmpty(destination))
-            {
-                var destLabel = new Label(
-                    string.Format(AIToolsSetupStrings.Skills.DestinationFormat, destination));
-                destLabel.AddToClassList(RLDSConstants.Typography.Meta);
-                destLabel.style.whiteSpace = WhiteSpace.Normal;
-                destLabel.style.marginBottom = RLDSConstants.Spacing.SizeSM;
+            var destLabel = SkillsSupport.BuildDestinationLabel(
+                SkillsSupport.GetDestinationForService(serviceId, projectRoot));
+            if (destLabel != null)
                 container.Add(destLabel);
-            }
 
             if (skillNames.Count > 0)
             {
-                container.Add(BuildSkillsList(skillNames, serviceId, projectRoot));
+                container.Add(BuildSkillsList(skillNames, installedByName, needsUpdateByName));
                 AddSpacer(container, RLDSConstants.Spacing.SizeSM);
             }
 
-            if (allInstalled)
+            if (allInstalled && updatableCount == 0)
             {
                 // Always confirm the installed state, including across sessions when there was no
                 // install action this session. Rendered as a disabled "Installed" button with a
@@ -906,19 +1478,24 @@ namespace Meta.XR.Editor
             }
             else
             {
-                var installCurrentBtn = new UnityEngine.UIElements.Button(() =>
+                // All present but at least one stale -> Update; otherwise Install (which also
+                // refreshes any already-installed skill, since the copy overwrites).
+                var isUpdate = allInstalled;
+                var actionBtn = new UnityEngine.UIElements.Button(() =>
                     _ = InstallSkillsManualAsync(serviceId, onStateChanged))
                 {
                     text = string.Format(
-                        AIToolsSetupStrings.Buttons.InstallSkillsFormat,
+                        isUpdate
+                            ? AIToolsSetupStrings.Buttons.UpdateSkillsFormat
+                            : AIToolsSetupStrings.Buttons.InstallSkillsFormat,
                         AIServiceRegistry.GetService(serviceId)?.DisplayName ?? serviceId)
                 };
-                installCurrentBtn.AddToClassList(RLDSConstants.Button.SecondarySmall);
-                installCurrentBtn.style.alignSelf = Align.FlexStart;
-                installCurrentBtn.style.marginBottom = RLDSConstants.Spacing.SizeXS;
-                container.Add(installCurrentBtn);
+                actionBtn.AddToClassList(RLDSConstants.Button.SecondarySmall);
+                actionBtn.style.alignSelf = Align.FlexStart;
+                actionBtn.style.marginBottom = RLDSConstants.Spacing.SizeXS;
+                container.Add(actionBtn);
 
-                // Surface a failed/partial result from the last install attempt.
+                // Surface a failed/partial result from the last install/update attempt.
                 if (SkillsInstallResultMessage != null
                     && _skillsInstallServiceId == serviceId
                     && !SkillsInstallResultSuccess)
@@ -929,11 +1506,14 @@ namespace Meta.XR.Editor
         }
 
         /// <summary>
-        /// Two-column list of the bundled skills, each with a status icon: a green check when the
-        /// skill is installed for the selected service, a muted check otherwise.
+        /// Two-column list of the bundled skills, each with a status icon: a muted remove icon when
+        /// the skill isn't installed for the selected service, a green check when it is installed and
+        /// current, and an amber warning when it is installed but an update is available.
         /// </summary>
         private static VisualElement BuildSkillsList(
-            List<string> skillNames, string serviceId, string projectRoot)
+            List<string> skillNames,
+            IReadOnlyDictionary<string, bool> installedByName,
+            IReadOnlyDictionary<string, bool> needsUpdateByName)
         {
             var grid = new VisualElement();
             grid.style.flexDirection = FlexDirection.Row;
@@ -941,7 +1521,8 @@ namespace Meta.XR.Editor
 
             foreach (var name in skillNames)
             {
-                var installed = IsSkillInstalled(name, serviceId, projectRoot);
+                var installed = installedByName[name];
+                var needsUpdate = needsUpdateByName[name];
 
                 var item = new VisualElement();
                 item.style.flexDirection = FlexDirection.Row;
@@ -951,12 +1532,24 @@ namespace Meta.XR.Editor
 
                 var icon = new VisualElement();
                 icon.AddToClassList(RLDSConstants.StatusNotice.Icon);
-                icon.style.backgroundImage = (installed
-                    ? UserInterface.Styles.Contents.CheckMaskIcon
-                    : UserInterface.Styles.Contents.RemoveCircleMaskIcon).Image as Texture2D;
-                icon.style.unityBackgroundImageTintColor = installed
-                    ? RLDSStyles.Colors.TextPositive
-                    : RLDSStyles.Colors.IconSecondary;
+                if (!installed)
+                {
+                    icon.style.backgroundImage =
+                        UserInterface.Styles.Contents.RemoveCircleMaskIcon.Image as Texture2D;
+                    icon.style.unityBackgroundImageTintColor = RLDSStyles.Colors.IconSecondary;
+                }
+                else if (needsUpdate)
+                {
+                    icon.style.backgroundImage =
+                        UserInterface.Styles.Contents.WarningMaskIcon.Image as Texture2D;
+                    icon.style.unityBackgroundImageTintColor = RLDSStyles.Colors.TextWarning;
+                }
+                else
+                {
+                    icon.style.backgroundImage =
+                        UserInterface.Styles.Contents.CheckMaskIcon.Image as Texture2D;
+                    icon.style.unityBackgroundImageTintColor = RLDSStyles.Colors.TextPositive;
+                }
                 icon.style.marginRight = RLDSConstants.Spacing.Size2XS;
                 item.Add(icon);
 
@@ -1019,7 +1612,7 @@ namespace Meta.XR.Editor
             {
                 var deactivateButton = new UnityEngine.UIElements.Button(() =>
                 {
-                    MetaXROperatorActivator.Deactivate();
+                    MetaXROperatorActivator.Deactivate(MetaXROperatorTelemetryConstants.Source.AiToolsSetup);
                     onStateChanged?.Invoke();
                 })
                 {
@@ -1034,7 +1627,7 @@ namespace Meta.XR.Editor
             {
                 var activateButton = new UnityEngine.UIElements.Button(() =>
                 {
-                    MetaXROperatorActivator.Activate();
+                    MetaXROperatorActivator.Activate(MetaXROperatorTelemetryConstants.Source.AiToolsSetup);
                     onStateChanged?.Invoke();
                 })
                 {

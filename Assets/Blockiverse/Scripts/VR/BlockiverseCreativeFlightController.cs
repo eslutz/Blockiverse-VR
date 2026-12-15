@@ -39,7 +39,9 @@ namespace Blockiverse.VR
 
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] CreativeWorldManager worldManager;
+        SceneBinding<CreativeWorldManager> worldBinding;
         [SerializeField] MultiplayerSurvivalSync survivalSync;
+        SceneBinding<MultiplayerSurvivalSync> syncBinding;
         BlockiverseGaitCycle gaitCycle;
         [SerializeField] bool flightEnabledDefault;
         [SerializeField] Transform dominantHandAimSource;
@@ -95,8 +97,10 @@ namespace Blockiverse.VR
                 ClearCachedAimSources();
             }
 
-            worldManager = manager != null ? manager : worldManager;
-            survivalSync = sync != null ? sync : survivalSync;
+            if (manager != null)
+                worldBinding.Assign(ref worldManager, manager);
+            if (sync != null)
+                syncBinding.Assign(ref survivalSync, sync);
             if (Application.isPlaying)
                 ApplyFlightState();
         }
@@ -134,6 +138,17 @@ namespace Blockiverse.VR
             UpdateFlightToggleInput();
             ApplyFlightState();
             TickFlightMotion(Time.deltaTime);
+        }
+
+        // World transitions restore a mode, never velocity or half a double tap.
+        public void ResetForWorld(bool flying)
+        {
+            ReleaseGravityLock();
+            if (locomotionState == LocomotionState.Moving)
+                TryEndLocomotion();
+            verticalVelocity = 0f;
+            ResetToggleInput();
+            SetFlightActive(flying);
         }
 
         public void SetFlightActive(bool active)
@@ -209,15 +224,15 @@ namespace Blockiverse.VR
             if (!Application.isPlaying)
                 return;
 
-            if (worldManager == null)
-                worldManager = FindFirstObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);
+            worldBinding.Resolve(this, ref worldManager, FindObjectsInactive.Include);
 
-            if (survivalSync == null)
-                survivalSync = FindFirstObjectByType<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
+            syncBinding.Resolve(this, ref survivalSync, FindObjectsInactive.Include);
         }
 
         bool IsCreativePlayer()
         {
+            if ((worldBinding.HasBound && worldManager == null) || (syncBinding.HasBound && survivalSync == null))
+                return false;
             if (survivalSync != null)
                 return survivalSync.CurrentMode == PlayerModeState.Creative;
 
@@ -229,15 +244,27 @@ namespace Blockiverse.VR
             return hasExplicitFlightState ? requestedFlightActive : flightEnabledDefault;
         }
 
+        void ResetToggleInput()
+        {
+            jumpHeldLastFrame = lastPressWasTap = false;
+            jumpPressStartedAt = -1f;
+            lastTapEndedAt = -10f;
+        }
+
         void UpdateFlightToggleInput()
         {
-            if (!Application.isPlaying || !BlockiverseRuntimeState.AllowWorldInput)
+            if (!Application.isPlaying || !BlockiverseRuntimeState.AllowWorldInput ||
+                (inputRig != null && inputRig.InputSuspended))
+            {
+                ResetToggleInput();
                 return;
+            }
 
             InputAction jump = ResolveJumpAction();
             if (jump == null)
             {
                 jumpHeldLastFrame = false;
+                lastPressWasTap = false;
                 return;
             }
 
@@ -296,7 +323,7 @@ namespace Blockiverse.VR
 
             InputAction jump = ResolveJumpAction();
             bool riseHeld = jump != null && jump.IsPressed();
-            bool sinkHeld = inputRig != null && inputRig.CrouchActive;
+            bool sinkHeld = inputRig != null && inputRig.CrouchHeldRaw;
             bool sprintActive = inputRig != null && inputRig.SprintActive;
 
             float target = ResolveVerticalTarget(riseHeld, sinkHeld, sprintActive);

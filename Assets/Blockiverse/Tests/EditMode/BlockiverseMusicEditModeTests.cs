@@ -118,6 +118,45 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase(false, false, 50f, 130f)]
+        [TestCase(true, false, 8f, 8f)]
+        [TestCase(false, true, 8f, 8f)]
+        public void EndOfTrackKeepsTheShortDelayForAChangingContext(
+            bool fadingOut, bool changeOnLastFrame, float minDelay, float maxDelay)
+        {
+            var music = new GameObject("Completing music track");
+            var clip = AudioClip.Create("Tail", 2400, 1, 48000, false);
+            try
+            {
+                var controller = music.AddComponent<BlockiverseMusicController>();
+                InvokePrivate(controller, "OnEnable");
+                InvokePrivate(controller, "UpdateContext");
+                var source = music.GetComponentInChildren<AudioSource>();
+                Assert.That(source, Is.Not.Null);
+                // A track whose audio just reached its end retains the clip but
+                // reports isPlaying == false until the controller releases it.
+                source.clip = clip;
+                const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                FieldInfo Field(string name) => typeof(BlockiverseMusicController).GetField(name, flags);
+                if (fadingOut)
+                    Field("switchFadeEndTime").SetValue(controller, Time.time + .2f);
+                if (changeOnLastFrame)
+                    Field("currentContext").SetValue(controller, BlockiverseMusicContext.Day);
+
+                InvokePrivate(controller, "Update");
+
+                Assert.That(source.clip, Is.Null);
+                float delay = (float)Field("nextTrackTime").GetValue(controller) - Time.time;
+                Assert.That(delay, Is.InRange(minDelay - .01f, maxDelay + .01f));
+                Assert.That((float)Field("switchFadeEndTime").GetValue(controller), Is.EqualTo(float.NegativeInfinity));
+            }
+            finally
+            {
+                Object.DestroyImmediate(music);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
         static void InvokePrivate(object target, string methodName)
         {
             MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);

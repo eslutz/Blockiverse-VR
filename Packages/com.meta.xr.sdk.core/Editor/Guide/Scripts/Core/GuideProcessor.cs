@@ -26,6 +26,7 @@ using System.Text.RegularExpressions;
 using Meta.XR.Editor.UserInterface;
 using Meta.XR.Util;
 using UnityEngine;
+using Meta.XR.Compat;
 
 namespace Meta.XR.Guides.Editor
 {
@@ -58,7 +59,7 @@ namespace Meta.XR.Guides.Editor
 
 
         private static List<Assembly> _assemblies;
-        private static List<Assembly> Assemblies => _assemblies ??= AppDomain.CurrentDomain.GetAssemblies()
+        private static List<Assembly> Assemblies => _assemblies ??= OVRUnityObjectCompat.GetLoadedAssemblies()
                 .Where(a => Regex.IsMatch(a.FullName, RegexMatchPattern, RegexOptions.IgnoreCase)).ToList();
 
         private const string RegexMatchPattern = @"\b(Oculus|Meta)\b";

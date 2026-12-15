@@ -2,6 +2,9 @@ namespace Blockiverse.Core
 {
     public static class BlockiverseProject
     {
+        public const string DisplayName = "Blockiverse";
+        // The Editor and desktop builds use this for their existing local profile.
+        // Only Android exports use the Store name as their Unity product name.
         public const string ProductName = "Blockiverse VR";
         public const string CompanyName = "Eric Slutz";
         public const string AndroidApplicationIdentifier = "dev.ericslutz.blockiversevr";

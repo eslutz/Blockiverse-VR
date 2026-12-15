@@ -19,9 +19,6 @@ namespace Blockiverse.UI
         Label messageLabel;
         VisualElement actionsContainer;
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         // Last pushes, kept so a SetActionMenu/SetStatus that lands before Attach (or across
         // a panel rebuild) renders on the next OnAttach. The uGUI menu kept this state in
         // persistent serialized components; UI Toolkit element trees are rebuilt behind the
@@ -70,7 +67,7 @@ namespace Blockiverse.UI
 
             // Same cue at the same moment as BlockiverseActionMenu.InvokeActionAt; the
             // show/hide cues stay with the host's visibility transitions.
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiCancel);
             DispatchAction(actionId);
         }
 

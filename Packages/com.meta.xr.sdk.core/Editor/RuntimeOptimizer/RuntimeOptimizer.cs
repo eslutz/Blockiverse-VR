@@ -66,6 +66,7 @@ using Meta.XR.AI.AgentBridge;
 
 namespace Meta.XR.RuntimeOptimizer.Editor
 {
+#if UNITY_EDITOR_WIN
     /// <summary>
     /// Registers Runtime Optimizer as a first-class tool in the Meta XR Tools dropdown.
     /// </summary>
@@ -138,6 +139,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         private static (bool, string) ComputeEnablement() =>
             IsRuntimeOptimizerEnabled() ? (true, string.Empty) : (false, "Enable in project settings");
     }
+#endif
 
     /// <summary>Provides an editor window for profiling and optimizing Quest application runtime performance.</summary>
     [InitializeOnLoadAttribute]
@@ -231,7 +233,10 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         // New fields for enhanced capture monitoring (T240137389 + T240137791)
         // Used for Bottleneck, What If, and Quick Perf captures
         private DateTime captureStartTime = default(DateTime);
-        private int maxCaptureTimeoutSeconds = 60; // Maximum capture duration (dynamically adjusted for What If)
+        /// <summary>Capture budget outside of What If, which raises it for the length of its countdown.</summary>
+        private const int kDefaultCaptureTimeoutSeconds = 60;
+
+        private int maxCaptureTimeoutSeconds = kDefaultCaptureTimeoutSeconds; // dynamically adjusted for What If
         private bool isActivelyCapturing = false;
 
         private bool isUpdatingScriptDefines = false;
@@ -262,12 +267,25 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         private readonly ConcurrentQueue<(int payloadType, string message)> pendingPayloads =
             new ConcurrentQueue<(int payloadType, string message)>();
 
+        // Freeze-frame screenshots complete on CaptureTool's capture thread. Same reason as
+        // above: EditorApplication.delayCall cannot be subscribed to off the main thread, so
+        // the completion is queued here and drained in Update().
+        private readonly ConcurrentQueue<string> pendingStagingScreenshots =
+            new ConcurrentQueue<string>();
+
         // App launch debouncing
 
         // App launch debouncing (T230481516 - prevent multiple launches from rapid button clicks)
         private DateTime lastLaunchTime = DateTime.MinValue;
         private const float kLaunchCooldownSeconds = 3.0f;
         private bool isLaunchInProgress = false;
+
+        // Keep Layout and Repaint on the same IMGUI control path.
+        private AppConnectionState latchedAppConnectionState = AppConnectionState.NotRunning;
+
+        // A service restart leaves an already-running app uninstrumented until relaunch.
+        private string gpuServicePidAtConnect = "";
+        private bool reportedGpuServiceRestart = false;
 
         private string currentSessionID = "";
         private string metaCoreSDKVersion = "Unknown";
@@ -312,7 +330,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         private const string RenderUnityPercentageKey = "ROUsePercentage";
         private const string EnableDebugLogToConsole = "EnableRODebugLogToConsole";
         private const string ExtraAssetInfo = "RODisplayExtraInfo";
-        private OVRNetwork.OVRNetworkTcpClient client = new OVRNetwork.OVRNetworkTcpClient();
+        private RO.OVRNetwork.OVRNetworkTcpClient client = new RO.OVRNetwork.OVRNetworkTcpClient();
         private int remoteListeningPort = 12345;
         private int headsetOSVersion = 0;
 
@@ -396,11 +414,28 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         }
 #endif
 
+        private const string AdbUnavailableMessage =
+            "Runtime Optimizer could not find ADB, so it cannot reach the headset. " +
+            "Check that the Android Build Support module is installed (Unity Hub > Installs > Add modules) " +
+            "and that the Android SDK path is set correctly in Preferences > External Tools, " +
+            "then reopen this window.";
+
+        // Latches once in OnEnable so the failure is reported a single time, instead of every
+        // Update() tick driving a fresh round of ADB calls that cannot succeed.
+        private bool adbUnavailable;
+
         void OnEnable()
         {
 
             // Toggle the enableLog variable
             RO.Util.logToConsole = EditorPrefs.GetBool(EnableDebugLogToConsole, false);
+
+            adbUnavailable = !CaptureTool.IsAdbAvailable();
+            if (adbUnavailable)
+            {
+                UnityEngine.Debug.LogError("[RuntimeOptimizer] " + AdbUnavailableMessage);
+                return;
+            }
 
             // Load PC Testing mode from EditorPrefs
             pcTestingMode = EditorPrefs.GetBool("PCTestingMode", false);
@@ -428,8 +463,6 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             RO.Util.DebugLog("Runtime Optimizer: New Backstage Item ID: " + newBackstageItemID);
 
             lastSelectedInsight = InsightType.EMPTY_NO_CAPTURES;
-            // ensure python components are installed
-            MetricAPI.RunPythonUtil();
             bool exitCode = CaptureTool.ForwardPort(remoteListeningPort);
             CaptureTool.ValidateAdb();
             RO.Util.DebugLog("Runtime Optimizer: identifier:" + Application.identifier);
@@ -473,17 +506,25 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
         void OnDisable()
         {
-            client.Disconnect();
+            if (adbUnavailable)
+            {
+                return;
+            }
+
+            PerformDisableCleanup(
+                runtimeIsFrozen,
+                client != null && client.Connected,
+                sendUnfreeze: () =>
+                {
+                    RO.Util.DebugLog("[RuntimeOptimizer] Sending unfreeze before window close to prevent app freeze state");
+                    SendToServer("unfreeze");
+                },
+                stopHeadlock: StopHeadlock,
+                disconnect: () => client?.Disconnect()
+            );
             CaptureTool.ReleasePort(remoteListeningPort);
             runtimeServicePID = -1;
             RuntimeOptimizerPlugin.SendEvent("window_disabled", InsightEventDataStr.ToJsonStr("true"));
-
-            // Disconnect when the window is closed
-            if (runtimeIsFrozen)
-            {
-                SendToServer("unfreeze");
-                StopHeadlock();
-            }
 
             // Close GameObjectSelectionWindow if it's open
             var selectionWindow = EditorWindow.GetWindow<GameObjectSelectionWindow>(false, "", false);
@@ -598,14 +639,76 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         }
 #endif
 
+        /// <summary>
+        /// Performs the disable cleanup sequence ensuring unfreeze is sent before disconnect.
+        /// Extracted for testability to verify correct operation ordering.
+        /// </summary>
+        internal static void PerformDisableCleanup(
+            bool isFrozen,
+            bool isClientConnected,
+            Action sendUnfreeze,
+            Action stopHeadlock,
+            Action disconnect)
+        {
+            if (isFrozen && isClientConnected)
+            {
+                sendUnfreeze?.Invoke();
+                stopHeadlock?.Invoke();
+            }
+
+            disconnect?.Invoke();
+        }
+
         void Update()
         {
+            if (adbUnavailable)
+            {
+                return;
+            }
+
             // Drain network payloads queued from the TCP background thread.
             // This runs unconditionally so scan results are processed even when the
             // editor is out of focus (EditorApplication.delayCall stalls in that case).
             while (pendingPayloads.TryDequeue(out var payload))
             {
                 ProcessPayload(payload.payloadType, payload.message);
+            }
+
+            while (pendingStagingScreenshots.TryDequeue(out var screenshotName))
+            {
+                // A corrupt or partially flushed PNG must not throw out of Update(): the
+                // state below would never be reset, so the freeze would stay stuck and the
+                // throw would repeat every editor tick -- the symptom this queue removes.
+                try
+                {
+                    LoadStagingScreenshot(screenshotName);
+                }
+                catch (System.Exception ex)
+                {
+                    RO.Util.DebugLog($"Failed to load staging screenshot {screenshotName}: {ex}");
+                }
+
+                isActivelyCapturing = false;
+                captureStartTime = default(DateTime);
+
+                lock (freezeFrameLock)
+                {
+                    freezeFrameScreenshotComplete = true;
+                }
+                RO.Util.DebugLog($"Screenshot capture completed for frozen frame: {screenshotName}");
+
+                CheckFreezeFrameCompletion();
+
+                needRepait = true;
+            }
+
+            // A capture in flight shows a card with a throbber, and the editor does not repaint
+            // while idle. Without this the card is not drawn until some unrelated event forces a
+            // redraw, measured at 5.5s after the click -- long after the button reads
+            // "Processing..." -- and the throbber then sits on a single frame.
+            if (!string.IsNullOrEmpty(IsCapturingBottlenecks))
+            {
+                Repaint();
             }
 
             if (isUpdatingScriptDefines)
@@ -749,32 +852,49 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     }
                 }
 
-                if (IsDeviceAsleep())
+                // OVRADBTool is not thread-safe, so poll only when no capture is using it.
+                if (!CaptureTool.IsCaptureThreadRunning()
+                    && !reportedGpuServiceRestart
+                    && playerConnected
+                    && !string.IsNullOrEmpty(gpuServicePidAtConnect))
                 {
-                    if (runtimeServicePID != -1 && !sleepNotificationShown)
+                    string gpuServicePidNow = CaptureTool.GpuServicePid();
+                    if (!string.IsNullOrEmpty(gpuServicePidNow) && gpuServicePidNow != gpuServicePidAtConnect)
                     {
-                        RO.Util.DebugLog("Device is asleep, resetting connection state");
-                        EditorUtility.DisplayDialog(
-                            "Device Disconnected",
-                            "The device appears to be asleep and has been disconnected.",
-                            "OK"
-                        );
-                        runtimeServicePID = -1;
-                        sleepNotificationShown = true;
-                        needRepait = true;
-                        // Cancel any active capture operation when device sleeps (T241267036)
-                        // Check all capture states, not just isActivelyCapturing, to prevent
-                        // getting stuck in "Processing..." when power button is pressed mid-capture
-                        if (isActivelyCapturing || IsCapturingBottlenecks != "" || isCapturingWhatIf || freezeFrameInProgress || capturingForStaging)
-                        {
-                            CancelCurrentCapture("Device entered sleep mode during capture. Please wake the device and try again.", "device_sleep");
-                        }
+                        reportedGpuServiceRestart = true;
+                        RO.Util.DebugLogWarning(
+                            "The GPU profiling service restarted (" + gpuServicePidAtConnect + " -> " +
+                            gpuServicePidNow + ") after this app started, so the app is no longer " +
+                            "instrumented: Bottleneck Analysis will report 0.00ms GPU and What If " +
+                            "will return no rows. Press Launch to relaunch under the new service.");
                     }
                 }
-                else
+
+                if (!CaptureTool.IsCaptureThreadRunning())
                 {
-                    // Device is awake - reset the notification flag so it can be shown again on next sleep
-                    sleepNotificationShown = false;
+                    if (IsDeviceAsleep())
+                    {
+                        if (runtimeServicePID != -1 && !sleepNotificationShown)
+                        {
+                            RO.Util.DebugLog("Device is asleep, resetting connection state");
+                            EditorUtility.DisplayDialog(
+                                "Device Disconnected",
+                                "The device appears to be asleep and has been disconnected.",
+                                "OK"
+                            );
+                            runtimeServicePID = -1;
+                            sleepNotificationShown = true;
+                            needRepait = true;
+                            if (isActivelyCapturing || IsCapturingBottlenecks != "" || isCapturingWhatIf || freezeFrameInProgress || capturingForStaging)
+                            {
+                                CancelCurrentCapture("Device entered sleep mode during capture. Please wake the device and try again.", "device_sleep");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        sleepNotificationShown = false;
+                    }
                 }
 
                 lastTimeAdbValidate = now;
@@ -871,7 +991,9 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         }
 
         /// <summary>Opens the Quest Runtime Optimizer editor window from the Meta menu.</summary>
-        [MenuItem("Meta/Tools/Runtime optimizer", false, 1)]
+#if UNITY_EDITOR_WIN
+        [MenuItem("Window/Meta/Tools/Runtime optimizer", false, 2301)]
+#endif
         public static void ShowWindow()
         {
             ShowWindow("Menu Item");
@@ -897,7 +1019,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             // Open Manual
             if (GUILayout.Button(Styles.helpButtonContent, EditorStyles.toolbarButton))
             {
-                Application.OpenURL("https://developers.meta.com/horizon/documentation/unity/unity-quest-runtime-optimizer/");
+                Application.OpenURL("https://developers.meta.com/vr/documentation/unity/unity-quest-runtime-optimizer/");
                 RuntimeOptimizerPlugin.SendEvent("help_manual_opened", InsightEventDataStr.ToJsonStr(""));
             }
 
@@ -1032,7 +1154,6 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
             int connectionDeviceCount = CaptureTool.ConnectedDeviceCount();
             AppConnectionState currentConnectionState = GetAppConnectionState();
-            RO.Util.DebugLog($"DrawConnectionSetting: DeviceCount={connectionDeviceCount}, IsCapturing={IsCapturingBottlenecks}, playerConnected={playerConnected}, runtimeServicePID={runtimeServicePID}, lastKnownPID={CaptureTool.lastKnownPID}, AppConnectionState={currentConnectionState}");
 
             // FIXED LOGIC: Handle PC Testing Mode separately from device mode
             if (pcTestingMode)
@@ -1432,7 +1553,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         }
 
 
-        private void CancelCurrentCapture(string errorMessage, string failureReason = "device_disconnection", bool showDialog = true)
+        private void CancelCurrentCapture(string errorMessage, string failureReason = "device_disconnection")
         {
             bool wasCapturing = isActivelyCapturing || IsCapturingBottlenecks != "" || isCapturingWhatIf || capturingForStaging;
             // Reset capture state for both Bottleneck Analysis and What If Analysis
@@ -1506,10 +1627,24 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                 RO.Util.DebugLog($"Capture failed due to {failureReason} but device may still be connected - keeping UI enabled for retry");
             }
 
-            // Show error dialog to user (optional)
-            if (showDialog)
+            // Avoid a modal that would block future connection attempts.
+            bool causeUnexplained = failureReason == "capture_timeout";
+            bool appWentAway = causeUnexplained &&
+                (client == null ||
+                 client.connectionState != RO.OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected);
+
+            string reported = appWentAway
+                ? "the app stopped running during the capture. " + errorMessage
+                : errorMessage;
+
+            string capturedMessage = "Capture failed [" + failureReason + "]: " + reported;
+            if (failureReason == "app_relaunch")
             {
-                EditorUtility.DisplayDialog("Capture Failed", errorMessage, "OK");
+                RO.Util.DebugLogWarning(capturedMessage);
+            }
+            else
+            {
+                RO.Util.DebugLogError(capturedMessage);
             }
 
             // Enhanced event logging with specific failure reasons
@@ -1529,7 +1664,6 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
                 string eventJson = InsightEventDataStr.ToJsonStr(JsonUtility.ToJson(failureEventData));
                 RuntimeOptimizerPlugin.SendEvent($"capture_failed_{failureReason}", eventJson);
-                RO.Util.DebugLogError($"Capture failed - Reason: {failureReason}, Message: {errorMessage}");
             }
         }
 
@@ -2262,7 +2396,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     {
                         // Stop the timer when we reach zero
                         // NOTE: Don't unfreeze automatically - let user control when to unfreeze
-                        StopCountdownTimer();
+                        StopCountdownTimer(restoreTimeout: false);
                         // StopHeadlock(); // Removed automatic unfreeze
                     }
                 },
@@ -2271,13 +2405,21 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                 1000); // 1000ms = 1 second
         }
 
-        private void StopCountdownTimer()
+        private void StopCountdownTimer(bool restoreTimeout = true)
         {
             if (countdownTimer != null)
             {
                 countdownTimer.Dispose();
                 countdownTimer = null;
             }
+
+            if (!restoreTimeout)
+            {
+                return;
+            }
+
+            // Do not leak the What-If timeout into later captures.
+            maxCaptureTimeoutSeconds = kDefaultCaptureTimeoutSeconds;
         }
 
 
@@ -2303,6 +2445,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             }
             // Update last freeze time
             lastFreezeFrameTime = DateTime.Now;
+            lastQuickPerfWasEmpty = false;
 
             // Initialize freeze frame tracking state
             lock (freezeFrameLock)
@@ -2358,25 +2501,8 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     },
                     () =>
                     {
-                        // After screenshot capture completes - load image directly
-                        EditorApplication.delayCall += () =>
-                        {
-                            LoadStagingScreenshot(stagingFrameName);
-                            isActivelyCapturing = false;
-                            captureStartTime = default(DateTime);
-
-                            // Mark screenshot as complete
-                            lock (freezeFrameLock)
-                            {
-                                freezeFrameScreenshotComplete = true;
-                            }
-                            RO.Util.DebugLog($"Screenshot capture completed for frozen frame: {stagingFrameName}");
-
-                            // Check if freeze frame is fully complete
-                            CheckFreezeFrameCompletion();
-
-                            needRepait = true;
-                        };
+                        // Runs on CaptureTool's capture thread; hand off to Update().
+                        pendingStagingScreenshots.Enqueue(stagingFrameName);
                     });
 
                 RO.Util.DebugLog($"Freeze frame screenshot capture initiated: {stagingFrameName}");
@@ -2509,8 +2635,6 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             RO.Util.DebugLog("Headlock!");
             StartHeadlock();
             LockPerformanceMode();
-            client.Send(PerformanceDataUtils.RuntimeOptimizerServiceRequestId, Encoding.ASCII.GetBytes("startPerfTest"));
-
             DisableProximitySensor();
             gameObjectPerformanceDataList.Clear();
             isCapturingWhatIf = true;
@@ -2842,6 +2966,14 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             return new GUIContent(result, imageToUse);
         }
 
+        private static Texture2D? GetSpinnerFrame()
+        {
+            const int kSpinnerFrames = 12;
+            int frame = (int)(EditorApplication.timeSinceStartup * kSpinnerFrames) % kSpinnerFrames;
+            GUIContent content = EditorGUIUtility.IconContent("WaitSpin" + frame.ToString("00"));
+            return content != null ? content.image as Texture2D : null;
+        }
+
         static string GetStringAfterLastSlash(string originalString)
         {
             if (string.IsNullOrEmpty(originalString))
@@ -2919,7 +3051,9 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             EditorGUILayout.Space(20);
 
             DrawRenderBreakDownLine("Drawcall Count (< 300 is optimal)", insight.drawcallCount.ToString());
-            DrawRenderBreakDownLine("MSAA", $"{insight.MSAALevel}");
+            DrawRenderBreakDownLine("MSAA", insight.MSAALevel == InsightData.MSAAUnavailable
+                ? "no data"
+                : $"{insight.MSAALevel}");
             DrawRenderBreakDownLine("Triangle Count", $"{insight.totalTriangleCount / 1000}k");
             DrawRenderBreakDownLine("Loaded Texures Memory", $"{insight.totalTextureMemory / (1024 * 1024)} mb");
 
@@ -3108,7 +3242,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
             EditorGUILayout.Space(20);
 
-            if (hasAOCInstalled)
+            if (EditorPrefs.GetBool(EnableAOCKey, false) && hasAOCInstalled)
             {
                 if (DrawMaterialSection(displayExtraInfo))
                 {
@@ -3282,9 +3416,12 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                 executablePath = newExecutablePath;
             }
 
-            AppConnectionState currentState = GetAppConnectionState();
+            if (Event.current.type == EventType.Layout)
+            {
+                latchedAppConnectionState = GetAppConnectionState();
+            }
 
-            switch (currentState)
+            switch (latchedAppConnectionState)
             {
                 case AppConnectionState.NotRunning:
                     DrawLaunchButton();
@@ -3366,7 +3503,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     client.Disconnect();
                 }
 
-                client = new OVRNetwork.OVRNetworkTcpClient();
+                client = new RO.OVRNetwork.OVRNetworkTcpClient();
                 client.payloadReceivedCallback += OnPayloadReceived;
                 client.connectionStateChangedCallback += OnConnectionStateChanged;
                 client.NetworkErrorOccurred += OnNetworkError;
@@ -3382,7 +3519,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                 {
                     Thread.Sleep(100);
 
-                    if (client.connectionState == OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected)
+                    if (client.connectionState == RO.OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected)
                     {
                         playerConnected = true;
                         runtimeServicePID = 1; // Set to non-negative value for PC mode
@@ -3393,7 +3530,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                         RO.Util.DebugLog("Successfully connected to PC RuntimeOptimizerService");
                         break;
                     }
-                    else if (client.connectionState == OVRNetwork.OVRNetworkTcpClient.ConnectionState.Disconnected)
+                    else if (client.connectionState == RO.OVRNetwork.OVRNetworkTcpClient.ConnectionState.Disconnected)
                     {
                         // Connection failed, break out early
                         RO.Util.DebugLog("Connection state is Disconnected, connection failed");
@@ -3449,7 +3586,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             };
             string connectAttemptJson = InsightEventDataStr.ToJsonStr(JsonUtility.ToJson(connectAttemptData));
             RuntimeOptimizerPlugin.SendEvent("connect_to_server_start", connectAttemptJson);
-            client = new OVRNetwork.OVRNetworkTcpClient();
+            client = new RO.OVRNetwork.OVRNetworkTcpClient();
             client.payloadReceivedCallback += OnPayloadReceived;
             client.connectionStateChangedCallback += OnConnectionStateChanged;
             client.NetworkErrorOccurred += OnNetworkError;
@@ -3464,7 +3601,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     if (processID != -1)
                     {
                         client.Connect(12345);
-                        if (client.connectionState == OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected)
+                        if (client.connectionState == RO.OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected)
                         {
                             connectedCount++;
                             if (connectedCount > 1)
@@ -3549,7 +3686,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             needRepait = true;
 
             // Check if we're currently capturing and cancel it first
-            CancelCurrentCapture("App launch requested. Canceling current capture.", "app_relaunch", showDialog: false);
+            CancelCurrentCapture("App launch requested. Canceling current capture.", "app_relaunch");
 
             // IMPORTANT: Set playerConnected to false BEFORE launching
             // This greys out all capture options during relaunch
@@ -3565,12 +3702,17 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             CaptureTool.ReleasePort(remoteListeningPort);
             CaptureTool.ForwardPort(remoteListeningPort);
             CaptureTool.KillApp(bundleName);
-            CaptureTool.Init(bundleName);
+            // Profiling must be ready before the app initializes Vulkan.
+            CaptureTool.Init(bundleName, false, waitForGpuService: true);
             Thread.Sleep(1000);
             CaptureTool.LaunchApp(executablePath);
 
             // ConnectToServer will set playerConnected to true on successful connection
             ConnectToServer(35, "launch");
+
+            gpuServicePidAtConnect = CaptureTool.GpuServicePid();
+            reportedGpuServiceRestart = false;
+            lastQuickPerfWasEmpty = false;
 
             // Reset launch in progress flag and record completion time for cooldown.
             // lastLaunchTime is set HERE (after ConnectToServer returns) so the 3-second
@@ -3595,7 +3737,7 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
             bool isConnected = playerConnected &&
                               (client != null) &&
-                              (client.connectionState == OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected);
+                              (client.connectionState == RO.OVRNetwork.OVRNetworkTcpClient.ConnectionState.Connected);
 
             return isConnected ? AppConnectionState.RunningConnected : AppConnectionState.RunningDisconnected;
         }
@@ -3603,6 +3745,15 @@ namespace Meta.XR.RuntimeOptimizer.Editor
         private void AttemptReconnection()
         {
             RO.Util.DebugLog("Attempting to reconnect to running app...");
+
+            // Reconnecting cannot instrument a process that outlived a service restart.
+            if (reportedGpuServiceRestart)
+            {
+                RO.Util.DebugLogWarning(
+                    "Reconnecting will restore the connection but not GPU profiling: this app " +
+                    "started under a GPU profiling service that has since restarted. Press Launch " +
+                    "instead, or Bottleneck Analysis and What If will keep returning no GPU data.");
+            }
 
             // Reset GPU profiling dialog flag before attempting reconnection
             gpuProfilingDialogShown = false;
@@ -3663,6 +3814,19 @@ namespace Meta.XR.RuntimeOptimizer.Editor
             EditorGUILayout.LabelField("Player Connection:", EditorStyles.boldLabel, GUILayout.Width(120));
             EditorGUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.Width(80));
             EditorGUILayout.EndVertical();
+        }
+
+        // A capture is listed as soon as ProcessCaptureCaches stops re-queueing work, which can
+        // happen while the screenshot and the metric JSON are still being produced.
+        internal static bool IsCaptureReadyToOpen(
+            string fileName,
+            IReadOnlyDictionary<string, Texture2D> captureImages,
+            IReadOnlyDictionary<string, JSONObject> metricJson,
+            IReadOnlyDictionary<string, JSONObject> snapshotJson)
+        {
+            return captureImages.ContainsKey(fileName)
+                && metricJson.ContainsKey(fileName)
+                && snapshotJson.ContainsKey(fileName);
         }
 
         private bool ProcessCaptureCaches(string fileName, string item)
@@ -3887,6 +4051,12 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
         void OnGUI()
         {
+            if (adbUnavailable)
+            {
+                EditorGUILayout.HelpBox(AdbUnavailableMessage, MessageType.Error);
+                return;
+            }
+
             // Extract package name from executable path if it has been set
             if (!string.IsNullOrEmpty(executablePath) && executablePath.Contains("/"))
             {
@@ -3916,6 +4086,10 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                     EditorGUILayout.HelpBox("AOC is necessary to estimate material rendering cost, please consider downloading & installing the package", MessageType.Warning);
                 }
             }
+            else
+            {
+                hasAOCInstalled = false;
+            }
 
             DrawSeperator();
 
@@ -3939,6 +4113,24 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                 EditorGUILayout.Space(10);
 
                 string[] captures = CaptureTool.GetCapturedList();
+
+                // Show an in-flight bottleneck capture before its file exists.
+                string? pendingCaptureItem = null;
+                if (!string.IsNullOrEmpty(IsCapturingBottlenecks))
+                {
+                    pendingCaptureItem = Path.Combine(
+                        CaptureTool.GetOutputDirectory(), IsCapturingBottlenecks + ".ptrace");
+                    if (Array.IndexOf(captures, pendingCaptureItem) >= 0)
+                    {
+                        pendingCaptureItem = null;
+                    }
+                }
+
+                List<string> captureItems = new List<string>(captures);
+                if (pendingCaptureItem != null)
+                {
+                    captureItems.Insert(0, pendingCaptureItem);
+                }
 
                 // Runtime Optimizer Results UI
                 GUILayout.Space(10);
@@ -3980,21 +4172,25 @@ namespace Meta.XR.RuntimeOptimizer.Editor
 
                     insightCapturePosition = EditorGUILayout.BeginScrollView(insightCapturePosition, Styles.ToolBox, GUILayout.ExpandWidth(true));
 
-                    if (captures.Length > 0)
+                    if (captureItems.Count > 0)
                     {
                         if (lastSelectedInsight == InsightType.EMPTY_NO_CAPTURES)
                         {
                             lastSelectedInsight = InsightType.EMPTY_WITH_CAPTURES;
                         }
 
-                        foreach (var item in captures)
+                        foreach (var item in captureItems)
                         {
                             string fileName = Path.GetFileNameWithoutExtension(item);
 
                             // start layout
-                            if (captureItemProcessed.ContainsKey(item))
+                            bool isPendingCapture = item == pendingCaptureItem;
+                            if (captureItemProcessed.ContainsKey(item) || isPendingCapture)
                             {
-                                Texture2D imageToUse = captureImageCache.ContainsKey(fileName) ? captureImageCache[fileName] : Texture2D.whiteTexture;
+                                bool thumbnailReady = captureImageCache.ContainsKey(fileName);
+                                Texture2D imageToUse = thumbnailReady
+                                    ? captureImageCache[fileName]
+                                    : (GetSpinnerFrame() ?? Texture2D.whiteTexture);
                                 JSONObject? metricJsonToUse = metricJsonCache.ContainsKey(fileName) ? metricJsonCache[fileName] : null;
 
                                 bool isSelectedCapture = lastSelectedInsight == InsightType.ACTIONABLE_INSIGHT && lastSelectedInsightName == fileName;
@@ -4006,8 +4202,15 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                                     EditorGUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.Width(kSnapshotWidth));
 
                                     GUILayout.BeginHorizontal();
-                                    DateTime captureDate = new DateTime(1970, 1, 1, 0, 0, 0).AddSeconds(Convert.ToInt64(fileName, 16));
-                                    string captureDateStr = captureDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+                                    long captureEpochSeconds;
+                                    string captureDateStr = long.TryParse(
+                                        fileName,
+                                        System.Globalization.NumberStyles.HexNumber,
+                                        System.Globalization.CultureInfo.InvariantCulture,
+                                        out captureEpochSeconds)
+                                        ? new DateTime(1970, 1, 1, 0, 0, 0).AddSeconds(captureEpochSeconds)
+                                            .ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                                        : fileName;
                                     EditorGUILayout.LabelField(captureDateStr, EditorStyles.boldLabel);
 
                                     GUILayout.FlexibleSpace();
@@ -4112,6 +4315,14 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                                     GUILayout.EndHorizontal();
 
                                     GUIContent buttonContent = GetGUPContentForAnalysButton(item, fileName, imageToUse, metricJsonToUse, snapshotJsonToUse);
+                                    if (!thumbnailReady && isPendingCapture)
+                                    {
+                                        buttonContent = new GUIContent("Capturing...", imageToUse);
+                                    }
+                                    bool previousGUIEnabledCapture = GUI.enabled;
+                                    bool captureReadyToOpen = IsCaptureReadyToOpen(
+                                        fileName, captureImageCache, metricJsonCache, snapshotJsonCache);
+                                    GUI.enabled = previousGUIEnabledCapture && captureReadyToOpen;
                                     if (GUILayout.Button(buttonContent, GUILayout.Width(kSnapshotWidth), GUILayout.Height(kSnapshotHeight)))
                                     {
                                         if (!(lastSelectedInsight == InsightType.ACTIONABLE_INSIGHT && lastSelectedInsightName == fileName))
@@ -4136,8 +4347,9 @@ namespace Meta.XR.RuntimeOptimizer.Editor
                                             }
                                         }
                                     }
+                                    GUI.enabled = previousGUIEnabledCapture;
 
-                                    EditorGUILayout.LabelField("Bottleneck", Styles.InsightToolNote, GUILayout.Width(80));
+                                    EditorGUILayout.LabelField(captureReadyToOpen ? "Bottleneck" : "Loading…", Styles.InsightToolNote, GUILayout.Width(80));
                                     EditorGUILayout.EndVertical();
                                 }
 

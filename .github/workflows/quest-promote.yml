@@ -35,18 +35,31 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  META_AGE_GROUP: ${{ vars.META_AGE_GROUP || 'TEENS_AND_ADULTS' }}
+  # Never infer a different audience when the repository variable is unavailable.
+  META_AGE_GROUP: ${{ vars.META_AGE_GROUP }}
 
 jobs:
   promote:
     name: Promote Meta build
+    if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     environment:
       name: ${{ inputs.destination_channel == 'store' && 'meta-store' || format('meta-{0}', inputs.destination_channel) }}
     steps:
       - name: Validate promotion path
+        env:
+          SOURCE_CHANNEL: ${{ inputs.source_channel }}
+          DESTINATION_CHANNEL: ${{ inputs.destination_channel }}
         run: |
-          case "${{ inputs.source_channel }}:${{ inputs.destination_channel }}" in
+          case "$META_AGE_GROUP" in
+            TEENS_AND_ADULTS|MIXED_AGES|CHILDREN) ;;
+            *)
+              echo "META_AGE_GROUP must be TEENS_AND_ADULTS, MIXED_AGES, or CHILDREN." >&2
+              exit 65
+              ;;
+          esac
+
+          case "$SOURCE_CHANNEL:$DESTINATION_CHANNEL" in
             alpha:beta|beta:rc|rc:store) ;;
             *)
               echo "Promotions must follow alpha -> beta, beta -> rc, or rc -> store." >&2
@@ -59,10 +72,12 @@ jobs:
           OVR_PLATFORM_UTIL_LINUX_SHA256: ${{ vars.OVR_PLATFORM_UTIL_LINUX_SHA256 }}
           OVR_PLATFORM_UTIL_LINUX_URL: ${{ vars.OVR_PLATFORM_UTIL_LINUX_URL }}
         run: |
-          curl -fsSL "$OVR_PLATFORM_UTIL_LINUX_URL" -o "$RUNNER_TEMP/ovr-platform-util"
-          if [ -n "$OVR_PLATFORM_UTIL_LINUX_SHA256" ]; then
-            echo "${OVR_PLATFORM_UTIL_LINUX_SHA256}  ${RUNNER_TEMP}/ovr-platform-util" | sha256sum -c -
+          if [[ ! "$OVR_PLATFORM_UTIL_LINUX_SHA256" =~ ^[0-9A-Fa-f]{64}$ ]]; then
+            echo "A verified Meta platform utility SHA-256 is required." >&2
+            exit 65
           fi
+          curl --proto '=https' --proto-redir '=https' -fsSL -o "$RUNNER_TEMP/ovr-platform-util" -- "$OVR_PLATFORM_UTIL_LINUX_URL"
+          printf '%s  %s\n' "$OVR_PLATFORM_UTIL_LINUX_SHA256" "$RUNNER_TEMP/ovr-platform-util" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/ovr-platform-util"
           "$RUNNER_TEMP/ovr-platform-util" version
 
@@ -74,20 +89,14 @@ jobs:
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
           SOURCE_CHANNEL: ${{ inputs.source_channel }}
         run: |
-          case "$META_AGE_GROUP" in
-            TEENS_AND_ADULTS|MIXED_AGES|CHILDREN) ;;
-            *)
-              echo "META_AGE_GROUP must be TEENS_AND_ADULTS, MIXED_AGES, or CHILDREN." >&2
-              exit 65
-              ;;
-          esac
-          if [ -z "$BUILD_ID" ]; then
+          if [[ ! "$BUILD_ID" =~ ^[A-Za-z0-9_-]{1,128}$ ]]; then
             echo "build_id is required so promotion preserves the selected tested Meta build." >&2
             exit 64
           fi
 
           mkdir -p .ci-artifacts/promotion
-          output_path=".ci-artifacts/promotion/meta-promotion-output.txt"
+          output_path="$RUNNER_TEMP/meta-promotion-output.txt"
+          trap 'rm -f -- "$output_path"' EXIT
           summary_path=".ci-artifacts/promotion/meta-promotion-summary.json"
 
           args=(
@@ -102,7 +111,7 @@ jobs:
           )
 
           echo "Running ovr-platform-util set-release-channel-build --source-channel ${SOURCE_CHANNEL} --destination-channel ${DESTINATION_CHANNEL} --build-id ${BUILD_ID}"
-          "$RUNNER_TEMP/ovr-platform-util" "${args[@]}" 2>&1 | tee "$output_path"
+          "$RUNNER_TEMP/ovr-platform-util" "${args[@]}" >"$output_path" 2>&1
 
           promoted_build_id="$BUILD_ID"
 
@@ -124,7 +133,7 @@ jobs:
           PY
 
       - name: Upload promotion record
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blockiverse-promotion-${{ inputs.source_channel }}-to-${{ inputs.destination_channel }}-${{ github.run_number }}.${{ github.run_attempt }}
           path: .ci-artifacts/promotion/

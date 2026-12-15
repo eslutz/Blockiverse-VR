@@ -56,6 +56,33 @@ namespace Blockiverse.Tests.EditMode.Server
         }
 
         [Test]
+        public void LocalNamesAndAddressesRoundTrip()
+        {
+            foreach (string text in new[] { "studio-pc", "world.local", "localhost:7777", "127.0.0.1", "[::1]:65535" })
+            {
+                Assert.That(BlockiverseServerAddress.TryParse(text, out var parsed), Is.True, text);
+                Assert.That(parsed.ToString(), Is.EqualTo(text));
+            }
+        }
+
+        [TestCase("https://play.example.com:7777")]
+        [TestCase("server/world")]
+        [TestCase("server?password")]
+        [TestCase("name@host")]
+        [TestCase("two hosts")]
+        [TestCase("server: 7777")]
+        [TestCase("server:+7777")]
+        [TestCase("abc:def:xyz")]
+        [TestCase("[example.com]:7777")]
+        [TestCase("[[::1]]")]
+        [TestCase("127.1")]
+        [TestCase("10.00.0.7")]
+        [TestCase("10.0.0.999")]
+        [TestCase("127.0.0.1\u0000ignored")]
+        public void MalformedServersAreNotJoined(string input) =>
+            Assert.That(BlockiverseServerAddress.TryParse(input, out _), Is.False);
+
+        [Test]
         public void UnreadableInputIsRefusedRatherThanDefaulted()
         {
             // Falling back to a default here would connect somewhere the player did not ask for.

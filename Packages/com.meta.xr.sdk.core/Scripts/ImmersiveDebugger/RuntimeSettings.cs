@@ -197,10 +197,12 @@ namespace Meta.XR.ImmersiveDebugger
         }
 
         [SerializeField] private int maximumNumberOfLogEntries = 1000;
+        internal const int MinimumNumberOfLogEntries = 1;
+
         internal int MaximumNumberOfLogEntries
         {
-            get => maximumNumberOfLogEntries;
-            set => maximumNumberOfLogEntries = value;
+            get => Mathf.Max(MinimumNumberOfLogEntries, maximumNumberOfLogEntries);
+            set => maximumNumberOfLogEntries = Mathf.Max(MinimumNumberOfLogEntries, value);
         }
 
         [SerializeField] private DistanceOption panelDistance = DistanceOption.Default;
@@ -264,6 +266,14 @@ namespace Meta.XR.ImmersiveDebugger
             set => inspectedDataEnabled = value;
         }
 
+#if UNITY_EDITOR
+        internal void SetInspectedDataEnabled(int index, bool enabled)
+        {
+            inspectedDataEnabled[index] = enabled;
+            EditorUtility.SetDirty(this);
+        }
+#endif
+
         [SerializeField] private List<InspectedData> inspectedDataAssets = new();
         internal List<InspectedData> InspectedDataAssets
         {
@@ -319,6 +329,39 @@ namespace Meta.XR.ImmersiveDebugger
         {
             get => immersiveDebuggerToggleDisplayButton;
             set => immersiveDebuggerToggleDisplayButton = value;
+        }
+
+        /// <summary>
+        /// Hand-tracking pinch that toggles the Immersive Debugger panels when held on either hand.
+        /// Index pinch is not offered because it is used to interact with the panels.
+        /// </summary>
+        internal enum HandToggleGesture
+        {
+            None,
+            [InspectorName("Hold Middle Finger Pinch for 1s")] MiddleFingerPinch,
+            [InspectorName("Hold Ring Finger Pinch for 1s")] RingFingerPinch,
+            [InspectorName("Hold Pinky Finger Pinch for 1s")] PinkyFingerPinch
+        }
+
+        [SerializeField] private HandToggleGesture immersiveDebuggerToggleDisplayHandGesture = HandToggleGesture.RingFingerPinch;
+        internal HandToggleGesture ImmersiveDebuggerToggleDisplayHandGesture
+        {
+            get => immersiveDebuggerToggleDisplayHandGesture;
+            set => immersiveDebuggerToggleDisplayHandGesture = value;
+        }
+
+        [SerializeField] private bool useEyeGazePointing = true;
+        internal bool UseEyeGazePointing
+        {
+            get => useEyeGazePointing;
+            set => useEyeGazePointing = value;
+        }
+
+        [SerializeField] private bool useMicrogestureScrolling = true;
+        internal bool UseMicrogestureScrolling
+        {
+            get => useMicrogestureScrolling;
+            set => useMicrogestureScrolling = value;
         }
 
 #if UNITY_EDITOR

@@ -143,7 +143,7 @@ public class OVRSceneRoom : MonoBehaviour, IOVRSceneComponent
             {
                 if (!anchor.TryGetComponent<OVRLocatable>(out var locatable) || !locatable.IsEnabled)
                 {
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
+#if UNITY_EDITOR || DEBUG || UNITY_ENABLE_CHECKS
                     var labels = anchor.TryGetComponent<OVRSemanticLabels>(out var component)
                                  && component.IsEnabled ? component.Labels : null;
                     LogWarning($"Anchor {anchor}{(string.IsNullOrEmpty(labels) ? "" : $" ({labels})")} could not be localized. Ignoring.");
@@ -210,12 +210,12 @@ public class OVRSceneRoom : MonoBehaviour, IOVRSceneComponent
         SceneRoomsList.Remove(this);
     }
 
-    [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+    [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
     private void Log(string message) => Debug.Log($"[{nameof(OVRSceneRoom)}] {message}", gameObject);
 
-    [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+    [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
     private void LogWarning(string message) => Debug.LogWarning($"[{nameof(OVRSceneRoom)}] {message}", gameObject);
 
-    [Conditional("DEVELOPMENT_BUILD"), Conditional("UNITY_EDITOR")]
+    [Conditional("DEBUG"), Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
     private void LogError(string message) => Debug.LogError($"[{nameof(OVRSceneRoom)}] {message}", gameObject);
 }

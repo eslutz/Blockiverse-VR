@@ -15,7 +15,7 @@ MonoBehaviour:
   enabled: 1
   icon: {fileID: 0}
   sprite: {fileID: 0}
-  color: {r: 0.8446927, g: 0.8597765, b: 0.9, a: 1}
+  color: {r: 0.7, g: 0.72, b: 0.77, a: 1}
   colorHover: {r: 1, g: 1, b: 1, a: 1}
   colorOff: {r: 0.4056604, g: 0.4056604, b: 0.4056604, a: 1}
   pixelDensityMultiplier: 1

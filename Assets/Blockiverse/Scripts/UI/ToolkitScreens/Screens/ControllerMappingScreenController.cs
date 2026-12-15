@@ -24,11 +24,13 @@ namespace Blockiverse.UI
         UiToolkitPlacementProfile.Menu)]
     public sealed class ControllerMappingScreenController : UiToolkitScreenController
     {
-        // Requested table entry carrying the canonical 11-line mapping copy. The uGUI source
-        // authors that copy as a raw literal with no table key (it is reverse-lookup-exempt),
-        // so it cannot be a static UXML binding until the entry exists; UiText.Get falls back
-        // to returning the key itself in the meantime.
         public const string BodyTextKey = "ui.toolkit.controller_map.body";
+        public const string SingleControllerTextKey = "ui.toolkit.controller_map.single";
+
+        internal static string CurrentBodyKey(BlockiverseComfortSettings settings) =>
+            settings != null && settings.SingleControllerEnabled
+                ? SingleControllerTextKey
+                : BodyTextKey;
 
         public const string BodyElementName = "bv-mapping-body";
         public const string CloseButtonElementName = "bv-mapping-close";
@@ -36,13 +38,10 @@ namespace Blockiverse.UI
         Label bodyLabel;
         Button closeButton;
 
-        BlockiverseAudioCuePlayer audioCuePlayer;
-        IBlockiverseInteractionHaptics interactionHaptics;
-
         // Close is navigation, not a confirmation, so it takes the plain click cue.
         void OnCloseButtonClicked()
         {
-            BlockiverseUiFeedback.Play(ref audioCuePlayer, ref interactionHaptics, BlockiverseAudioCue.UiSelect);
+            PlayUiFeedback(BlockiverseAudioCue.UiCancel);
             OnClosePressed();
         }
 
@@ -88,10 +87,12 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale) => ApplyBodyText();
 
+        protected override void OnShown() => ApplyBodyText();
+
         void ApplyBodyText()
         {
             if (bodyLabel != null)
-                bodyLabel.text = UiText.Get(BodyTextKey);
+                bodyLabel.text = UiText.Get(CurrentBodyKey(FindRigComponent<BlockiverseComfortSettings>()));
         }
 
         void OnClosePressed()

@@ -1,5 +1,8 @@
+using System.Globalization;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
 using Blockiverse.Voxel;
 using UnityEngine;
@@ -7,189 +10,253 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of the uGUI Survival HUD's mining-progress slider (matrix row 22),
-    // including its "Mining {0}%" readout — in uGUI that text shared the HUD status label,
-    // but with the status toast split onto its own panel the percent line lives here beside
-    // the bar it describes.
-    //
-    // Event sources mirror SurvivalHudController exactly: the creative input bridge's
-    // MiningProgressChanged/MiningProgressCleared drive show/update/hide, and a FINAL host
-    // rejection of a harvest (not accepted, not pending, not a duplicate) hides the display,
-    // porting the SetMiningProgressVisible(false) half of ShowTimedStatus. Subscriptions are
-    // keyed on routed visibility (matrix §4 item 7): mining can only happen while the
-    // gameplay HUD is the routed screen, and re-discovering on every show picks up replaced
-    // bridge/sync instances the way uGUI's rebind did.
+    // The card sits above the optional comfort anchor. The controller ray owns targeting.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/MiningProgress.uxml",
-        400, 90, UiToolkitPlacementProfile.Hud, HudLocalY = -0.16f, NonInteractive = true)]
+        400, 112, UiToolkitPlacementProfile.Hud, HudLocalY = 0.096f, NonInteractive = true)]
     public sealed class MiningProgressController : UiToolkitScreenController
     {
-        static class Keys
-        {
-            public const string MiningProgress = "ui.status.survival.mining_progress";
-        }
-
+        VisualElement target;
+        Label targetName;
+        Label action;
+        VisualElement targetIcon;
         VisualElement miningBody;
         Label miningLabel;
         VisualElement miningFill;
 
-        IBlockiverseCreativeInputBridge subscribedBridge;
-        MultiplayerSurvivalSync subscribedSync;
-        bool showingMiningProgress;
-        string pendingLabelText = string.Empty;
-        float pendingFillPercent;
+        BlockiverseItemIconLibrary icons;
+        CreativeInteractionController interaction;
+        CreativeWorldManager world;
+        WorldSpaceUiPlacementController placement;
+        Vector3? ordinaryPosition;
+        Quaternion ordinaryRotation;
+        IBlockiverseCreativeInputBridge bridge;
+        MultiplayerSurvivalSync sync;
+        BlockiverseComfortSettings comfort;
+        bool swing;
+        BlockId? aimedBlock;
+        ItemId heldItem;
+        bool showingTarget;
+        int percent = -1;
+        float fill;
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
+        public bool IsShowingMiningProgress { get; private set; }
 
-        public bool IsShowingMiningProgress => showingMiningProgress;
+        protected override bool OnAttach(VisualElement root)
+        {
+            bool ok = true;
+            target = Require<VisualElement>(root, "bv-target", ref ok);
+            targetName = Require<Label>(root, "bv-target-name", ref ok);
+            targetIcon = Require<VisualElement>(root, "bv-target-icon", ref ok);
+            action = Require<Label>(root, "bv-target-action", ref ok);
+            miningBody = Require<VisualElement>(root, "bv-mining-body", ref ok);
+            miningLabel = Require<Label>(root, "bv-mining-label", ref ok);
+            miningFill = Require<VisualElement>(root, "bv-mining-fill", ref ok);
+            if (ok)
+            {
+                ClearTarget();
+                RefreshProgress();
+                Root?.EnableInClassList("mp-mirror", ordinaryPosition.HasValue);
+                if (IsVisible)
+                    OnShown();
+            }
+            return ok;
+        }
 
-        // Public event seams: EditMode tests drive these directly, and the input bridge
-        // subscribes them at show time.
+        protected override void OnRegisterCallbacks() { }
+        protected override void OnUnregisterCallbacks() { }
+
+        protected override void OnDetach()
+        {
+            OnHidden();
+            target = targetIcon = miningBody = miningFill = null;
+            targetName = action = miningLabel = null;
+        }
+
+        protected override void OnShown()
+        {
+            Unsubscribe();
+            comfort = FindRigComponent<BlockiverseComfortSettings>();
+            bridge = GetComponentInParent<IBlockiverseCreativeInputBridge>(true);
+            if (icons == null)
+                icons = FindRigComponent<BlockiverseItemIconLibrary>();
+            if (interaction == null)
+                interaction = FindWorldComponent<CreativeInteractionController>();
+            sync = FindNetworkComponent<MultiplayerSurvivalSync>();
+            if (world == null)
+                world = FindWorldComponent<CreativeWorldManager>();
+            if (placement == null)
+                TryGetComponent(out placement);
+            if (bridge != null)
+            {
+                bridge.MiningProgressChanged += OnMiningProgressChanged;
+                bridge.MiningProgressCleared += OnMiningProgressCleared;
+            }
+            if (sync != null)
+                sync.CommandFeedback += OnHarvestCommandFeedback;
+        }
+
+        protected override void OnHidden()
+        {
+            Unsubscribe();
+            MakeRoomForMirror(false);
+            IsShowingMiningProgress = false;
+            ClearTarget();
+        }
+
+        void OnDestroy() => Unsubscribe();
+
+        void Unsubscribe()
+        {
+            if (bridge != null)
+            {
+                bridge.MiningProgressChanged -= OnMiningProgressChanged;
+                bridge.MiningProgressCleared -= OnMiningProgressCleared;
+                bridge = null;
+            }
+            if (sync != null)
+                sync.CommandFeedback -= OnHarvestCommandFeedback;
+            sync = null;
+        }
+
+        // Keep the reflection visible while the controller points at a block.
+        // Move once per activation, using the same scaled inset as the day panel.
+        void MakeRoomForMirror(bool active)
+        {
+            if (active == ordinaryPosition.HasValue || placement == null || !placement.HudPosition.HasValue)
+                return;
+
+            if (active)
+            {
+                ordinaryPosition = placement.HudPosition;
+                ordinaryRotation = transform.localRotation;
+                placement.SetHudPosition(new Vector3(-.388f, .208f, ordinaryPosition.Value.z));
+                transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                placement.SetHudPosition(ordinaryPosition.Value);
+                transform.localRotation = ordinaryRotation;
+                ordinaryPosition = null;
+            }
+            Root?.EnableInClassList("mp-mirror", active);
+        }
+
+        void LateUpdate()
+        {
+            if (!IsVisible || !IsBound)
+                return;
+            MakeRoomForMirror(world != null && world.Presentation is BlockiverseWorldPresentation presentation &&
+                presentation.HasActiveMirror);
+            if (bridge?.HarvestTarget is not BlockPosition position || sync == null ||
+                interaction == null || !interaction.TryGetBlock(position, out BlockId block) ||
+                block == BlockRegistry.Air)
+            {
+                if (aimedBlock.HasValue)
+                    ClearTarget();
+                return;
+            }
+
+            // Crossing another cell of the same material does not require a new
+            // harvest calculation, string formatting, or an icon lookup.
+            ItemId hand = sync.EquippedItem.ItemId;
+            bool useSwing = comfort != null && comfort.MiningMethod == SurvivalMiningMethod.Swing;
+            if (aimedBlock == block && heldItem == hand && swing == useSwing)
+                return;
+            swing = useSwing;
+            aimedBlock = block;
+            heldItem = hand;
+            sync.TryPreviewMining(position, out BlockHarvestResult preview);
+            ShowTarget(preview);
+        }
+
+        public void ShowTarget(BlockHarvestResult preview)
+        {
+            if (!IsBound || !preview.Succeeded ||
+                !BlockRegistry.Default.TryGet(preview.BlockId, out BlockDefinition definition))
+            {
+                showingTarget = false;
+                ApplyDisplay();
+                return;
+            }
+
+            showingTarget = true;
+            targetName.text = definition.Name;
+            Sprite sprite = null;
+            if (icons != null && (preview.Drop.IsEmpty || !icons.TryGetIcon(preview.Drop.ItemId, out sprite)))
+                icons.TryGetIconById(definition.CanonicalId, out sprite);
+            targetIcon.style.display = sprite == null ? DisplayStyle.None : DisplayStyle.Flex;
+            targetIcon.style.backgroundImage = sprite != null
+                ? new StyleBackground(sprite) : new StyleBackground(StyleKeyword.None);
+            bool noYield = definition.Category == BlockCategory.Resource && definition.HarvestTierMin > 0 &&
+                preview.Drops.Count == 0;
+            if (noYield)
+                action.text = preview.EffectiveTool == HarvestToolKind.Pickaxe
+                    ? UiText.Format("ui.journal.pickaxe", definition.HarvestTierMin)
+                    : UiText.Get("ui.journal.no_drop");
+            else if (swing)
+                action.text = UiText.Get("ui.mining.prompt");
+            else
+            {
+                float seconds = preview.WorkRequired / (float)MiningFormula.TicksPerSecond;
+                action.text = UiText.Format("ui.journal.mine", seconds.ToString("0.0", CultureInfo.InvariantCulture));
+            }
+            ApplyDisplay();
+        }
+
+        public void ClearTarget()
+        {
+            aimedBlock = null;
+            showingTarget = false;
+            ApplyDisplay();
+        }
+
         public void OnMiningProgressChanged(BlockPosition position, float elapsedSeconds, float requiredSeconds)
         {
-            float progress = requiredSeconds > 0f
-                ? Mathf.Clamp01(elapsedSeconds / requiredSeconds)
-                : 1.0f;
-            int percent = Mathf.Clamp(Mathf.RoundToInt(progress * 100f), 0, 100);
-
-            showingMiningProgress = true;
-            pendingLabelText = UiText.Format(Keys.MiningProgress, percent);
-            pendingFillPercent = progress * 100f;
-            ApplyDisplay();
+            fill = requiredSeconds > 0 ? Mathf.Clamp01(elapsedSeconds / requiredSeconds) * 100f : 100f;
+            int next = Mathf.RoundToInt(fill);
+            bool changed = !IsShowingMiningProgress || percent != next;
+            if (!IsShowingMiningProgress)
+            {
+                IsShowingMiningProgress = true;
+                ApplyDisplay();
+            }
+            percent = next;
+            if (changed)
+                RefreshProgress();
         }
 
         public void OnMiningProgressCleared()
         {
-            showingMiningProgress = false;
+            IsShowingMiningProgress = false;
             ApplyDisplay();
         }
 
         public void OnHarvestCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
-            if (result.CommandKind != SurvivalCommandKind.HarvestResource ||
-                result.Accepted ||
-                result.PendingHostValidation ||
-                result.IsDuplicate)
-            {
+            if (result.CommandKind == SurvivalCommandKind.HarvestResource && !result.Accepted &&
+                !result.PendingHostValidation && !result.IsDuplicate)
+                OnMiningProgressCleared();
+        }
+
+        void RefreshProgress()
+        {
+            if (!IsShowingMiningProgress || miningLabel == null || miningFill == null)
                 return;
-            }
-
-            showingMiningProgress = false;
-            ApplyDisplay();
-        }
-
-        protected override bool OnAttach(VisualElement root)
-        {
-            bool allFound = true;
-            miningBody = Require<VisualElement>(root, "bv-mining-body", ref allFound);
-            miningLabel = Require<Label>(root, "bv-mining-label", ref allFound);
-            miningFill = Require<VisualElement>(root, "bv-mining-fill", ref allFound);
-
-            ApplyDisplay();
-            return allFound;
-        }
-
-        protected override void OnRegisterCallbacks()
-        {
-        }
-
-        protected override void OnUnregisterCallbacks()
-        {
-        }
-
-        protected override void OnDetach()
-        {
-            miningBody = null;
-            miningLabel = null;
-            miningFill = null;
-        }
-
-        protected override void OnShown()
-        {
-            SubscribeSources();
-        }
-
-        protected override void OnHidden()
-        {
-            UnsubscribeSources();
-            // Routing away interrupts mining input; a stale bar must not survive the return.
-            showingMiningProgress = false;
-            ApplyDisplay();
-        }
-
-        void OnDestroy()
-        {
-            UnsubscribeSources();
+            miningLabel.text = UiText.Format("ui.status.survival.mining_progress", percent);
+            miningFill.style.width = Length.Percent(fill);
         }
 
         void ApplyDisplay()
         {
-            if (miningBody != null)
-                miningBody.style.display = showingMiningProgress ? DisplayStyle.Flex : DisplayStyle.None;
-
-            // The plate must not paint while there is no mining to report. Collapsing only the body
-            // left an empty opaque card in the lower-centre view for the whole session — found by
-            // live inspection, and a real contributor to the FOV crowding.
-            //
-            // Paint, not display: SetVisible writes an inline style.display onto this same root and
-            // an inline style outranks every USS rule, so display here is not ours to set.
-            Root?.EnableInClassList("hs-screen--unpainted", !showingMiningProgress);
-
-            if (!showingMiningProgress)
+            if (target == null || targetName == null || action == null || targetIcon == null || miningBody == null)
                 return;
-
-            if (miningLabel != null)
-                miningLabel.text = pendingLabelText;
-
-            if (miningFill != null)
-                miningFill.style.width = Length.Percent(pendingFillPercent);
-        }
-
-        void SubscribeSources()
-        {
-            UnsubscribeSources();
-
-            subscribedBridge = FindInputBridge();
-            subscribedSync = BlockiverseSceneLookup.Find<MultiplayerSurvivalSync>(FindObjectsInactive.Include);
-
-            if (subscribedBridge != null)
-            {
-                subscribedBridge.MiningProgressChanged += OnMiningProgressChanged;
-                subscribedBridge.MiningProgressCleared += OnMiningProgressCleared;
-            }
-
-            if (subscribedSync != null)
-                subscribedSync.CommandFeedback += OnHarvestCommandFeedback;
-        }
-
-        void UnsubscribeSources()
-        {
-            if (subscribedBridge != null)
-            {
-                subscribedBridge.MiningProgressChanged -= OnMiningProgressChanged;
-                subscribedBridge.MiningProgressCleared -= OnMiningProgressCleared;
-                subscribedBridge = null;
-            }
-
-            if (subscribedSync != null)
-            {
-                subscribedSync.CommandFeedback -= OnHarvestCommandFeedback;
-                subscribedSync = null;
-            }
-        }
-
-        // The bridge is an interface with no scene-lookup helper; mirror SurvivalHudController's
-        // discovery scan over live MonoBehaviours.
-        static IBlockiverseCreativeInputBridge FindInputBridge()
-        {
-            MonoBehaviour[] behaviours = Object.FindObjectsByType<MonoBehaviour>(
-                FindObjectsInactive.Include, FindObjectsSortMode.None);
-            foreach (MonoBehaviour behaviour in behaviours)
-            {
-                if (behaviour is IBlockiverseCreativeInputBridge bridge)
-                    return bridge;
-            }
-
-            return null;
+            target.style.display = showingTarget || IsShowingMiningProgress ? DisplayStyle.Flex : DisplayStyle.None;
+            targetName.style.display = showingTarget ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!showingTarget)
+                targetIcon.style.display = DisplayStyle.None;
+            action.style.display = showingTarget && !IsShowingMiningProgress ? DisplayStyle.Flex : DisplayStyle.None;
+            miningBody.style.display = IsShowingMiningProgress ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }
 }

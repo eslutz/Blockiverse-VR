@@ -31,7 +31,7 @@ using UnifiedEventData = Meta.XR.Telemetry.UnifiedEventData;
 partial struct OVRAnchor
 {
     internal const string QRCodeObsoleteMessage = "The QR Code Detection API has moved to MRUK: " +
-                                                  "https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview " +
+                                                  "https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview " +
                                                   "This version of the API is no longer supported.";
 
     /// <summary>
@@ -99,7 +99,7 @@ partial struct OVRAnchor
         /// (Obsolete) Whether the QR Code tracking is supported by the runtime.
         /// </summary>
         /// <remarks>
-        /// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
+        /// \deprecated The QR Code Detection API has moved to MRUK: https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
         ///
         /// Use this to test for QR Code tracking support before calling <see cref="Tracker.ConfigureAsync"/> with
         /// <see cref="QRCodeTrackingEnabled"/> set to `true`.

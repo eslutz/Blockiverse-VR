@@ -33,7 +33,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 blockMaterial = CreateAuthoredAtlasMaterial(out atlasTexture);
-                VoxelWorldRenderer renderer = worldObject.AddComponent<VoxelWorldRenderer>();
+                VoxelWorldRenderer renderer = BlockiversePlayModeSceneTestUtility.AddTestRenderer(worldObject);
 
                 // Deferred: Configure only queues the world (no geometry, not ready).
                 renderer.Configure(world, registry, blockMaterial, layer: -1, deferInitialRebuild: true);
@@ -48,6 +48,7 @@ namespace Blockiverse.Tests.PlayMode
                 // World-ready gate is up: the spawn area is meshed and its collider baked, so the
                 // player would land on solid ground.
                 Assert.That(renderer.SpawnRegionReady, Is.True);
+                Assert.That(renderer.InitialViewReady, Is.False, "Nearby collision alone cannot dismiss loading.");
 
                 MeshCollider spawnCollider = null;
                 foreach (MeshCollider collider in worldObject.GetComponentsInChildren<MeshCollider>())
@@ -76,6 +77,7 @@ namespace Blockiverse.Tests.PlayMode
                     frames++;
                 }
 
+                Assert.That(renderer.InitialViewReady, Is.True);
                 Assert.That(renderer.PendingVisualRebuildCount, Is.Zero,
                     "All chunks should have meshed across frames.");
                 Assert.That(renderer.PendingColliderRebuildCount, Is.Zero,

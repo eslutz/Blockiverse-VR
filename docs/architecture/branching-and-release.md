@@ -42,17 +42,19 @@ beta -> rc
 rc -> store
 ```
 
-The `meta-alpha` environment may be automatic. `meta-beta` should require
-manual approval once external testers are involved. `meta-rc` and
-`meta-store` should require manual approval; `meta-store` should also
-be restricted to trusted refs such as `main`, release branches, or version tags.
+All four Meta environments require protected branches. Launch the workflows
+on protected `main`. The Alpha workflow verifies that the selected revision
+belongs to the triggering commit's history before it uses any signing material.
+Alpha publishes automatically on a push to main. Beta, RC and Store each
+require an environment approval from the owner. This is separate from PR review.
 
 Alpha uses workflow-level GitHub Actions concurrency with
 `cancel-in-progress: false` so a newer Alpha build/upload run cannot overtake a
 running Alpha build/upload run. GitHub Actions keeps at most one pending run for
 a concurrency group; that is an intentional simplification tradeoff.
 
-The `main` ruleset must require the `Repository checks` status check, require
+The `main` ruleset must require the GitHub Actions checks `Repository checks`
+and `Unity validation`, require
 branches to be up to date before merge, require linear history, require
 conversation resolution, and block force pushes and branch deletion. Do not
 require approving reviews or CODEOWNERS review while Eric is the only human

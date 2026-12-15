@@ -5,7 +5,7 @@ namespace Blockiverse.Core
 {
     public static class BlockiverseAndroidActivityTitle
     {
-        public const string Title = BlockiverseProject.ProductName;
+        public const string Title = BlockiverseProject.DisplayName;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void ApplyOnStartup()

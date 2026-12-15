@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using Blockiverse.WorldGen;
 using Blockiverse.Networking;
 using UnityEngine;
@@ -56,6 +57,31 @@ namespace Blockiverse.Gameplay
         float skyFlashStrength;
         float skyFlashElapsed = FlashTrackingWindowSeconds;
 
+        Color clearFogColor;
+        float weatherFogScale = 1f;
+        float blendedWeatherFactor = 1f;
+        float blendedFog;
+        float blendedCoverage;
+        float deckCoverage;
+        float veilCoverage;
+        float nextDeckChange;
+        bool haveWeather;
+
+        float localSnow;
+        float blendedSnow;
+
+        public void SetLocalWeather(float fogScale, float snow)
+        {
+            weatherFogScale = Mathf.Clamp01(fogScale);
+            localSnow = Mathf.Clamp01(snow);
+        }
+
+        public void CancelSkyFlash()
+        {
+            skyFlashStrength = 0f;
+            skyFlashElapsed = FlashTrackingWindowSeconds;
+        }
+
         public WorldTimeClock Clock => worldTimeClock;
         public Light SunLight => sunLight;
 
@@ -89,14 +115,15 @@ namespace Blockiverse.Gameplay
                 sunLight = GetComponent<Light>();
 
             if (environmentSource == null)
-                environmentSource = FindFirstObjectByType<CreativeWorldManager>();
+                environmentSource = BlockiverseSceneLookup.FindInScene<CreativeWorldManager>(this);
 
             if (waterView == null)
-                waterView = FindFirstObjectByType<BlockiverseWaterView>();
+                waterView = BlockiverseSceneLookup.FindInScene<BlockiverseWaterView>(this);
 
             if (skyMaterial == null)
                 skyMaterial = RenderSettings.skybox;
 
+            clearFogColor = RenderSettings.fogColor;
             EnsureRuntimeSkyInstance();
             ApplyCurrentLighting();
         }
@@ -106,7 +133,7 @@ namespace Blockiverse.Gameplay
             if (skyFlashElapsed < FlashTrackingWindowSeconds)
                 skyFlashElapsed += Time.deltaTime;
 
-            ApplyCurrentLighting();
+            ApplyLighting(animateWeather: true);
         }
 
         // Starts a sky flash at `strength` (0 = nothing, 1 = a strike close enough to wash out the
@@ -138,7 +165,9 @@ namespace Blockiverse.Gameplay
                 clock.TotalElapsedTicks / WorldConstants.TicksPerDay);
         }
 
-        public void ApplyCurrentLighting()
+        public void ApplyCurrentLighting() => ApplyLighting(animateWeather: false);
+
+        void ApplyLighting(bool animateWeather)
         {
             float submergedBlend = waterView != null ? waterView.SubmergedBlend : 0.0f;
 
@@ -148,7 +177,9 @@ namespace Blockiverse.Gameplay
             // WorldTimeClock. Losing fog there would mean surfacing into clear air underwater.
             if (worldTimeClock == null || sunLight == null)
             {
-                ApplyFog(applyWeatherFog: false, RenderSettings.fogColor, weatherFogDensity: 0.0f, submergedBlend);
+                // RenderSettings already contains last frame's underwater tint.
+                // Always blend from the air colour, even during a clock hand-off.
+                ApplyFog(clearFogColor, EnvironmentLightingSolver.ClearAirDensity * weatherFogScale, submergedBlend);
                 return;
             }
 
@@ -159,19 +190,42 @@ namespace Blockiverse.Gameplay
             // Fold live weather into the day/night cycle: dim sun + ambient under cloud/precip/storm
             // and raise fog. This is what connects the weather simulation to what the player sees.
             float weatherFactor = 1f;
-            bool applyFog = false;
-            float fogDensity = 0f;
+            // A generated world can predate the weather service. Use the same
+            // clear-air floor until the first environment sample arrives.
+            float fogDensity = EnvironmentLightingSolver.ClearAirDensity * weatherFogScale;
             float cloudCoverage = 0f;
             WeatherState weather = WeatherState.Clear;
             if (environmentSource != null &&
                 environmentSource.TryEvaluateEnvironment(WorldConstants.SeaLevel, out EnvironmentState environment))
             {
-                weatherFactor = EnvironmentLightingSolver.WeatherLightFactor(worldTimeClock.NormalizedTime, environment);
-                fogDensity = EnvironmentLightingSolver.FogDensity(environment);
-                applyFog = fogDensity > 0f;
+                weatherFactor = EnvironmentLightingSolver.WeatherLightFactor(worldTimeClock.NormalizedTime, environment, MoonPhaseIndex);
+                fogDensity = EnvironmentLightingSolver.FogDensity(environment) * weatherFogScale;
                 cloudCoverage = Mathf.Clamp01(environment.CloudCoverage);
                 weather = environment.Weather;
             }
+
+            // The simulation can change in one tick. Ease the outdoor light, sky,
+            // and mist independently of the clock, water immersion and strike pulse.
+            bool blend = animateWeather && haveWeather && Application.isPlaying;
+            float weight = blend ? 1f - Mathf.Exp(-Time.deltaTime * 2.5f) : 1f;
+            haveWeather = true;
+            blendedSnow = Mathf.Lerp(blendedSnow, localSnow, weight);
+            blendedWeatherFactor = Mathf.Lerp(blendedWeatherFactor, weatherFactor, weight);
+            blendedFog = Mathf.Lerp(blendedFog, fogDensity, weight);
+            blendedCoverage = Mathf.Lerp(blendedCoverage, cloudCoverage, weight);
+            bool deck = WeatherUsesCloudDeck(weather);
+            veilCoverage = Mathf.Lerp(veilCoverage, cloudCoverage * (deck ? SkyVeilShare : 1f), weight);
+
+            // The voxel cloud mesh rebuilds on a density change. Bound its
+            // refresh even during a long transition. Sky colour stays continuous.
+            if (!blend || Time.time >= nextDeckChange)
+            {
+                nextDeckChange = Time.time + .25f;
+                deckCoverage = Mathf.MoveTowards(deckCoverage, deck ? cloudCoverage : 0f, blend ? .2f : 1f);
+            }
+            weatherFactor = blendedWeatherFactor;
+            fogDensity = blendedFog;
+            cloudCoverage = blendedCoverage;
 
             // One directional light serves as both bodies — URP only ever promotes a single
             // directional light to the main light, and a second one would cost an additional-light
@@ -216,9 +270,11 @@ namespace Blockiverse.Gameplay
             Color skyHorizon = SkyGradientSolver.HorizonColor(
                 worldTimeClock.NormalizedTime,
                 cloudCoverage,
-                MoonPhaseIndex / (float)EnvironmentLightComputer.FullMoonLightLevel);
-            ApplyFog(applyFog, skyHorizon, fogDensity, submergedBlend);
-            ApplySky(worldTimeClock.NormalizedTime, cloudCoverage, skyHorizon, weather);
+                SkyGradientSolver.MoonBrightness(MoonPhaseIndex));
+            skyHorizon = SkyGradientSolver.ScatterSnow(skyHorizon, worldTimeClock.NormalizedTime, blendedSnow);
+            clearFogColor = skyHorizon;
+            ApplyFog(skyHorizon, fogDensity, submergedBlend);
+            ApplySky(worldTimeClock.NormalizedTime, cloudCoverage, skyHorizon);
         }
 
         /// <summary>
@@ -269,7 +325,7 @@ namespace Blockiverse.Gameplay
             horizonSkirt = skirt;
         }
 
-        void ApplySky(float normalizedTime, float cloudCoverage, Color aerial, WeatherState weather)
+        void ApplySky(float normalizedTime, float cloudCoverage, Color aerial)
         {
             // ONLY ever writes a material this component minted for itself.
             //
@@ -286,10 +342,14 @@ namespace Blockiverse.Gameplay
             if (!ownsSkyInstance || skyMaterial == null)
                 return;
 
-            float moonPhaseScale = MoonPhaseIndex / (float)EnvironmentLightComputer.FullMoonLightLevel;
+            float moonPhaseScale = SkyGradientSolver.MoonBrightness(MoonPhaseIndex);
 
-            skyMaterial.SetColor(ZenithColorId, SkyGradientSolver.ZenithColor(normalizedTime, cloudCoverage, moonPhaseScale));
-            skyMaterial.SetColor(HorizonColorId, SkyGradientSolver.HorizonColor(normalizedTime, cloudCoverage, moonPhaseScale));
+            Color zenith = SkyGradientSolver.ZenithColor(normalizedTime, cloudCoverage, moonPhaseScale);
+            skyMaterial.SetColor(ZenithColorId, SkyGradientSolver.ScatterSnow(zenith, normalizedTime, blendedSnow * .74f));
+            skyMaterial.SetColor(HorizonColorId, aerial);
+            skyMaterial.SetVector(LunarLightId, IsMoonPrimary
+                ? SkyGradientSolver.MoonLightVector(MoonPhaseIndex, transform.right)
+                : new Vector4(0f, 0f, 0f, 1f));
             // Below the horizon is, by definition, infinitely distant ground, so it takes the
             // aerial colour like everything else at that distance. It used to have its own opinion
             // (a flat mid grey) which is what the world's edge stood against as a visible cliff in
@@ -297,17 +357,12 @@ namespace Blockiverse.Gameplay
             // rim to this, so the two have to be the same colour or the skirt's rim is a line.
             skyMaterial.SetColor(GroundColorId, aerial);
             skyMaterial.SetColor(SunColorId, SkyGradientSolver.SunDiskColor(normalizedTime, moonPhaseScale));
-            skyMaterial.SetColor(CloudColorId, SkyGradientSolver.CloudColor(normalizedTime, cloudCoverage));
+            Color clouds = SkyGradientSolver.CloudColor(normalizedTime, cloudCoverage);
+            Color deckColor = SkyGradientSolver.ScatterSnow(clouds, normalizedTime, blendedSnow * .83f);
+            skyMaterial.SetColor(CloudColorId, deckColor);
 
-            bool useDeck = WeatherUsesCloudDeck(weather);
-
-            // Coverage is SPLIT between the two layers, never applied twice, EXCEPT when the deck
-            // is not in play at all — then the veil is the only thing carrying the weather and has
-            // to be able to close the sky completely on its own, so it takes the FULL coverage
-            // rather than its usual thin share. Driving both at full strength together would stack
-            // an opaque deck under an opaque veil and read as muddy soup rather than as overcast.
-            float veilShare = useDeck ? SkyVeilShare : 1.0f;
-            skyMaterial.SetFloat(CloudCoverageId, cloudCoverage * veilShare);
+            skyMaterial.SetFloat(StarVisibilityId, SkyGradientSolver.StarVisibility(normalizedTime, cloudCoverage));
+            skyMaterial.SetFloat(CloudCoverageId, veilCoverage);
 
             if (cloudDeck != null)
             {
@@ -317,10 +372,8 @@ namespace Blockiverse.Gameplay
                 if (worldTimeClock != null)
                     cloudDeck.SyncDrift(worldTimeClock.TotalElapsedTicks / (float)WorldConstants.TicksPerSecond);
 
-                if (useDeck)
+                if (deckCoverage > 0f)
                 {
-                    Color deckColor = SkyGradientSolver.CloudColor(normalizedTime, cloudCoverage);
-
                     // Underside darker than the top, which is most of what gives a flat-bottomed
                     // deck its volume from below — the angle a player on the ground always sees it
                     // from.
@@ -339,7 +392,7 @@ namespace Blockiverse.Gameplay
 
                     // The fourth colour is what the deck's rim dissolves into, and it is the aerial
                     // colour rather than another cloud tone for the same reason the skirt's is.
-                    cloudDeck.SetSky(cloudCoverage, deckColor, underside, aerial);
+                    cloudDeck.SetSky(deckCoverage, deckColor, underside, aerial);
                 }
                 else
                 {
@@ -360,7 +413,8 @@ namespace Blockiverse.Gameplay
             if (sunLight != null)
                 skyMaterial.SetVector(SunDirectionId, -sunLight.transform.forward);
 
-            cloudScroll += new Vector2(CloudScrollSpeed, CloudScrollSpeed * 0.6f) * Time.deltaTime;
+            // UV offsets run opposite to apparent drift. Keep the high veil moving east with the deck.
+            cloudScroll.x -= CloudScrollSpeed * Time.deltaTime;
             skyMaterial.SetVector(CloudScrollId, cloudScroll);
         }
 
@@ -404,14 +458,16 @@ namespace Blockiverse.Gameplay
         static readonly int HorizonColorId = Shader.PropertyToID("_HorizonColor");
         static readonly int GroundColorId = Shader.PropertyToID("_GroundColor");
         static readonly int SunColorId = Shader.PropertyToID("_SunColor");
+        static readonly int LunarLightId = Shader.PropertyToID("_LunarLight");
         static readonly int SunDirectionId = Shader.PropertyToID("_SunDirection");
         static readonly int CloudColorId = Shader.PropertyToID("_CloudColor");
+        static readonly int StarVisibilityId = Shader.PropertyToID("_StarVisibility");
         static readonly int CloudCoverageId = Shader.PropertyToID("_CloudCoverage");
         static readonly int CloudScrollId = Shader.PropertyToID("_CloudScroll");
 
         // The single writer of RenderSettings.fog in the project. Weather and submersion both land
         // here so they cannot fight each other frame to frame.
-        void ApplyFog(bool applyWeatherFog, Color weatherFogColor, float weatherFogDensity, float submergedBlend)
+        void ApplyFog(Color weatherFogColor, float weatherFogDensity, float submergedBlend)
         {
             // Same guard, and the same reason, as ApplySky above: RenderSettings fog is SERIALISED
             // INTO THE SCENE, so writing it outside play mode bakes whatever weather the caller
@@ -445,14 +501,12 @@ namespace Blockiverse.Gameplay
                 return;
             }
 
-            // Submerged: fog is forced on regardless of weather. Clear conditions produce a zero
-            // density and `applyFog` false, which is precisely when the player would otherwise
-            // swim through perfectly clear water, so this cannot be folded into the weather path.
+            // Submersion has its own density even when weather mist is suppressed.
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Color.Lerp(weatherFogColor, waterView.UnderwaterFogColor, submergedBlend);
             RenderSettings.fogDensity = Mathf.Lerp(
-                applyWeatherFog ? weatherFogDensity : 0.0f,
+                weatherFogDensity,
                 waterView.UnderwaterFogDensity,
                 submergedBlend);
         }

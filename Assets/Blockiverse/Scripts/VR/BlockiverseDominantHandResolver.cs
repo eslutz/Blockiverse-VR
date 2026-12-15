@@ -25,7 +25,7 @@ namespace Blockiverse.VR
             ResolveSettings();
 
             if (comfortSettings == null ||
-                PlayerPrefs.HasKey(BlockiverseSettingsPersistence.DominantHandPrefsKey) ||
+                BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.DominantHandPrefsKey) ||
                 !TryResolveSystemDominantHand(out BlockiverseControllerRole dominantHand))
             {
                 return false;
@@ -79,7 +79,7 @@ namespace Blockiverse.VR
                 return;
 
             comfortSettings = GetComponent<BlockiverseComfortSettings>() ??
-                FindFirstObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
+                FindAnyObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
         }
     }
 }

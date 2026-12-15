@@ -72,6 +72,23 @@ namespace Meta.XR.Editor
         public string InstallingText;
         public Func<bool> IsInstalled;
         public Func<CancellationToken, Task<(bool success, string error)>> InstallAsync;
+
+        /// <summary>Button label for updating an already-installed prerequisite (stale copy detected).</summary>
+        public string UpdateButtonText;
+
+        /// <summary>
+        /// Optional: returns true when the prerequisite is installed but differs from the bundled SDK copy
+        /// and should be updated. Null (or false) means the install is treated as up to date once present.
+        /// </summary>
+        public Func<bool> NeedsUpdate;
+
+        /// <summary>
+        /// When set, the Incomplete state renders a CTA that simply opens this URL instead of
+        /// invoking <see cref="InstallAsync"/> — for prerequisites the panel cannot install itself
+        /// (e.g. the Meta VR CLI, which must be obtained from its public prerequisites page).
+        /// The step stays Incomplete and no install telemetry is emitted.
+        /// </summary>
+        public string CtaUrl;
     }
 
     internal struct RegistrationInfo
@@ -96,6 +113,14 @@ namespace Meta.XR.Editor
         /// one provider's text. When null, the wizard falls back to a generic default.
         /// </summary>
         public string ManualInstructions;
+
+        /// <summary>
+        /// Optional replacement for the generic "run this in your terminal" caption under the
+        /// command block on the runnable (non-<see cref="ManualOnly"/>) path. Used when the command
+        /// needs explaining — e.g. a service whose command doesn't match the selected transport.
+        /// When null, the wizard uses its default caption.
+        /// </summary>
+        public string HelperText;
 
         /// <summary>
         /// When false (default), the wizard shows a "Run command" button that auto-registers the

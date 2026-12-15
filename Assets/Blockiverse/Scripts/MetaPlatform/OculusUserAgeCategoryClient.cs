@@ -1,8 +1,6 @@
 using System;
 using Oculus.Platform;
 using Oculus.Platform.Models;
-using UnityEngine;
-using OculusCore = Oculus.Platform.Core;
 
 namespace Blockiverse.MetaPlatform
 {
@@ -16,8 +14,8 @@ namespace Blockiverse.MetaPlatform
 #if UNITY_ANDROID && !UNITY_EDITOR
             try
             {
-                OculusCore.Initialize();
-                Request<UserAccountAgeCategory> request = UserAgeCategory.Get();
+                Request<UserAccountAgeCategory> request =
+                    BlockiverseMetaPlatformRuntime.CanRequestAge ? UserAgeCategory.Get() : null;
                 if (request == null)
                 {
                     completed(BlockiverseUserAgeCategoryState.Unknown(
@@ -32,7 +30,7 @@ namespace Blockiverse.MetaPlatform
             {
                 completed(BlockiverseUserAgeCategoryState.Unknown(
                     BlockiverseUserAgeCategorySource.Error,
-                    exception.Message));
+                    $"Age category unavailable ({exception.GetType().Name})."));
             }
 #else
             completed(BlockiverseUserAgeCategoryState.Unknown(
@@ -46,32 +44,34 @@ namespace Blockiverse.MetaPlatform
             Message<UserAccountAgeCategory> message,
             Action<BlockiverseUserAgeCategoryState> completed)
         {
-            if (message.IsError)
+            if (message == null || message.IsError || message.Data == null)
             {
-                Error error = message.GetError();
                 completed(BlockiverseUserAgeCategoryState.Unknown(
                     BlockiverseUserAgeCategorySource.Error,
-                    error?.Message ?? "Meta user age category request failed."));
+                    "Meta user age category request failed."));
                 return;
             }
 
             completed(new BlockiverseUserAgeCategoryState(
-                Convert(message.Data.AgeCategory),
+                ResolveCategory(message.Data.AgeCategory, message.Data.DetailedAgeCategory),
                 BlockiverseUserAgeCategorySource.LiveApi,
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 "Meta user age category resolved."));
         }
 #endif
 
-        static BlockiverseUserAgeCategory Convert(AccountAgeCategory category)
-        {
-            return category switch
+        // Pre-v210 runtimes have only the original category. Never persist the detailed
+        // band or let it promote an unknown or contradictory result into an eligible one.
+        public static BlockiverseUserAgeCategory ResolveCategory(AccountAgeCategory category, DetailedAgeCategory detail) =>
+            (category, detail) switch
             {
-                AccountAgeCategory.Ch => BlockiverseUserAgeCategory.Child,
-                AccountAgeCategory.Tn => BlockiverseUserAgeCategory.Teen,
-                AccountAgeCategory.Ad => BlockiverseUserAgeCategory.Adult,
-                _ => BlockiverseUserAgeCategory.Unknown,
+                (AccountAgeCategory.Ch, DetailedAgeCategory.Unknown or DetailedAgeCategory.Child) =>
+                    BlockiverseUserAgeCategory.Child,
+                (AccountAgeCategory.Tn, DetailedAgeCategory.Unknown or DetailedAgeCategory.EarlyTeen or DetailedAgeCategory.LateTeen) =>
+                    BlockiverseUserAgeCategory.Teen,
+                (AccountAgeCategory.Ad, DetailedAgeCategory.Unknown or DetailedAgeCategory.Adult) =>
+                    BlockiverseUserAgeCategory.Adult,
+                _ => BlockiverseUserAgeCategory.Unknown
             };
-        }
     }
 }

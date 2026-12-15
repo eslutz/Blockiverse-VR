@@ -33,6 +33,9 @@ namespace Blockiverse.Tests.PlayMode
         GameObject rigObject;
         GameObject seabed;
 
+        [UnitySetUp]
+        public IEnumerator LoadPoolScene() => BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+
         [SetUp]
         public void SetUp()
         {
@@ -282,6 +285,37 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LeaningOutOfTheSideOfAColumnClearsHeadImmersionWithoutLeavingTheWater()
+        {
+            var swim = CreateSubmergedRig(out var origin, out _);
+            rigObject.GetComponent<BlockiverseInputRig>().ComfortSettings.SwimPassiveSinkEnabled = false;
+            origin.transform.position = new Vector3(5.8f, 4f, 4.5f);
+            Physics.SyncTransforms();
+            yield return WaitFrames(SettleFrames);
+            // The simulator rewrites the tracking camera before rendering.
+            // Feed the provider a child eye pose so the lean survives that update.
+            var head = new GameObject("Leaning eye").transform;
+            head.SetParent(origin.Camera.transform, false);
+            var world = managerObject.GetComponent<CreativeWorldManager>();
+            swim.Configure(rigObject.GetComponent<BlockiverseInputRig>(), world, null, null, head);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.True);
+            var start = head.position;
+            head.localPosition = Vector3.right * .4f;
+            Assert.That(world.TryGetFluidFamilyAt(head.position, out _), Is.False, "Eye must be outside the column.");
+            yield return WaitFrames(2);
+            var exitProbe = head.position - Vector3.up * FluidSubmersion.EyeHysteresisMeters;
+            Assert.That(world.TryGetFluidFamilyAt(exitProbe, out _), Is.False,
+                $"Exit sample {exitProbe} must stay in air. Eye moved from {start} to {head.position}.");
+            Assert.That(swim.Submersion.BodySubmerged, Is.True);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.False,
+                $"The dry eye at {head.position} must not use the torso surface at {swim.Submersion.SurfaceY}.");
+            Assert.That(swim.IsSwimming, Is.True);
+            head.localPosition = Vector3.zero;
+            yield return WaitFrames(2);
+            Assert.That(swim.Submersion.HeadSubmerged, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator StandingInOneBlockOfWaterWadesAndKeepsGravity()
         {
             // The integration case the suite never had: every other swim test drops the player in
@@ -297,7 +331,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.localScale = new Vector3(40.0f, 1.0f, 40.0f);
             seabed.transform.position = new Vector3(8.0f, 0.5f, 8.0f);
 
-            rigObject = SwimRigFixture.CreateGravityRig(out XROrigin origin, out GravityProvider gravity);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out XROrigin origin, out GravityProvider gravity);
             rigObject.transform.position = new Vector3(4.5f, 1.05f, 4.5f);
             Physics.SyncTransforms();
 
@@ -328,7 +362,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.localScale = new Vector3(40.0f, 1.0f, 40.0f);
             seabed.transform.position = new Vector3(8.0f, 0.55f, 8.0f);
 
-            rigObject = SwimRigFixture.CreateGravityRig(out origin, out gravity);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out origin, out gravity);
 
             // Chest-deep inside the pool, which fills cells y = 1..8 at (4, z = 4).
             rigObject.transform.position = new Vector3(4.5f, 4.0f, 4.5f);
@@ -373,6 +407,9 @@ namespace Blockiverse.Tests.PlayMode
         GameObject rigObject;
         GameObject seabed;
         InputActionAsset actions;
+
+        [UnitySetUp]
+        public IEnumerator LoadPoolScene() => BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
 
         [SetUp]
         public override void Setup()
@@ -507,7 +544,7 @@ namespace Blockiverse.Tests.PlayMode
             seabed.transform.position = new Vector3(8.0f, 0.55f, 8.0f);
 
             actions = CreateSwimActions();
-            rigObject = SwimRigFixture.CreateGravityRig(out origin, out GravityProvider _, actions);
+            rigObject = SwimRigFixture.CreateGravityRig(managerObject.GetComponent<CreativeWorldManager>(), out origin, out GravityProvider _, actions);
             rigObject.transform.position = new Vector3(4.5f, 4.0f, 4.5f);
             Physics.SyncTransforms();
 
@@ -602,6 +639,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         internal static GameObject CreateGravityRig(
+            CreativeWorldManager world,
             out XROrigin origin,
             out GravityProvider gravity,
             InputActionAsset actions = null)
@@ -647,7 +685,7 @@ namespace Blockiverse.Tests.PlayMode
             gravity = inputRig.GravityProvider;
 
             Assert.That(gravity, Is.Not.Null);
-
+            inputRig.SwimProvider.Configure(inputRig, world, gravity, null, origin.Camera.transform);
             return rigObject;
         }
 
@@ -667,6 +705,9 @@ namespace Blockiverse.Tests.PlayMode
             cameraObject.transform.localPosition =
                 new Vector3(0.0f, BlockiverseComfortSettings.FixedStandingEyeHeight, 0.0f);
             cameraObject.AddComponent<Camera>();
+            // The fixture sets eye height directly. Do not let the live
+            // XR runtime replace it with a tracked position during the test.
+            cameraObject.AddComponent<TrackedPoseDriver>().enabled = false;
 
             origin = rigObject.AddComponent<XROrigin>();
             origin.CameraFloorOffsetObject = cameraOffset;

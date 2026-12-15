@@ -17,10 +17,10 @@ MonoBehaviour:
   anchor: 0
   pivot: 0
   size: {x: 0, y: 0}
-  margin: {x: 8, y: 46}
+  margin: {x: 8, y: 60}
   useBottomRightMargin: 1
   bottomRightMargin: {x: 8, y: 2}
-  spacing: 6
+  spacing: 8
   masks: 0
   adaptHeight: 1
   autoFitChildren: 0

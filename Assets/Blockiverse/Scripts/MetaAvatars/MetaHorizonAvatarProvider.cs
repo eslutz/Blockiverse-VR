@@ -10,17 +10,9 @@ namespace Blockiverse.MetaAvatars
     /// <summary>
     /// Loads and presents the Meta Horizon avatar on Quest.
     ///
-    /// Local first-person: resolves the signed-in profile through the Meta Platform SDK
-    /// (access token -> logged-in user -> CDN avatar) with retry/backoff — a transient
-    /// failure at boot no longer disables the avatar for the whole session. While the
-    /// profile chain is unresolved the fallback proxy stays up; after the first settled
-    /// attempt the SDK's default avatar is presented (and upgraded in place when the real
-    /// profile avatar arrives). Child accounts never trigger a profile lookup and keep the
-    /// proxy, per policy.
-    ///
-    /// Remote third-person: posed by the owner's recorded stream; when the owner's Meta
-    /// user id arrives over the network, the peer's real avatar is loaded so players see
-    /// each other's actual likeness, not a default.
+    /// Acquire a signed-in model only after both live gates pass. Keep block
+    /// hands or the network proxy until a drawable, tracked model is available.
+    /// Each client fetches peer models with its own token and applies network poses.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class MetaHorizonAvatarProvider : MonoBehaviour, IBlockiverseMetaAvatarProvider
@@ -35,7 +27,6 @@ namespace Blockiverse.MetaAvatars
 #if UNITY_ANDROID && !UNITY_EDITOR
         const int AvatarManagerMaxConcurrentAvatarsLoading = 4;
         const int AvatarManagerMaxConcurrentResourcesLoading = 2;
-        static readonly float[] RetryDelaysSeconds = { 2.0f, 4.0f, 8.0f, 16.0f, 30.0f, 60.0f };
 #endif
 
         [SerializeField] BlockiverseMetaAvatarEntity avatarEntity;
@@ -47,9 +38,17 @@ namespace Blockiverse.MetaAvatars
 
         byte[] streamBuffer = Array.Empty<byte>();
         byte[] recordedStreamData = Array.Empty<byte>();
+        int recordedFrame = -1;
+        internal bool IsMirrorCopy { get; set; }
         MetaAvatarPresentationMode mode = MetaAvatarPresentationMode.RemoteThirdPerson;
         bool hasAppliedRemoteStream;
         bool avatarPresentationUnlocked;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        bool lastPresentation;
+        BlockiverseXriAvatarInputManager tracking;
+        string lastStage;
+        AvatarLoadRetry retries;
+#endif
         ulong localUserId;
         ulong remoteUserId;
 
@@ -62,13 +61,11 @@ namespace Blockiverse.MetaAvatars
             LoadingUserAvatar,
             Loaded,
             FailedWaitingForRetry,
-            SuppressedByPolicy,
+            Stopped,
             PresetRequested
         }
 
         LocalLoadPhase localLoadPhase = LocalLoadPhase.NotStarted;
-        int retryAttempt;
-        float nextRetryTime;
         float phaseStartedTime;
         bool presetStopgapRequested;
         // Platform callbacks cannot be cancelled; a timed-out attempt's late callback must
@@ -76,14 +73,13 @@ namespace Blockiverse.MetaAvatars
         // a settled one and wedge on the SDK's first-time-only success event). Every issued
         // request captures the generation; stale generations are dropped.
         int platformAttemptGeneration;
-        float ageCategoryWaitDeadline;
-        int remoteRetryAttempt;
-        float nextRemoteLoadRetryTime;
+        bool hideLocalHead;
+        float nextCreationTime;
+        bool remoteRequestPending;
         float remoteLoadStartedTime;
 
         const float PlatformCallbackTimeoutSeconds = 30.0f;
         const float UserAvatarLoadTimeoutSeconds = 90.0f;
-        const float AgeCategoryWaitTimeoutSeconds = 20.0f;
 #endif
 
         public bool PreferLoggedInUserAvatar => preferLoggedInUserAvatar;
@@ -97,11 +93,11 @@ namespace Blockiverse.MetaAvatars
             {
                 if (avatarEntity == null)
                     return false;
-
-                if (!avatarPresentationUnlocked)
-                    RefreshPresentationUnlock();
-
-                return avatarPresentationUnlocked;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (!BlockiverseMetaPlatformRuntime.CanUseProfile)
+                    return false;
+#endif
+                return avatarPresentationUnlocked && isActiveAndEnabled;
             }
         }
 
@@ -110,7 +106,14 @@ namespace Blockiverse.MetaAvatars
         public void Configure(MetaAvatarTrackingSources sources, MetaAvatarPresentationMode presentationMode, bool hideFirstPersonHead)
         {
             mode = presentationMode;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            hideLocalHead = hideFirstPersonHead;
+            // The manager and live policy must be ready before an entity's Awake.
+            if (avatarEntity == null || !BlockiverseMetaPlatformRuntime.CanUseProfile)
+                return;
+#else
             EnsureAvatarEntity(presentationMode, hideFirstPersonHead);
+#endif
 
             if (avatarEntity == null)
                 return;
@@ -121,22 +124,84 @@ namespace Blockiverse.MetaAvatars
             OvrAvatarInputManagerBehavior inputManager = ResolveInputManager();
             avatarEntity.ConfigurePresentation(presentationMode, hideFirstPersonHead);
             avatarEntity.EnsureInputManager(inputManager);
-#if UNITY_ANDROID && !UNITY_EDITOR
-            EnsureAvatarManager();
-            avatarEntity.CreateConfiguredEntity(inputManager);
-#endif
             _ = sources;
+        }
+
+        void OnDisable()
+        {
+            SetEntityVisible(false);
+            avatarPresentationUnlocked = false;
+            hasAppliedRemoteStream = false;
+            recordedFrame = -1;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // A callback may arrive after a rig was disabled and re-enabled.
+            platformAttemptGeneration++;
+            if (localLoadPhase is LocalLoadPhase.RequestingAccessToken or LocalLoadPhase.RequestingLoggedInUser)
+                localLoadPhase = LocalLoadPhase.NotStarted;
+#endif
         }
 
         public void TickProvider()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            Request.RunCallbacks();
-
-            if (avatarEntity != null && !avatarEntity.IsCreated)
+            if (!BlockiverseMetaPlatformRuntime.CanUseProfile)
             {
-                EnsureAvatarManager();
-                avatarEntity.CreateConfiguredEntity(ResolveInputManager());
+                fallbackReason = !BlockiverseMetaPlatformRuntime.IsEntitled
+                    ? "Meta Horizon avatar is waiting for application entitlement."
+                    : BlockiversePlatformFeaturePolicy.AvatarFallbackReason(BlockiverseUserAgeCategoryService.Current);
+                avatarPresentationUnlocked = false;
+                hasAppliedRemoteStream = false;
+                SetEntityVisible(false);
+                ReportStage("Waiting for platform eligibility");
+                return;
+            }
+
+            bool local = mode == MetaAvatarPresentationMode.LocalFirstPerson;
+            if (!local && remoteUserId == 0)
+                return;
+            if (local && tracking == null)
+                tracking = ResolveInputManager() as BlockiverseXriAvatarInputManager;
+            if (local && (tracking == null || !tracking.HasUsableTracking))
+            {
+                avatarPresentationUnlocked = false;
+                recordedFrame = -1;
+                fallbackReason = "Meta avatar is waiting for headset and grip tracking.";
+                SetEntityVisible(false);
+                ReportStage("Waiting for XRI tracking");
+                return;
+            }
+
+            if (avatarEntity == null || !avatarEntity.IsCreated)
+            {
+                if (Time.unscaledTime < nextCreationTime)
+                    return;
+
+                nextCreationTime = Time.unscaledTime + 1f;
+                if (!EnsureAvatarManager())
+                {
+                    fallbackReason = "Meta Horizon avatar is waiting for the configured SDK manager.";
+                    ReportStage("Waiting for configured manager");
+                    return;
+                }
+
+                EnsureAvatarEntity(mode, hideLocalHead);
+                var input = local ? tracking : null;
+                if (mode == MetaAvatarPresentationMode.LocalFirstPerson &&
+                    (input == null || input.InputTrackingProvider == null || input.InputControlProvider == null))
+                {
+                    fallbackReason = "Meta Horizon avatar is waiting for XRI tracking and control providers.";
+                    ReportStage("Waiting for XRI providers");
+                    return;
+                }
+
+                if (avatarEntity == null || !avatarEntity.CreateConfiguredEntity(input))
+                {
+                    fallbackReason = "Meta Horizon avatar entity could not be created.";
+                    ReportStage("Entity creation failed");
+                    return;
+                }
+
+                ReportStage(local ? "Configured manager, XRI and local entity ready" : "Remote entity ready");
             }
 
             if (mode == MetaAvatarPresentationMode.LocalFirstPerson)
@@ -152,8 +217,15 @@ namespace Blockiverse.MetaAvatars
         {
             streamData = Array.Empty<byte>();
 
-            if (avatarEntity == null || !IsAvatarReady)
+            if (mode != MetaAvatarPresentationMode.LocalFirstPerson || avatarEntity == null || !IsAvatarReady)
                 return false;
+
+            // A nearby mirror and the LAN relay can sample the same local pose.
+            if (recordedFrame == Time.frameCount)
+            {
+                streamData = recordedStreamData;
+                return true;
+            }
 
             uint byteCount = avatarEntity.RecordStreamData_AutoBuffer(streamLod, ref streamBuffer);
             if (byteCount == 0)
@@ -164,28 +236,39 @@ namespace Blockiverse.MetaAvatars
                 recordedStreamData = new byte[streamLength];
 
             Array.Copy(streamBuffer, recordedStreamData, streamLength);
+            recordedFrame = Time.frameCount;
             streamData = recordedStreamData;
             return true;
         }
 
-        public void ApplyStreamData(byte[] streamData)
+        public void ApplyStreamData(byte[] streamData) => TryApplyStreamData(streamData);
+
+        internal bool TryApplyStreamData(byte[] streamData)
         {
-            EnsureAvatarEntity();
+            if (mode != MetaAvatarPresentationMode.RemoteThirdPerson)
+                return false;
 
-            if (avatarEntity == null || streamData == null || streamData.Length == 0)
-                return;
+            if (avatarEntity == null || !isActiveAndEnabled || !BlockiverseMetaPlatformRuntime.CanUseProfile ||
+                !avatarEntity.IsCreated || !avatarEntity.ConfirmUserModel(remoteUserId) ||
+                !avatarEntity.VerifyCanApplyStreaming() || streamData == null || streamData.Length == 0)
+            {
+                hasAppliedRemoteStream = false;
+                avatarPresentationUnlocked = false;
+                SetEntityVisible(false);
+                return false;
+            }
 
-            avatarEntity.SetIsLocal(false);
             hasAppliedRemoteStream = avatarEntity.ApplyStreamData(streamData);
             if (!hasAppliedRemoteStream)
                 fallbackReason = "Remote Meta Horizon avatar stream is waiting for a ready entity.";
 
             RefreshPresentationUnlock();
+            return hasAppliedRemoteStream;
         }
 
         public bool TryGetLocalUserId(out ulong userId)
         {
-            userId = localUserId;
+            userId = BlockiverseMetaPlatformRuntime.CanUseProfile ? localUserId : 0;
             return userId != 0;
         }
 
@@ -194,11 +277,25 @@ namespace Blockiverse.MetaAvatars
             if (remoteUserId == userId)
                 return;
 
+            // A user-model event identifies the entity, not its previous owner.
+            // Retire the old instance so a late callback cannot attach a previous face.
+            hasAppliedRemoteStream = false;
+            avatarPresentationUnlocked = false;
+            SetEntityVisible(false);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (avatarEntity != null && avatarEntity.transform.parent == transform)
+            {
+                avatarEntity.name = "Retired avatar";
+                Destroy(avatarEntity.gameObject);
+                avatarEntity = null;
+            }
+#endif
             remoteUserId = userId;
 #if UNITY_ANDROID && !UNITY_EDITOR
             // A new peer identity deserves a fresh retry budget.
-            remoteRetryAttempt = 0;
-            nextRemoteLoadRetryTime = 0.0f;
+            retries = default;
+            remoteRequestPending = false;
+            nextCreationTime = 0;
 #endif
         }
 
@@ -209,36 +306,30 @@ namespace Blockiverse.MetaAvatars
         /// </summary>
         public void SetEntityVisible(bool visible)
         {
-            avatarEntity?.SetPresentationVisible(visible);
+            bool show = visible && IsAvatarReady;
+            if (avatarEntity != null)
+                avatarEntity.SetPresentationVisible(show);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (show != lastPresentation)
+            {
+                lastPresentation = show;
+                ReportStage(show ? "Avatar presentation enabled" : "Avatar presentation hidden");
+            }
+#endif
         }
 
         void RefreshPresentationUnlock()
         {
-            if (avatarPresentationUnlocked)
-                return;
-
+            // Re-evaluate on mesh replacement, lost tracking and failed stream application.
+            avatarPresentationUnlocked = false;
             if (avatarEntity == null || !avatarEntity.IsRenderableReady)
                 return;
-
             if (mode == MetaAvatarPresentationMode.RemoteThirdPerson)
-            {
-                // A remote avatar is presentable once the first stream frame has posed it;
-                // the peer's real likeness upgrades the model in place later.
-                if (hasAppliedRemoteStream)
-                    avatarPresentationUnlocked = true;
-                return;
-            }
-
+                avatarPresentationUnlocked = hasAppliedRemoteStream && avatarEntity.ConfirmUserModel(remoteUserId);
 #if UNITY_ANDROID && !UNITY_EDITOR
-            // Hold the proxy until the profile chain settles once, so the player does not
-            // see the generic default avatar flash before their own arrives. After that
-            // first settlement, presentation is sticky: retries and late model swaps must
-            // never re-show the proxy.
-            bool chainSettled = localLoadPhase is LocalLoadPhase.Loaded
-                or LocalLoadPhase.FailedWaitingForRetry
-                or LocalLoadPhase.PresetRequested;
-            if (chainSettled)
-                avatarPresentationUnlocked = true;
+            else if (tracking != null && tracking.HasUsableTracking)
+                avatarPresentationUnlocked = localLoadPhase == LocalLoadPhase.PresetRequested ||
+                    (localLoadPhase == LocalLoadPhase.Loaded && avatarEntity.ConfirmUserModel(localUserId));
 #endif
         }
 
@@ -249,6 +340,18 @@ namespace Blockiverse.MetaAvatars
             if (avatarEntity != null)
                 return;
 
+            // A newly created entity needs a fresh stream and its own load chain.
+            recordedFrame = -1;
+            hasAppliedRemoteStream = false;
+            avatarPresentationUnlocked = false;
+            localUserId = 0;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            platformAttemptGeneration++;
+            localLoadPhase = LocalLoadPhase.NotStarted;
+            retries = default;
+            remoteRequestPending = false;
+            presetStopgapRequested = false;
+#endif
             Transform existing = transform.Find(AvatarEntityName);
             if (existing != null)
                 avatarEntity = existing.GetComponent<BlockiverseMetaAvatarEntity>();
@@ -266,14 +369,17 @@ namespace Blockiverse.MetaAvatars
             entityObject.SetActive(false);
             entityObject.transform.SetParent(transform, false);
             avatarEntity = entityObject.AddComponent<BlockiverseMetaAvatarEntity>();
+            if (IsMirrorCopy)
+            {
+                entityObject.layer = gameObject.layer;
+                avatarEntity.IsMirrorCopy = true;
+            }
+            avatarEntity.SetPresentationVisible(false);
 
-            OvrAvatarInputManagerBehavior inputManager = ResolveInputManager();
             avatarEntity.ConfigurePresentation(presentationMode, hideFirstPersonHead);
-            avatarEntity.EnsureInputManager(inputManager);
-
+            if (presentationMode == MetaAvatarPresentationMode.LocalFirstPerson)
+                avatarEntity.EnsureInputManager(tracking);
             entityObject.SetActive(true);
-            EnsureAvatarManager();
-            avatarEntity.CreateConfiguredEntity(inputManager);
 #else
             _ = presentationMode;
             _ = hideFirstPersonHead;
@@ -291,7 +397,7 @@ namespace Blockiverse.MetaAvatars
         public bool CanRequestLoggedInUserAvatarForCurrentAgeCategory(out string ageGateFallbackReason)
         {
             BlockiverseUserAgeCategoryState ageState = BlockiverseUserAgeCategoryService.Current;
-            if (!BlockiversePlatformFeaturePolicy.ShouldAvoidMetaProfileLookup(ageState.Category))
+            if (BlockiversePlatformFeaturePolicy.CanUseProfile(ageState))
             {
                 ageGateFallbackReason = string.Empty;
                 return true;
@@ -302,38 +408,35 @@ namespace Blockiverse.MetaAvatars
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
+        void ReportStage(string stage)
+        {
+            if (lastStage == stage)
+                return;
+            lastStage = stage;
+            string role = IsMirrorCopy ? "Mirror" : mode == MetaAvatarPresentationMode.LocalFirstPerson ? "Local" : "Peer";
+            Debug.Log($"[Avatar] {role} at {Time.realtimeSinceStartupAsDouble:0.00}s. {stage}.", this);
+        }
+
+        static bool IsConfiguredManager(OvrAvatarManager manager) =>
+            manager != null && manager.name == SdkManagerObjectName && manager.ShaderManager != null &&
+            manager.TryGetComponent<AvatarLODManager>(out _) &&
+            manager.TryGetComponent<GpuSkinningConfiguration>(out _);
+
         static bool EnsureAvatarManager()
         {
             if (!OvrAvatarManager.hasInstance)
             {
-                // Prefer the bootstrapper-authored, asset-configured manager: activating it
-                // runs OvrAvatarManager.Initialize with real shader configurations, which a
-                // bare runtime-instantiated manager lacks (its Shader.Find("Standard")
-                // fallback is stripped from URP Android builds and every avatar load aborts).
-                //
-                // The search must include inactive objects AND must not walk scenes: during
-                // the very first Awake, Scene.isLoaded is still false for the loading Boot
-                // scene, and after activation the singleton reparents to DontDestroyOnLoad —
-                // a scene-root walk misses the manager in both states and would fall back to
-                // the bare (device-fatal) manager exactly once per session, permanently.
-                OvrAvatarManager configured =
-                    FindAnyObjectByType<OvrAvatarManager>(FindObjectsInactive.Include);
-                if (configured != null)
+                foreach (var candidate in FindObjectsByType<OvrAvatarManager>(FindObjectsInactive.Include))
                 {
-                    if (!configured.gameObject.activeSelf)
-                        configured.gameObject.SetActive(true);
-                }
-                else
-                {
-                    Debug.LogWarning(
-                        $"[MetaHorizonAvatarProvider] '{SdkManagerObjectName}' not found; " +
-                        "falling back to an unconfigured runtime OvrAvatarManager. Avatars will not " +
-                        "render without shader configuration — rerun the project bootstrapper.");
-                    OvrAvatarManager.Instantiate();
+                    if (!IsConfiguredManager(candidate))
+                        continue;
+                    if (!candidate.gameObject.activeSelf)
+                        candidate.gameObject.SetActive(true);
+                    break;
                 }
             }
 
-            if (!OvrAvatarManager.hasInstance)
+            if (!OvrAvatarManager.hasInstance || !IsConfiguredManager(OvrAvatarManager.Instance))
                 return false;
 
             OvrAvatarManager manager = OvrAvatarManager.Instance;
@@ -367,22 +470,15 @@ namespace Blockiverse.MetaAvatars
                     // State poll first: the SDK's success event fires only on the FIRST
                     // transition into UserAvatar, so a re-load after an earlier success (or
                     // a race with a preset) completes eventlessly.
-                    if (avatarEntity.HasUserAvatarModel)
+                    if (avatarEntity.ConfirmUserModel(localUserId) && avatarEntity.IsRenderableReady)
                     {
                         localLoadPhase = LocalLoadPhase.Loaded;
                         fallbackReason = string.Empty;
+                        ReportStage("Signed-in model applied with supported materials");
                     }
-                    else if (!avatarEntity.UserAvatarLoadInFlight)
+                    else if (avatarEntity.UserAvatarLoadFailed)
                     {
-                        if (avatarEntity.UserAvatarLoadFailed)
-                        {
-                            ScheduleRetry("Meta Horizon avatar download failed.");
-                        }
-                        else
-                        {
-                            localLoadPhase = LocalLoadPhase.Loaded;
-                            fallbackReason = string.Empty;
-                        }
+                        ScheduleRetry("Meta Horizon avatar download failed.", true);
                     }
                     else if (Time.unscaledTime - phaseStartedTime > UserAvatarLoadTimeoutSeconds)
                     {
@@ -394,7 +490,7 @@ namespace Blockiverse.MetaAvatars
                     break;
 
                 case LocalLoadPhase.FailedWaitingForRetry:
-                    if (Time.unscaledTime >= nextRetryTime)
+                    if (retries.CanAttempt(Time.unscaledTime))
                         StartLocalAvatarLoad();
                     break;
             }
@@ -412,63 +508,40 @@ namespace Blockiverse.MetaAvatars
                 return;
             }
 
-            // The age category resolves asynchronously and starts as Unknown, which passes
-            // the child gate — starting immediately would race a child account's category
-            // resolution and issue the profile lookup the policy forbids. Hold (bounded, so
-            // an offline adult is not bricked) until the service reports any resolved
-            // source; the offline/cache fallbacks all count as resolved.
-            BlockiverseUserAgeCategoryState ageState = BlockiverseUserAgeCategoryService.Current;
-            if (ageState.Source == BlockiverseUserAgeCategorySource.None)
-            {
-                if (ageCategoryWaitDeadline <= 0.0f)
-                    ageCategoryWaitDeadline = Time.unscaledTime + AgeCategoryWaitTimeoutSeconds;
-
-                if (Time.unscaledTime < ageCategoryWaitDeadline)
-                {
-                    fallbackReason = "Meta Horizon avatar is waiting for the account age category.";
-                    return; // Stays NotStarted; retried next tick.
-                }
-            }
-
-            if (!CanRequestLoggedInUserAvatarForCurrentAgeCategory(out string ageGateFallbackReason))
-            {
-                // Policy, not an error: child accounts keep the fallback proxy and no
-                // profile lookup is ever issued. No retry — the category cannot relax
-                // mid-session.
-                fallbackReason = ageGateFallbackReason;
-                localLoadPhase = LocalLoadPhase.SuppressedByPolicy;
-                return;
-            }
-
             try
             {
-                // Core.Initialize has no already-initialized guard and leaks a persistent
-                // CallbackRunner object per call; with retries in play it must be guarded.
-                if (!Core.IsInitialized())
-                    Core.Initialize();
-
                 localLoadPhase = LocalLoadPhase.RequestingAccessToken;
                 phaseStartedTime = Time.unscaledTime;
                 fallbackReason = "Meta Horizon avatar is waiting for the signed-in Quest profile.";
                 int generation = ++platformAttemptGeneration;
-                Users.GetAccessToken().OnComplete(message => OnAccessTokenResolved(message, generation));
+                ReportStage("Requesting avatar access");
+                var request = Users.GetAccessToken();
+                if (request == null)
+                {
+                    ScheduleRetry("Meta Platform did not start an access token request.");
+                    return;
+                }
+                request.OnComplete(message => OnAccessTokenResolved(message, generation));
             }
             catch (Exception exception)
             {
-                ScheduleRetry($"Meta Platform initialization failed: {exception.Message}");
+                ScheduleRetry($"Meta Platform token request failed ({exception.GetType().Name}).");
             }
         }
 
-        void ScheduleRetry(string reason)
+        void ScheduleRetry(string reason, bool nativeFailure = false)
         {
             fallbackReason = reason;
-            localLoadPhase = LocalLoadPhase.FailedWaitingForRetry;
-            // Invalidate any outstanding platform callback from the abandoned attempt.
+            avatarPresentationUnlocked = false;
+            hasAppliedRemoteStream = false;
             platformAttemptGeneration++;
-            float delay = RetryDelaysSeconds[Mathf.Min(retryAttempt, RetryDelaysSeconds.Length - 1)];
-            retryAttempt++;
-            nextRetryTime = Time.unscaledTime + delay;
-            Debug.LogWarning($"[MetaHorizonAvatarProvider] {reason} Retrying in {delay:0}s (attempt {retryAttempt}).", this);
+            var failure = nativeFailure ? avatarEntity.LastFailure : Oculus.Avatar2.CAPI.ovrAvatar2LoadRequestFailure.None;
+            long response = nativeFailure ? avatarEntity.LastResponseCode : 0;
+            bool retry = retries.Schedule(Time.unscaledTime, failure, response);
+            localLoadPhase = retry ? LocalLoadPhase.FailedWaitingForRetry : LocalLoadPhase.Stopped;
+            string action = retry ? $"Retry {retries.Count} in {retries.NextAttempt - Time.unscaledTime:0}s."
+                : "Using block avatar for this session.";
+            Debug.LogWarning($"[Avatar] At {Time.realtimeSinceStartupAsDouble:0.00}s. {reason} {action}", this);
         }
 
         void TryStartPresetStopgap()
@@ -483,98 +556,130 @@ namespace Blockiverse.MetaAvatars
             presetStopgapRequested = avatarEntity.TryLoadPresetAvatar(fallbackPresetPath);
         }
 
+        bool IsCurrentRequest(int generation, LocalLoadPhase expected)
+        {
+            return this != null && isActiveAndEnabled && avatarEntity != null && generation == platformAttemptGeneration &&
+                localLoadPhase == expected && mode == MetaAvatarPresentationMode.LocalFirstPerson &&
+                BlockiverseMetaPlatformRuntime.CanUseProfile;
+        }
+
         void OnAccessTokenResolved(Message<string> message, int generation)
         {
-            if (generation != platformAttemptGeneration)
-                return; // A newer attempt owns the machine; this callback timed out earlier.
+            if (!IsCurrentRequest(generation, LocalLoadPhase.RequestingAccessToken))
+                return;
 
-            if (message.IsError)
+            if (message == null || message.IsError || string.IsNullOrWhiteSpace(message.Data))
             {
-                Error error = message.GetError();
-                ScheduleRetry($"Meta Platform access token lookup failed: {error.Message}");
+                ScheduleRetry($"Meta Platform access token unavailable (code {message?.GetError()?.Code ?? 0}).");
                 return;
             }
 
-            OvrAvatarEntitlement.SetAccessToken(message.Data);
-            localLoadPhase = LocalLoadPhase.RequestingLoggedInUser;
-            phaseStartedTime = Time.unscaledTime;
-            Users.GetLoggedInUser().OnComplete(userMessage => OnLoggedInUserResolved(userMessage, generation));
+            try
+            {
+                OvrAvatarEntitlement.SetAccessToken(message.Data);
+                if (!OvrAvatarEntitlement.AccessTokenIsValid())
+                {
+                    ScheduleRetry("Avatar SDK rejected the platform access token.");
+                    return;
+                }
+
+                ReportStage("SDK accepted platform token");
+                localLoadPhase = LocalLoadPhase.RequestingLoggedInUser;
+                phaseStartedTime = Time.unscaledTime;
+                var request = Users.GetLoggedInUser();
+                if (request == null)
+                {
+                    ScheduleRetry("Meta Platform did not start the signed-in user request.");
+                    return;
+                }
+                request.OnComplete(userMessage => OnLoggedInUserResolved(userMessage, generation));
+            }
+            catch (Exception error)
+            {
+                ScheduleRetry($"Meta Platform profile request failed ({error.GetType().Name}).");
+            }
         }
 
         void OnLoggedInUserResolved(Message<User> message, int generation)
         {
-            if (generation != platformAttemptGeneration)
+            if (!IsCurrentRequest(generation, LocalLoadPhase.RequestingLoggedInUser))
                 return;
 
-            if (message.IsError)
+            if (message == null || message.IsError || message.Data == null)
             {
-                Error error = message.GetError();
-                ScheduleRetry($"Meta Platform user lookup failed: {error.Message}");
+                ScheduleRetry($"Meta Platform user unavailable (code {message?.GetError()?.Code ?? 0}).");
                 return;
             }
 
             if (message.Data.ID == 0)
             {
-                // Classic Data Use Checkup / entitlement symptom: auth succeeded but the
-                // platform refused the identity. Retrying rarely fixes it within a session,
-                // but the logged reason tells the developer exactly where to look.
-                ScheduleRetry("Meta Platform returned user id 0 (check Data Use Checkup and account entitlement).");
+                ScheduleRetry("Meta Platform returned no user id (check User ID access, Data Use Checkup and account entitlement).");
                 return;
             }
 
-            localUserId = message.Data.ID;
-
-            if (avatarEntity != null && avatarEntity.TryLoadUserAvatar(localUserId))
+            try
             {
+                ulong userId = message.Data.ID;
+                if (!avatarEntity.TryLoadUserAvatar(userId) || avatarEntity.RequestedUserId != userId)
+                {
+                    ScheduleRetry("Avatar SDK rejected the profile load request.");
+                    return;
+                }
+
+                localUserId = userId;
                 localLoadPhase = LocalLoadPhase.LoadingUserAvatar;
                 phaseStartedTime = Time.unscaledTime;
                 fallbackReason = "Meta Horizon avatar is loading from the signed-in Quest profile.";
-                Debug.Log($"[MetaHorizonAvatarProvider] Loading signed-in user avatar {localUserId}.", this);
+                ReportStage("Nonzero account resolved and profile load accepted");
             }
-            else
+            catch (Exception error)
             {
-                ScheduleRetry("Meta Horizon avatar user load could not start.");
+                ScheduleRetry($"Avatar SDK could not load the signed-in profile ({error.GetType().Name}).");
             }
         }
 
         void TickRemoteAvatarLoad()
         {
-            if (remoteUserId == 0 ||
-                avatarEntity == null ||
-                !avatarEntity.IsCreated ||
-                !OvrAvatarEntitlement.AccessTokenIsValid())
-            {
+            if (remoteUserId == 0 || retries.Stopped || !BlockiverseMetaPlatformRuntime.CanUseProfile)
                 return;
-            }
-
-            if (avatarEntity.UserAvatarLoadInFlight)
+            if (remoteRequestPending)
             {
-                if (avatarEntity.RequestedUserId == remoteUserId &&
-                    Time.unscaledTime - remoteLoadStartedTime > UserAvatarLoadTimeoutSeconds)
+                // A completed model may need a stream pose before any part is visible.
+                if (avatarEntity.ConfirmUserModel(remoteUserId))
+                {
+                    remoteRequestPending = false;
+                    ReportStage("Peer model applied");
+                }
+                else if (avatarEntity.UserAvatarLoadFailed)
+                {
+                    remoteRequestPending = false;
+                    ScheduleRetry("Remote avatar load failed.", true);
+                }
+                else if (Time.unscaledTime - remoteLoadStartedTime > UserAvatarLoadTimeoutSeconds)
                 {
                     avatarEntity.AbandonUserAvatarLoadTracking();
+                    remoteRequestPending = false;
+                    ScheduleRetry("Remote avatar load timed out.");
                 }
                 return;
             }
-
-            if (avatarEntity.RequestedUserId == remoteUserId &&
-                (avatarEntity.HasUserAvatarModel || !avatarEntity.UserAvatarLoadFailed))
-            {
+            if (!retries.CanAttempt(Time.unscaledTime) || avatarEntity.ConfirmUserModel(remoteUserId) ||
+                !OvrAvatarEntitlement.AccessTokenIsValid())
                 return;
-            }
-
-            if (Time.unscaledTime < nextRemoteLoadRetryTime)
-                return;
-
-            // Same capped backoff as the local chain: a permanently failing peer id must
-            // not turn into an every-few-seconds CDN request for the whole session.
-            float delay = RetryDelaysSeconds[Mathf.Min(remoteRetryAttempt, RetryDelaysSeconds.Length - 1)];
-            remoteRetryAttempt++;
-            nextRemoteLoadRetryTime = Time.unscaledTime + delay;
-            if (avatarEntity.TryLoadUserAvatar(remoteUserId))
+            try
             {
+                remoteRequestPending = avatarEntity.TryLoadUserAvatar(remoteUserId);
+                if (!remoteRequestPending)
+                {
+                    ScheduleRetry("Remote avatar profile request rejected.");
+                    return;
+                }
                 remoteLoadStartedTime = Time.unscaledTime;
-                Debug.Log($"[MetaHorizonAvatarProvider] Loading remote player avatar {remoteUserId}.", this);
+                ReportStage("Peer profile load accepted using local access");
+            }
+            catch (Exception error)
+            {
+                ScheduleRetry($"Remote avatar request failed ({error.GetType().Name}).");
             }
         }
 #endif

@@ -1,6 +1,8 @@
-# Blockiverse VR
+# Blockiverse
 
-Blockiverse VR is a VR voxel sandbox prototype for Meta Quest 3 and Quest 3S, built with Unity 6, C#, URP, OpenXR, Meta XR SDK, and Netcode for GameObjects.
+Blockiverse is a voxel sandbox for Meta Quest 3 and Quest 3S. Build in Creative, gather materials in Survival or host a world for another player on the same network. The project uses Unity 6.7, C#, URP, OpenXR, Meta XR SDK and Netcode for GameObjects.
+
+See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md), [release checklist](docs/store-submission/checklist.md) and [validation guide](docs/testing/README.md).
 
 ## Target
 
@@ -13,7 +15,10 @@ Blockiverse VR is a VR voxel sandbox prototype for Meta Quest 3 and Quest 3S, bu
 - Ruleset-defined survival and creative modes
 - Canonical bounded world presets: `survival_terrain` and `flat_builder`
 - Canonical voxel registries, terrain, caves, resources, structures, vegetation, and environment systems
-- Inventory, hotbar, tools, crafting, stations, farming, containers, and player survival stats
+- Tracked inventory items, a ten-slot hotbar, crafting, stations, farming, containers and player survival stats
+- Light and Dark Field Journal menus, two-handed play and selectable single-controller controls
+- Survival swing mining by default, with timed Trigger mining in **Settings → Comfort → Controls & view**
+- Material and movement sounds, visible item handling, a passive recipe pin and adjustable audio and comfort settings
 - Save/load with explicit schema versioning and temporary-ID migrations
 - LAN host-authoritative co-op with Meta Horizon avatars or fallback proxies
 - A self-hosted Linux dedicated server, so a world can stay up with nobody wearing a headset
@@ -24,17 +29,10 @@ Future expansion scope, including seasons, full survival expansion, and paid clo
 
 A world normally lives on one player's headset, which means it ends when they take the headset off and only reaches their LAN. The dedicated server is the same authoritative simulation with no local player, no renderer, and no XR, so it stays up on its own and can be reached from outside your network.
 
-Two ways to run one, both cut from the same build:
-
-```sh
-# Container
-docker run -d -p 7777:7777/udp -v "$PWD/world:/data" ghcr.io/eslutz/blockiverse-server:latest
-
-# Linux archive, installed as a systemd service
-tar -xzf blockiverse-server-<version>-linux-x86_64.tar.gz && cd blockiverse-server && sudo ./install.sh
-```
-
-Operator documentation lives in [docs/server/](docs/server/):
+For a first run, follow the [container setup](docs/server/README.md#running-the-container) or
+[Linux installation](docs/server/README.md#installing-on-linux). Set a join password before opening
+the server to players. The Compose example binds to the local machine until you choose a private
+network address. Use a trusted network or encrypted transport for remote play.
 
 - [Setup and running](docs/server/README.md) — install, upgrade, connect, back up, administer
 - [Configuration reference](docs/server/configuration.md) — every setting, and the ones that deliberately do not exist

@@ -67,7 +67,7 @@ namespace Blockiverse.Voxel
                 if (!world.Bounds.Contains(surface))
                     continue;
 
-                if (!IsSolidGround(world, defs, surface))
+                if (!HasGroundCollider(world, defs, surface))
                     continue;
 
                 var candidate = new BlockPosition(x, surfaceY + 1, z);
@@ -82,10 +82,8 @@ namespace Blockiverse.Voxel
             return false;
         }
 
-        // Fluids are not solid (their definitions carry isSolid: false), so water can never be
-        // mistaken for a bank -- which would let a swimmer "climb out" onto the surface of the lake
-        // they are in.
-        static bool IsSolidGround(VoxelWorld world, BlockDefinition[] defs, BlockPosition position)
+        // Use the same collision rule for a supporting bank and an obstruction overhead.
+        static bool HasGroundCollider(VoxelWorld world, BlockDefinition[] defs, BlockPosition position)
         {
             BlockId id = world.GetBlock(position);
 
@@ -97,7 +95,7 @@ namespace Blockiverse.Voxel
             if (index < 0 || index >= defs.Length || defs[index] == null)
                 return false;
 
-            return defs[index].IsSolid;
+            return defs[index].HasGroundCollider;
         }
 
         static bool HasHeadroom(VoxelWorld world, BlockDefinition[] defs, BlockPosition landing)
@@ -109,7 +107,7 @@ namespace Blockiverse.Voxel
                 if (!world.Bounds.Contains(cell))
                     return false;
 
-                if (IsSolidGround(world, defs, cell))
+                if (HasGroundCollider(world, defs, cell))
                     return false;
             }
 

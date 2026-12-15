@@ -242,6 +242,10 @@ public class OVRVignette : MonoBehaviour
             _OpaqueMaterial.SetInt("_BlendSrc", (int)BlendMode.One);
             _OpaqueMaterial.SetInt("_BlendDst", (int)BlendMode.Zero);
             _OpaqueMaterial.SetInt("_ZWrite", 1);
+            // LessEqual (not Always): this near-plane occluder writes depth, and an
+            // always-pass depth-write draw invalidates Adreno (Quest) LRZ for the whole
+            // opaque pass. LessEqual keeps LRZ valid with identical output. See T286888738, T283757534.
+            _OpaqueMaterial.SetInt("_ZTest", (int)CompareFunction.LessEqual);
         }
 
         _OpaqueMeshRenderer.sharedMaterial = _OpaqueMaterial;
@@ -258,6 +262,9 @@ public class OVRVignette : MonoBehaviour
             _TransparentMaterial.SetInt("_BlendSrc", (int)BlendMode.SrcAlpha);
             _TransparentMaterial.SetInt("_BlendDst", (int)BlendMode.OneMinusSrcAlpha);
             _TransparentMaterial.SetInt("_ZWrite", 0);
+            // Always: near-plane depth with ZWrite off passes regardless of test direction;
+            // set explicitly so the shared _ZTest shader default cannot change this ring.
+            _TransparentMaterial.SetInt("_ZTest", (int)CompareFunction.Always);
         }
 
         if (Falloff == FalloffType.Quadratic)

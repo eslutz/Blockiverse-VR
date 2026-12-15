@@ -1,20 +1,73 @@
 using System.Collections;
-using System.IO;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
+using Blockiverse.Networking;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.PlayMode
 {
+    // InputTestFixture snapshots the active Input System before a test and
+    // restores its callbacks afterwards. Unsubscribe Boot's pose drivers
+    // while their original input runtime still owns them. Waiting for the
+    // next scene load can restore callbacks pointing at destroyed hands.
+    public abstract class BootScenePlayModeFixture
+    {
+        [UnityTearDown]
+        public IEnumerator ReleaseBootPoseDrivers() =>
+            BlockiversePlayModeSceneTestUtility.CleanupTrackedPoseDrivers();
+    }
+
     static class BlockiversePlayModeSceneTestUtility
     {
-        public static IEnumerator LoadSceneSingle(string sceneName)
+        static int physicsSceneId;
+
+        // Rays and the teleport surfaces on rendered chunks both trigger XRI's persistent
+        // fallback. Use scene-owned test services so the next Boot loads a single manager.
+        static void EnsureInteractionManager()
+        {
+            if (Object.FindAnyObjectByType<XRInteractionManager>() == null)
+                new GameObject("Scene test manager", typeof(XRInteractionManager));
+        }
+
+        public static VoxelWorldRenderer AddTestRenderer(GameObject target)
+        {
+            EnsureInteractionManager();
+            return target.AddComponent<VoxelWorldRenderer>();
+        }
+
+        public static XRRayInteractor AddTestRay(GameObject target)
+        {
+            EnsureInteractionManager();
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+                new GameObject("Ray test input", typeof(EventSystem), typeof(XRUIInputModule));
+            return target.AddComponent<XRRayInteractor>();
+        }
+
+        static IEnumerator PrepareSceneChange()
         {
             BlockiverseRuntimeState.Reset();
+            // NGO moves the whole root (including the inventory and world references)
+            // to DontDestroyOnLoad. A single-scene load alone leaves the previous test's
+            // authority alive. Dispose idle fixtures before the next scene resolves peers.
+            foreach (var session in Object.FindObjectsByType<BlockiverseNetworkSession>(FindObjectsInactive.Include))
+            {
+                if (session.NetworkManager == null || !session.NetworkManager.IsListening)
+                    Object.Destroy(session.gameObject);
+            }
             yield return CleanupTrackedPoseDrivers();
+        }
 
+        public static IEnumerator LoadSceneSingle(string sceneName)
+        {
+            yield return PrepareSceneChange();
             AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
 
             Assert.That(operation, Is.Not.Null);
@@ -23,34 +76,36 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
         }
 
+        // Previous Boot or networking tests can leave a complete world, camera and
+        // collision geometry active. Keep the runner alive when filtering this fixture alone.
+        public static IEnumerator LoadEmptyPhysicsScene()
+        {
+            yield return PrepareSceneChange();
+            Scene sandbox = SceneManager.CreateScene($"Water Physics Sandbox {physicsSceneId++}");
+            Assert.That(SceneManager.SetActiveScene(sandbox), Is.True);
+            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                if (scene == sandbox || scene.name.StartsWith("InitTestScene", System.StringComparison.Ordinal))
+                    continue;
+                AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
+                if (unload != null)
+                    yield return unload;
+            }
+        }
+
         public static IEnumerator CleanupTrackedPoseDrivers()
         {
             BlockiverseRuntimeState.Reset();
-            CleanupRuntimeActionBindings();
             DisableTrackedPoseDrivers();
             yield return null;
-            CleanupRuntimeActionBindings();
             DisableTrackedPoseDrivers();
-        }
-
-        static void CleanupRuntimeActionBindings()
-        {
-            DeleteFileIfPresent(Path.Combine(Application.dataPath, "StreamingAssets", "RuntimeActionBindings.json"));
-            DeleteFileIfPresent(Path.Combine(Application.dataPath, "StreamingAssets", "RuntimeActionBindings.json.meta"));
-            DeleteFileIfPresent(Path.Combine(Directory.GetCurrentDirectory(), "RuntimeActionBindings.json"));
-        }
-
-        static void DeleteFileIfPresent(string path)
-        {
-            if (File.Exists(path))
-                File.Delete(path);
         }
 
         static void DisableTrackedPoseDrivers()
         {
             foreach (TrackedPoseDriver driver in Object.FindObjectsByType<TrackedPoseDriver>(
-                         FindObjectsInactive.Include,
-                         FindObjectsSortMode.None))
+                         FindObjectsInactive.Include))
             {
                 if (driver != null && driver.enabled)
                     driver.enabled = false;

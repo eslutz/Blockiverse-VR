@@ -1,6 +1,9 @@
+using Blockiverse.Core;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Blockiverse.Gameplay;
+using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -13,6 +16,10 @@ namespace Blockiverse.Tests.PlayMode
     public sealed class ThunderDelayPlayModeTests
     {
         readonly List<GameObject> objectsToDestroy = new();
+        readonly List<AudioClip> clips = new();
+
+        [SetUp]
+        public void SetUp() => BlockiverseRuntimeState.SetRouterState(false, true);
 
         [TearDown]
         public void TearDown()
@@ -24,16 +31,25 @@ namespace Blockiverse.Tests.PlayMode
             }
 
             objectsToDestroy.Clear();
+            foreach (AudioClip clip in clips)
+                Object.Destroy(clip);
+            clips.Clear();
+            BlockiverseRuntimeState.Reset();
         }
 
         (WeatherFeedbackController controller, List<BlockiverseAudioCue> played) CreateController()
         {
             var audioObject = new GameObject("Thunder Audio Cue Player");
             objectsToDestroy.Add(audioObject);
+            if (Object.FindAnyObjectByType<AudioListener>() == null)
+                audioObject.AddComponent<AudioListener>();
             audioObject.AddComponent<AudioSource>();
+            audioObject.AddComponent<BlockiverseFeedbackSettings>();
             BlockiverseAudioCuePlayer audio = audioObject.AddComponent<BlockiverseAudioCuePlayer>();
-            audio.ConfigureClip(BlockiverseAudioCue.ThunderNear, AudioClip.Create("thunder_near", 64, 1, 8000, stream: false));
-            audio.ConfigureClip(BlockiverseAudioCue.ThunderFar, AudioClip.Create("thunder_far", 64, 1, 8000, stream: false));
+            clips.Add(AudioClip.Create("thunder_near", 32000, 1, 8000, stream: false));
+            clips.Add(AudioClip.Create("thunder_far", 32000, 1, 8000, stream: false));
+            audio.ConfigureClip(BlockiverseAudioCue.ThunderNear, clips[0]);
+            audio.ConfigureClip(BlockiverseAudioCue.ThunderFar, clips[1]);
 
             var played = new List<BlockiverseAudioCue>();
             audio.CuePlayed += (cue, _) => played.Add(cue);
@@ -44,6 +60,89 @@ namespace Blockiverse.Tests.PlayMode
             controller.Configure(audio);
 
             return (controller, played);
+        }
+
+        [UnityTest]
+        public IEnumerator NearbyClapContinuesUnderDistantClapAndBothFollowWeatherVolume()
+        {
+            var (controller, played) = CreateController();
+            var settings = objectsToDestroy[0].GetComponent<BlockiverseFeedbackSettings>();
+            settings.WeatherVolume = 1f;
+            controller.QueueThunder(2f);
+            controller.QueueThunder(43f);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (played.Count < 2 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            var voices = PlayingThunder();
+            Assert.That(voices.Length, Is.EqualTo(2), "Playing the far cue cut off the nearby clap.");
+            var near = voices.Single(s => s.clip.name == "thunder_near");
+            var far = voices.Single(s => s.clip.name == "thunder_far");
+            Assert.That(near.volume, Is.GreaterThan(far.volume));
+            Assert.That(far.volume, Is.GreaterThan(0f));
+            float nearVolume = near.volume;
+            float farVolume = far.volume;
+            settings.WeatherVolume = .25f;
+            yield return null;
+            Assert.That(near.volume, Is.EqualTo(nearVolume * .25f).Within(.001f));
+            Assert.That(far.volume, Is.EqualTo(farVolume * .25f).Within(.001f));
+            settings.WeatherVolume = 0f;
+            yield return null;
+            Assert.That(near.volume + far.volume, Is.Zero);
+            Assert.That(near.mute && far.mute, Is.True);
+            controller.enabled = false;
+            Assert.That(near.clip == null && far.clip == null, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PauseCancelsPlayingThunderEvenAfterTheDelayQueueDrains()
+        {
+            var (controller, _) = CreateController();
+            controller.QueueThunder(0f);
+            yield return null;
+            Assert.That(controller.PendingThunderCount, Is.Zero);
+            var voice = PlayingThunder().Single();
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            yield return null;
+            Assert.That(voice.isPlaying, Is.False);
+            Assert.That(voice.clip, Is.Null);
+        }
+
+        AudioSource[] PlayingThunder() =>
+            objectsToDestroy[0].GetComponentsInChildren<AudioSource>().Where(source =>
+                source.isPlaying && source.clip != null && source.clip.name.StartsWith("thunder_")).ToArray();
+
+        [UnityTest]
+        public IEnumerator DisablingWeatherStopsTheLiveLoopAndCancelsPendingThunder()
+        {
+            var (controller, _) = CreateController();
+            var audio = objectsToDestroy[0].GetComponent<BlockiverseAudioCuePlayer>();
+            var rain = AudioClip.Create("test_rain", 8000, 1, 8000, stream: false);
+            audio.ConfigureClip(BlockiverseAudioCue.RainHeavyLoop, rain);
+            controller.SendMessage("UpdatePrecipitationLoop", new EnvironmentState
+            {
+                Precipitation = PrecipitationKind.Rain,
+                PrecipitationIntensity = 1f
+            });
+            controller.QueueThunder(85f);
+            Assert.That(audio.ActiveLoopCount, Is.EqualTo(1));
+            controller.enabled = false;
+            yield return null;
+            Assert.That(audio.ActiveLoopCount, Is.Zero);
+            Assert.That(controller.PendingThunderCount, Is.Zero);
+            Object.Destroy(rain);
+        }
+
+        [UnityTest]
+        public IEnumerator PausingCancelsInFlightThunder()
+        {
+            var (controller, played) = CreateController();
+            controller.QueueThunder(85f);
+            BlockiverseRuntimeState.SetRouterState(true, false);
+            yield return null;
+            yield return null;
+            Assert.That(controller.PendingThunderCount, Is.Zero);
+            Assert.That(played, Is.Empty);
         }
 
         [UnityTest]

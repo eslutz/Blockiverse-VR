@@ -38,7 +38,7 @@ Core differences from Survival mode:
 | Crafting | Consumes ingredients and uses stations | Optional; all recipes unlocked and free |
 | Inventory | Limited slots and stack sizes | Unlimited catalog access, optional normal inventory |
 | Player damage | Normal damage and survival costs | Disabled by default |
-| Movement | Grounded exploration | Flight enabled by default |
+| Movement | Grounded exploration | Flight available on double jump |
 | Progression | Material tier progression | All tiers available immediately |
 | World editing | Single-block interaction | Optional area tools, copy, fill, replace, undo |
 
@@ -120,11 +120,14 @@ CREATIVE_UNDO_HISTORY_LIMIT = 50;
 
 ### 4.1 Movement
 
-Creative players can fly.
+Creative players enter a new world on the ground. Double-tap jump to toggle flight.
+A single-player Creative save stores flight with the player position. Continue
+restores hover before releasing movement. The title and other worlds start with
+fresh controls. Survival ignores any flight flag.
 
 ```ts
 creative.canFly = true;
-creative.flightEnabledDefault = true;
+creative.flightEnabledDefault = false;
 creative.flightSpeed = 0.10 blocksPerTick;
 creative.sprintFlightSpeed = 0.22 blocksPerTick;
 creative.verticalFlightSpeed = 0.12 blocksPerTick;
@@ -135,7 +138,7 @@ Recommended controls:
 | Action | Rule |
 |---|---|
 | Jump while grounded | Normal jump |
-| Double jump | Toggle flight on |
+| Double jump | Toggle flight |
 | Sneak while flying | Descend |
 | Jump while flying | Ascend |
 | Sprint while flying | Increase flight speed |
@@ -176,6 +179,15 @@ type CreativeMovementSettings = {
   sprintFlightMultiplier: number;
 };
 ```
+
+In **Use One Controller** mode, the selected stick handles horizontal flight.
+Double-tap A (right) or X (left) to toggle flight. Hold the same button to climb,
+hold B or Y to descend, and click the stick to sprint. Hold grip to turn with the
+stick or change slots vertically. Center the stick before switching functions.
+Grip with A or X toggles editing, so a modified press must never count toward a
+flight toggle. Grip with B or Y opens Screens, including the block catalog.
+Grip with a stick click pauses or goes back. See the
+[shared input rules](voxel_survival_menus.md#2-global-ui-input-rules).
 
 ### 4.2 Invulnerability
 
@@ -317,6 +329,12 @@ Examples:
 | `farm` | Tiller, seeds, crops, tended soil |
 
 ---
+
+### Mirror Pane in the block catalog
+
+Place `mirror_pane` directly from the catalog. Use the
+[same visible-face and performance rules as Survival](voxel_survival_ruleset.md#mirror-pane).
+Removing it in Creative consumes no durability and creates no Survival loot.
 
 ## 6. Inventory behavior in Creative mode
 

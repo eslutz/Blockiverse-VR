@@ -2,7 +2,9 @@ using System;
 using System.Collections;
 using System.Linq;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.UI;
 using Blockiverse.Survival;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -29,8 +31,8 @@ namespace Blockiverse.Tests.PlayMode
             InputSystem.SetDeviceUsage(rightDevice, CommonUsages.RightHand);
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null; // Let the rig and settings persistence complete Start before editing either.
-            var input = Object.FindFirstObjectByType<BlockiverseInputRig>();
-            var sync = Object.FindFirstObjectByType<MultiplayerSurvivalSync>();
+            var input = Object.FindAnyObjectByType<BlockiverseInputRig>();
+            var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
             var settings = input.GetComponent<BlockiverseComfortSettings>();
             var persistence = input.GetComponent<BlockiverseSettingsPersistence>();
             var hands = input.GetComponentsInChildren<BlockiverseControllerAnchor>(true);
@@ -58,6 +60,7 @@ namespace Blockiverse.Tests.PlayMode
                 $"left {TrackingDiagnostics(left, leftDevice)}; right {TrackingDiagnostics(right, rightDevice)}";
             try
             {
+                BlockiverseRuntimeState.SetRouterState(false, true);
                 if (persistence != null)
                     persistence.enabled = false;
                 leftDriver.trackingStateInput = new InputActionProperty(leftTracking);
@@ -79,11 +82,12 @@ namespace Blockiverse.Tests.PlayMode
                 yield return Until(() => right.Find("flint_pickaxe") != null, "initial pickaxe in right hand", CurrentState);
                 Transform pickaxe = right.Find("flint_pickaxe");
                 Assert.That(pickaxe.localPosition, Is.EqualTo(Vector3.zero));
-                Assert.That(pickaxe.localRotation, Is.EqualTo(Quaternion.identity));
+                Assert.That(Vector3.Dot(pickaxe.up, right.forward), Is.GreaterThan(.999f));
                 Assert.That(pickaxe.localScale, Is.EqualTo(Vector3.one));
 
                 settings.DominantHand = BlockiverseControllerRole.Left;
                 yield return Until(() => pickaxe.parent == left, "existing pickaxe moved to left hand", CurrentState);
+                Assert.That(Vector3.Dot(pickaxe.up, left.forward), Is.GreaterThan(.999f));
                 sync.SetSelectedHotbarSlot(1);
                 yield return null;
                 sync.SetSelectedHotbarSlot(2);
@@ -98,9 +102,27 @@ namespace Blockiverse.Tests.PlayMode
                 yield return Until(() => left.Find("flint_sickle") != null, "sickle after tracking recovered", CurrentState);
                 inventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 1));
                 yield return Until(() => left.Find("flint_sickle") == null, "cleared after selecting a block", CurrentState);
+                yield return Until(() => left.Find("branchwood_log") != null, "held block", CurrentState);
+                var block = left.Find("branchwood_log").GetComponent<MeshFilter>();
+                Assert.That(block, Is.Not.Null);
+                Assert.That(block.sharedMesh.bounds.size.x, Is.InRange(0.1f, 0.2f));
+                Assert.That(block.transform.localPosition.y - block.sharedMesh.bounds.extents.y, Is.InRange(0.06f, 0.08f));
+                inventory.SetSlot(2, new ItemStack(ItemId.FieldBandage, 1));
+                yield return Until(() => left.Find("field_bandage") != null, "held consumable", CurrentState);
+                var bandage = left.Find("field_bandage").GetComponent<MeshFilter>();
+                Assert.That(bandage, Is.Not.Null);
+                Assert.That(bandage.sharedMesh.bounds.size.z, Is.GreaterThan(0.01f));
+                Assert.That(bandage.transform.localPosition.y, Is.InRange(0.115f, 0.13f));
+                Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Negative);
+                settings.DominantHand = BlockiverseControllerRole.Right;
+                yield return Until(() => bandage.transform.parent == right, "bandage moved to right hand", CurrentState);
+                Assert.That((bandage.transform.localRotation * Vector3.forward).x, Is.Positive);
+                BlockiverseRuntimeState.SetRouterState(true, false);
+                yield return Until(() => right.Find("field_bandage") == null, "hidden in menus", CurrentState);
             }
             finally
             {
+                BlockiverseRuntimeState.Reset();
                 leftDriver.trackingStateInput = originalLeftTracking;
                 rightDriver.trackingStateInput = originalRightTracking;
                 for (int i = 0; i < saved.Length; i++)
@@ -111,6 +133,201 @@ namespace Blockiverse.Tests.PlayMode
                     persistence.enabled = persist;
                 InputSystem.RemoveDevice(leftDevice);
                 InputSystem.RemoveDevice(rightDevice);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GripPicksUpDroppedItemAndTriggerUsesItOnlyOnTheNextPress()
+        {
+#if UNITY_EDITOR
+            Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));
+#endif
+            InputSystem.RegisterLayout(@"{
+                ""name"": ""BlockiverseTestController"", ""extend"": ""XRController"",
+                ""controls"": [
+                    {""name"":""gripPressed"", ""layout"":""Button""},
+                    {""name"":""triggerPressed"", ""layout"":""Button""}
+                ]
+            }");
+            var device = (XRController)InputSystem.AddDevice("BlockiverseTestController");
+            InputSystem.SetDeviceUsage(device, CommonUsages.RightHand);
+            var grip = device.GetChildControl<ButtonControl>("gripPressed");
+            var trigger = device.GetChildControl<ButtonControl>("triggerPressed");
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+
+            var input = Object.FindAnyObjectByType<BlockiverseInputRig>();
+            var sync = Object.FindAnyObjectByType<MultiplayerSurvivalSync>();
+            var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
+            var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
+            var interaction = Object.FindAnyObjectByType<CreativeInteractionController>();
+            var persist = input.GetComponent<BlockiverseSettingsPersistence>();
+            var settings = input.GetComponent<BlockiverseComfortSettings>();
+            var hand = input.GetComponentsInChildren<BlockiverseControllerAnchor>(true)
+                .Single(candidate => candidate.Role == BlockiverseControllerRole.Right);
+            var driver = hand.GetComponent<TrackedPoseDriver>();
+            var originalTracking = driver.trackingStateInput;
+            var originalPosition = driver.positionInput;
+            var originalActions = input.InputActions;
+            var actions = InputActionAsset.FromJson(originalActions.ToJson());
+            using InputAction tracking = originalTracking.action.Clone();
+            using InputAction position = originalPosition.action.Clone();
+            bool wasPersisting = persist != null && persist.enabled;
+            bool single = settings.SingleControllerEnabled;
+            var role = settings.SingleControllerHand;
+            bool toggle = settings.PlaceModifierToggleEnabled;
+            GameObject floor = null;
+            string State() => $"tracked={hand.IsTracked}, modifier={input.PlaceModifierActive}, " +
+                $"allowed={BlockiverseRuntimeState.AllowWorldInput}, editing={interaction.BlockEditingEnabled}, " +
+                $"slot={sync.SelectedHotbarSlotIndex}, result={sync.LastCommandResult.FailureReason}, " +
+                $"role={input.ActiveToolHand}, grip={grip.isPressed}, trigger={trigger.isPressed}, " +
+                $"ray={input.TryGetActiveInteractionRayPose(out _, out _)}, hand={hand.transform.position}, " +
+                $"head={input.HeadPoseDriver.transform.position}, mode={sync.CurrentMode}, " +
+                $"ground={sync.VisibleGroundItems.Count}/{sync.GroundItems.Count}, " +
+                $"rig={input.isActiveAndEnabled}, bridge={input.GetComponent<BlockiverseCreativeInputBridge>()?.isActiveAndEnabled}, " +
+                $"presenter={input.GetComponent<BlockiverseGroundItemPresenter>()?.isActiveAndEnabled}, " +
+                $"syncCount={Object.FindObjectsByType<MultiplayerSurvivalSync>().Length}";
+            try
+            {
+                if (persist != null)
+                    persist.enabled = false;
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                interaction.SetBlockEditingEnabled(true);
+                settings.SingleControllerHand = BlockiverseControllerRole.Right;
+                settings.SingleControllerEnabled = true;
+                settings.PlaceModifierToggleEnabled = false;
+                input.Configure(actions);
+                driver.trackingStateInput = new InputActionProperty(tracking);
+                driver.positionInput = new InputActionProperty(position);
+                Press(device.isTracked);
+                InputState.Change(device.trackingState, 3);
+                yield return null;
+
+                Transform head = input.HeadPoseDriver.transform;
+                input.transform.position += new Vector3(5.5f, manager.World.Bounds.Height - 3.5f, 5.5f) - head.position;
+                // The drop stays fixed while the renderer is cycled. Give the elevated rig
+                // support so gravity cannot pull the tracked hand out of reach on slow frames.
+                floor = new GameObject("Pickup test floor") { layer = BlockiverseProject.InteractionLayerIndex };
+                var capsule = input.GetComponent<CharacterController>();
+                var support = floor.AddComponent<BoxCollider>();
+                support.size = new Vector3(4f, 1f, 4f);
+                Physics.SyncTransforms();
+                floor.transform.position = capsule.bounds.center - Vector3.up * (capsule.bounds.extents.y + 0.5f);
+                Physics.SyncTransforms();
+                yield return null;
+                sync.ConfigureLocalTrackedHead(head);
+                sync.RestoreLocalInventory(new Inventory(ItemRegistry.Default), 0);
+                sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.FieldBandage, 1));
+                Assert.That(sync.TrySubmitDropOne(0, out _).Accepted, Is.True, State());
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                Assert.That(sync.LocalInventory.CountOf(ItemId.FieldBandage), Is.Zero);
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
+                Assert.That(sync.GroundItems.Items[0].Stack.Count, Is.EqualTo(1));
+                Vector3 point = sync.VisibleGroundItems[0].Position;
+                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(point));
+                yield return null;
+                yield return null;
+                Assert.That(Vector3.Distance(hand.transform.position, point), Is.LessThan(0.19f), State());
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), State());
+                yield return Until(() => GameObject.Find("Dropped item") != null, "pooled drop sprite", State);
+                var ground = GameObject.Find("Dropped item");
+                Assert.That(ground.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                var drops = input.GetComponent<BlockiverseGroundItemPresenter>();
+                drops.enabled = false;
+                yield return null;
+                Assert.That(ground.activeSelf, Is.False, "The input bridge reactivated a disabled drop view.");
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
+                drops.enabled = true;
+                yield return Until(() => ground.activeSelf, "drop restored after enabling", State);
+
+                // A scene unload can destroy a root sprite while the rig persists.
+                // Recreate just the lost view without changing the authoritative stack.
+                UnityEngine.Object.Destroy(ground);
+                yield return null;
+                yield return null;
+                ground = GameObject.Find("Dropped item");
+                Assert.That(ground, Is.Not.Null, "The pool retained a destroyed renderer.");
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
+                Assert.That(sync.LocalInventory.CountOf(ItemId.FieldBandage), Is.Zero, "A stack changed before grip.");
+
+                // Give the bandage a real use so the full-health guard cannot mask accidental consumption.
+                var health = Object.FindAnyObjectByType<SurvivalVitalsRuntime>().Vitals;
+                health.ApplyDamage(35);
+                int beforePickup = health.CurrentHealth;
+
+                // Press both in one input update. A successful grip must consume the
+                // trigger edge so the just-equipped stack is not immediately spent.
+                // Use a single state event. Two independently queued button changes on
+                // the same device may overwrite the other's bit in the shared state.
+                Assert.That(Vector3.Distance(hand.transform.position, sync.VisibleGroundItems[0].Position),
+                    Is.LessThan(0.19f), "Hand left direct reach while cycling the drop view. " + State());
+                using (StateEvent.From(device, out var state))
+                {
+                    grip.WriteValueIntoEvent(1f, state);
+                    trigger.WriteValueIntoEvent(1f, state);
+                    InputSystem.QueueEvent(state);
+                }
+                // Let the player's normal input update deliver both edges to the rig.
+                yield return null;
+                Assert.That(grip.isPressed && trigger.isPressed, Is.True, State());
+                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State());
+                Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage), State());
+                Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+                Assert.That(health.CurrentHealth, Is.EqualTo(beforePickup), State());
+                Release(trigger);
+                yield return Until(() => hand.transform.Find("field_bandage") != null, "picked-up item in hand", State);
+                Assert.That(ground.activeSelf, Is.False);
+                Press(trigger);
+                yield return null;
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True, State());
+                Assert.That(health.CurrentHealth, Is.GreaterThan(beforePickup), State());
+                yield return Until(() => hand.transform.Find("field_bandage") == null, "consumed item hidden", State);
+                Release(trigger);
+                yield return null;
+                Release(grip);
+
+                // A seated player can use the same controls for a reachable item
+                // beyond direct grip range. Its condition survives the transfer.
+                yield return null;
+                Assert.That(trigger.isPressed || grip.isPressed, Is.False, State());
+                Assert.That(input.TryGetActiveInteractionRayPose(out var origin, out var direction), Is.True);
+                Vector3 aimed = origin + direction * 0.7f;
+                Assert.That(Vector3.Distance(hand.transform.position, aimed), Is.GreaterThan(0.2f));
+                ItemStack tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe);
+                sync.GroundItems.Spawn(tool, aimed.x, aimed.y, aimed.z,
+                    manager.WorldTimeClock?.TotalElapsedTicks ?? 0);
+                yield return null;
+                Press(grip);
+                yield return null;
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), "Grip alone is direct reach only.");
+                Press(trigger);
+                yield return null;
+                input.TryGetActiveInteractionRayPose(out var current, out var forward);
+                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State() +
+                    $" target={aimed} now={current + forward * 0.7f}, kind={sync.LastCommandResult.CommandKind}");
+                Assert.That(sync.EquippedItem, Is.EqualTo(tool), State());
+                yield return Until(() => hand.transform.Find("flint_axe") != null, "aimed tool in hand", State);
+                Release(trigger);
+                Release(grip);
+            }
+            finally
+            {
+                settings.SingleControllerEnabled = single;
+                settings.SingleControllerHand = role;
+                if (floor != null)
+                    Object.Destroy(floor);
+                settings.PlaceModifierToggleEnabled = toggle;
+                driver.trackingStateInput = originalTracking;
+                driver.positionInput = originalPosition;
+                input.Configure(originalActions);
+                actions.Disable();
+                Object.Destroy(actions);
+                InputSystem.RemoveDevice(device);
+                menu.ShowTitleScreen();
+                if (persist != null)
+                    persist.enabled = wasPersisting;
             }
         }
 

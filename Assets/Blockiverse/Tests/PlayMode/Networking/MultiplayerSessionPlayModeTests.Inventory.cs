@@ -1,0 +1,296 @@
+using System.Collections;
+using Blockiverse.Networking;
+using Blockiverse.Survival;
+using Blockiverse.UI;
+using Blockiverse.Voxel;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Blockiverse.Tests.Networking.PlayMode
+{
+    public sealed partial class MultiplayerSessionPlayModeTests
+    {
+        [UnityTest]
+        public IEnumerator GuestHandcraftPreservesOnlyLiveRequestsAcrossNavigationAndReconnect()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var hostWorld = CreateSurvivalWorldManager("Craft host");
+            var guestWorld = CreateSurvivalWorldManager("Craft guest");
+            var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, hostWorld), hostWorld);
+            var client = ConfigureSurvivalSync(guest, ConfigureChunkSync(guest, guestWorld), guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient && guest.HasInitialClientState,
+                "Guest could not open the Survival journal.");
+            var screen = CreateDetachedScreen<CraftingScreenController>("Guest Handcraft");
+            try
+            {
+                var stack = new ItemStack(ItemId.BranchwoodLog, 2);
+                ulong guestId = guest.LocalClientId;
+                server.GetInventory(guestId).SetSlot(0, stack);
+                client.LocalInventory.SetSlot(0, stack);
+                screen.AttachForTest(LoadUiDocument("Assets/Blockiverse/UI/Documents/CraftingScreen.uxml").Instantiate());
+                Assert.That(screen.IsBound, Is.True);
+                screen.ConfigureSurvivalSync(client);
+                screen.Bind(CraftingRecipeBook.Default, client.LocalInventory);
+                screen.SetVisible(true, true);
+                var craft = screen.Root.Q<Button>("bv-craft");
+                var message = screen.Root.Q<Label>("bv-crafting-status");
+                int confirmed = 0;
+                screen.CraftingChanged += () => confirmed++;
+                Assert.That(craft.enabledSelf, Is.True);
+                screen.TryCraftByOutput(ItemId.WorkPlank);
+                uint request = client.LastCommandResult.RequestId;
+                Assert.That(client.IsAwaitingHost(request), Is.True);
+                Assert.That(confirmed, Is.Zero);
+                string waiting = message.text;
+                Assert.That(waiting, Is.Not.Empty);
+                screen.ShowNextRecipePage();
+                screen.SetVisible(false, false);
+                screen.SetVisible(true, true);
+                screen.ShowPreviousRecipePage();
+                Assert.That(message.text, Is.EqualTo(waiting));
+                Assert.That(craft.enabledSelf, Is.False);
+                yield return WaitFor(() => confirmed == 1 && client.LocalInventory.CountOf(ItemId.WorkPlank) == 6,
+                    "Host result did not resolve the pending craft.");
+                Assert.That(message.ClassListContains("hs-status--confirmed"), Is.True);
+                Assert.That(craft.enabledSelf, Is.True);
+                Assert.That(server.Diagnostics.AcceptedCraftCount, Is.EqualTo(1));
+                screen.SetVisible(false, false);
+                guest.StopSession();
+                yield return WaitFor(() => !guest.NetworkManager.IsListening, "Guest failed to disconnect.");
+                Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                    guest.LocalClientId != guestId && guest.HasInitialClientState, "Guest did not reconnect.");
+                screen.SetVisible(true, true);
+                Assert.That(message.text, Is.Empty);
+                screen.TryCraftByOutput(ItemId.WorkPlank);
+                uint current = client.LastCommandResult.RequestId;
+                Assert.That(client.IsAwaitingHost(current), Is.True);
+                Assert.That(current, Is.Not.EqualTo(request), "A menu can still remember the previous request.");
+                yield return WaitFor(() => !client.IsAwaitingHost(current), "Guest received no result after rejoining.");
+            }
+            finally
+            {
+                screen.ConfigureSurvivalSync(null);
+                Object.Destroy(screen.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NetworkedStorageSharesOneAuthoritativeStackOnlyWithCurrentViewers()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var hostWorld = CreateSurvivalWorldManager("Host storage");
+            var guestWorld = CreateSurvivalWorldManager("Guest storage");
+            var target = new BlockPosition(6, 4, 5);
+            hostWorld.World.SetBlock(target, BlockRegistry.DeepLocker);
+            var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, hostWorld), hostWorld);
+            var client = ConfigureSurvivalSync(guest, ConfigureChunkSync(guest, guestWorld), guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                client.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                guest.GetComponent<MultiplayerChunkAuthoritySync>().HasHostGenerationSnapshotForSession,
+                "Storage client did not complete the handshake.");
+            ulong id = guest.LocalClientId;
+            var avatar = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
+            var head = CreateTrackingSource("Container tracking", new Vector3(6.5f, 5f, 6.5f), Quaternion.identity);
+            try
+            {
+                avatar.transform.position = head.transform.position - Vector3.up * 1.65f;
+                avatar.ConfigureTrackingSources(head.transform, head.transform, head.transform);
+                yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out Vector3 at) &&
+                    IsClose(at, head.transform.position), "The host never saw the guest approach.");
+                yield return WaitFor(() => guestWorld.World.GetBlock(target) == BlockRegistry.DeepLocker,
+                    "The placed locker did not replicate.");
+                var backing = new Inventory(ItemRegistry.Default, Inventory.DefaultSlotCount, 0);
+                var stack = new ItemStack(ItemId.WorkPlank, 3, ItemId.ClayLump);
+                int last = backing.SlotCount - 1;
+                backing.SetSlot(last, stack);
+                hostWorld.GetOrCreateContainerStore().Set(target, backing);
+                Inventory mirror = null;
+                int closed = 0;
+                client.ContainerOpenRequested += (position, items) =>
+                {
+                    Assert.That(position, Is.EqualTo(target));
+                    mirror = items;
+                };
+                client.ContainerRemoved += _ => closed++;
+                Assert.That(server.TrySubmitUse(target, default, out _).Accepted, Is.True);
+                var open = client.TrySubmitUse(target, default, out bool sent);
+                Assert.That(sent && client.IsAwaitingHost(open.RequestId), Is.True);
+                var repeated = client.TrySubmitUse(target, default, out bool repeatedSent);
+                Assert.That(repeatedSent, Is.False);
+                Assert.That(repeated.RequestId, Is.EqualTo(open.RequestId));
+                Assert.That(mirror, Is.Null);
+                yield return WaitFor(() => mirror != null && client.PendingCommandRequestCount == 0,
+                    "No authorized container view was delivered.");
+                Assert.That(mirror, Is.Not.SameAs(backing));
+                Assert.That(mirror.GetSlot(last), Is.EqualTo(stack));
+                Assert.That(guestWorld.ContainerStore?.GetOrNull(target), Is.Not.SameAs(mirror));
+
+                var stale = new ItemStack(ItemId.WorkPlank, 3);
+                mirror.SetSlot(last, stale);
+                client.TrySubmitContainerWithdraw(target, last, stale, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 && mirror.GetSlot(last).Equals(stack),
+                    "A stale content tag was not reconciled.");
+                Assert.That(client.LastCommandResult.Accepted, Is.False);
+                Assert.That(backing.GetSlot(last), Is.EqualTo(stack));
+
+                // The host takes it while the guest's old page is still visible.
+                Assert.That(server.TrySubmitContainerWithdraw(target, last, stack, out _).Accepted, Is.True);
+                client.TrySubmitContainerWithdraw(target, last, stack, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 && mirror.GetSlot(last).IsEmpty,
+                    "The guest view did not reflect the host withdrawal.");
+                Assert.That(server.GetInventory(id).CountOf(stack.ItemId), Is.Zero);
+                Assert.That(server.LocalInventory.GetSlot(0), Is.EqualTo(stack));
+                Assert.That(server.TrySubmitContainerDeposit(target, 0, stack, out _).Accepted, Is.True);
+                yield return WaitFor(() => mirror.GetSlot(0).Equals(stack), "Live deposit did not update the other viewer.");
+                client.TrySubmitContainerWithdraw(target, 0, stack, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                    client.LocalInventory.GetSlot(0).Equals(stack) && mirror.GetSlot(0).IsEmpty,
+                    "The guest could not withdraw a stack with metadata.");
+                client.TrySubmitContainerDeposit(target, 0, stack, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                    client.LocalInventory.GetSlot(0).IsEmpty && mirror.GetSlot(0).Equals(stack),
+                    "The guest could not deposit a stack.");
+                Assert.That(server.GetInventory(id).CountOf(stack.ItemId), Is.Zero);
+
+                client.CloseContainer(target);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0, "The host did not close the visit.");
+                Assert.That(server.TrySubmitContainerWithdraw(target, 0, stack, out _).Accepted, Is.True);
+                client.TrySubmitContainerWithdraw(target, 0, stack, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0, "Closed request timed out.");
+                Assert.That(client.LastCommandResult.Accepted, Is.False);
+                Assert.That(mirror.GetSlot(0), Is.EqualTo(stack), "Closed clients must no longer receive crate updates.");
+                mirror = null;
+                client.TrySubmitUse(target, default, out _);
+                yield return WaitFor(() => mirror != null && mirror.GetSlot(0).IsEmpty, "Reopening returned stale data.");
+
+                var replacement = new Inventory(ItemRegistry.Default, 24, 0);
+                replacement.SetSlot(0, stack);
+                hostWorld.GetOrCreateContainerStore().Set(target, replacement);
+                client.TrySubmitContainerWithdraw(target, 0, stack, out _);
+                yield return WaitFor(() => closed == 1 && client.PendingCommandRequestCount == 0,
+                    "Replacing a locker did not evict its old guest viewer.");
+                Assert.That(replacement.GetSlot(0), Is.EqualTo(stack));
+                Assert.That(server.GetInventory(id).CountOf(stack.ItemId), Is.Zero);
+                head.transform.position = new Vector3(14.5f, 5, 14.5f);
+                avatar.transform.position = head.transform.position - Vector3.up * 1.65f;
+                yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out Vector3 at) &&
+                    IsClose(at, head.transform.position), "The host never saw the guest move away.");
+                mirror = null;
+                client.TrySubmitUse(target, default, out _);
+                yield return WaitFor(() => client.PendingCommandRequestCount == 0, "Out of reach interaction timed out.");
+                Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.OutOfReach));
+                Assert.That(mirror, Is.Null);
+            }
+            finally { UnityEngine.Object.Destroy(head); }
+        }
+
+        [UnityTest]
+        public IEnumerator NetworkedBackpackDropPickupAndLateJoinShareOneHostOwnedStack()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var observer = CreateClientSession(host);
+            var config = CreateTestNetworkConfig(NextPort());
+            MultiplayerSurvivalSync Prepare(BlockiverseNetworkSession session, string name)
+            {
+                var manager = CreateSurvivalWorldManager(name);
+                var chunkSync = ConfigureChunkSync(session, manager);
+                var survival = ConfigureSurvivalSync(session, chunkSync, manager);
+                session.Configure(config);
+                return survival;
+            }
+            var server = Prepare(host, "Host inventory world");
+            var player = Prepare(guest, "Guest inventory world");
+            var late = Prepare(observer, "Late inventory world");
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                player.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                guest.GetComponent<MultiplayerChunkAuthoritySync>().HasHostGenerationSnapshotForSession,
+                "Guest never received the survival handshake.");
+            ulong guestId = guest.LocalClientId;
+            var avatar = GetPlayerObject(guest.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            var source = CreateTrackingSource("Drop tracking", new Vector3(6.5f, 5f, 6.5f), Quaternion.identity);
+            try
+            {
+                avatar.transform.position = source.transform.position - Vector3.up * 1.65f;
+                avatar.ConfigureTrackingSources(source.transform, source.transform, source.transform);
+                yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guestId, out Vector3 head) &&
+                    IsClose(head, source.transform.position), "No tracked head for the owner.");
+
+                var stack = new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump);
+                Inventory inventory = server.GetInventory(guestId);
+                inventory.SetSlot(12, stack);
+                player.LocalInventory.SetSlot(12, new ItemStack(ItemId.Graystone, 7));
+                player.SetSelectedHotbarSlot(3);
+                SurvivalCommandResult stale = player.TrySubmitSwapSlots(12, 3, out bool sent);
+                Assert.That(sent && player.IsAwaitingHost(stale.RequestId), Is.True);
+                yield return WaitFor(() => !player.IsAwaitingHost(stale.RequestId) &&
+                    player.LocalInventory.GetSlot(12).Equals(stack), "The host did not correct a stale backpack.");
+                Assert.That(player.LastCommandResult.Accepted, Is.False);
+                Assert.That(inventory.GetSlot(12), Is.EqualTo(stack));
+                Assert.That(inventory.GetSlot(3).IsEmpty, Is.True);
+
+                player.TrySubmitSwapSlots(12, 3, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.EquippedItem.Equals(stack), "The backpack swap was not mirrored with its contents.");
+                Assert.That(inventory.GetSlot(12).IsEmpty, Is.True);
+                player.LocalInventory.SetSlot(3, new ItemStack(ItemId.WorkPlank, 1));
+                stale = player.TrySubmitDropOne(3, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => !player.IsAwaitingHost(stale.RequestId) &&
+                    player.EquippedItem.Equals(stack), "A stale contents tag was not corrected.");
+                Assert.That(server.GroundItems.Count, Is.Zero);
+                Assert.That(inventory.GetSlot(3), Is.EqualTo(stack));
+                player.TrySubmitDropOne(3, out sent);
+                Assert.That(sent, Is.True);
+                yield return WaitFor(() => player.VisibleGroundItems.Count == 1 && player.EquippedItem.IsEmpty &&
+                    server.GroundItems.Count == 1, "Host did not replicate the drop.");
+                long id = player.VisibleGroundItems[0].Id;
+                Assert.That(player.VisibleGroundItems[0].ItemId, Is.EqualTo(ItemId.WorkPlank.Value));
+                Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.Zero);
+                Assert.That(observer.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => observer.NetworkManager.IsConnectedClient &&
+                    late.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                    observer.GetComponent<MultiplayerChunkAuthoritySync>().HasHostGenerationSnapshotForSession,
+                    "The late joiner did not synchronize the host world and inventory.");
+                Assert.That(server.GroundItems.Count, Is.EqualTo(1), "The host discarded an uncollected drop.");
+                yield return WaitFor(() => late.VisibleGroundItems.Count == 1 && late.VisibleGroundItems[0].Id == id,
+                    "A late joiner did not see the drop.");
+
+                player.TrySubmitPickup(id, out sent);
+                Assert.That(sent, Is.True);
+                player.TrySubmitPickup(id, out _);
+                yield return WaitFor(() => player.PendingCommandRequestCount == 0 &&
+                    player.EquippedItem.Equals(stack) && server.GroundItems.Count == 0 &&
+                    player.VisibleGroundItems.Count == 0 && late.VisibleGroundItems.Count == 0,
+                    "The owner did not receive the tagged item or a stale copy remained.");
+                Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(1));
+                Assert.That(player.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(1));
+                Assert.That(player.LocalInventory.CountOf(ItemId.Graystone), Is.Zero);
+                Assert.That(late.LocalInventory.CountOf(ItemId.WorkPlank), Is.Zero);
+            }
+            finally { UnityEngine.Object.Destroy(source); }
+        }
+    }
+}

@@ -25,6 +25,7 @@ using Meta.XR.Editor.UserInterface.RLDS;
 using Button = UnityEngine.UIElements.Button;
 using RLDSButton = Meta.XR.Editor.UserInterface.RLDS.Button;
 using ActionLinkDescription = Meta.XR.Editor.UserInterface.ActionLinkDescription;
+using Origins = Meta.XR.Editor.Id.Origins;
 using TextureContent = Meta.XR.Editor.UserInterface.TextureContent;
 
 namespace Meta.HandReadinessTool.Editor.UI
@@ -47,7 +48,12 @@ namespace Meta.HandReadinessTool.Editor.UI
         public static Button CreateNextButton(string text, Action onClick)
         {
             var btn = (Button)new RLDSButton(
-                new ActionLinkDescription { Content = new GUIContent(text), Action = onClick },
+                new ActionLinkDescription
+                {
+                    Content = new GUIContent(text),
+                    Action = onClick,
+                    Origin = Origins.GuidedSetup,
+                },
                 RLDSConstants.ButtonVariant.Primary, RLDSConstants.ButtonSize.Large).Build();
             btn.AddToClassList(HandReadinessStyles.FooterButton.Next);
             return btn;
@@ -59,7 +65,12 @@ namespace Meta.HandReadinessTool.Editor.UI
         public static Button CreateBackButton(string text, Action onClick)
         {
             var btn = (Button)new RLDSButton(
-                new ActionLinkDescription { Content = new GUIContent(text), Action = onClick },
+                new ActionLinkDescription
+                {
+                    Content = new GUIContent(text),
+                    Action = onClick,
+                    Origin = Origins.GuidedSetup,
+                },
                 RLDSConstants.ButtonVariant.Secondary, RLDSConstants.ButtonSize.Large).Build();
             btn.AddToClassList(HandReadinessStyles.FooterButton.Back);
             return btn;
@@ -197,6 +208,7 @@ namespace Meta.HandReadinessTool.Editor.UI
             bottomBar.Add(buttonContainer);
             return bottomBar;
         }
+
     }
 
     /// <summary>
@@ -215,9 +227,9 @@ namespace Meta.HandReadinessTool.Editor.UI
             TextureContent.CreateContent("icon_check_readiness.png", Category);
         public static readonly TextureContent Upload =
             TextureContent.CreateContent("icon_upload.png", Category);
-        public static readonly TextureContent Copy =
-            TextureContent.CreateContent("icon_copy.png", Category);
         public static readonly TextureContent ApplyAutomated =
             TextureContent.CreateContent("icon_apply_automated.png", Category);
+        public static readonly TextureContent MarkComplete =
+            TextureContent.CreateContent("icon_checkbox_check.png", Category);
     }
 }

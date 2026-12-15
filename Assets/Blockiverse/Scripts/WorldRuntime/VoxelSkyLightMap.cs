@@ -63,6 +63,8 @@ namespace Blockiverse.Gameplay
         /// </remarks>
         public const float DiffuseCanopyFloor = 0.25f;
 
+        public BlockRegistry Registry => registry;
+
         public VoxelSkyLightMap(VoxelWorld world, BlockRegistry registry)
         {
             this.world = world ?? throw new ArgumentNullException(nameof(world));
@@ -233,22 +235,14 @@ namespace Blockiverse.Gameplay
             canopyTransmittance[index] = transmittance;
         }
 
-        int ScanDown(int x, int z, int fromY)
+        // Cells below both opaque tops are dark before and after this edit. Even a
+        // change beneath a higher roof can interrupt a horizontal probe at the edit.
+        public int ApplyChangeAndGetLowestAffectedY(BlockChange change)
         {
-            for (int y = fromY; y >= 0; y--)
-            {
-                if (IsLightBlocking(world.GetBlock(new BlockPosition(x, y, z))))
-                    return y;
-            }
-
-            return -1;
-        }
-
-        // Inverse of VoxelLightSampler.IsLightPassable: only rendered solid blocks shade.
-        bool IsLightBlocking(BlockId block)
-        {
-            BlockDefinition definition = registry.Get(block);
-            return definition.IsRenderable && definition.BlocksLight;
+            int index = Index(change.Position.X, change.Position.Z);
+            int previousOpaque = highestOpaqueY[index];
+            ApplyChange(change, out _, out _);
+            return Math.Max(0, Math.Min(change.Position.Y, Math.Min(previousOpaque, highestOpaqueY[index])));
         }
 
         int Index(int x, int z) => x + world.Bounds.Width * z;

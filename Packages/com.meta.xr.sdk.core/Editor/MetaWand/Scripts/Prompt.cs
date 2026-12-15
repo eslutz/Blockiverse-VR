@@ -54,7 +54,7 @@ namespace Meta.XR.MetaWand.Editor
 
         private readonly Dictionary<string, PromptHandler> _promptHandlers = new();
 
-        public IReadOnlyCollection<Asset> Assets => _promptHandlers.Values.Select(p => p.Asset)
+        public List<Asset> Assets => _promptHandlers.Values.Select(p => p.Asset)
             .Where(a => a.IsReady)
             .ToList();
 

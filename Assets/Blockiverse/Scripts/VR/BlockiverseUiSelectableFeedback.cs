@@ -74,7 +74,7 @@ namespace Blockiverse.VR
 
         void Resolve()
         {
-            BlockiverseUiFeedback.Resolve(ref audioCuePlayer, ref interactionHaptics);
+            BlockiverseUiFeedback.Resolve(ref audioCuePlayer, ref interactionHaptics, this);
         }
     }
 }

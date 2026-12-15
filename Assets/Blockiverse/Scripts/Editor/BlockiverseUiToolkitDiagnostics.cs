@@ -37,7 +37,7 @@ namespace Blockiverse.Editor
                 return;
             }
 
-            var host = Object.FindFirstObjectByType<UiToolkitMenuHost>(FindObjectsInactive.Include);
+            var host = Object.FindAnyObjectByType<UiToolkitMenuHost>(FindObjectsInactive.Include);
 
             if (host == null)
             {
@@ -112,7 +112,7 @@ namespace Blockiverse.Editor
                 // and would wrap the header on the narrower panels, inflating every reading by a
                 // line the shipped screen never shows.
                 if (worst != null)
-                    actionScreen.SetActionMenu(BlockiverseProject.ProductName, worst);
+                    actionScreen.SetActionMenu(BlockiverseProject.DisplayName, worst);
             }
         }
 

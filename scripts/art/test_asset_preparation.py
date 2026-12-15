@@ -106,7 +106,8 @@ class AssetPreparationTests(unittest.TestCase):
         meta.write_bytes(b"reviewed metadata")
 
         with patch.multiple(generator, ROOT=self.work, BLOCKS=[], BLOCK_SOURCE_ALIASES=[], UI_SPRITES=[],
-                            VFX_SPRITES=[], ITEMS=generator.ITEMS[:2]), patch.object(generator, "write_texture_set_atlas"):
+                            VFX_SPRITES=[], ITEMS=generator.ITEMS[:2]), patch.object(generator, "write_texture_set_atlas"), \
+                patch.object(generator, "write_grove_sources"):
             generator.write_assets()
             self.assertTrue((icon.parent / f"{generator.ITEMS[1][0]}.png").is_file())
             self.assertEqual(icon.read_bytes(), b"reviewed icon")

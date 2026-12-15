@@ -3,7 +3,7 @@ namespace Blockiverse.Core
     /// <summary>What resolving a texture token against the installed packs concluded.</summary>
     public enum BlockiverseTextureSelectionStatus
     {
-        /// <summary>A built-in texture set. Always available; nothing can go wrong.</summary>
+        /// <summary>One of the atlases shipped with the game.</summary>
         BuiltIn,
 
         /// <summary>A pack token whose pack is installed and whose manifest validated.</summary>
@@ -74,7 +74,7 @@ namespace Blockiverse.Core
             new(BlockiverseTextureSelectionStatus.BuiltIn, token, token, null, null);
 
         public static BlockiverseTextureResolution PackInstalled(string token, string packId) =>
-            new(BlockiverseTextureSelectionStatus.PackInstalled, token, token, packId, null);
+            new(BlockiverseTextureSelectionStatus.PackInstalled, token, BlockiverseTextureSelection.ForPack(packId), packId, null);
 
         public static BlockiverseTextureResolution PackMissing(string token, string packId) =>
             new(BlockiverseTextureSelectionStatus.PackMissing, token, BlockTextureSetIds.Default, packId, null);

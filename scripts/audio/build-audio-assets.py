@@ -8,31 +8,39 @@
 Reads `scripts/audio/audio-manifest.json`, which is the single source of truth
 for what every cue is made of: source pack, source file, in-point, length, gain,
 and license. Raw source bundles live OUTSIDE the repository (see SOURCES.md in
-the staging directory) and are never committed — only the processed cues are.
+the staging directory) and are never committed â€” only the processed cues are.
 
 Deterministic and idempotent: same sources plus same manifest gives byte-identical
 output, and `.meta` GUIDs are derived from the asset path so rebuilding never
 breaks a serialized prefab reference.
 
-Requires ffmpeg. No third-party Python packages, matching generate-audio.py.
+Requires ffmpeg for the source recordings and NumPy for environmental mixes.
+Use --masters DIR for a directory of first-pass processed WAVs instead of
+the raw source library. It must never point to the final game audio.
 """
 import argparse
+import array
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import wave
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from audio_asset_common import (  # noqa: E402
-    ROOT,
+from audio_asset_common import (
     AUDIO_DIR,
+    ROOT,
     SAMPLE_RATE,
     TARGET_PEAK,
     write_audio_meta,
 )
+from field_mastering import master_field
+from footstep_mastering import master_footstep
 
 MANIFEST_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio-manifest.json")
 STAGING_DIR_NAME = "Blockiverse-VR-audio-staging"
@@ -63,8 +71,43 @@ def default_staging():
 
 DEFAULT_STAGING = default_staging()
 
+# The two source recordings with substantial sub-bass. Filter after levelling,
+# once at build time, so the headset needs no per-source DSP.
+RUMBLE_BEDS = {"rain_heavy_loop", "cave_ambience_loop"}
+
+
+def remove_loop_rumble(path):
+    """Apply an 80 Hz Butterworth high-pass to an already crossfaded PCM loop."""
+    with wave.open(str(path), "rb") as src:
+        params = src.getparams()
+        if params.sampwidth != 2 or params.framerate != SAMPLE_RATE:
+            raise ValueError(f"Expected 16-bit {SAMPLE_RATE} Hz audio at {path}")
+        samples = array.array("h", src.readframes(params.nframes))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    k = math.tan(math.pi * 80.0 / SAMPLE_RATE)
+    norm = 1 / (1 + math.sqrt(2) * k + k * k)
+    a1 = 2 * (k * k - 1) * norm
+    a2 = (1 - math.sqrt(2) * k + k * k) * norm
+    for ch in range(params.nchannels):
+        x1 = x2 = y1 = y2 = 0.0
+        # Prime the filter with the loop tail to avoid a startup transient at the seam.
+        for frame in range(-min(params.nframes, SAMPLE_RATE // 4), params.nframes):
+            i = frame * params.nchannels + ch
+            x = samples[i]
+            y = (x - 2 * x1 + x2) * norm - a1 * y1 - a2 * y2
+            x2, x1, y2, y1 = x1, x, y1, y
+            if frame >= 0:
+                samples[i] = round(y)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    with wave.open(str(path), "wb") as dst:
+        dst.setparams(params)
+        dst.writeframes(samples.tobytes())
+
+
 # Peak in dBFS that TARGET_PEAK (0.82) corresponds to, ~-1.72 dBFS.
-TARGET_PEAK_DB = 20.0 * __import__("math").log10(TARGET_PEAK)
+TARGET_PEAK_DB = 20.0 * math.log10(TARGET_PEAK)
 
 # Beds are levelled to a common integrated loudness so ambience, weather, and
 # fire sit at comparable perceived volume before the mixer's category sliders
@@ -76,7 +119,7 @@ BED_CEILING_DB = -1.5
 
 
 def run(cmd):
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise RuntimeError(f"command failed: {' '.join(cmd[:3])}...\n{proc.stderr[-2000:]}")
     return proc
@@ -84,10 +127,7 @@ def run(cmd):
 
 def measure_peak_db(path):
     """Max sample peak in dBFS, via ffmpeg's volumedetect."""
-    proc = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
-        capture_output=True, text=True,
-    )
+    proc = run(["ffmpeg", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"])
     match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?) dB", proc.stderr)
     if not match:
         raise RuntimeError(f"could not measure peak for {path}")
@@ -98,15 +138,12 @@ def measure_loudness_lufs(path):
     """Integrated loudness (EBU R128) in LUFS.
 
     Beds are levelled by loudness rather than by peak. Peak-normalizing ambience
-    is meaningless — one distant bird chirp sets the peak and the bed underneath
+    is meaningless â€” one distant bird chirp sets the peak and the bed underneath
     it lands wherever it happens to land. Measured across these sources that gave
     a 29 dB spread between the day and night beds, which in the headset means one
     is inaudible while the other dominates.
     """
-    proc = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"],
-        capture_output=True, text=True,
-    )
+    proc = run(["ffmpeg", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"])
     # The trailing Summary block holds the integrated figure.
     matches = re.findall(r"^\s*I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", proc.stderr, re.MULTILINE)
     if not matches:
@@ -114,10 +151,14 @@ def measure_loudness_lufs(path):
     return float(matches[-1])
 
 
-def probe_duration(path):
-    proc = run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                "-of", "csv=p=0", path])
-    return float(proc.stdout.strip())
+def check_recording(path, entry):
+    channels = entry.get("channels", 1 if entry["kind"] == "oneshot" else 2)
+    with wave.open(str(path), "rb") as wav:
+        if (wav.getnchannels(), wav.getframerate(), wav.getsampwidth()) != (channels, SAMPLE_RATE, 2):
+            raise ValueError(f"{path}: expected {channels} channels, 44.1 kHz, 16-bit PCM")
+        if not wav.getnframes():
+            raise ValueError(f"{path}: empty recording")
+        return wav.getnframes() / SAMPLE_RATE
 
 
 def pitch_filter(semitones):
@@ -129,7 +170,7 @@ def pitch_filter(semitones):
 
     The leading aresample is essential, not tidiness: `asetrate` sets an ABSOLUTE
     rate, so applying it to a 96 kHz or 192 kHz Sonniss master while computing the
-    target from 44.1 kHz stretches the clip by input_rate/44100 — a -2 semitone
+    target from 44.1 kHz stretches the clip by input_rate/44100 â€” a -2 semitone
     shift on 192 kHz source came out 4.36x too long before this was pinned.
     """
     if not semitones:
@@ -161,7 +202,7 @@ def build_oneshot(source, dest, start, duration, channels, gain_db, fade_in, fad
     #
     # The resample must precede the fades. Applied at the source rate instead, the
     # rate conversion afterwards rings at the boundary and lifts the first sample
-    # back off zero — reintroducing exactly the click the fade exists to prevent.
+    # back off zero â€” reintroducing exactly the click the fade exists to prevent.
     filters = pitch_filter(semitones) + [f"aresample={SAMPLE_RATE}"]
     if fade_in > 0:
         filters.append(f"afade=t=in:st=0:d={fade_in:.4f}")
@@ -192,7 +233,7 @@ def build_bed(source, dest, start, duration, channels, gain_db, crossfade, semit
 
     A bed that simply cuts at the loop point ticks audibly every time it wraps.
     Taking `crossfade` seconds of material from just past the loop end and
-    mixing it over the opening — each side faded equal-power — makes the wrap
+    mixing it over the opening â€” each side faded equal-power â€” makes the wrap
     continuous. The result is exactly `duration` long.
 
     Beds keep their source channel layout and are NOT peak-normalized: ambience
@@ -222,7 +263,7 @@ def build_bed(source, dest, start, duration, channels, gain_db, crossfade, semit
              "-ac", str(channels), "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", staged])
 
         # Level by integrated loudness, then apply the cue's artistic offset. This
-        # is a single gain change, so the bed's internal dynamics survive intact —
+        # is a single gain change, so the bed's internal dynamics survive intact â€”
         # which is the whole reason beds are not peak-normalized or run through
         # Unity's import normalize.
         loudness = measure_loudness_lufs(staged)
@@ -236,15 +277,42 @@ def build_bed(source, dest, start, duration, channels, gain_db, crossfade, semit
             # ceiling, and it lands quieter than every other bed. Usually the fix
             # is a steadier in-point, not a different gain.
             print(f"  note: {os.path.basename(dest)} clamped {abs(headroom):.1f} dB for "
-                  f"headroom — consider a steadier in-point", file=sys.stderr)
+                  f"headroom â€” consider a steadier in-point", file=sys.stderr)
         run(["ffmpeg", "-hide_banner", "-y", "-i", staged,
              "-af", f"volume={correction:.4f}dB", "-ac", str(channels),
              "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", dest])
 
 
-def resolve_source(entry, staging):
-    path = os.path.join(staging, entry["source"])
-    return path if os.path.exists(path) else None
+def build_recording(entry, source, dest):
+    """Produce one first-pass recording, even if several mixes need it."""
+    kind = entry.get("kind", "oneshot")
+    channels = entry.get("channels", 1 if kind == "oneshot" else 2)
+    gain_db = entry.get("gain_db", 0)
+
+    semitones = entry.get("semitones", 0)
+    footstep = entry["cue"].startswith("footstep_")
+    if kind == "bed":
+        build_bed(source, dest, entry["start"], entry["duration"], channels,
+                  gain_db, entry.get("crossfade", 1.5), semitones)
+        if entry["cue"] in RUMBLE_BEDS:
+            remove_loop_rumble(dest)
+    else:
+        build_oneshot(source, dest, entry["start"], entry["duration"], channels,
+                      gain_db, entry.get("fade_in", 0.004), entry.get("fade_out", 0.018),
+                      semitones)
+
+    if entry["cue"] in {"submerged_loop", "emberflow_loop", "eat"}:
+        master_field(entry["cue"], dest)
+
+    if footstep:
+        if "spray_start" in entry:
+            with tempfile.TemporaryDirectory() as tmp:
+                spray = os.path.join(tmp, "spray.wav")
+                build_oneshot(source, spray, entry["spray_start"], entry["duration"],
+                              channels, gain_db, 0.004, 0.018)
+                master_footstep(entry["cue"], dest, spray)
+        else:
+            master_footstep(entry["cue"], dest)
 
 
 def main():
@@ -255,15 +323,17 @@ def main():
                         help="Directory holding the extracted source packs.")
     parser.add_argument("--check", action="store_true",
                         help="Verify every source file resolves, then exit.")
+    parser.add_argument("--masters", type=Path,
+                        help="Pre-mix WAVs keyed by cue, after field and footstep mastering.")
     args = parser.parse_args()
+    if args.masters and args.masters.resolve() == (Path(ROOT) / AUDIO_DIR).resolve():
+        parser.error("Use the first-pass recordings, not the finished game mix.")
 
-    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-        parser.error("ffmpeg and ffprobe are required (brew install ffmpeg).")
-
-    with open(MANIFEST_PATH) as handle:
+    with open(MANIFEST_PATH, encoding="utf-8") as handle:
         manifest = json.load(handle)
 
     entries = manifest["cues"]
+    catalog = {entry["cue"]: entry for entry in entries}
     if args.cues:
         wanted = set(args.cues)
         entries = [e for e in entries if e["cue"] in wanted]
@@ -271,46 +341,59 @@ def main():
         if missing:
             parser.error(f"unknown cue(s): {', '.join(sorted(missing))}")
 
-    # Fail before writing anything rather than leaving a half-built audio folder.
-    unresolved = [e for e in entries if resolve_source(e, args.staging) is None]
-    if unresolved:
-        print(f"ERROR: {len(unresolved)} source file(s) missing under {args.staging}:",
-              file=sys.stderr)
-        for entry in unresolved:
-            print(f"  {entry['cue']:32s} <- {entry['source']}", file=sys.stderr)
+    needed = dict.fromkeys(name for entry in entries for name in entry.get("mix", [entry["cue"]]))
+    sources = {}
+    for name in needed:
+        path = (args.masters / f"{name}.wav" if args.masters
+                else Path(args.staging) / catalog[name]["source"])
+        if not path.is_file():
+            print(f"Missing source for {name}: {path}", file=sys.stderr)
+        else:
+            if args.masters:
+                check_recording(path, catalog[name])
+            sources[name] = path
+    if len(sources) != len(needed):
         return 1
-
     if args.check:
-        print(f"OK: all {len(entries)} source files resolve under {args.staging}")
+        print(f"OK: {len(sources)} first-pass sources for {len(entries)} cues")
         return 0
 
-    audio_dir = os.path.join(ROOT, AUDIO_DIR)
-    os.makedirs(audio_dir, exist_ok=True)
+    if not args.masters and not shutil.which("ffmpeg"):
+        parser.error("ffmpeg is required to process the raw source packs.")
+    if any("mix" in entry for entry in entries):
+        from environment_score import render
 
-    for entry in entries:
-        source = resolve_source(entry, args.staging)
-        relative_path = f"{AUDIO_DIR}/{entry['cue']}.wav"
-        dest = os.path.join(ROOT, relative_path)
-        kind = entry.get("kind", "oneshot")
-        channels = entry.get("channels", 1 if kind == "oneshot" else 2)
-        gain_db = entry.get("gain_db", 0)
+    # Stage both passes. A partial build of heavy rain needs the original light
+    # rain as well, but must neither read nor overwrite the finished light loop.
+    with tempfile.TemporaryDirectory(prefix="blockiverse-field-") as work:
+        masters = {}
+        for name, source in sources.items():
+            if args.masters:
+                masters[name] = source
+            else:
+                masters[name] = Path(work) / f"{name}.wav"
+                build_recording(catalog[name], str(source), str(masters[name]))
 
-        semitones = entry.get("semitones", 0)
-        if kind == "bed":
-            build_bed(source, dest, entry["start"], entry["duration"], channels,
-                      gain_db, entry.get("crossfade", 1.5), semitones)
-        else:
-            build_oneshot(source, dest, entry["start"], entry["duration"], channels,
-                          gain_db, entry.get("fade_in", 0.004), entry.get("fade_out", 0.018),
-                          semitones)
+        outputs = {}
+        for entry in entries:
+            name = entry["cue"]
+            if "mix" in entry:
+                dest = Path(work) / f"mix-{name}.wav"
+                render(name, {key: masters[key] for key in entry["mix"]}, dest)
+                outputs[name] = dest
+            else:
+                outputs[name] = masters[name]
 
-        write_audio_meta(
-            relative_path,
-            streaming=(kind == "bed"),
-            force_mono=(kind == "oneshot"),
-            normalize=(kind == "oneshot"),
-        )
-        print(f"wrote {relative_path}  ({probe_duration(dest):.3f}s, {channels}ch, {kind})")
+        durations = {name: check_recording(path, catalog[name]) for name, path in outputs.items()}
+        (Path(ROOT) / AUDIO_DIR).mkdir(parents=True, exist_ok=True)
+        for entry in entries:
+            name = entry["cue"]
+            relative_path = f"{AUDIO_DIR}/{name}.wav"
+            shutil.copyfile(outputs[name], Path(ROOT) / relative_path)
+            bed = entry["kind"] == "bed"
+            write_audio_meta(relative_path, streaming=bed, force_mono=not bed,
+                             normalize=not bed and not name.startswith("footstep_"))
+            print(f"wrote {relative_path} ({durations[name]:.3f}s, {entry['kind']})")
 
     print(f"\nbuilt {len(entries)} cue(s)")
     return 0

@@ -1,3 +1,4 @@
+using Blockiverse.WorldGen;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
@@ -21,8 +22,8 @@ namespace Blockiverse.Gameplay
 
         // Deep blue-black rather than pure black: a black sky reads as a rendering failure, and
         // the ruleset asks for "dark blue-black".
-        public static readonly Color NightZenith = new(0.015f, 0.022f, 0.052f, 1.0f);
-        public static readonly Color NightHorizon = new(0.045f, 0.058f, 0.098f, 1.0f);
+        public static readonly Color NightZenith = new(0.018f, 0.030f, 0.085f, 1.0f);
+        public static readonly Color NightHorizon = new(0.045f, 0.066f, 0.135f, 1.0f);
 
         // Dawn and dusk. Warm at the horizon, still dark above.
         public static readonly Color TwilightZenith = new(0.10f, 0.13f, 0.30f, 1.0f);
@@ -51,6 +52,28 @@ namespace Blockiverse.Gameplay
         // point -- that light lies about elevation at night by design.
         // The clock's convention: 0.25 is midday and 0.75 is midnight, matching
         // LightingCycleEvaluator, so elevation peaks at 0.25 and bottoms at 0.75.
+        // The clock counts eight phases, but light rises and falls symmetrically.
+        public static float MoonBrightness(int phase) =>
+            EnvironmentLightComputer.MoonLightLevel(phase) / (float)EnvironmentLightComputer.FullMoonLightLevel;
+
+        // Surface normals on the apparent disk have two components relevant
+        // to sunlight, along its orbital axis and towards the viewer. Opposite
+        // phases illuminate opposite sides even when the moon is overhead.
+        public static Vector4 MoonLightVector(int phase, Vector3 axis)
+        {
+            float angle = phase * (2f * Mathf.PI / EnvironmentLightComputer.MoonPhaseCount);
+            Vector3 side = axis * Mathf.Sin(angle);
+            return new Vector4(side.x, side.y, side.z, -Mathf.Cos(angle));
+        }
+
+        // Snow scatters more light than rain. Stay cool at noon and dark at night.
+        public static Color ScatterSnow(Color sky, float normalizedTime, float snow)
+        {
+            Color ice = Color.Lerp(new Color(.042f, .062f, .109f), new Color(.70f, .77f, .86f),
+                DayAmount(normalizedTime));
+            return Color.Lerp(sky, ice, Mathf.Clamp01(snow) * .67f);
+        }
+
         public static float SunElevation(float normalizedTime) =>
             Mathf.Sin(normalizedTime * 2.0f * Mathf.PI);
 
@@ -64,6 +87,13 @@ namespace Blockiverse.Gameplay
             float elevation = SunElevation(normalizedTime);
             float distance = Mathf.Abs(elevation) / TwilightBand;
             return Mathf.Clamp01(1.0f - distance);
+        }
+
+        public static float StarVisibility(float normalizedTime, float cloudCoverage)
+        {
+            float dark = 1f - Mathf.SmoothStep(0f, 1f, DayAmount(normalizedTime) * 2f);
+            float clear = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.10f, .55f, cloudCoverage));
+            return dark * clear;
         }
 
         public static Color ZenithColor(float normalizedTime, float cloudCoverage, float moonPhaseScale)
@@ -104,7 +134,7 @@ namespace Blockiverse.Gameplay
         }
 
         // A moonless night is darker than a full-moon one, matching the directional term.
-        static float MoonlitNightScale(float moonPhaseScale) => Mathf.Lerp(0.45f, 1.0f, Mathf.Clamp01(moonPhaseScale));
+        static float MoonlitNightScale(float moonPhaseScale) => Mathf.Lerp(0.62f, 1.0f, Mathf.Clamp01(moonPhaseScale));
 
         static Color Overcast(Color color, float cloudCoverage) =>
             ScaleRgb(color, Mathf.Lerp(1.0f, OvercastDarkening, Mathf.Clamp01(cloudCoverage)));

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Survival;
 using Blockiverse.UI;
@@ -65,13 +64,7 @@ namespace Blockiverse.Tests.EditMode
             return root;
         }
 
-        // The age-policy suffix was the one true concatenation violation: hardcoded English
-        // appended to an already-localized message. Reflection because the helper is private and
-        // making it public for a test would widen the screen's surface for no runtime reason.
-        //
-        // The policy callback is forced to "no entitlement" so the notice branch is reachable on
-        // every machine — the first version of this test went Inconclusive wherever a Meta
-        // entitlement existed, which made it no discriminator at all exactly where it mattered.
+        // Render the actual unconfigured connection status with and without profile access.
         [Test]
         public void AgePolicyNoticeRoutesThroughItsKey()
         {
@@ -80,16 +73,16 @@ namespace Blockiverse.Tests.EditMode
 
             try
             {
-                MethodInfo method = typeof(LanMultiplayerScreenController).GetMethod(
-                    "AppendAgePolicyNotice", BindingFlags.NonPublic | BindingFlags.Static);
-                Assert.That(method, Is.Not.Null, "AppendAgePolicyNotice was renamed");
-
-                string result = (string)method.Invoke(null, new object[] { "hello" });
-
-                Assert.That(result, Is.EqualTo(UiText.Format(BlockiverseLocalization.Keys.LanAgePolicyNotice, "hello")),
-                    "notice text bypassed the localization key");
-                Assert.That(result, Is.Not.EqualTo("hello"),
-                    "the no-entitlement branch did not run, so this asserted nothing");
+                var screen = CreateScreen<LanMultiplayerScreenController>();
+                var status = AttachFreshTree(screen).Q<Label>("bv-lan-status");
+                screen.RefreshStatus();
+                var withNotice = status.text;
+                BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback = () => true;
+                screen.RefreshStatus();
+                Assert.That(status.text, Is.Not.Null.And.Not.Empty);
+                Assert.That(withNotice,
+                    Is.EqualTo(UiText.Format(BlockiverseLocalization.Keys.LanAgePolicyNotice, status.text))
+                        .And.Not.EqualTo(status.text));
 
                 Assert.That(
                     ReadScreenSource("LanMultiplayerScreenController.cs"),
@@ -127,12 +120,8 @@ namespace Blockiverse.Tests.EditMode
         // and a tautology. On the uGUI panel the override mechanism supplied that discrimination;
         // UiText has no override seam, so the source assertion carries it instead.
         [Test]
-        public void GameplayHudRendersItsRatioThroughTheKey()
+        public void GameplayHudRendersItsCompactNumberThroughTheKey()
         {
-            // The readout moved to GameplayStatsController when the HUD split into a top-right
-            // stats panel and a low action bar, and became four metered rows rather than a
-            // health bar plus a sentence. The key contract it asserts is unchanged: every
-            // vital's number still renders through ui.value.vitals_ratio.
             GameplayStatsController controller = CreateScreen<GameplayStatsController>();
             VisualElement root = AttachFreshTree(controller);
 
@@ -140,12 +129,9 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(
                 root.Q<Label>("bv-vital-health-value").text,
-                Is.EqualTo(UiText.Format(BlockiverseLocalization.Keys.HealthVitalsRatio, 75, 100)),
-                "the HUD is not rendering its ratio through ui.value.vitals_ratio");
-            Assert.That(
-                ReadScreenSource("GameplayStatsController.cs"),
-                Does.Contain("UiText.Format(Keys.Ratio"),
-                "the ratio must come from the table entry, not from an interpolated string");
+                Is.EqualTo(UiText.Get("ui.journal.vital", ("count", 75))));
+            Assert.That(ReadScreenSource("GameplayStatsController.cs"),
+                Does.Contain("UiText.Get(\"ui.journal.vital\""));
         }
 
         // The reverse lookup went from a dictionary-derived map to the frozen snapshot in

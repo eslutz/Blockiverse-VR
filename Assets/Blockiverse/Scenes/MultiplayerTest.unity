@@ -152,8 +152,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8cfa68dcc6134fb7b7ed4184e1542c77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.CreativeWorldManager
-  textureSet: enhanced
+  textureSet: grove
   initializeDefaultWorldOnAwake: 1
+  survivalSyncForLoot: {fileID: 370030342}
 --- !u!114 &220185976
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -223,18 +224,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseWorldPresentation
   chunkMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
   blockTextureSetIds:
-  - original
+  - grove
   - enhanced
-  - ai_simplified
-  - ai
   blockTextureSetAtlases:
-  - {fileID: 2800000, guid: 15631b2615631b2615631b2615631b26, type: 3}
+  - {fileID: 2800000, guid: 928bd206928bd206928bd206928bd206, type: 3}
   - {fileID: 2800000, guid: ae56d699ae56d699ae56d699ae56d699, type: 3}
-  - {fileID: 2800000, guid: af0a82beaf0a82beaf0a82beaf0a82be, type: 3}
-  - {fileID: 2800000, guid: 9d90b76d9d90b76d9d90b76d9d90b76d, type: 3}
   interactionLayer: 10
   interactionController: {fileID: 220185976}
   hotbar: {fileID: 0}
+  sceneLighting: {fileID: 1797789709}
+  localViewer: {fileID: 0}
   placementPreview: {fileID: 0}
   voidSafetyFloor: {fileID: 0}
 --- !u!1 &253304833
@@ -291,10 +290,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 220185975}
+    - target: {fileID: 2462214665471144563, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: chunkAuthoritySync
+      value: 
+      objectReference: {fileID: 370030343}
     - target: {fileID: 2707583939126641716, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_Name
       value: Blockiverse Network Manager
       objectReference: {fileID: 0}
+    - target: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: survivalSync
+      value: 
+      objectReference: {fileID: 370030342}
+    - target: {fileID: 4340109983338920945, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+      propertyPath: worldManager
+      value: 
+      objectReference: {fileID: 220185975}
     - target: {fileID: 7764344340744429400, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -349,6 +364,17 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 370030341}
   m_SourcePrefab: {fileID: 100100000, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+--- !u!114 &370030339 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9132188728343531670, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
+  m_PrefabInstance: {fileID: 370030338}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 370030340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7541dcdec6da1447bb0bc4f50f3e5ef1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.BlockiverseNetworkSession
 --- !u!1 &370030340 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2707583939126641716, guid: 3db25745f21144b0e844798dbf3ffc93, type: 3}
@@ -366,10 +392,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21195eb6b1dc448e1ad1afad067fbb6d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerWorldPersistence
-  session: {fileID: 0}
-  worldManagerObject: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
-  survivalSync: {fileID: 0}
+  session: {fileID: 370030339}
+  worldManagerObject: {fileID: 220185975}
+  chunkAuthoritySync: {fileID: 370030343}
+  survivalSync: {fileID: 370030342}
   vitalsRuntimeObject: {fileID: 0}
   saveFileName: multiplayer-world.vxlworld
   worldName: Multiplayer World
@@ -385,8 +411,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8844f0be637444a2aab888c0cf0b357d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerSurvivalSync
-  session: {fileID: 0}
-  chunkAuthoritySync: {fileID: 0}
+  session: {fileID: 370030339}
+  chunkAuthoritySync: {fileID: 370030343}
+  worldManagerObject: {fileID: 220185975}
 --- !u!114 &370030343
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -399,7 +426,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da27c9816fee7406abf6558b7aeec55a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Networking::Blockiverse.Networking.MultiplayerChunkAuthoritySync
-  session: {fileID: 0}
+  session: {fileID: 370030339}
+  worldManagerObject: {fileID: 220185975}
 --- !u!1 &918318036
 GameObject:
   m_ObjectHideFlags: 0
@@ -572,98 +600,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1738932408
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1738932410}
-  - component: {fileID: 1738932409}
-  m_Layer: 0
-  m_Name: OvrAvatarManager
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!114 &1738932409
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1738932408}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0b47856a33046ce40862a2fddb86623b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Oculus.AvatarSDK2::Oculus.Avatar2.OvrAvatarManager
-  MaxConcurrentAvatarsLoading: 4
-  MaxConcurrentResourcesLoading: 2
-  _minSliceWorkPerFrameMS: 2
-  _maxRequests: 16
-  _maxSendBytesPerSecond: -1
-  _maxReceiveBytesPerSecond: -1
-  _specificationTimeoutMs: -1
-  _assetTimeoutMs: -1
-  _assetLowBandwidthTimeoutSeconds: -1
-  _assetLowBandwidthBytesPerSecond: -1
-  _preloadZipFiles: []
-  _preloadUniversalZipFiles: []
-  zipPostfixDefault: Rift
-  zipPostfixAndroid: Quest
-  zipPostfixQuest2: Quest
-  zipPostfixLightQuality: Rift_Light
-  zipPostfixLightQualityQuest2: Quest_Light
-  zipPostfixUltralightQuality: Ultralight
-  zipFileExtension: .glb
-  streamingAssetPostfixDefault: rift
-  streamingAssetPostfixAndroid: quest1
-  streamingAssetPostfixQuest2: quest2
-  streamingAssetPostfixLightQuality: rift
-  streamingAssetPostfixLightQualityQuest2: quest2
-  streamingAssetPostfixUltralightQuality: ultralight
-  assetVersionDefault: 5
-  assetVersionAndroid: 5
-  assetVersionQuest2: 5
-  streamingAssetFileExtension: .glb.zst
-  ovrAvatar2AssetFolder: Oculus
-  ShaderManager: {fileID: 0}
-  _useCriticalJointJobs: 0
-  extraJsonPayload: 
-  TimesliceBudgetStrategy: 1
-  FastLoadAvatarEnabled: 0
-  AllowExperimentalSystemsOverride: 0
-  _ovrLogLevel: 2
-  _enableFootPlantingDebugVisualizations: 0
-  _footPlantingLocationVisualizationDuration: 5
-  OnAvatarFootFall:
-    m_PersistentCalls:
-      m_Calls: []
-  disableMeshOptimization: 0
-  automaticallyRequestPermissions: 1
-  _skinningType: 8
-  _skinQualityPerLOD: 
-  _filterMode: 2
-  _anisoLevel: 1
---- !u!4 &1738932410
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1738932408}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1744633609
 GameObject:
   m_ObjectHideFlags: 0
@@ -693,9 +629,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 637f19aef5eccc146a6ab77a1d4ab0a8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Oculus.AvatarSDK2::Oculus.Avatar2.OvrAvatarShaderManagerSingle
-  DefaultShaderConfigurationInitializer: {fileID: 11400000, guid: b450b25fcb13b4d6f864b0d7c7a08d46, type: 2}
-  FastLoadConfigurationInitializer: {fileID: 11400000, guid: fbf59dac2c199e44fb42aa5ecd07dd33, type: 2}
-  CelShaderConfigurationInitializer: {fileID: 11400000, guid: 26163cd11109c0f4cb0e61e401ab4665, type: 2}
+  DefaultShaderConfigurationInitializer: {fileID: -6522906898868045126, guid: 627df2ff2bd940339f1b86be95eebfca, type: 3}
+  FastLoadConfigurationInitializer: {fileID: 586306624001162564, guid: 627df2ff2bd940339f1b86be95eebfca, type: 3}
+  CelShaderConfigurationInitializer: {fileID: 4807839032433686079, guid: f9fcc94fdb2b4e858ddc8c845747a12e, type: 3}
 --- !u!4 &1744633611
 Transform:
   m_ObjectHideFlags: 0
@@ -742,7 +678,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ecd1062ecb075db4a83f03b03ba8100d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Oculus.AvatarSDK2::Oculus.Avatar2.GpuSkinningConfiguration
-  QualityPerLOD: 0400000004000000040000000400000004000000
+  QualityPerLOD: 0400000004000000040000000400000004000000i
   SourceMorphFormat: 0
   CombinedMorphFormat: 0
   SkinnerOutputFormat: 0
@@ -785,7 +721,7 @@ MonoBehaviour:
   cullingDisablesParentGameObject: 0
   cullingDisablesChildrenGameObjects: 1
   _jointTypeToCenterOn: 1
-  _jointTypesToCullOn: 0f0000001300000017000000
+  _jointTypesToCullOn: 0f0000001300000017000000i
   enableDynamicPerformance: 1
   dynamicLodWantedLogScale: 1.3
   numDynamicLods: 2
@@ -793,8 +729,8 @@ MonoBehaviour:
   maxActiveAvatars: 5
   maxVerticesToSkin: 45000
   enableDynamicStreaming: 0
-  dynamicStreamLodBitsPerSecond: 0000000000000000000000000000000000000000000000000000000000000000
-  dynamicStreamLodMaxDistance: 010000000000000003000000000000000900000000000000
+  dynamicStreamLodBitsPerSecond: 0000000000000000000000000000000000000000000000000000000000000000l
+  dynamicStreamLodMaxDistance: 010000000000000003000000000000000900000000000000l
   dynamicStreamLodMaxBitsPerSecond: 3000000
   firstPersonAvatarLod: {fileID: 0}
   firstPersonAvatarLodLevel: 0
@@ -855,7 +791,7 @@ MonoBehaviour:
   TimesliceBudgetStrategy: 1
   FastLoadAvatarEnabled: 0
   AllowExperimentalSystemsOverride: 0
-  _ovrLogLevel: 2
+  _ovrLogLevel: 5
   _enableFootPlantingDebugVisualizations: 0
   _footPlantingLocationVisualizationDuration: 5
   OnAvatarFootFall:
@@ -996,7 +932,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseLightingCycleController
   worldTimeClock: {fileID: 1797789711}
   sunLight: {fileID: 1797789707}
-  environmentSource: {fileID: 0}
+  environmentSource: {fileID: 220185975}
   waterView: {fileID: 0}
   directionalShadows: 1
   daytimeShadowStrength: 0.8
@@ -1027,5 +963,4 @@ SceneRoots:
   - {fileID: 918318039}
   - {fileID: 220185978}
   - {fileID: 253304835}
-  - {fileID: 1738932410}
   - {fileID: 1797109842}
