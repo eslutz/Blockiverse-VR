@@ -95,7 +95,7 @@ namespace Blockiverse.Editor
                     throw new BuildFailedException($"Could not remove the SDK's staged copy of {path}.");
         }
 
-        public static void VerifyContents(string apk)
+        public static void VerifyContents(string apk, string resources)
         {
             const string prefix = "assets/aa/Android/equippedtools_assets_equipped_";
             var missing = new HashSet<string>(ItemRegistry.Default.All.Where(i => i.Kind == ItemKind.Tool)
@@ -118,16 +118,37 @@ namespace Blockiverse.Editor
             }
             if (missing.Count > 0)
                 throw new BuildFailedException("APK missing equipped tools: " + string.Join(", ", missing.OrderBy(id => id)));
-            VerifyLauncher(zip);
+            VerifyLauncher(zip, resources);
+        }
+
+        // Release packaging can shorten res/mipmap-*/app_icon.* to res/XY.*.
+        // Resolve only the compiled app_icon variants, never an unrelated file.
+        static string LauncherPath(string resources, string density, string format)
+        {
+            bool inIcon = false;
+            string path = null;
+            foreach (string row in resources.Split('\n'))
+            {
+                string line = row.Trim();
+                if (line.StartsWith("resource ", StringComparison.Ordinal))
+                    inIcon = Regex.IsMatch(line, @"^resource 0x[0-9a-fA-F]+\s+mipmap/app_icon(?:\s|$)");
+                if (!inIcon || !line.StartsWith("(", StringComparison.Ordinal)) continue;
+                var match = Regex.Match(line, @"^\((\w+)(?:-v\d+)?\)\s+\(file\)\s+(res/\S+)\s+type=(\w+)$");
+                if (!match.Success || match.Groups[1].Value != density || match.Groups[3].Value != format)
+                    continue;
+                if (path != null) throw new BuildFailedException($"Ambiguous launcher resource for {density}.");
+                path = match.Groups[2].Value;
+            }
+            return path ?? throw new BuildFailedException($"Missing mipmap/app_icon {density} {format} resource.");
         }
 
         // aapt can losslessly recode a PNG. Compare the decoded icon instead of
         // trusting the source settings, file name, compressed bytes or dimensions.
-        static void VerifyLauncher(ZipArchive zip)
+        static void VerifyLauncher(ZipArchive zip, string resources)
         {
-            if (!(zip.GetEntry("res/mipmap-anydpi-v26/app_icon.xml")?.Length > 0))
+            if (!(zip.GetEntry(LauncherPath(resources, "anydpi", "XML"))?.Length > 0))
                 throw new BuildFailedException("APK is missing the adaptive launcher icon.");
-            var entry = zip.GetEntry("res/mipmap-mdpi-v4/app_icon.png");
+            var entry = zip.GetEntry(LauncherPath(resources, "mdpi", "PNG"));
             if (entry == null || entry.Length == 0 || entry.Length > 4 * 1024 * 1024)
                 throw new BuildFailedException("APK is missing a usable launcher PNG.");
             using var bytes = new MemoryStream();
@@ -187,7 +208,6 @@ namespace Blockiverse.Editor
 
         internal static void Verify(string apk)
         {
-            VerifyContents(apk);
 #if UNITY_ANDROID
             string sdk = UnityEditor.Android.AndroidExternalToolsSettings.sdkRootPath;
             string jdk = UnityEditor.Android.AndroidExternalToolsSettings.jdkRootPath;
@@ -200,6 +220,8 @@ namespace Blockiverse.Editor
             string buildTools = Path.GetDirectoryName(Path.GetDirectoryName(signer));
             string aapt = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt.exe" : "aapt");
             string fullPath = Path.GetFullPath(apk);
+            string aapt2 = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt2.exe" : "aapt2");
+            VerifyContents(apk, ValidateWithSdk(aapt2, $"dump resources \"{fullPath}\""));
             VerifyNetworkPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""));
             string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose \"{fullPath}\"");
             UnityEngine.Debug.Log($"Verified Android APK contents, permissions and signature: {apk}\n{output}");

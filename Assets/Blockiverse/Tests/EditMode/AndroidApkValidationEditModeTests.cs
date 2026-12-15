@@ -67,6 +67,10 @@ namespace Blockiverse.Tests.EditMode
 
         [TestCase("operator", "Operator")]
         [TestCase("complete", null)]
+        [TestCase("shortened", null)]
+        [TestCase("decoy", "mipmap/app_icon")]
+        [TestCase("other resource", "mipmap/app_icon")]
+        [TestCase("shortened wrong png", "launcher PNG differs")]
         [TestCase("missing vector", "adaptive launcher")]
         [TestCase("missing png", "launcher PNG")]
         [TestCase("wrong png", "launcher PNG differs")]
@@ -75,6 +79,15 @@ namespace Blockiverse.Tests.EditMode
         [TestCase("sample", "sample archive")]
         public void ChecksCanonicalToolIdentitiesLauncherAndSampleExclusion(string mutation, string expectedError)
         {
+            bool shortened = mutation.StartsWith("shortened");
+            string xml = shortened ? "res/Qu.xml" : "res/mipmap-anydpi-v26/app_icon.xml";
+            string png = shortened ? "res/W5.png" : "res/mipmap-mdpi-v4/app_icon.png";
+            string resources = "resource 0x7f040000 mipmap/app_icon\n" +
+                $"  (mdpi) (file) {png} type=PNG\n" +
+                $"  (anydpi) (file) {xml} type=XML\n";
+            if (mutation == "decoy") resources = resources.Replace("app_icon", "app_icon_other");
+            if (mutation == "other resource")
+                resources = resources.Replace("  (anydpi)", "resource 0x7f040001 mipmap/other\n  (anydpi)");
             string path = Path.GetTempFileName();
             try
             {
@@ -89,11 +102,11 @@ namespace Blockiverse.Tests.EditMode
                     foreach (string name in new[] { "AndroidManifest.xml", "classes.dex", "lib/arm64-v8a/libunity.so", "assets/aa/catalog.bin" })
                         Add(name);
                     if (mutation != "missing vector")
-                        Add("res/mipmap-anydpi-v26/app_icon.xml");
+                        Add(xml);
                     if (mutation != "missing png")
                         zip.CreateEntryFromFile(
-                            mutation == "wrong png" ? BlockiverseProject.LaunchArtworkPath : BlockiverseProject.AppIconPath,
-                            "res/mipmap-mdpi-v4/app_icon.png");
+                            mutation.EndsWith("wrong png") ? BlockiverseProject.LaunchArtworkPath : BlockiverseProject.AppIconPath,
+                            png);
                     foreach (var tool in ItemRegistry.Default.All.Where(item => item.Kind == ItemKind.Tool))
                     {
                         string id = tool.CanonicalId;
@@ -105,9 +118,9 @@ namespace Blockiverse.Tests.EditMode
                     if (mutation == "sample") Add("assets/SampleAssets/PresetAvatars_Quest_Light.zip");
                 }
                 if (expectedError == null)
-                    Assert.DoesNotThrow(() => AndroidApkValidation.VerifyContents(path));
+                    Assert.DoesNotThrow(() => AndroidApkValidation.VerifyContents(path, resources));
                 else
-                    Assert.That(Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyContents(path)).Message,
+                    Assert.That(Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyContents(path, resources)).Message,
                         Does.Contain(expectedError));
             }
             finally { File.Delete(path); }
