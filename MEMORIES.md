@@ -1,6 +1,26 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-14 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-15 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+
+## Living settlements (2026-12-15)
+
+Use fresh worlds for this feature. No old-save migration or extra terrain revision.
+Survival records sites while generating terrain. The host runs [population logic](Assets/Blockiverse/Scripts/Npc/)
+and sends private journal progress. Darkness enables encounters. Bright light forces retreat without damage.
+Clara and Della are partners. Kate is a warrior with no rank. See the [guide](docs/living-settlements/README.md)
+and [validation notes](docs/testing/living-settlements.md). Physical Quest checks remain open.
+
+All 18 actor types use [offline-authored rigs](scripts/art/living/README.md). There are
+42 appearances and three detail levels each. Clara, Della and Kate rotate four hairstyles.
+Preserve Clara's approved face, half-up portrait C and fit 145/200 with independent torso
+and bust contours. The fit slider is for offline review only. Keep Bram's lighter complexion
+and continuous grey beard. Kate uses face F, chestnut 4, the gathered red cloak and
+woven serpent B. Her right ear has a bar through both upper folds, her left has two
+rings and each lobe has two studs. The tunic spans the bust smoothly below the V.
+Keep the separate skin contours and check the strap above the clasp on a head turn.
+Della and Nell have separate blouse and body surfaces. Pin Iri’s cape under the pack until it clears the base.
+Check in the source atlases, `.bvskin` files and Unity metadata.
+Keep `Lineup.html`, `Inspect.html`, GLBs and captures under ignored `TestResults/Unity/CharacterPilot`.
 
 ## Survival controls (2026-12-13)
 
@@ -32,7 +52,7 @@ Comfort retains Trigger mining. See [mining rules](docs/rulesets/voxel_survival_
 - Menus and HUD use world-space UI Toolkit with the XRI input bridge, native panel coordinates, localized strings and common styles. [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) and [ADR 0011](docs/adr/0011-unity-localization-adoption.md) cover those decisions. Optional per-screen USS loads by **document name**. Splitting UXML without moving its selectors can leave an unstyled but functioning panel. Test rays, navigation, close and reopen, and both scale extremes.
 - Two-controller handedness and one-controller play are separate settings. One-hand bindings share buttons with deliberate grip modifiers. Keep entry and release edges neutral when the role changes. Wrist shortcuts require a tracked support hand in two-controller mode. A hand change must reattach them to the same player's rig. Preserve intentional locomotion only. Only the opt-in bob style offsets the camera. Audio uses the shared gait and the live supporting block. Use circular support at a submerged ledge. A shallow supported eye dip can change sight and sound while gravity stays on.
 - The 141 inventory icons, 49 model prefabs and current environment textures are source art. Rebuild the equipped bundles, including their Addressables catalog, during packaging. Local and remote tools map model +Y to the converted OpenXR grip +Z. Keep aiming independent. See the [grip comparison](docs/testing/quest-modernization.md#checking-grip-alignment). Held tools retain individual durability. Grip pickup and a new use press are separate operations. Paletin Bar has its own silver and mint ingot icon and matching equipped mesh.
-- The host owns ground stacks, inventory transfers, stations and world edits. Use protocol **6** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from Trigger timing. The client waits for the host's world and inventory snapshots from the current connection before opening the HUD. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Preserve the last good save during migration. Check canonical IDs and state data independently from render definitions.
+- The host owns ground stacks, inventory transfers, stations, world edits and the population. Use protocol **7** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from Trigger timing. The client waits for the host's world and inventory snapshots from the current connection before opening the HUD. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Check canonical IDs and state data independently from render definitions.
 - [Server security](docs/server/security-posture.md) distinguishes admission, Meta identity, encryption and access control. The join secret uses a post-connect nonce challenge. Do not send it with the approval payload. Hold snapshots and gameplay data until authorization. Validate DTLS against the embedded roots. By default a local bookmark can hold the accepted room password in plain text. The LAN preference can remove saved passwords and disable future storage while preserving trust settings. Treat those files as private. Keep server credentials in restricted files. Keep external party chat and ordinary LAN play independent of Meta availability. Signed-in profile use requires current entitlement, identity and an eligible age result. Unknown, late or failed responses must preserve the fallback. Native invitations use the [gated LAN flow](docs/plans/quest-social-sessions.md) and remain disabled.
 - A Mirror Pane displays a bounded local third-person view. The Horizon avatar path depends on an eligible platform session and working tracking providers. A remote peer and the mirror share the tracked block character. Wait for a fresh pose to show remote visuals. Legs remain outside the first-person Meta view.
 

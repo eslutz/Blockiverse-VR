@@ -13,19 +13,21 @@ Assumptions:
 
 ## 0. Canonical implementation direction
 
-The ruleset-defined Blockiverse world is the source of truth for implementation. Existing temporary worlds, temporary block IDs, and simplified item/tool registries should be treated as migration inputs only, not as target gameplay vocabulary.
+The ruleset-defined Blockiverse world is the source of truth for implementation. See [Living settlements](voxel_living_settlements_ruleset.md) for people, husbandry, night encounters, the six field gear recipes and the new-world boundary.
 
 Implementation rules:
 
 | Area | Canonical Rule |
 |---|---|
 | World registry | Runtime block, item, recipe, and tool registries should use the IDs in this ruleset and companion rulesets. |
-| Existing worlds | Older saved or test worlds may be migrated through explicit ID mappings, then saved with canonical IDs. |
+| Existing worlds | Create a new world for living settlements. The unreleased build rejects older saves without attempting migration. |
 | Movement and block editing | Keep the refined VR locomotion, XR ray interaction, block placement, and block removal behavior, but point it at canonical world data. |
 | Networking | Keep host-authoritative mutation validation and delta synchronization, but synchronize canonical world metadata, registry versions, structure state, vegetation state, and environment state. |
 | Vertical slices | A development slice may implement a subset of the canonical content, but it should not introduce separate gameplay names or incompatible schemas. Missing canonical content should be marked unavailable, not replaced by a parallel vocabulary. |
 
-### 0.1 Legacy temporary migration mapping
+### 0.1 Historical temporary IDs
+
+The following mapping describes old design terminology. It does not authorize a save importer.
 
 Use this table only for save migration, test fixture migration, or code refactors from earlier temporary registries. Player-facing UI and new saves should use the canonical IDs.
 

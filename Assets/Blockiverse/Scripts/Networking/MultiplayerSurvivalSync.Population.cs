@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using Blockiverse.Core;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Blockiverse.Networking
+{
+    public sealed partial class MultiplayerSurvivalSync
+    {
+        const string LocalProfile = "local";
+        readonly List<NpcView> visibleNpcs = new(NpcCatalog.MaxActors);
+        readonly List<NpcPlayer> npcPlayers = new();
+        readonly Dictionary<ulong, string> populationKeys = new();
+        readonly Dictionary<string, ulong> populationClients = new(StringComparer.Ordinal);
+        readonly Dictionary<ulong, Vector3> previousHead = new();
+        readonly HashSet<ulong> wetWicks = new();
+        VoxelWorld populationWorld;
+        NpcSimulation population;
+        long populationTick = -1;
+        NpcProfile journal;
+
+        public IReadOnlyList<NpcView> VisibleNpcs => visibleNpcs;
+        public long ActorSample => lastNpcSnapshot >= 0 ? lastNpcSnapshot : populationTick;
+        public NpcProfile Journal => journal;
+        public BlockPosition SurveyPoint { get; private set; }
+        public bool AdultBanterAvailable { get; set; }
+        public event Action<int> EncounterDamage;
+        public event Action<int> NpcFocusRequested;
+        public void InspectNpc(int id) => NpcFocusRequested?.Invoke(id);
+        public event Action<NpcResult> NpcFeedback;
+        public event Action JournalChanged;
+
+        public NpcSave ExportPopulation() => populationWorld != null && populationWorld == worldManager?.World
+            ? population?.Save() : null;
+
+        public void RestorePopulation(NpcSave saved)
+        {
+            visibleNpcs.Clear();
+            previousHead.Clear();
+            wetWicks.Clear();
+            populationTick = lastNpcSnapshot = -1;
+            journal = null;
+            SurveyPoint = default;
+            populationWorld = worldManager?.World;
+            population = null;
+            if (populationWorld == null || worldManager.Sites == null || IsActiveClientOnly()) return;
+            population = new NpcSimulation(populationWorld, worldManager.Registry, worldManager.Sites,
+                worldManager.Settings.SpawnPosition, worldManager, saved);
+            SurveyPoint = population.Cellar;
+            population.Damage += OnHostEncounterDamage;
+            population.ProfileChanged += OnHostJournalChanged;
+            population.Drop += OnHostEncounterDrop;
+            population.RestoreKiln = RestoreKiln;
+        }
+
+        void ClearPopulationSession()
+        {
+            populationKeys.Clear();
+            populationClients.Clear();
+            previousHead.Clear();
+            wetWicks.Clear();
+            npcSequences.Clear();
+            lastNpcSnapshot = -1;
+            nextNpcRequest = 0;
+            lastNpcReply = 0;
+            visibleNpcs.Clear();
+            journal = null;
+            if (population != null) journal = population.Profile(LocalProfile)?.Copy();
+        }
+
+        void ForgetPopulationClient(ulong clientId)
+        {
+            if (populationKeys.Remove(clientId, out var key)) populationClients.Remove(key);
+            previousHead.Remove(clientId);
+            wetWicks.Remove(clientId);
+            npcSequences.Remove(clientId);
+        }
+
+        string PopulationKey(ulong clientId)
+        {
+            if (clientId == ResolveLocalClientId()) return LocalProfile;
+            if (populationKeys.TryGetValue(clientId, out string cached)) return cached;
+            // LAN test instances may share a login. Never reuse another active
+            // player's journal or store the join credential in a world snapshot.
+            string key;
+            if (playerIdentityKeysByClientId.TryGetValue(clientId, out string identity))
+            {
+                using var hash = SHA256.Create();
+                key = Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes("journal/" + identity)));
+            }
+            else key = "guest-" + Guid.NewGuid().ToString("N");
+            populationKeys[clientId] = key;
+            return key;
+        }
+
+        void RefreshPopulation()
+        {
+            var context = worldManager;
+            if (context?.World == null || context.GameMode != WorldGameMode.Survival)
+            {
+                if (visibleNpcs.Count != 0) visibleNpcs.Clear();
+                return;
+            }
+            // Replicas only consume the host's snapshots. They need no local
+            // spawning or AI data to keep a received view on screen.
+            if (IsActiveClientOnly() || context.Sites == null) return;
+            if (populationWorld != context.World || population == null) RestorePopulation(null);
+            var clock = context.WorldTimeClock;
+            if (population == null || clock == null || clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return;
+            populationTick = clock.TotalElapsedTicks;
+            npcPlayers.Clear();
+            populationClients.Clear();
+            var manager = ResolveNetworkManagerOrNull();
+            bool hosting = manager != null && manager.IsListening && manager.IsServer;
+            if (hosting)
+            {
+                foreach (ulong id in manager.ConnectedClientsIds)
+                    if ((id != manager.LocalClientId || manager.IsHost) && CanShareInventoryWith(id)) ObserveClient(id);
+            }
+            else if (!BlockiverseRuntimeState.InTitleWorld) ObserveClient(ResolveLocalClientId());
+
+            if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return;
+            for (int i = 0; i < npcPlayers.Count; i++)
+            {
+                var player = npcPlayers[i];
+                if (player.Key == LocalProfile)
+                {
+                    visibleNpcs.Clear();
+                    CollectNearby(player, visibleNpcs);
+                    journal ??= population.Profile(player.Key)?.Copy();
+                }
+                else SendNpcSnapshot(populationClients[player.Key], player);
+            }
+        }
+
+        void CollectNearby(NpcPlayer player, List<NpcView> output)
+        {
+            var actors = population.Actors;
+            for (int i = 0; i < actors.Count; i++)
+                if (NpcNavigation.Distance2(actors[i].Feet, player.Feet) <= 48 * 48)
+                    output.Add(new NpcView(actors[i], player.Key, population.Day, (byte)population.LightAt(actors[i].Feet)));
+        }
+
+        void ObserveClient(ulong id)
+        {
+            if (!TryObserve(id, true, out var observation)) return;
+            npcPlayers.Add(observation);
+            populationClients[observation.Key] = id;
+        }
+
+        bool TryObserve(ulong id, bool trackMotion, out NpcPlayer player)
+        {
+            player = default;
+            if (!TryResolveClientHead(id, out Pose head) || !Finite(head.position) ||
+                populationWorld == null || !populationWorld.Bounds.Contains(ToBlockPosition(head.position))) return false;
+            var feet = ToBlockPosition(head.position);
+            // Find the floor for seated and standing poses without assuming a fixed player height.
+            for (int y = 1; y <= 3 && feet.Y >= y; y++)
+            {
+                var below = NpcNavigation.Offset(feet, 0, -y, 0);
+                if (!worldManager.Registry.Get(populationWorld.GetBlock(below)).HasGroundCollider) continue;
+                feet = NpcNavigation.Offset(below, 0, 1, 0);
+                break;
+            }
+            bool local = id == ResolveLocalClientId();
+            var bag = GetInventory(id);
+            int slot = local ? selectedHotbarSlotIndex : -1;
+            Pose grip = default;
+            bool tracked = false;
+            if (local && LocalToolHandTracked && localTrackedHead != null && localTrackedHead.parent != null)
+            {
+                var controller = BlockiverseNetworkAvatarRig.FindController(localTrackedHead.parent, LocalToolHandIsLeft);
+                tracked = BlockiverseNetworkAvatarRig.IsControllerTracked(controller);
+                if (tracked) grip = new Pose(controller.position, controller.rotation);
+            }
+            else if (!local)
+            {
+                var manager = ResolveNetworkManagerOrNull();
+                if (manager == null || !manager.ConnectedClients.TryGetValue(id, out var client) || client.PlayerObject == null ||
+                    !client.PlayerObject.TryGetComponent<BlockiverseNetworkAvatarRig>(out var rig)) return false;
+                tracked = rig.TryEquippedPose(out slot, out grip);
+                if (!tracked) slot = -1;
+            }
+            int emission = 0;
+            BlockPosition socket = default;
+            if (tracked && slot >= 0 && slot < bag.HotbarSlotCount)
+            {
+                var item = bag.GetSlot(slot).ItemId;
+                if (item == ItemId.Glowwick || item == ItemId.LumenLamp)
+                {
+                    bool wick = item == ItemId.Glowwick;
+                    // Same tip and hanging-bail offsets as the equipment presenter.
+                    Vector3 point = wick ? grip.position + grip.forward * (.42f * .72f) :
+                        grip.position - Vector3.up * (.34f * 10f / 16f);
+                    socket = ToBlockPosition(point);
+                    if (populationWorld.Bounds.Contains(socket) && (point - head.position).sqrMagnitude <= 3.24f &&
+                        ClearVoxelPath(populationWorld, head.position, point, null))
+                    {
+                        if (wick)
+                        {
+                            Vector3 probe = wetWicks.Contains(id) ? point - Vector3.up * .06f : point;
+                            if (FluidSurface.TrySample(populationWorld, ToBlockPosition(probe), probe.x, probe.y, probe.z, out _))
+                                wetWicks.Add(id);
+                            else wetWicks.Remove(id);
+                        }
+                        emission = wick ? (wetWicks.Contains(id) ? 0 : 9) : 14;
+                    }
+                }
+            }
+            bool moving = previousHead.TryGetValue(id, out var last) && (head.position - last).sqrMagnitude > .0225f;
+            if (trackMotion) previousHead[id] = head.position;
+            var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+            player = new NpcPlayer(PopulationKey(id), feet, bag, slot, forward.x, forward.z, socket, emission, moving,
+                local && AdultBanterAvailable);
+            return true;
+        }
+
+        public bool TryInteractNpc(int id, NpcRequest request)
+        {
+            if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Restore) return false;
+            if (IsActiveClientOnly()) return SendNpcRequest(id, request);
+            NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
+            NpcFeedback?.Invoke(result);
+            return result.Accepted;
+        }
+
+        NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request)
+        {
+            if (population == null || worldManager?.GameMode != WorldGameMode.Survival || populationWorld != worldManager.World ||
+                !TryObserve(client, false, out var observation))
+                return NpcResult.No("Wait for a tracked player pose.");
+            var result = population.Request(observation, id, request);
+            // A solo journal pauses the simulation clock. Show care and party
+            // changes immediately without advancing the world.
+            if (result.Accepted && observation.Key == LocalProfile)
+            {
+                visibleNpcs.Clear();
+                CollectNearby(observation, visibleNpcs);
+            }
+            if (result.InventoryChanged) SendInventorySnapshot(client);
+            return result;
+        }
+
+        void OnHostJournalChanged(string key)
+        {
+            if (key != LocalProfile) return;
+            journal = population.Profile(key)?.Copy();
+            JournalChanged?.Invoke();
+        }
+
+        void OnHostEncounterDamage(NpcPlayer player, float amount)
+        {
+            if (!populationClients.TryGetValue(player.Key, out ulong client)) return;
+            int damage = Mathf.Clamp(Mathf.RoundToInt(amount), 1, 16);
+            if (client == ResolveLocalClientId()) EncounterDamage?.Invoke(damage);
+            else SendNpcDamage(client, damage);
+            SendInventorySnapshot(client);
+        }
+
+        void OnHostEncounterDrop(NpcPlayer player, ItemStack stack, BlockPosition position)
+        {
+            if (!populationClients.TryGetValue(player.Key, out ulong client)) return;
+            GroundItems.TrySpawn(stack, position.X + .5f, position.Y + .2f, position.Z + .5f,
+                ResolveWorldTick(), client.ToString(System.Globalization.CultureInfo.InvariantCulture), out _);
+        }
+
+        bool RestoreKiln(NpcPlayer player, BlockPosition at) =>
+            populationClients.TryGetValue(player.Key, out ulong client) && ResolveChunkAuthoritySync() != null &&
+            chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(client, at, BlockRegistry.ClayKiln, BlockRegistry.Air),
+                out _, out _, BlockMutationSubmissionKind.SurvivalCommand).Accepted;
+    }
+}

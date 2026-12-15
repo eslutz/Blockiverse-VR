@@ -505,6 +505,7 @@ namespace Blockiverse.UI
 
             if (survivalSync != null)
             {
+                extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());
                 extras.SharedCrateInventory = survivalSync.BuildPersistedSharedCrateInventory();
@@ -1062,6 +1063,7 @@ namespace Blockiverse.UI
                 if (survivalSync != null)
                 {
                     // Even an old save with no entries must clear the previous world's state.
+                    survivalSync.RestorePopulation(data.Population);
                     survivalSync.RestoreGroundItems(data.GroundItems);
                     survivalSync.RestoreStationStates(WorldSaveStateMapper.FromSavedStations(data.Stations));
                 }

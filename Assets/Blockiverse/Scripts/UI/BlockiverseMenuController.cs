@@ -219,7 +219,7 @@ namespace Blockiverse.UI
             frontend?.SetActionMenu(
                 MenuActions.GameplayScreensScreen,
                 UiText.Get(MenuActions.ScreensTitleKey),
-                MenuActions.GameplayScreens());
+                MenuActions.GameplayScreens(survivalSync != null && survivalSync.Journal != null));
         }
 
         void RefreshSettingsMenu()
@@ -304,6 +304,7 @@ namespace Blockiverse.UI
                 survivalSync.StationOpenRequested -= OnStationOpen;
                 survivalSync.ContainerOpenRequested -= OnContainerOpen;
                 survivalSync.ContainerRemoved -= OnContainerRemoved;
+                survivalSync.NpcFocusRequested -= OnNpcFocused;
             }
 
             if (HasLiveInputRig)
@@ -367,8 +368,18 @@ namespace Blockiverse.UI
                     survivalSync.StationOpenRequested += OnStationOpen;
                     survivalSync.ContainerOpenRequested += OnContainerOpen;
                     survivalSync.ContainerRemoved += OnContainerRemoved;
+                    survivalSync.NpcFocusRequested += OnNpcFocused;
                 }
             }
+        }
+
+        internal int FocusedNpcId { get; private set; }
+
+        void OnNpcFocused(int id)
+        {
+            if (!isActiveAndEnabled || !CanOpenScreensHub()) return;
+            FocusedNpcId = id;
+            router.PushScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
         }
 
         void OnStationOpen(BlockPosition position, CraftingStation type)
@@ -582,6 +593,10 @@ namespace Blockiverse.UI
                 case MenuActions.ScreensOpenCatalog:
                     router.PopScreen();
                     OpenCatalogScreen();
+                    break;
+                case MenuActions.ScreensOpenPeople:
+                    router.PopScreen();
+                    OnNpcFocused(0);
                     break;
                 case MenuActions.ScreensClose:
                     router.PopScreen();
@@ -897,6 +912,10 @@ namespace Blockiverse.UI
         public void CloseInventoryScreen() => router.PopScreen();
         public void CloseCraftingScreen() => router.PopScreen();
         public void CloseCatalogScreen() => router.PopScreen();
+        public void ClosePeopleScreen()
+        {
+            if (IsActiveScreen(MenuActions.PeopleScreen)) router.PopScreen();
+        }
         public void CloseStationCrateScreen()
         {
             if (IsActiveScreen(MenuActions.StationCrateScreen) || IsActiveScreen(MenuActions.StationMenuScreen))

@@ -4,6 +4,7 @@
   "references": [
     "Blockiverse.Core",
     "Blockiverse.Networking",
+    "Blockiverse.Npc",
     "Blockiverse.Persistence",
     "Blockiverse.Server",
     "UnityEngine.TestRunner",

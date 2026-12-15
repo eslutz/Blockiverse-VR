@@ -24,6 +24,7 @@ namespace Blockiverse.Persistence
         public string ModifiedAtUtc;
         public string BlockRegistryHash;
         public string ItemRegistryHash;
+        public string Population;
         public bool HasSpawnPosition;
         public int SpawnX;
         public int SpawnY;
@@ -92,6 +93,7 @@ namespace Blockiverse.Persistence
         public VxlwWildRegrowthMarker[] WildRegrowth;
         public VxlwBerrybushRegrowth[] BerrybushRegrowth;
         public VxlwGroundItem[] GroundItems;
+        public Npc.NpcSave Population;
     }
 
     [Serializable]

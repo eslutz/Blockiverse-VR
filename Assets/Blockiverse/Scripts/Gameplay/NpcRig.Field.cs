@@ -1,0 +1,122 @@
+using Blockiverse.Npc;
+using UnityEngine;
+using Joint = Blockiverse.Gameplay.NpcRigArt.Joint;
+
+namespace Blockiverse.Gameplay
+{
+    public sealed partial class NpcRig
+    {
+        void PoseFieldModel(NpcKind kind, NpcAction action, float time, float age, bool walking)
+        {
+            // Two short asymmetric phases close and re-open the lids. Keep the
+            // skeleton stable at the reduced update rate used by distant actors.
+            float t = Mathf.Repeat(time, 4.37f);
+            float open = Mathf.SmoothStep(.06f, 1, Mathf.Abs(t - .41f) / (t < .41f ? .078f : .123f));
+            joints[(int)Joint.Eyes].localScale = new Vector3(1, open, 1);
+            float breath = Mathf.Sin(time * 2.26f);
+            if (kind.Animal() || kind.Hostile())
+            {
+                if (kind is not (NpcKind.Veilpaw or NpcKind.Tuftback))
+                {
+                    PoseFauna(kind, action, time, age, walking, breath);
+                    return;
+                }
+                Quadruped(kind == NpcKind.Veilpaw, action, time, age, walking, breath);
+                return;
+            }
+            if (kind != NpcKind.Clara)
+            {
+                PoseResident(kind, action, time, age, walking, breath);
+                return;
+            }
+            float phase = time * 7.9f;
+            float step = walking ? Mathf.Sin(phase) : 0;
+            float talking = action == NpcAction.Talk ? Mathf.SmoothStep(0, 1, age * 4) : 0;
+            float work = action == NpcAction.Work ? .53f + .47f * Mathf.Sin(time * 3.1f) : 0;
+            float cheer = action == NpcAction.Celebrate ? Mathf.Sin(Mathf.Clamp01(age) * Mathf.PI) : 0;
+            float rest = action == NpcAction.Rest ? 1 : 0;
+            float voice = talking * (.53f + .27f * Mathf.Sin(19.8f * time) + .2f * Mathf.Sin(26.1f * time));
+            float lift = walking ? Mathf.Cos(phase) : 0;
+            float sway = .95f * Mathf.Sin(time * 1.17f);
+            Rotate(Joint.Back, .83f * breath + 4 * work + 4 * rest, step * 4 + 6 * work, .51f * sway);
+            Rotate(Joint.Head, 1.4f * breath + 10 * work + 7 * rest + 2 * talking * Mathf.Sin(5 * time),
+                sway * (walking ? 2 : 6) - 14 * work, -1.3f * sway - 2 * talking);
+            Rotate(Joint.Jaw, 1.19f * voice);
+            Rotate(Joint.LeftLeg, step * 13);
+            Rotate(Joint.RightLeg, -step * 13);
+            Rotate(Joint.LeftFoot, Mathf.Max(0, -lift) * 9);
+            Rotate(Joint.RightFoot, Mathf.Max(0, lift) * 9);
+            Rotate(Joint.LeftAnkle, -step * 9);
+            Rotate(Joint.RightAnkle, step * 9);
+            Rotate(Joint.LeftArm, -14 * step - 14 * talking - 9 * work, -6 * talking, -1 - 15 * talking - 52 * cheer);
+            Rotate(Joint.LeftHand, -4 - 34 * talking - 23 * work - 7 * breath * talking - 52 * cheer);
+            Rotate(Joint.LeftWrist, 2 * sway + 12 * talking, -45 * talking);
+            Rotate(Joint.RightArm, 6 * step - 3 * talking - 5 * work, -8 * work, .58f * breath + 2 * talking + 15 * cheer);
+            Rotate(Joint.RightHand, -1.13f * breath - 8 * talking - 13 * work - 16 * cheer, -2 * sway);
+            Rotate(Joint.RightWrist, .49f * breath + 6 * talking + 11 * work + 16 * cheer, 2 * breath);
+        }
+
+        void Quadruped(bool cat, NpcAction action, float time, float age, bool walking, float breath)
+        {
+            float ease = Mathf.SmoothStep(0, 1, age * 3.3f);
+            float graze = action == NpcAction.Graze ? Mathf.SmoothStep(0, 1, age * 1.9f) : 0;
+            float warn = action is NpcAction.Telegraph or NpcAction.Warn ? ease : 0;
+            float strike = action == NpcAction.Strike ? Mathf.Sin(Mathf.Clamp01(age / .35f) * Mathf.PI) : 0;
+            float fear = action is NpcAction.Cower or NpcAction.Recoil ? ease : 0;
+            float rest = action is NpcAction.Rest or NpcAction.Recover ? ease : 0;
+            float alert = action is NpcAction.Watch or NpcAction.Hesitate ? ease : 0;
+            float flee = action == NpcAction.Retreat ? 1 : 0;
+            float phase = time * (cat ? 9.2f + 5 * flee : 7.9f);
+            float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f;
+            var offset = new Vector3(0, .003f * breath - duck + strike * .048f, -.053f * warn + strike * .088f);
+            joints[(int)Joint.Root].localPosition = offset;
+            float pitch = .65f * breath + graze * 8 + warn * 7 + 5 * rest - 4 * fear - 5 * strike;
+            Rotate(Joint.Back, pitch);
+            joints[(int)Joint.Head].localPosition = rig.Pivots[(int)Joint.Head] - rig.Pivots[(int)Joint.Back]
+                + graze * new Vector3(0, -.028f, .079f);
+            Rotate(Joint.Head, graze * (73 + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn
+                - 7 * alert - 10 * fear + 1.45f * breath, (cat ? 3 : 6) * Mathf.Sin(1.52f * time), alert * 6);
+            Rotate(Joint.Jaw, cat ? 14 * strike + 5 * warn : graze * (3 + 2 * Mathf.Sin(8 * time)));
+            float twitch = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 3.17f)), 12);
+            float fold = cat ? 61 * warn + 68 * fear + 31 * flee + 8 * strike : 6 * breath + 12 * graze;
+            Rotate(Joint.LeftEar, -fold - 7 * twitch, -fold * .2f, fold * .51f + 3 * breath);
+            Rotate(Joint.RightEar, -fold + 2 * breath, fold * .2f, -fold * .51f - 9 * twitch);
+            Rotate(Joint.Tail, 4 * breath + 7 * strike, (cat ? 11 : 19) * Mathf.Sin(time * 2));
+            Rotate(Joint.Tip, 7 * Mathf.Sin(time * 2.13f - .6f) - 13 * warn, 9 * Mathf.Sin(time * 2 - .7f));
+            Rotate(Joint.Brush, 7 * Mathf.Cos(time * 2.4f - 1.1f), 14 * Mathf.Sin(time * 2.3f - 1.1f));
+            float reach = walking ? (cat ? .175f + .08f * flee : .106f) : 0;
+            Plant(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, pitch, offset, phase, reach, strike);
+            Plant(Joint.RightArm, Joint.RightHand, Joint.RightWrist, pitch, offset, phase + Mathf.PI, reach, strike);
+            Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase + 3.49f, reach, 0);
+            Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, offset, phase + .35f, reach, 0);
+        }
+
+        // Solve in the sagittal plane. Keeping the planted paws at ankle height
+        // lets the animal move its shoulders to graze or crouch before a pounce.
+        void Plant(Joint upper, Joint lower, Joint paw, float pitch, Vector3 offset, float phase, float reach, float pounce,
+            bool kneeForward = false)
+        {
+            var p = rig.Pivots;
+            Vector3 hip = p[(int)upper], knee = p[(int)lower], ankle = p[(int)paw];
+            Vector3 spine = p[(int)Joint.Back];
+            Vector3 start = spine + Quaternion.Euler(pitch, 0, 0) * (hip - spine);
+            float lift = reach * .48f * Mathf.Max(0, Mathf.Cos(phase));
+            Vector3 target = ankle + new Vector3(0, lift + .153f * pounce, reach * Mathf.Sin(phase) + .25f * pounce);
+            Vector3 d = target - start - offset;
+            Vector3 a = knee - hip, b = ankle - knee;
+            float l1 = Length(a), l2 = Length(b), length = Mathf.Max(.001f, Length(d));
+            float theta = Angle(d);
+            float direction = kneeForward ? -1 : 1;
+            float first = theta + direction * Bend(l1, length, l2) - Angle(a);
+            float second = theta - direction * Bend(l2, length, l1) - Angle(b);
+            Rotate(upper, first - pitch);
+            Rotate(lower, second - first);
+            Rotate(paw, -second + 80 * lift - 18 * pounce);
+
+            static float Length(Vector3 v) => Mathf.Sqrt(v.y * v.y + v.z * v.z);
+            static float Angle(Vector3 v) => Mathf.Atan2(-v.z, -v.y) * Mathf.Rad2Deg;
+            static float Bend(float link, float span, float other) => Mathf.Rad2Deg * Mathf.Acos(
+                Mathf.Clamp((link * link + span * span - other * other) / (2 * link * span), -1, 1));
+        }
+    }
+}

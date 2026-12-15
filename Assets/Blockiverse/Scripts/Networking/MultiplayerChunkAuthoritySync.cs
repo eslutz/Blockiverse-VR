@@ -918,6 +918,7 @@ namespace Blockiverse.Networking
             public BlockRegistry Registry;
             public VoxelWorld World;
             public IReadOnlyList<StructureContainerLoot> ContainerLoot;
+            public WorldSites Sites;
         }
 
         PendingWorldSnapshot pendingSnapshot;
@@ -982,6 +983,7 @@ namespace Blockiverse.Networking
                 Registry = generated.Registry,
                 World = generated.World,
                 ContainerLoot = generated.ContainerLoot,
+                Sites = generated.Sites,
             };
         }
 
@@ -1051,7 +1053,7 @@ namespace Blockiverse.Networking
                 snapshot.Settings,
                 generated.World,
                 snapshot.Preset,
-                generated.ContainerLoot);
+                generated.ContainerLoot, generated.Sites);
 
             // Batch the renderer rebuild: applying the snapshot block-by-block would otherwise
             // rebuild every dirty chunk mesh once per block (O(blocks × rebuild)).

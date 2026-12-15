@@ -10,7 +10,7 @@
 **Networking stack:** Netcode for GameObjects + Unity Transport
 **Primary game target:** Ruleset-defined voxel survival/creative game using the canonical Blockiverse world, registries, menus, save schema, environment, structures, vegetation, multiplayer, and audio/VFX rulesets
 **World model:** Bounded canonical worlds first; world presets are `survival_terrain` and `flat_builder`
-**Player representation:** Meta Horizon avatars for local and remote players; original voxel characters for NPCs/mobs
+**Player representation** uses Meta Horizon avatars for local and remote players and original articulated characters for NPCs and mobs.
 **Multiplayer:** LAN host-authoritative co-op first, then self-hosted dedicated servers (promoted 2026-08-21, EPIC-11); managed paid hosting remains future expansion
 **Voice:** Meta Quest party chat; no in-app voice chat in the initial multiplayer scope
 **Release path:** Meta release channels and Meta Horizon Store / Early Access; signed APK fallback through GitHub Releases
@@ -2233,7 +2233,13 @@ Pre-season saves migrate or default cleanly.
 Quest readability and comfort validation passes.
 ```
 
-## Future feature — Full survival expansion
+## Living settlements and the remaining survival expansion
+
+The [first population pass](../rulesets/voxel_living_settlements_ruleset.md) covers
+settlements, companion animals, light-sensitive encounters, field gear, private
+journals and shared host simulation. This is an implementation milestone. The
+physical Quest performance and comfort checks remain release gates. Broader
+difficulty settings, status effects, biomes and dungeons remain future work.
 
 ### Deliverable
 
@@ -2244,7 +2250,7 @@ A deeper survival game with original NPCs/mobs, combat, armor, progression, and 
 ```text
 Original passive creatures
 Original hostile creatures
-NPCs/mobs use original voxel character designs
+Original articulated NPCs and mobs with readable silhouettes in voxel terrain
 Mob spawning
 Mob pathfinding
 Combat

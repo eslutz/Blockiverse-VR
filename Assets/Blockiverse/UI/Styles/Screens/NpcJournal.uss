@@ -1,0 +1,25 @@
+.npc-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.npc-title { font-size: 36px; }
+.npc-pages { flex-direction: row; flex-basis: 0; min-height: 0; }
+#bv-npc-list { width: 255px; flex-grow: 0; margin-right: 24px; padding-right: 8px; }
+.npc-right { flex-grow: 1; flex-basis: 0; min-width: 0; }
+#bv-npc-heading { font-size: 38px; white-space: normal; }
+#bv-npc-subtitle { margin-bottom: 8px; white-space: normal; font-size: 23px; }
+.npc-spread { flex-direction: row; flex-grow: 1; min-height: 120px; flex-basis: 0; }
+#bv-npc-art { width: 218px; margin-right: 12px; }
+#bv-npc-notes { flex-grow: 1; min-width: 0; flex-basis: 0; }
+#bv-npc-body { font-size: var(--hs-type-body); color: var(--hs-ink); white-space: normal; padding-right: 6px; }
+#bv-npc-reply { font-size: var(--hs-type-body); color: var(--hs-accent); white-space: normal; margin: 8px 0; }
+.npc-actions { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; }
+#bv-npc-actions .hs-button { min-width: 162px; }
+#bv-npc-tabs .hs-button, #bv-npc-actions .hs-button, #bv-npc-list .hs-button {
+    margin: 4px;
+    padding: 4px 12px;
+    font-size: 25px;
+    white-space: normal;
+}
+#bv-npc-tabs .hs-button { min-width: 108px; }
+#bv-npc-list .hs-button { margin-top: 1px; margin-bottom: 1px; }
+#bv-npc-pages { width: 74px; margin-left: 6px; justify-content: center; flex-shrink: 0; }
+#bv-npc-pages .hs-button { width: 68px; height: 68px; padding: 0; font-size: 32px; margin: 4px 1px; }
+#bv-npc-pages .hs-button:disabled { opacity: 0.40; }

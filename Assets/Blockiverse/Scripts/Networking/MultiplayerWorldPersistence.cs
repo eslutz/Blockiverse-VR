@@ -192,7 +192,7 @@ namespace Blockiverse.Networking
                     generated.Settings,
                     generated.World,
                     generated.GenerationPreset,
-                    generated.ContainerLoot);
+                    generated.ContainerLoot, generated.Sites);
             }
             catch (Exception exception)
             {
@@ -223,6 +223,7 @@ namespace Blockiverse.Networking
                 // a save without player state resets vitals to a fresh spawn inside the restore.
                 if (survivalSync != null)
                 {
+                    survivalSync.RestorePopulation(result.Data.Population);
                     survivalSync.RestoreGroundItems(result.Data.GroundItems);
                     survivalSync.RestoreStationStates(WorldSaveStateMapper.FromSavedStations(result.Data.Stations));
                     survivalSync.RestoreLocalInventory(
@@ -313,7 +314,7 @@ namespace Blockiverse.Networking
                     generated.Settings,
                     generated.World,
                     generated.GenerationPreset,
-                    generated.ContainerLoot);
+                    generated.ContainerLoot, generated.Sites);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
                 if (survivalSync != null)
                     survivalSync.ResetForNewWorld();
@@ -445,6 +446,7 @@ namespace Blockiverse.Networking
 
             if (survivalSync != null)
             {
+                extras.Population = survivalSync.ExportPopulation();
                 extras.GroundItems = survivalSync.ExportGroundItems();
                 extras.Stations = WorldSaveStateMapper.ToSavedStations(survivalSync.ExportStationStates());
                 extras.SharedCrateInventory = survivalSync.BuildPersistedSharedCrateInventory();

@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 6. Both peers must agree on the world mode header, pose tracking flags and swing commands, as well as inventory, storage, station messages and terrain baselines. The late join preset selects original survival (0), flat (1) or spaced vegetation (2). Rebuild the selected terrain, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 7. Both peers must agree on population snapshots, player-specific journal and encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -822,7 +822,7 @@ Late joiners receive current ground state. A new session assigns fresh IDs.
 | Profile avatar unavailable (platform failure, no created avatar) | Present the SDK default Meta avatar once the first load attempt settles; keep retrying the profile load with backoff in the background. The fallback proxy shows only until the entity has something drawable. |
 | Avatar SDK unavailable (editor, load failure) | Show only the local player's hands in first person. In a mirror and for a remote player, use one tracked block character. |
 | Child account or child-restricted Meta profile path | Use Blockiverse fallback proxy avatar; do not request Meta profile/avatar lookup from Blockiverse code unless current Meta policy review explicitly permits it. A child device also never publishes a Meta user id and never fetches peers' profile avatars (its platform token chain never runs). |
-| NPC/mob | Original Blockiverse voxel character; never Meta Horizon avatar. |
+| NPC/mob | Original articulated Blockiverse character. The [host population](voxel_living_settlements_ruleset.md#authority-and-persistence) supplies the pose and action. No Meta account or player avatar is used for a resident. |
 
 Wait for the first accepted pose before drawing a remote character or its shadow.
 The visible block character follows the smoothed head and hand anchors. It uses

@@ -34,6 +34,7 @@ namespace Blockiverse.UI
         Slider uiVolumeSlider;
         Slider weatherVolumeSlider;
         Slider ambienceVolumeSlider;
+        Slider creatureVolumeSlider;
         Slider musicVolumeSlider;
         Slider hapticStrengthSlider;
         Toggle muteAllToggle;
@@ -75,6 +76,7 @@ namespace Blockiverse.UI
             uiVolumeSlider = Require<Slider>(root, "bv-audio-ui-volume", ref allFound);
             weatherVolumeSlider = Require<Slider>(root, "bv-audio-weather-volume", ref allFound);
             ambienceVolumeSlider = Require<Slider>(root, "bv-audio-ambience-volume", ref allFound);
+            creatureVolumeSlider = Require<Slider>(root, "bv-audio-creature-volume", ref allFound);
             musicVolumeSlider = Require<Slider>(root, "bv-audio-music-volume", ref allFound);
             hapticStrengthSlider = Require<Slider>(root, "bv-audio-haptic-strength", ref allFound);
             muteAllToggle = Require<Toggle>(root, "bv-audio-mute-all", ref allFound);
@@ -106,6 +108,9 @@ namespace Blockiverse.UI
 
             if (ambienceVolumeSlider != null)
                 ambienceVolumeSlider.RegisterValueChangedCallback(OnAmbienceVolumeChanged);
+
+            if (creatureVolumeSlider != null)
+                creatureVolumeSlider.RegisterValueChangedCallback(OnCreatureVolumeChanged);
 
             if (musicVolumeSlider != null)
                 musicVolumeSlider.RegisterValueChangedCallback(OnMusicVolumeChanged);
@@ -155,6 +160,9 @@ namespace Blockiverse.UI
             if (ambienceVolumeSlider != null)
                 ambienceVolumeSlider.UnregisterValueChangedCallback(OnAmbienceVolumeChanged);
 
+            if (creatureVolumeSlider != null)
+                creatureVolumeSlider.UnregisterValueChangedCallback(OnCreatureVolumeChanged);
+
             if (musicVolumeSlider != null)
                 musicVolumeSlider.UnregisterValueChangedCallback(OnMusicVolumeChanged);
 
@@ -190,6 +198,7 @@ namespace Blockiverse.UI
             uiVolumeSlider = null;
             weatherVolumeSlider = null;
             ambienceVolumeSlider = null;
+            creatureVolumeSlider = null;
             musicVolumeSlider = null;
             hapticStrengthSlider = null;
             muteAllToggle = null;
@@ -230,6 +239,9 @@ namespace Blockiverse.UI
 
             if (ambienceVolumeSlider != null)
                 ambienceVolumeSlider.SetValueWithoutNotify(feedbackSettings.AmbienceVolume);
+
+            if (creatureVolumeSlider != null)
+                creatureVolumeSlider.SetValueWithoutNotify(feedbackSettings.CreatureVolume);
 
             if (musicVolumeSlider != null)
                 musicVolumeSlider.SetValueWithoutNotify(feedbackSettings.MusicVolume);
@@ -289,6 +301,13 @@ namespace Blockiverse.UI
             BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
             if (settings != null)
                 settings.AmbienceVolume = value;
+        }
+
+        public void ApplyCreatureVolume(float value)
+        {
+            BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
+            if (settings != null)
+                settings.CreatureVolume = value;
         }
 
         public void ApplyMusicVolume(float value)
@@ -381,6 +400,7 @@ namespace Blockiverse.UI
         void OnWeatherVolumeChanged(ChangeEvent<float> evt) => ApplyWeatherVolume(evt.newValue);
 
         void OnAmbienceVolumeChanged(ChangeEvent<float> evt) => ApplyAmbienceVolume(evt.newValue);
+        void OnCreatureVolumeChanged(ChangeEvent<float> evt) => ApplyCreatureVolume(evt.newValue);
 
         void OnMusicVolumeChanged(ChangeEvent<float> evt) => ApplyMusicVolume(evt.newValue);
 

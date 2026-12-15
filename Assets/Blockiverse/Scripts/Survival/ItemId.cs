@@ -145,6 +145,13 @@ namespace Blockiverse.Survival
         public static readonly ItemId StarforgedCore       = new("starforged_core");
 
         // ── Tier-1 (Reedwood) tools ──────────────────────────────────────────
+        public static readonly ItemId ReedwoodStriker = new("reedwood_striker");
+        public static readonly ItemId BronzeStriker = new("bronze_striker");
+        public static readonly ItemId DeepsteelStriker = new("deepsteel_striker");
+        public static readonly ItemId ReedwoodGuard = new("reedwood_guard");
+        public static readonly ItemId BronzeGuard = new("bronze_guard");
+        public static readonly ItemId DeepsteelGuard = new("deepsteel_guard");
+
         public static readonly ItemId ReedwoodPickaxe       = new("reedwood_pickaxe");
         public static readonly ItemId ReedwoodSpade        = new("reedwood_spade");
         public static readonly ItemId ReedwoodAxe       = new("reedwood_axe");

@@ -1,0 +1,220 @@
+{
+  "people": [
+    {
+      "id": "nell_alder",
+      "name": "Nell Alder",
+      "gender": "Woman",
+      "age": 32,
+      "height": 163,
+      "role": "Wickkeeper",
+      "location": "Wickkeeper camp",
+      "color": "ae631c",
+      "quote": "Look back. If you can’t see the last lamp, you’ve walked too far.",
+      "bio": "Nell learned to find her way home by counting the lights in Bram’s windows. Now she tends the first camp beyond the landing. She can coax a flame from a damp bundle of reeds and a laugh from a frightened traveler. At the end of every shift she walks the path backward to see it as a newcomer would.",
+      "look": "A puff of dark curls, brass spectacles and a long saffron scarf. Look for the lantern swinging beside her satchel.",
+      "schedule": "At the shelter in the morning. Checks the outer lights before dusk, then stays near the fire.",
+      "service": "Trade one resin knot for three glowwicks. Nell teaches you how light changes a creature’s behavior.",
+      "quest": "Before the Sun Goes Down",
+      "objective": "Place lights at the three camp markers. Check the path at dusk or at night, then speak to Nell.",
+      "reward": "Six glowwicks",
+      "tip": "A glowwick goes out under water. A lamp still works below the surface.",
+      "wish": "Get every new arrival home before dark."
+    },
+    {
+      "id": "bram_holt",
+      "name": "Bram Holt",
+      "gender": "Man",
+      "age": 48,
+      "height": 188,
+      "role": "Mender",
+      "location": "Glassway Market",
+      "color": "90533b",
+      "quote": "That sound? A hairline crack. Give it here before it becomes two tools.",
+      "bio": "The great kiln went cold the winter Bram lost his wife. He kept the workshop open for the apprentices, then found he needed their company as much as they needed his. Patient with a beginner and merciless with a shortcut, he still turns his wedding band before he takes on a difficult job.",
+      "look": "A broad frame, silver temples, a trimmed beard and a scar above one eye. His brass goggles usually sit on his forehead.",
+      "schedule": "Works by the mend bench on the brick side of Glassway. He visits the western stall and returns to his shop at night.",
+      "service": "Trade two clay lumps for a fired brick. Select worn gear and bring a matching material for repairs.",
+      "quest": "The Forge That Fell Silent",
+      "objective": "Bring four fired bricks to the old yard. Clear the hearth between the brick piers and restore it. Return to Bram.",
+      "reward": "Two bronze bars",
+      "tip": "A repair restores a quarter of maximum durability. Bring work plank for Reedwood gear.",
+      "wish": "Hear the yard working again."
+    },
+    {
+      "id": "iri_calder",
+      "name": "Iri Calder",
+      "gender": "Man",
+      "age": 27,
+      "height": 180,
+      "role": "Cartographer",
+      "location": "Kiln survey camp",
+      "color": "356383",
+      "quote": "Yes, the map ends there. That’s why I packed a second sheet.",
+      "bio": "Iri’s first map was a drawing of the void below a loose floorboard. Someone had sealed a stairway under his childhood home. He has been looking beneath familiar places ever since. He is quick with a pencil and quicker to leave camp, especially when someone suggests a route is impossible.",
+      "look": "Tousled black hair, round spectacles, a cobalt cloak and a compass clasp. Rolled maps peek over one shoulder.",
+      "schedule": "Find him with the salvage crew at the ruined kiln by day. He takes his charts to Glassway after dark.",
+      "service": "Exchange a glass shard for two spark flares. His survey notes lead to a real underground site in your world.",
+      "quest": "Beneath the World",
+      "objective": "Visit the kiln yard first. Follow the survey coordinates to the chamber below ground and take your findings to Iri.",
+      "reward": "Five spark flares",
+      "tip": "Read all three coordinates. The middle number is elevation. Look for descending steps near the edge of the ruins.",
+      "wish": "Prove the old settlements were connected."
+    },
+    {
+      "id": "della_fen",
+      "name": "Della Fen",
+      "gender": "Woman",
+      "age": 36,
+      "height": 165,
+      "role": "Naturalist",
+      "location": "Mossroot Village",
+      "color": "567641",
+      "quote": "Hold still. If she takes the grain, you’ve just been introduced.",
+      "bio": "Della can tell which tuftback has wandered off by the shape of the gap in the flock. Years of tending abandoned gardens taught her how to wait. She is just as patient with people, though Clara can still make her lose her train of thought by showing up with a new piece of glass.",
+      "look": "A copper braid threaded with feathers, freckles, a sage field coat and a basket full of cuttings.",
+      "schedule": "Tends the animals between the village gardens. Meets her partner Clara by the flowers in the evening.",
+      "service": "Trade two reed fibers for a grain bundle. Della helps you settle animals and raise their young.",
+      "quest": "A Place to Call Home",
+      "objective": "Earn two tuftbacks’ trust on separate days. Feed both adults near home, pair them and wait until dawn.",
+      "reward": "Five grain bundles",
+      "tip": "Choose Home for both animals nearby. Leave one of your eight animal places free for the new arrival.",
+      "wish": "Keep a safe path open for the herd."
+    },
+    {
+      "id": "clara_vale",
+      "name": "Clara Vale",
+      "gender": "Woman",
+      "age": 32,
+      "height": 170,
+      "role": "Glasswright",
+      "location": "Glassway Market",
+      "color": "42603B",
+      "quote": "Come a little closer. See that second light inside the first?",
+      "bio": "Clara inherited her family’s beacon workshop and a pendant whose light nobody has managed to reproduce. She charms strangers into holding glass up to the sun, then forgets all about the crowd when the color turns just right. Her favorite commission is still the little lamp she made for her first walk with Della.",
+      "look": "Chestnut waves, bronze sun clasps and a forest-green dress. Gold ferns frame the deep V beneath her glowing pendant. Look for colored glass in her belt pouch.",
+      "schedule": "At the pale workshop and eastern glass stall by day. Walks to Mossroot to spend the evening with Della.",
+      "service": "Exchange two glass shards for a pane of clear glass. Clara supplies light for the settlements.",
+      "quest": "The Light Between Us",
+      "objective": "Visit the kiln yard with a glass shard. Bring Clara two shards and a lumen crystal to study her grandmother’s lens.",
+      "reward": "Two lumen lamps and a crystal motif",
+      "tip": "Keep an extra shard before trading with Iri. Clara needs two when you return.",
+      "wish": "Recover the secret of her family’s beacon."
+    },
+    {
+      "id": "kate_rowan",
+      "name": "Kate Rowan",
+      "gender": "Woman",
+      "age": 34,
+      "height": 180,
+      "role": "Warrior",
+      "location": "Settlement roads",
+      "color": "9a354f",
+      "quote": "I was going to offer you a head start. Then you smiled at me, and now I want to see what you’ve got.",
+      "bio": "Kate has a habit of deciding where the group is going and being halfway there before anyone answers. She once led a party out of a collapsed passage and came back one person short. These days she counts heads at every bend. A steady gaze and an even steadier grin are usually the first signs she likes your company.",
+      "look": "Chestnut hair, a brow scar and a red cloak. Two dark studs in each ear, with rings on the left and a silver bar on the right. A knotted serpent coils from her bronze shoulder guard to her right hand.",
+      "schedule": "Patrols the road between Nell’s camp, Mossroot and Glassway. A friend can invite her on one short expedition each day.",
+      "service": "Trade a fiber cord for a field bandage. Kate can interrupt an attack and give you space to act.",
+      "quest": "The Last One Home",
+      "objective": "Light all three markers at the kiln ruins. Find the salvage crew there at night, then report back to Kate.",
+      "reward": "Four field bandages",
+      "tip": "A playful reply is optional. Keeping things friendly gives you the same help and rewards.",
+      "wish": "Bring every member of the expedition home."
+    }
+  ],
+  "links": [
+    {
+      "a": 0,
+      "b": 1,
+      "title": "Chosen family",
+      "text": "Bram raised Nell around the workshop. She makes sure he eats when a job runs late."
+    },
+    {
+      "a": 0,
+      "b": 2,
+      "title": "Small souvenirs",
+      "text": "Iri brings Nell a pebble from every trip. She can name the place each one came from."
+    },
+    {
+      "a": 0,
+      "b": 3,
+      "title": "Childhood friends",
+      "text": "Nell and Della once raised an orphaned sailbill in the camp washbasin."
+    },
+    {
+      "a": 0,
+      "b": 4,
+      "title": "Close friends",
+      "text": "Clara makes prototype lamps. Nell finds out whether they survive a wet walk home."
+    },
+    {
+      "a": 0,
+      "b": 5,
+      "title": "Night escorts",
+      "text": "Kate walks the final circuit with Nell and never rushes her last check."
+    },
+    {
+      "a": 1,
+      "b": 2,
+      "title": "An old argument",
+      "text": "Bram wants the old passages sealed. Iri thinks the people who built them deserve to be remembered."
+    },
+    {
+      "a": 1,
+      "b": 3,
+      "title": "Mutual respect",
+      "text": "Della draws animal enclosures in the dirt. Bram builds them with room for the next generation."
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "title": "Mentor and apprentice",
+      "text": "Bram taught Clara to trust her ear. She now spots flaws he misses."
+    },
+    {
+      "a": 1,
+      "b": 5,
+      "title": "Longstanding trust",
+      "text": "Kate trusts Bram with her gear. He trusts her to say when the road has become unsafe."
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "title": "Field partners",
+      "text": "Iri charts each path. Della adds the nesting sites that make a detour worthwhile."
+    },
+    {
+      "a": 2,
+      "b": 4,
+      "title": "Research partners",
+      "text": "Old lenses in Iri’s survey kit carry the same maker’s mark as Clara’s pendant."
+    },
+    {
+      "a": 2,
+      "b": 5,
+      "title": "Friendly rivals",
+      "text": "Both tell the story of the cave rescue. Each insists the other one needed saving."
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "title": "Life partners",
+      "text": "Clara and Della fell in love on the garden path. They still make time to walk it together."
+    },
+    {
+      "a": 3,
+      "b": 5,
+      "title": "Different instincts",
+      "text": "Della would guide a herd around trouble. Kate would meet it first. They listen to one another."
+    },
+    {
+      "a": 4,
+      "b": 5,
+      "title": "Playful friends",
+      "text": "Clara bets Kate she can’t cross the square unseen. Kate keeps accepting despite the red cloak."
+    }
+  ],
+  "joint": {
+    "title": "Where the Lanterns Grow",
+    "description": "Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you four lumen lamps and the garden lantern design."
+  }
+}

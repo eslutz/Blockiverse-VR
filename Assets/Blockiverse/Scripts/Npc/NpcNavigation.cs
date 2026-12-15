@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using Blockiverse.Voxel;
+
+namespace Blockiverse.Npc
+{
+    // One scratch space per host. No baked navigation mesh in a mineable world.
+    public sealed class NpcNavigation
+    {
+        const int MaxNodes = 384;
+        static readonly int[] Dx = { 0, 1, 0, -1 };
+        static readonly int[] Dz = { 1, 0, -1, 0 };
+        readonly VoxelWorld world;
+        readonly BlockRegistry registry;
+        readonly Dictionary<BlockPosition, int> visited = new(MaxNodes);
+        readonly Node[] nodes = new Node[MaxNodes];
+        readonly int[] heap = new int[MaxNodes];
+        int count, queued;
+
+        struct Node
+        {
+            public BlockPosition cell, first;
+            public int cost, priority, slot;
+        }
+
+        public NpcNavigation(VoxelWorld world, BlockRegistry registry)
+        {
+            this.world = world;
+            this.registry = registry;
+        }
+
+        public static BlockPosition Offset(BlockPosition p, int x, int y, int z) =>
+            new(p.X + x, p.Y + y, p.Z + z);
+
+        public static int Distance2(BlockPosition a, BlockPosition b)
+        {
+            int x = a.X - b.X, y = a.Y - b.Y, z = a.Z - b.Z;
+            return x * x + y * y + z * z;
+        }
+
+        public static int Facing(BlockPosition from, BlockPosition to, int fallback = 0)
+        {
+            if (from.X == to.X && from.Z == to.Z) return fallback;
+            return ((int)Math.Round(Math.Atan2(to.X - from.X, to.Z - from.Z) * 4 / Math.PI) + 8) % 8;
+        }
+
+        bool Open(BlockPosition p)
+        {
+            if (!world.Bounds.Contains(p)) return false;
+            var id = world.GetBlock(p);
+            return id == BlockRegistry.Air || (!FluidBlocks.IsFluid(id) &&
+                !registry.Get(id).HasGroundCollider && id != BlockRegistry.Campfire);
+        }
+
+        public bool Walkable(BlockPosition p)
+        {
+            if (p.Y < 1 || !Open(p) || !Open(Offset(p, 0, 1, 0))) return false;
+            var floor = world.GetBlock(Offset(p, 0, -1, 0));
+            return registry.Get(floor).HasGroundCollider && floor != BlockRegistry.Leafmoss;
+        }
+
+        public bool FindFloor(BlockPosition near, int radius, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
+        {
+            for (int r = 0; r <= radius; r++)
+            for (int x = -r; x <= r; x++)
+            for (int z = -r; z <= r; z++)
+            {
+                if (Math.Max(Math.Abs(x), Math.Abs(z)) != r) continue;
+                for (int dy = 0; dy <= 6; dy++)
+                {
+                    cell = Offset(near, x, dy % 2 == 0 ? dy / 2 : -(dy + 1) / 2, z);
+                    if (Walkable(cell) && (occupied == null || !occupied.Contains(cell))) return true;
+                }
+            }
+            cell = default;
+            return false;
+        }
+
+        public bool Step(BlockPosition from, int dx, int dz, out BlockPosition next)
+        {
+            next = Offset(from, dx, 0, dz);
+            if (Math.Abs(dx) + Math.Abs(dz) != 1) return false;
+            if (Walkable(next)) return true;
+            if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0)))
+            {
+                next = Offset(next, 0, 1, 0);
+                return true;
+            }
+            if (!Open(Offset(next, 0, 1, 0))) return false;
+            next = Offset(next, 0, -1, 0);
+            return Walkable(next);
+        }
+
+        // Supercover ray between cell centres. Check both sides of a corner:
+        // a pair of touching walls cannot be used to reach through a diagonal.
+        public bool Clear(BlockPosition from, BlockPosition to, bool light = false)
+        {
+            if (!world.Bounds.Contains(from) || !world.Bounds.Contains(to)) return false;
+            int ax = Math.Abs(to.X - from.X), ay = Math.Abs(to.Y - from.Y), az = Math.Abs(to.Z - from.Z);
+            int sx = Math.Sign(to.X - from.X), sy = Math.Sign(to.Y - from.Y), sz = Math.Sign(to.Z - from.Z);
+            int x = 1, y = 1, z = 1;
+            while (from != to)
+            {
+                double tx = ax == 0 ? double.MaxValue : (double)x / ax;
+                double ty = ay == 0 ? double.MaxValue : (double)y / ay;
+                double tz = az == 0 ? double.MaxValue : (double)z / az;
+                double nearest = Math.Min(tx, Math.Min(ty, tz));
+                int mask = (tx == nearest ? 1 : 0) | (ty == nearest ? 2 : 0) | (tz == nearest ? 4 : 0);
+                for (int sub = mask; sub != 0; sub = (sub - 1) & mask)
+                {
+                    var test = Offset(from, (sub & 1) != 0 ? sx : 0, (sub & 2) != 0 ? sy : 0, (sub & 4) != 0 ? sz : 0);
+                    if (test == to) continue;
+                    var block = registry.Get(world.GetBlock(test));
+                    if (light ? block.BlocksLight && block.LightTransmission <= 0 : block.HasGroundCollider) return false;
+                }
+                if ((mask & 1) != 0) { from = Offset(from, sx, 0, 0); x += 2; }
+                if ((mask & 2) != 0) { from = Offset(from, 0, sy, 0); y += 2; }
+                if ((mask & 4) != 0) { from = Offset(from, 0, 0, sz); z += 2; }
+            }
+            return true;
+        }
+
+        // With no light callback this is A*. During flight the goal is any reachable
+        // dark cell. Dijkstra penalizes bright steps, allowing a short crossing if
+        // that is the only exit. A partial search still makes progress on long routes.
+        public bool Next(BlockPosition start, BlockPosition goal, out BlockPosition step,
+            HashSet<BlockPosition> occupied = null, Func<BlockPosition, int> light = null, int budget = 96,
+            BlockPosition? danger = null)
+        {
+            step = start;
+            if (light == null && start == goal) return false;
+            count = queued = 0;
+            visited.Clear();
+            Offer(start, start, 0, 0);
+            int best = light == null ? Estimate(start, goal) : light(start);
+            int distance = danger.HasValue ? Distance2(start, danger.Value) : 0;
+            BlockPosition fallback = start;
+            while (queued > 0 && budget-- > 0 && count < MaxNodes - 4)
+            {
+                Node n = Pop();
+                int score = light == null ? Estimate(n.cell, goal) : light(n.cell);
+                // On an evenly lit plain the nearest shadow can be beyond this
+                // search. Keep moving away from the threat while looking for shade.
+                if (danger.HasValue && score <= best && Distance2(n.cell, danger.Value) > distance)
+                {
+                    distance = Distance2(n.cell, danger.Value);
+                    fallback = n.first;
+                }
+                if (score < best)
+                {
+                    best = score;
+                    step = n.first;
+                    if (light == null ? score == 0 : score <= NpcCatalog.Dark) break;
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    if (!Step(n.cell, Dx[i], Dz[i], out var at)) continue;
+                    if (occupied != null && occupied.Contains(at) && n.cell == start) continue;
+                    int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3;
+                    if (visited.TryGetValue(at, out int old) && (nodes[old].slot < 0 || nodes[old].cost <= cost)) continue;
+                    if (light != null) cost += Math.Max(0, light(at) - NpcCatalog.Dark) * 2;
+                    Offer(at, n.cell == start ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0));
+                }
+            }
+            if (step == start) step = fallback;
+            return step != start;
+        }
+
+        static int Estimate(BlockPosition a, BlockPosition b) =>
+            10 * (Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z)) + 3 * Math.Abs(a.Y - b.Y);
+
+        void Offer(BlockPosition at, BlockPosition first, int cost, int priority)
+        {
+            int slot;
+            if (visited.TryGetValue(at, out int i))
+            {
+                if (nodes[i].cost <= cost || nodes[i].slot < 0) return;
+                slot = nodes[i].slot;
+            }
+            else
+            {
+                i = count++;
+                visited.Add(at, i);
+                slot = queued++;
+            }
+            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority };
+            while (slot > 0)
+            {
+                int parent = (slot - 1) / 2;
+                if (nodes[heap[parent]].priority <= priority) break;
+                Set(slot, heap[parent]);
+                slot = parent;
+            }
+            Set(slot, i);
+        }
+
+        void Set(int slot, int i)
+        {
+            heap[slot] = i;
+            nodes[i].slot = slot;
+        }
+
+        Node Pop()
+        {
+            int i = heap[0], last = heap[--queued], slot = 0;
+            while (slot * 2 + 1 < queued)
+            {
+                int child = slot * 2 + 1;
+                if (child + 1 < queued && nodes[heap[child + 1]].priority < nodes[heap[child]].priority) child++;
+                if (nodes[last].priority <= nodes[heap[child]].priority) break;
+                Set(slot, heap[child]);
+                slot = child;
+            }
+            if (queued != 0) Set(slot, last);
+            nodes[i].slot = -1;
+            return nodes[i];
+        }
+    }
+}

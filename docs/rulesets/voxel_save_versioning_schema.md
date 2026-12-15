@@ -90,6 +90,14 @@ simulation and region files live in `dimensions/main/`. Player files live in `pl
 The wider target layout below includes optional and future files. The v1 reader does
 not require every proposed directory.
 
+The manifest requires a `Population` marker. An `empty` world has no saved actors.
+For `active`, validate the [population](voxel_living_settlements_ruleset.md)
+in `dimensions/main/simulation.json` before loading. Store actor identities,
+positions, homes, daily timers, care state and per-player progression in the
+same snapshot as the world. A pending attack is transient. A missing marker,
+invalid population or missing active record prevents loading. Start a new
+world for this build. There is no migration for earlier worlds.
+
 `simulation.json` has an optional `GroundItems` array. Each entry holds finite world
 coordinates `X`, `Y`, `Z`, a `Stack`, `RemainingTicks`, `ProtectionTicks` and a `LocalOwner`
 flag. Reject invalid stacks, out-of-world positions and impossible lifetimes. On load,
@@ -209,7 +217,8 @@ type SaveManifest = {
   gameMode: "survival" | "creative";
   worldSeed: string;
   worldPreset: "survival_terrain" | "flat_builder";
-  terrainRevision?: 0 | 1;         // missing or 0 = original, 1 = spaced vegetation
+  terrainRevision?: 0 | 1;         // 1 for new Survival terrain
+  population: "empty" | "active";  // required in this build
   environmentPreset: "normal" | "clear_builder" | "storm_test" | "winter_test";
   textureSet: string;               // texture TOKEN -- see 5.1. Local only, never on the wire.
 
@@ -252,6 +261,7 @@ Example:
   "worldSeed": "1384750923847509238",
   "worldPreset": "survival_terrain",
   "terrainRevision": 1,
+  "population": "active",
   "environmentPreset": "normal",
   "spawn": { "x": 8, "y": 70, "z": -12 },
   "spawnBiomePreference": "balanced",

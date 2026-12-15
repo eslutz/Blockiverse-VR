@@ -6,6 +6,7 @@
     "Blockiverse.MetaAvatars",
     "Blockiverse.Networking",
     "Blockiverse.Persistence",
+    "Blockiverse.Npc",
     "Blockiverse.Survival",
     "Blockiverse.Survival.Health",
     "Blockiverse.WorldRuntime",

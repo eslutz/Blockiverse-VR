@@ -82,7 +82,7 @@ namespace Blockiverse.Survival
 
             ItemStack tool = inventory.GetSlot(toolSlotIndex);
             if (tool.IsEmpty || !itemRegistry.TryGet(tool.ItemId, out ItemDefinition def) ||
-                def.Kind != ItemKind.Tool || def.MaxDurability <= 0)
+                (def.Kind != ItemKind.Tool && def.Kind != ItemKind.FieldGear) || def.MaxDurability <= 0)
             {
                 return RepairResult.Failure(RepairFailureReason.NotARepairableTool);
             }

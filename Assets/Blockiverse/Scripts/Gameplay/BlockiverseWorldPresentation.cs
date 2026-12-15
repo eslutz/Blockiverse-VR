@@ -122,6 +122,7 @@ namespace Blockiverse.Gameplay
             if (worldRenderer == null)
                 worldRenderer = gameObject.AddComponent<VoxelWorldRenderer>();
 
+            var manager = GetComponent<CreativeWorldManager>();
             worldRenderer.Configure(
                 world,
                 registry,
@@ -130,9 +131,16 @@ namespace Blockiverse.Gameplay
                 ResolveAtlasForToken(textureSetId),
                 textureSetId,
                 deferInitialRebuild,
-                skyLight);
+                skyLight,
+                manager != null && manager.World == world ? manager.Emitters : null);
 
             ConfigureGlowwickLights();
+            if (Application.isPlaying)
+            {
+                var people = GetComponent<NpcWorldPresenter>();
+                if (people == null) people = gameObject.AddComponent<NpcWorldPresenter>();
+                people.Bind(manager);
+            }
             ConfigureMirrorSurfaces();
             ConfigureVoidSafetyFloor();
             ConfigureInteractionController();

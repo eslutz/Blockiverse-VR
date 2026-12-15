@@ -738,6 +738,7 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly())
                 return;
 
+            RestorePopulation(null);
             swings.Clear();
             RecipePin.Clear();
             ClearContainerViews();
@@ -944,6 +945,7 @@ namespace Blockiverse.Networking
         {
             RefreshStationClockSubscription();
             RefreshGroundItems();
+            RefreshPopulation();
             RefreshContainerObservers();
             RefreshStationObservers();
             RefreshCrouchStateReplication();
@@ -1723,6 +1725,7 @@ namespace Blockiverse.Networking
                 return result;
             }
 
+            population?.Heard(PopulationKey(clientId), position);
             bool grantedContainerLoot = false;
             if (containerDrops != null)
             {
@@ -1944,6 +1947,7 @@ namespace Blockiverse.Networking
             Inventory inventory = GetInventory(clientId);
             if (!InventoryHasItems(inventory))
             {
+                population?.Protect(PopulationKey(clientId));
                 SurvivalCommandResult emptyAccepted = SurvivalCommandResult.Accept(SurvivalCommandKind.DeathDropInventory, requestId);
                 SendInventorySnapshot(clientId);
                 SendCommandResult(clientId, emptyAccepted, sendResponse);
@@ -1982,6 +1986,7 @@ namespace Blockiverse.Networking
             worldManager.GetOrCreateContainerStore().Set(dropPosition, deathCache);
             inventory.Clear();
 
+            population?.Protect(PopulationKey(clientId));
             AcceptedDeathDropCount++;
             SurvivalCommandResult accepted = SurvivalCommandResult.Accept(SurvivalCommandKind.DeathDropInventory, requestId);
             SendInventorySnapshot(clientId);
@@ -3459,6 +3464,7 @@ namespace Blockiverse.Networking
             RecipePin.Clear();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
+            ClearPopulationSession();
             ClearContainerViews();
             ResetInventoryHandshake();
             stashedInventoriesByIdentityKey.Clear();
@@ -3525,6 +3531,7 @@ namespace Blockiverse.Networking
 
         void ClearClientConnectionState(ulong clientId)
         {
+            ForgetPopulationClient(clientId);
             containerObservers.Remove(clientId);
             stationObservers.Remove(clientId);
             processedRequestsByClientId.Remove(clientId);
@@ -3749,6 +3756,7 @@ namespace Blockiverse.Networking
                 return;
             }
 
+            RegisterPopulationMessages(networkManager.CustomMessagingManager);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(CommandRequestMessage, HandleCommandRequestMessage);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(SwingProgressMessage, HandleSwingProgress);
             networkManager.CustomMessagingManager.RegisterNamedMessageHandler(StationSnapshotMessage, HandleStationSnapshotMessage);
@@ -3773,6 +3781,7 @@ namespace Blockiverse.Networking
                 return;
             }
 
+            UnregisterPopulationMessages(subscribedNetworkManager.CustomMessagingManager);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(CommandRequestMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(SwingProgressMessage);
             subscribedNetworkManager.CustomMessagingManager.UnregisterNamedMessageHandler(StationSnapshotMessage);

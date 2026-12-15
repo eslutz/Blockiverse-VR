@@ -2,6 +2,7 @@ using System.Globalization;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
 using Blockiverse.Voxel;
@@ -34,6 +35,7 @@ namespace Blockiverse.UI
         BlockiverseComfortSettings comfort;
         bool swing;
         BlockId? aimedBlock;
+        NpcView? aimedNpc;
         ItemId heldItem;
         bool showingTarget;
         int percent = -1;
@@ -148,6 +150,12 @@ namespace Blockiverse.UI
                 return;
             MakeRoomForMirror(world != null && world.Presentation is BlockiverseWorldPresentation presentation &&
                 presentation.HasActiveMirror);
+            if (!IsShowingMiningProgress && bridge is INpcPointer pointer && pointer.PointedNpc is NpcView npc && sync != null)
+            {
+                ShowNpc(npc, sync.EquippedItem.ItemId);
+                return;
+            }
+            if (aimedNpc.HasValue) ClearTarget();
             if (bridge?.HarvestTarget is not BlockPosition position || sync == null ||
                 interaction == null || !interaction.TryGetBlock(position, out BlockId block) ||
                 block == BlockRegistry.Air)
@@ -168,6 +176,27 @@ namespace Blockiverse.UI
             heldItem = hand;
             sync.TryPreviewMining(position, out BlockHarvestResult preview);
             ShowTarget(preview);
+        }
+
+        void ShowNpc(NpcView npc, ItemId hand)
+        {
+            if (aimedNpc is NpcView old && old.Id == npc.Id && old.Kind == npc.Kind &&
+                old.Hp == npc.Hp && old.Action == npc.Action && hand == heldItem) return;
+            aimedBlock = null;
+            aimedNpc = npc;
+            heldItem = hand;
+            showingTarget = true;
+            var spec = NpcCatalog.Get(npc.Kind);
+            targetIcon.style.display = DisplayStyle.None;
+            targetName.text = npc.Kind.Hostile() ? $"{spec.Name}   {npc.Hp}/{spec.Health}" : spec.Name;
+            action.text = npc.Kind.Named() ? "Trigger to talk" : npc.Kind.Domestic() ? "Trigger for care" :
+                npc.Kind.Animal() ? "Trigger to observe" : npc.Action switch
+                {
+                    NpcAction.Recoil or NpcAction.Retreat or NpcAction.Cower => "Retreating",
+                    NpcAction.Telegraph => "Move or raise a light",
+                    _ => FieldGear.Power(hand) > 0 ? "Trigger to strike" : "Raise a light"
+                };
+            ApplyDisplay();
         }
 
         public void ShowTarget(BlockHarvestResult preview)
@@ -207,6 +236,7 @@ namespace Blockiverse.UI
         public void ClearTarget()
         {
             aimedBlock = null;
+            aimedNpc = null;
             showingTarget = false;
             ApplyDisplay();
         }

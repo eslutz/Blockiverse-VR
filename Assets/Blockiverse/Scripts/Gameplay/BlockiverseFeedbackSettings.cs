@@ -8,7 +8,8 @@ namespace Blockiverse.Gameplay
         Ui,
         Weather,
         Music,
-        Ambience
+        Ambience,
+        Creatures
     }
 
     [DisallowMultipleComponent]
@@ -19,6 +20,7 @@ namespace Blockiverse.Gameplay
         [SerializeField, Range(0f, 1f)] float uiVolume = 1.0f;
         [SerializeField, Range(0f, 1f)] float weatherVolume = 1.0f;
         public const float DefaultAmbienceVolume = 0.6f;
+        [SerializeField, Range(0f, 1f)] float creatureVolume = .8f;
         // Default mix for wildlife, cave air and wind (audio rules, section 4).
         [SerializeField, Range(0f, 1f)] float ambienceVolume = DefaultAmbienceVolume;
         // Music defaults to a bed level under the world audio (§4 bus table: Music 50%).
@@ -60,6 +62,12 @@ namespace Blockiverse.Gameplay
         {
             get => ambienceVolume;
             set => ambienceVolume = Mathf.Clamp01(value);
+        }
+
+        public float CreatureVolume
+        {
+            get => creatureVolume;
+            set => creatureVolume = Mathf.Clamp01(value);
         }
 
         public float MusicVolume
@@ -115,6 +123,7 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCategory.Weather => weatherVolume,
                 BlockiverseAudioCategory.Music => musicVolume,
                 BlockiverseAudioCategory.Ambience => ambienceVolume,
+                BlockiverseAudioCategory.Creatures => creatureVolume,
                 _ => effectsVolume
             };
 
@@ -136,6 +145,7 @@ namespace Blockiverse.Gameplay
             WeatherVolume = weatherVolume;
             MusicVolume = musicVolume;
             AmbienceVolume = ambienceVolume;
+            CreatureVolume = creatureVolume;
             HapticIntensity = hapticIntensity;
         }
     }

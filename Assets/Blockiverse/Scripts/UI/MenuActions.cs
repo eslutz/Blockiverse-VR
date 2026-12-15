@@ -18,6 +18,8 @@ namespace Blockiverse.UI
 
         // The routed hub behind the pause menu's single "Screens" row. See GameplayScreens().
         public const string GameplayScreensScreen = "gameplay_screens";
+        public const string PeopleScreen = "people";
+        public const string ScreensOpenPeople = "gameplay_screens.open_people";
         public const string SettingsScreen = "settings";
         public const string ComfortSettingsScreen = "settings_comfort";
         public const string AudioSettingsScreen = "settings_audio";
@@ -211,27 +213,21 @@ namespace Blockiverse.UI
         // its label. Same shape as Title(...) and PauseMenu(...), which are factories for the same
         // reason — an action list that reports state has to be rebuilt when the state changes, and
         // BlockiverseMenuController.RefreshSettingsMenu does exactly that after the toggle.
-        // Every gameplay screen, behind the pause menu's single Screens row.
-        //
-        // This is the GUARANTEED route: the wrist menu is the primary one and needs a tracked
-        // support controller, while pause is on a dedicated button that always answers. Labels are
-        // the ones the wrist menu already carries rather than parallel wording for the same
-        // destinations.
-        //
-        // Adding a screen here costs one row in this list and nothing in the pause menu.
-        // All four, unconditionally — deliberately identical to the wrist menu's contents.
-        //
-        // This hub exists to be that menu's fallback, so gating rows differently would mean the
-        // guaranteed route offered LESS than the route it stands in for, which is the one thing a
-        // fallback must never do. The wrist menu shows all four in every mode; so does this.
-        public static IReadOnlyList<MenuAction> GameplayScreens() => new[]
+        // The four wrist shortcuts stay available through Screens in every mode.
+        // A Survival session with a personal journal adds a fifth destination.
+        public static IReadOnlyList<MenuAction> GameplayScreens(bool includePeople = false)
         {
-            Localized(ScreensOpenInventory, "ui.generated.survival.inventory", "Inventory"),
-            Localized(ScreensOpenCrafting, "ui.generated.survival.crafting", "Crafting"),
-            Localized(ScreensOpenCrate, "ui.status.crate.shared", "Shared crate"),
-            Localized(ScreensOpenCatalog, "ui.generated.blocks.title", "Blocks"),
-            Localized(ScreensClose, BlockiverseLocalization.Keys.SettingsClose, "Close"),
-        };
+            var entries = new List<MenuAction>
+            {
+                Localized(ScreensOpenInventory, "ui.generated.survival.inventory", "Inventory"),
+                Localized(ScreensOpenCrafting, "ui.generated.survival.crafting", "Crafting"),
+                Localized(ScreensOpenCrate, "ui.status.crate.shared", "Shared crate"),
+                Localized(ScreensOpenCatalog, "ui.generated.blocks.title", "Blocks")
+            };
+            if (includePeople) entries.Add(Localized(ScreensOpenPeople, "ui.journal.people", "People & Wildlife"));
+            entries.Add(Localized(ScreensClose, BlockiverseLocalization.Keys.SettingsClose, "Close"));
+            return entries;
+        }
 
         public const string ScreensTitleKey = "ui.action.pause.screens";
 

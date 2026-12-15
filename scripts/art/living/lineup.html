@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resident lineup · Blockiverse</title>
+<style>
+:root{
+ color-scheme:dark;--txt:#f8f3e4;--dim:#acbfc1;--muted:#91aaaf;--gold:#f7ce8a;--mint:#abe0d4;
+ --border:#acc7c632;--accent:#e6c17d4a;--ink:#0c1a21;--panel:#12242b;
+ --gutter:clamp(16px,3vw,64px);--gap:clamp(9px,1.45vw,32px)
+}
+*{box-sizing:border-box}
+body{
+ margin:0;color:var(--txt);background:var(--ink);font:14px/1.4 "Segoe UI",Arial,sans-serif;
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100svh;min-height:610px
+}
+button,select,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none;line-height:1.25;touch-action:manipulation}
+button,select{border:0;background:transparent;padding:0}
+button,a,.select,nav,header,footer,.tools,.bar,.actions,.meta,.chooser,.group,.deck,.brand,.links{
+ display:flex;align-items:center;justify-content:center;gap:8px
+}
+button,select,a{font-weight:500}
+button:hover,a:hover,.select:hover{color:var(--gold)}
+button:active{transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.48}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+button[aria-pressed=true]{color:var(--gold)}
+svg{height:18px;width:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+header{
+ padding:0 var(--gutter);background:#0c1b22;border-bottom:1px solid #96b7bc38;
+ justify-content:space-between;height:72px;display:grid;grid-template-columns:1fr auto 1fr
+}
+.brand{font:bold 16px/1 Georgia,serif;letter-spacing:.145em;gap:12px;color:var(--gold);justify-self:start}
+.brand svg{width:30px;height:35px}
+nav{align-self:stretch;gap:18px}
+nav button{
+ color:var(--dim);height:100%;min-width:87px;position:relative;padding:0 8px;font-size:15px
+}
+nav .active::after{
+ position:absolute;content:"";bottom:0;left:0;right:0;height:2px;
+ background:linear-gradient(90deg,transparent 0,var(--gold) 22% 78%,transparent)
+}
+nav .active::before{
+ position:absolute;content:"";bottom:-3px;width:8px;height:8px;background:var(--gold);transform:rotate(45deg);z-index:1
+}
+header .actions{justify-self:end;gap:21px}
+#inspector{border-left:1px solid var(--border);padding:4px 0 4px 19px;font-size:14px;color:var(--mint);gap:4px}
+#inspector:hover,.links a:hover{color:var(--gold)}
+.select{position:relative;color:var(--txt);gap:6px}
+select{appearance:none;color:inherit;background:transparent;padding:7px 21px 7px 0;max-width:100%}
+option{color:var(--txt);background:var(--panel);font:14px "Segoe UI",Arial,sans-serif}
+.select svg:last-child{pointer-events:none;position:absolute;right:2px;width:14px;height:14px}
+.select svg:first-child:not(:last-child){pointer-events:none;position:absolute;left:0;color:var(--gold)}
+.select svg+select{padding-left:26px}
+main{
+ position:relative;isolation:isolate;overflow:hidden;min-height:0;display:grid;
+ grid-template-rows:auto minmax(0,1fr);padding:0 var(--gutter);
+ background:radial-gradient(ellipse at 50% 53%,#4c6a7040 0%,#10263260 85%),
+ linear-gradient(180deg,#142932,#29454f 26%,#456670 62%,#294853 78%,#122630 100%)
+}
+main::after{
+ position:absolute;inset:0;content:"";z-index:-1;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 42%,#071a2100 38%,#06162042 90%,#03121c6b)
+}
+#landscape{position:absolute;left:0;bottom:0;width:100%;height:70%;pointer-events:none;z-index:-2;opacity:.54;stroke:none}
+body[data-layout=solo] #landscape,body[data-layout=compare] #landscape{opacity:.26}
+body[data-light="3"] main{background:radial-gradient(ellipse,#29445e,#0d1828 84%)}
+body[data-light="3"] #landscape{opacity:.15}
+body[data-light="2"] main{background:radial-gradient(ellipse,#485251,#283536)}
+body[data-light="2"] #landscape{display:none}
+.tools{padding:clamp(13px,2.5vh,32px) 0 5px;justify-content:space-between;gap:12px}
+h1{font:normal clamp(23px,2.1vw,36px)/1.2 Georgia,serif;letter-spacing:-.018em;margin:0}
+#tip{font-size:13px;color:#b4cbcf;margin:5px 0 0}
+#tip span{padding:0 6px;color:#8eaaae}
+.tools .actions{gap:6px}
+.tools button{min-height:36px;padding:6px 11px;border-radius:7px;color:#d0dedb}
+.tools button:hover,.tools button.active{color:var(--gold);background:#091a2370}
+.tools .active{box-shadow:inset 0 0 0 1px var(--accent)}
+.sep{height:20px;width:1px;background:var(--border);margin:0 3px}
+#stage{isolation:isolate;position:relative;min-height:0;touch-action:none}
+canvas,#cast,#ruler{position:absolute;inset:0;display:block;width:100%;height:100%}
+canvas,#ruler{pointer-events:none}
+#ruler{z-index:-2;overflow:hidden}
+.tick{width:100%;display:flex;align-items:center;gap:10px;position:absolute;font-size:11px;font-variant-numeric:tabular-nums;color:#d4e2e1bf;transform:translateY(-50%)}
+.tick::after{content:"";flex:1;height:1px;background:#c0d5da32}
+#cast{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.piece{min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.space{position:relative;min-height:0}
+body[data-layout=lineup] #cast.detail .space{margin:0 5px 12px}
+.drag{
+ display:block;width:100%;height:100%;border:none;outline-offset:-3px;
+ touch-action:none;user-select:none;cursor:grab;position:relative;z-index:1;
+}
+.drag:active{cursor:grabbing;transform:none}
+.shadow{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.name{width:100%;flex-direction:column;position:relative;gap:5px;padding:8px 2px clamp(16px,3.4vh,43px)}
+.name::before{
+ content:"";height:1px;position:absolute;left:12%;right:12%;top:-3px;
+ background:linear-gradient(90deg,transparent,#e1c28b80 40% 60%,transparent)
+}
+.name::after{
+ content:"";height:5px;width:5px;top:-5px;background:#dcb677;transform:rotate(45deg);
+ position:absolute;box-shadow:0 0 6px #0c202b
+}
+.name strong{font:normal clamp(17px,1.6vw,25px) Georgia,serif;letter-spacing:.005em;line-height:1.3}
+.meta{font:normal clamp(12px,.96vw,15px) "Segoe UI",Arial,sans-serif;color:#c1d1d1;gap:8px}
+.meta span+span:before{content:"·";color:#e2bb76;padding-right:8px}
+.piece:has(.drag:hover) .name,.piece .name:hover{color:var(--gold)}
+.piece:has(.drag:hover) .name::after,.piece .name:hover::after{box-shadow:0 0 10px var(--gold)}
+#loading{position:absolute;inset:0;background:#142731ed;display:grid;place-content:center;color:var(--gold);z-index:3}
+body[data-layout=compare] #cast{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto}
+body[data-layout=compare] .piece{grid-row:span 2;grid-template-rows:subgrid}
+body[data-layout=solo] #cast{grid-template-columns:1fr}
+body[data-layout=compare] .piece+.piece{border-left:1px solid #aec6c929}
+.chooser{position:relative;flex-wrap:wrap;gap:6px 16px;padding:11px 7px 16px;min-height:86px}
+.chooser>div{display:grid;justify-items:center;gap:1px}
+.chooser .who select{font:normal clamp(18px,1.8vw,26px) Georgia,serif;line-height:1.1;padding:0 20px 4px 2px;color:var(--gold)}
+.chooser .who svg{color:var(--gold)}
+.chooser .meta{font-size:13px}
+.chooser .hair{background:#122730ab;border:1px solid var(--border);padding:0 9px;border-radius:7px}
+.hair select{font-size:13px}
+.hair svg:last-child{right:9px}
+.links{gap:12px;color:var(--mint);font-size:13px}
+.links a{min-height:32px;gap:3px}
+.links svg{height:15px;width:15px}
+.step{width:33px;height:33px;border-radius:50%;border:1px solid var(--border);background:#0c222b6b}
+.step:hover{border-color:var(--accent)}
+footer{
+ min-height:80px;gap:var(--gap);justify-content:space-between;padding:13px var(--gutter);
+ background:var(--ink);border-top:1px solid var(--border)
+}
+.group{border:1px solid var(--border);border-radius:9px;padding:4px;gap:2px;background:#11252d}
+.group button{padding:9px clamp(10px,1.1vw,19px);border-radius:5px;white-space:nowrap;color:#c8d6d6}
+.group button.active{background:#32474c;box-shadow:0 1px 3px #0003;color:#ffe2ae}
+.group button:hover{color:var(--gold)}
+.deck{gap:var(--gap)}
+.bar{gap:12px;width:32%;max-width:560px;min-width:280px}
+#play{background:var(--gold);color:#16252a;width:39px;height:39px;border-radius:50%;flex-shrink:0}
+#play:hover{background:#ffdfab}
+#play svg{height:18px;width:18px;fill:currentColor}
+.bar select{padding-left:2px;min-width:99px}
+#time{accent-color:var(--gold);width:100%;min-width:44px;cursor:pointer}
+#time:disabled{opacity:.36;cursor:default}
+#seconds{font:13px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;color:var(--dim);min-width:44px;text-align:right}
+@media(max-width:1030px){
+ :root{--gutter:18px;--gap:10px}
+ header{height:60px}.brand{font-size:13px;gap:9px}.brand svg{width:25px;height:30px}
+ header .actions{gap:12px}#inspector{padding-left:10px}
+ nav{gap:7px}nav button{min-width:0;font-size:14px}
+ footer{min-height:68px;font-size:13px}.group button{padding:8px 9px}
+ .bar{gap:8px;min-width:247px}.bar select{min-width:88px}
+ .name strong{font-size:17px}.meta{font-size:12px;gap:5px}.meta span+span:before{padding-right:5px}
+ .chooser{gap:6px 11px}.chooser .meta{font-size:12px}
+}
+@media(max-width:890px),(max-aspect-ratio:6/5){
+ #cast{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #landscape{opacity:.15}
+ main{background:linear-gradient(180deg,#162e39,#34505c 28%,#1c3540 52%,#375661 78%,#152e37)}
+ .name{padding:4px 0 12px;gap:1px}.name strong{font-size:17px}.name::before,.name::after{display:none}
+ .tools{padding:12px 0 3px}.tools button{font-size:13px;padding:5px 6px}
+ #tip{display:none}
+ .brand{font-size:0;gap:0}
+ #inspector{font-size:12px}
+ .bar{width:auto;flex:1;max-width:420px}
+ #seconds{display:none}
+ footer{flex-wrap:wrap;justify-content:center;gap:8px 15px;padding:10px var(--gutter)}
+ .deck{gap:10px}.group{padding:3px}.group button{padding:7px 8px}
+ .links{gap:10px}
+}
+@media(max-width:740px){
+ .tools{padding:8px 0 2px}.tools button{gap:4px}
+ .brand svg{width:22px;height:28px}
+ header{height:50px;display:flex}
+ nav{gap:4px}nav button{font-size:13px;padding:0 7px;gap:6px}
+ header .select select{width:31px;color:transparent}
+ header .select svg:last-child{right:0;width:11px}
+ header .select svg+select{padding-left:20px;padding-right:10px}
+ .bar{min-width:70%;gap:12px}#seconds{display:block}
+ .deck{min-width:80%;gap:14px;justify-content:center}
+ #play{width:30px;height:30px}#play svg{width:14px;height:14px}
+ .bar select{padding-top:5px;padding-bottom:5px}
+ .chooser{padding:6px 0 10px}
+ .chooser .who select{font-size:18px}
+ .chooser .hair select{font-size:12px;padding-top:5px;padding-bottom:5px}
+ body[data-layout=compare] .chooser{flex-direction:column;min-height:139px;justify-content:flex-start}
+ body[data-layout=compare] .chooser .links{margin-top:auto}
+ body[data-layout=compare] .chooser .links a{min-height:23px}
+ .tools .actions{gap:4px}
+}
+@media(max-width:575px){
+ :root{--gutter:11px}
+ body{min-height:690px}
+ header .actions{gap:8px}#inspector{font-size:0;border:none;padding:4px 0;gap:0}
+ nav button{font-size:13px;padding:0 6px}nav button svg{display:none}
+ h1{font-size:21px}
+ .tools button{min-width:31px;padding:4px;min-height:32px}
+ .tools button span{display:none}.sep{margin:0 1px;height:15px}
+ .name{padding:2px 0 9px;gap:1px}.name strong{font-size:16px}.meta{font-size:11px}
+ #cast{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{background:radial-gradient(ellipse,#33535e,#182f3a)}
+ footer{padding:8px 8px 10px;gap:7px}
+ .deck{justify-content:space-between;width:100%;gap:4px;font-size:12px}
+ .group{padding:2px;gap:0}.group button{padding:8px clamp(4px,1.65vw,11px)}
+ .bar{padding:0 6px}
+ .links{font-size:12px;gap:8px}
+ body[data-layout=compare] .links a:not(.download) svg{display:none}
+ .chooser .meta{font-size:11px}
+ body[data-layout=solo] .chooser{gap:8px 12px}
+}
+@media(max-width:375px){
+ .deck{font-size:11px}.group button{padding:8px 4px}
+ .brand{display:none}
+ .name strong{font-size:15px}
+ h1{font-size:19px}
+}
+</style>
+</head>
+<body data-layout="lineup">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+ <symbol viewBox="0 0 24 24" id="down"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol viewBox="0 0 24 24" id="go"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+ <symbol viewBox="0 0 24 24" id="next"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol viewBox="0 0 24 24" id="start"><path d="M6 4v16l14-8z"/></symbol>
+ <symbol viewBox="0 0 24 24" id="pause"><path d="M6 4h3v16H6zm9 0h3v16h-3z"/></symbol>
+</svg>
+<header>
+ <div class="brand"><svg viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M17 2 32 10v18l-15 8L2 28V10zM2 10l15 9 15-9M17 19v17M10 6l15 9v9l-8 5M9 14v10l8 5"/></svg>BLOCKIVERSE</div>
+ <nav aria-label="View mode">
+  <button data-mode="lineup"><svg viewBox="0 0 24 24"><path d="M2 6h4v12H2zm8-2h4v16h-4zm8 2h4v12h-4z"/></svg>Lineup</button>
+  <button data-mode="compare"><svg viewBox="0 0 24 24"><path d="M2 5h7v14H2zm13 0h7v14h-7zM12 2v20"/></svg>Compare</button>
+  <button data-mode="solo"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2z"/></svg>Solo</button>
+ </nav>
+ <div class="actions">
+  <label class="select" title="Lighting">
+   <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+   <select id="lighting" aria-label="Lighting"><option>Daylight</option><option>Side light</option><option>Clay</option><option>Night</option></select><svg><use href="#down"/></svg>
+  </label>
+  <a href="Inspect.html" id="inspector" aria-label="Open full inspector" title="Individual models, Unity captures and all creatures">Inspector <svg><use href="#go"/></svg></a>
+ </div>
+</header>
+<main>
+ <svg id="landscape" viewBox="0 0 1600 540" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+   <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#749197" stop-opacity=".4"/><stop offset=".85" stop-color="#4f737b" stop-opacity=".09"/></linearGradient>
+   <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#90acb1" stop-opacity="0"/><stop offset=".48" stop-color="#779599" stop-opacity=".18"/><stop offset="1" stop-color="#051820" stop-opacity=".2"/></linearGradient>
+  </defs>
+  <path fill="url(#haze)" d="M0 39 70 96 96 92 170 146 201 140 244 165 300 135 314 141 354 115 390 153 432 165 465 196 540 163 576 175 627 143 660 155 714 121 776 172 819 181 882 140 921 154 968 127 998 142 1040 105 1120 162 1153 148 1212 189 1343 89 1367 102 1402 73 1452 111 1519 86 1600 28V371H0Z"/>
+  <path fill="#092632" opacity=".27" d="M0 107 69 154 125 168 197 225 290 258 335 237 392 248 460 228 528 243 620 224 680 253 800 270 898 250 952 269 1090 226 1126 229 1187 215 1208 221 1284 190 1329 203 1388 167 1462 180 1528 133 1600 104V369H0Z"/>
+  <path fill="#102d37" opacity=".42" d="M0 202Q258 303 555 290T1033 291T1600 208V365H0Z"/>
+  <path fill="url(#floor)" d="M0 290H1600V540H0Z"/>
+ </svg>
+ <div class="tools">
+  <div>
+   <h1 id="title">Resident lineup</h1>
+   <p id="tip">Drag to rotate <span>·</span> Scroll to zoom <span>·</span> <b style="font-weight:400" id="helper">Select a resident for a closer look</b></p>
+  </div>
+  <div class="actions">
+   <button id="guide" title="Show height in metres from the ground" aria-label="Height guide"><svg viewBox="0 0 24 24"><path d="M7 2h10v20H7zM7 6h5M7 10h3M7 14h5M7 18h3"/></svg><span>Height guide</span></button>
+   <button id="spin" title="Rotate all visible models" aria-label="Spin"><svg viewBox="0 0 24 24"><path d="M4 8c4-3 13-3 17 1s-2 8-9 8S1 14 2 11m15 3-3 3 3 3"/></svg><span>Spin</span></button>
+   <div class="sep"></div>
+   <button id="save" title="Save a labeled PNG of this view" aria-label="Save image"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg><span>Save image</span></button>
+   <button id="reset" title="Reset camera, pose and lighting" aria-label="Reset"><svg viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 1.4 8.1M3 4.5V11h6.5"/></svg><span>Reset</span></button>
+  </div>
+ </div>
+ <section id="stage" aria-label="Interactive 3D residents">
+  <div id="ruler" aria-hidden="true"></div>
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div id="cast"></div>
+  <div id="loading" role="status">Preparing the lineup…</div>
+ </section>
+</main>
+<footer>
+ <div class="deck">
+  <div class="group" role="group" aria-label="Framing">
+   <button data-frame="full">Full</button><button data-frame="outfit">Outfit</button><button data-frame="face">Face</button>
+  </div>
+  <div class="group" role="group" aria-label="Camera angle">
+   <button data-angle="0">Front</button><button data-angle="38">¾ view</button><button data-angle="90">Side</button><button data-angle="180">Back</button><button data-angle="above">Above</button>
+  </div>
+ </div>
+ <div class="bar">
+  <button id="play" aria-label="Play"><svg><use href="#start"/></svg></button>
+  <label class="select">
+   <select id="action" aria-label="Unity action">
+    <option value="">Rest pose</option><option>Idle</option><option>Walk</option><option>Talk</option>
+    <option value="Work">On duty</option><option>Celebrate</option>
+   </select><svg><use href="#down"/></svg>
+  </label>
+  <input id="time" type="range" aria-label="Animation position" step="any" min="0" max="1" value="0" disabled>
+  <output id="seconds" for="time">0.00 s</output>
+ </div>
+</footer>
+<!--PACKETS-->
+<script>
+"use strict";
+const $=s=>document.getElementById(s);
+const assets=/*EMBED*/null;
+/*RIG*/
+
+const ids=Object.keys(assets),residents={},models=new Map();
+for(const id of ids)residents[id]={...assets[id],style:0,atlas:asset(id)};
+let mode='lineup',solo='della_fen',pair=['della_fen','nell_alder'],slots=[];
+let yaw=0,pitch=0,frame='full',zoom=1,offset=[0,0],guide=false,spinning=false;
+let action='',phase=0,playing=false,stamp=null,pending=false,loaded=false;
+const visible=()=>mode==='lineup'?ids:mode==='solo'?[solo]:pair;
+function meshFor(id,style=residents[id].style){
+ const key=id+'_'+style;
+ if(!models.has(key))models.set(key,upload(asset(key)));
+ return models.get(key);
+}
+function updateClip(slot){
+ const mesh=slot.mesh;
+ const key=action==='Work'&&slot.id==='kate_rowan'?'Guard':action;
+ if(!key||!mesh.clips?.[key]){slot.clip=null;return}
+ if(typeof mesh.clips[key]==='string')mesh.clips[key]=new Float32Array(bytes(mesh.clips[key]).buffer);
+ slot.clip=mesh.clips[key];
+}
+function duration(){
+ const sample=slots.find(s=>s.clip);
+ return sample?(sample.clip.length/boneFloats-1)/sample.mesh.fps:0;
+}
+function play(run){
+ playing=!!run&&duration()>0;stamp=null;
+ $('play').setAttribute('aria-label',playing?'Pause':'Play');
+ $('play').title=playing?'Pause':'Play';
+ $('play').firstChild.firstChild.setAttribute('href',playing?'#pause':'#start');
+ request();
+}
+function setAction(value,run=true){
+ action=value;phase=0;
+ $('action').value=value;
+ slots.forEach(updateClip);
+ $('time').disabled=!duration();
+ play(run);
+}
+function namesSelector(slot,i){
+ const r=residents[slot.id];
+ if(mode==='lineup'){
+  return '<button class="name" aria-label="Inspect '+r.title+'"><strong>'+r.title+'</strong>'+
+   '<span class="meta"><span>'+r.role.split(' · ')[0]+'</span><span>'+r.height.toFixed(2)+' m</span></span></button>';
+ }
+ const options=ids.map(k=>'<option value="'+k+'">'+assets[k].title+'</option>').join('');
+ const looks=r.styles.map((s,i)=>'<option value="'+i+'">'+s.label+'</option>').join('');
+ const label=mode==='solo'?'Resident':i?'Right resident':'Left resident';
+ const shot=r.links.Fit||r.links.Pack||r.links.Tunic||r.links.Views;
+ return '<div class="chooser">'+
+  (mode==='solo'?'<button class="step prev" aria-label="Previous resident"><svg style="transform:rotate(180deg)"><use href="#next"/></svg></button>':'')+
+  '<div><label class="select who"><select aria-label="'+label+'">'+options+'</select><svg><use href="#down"/></svg></label>'+
+  '<span class="meta"><span>'+r.role+'</span><span>'+r.height.toFixed(2)+' m</span></span></div>'+
+  (mode==='solo'?'<button class="step next" aria-label="Next resident"><svg><use href="#next"/></svg></button>':'')+
+  (r.styles.length>1?'<label class="select hair"><select aria-label="'+r.title+' hairstyle">'+looks+'</select><svg><use href="#down"/></svg></label>':'')+
+  '<span class="links">'+(shot?'<a href="'+shot+'" target="_blank" rel="noopener">Studio <svg><use href="#go"/></svg></a>':'')+
+  (r.links['In game']?'<a href="'+r.links['In game']+'" target="_blank" rel="noopener">In game <svg><use href="#go"/></svg></a>':'')+
+  '<a class="download" download>GLB <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a></span></div>';
+}
+function inspectLink(){
+ const id=mode==='compare'?pair[0]:solo;
+ $('inspector').href='Inspect.html#'+id+':'+residents[id].style;
+}
+function choose(id,index){
+ if(mode==='compare')pair[index]=id;
+ else solo=id;
+ renderSlots();
+}
+function nextResident(delta){
+ choose(ids[(ids.indexOf(solo)+delta+ids.length)%ids.length],0);
+}
+function renderSlots(){
+ $('cast').replaceChildren();
+ slots=visible().map((id,index)=>{
+  const r=residents[id],node=document.createElement('div');
+  node.className='piece';node.dataset.id=id;
+  const matching=mode==='compare'&&pair[0]===pair[1];
+  const style=matching&&index?(r.style+1)%r.styles.length:r.style;
+  const slot={id,node,mesh:meshFor(id,style),style};
+  const area=mode==='lineup'?'<button class="drag" aria-label="View '+r.title+'"></button>':
+   '<div class="drag" role="img" aria-label="'+r.title+' 3D model"></div>';
+  node.innerHTML='<div class="space"><div class="shadow"></div>'+area+'</div>'+namesSelector(slot,index);
+  slot.space=node.querySelector('.space');slot.shadow=node.querySelector('.shadow');
+  updateClip(slot);
+  if(mode==='lineup'){
+   const focus=()=>{solo=id;setMode('solo')};
+   node.querySelector('.name').onclick=focus;
+   node.querySelector('.drag').onclick=e=>{if(!moved||!e.detail)focus()};
+  }else{
+   const pick=node.querySelector('.who select');
+   pick.value=id;pick.onchange=()=>{choose(pick.value,index);slots[index].node.querySelector('.who select').focus()};
+   const download=node.querySelector('.download');
+   download.href=r.styles[style].file;
+   if(mode==='solo'){
+    node.querySelector('.prev').onclick=()=>nextResident(-1);
+    node.querySelector('.next').onclick=()=>nextResident(1);
+   }
+   const look=node.querySelector('.hair select');
+   if(look){
+    look.value=style;look.onchange=()=>{
+     slot.style=Number(look.value);
+     if(!matching||index===0)r.style=slot.style;
+     slot.mesh=meshFor(id,slot.style);updateClip(slot);
+     download.href=r.styles[slot.style].file;inspectLink();request();
+    }
+   }
+  }
+  $('cast').append(node);
+  return slot;
+ });
+ inspectLink();$('time').disabled=!duration();request();
+}
+function setMode(value){
+ if(value==='compare'&&mode==='solo'&&!pair.includes(solo))pair=[solo,pair[0]];
+ if(mode==='compare'&&value==='solo')solo=pair[0];
+ mode=value;document.body.dataset.layout=value;activate('mode',value);
+ $('title').textContent={lineup:'Resident lineup',compare:'Compare residents',solo:'Individual view'}[mode];
+ $('helper').textContent=mode==='lineup'?'Select a resident for a closer look':
+  mode==='compare'?'Both views share a camera':'Right-drag to pan';
+ renderSlots();view(frame);
+}
+function toggle(button,on){
+ $(button).classList.toggle('active',on);
+ $(button).setAttribute('aria-pressed',String(on));
+}
+function spin(enabled){
+ spinning=enabled;toggle('spin',enabled);if(enabled)activate('angle','');request();
+}
+function ruler(enabled){
+ guide=enabled;toggle('guide',enabled);
+ if(enabled){view('full');angle('0')}
+ request();
+}
+function view(value){
+ frame=value;zoom=1;offset=[0,0];
+ if(frame!=='full'&&guide)ruler(false);
+ if(frame==='full'&&pitch>45)angle('0');
+ activate('frame',frame);request();
+}
+function angle(value){
+ spin(false);
+ yaw=value==='above'?0:Number(value);pitch=value==='above'?62:0;
+ if(value==='above'&&frame==='full')view('outfit');
+ activate('angle',value);request();
+}
+function reset(){
+ ruler(false);view('full');angle('0');setAction('',false);
+ $('lighting').selectedIndex=0;document.body.dataset.light=0;
+}
+
+function request(){
+ if(!pending&&loaded){pending=true;requestAnimationFrame(draw)}
+}
+function projection(){
+ // Shared vertical and horizontal scale in metres, independent of actor height.
+ // Leave room for the edges of Kate's cape, Bram's arms and the map scrolls.
+ const stage=canvas.getBoundingClientRect();
+ const ratio=Math.min(2,devicePixelRatio||1);
+ const boxes=slots.map(s=>s.space.getBoundingClientRect());
+ const h=Math.min(...boxes.map(b=>b.height)),w=Math.min(...boxes.map(b=>b.width));
+ const tall=mode==='lineup'||guide?1.88:Math.max(...slots.map(s=>residents[s.id].height));
+ // The widest poses reach outside the resting outline, especially on a
+ // diagonal. Hold the framing steady for the entire clip and every angle.
+ const across={Idle:1.04,Walk:1.1,Talk:1.32,Work:1.04,Celebrate:1.56}[action]??1.01;
+ const fit=frame==='full'?[guide?2.16:tall+.19,across]:frame==='outfit'?[.908,.638]:[.5,.403];
+ const pixels=zoom*Math.min(h/fit[0],(w-(guide?Math.min(w*.2,34):0))/fit[1]);
+ return {stage,boxes,ratio,pixels,tall,span:h/pixels};
+}
+function drawRuler(boxes,stage,pixels,origin){
+ const lines=$('ruler');
+ if(!guide){if(lines.childNodes.length)lines.replaceChildren();return}
+ const rows=new Set(boxes.map(box=>box.y-stage.y));
+ const ticks=[];
+ for(const row of rows){
+  for(let m=0;m<=2;m+=.5){
+   const y=origin-m*pixels;
+   if(y<2||y>boxes[0].height-1)continue;
+   ticks.push('<div class="tick" style="top:'+(row+y)+'px">'+m.toFixed(1)+' m</div>');
+  }
+ }
+ const html=ticks.join('');
+ if(lines.innerHTML!==html)lines.innerHTML=html;
+}
+function draw(t){
+ pending=false;
+ const dt=stamp===null?0:Math.min(100,t-stamp);
+ stamp=t;
+ const length=duration();
+ if(spinning)yaw=(yaw+dt*.024)%360;
+ if(playing&&length)phase=(phase+dt/1000/length)%1;
+ if(spinning||playing)request();
+ $('time').value=phase;$('seconds').value=(phase*length).toFixed(2)+' s';
+ $('cast').classList.toggle('detail',frame!=='full'||zoom>1.12);
+ const {stage,boxes,ratio,pixels,tall,span}=projection();
+ const width=Math.round(stage.width*ratio),height=Math.round(stage.height*ratio);
+ if(!width||!height||pixels<=0)return;
+ if(width!==canvas.width||height!==canvas.height){canvas.width=width;canvas.height=height}
+ gl.disable(gl.SCISSOR_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.SCISSOR_TEST);
+ const camera=orbit(yaw,pitch);
+ gl.uniformMatrix3fv(uniforms.camera,false,camera);
+ gl.uniform1f(uniforms.mixFit,0);
+ gl.uniform1i(uniforms.lighting,$('lighting').selectedIndex);
+ const [c,,s,r,p,f,,q]=camera;
+ const fullCenter=tall*.5+(!guide?Math.max(0,span*zoom-tall-.19)*.24:0);
+ slots.forEach(({id,mesh,clip,shadow},i)=>{
+  const box=boxes[i],h=residents[id].height;
+  const x=Math.round((box.left-stage.left)*ratio),y=Math.round((stage.bottom-box.bottom)*ratio);
+  const w=Math.max(1,Math.round(box.width*ratio)),v=Math.max(1,Math.round(box.height*ratio));
+  gl.viewport(x,y,w,v);gl.scissor(x,y,w,v);
+  const cy=frame==='face'?h*.895:frame==='outfit'?h*.741:fullCenter;
+  const cz=frame==='outfit'&&pitch>25 ? .095 : frame==='face' ? .03 : 0;
+  const [dx,dy]=offset;
+  gl.uniform3f(uniforms.center,c*dx+r*dy,cy+p*dy,cz+s*dx+f*dy);
+  gl.uniform2f(uniforms.scale,2*pixels*ratio/w,2*pixels*ratio/v);
+  gl.bindTexture(gl.TEXTURE_2D,residents[id].tx);
+  gl.bindVertexArray(mesh.vao);
+  gl.uniform1i(uniforms.animated,!!clip);
+  if(clip)posePalette(clip,phase*(clip.length/boneFloats-1));
+  gl.drawElements(gl.TRIANGLES,mesh.triangles*3,gl.UNSIGNED_SHORT,0);
+  const foot=box.height*.5+pixels*(cy*p+cz*f+dy);
+  const left=box.width*.5-pixels*dx;
+  const rad=Math.min(box.width*.48,.43*pixels);
+  const shape='ellipse '+rad+'px '+Math.max(5,rad*(.135+.37*q))+'px at '+left+'px '+foot+'px';
+  shadow.style.background=pitch<0||frame!=='full'?'none':
+   'radial-gradient('+shape+',#061118bf,#0b1c2570 45%,transparent 95%)';
+  if(!i)drawRuler(boxes,stage,pixels,foot);
+ });
+ gl.disable(gl.SCISSOR_TEST);
+ if(saveRequested){saveRequested=false;saveView(stage,boxes,ratio)}
+}
+// Copy the WebGL buffer during the draw so a paused pose can be exported
+// without retaining a second GPU buffer on every animation frame.
+let saveRequested=false;
+$('save').onclick=()=>{saveRequested=true;request()};
+function saveView(stage,boxes,ratio){
+ const out=document.createElement('canvas'),ctx=out.getContext('2d');
+ const pad=16,heading=42;
+ out.width=canvas.width+Math.round(2*ratio*pad);
+ out.height=canvas.height+Math.round(ratio*(pad+heading));
+ ctx.scale(ratio,ratio);
+ const bg=ctx.createLinearGradient(0,0,0,out.height/ratio);
+ bg.addColorStop(0,'#102730');bg.addColorStop(.5,'#395964');bg.addColorStop(1,'#142b35');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,out.width/ratio,out.height/ratio);
+ ctx.drawImage(canvas,pad,heading,stage.width,stage.height);
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 14px Segoe UI, sans-serif';
+ const rotation=(Math.round(yaw)%360+360)%360;
+ const settings=[rotation+'° orbit',Math.round(pitch)+'° tilt',$('lighting').value,$('action').selectedOptions[0].text];
+ if(action)settings.push($('seconds').value);
+ ctx.fillStyle='#b2e4dc';
+ ctx.fillText(settings.join('   ·   '),pad+stage.width*.5,heading*.5,stage.width);
+ slots.forEach(({id,style,node},i)=>{
+  const b=boxes[i],r=assets[id],label=[r.title,r.height.toFixed(2)+' m'];
+  if(r.styles.length>1)label.push(r.styles[style].label);
+  const x=pad+b.x-stage.x+b.width*.5;
+  const y=heading+b.bottom-stage.top+Math.min(26,(node.clientHeight-b.height)*.48);
+  ctx.fillStyle='#f9d590';
+  ctx.fillText(label.join('  ·  '),x,y,b.width-12);
+ });
+ const file='Blockiverse-'+(mode==='solo'?solo:mode)+'-'+rotation+'.png';
+ out.toBlob(blob=>{
+  if(!blob)return;
+  const link=document.createElement('a');
+  link.download=file;link.href=URL.createObjectURL(blob);link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ },'image/png');
+}
+function magnify(factor){
+ zoom=clamp(zoom*factor,.62,6);request();
+}
+function pan(dx,dy){
+ const unit=1/projection().pixels;
+ offset=[clamp(offset[0]-dx*unit,-.95,.95),clamp(offset[1]+dy*unit,-1.9,1.9)];
+ request();
+}
+const pointers=new Map(),stage=$('stage');
+let moved=false;
+function touches(){
+ const [a,b]=[...pointers.values()];
+ return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))}:a;
+}
+stage.onpointerdown=e=>{
+ const zone=e.target.closest('.drag');
+ if(!zone)return;
+ zone.setPointerCapture(e.pointerId);
+ if(!pointers.size)moved=false;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size>=2)moved=true;
+};
+stage.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return;
+ const last=touches(),x=e.clientX,y=e.clientY;
+ if(!moved&&Math.hypot(x-last.x,y-last.y)<4)return;
+ if(!moved)spin(false);
+ moved=true;
+ pointers.set(e.pointerId,{x,y});
+ const next=touches(),dx=next.x-last.x,dy=next.y-last.y;
+ if(next.d||e.shiftKey||e.buttons===2){
+  pan(dx,dy);
+  if(next.d)magnify(next.d/last.d);
+ }else{
+  yaw=(yaw+dx*.5)%360;pitch=clamp(pitch+dy*.39,-69,85);
+  if(guide&&pitch!==0)ruler(false);
+  activate('angle','');request();
+ }
+};
+stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>pointers.delete(e.pointerId);
+stage.addEventListener('touchstart',e=>{if(e.touches.length===2)spin(false)},{passive:true});
+stage.oncontextmenu=e=>{if(e.target.closest('.drag'))e.preventDefault()};
+stage.addEventListener('wheel',e=>{
+ if(!e.target.closest('.drag'))return;
+ e.preventDefault();magnify(Math.exp(clamp(-e.deltaY*(e.deltaMode ? .04 : .0013),-.55,.55)));
+},{passive:false});
+bind('frame',view);bind('angle',angle);bind('mode',setMode);
+$('guide').onclick=()=>ruler(!guide);
+$('spin').onclick=()=>spin(!spinning);
+$('reset').onclick=reset;
+$('lighting').onchange=e=>{document.body.dataset.light=e.target.selectedIndex;request()};
+$('action').onchange=e=>setAction(e.target.value);
+$('play').onclick=()=>action?play(!playing):setAction('Idle');
+$('time').oninput=e=>{play(false);phase=+e.target.value;request()};
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.closest('select,input'))return;
+ if(e.key==='Escape')setMode('lineup');
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  spin(false);yaw+=e.key==='ArrowRight'?10:-10;activate('angle','');request();
+ }else if(e.key==='+'||e.key==='=')magnify(1.12);
+ else if(e.key==='-')magnify(1/1.12);
+ else if(e.key.toLowerCase()==='r')reset();
+ else if(e.key===' '&&e.target===document.body)$('play').click();
+ else return;
+ e.preventDefault();
+});
+new ResizeObserver(request).observe(canvas);
+async function openStudio(){
+ await Promise.all(ids.map(async id=>{residents[id].tx=await texture(residents[id])}));
+ const [first,second]=location.hash.slice(1).split(',');
+ if(ids.includes(first)){solo=first;mode='solo'}
+ if(ids.includes(first)&&ids.includes(second)){pair=[first,second];mode='compare'}
+ loaded=true;setMode(mode);reset();
+ if(mode==='solo'&&solo==='iri_calder'){view('outfit');angle('180')}
+ const animated=ids.every(id=>meshFor(id).clips);
+ if(!animated)document.querySelector('.bar').hidden=true;
+ $('loading').hidden=true;
+}
+openStudio().catch(e=>fail('Cannot open the resident lineup. '+e.message));
+</script>
+</body>
+</html>

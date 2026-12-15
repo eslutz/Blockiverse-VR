@@ -179,6 +179,8 @@ namespace Blockiverse.Voxel
             return changedBlocks.Values;
         }
 
+        public bool HasBlockChange(BlockPosition position) => changedBlocks.ContainsKey(position);
+
         public void ClearChangedBlocks()
         {
             changedBlocks.Clear();

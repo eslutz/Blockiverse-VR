@@ -183,6 +183,8 @@ namespace Blockiverse.Gameplay
             if (survivalSync == null)
                 return;
 
+            survivalSync.EncounterDamage -= OnEncounterDamage;
+            survivalSync.EncounterDamage += OnEncounterDamage;
             survivalSync.ConsumableConsumed -= OnConsumableConsumed;
             survivalSync.ConsumableConsumed += OnConsumableConsumed;
             survivalSync.ConfigureLocalConsumableCheck(WouldBenefitFrom);
@@ -197,6 +199,7 @@ namespace Blockiverse.Gameplay
             if (survivalSync == null)
                 return;
 
+            survivalSync.EncounterDamage -= OnEncounterDamage;
             survivalSync.ReleaseLocalConsumableCheck(WouldBenefitFrom);
             survivalSync.ConsumableConsumed -= OnConsumableConsumed;
             survivalSync.WorldDrinkRequested -= OnWorldDrinkRequested;
@@ -207,6 +210,12 @@ namespace Blockiverse.Gameplay
         bool InSurvivalMode =>
             survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival &&
             (!worldBinding.HasBound || worldManager != null);
+
+        void OnEncounterDamage(int damage)
+        {
+            if (!BlockiverseRuntimeState.IsGamePaused && InSurvivalMode && !Vitals.IsDead && damage > 0 && damage <= 16)
+                Vitals.ApplyDamage(damage);
+        }
 
         void OnWorldTick(int ticks)
         {

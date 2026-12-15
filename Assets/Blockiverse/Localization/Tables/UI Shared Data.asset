@@ -2090,6 +2090,16 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110252590071808
+  - m_Id: 41468270291533824
+    m_Key: ui.generated.audio_feedback.creature_volume
+    m_Metadata:
+      m_Items:
+      - rid: 7453110289523277824
+  - m_Id: 41468270346059776
+    m_Key: ui.journal.people
+    m_Metadata:
+      m_Items:
+      - rid: 7453110289523277825
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -3633,6 +3643,18 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Heading for light and dark options.
+    - rid: 7453110224946987008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Hold time in seconds for the current block and tool.
+    - rid: 7453110224946987009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: The block can be broken but will not yield ore.
+    - rid: 7453110224946987010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Minimum pickaxe tier needed to collect this ore.
     - rid: 7453110224946998000
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -3649,18 +3671,6 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Survival mining prompt label.
-    - rid: 7453110224946987008
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Hold time in seconds for the current block and tool.
-    - rid: 7453110224946987009
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: The block can be broken but will not yield ore.
-    - rid: 7453110224946987010
-      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
-      data:
-        m_CommentText: Minimum pickaxe tier needed to collect this ore.
     - rid: 7453110225627774976
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
@@ -3761,3 +3771,11 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Name of the default Grove block texture set.
+    - rid: 7453110289523277824
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Slider. Wildlife calls, warning sounds and hostile reactions.
+    - rid: 7453110289523277825
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Survival field guide, nearby conversations and animal care.

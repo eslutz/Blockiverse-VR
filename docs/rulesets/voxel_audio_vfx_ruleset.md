@@ -93,6 +93,9 @@ PerformanceStatsOverlay        // development only; not player feedback
 ### Current Quest mix
 
 Master, Effects, UI and Weather start at full gain. Music starts at 50%.
+Creatures starts at 80%. The six spatial voices in `NpcSoundscape` play
+original, locally synthesized calls. Warning cues take priority over idle calls.
+The journal and attack poses remain readable with Creatures or Master muted.
 Weather controls rain, snow, thunder, underwater sound, waterfalls, the
 Emberflow beds and the hot pops. Ambience
 starts at 60% and independently controls wildlife, cave tone and fair-weather wind.
@@ -113,7 +116,7 @@ Listen on both Quest models to judge comfort and the transition into silence.
 ### Target mixer layout
 
 These are mix targets. Defaults above describe the current source-level gain
-controls. Creature audio is reserved for a later feature.
+controls. Creature volume applies to wildlife and hostile encounters.
 
 | Bus | Purpose | Default Volume | User Setting |
 |---|---|---:|---|
@@ -122,7 +125,7 @@ controls. Creature audio is reserved for a later feature.
 | Gameplay | Block edits, tools, pickups, containers, footsteps. | 85% | Effects Volume |
 | Ambience | Wind, cave tone, biome loops, day/night ambience. | 60% | Ambience Volume |
 | Weather | Rain, thunder, snow wind, fog muffling layers. | 70% | Weather Volume |
-| Creatures | Future NPC/mob sounds. | 80% | Creature Volume |
+| Creatures | Nearby animal calls and encounter warnings. | 80% | Creature Volume |
 | Music | Future music bed. | 50% | Music Volume |
 | Voice External | Metadata-only label for Quest party chat; not mixed by the game. | â€” | Managed by platform |
 

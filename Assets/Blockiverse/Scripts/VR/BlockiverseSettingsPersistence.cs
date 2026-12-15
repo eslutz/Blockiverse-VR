@@ -149,6 +149,7 @@ namespace Blockiverse.VR
                 feedbackSettings.UiVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "UiVolume", feedbackSettings.UiVolume);
                 feedbackSettings.WeatherVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume);
                 feedbackSettings.AmbienceVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume);
+                feedbackSettings.CreatureVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume);
                 feedbackSettings.MusicVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume);
                 feedbackSettings.MuteAll = BlockiversePlayerStorage.GetInt(KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0) != 0;
                 feedbackSettings.HapticsEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0) != 0;
@@ -245,6 +246,7 @@ namespace Blockiverse.VR
                 target.Floats.Add((KeyPrefix + "UiVolume", feedbackSettings.UiVolume));
                 target.Floats.Add((KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume));
                 target.Floats.Add((KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume));
+                target.Floats.Add((KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume));
                 target.Floats.Add((KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume));
                 target.Ints.Add((KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0));
