@@ -167,7 +167,7 @@ namespace Blockiverse.Npc
             }
             if (a.warningEnd > 0)
             {
-                if (!found || !Vulnerable(player) || LightAt(player.Feet) > NpcCatalog.Dark)
+                if (!found || !Vulnerable(a, player) || LightAt(player.Feet) > NpcCatalog.Dark)
                 {
                     a.warningEnd = 0;
                     a.action = NpcAction.Hesitate;
@@ -241,8 +241,12 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        bool Vulnerable(NpcPlayer player) => profiles.TryGetValue(player.Key, out var p) && p.safeUntil <= now &&
-            Distance2(player.Feet, spawn) >= 9 * 9 && !sites.InSettlement(player.Feet);
+        // Acquisition and the full warning use the same territory and sanctuary
+        // checks. A Vaultback must release anyone who has left its chamber.
+        bool Vulnerable(NpcActor actor, NpcPlayer player) =>
+            profiles.TryGetValue(player.Key, out var p) && p.safeUntil <= now &&
+            Distance2(player.Feet, spawn) >= 9 * 9 && !sites.InSettlement(player.Feet) &&
+            (actor.kind != NpcKind.Vaultback || Distance2(player.Feet, actor.Home) <= 9 * 9);
 
         bool ChooseTarget(NpcActor a, out NpcPlayer best)
         {
@@ -252,8 +256,7 @@ namespace Blockiverse.Npc
             {
                 var p = players[i];
                 int d = Distance2(p.Feet, a.Feet);
-                if (d >= distance || !Vulnerable(p) ||
-                    (a.kind == NpcKind.Vaultback && Distance2(p.Feet, a.Home) > 9 * 9)) continue;
+                if (d >= distance || !Vulnerable(a, p)) continue;
                 if (a.kind == NpcKind.Hollowbell && !p.Moving && d > 4 &&
                     (!noiseExpiry.TryGetValue(p.Key, out var expires) || expires < now || Distance2(noise[p.Key], a.Feet) > 16 * 16)) continue;
                 // After recovering in cover, do not reacquire a player standing

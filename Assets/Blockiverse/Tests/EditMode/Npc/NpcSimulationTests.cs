@@ -75,6 +75,27 @@ namespace Blockiverse.Tests.EditMode
         NpcPlayer Local(int emission = 0) => new(Owner, player, bag, 0, light: player, emission: emission, moving: true, adult: true);
         void Tick(int tick, float time = .8f, int emission = 0) => simulation.Advance(tick, time, new[] { Local(emission) });
 
+        [TestCase(false, 16)]
+        [TestCase(true, 0)]
+        public void VaultbackRechecksChamberBoundaryDuringWarning(bool stepOutside, int expectedDamage)
+        {
+            var guardian = Actor(NpcKind.Vaultback, 0, 1);
+            guardian.Home = Offset(player, -9, 0, 0);
+            Start(guardian);
+            float total = 0;
+            simulation.Damage += (_, amount) => total += amount;
+            Tick(0);
+            var active = simulation.Actors.Single();
+            Assert.That(active.action, Is.EqualTo(NpcAction.Telegraph));
+            // Stay inside the attack radius in both cases. Only the home
+            // boundary changes when stepping one cell beyond the warning.
+            if (stepOutside) player = Offset(player, 1, 0, 0);
+            Tick(24);
+            Assert.That(active.warningEnd, Is.Zero);
+            Assert.That(total, Is.EqualTo(expectedDamage));
+            if (stepOutside) Assert.That(active.action, Is.EqualTo(NpcAction.Hesitate));
+        }
+
         [TestCase(NpcKind.Veilpaw, 6)]
         [TestCase(NpcKind.Reedcaller, 6)]
         [TestCase(NpcKind.Dunewheel, 10)]
