@@ -60,6 +60,13 @@
                     <engine:Slider name="bv-audio-music-volume" low-value="0" high-value="1" value="0.5" show-input-field="false" class="hs-field" />
                 </engine:VisualElement>
                 <engine:VisualElement class="journal-column" picking-mode="Ignore">
+                    <engine:Label name="bv-audio-creature-volume-label" text="Creature Volume" picking-mode="Ignore" class="hs-secondary">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.creature_volume" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Slider name="bv-audio-creature-volume" low-value="0" high-value="1" value="0.8" show-input-field="false" class="hs-field" />
+
                     <engine:Label name="bv-audio-haptic-strength-label" text="Haptic Strength" picking-mode="Ignore" class="hs-secondary">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.haptic_strength" />

@@ -9,7 +9,8 @@ namespace Blockiverse.Survival
         Resource,
         Placeable,
         Tool,
-        Consumable
+        Consumable,
+        FieldGear
     }
 
     public sealed class ItemDefinition

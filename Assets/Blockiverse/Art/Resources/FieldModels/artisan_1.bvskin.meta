@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: b5600044e10b13c4988a69a7590f6bf4
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 928899d293000d14b91ee6679435d9b5, type: 3}

@@ -17,7 +17,7 @@ namespace Blockiverse.VR
     /// the ray is over UI (see <see cref="BlockiverseInputRig.RayTargetsUi"/>) or while the
     /// interactor is disabled (e.g. teleport aiming), so menus and locomotion never break blocks.
     /// </summary>
-    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge
+    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge, INpcPointer
     {
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] XRRayInteractor interactionRay;
@@ -130,6 +130,7 @@ namespace Blockiverse.VR
             RefreshActiveInteractionRay();
             ApplyInteractionRayVisualState();
 
+            PointedNpc = null;
             if (interactionController == null)
             {
                 HarvestTarget = null;
@@ -153,6 +154,12 @@ namespace Blockiverse.VR
                 groundPresenter.ShowNearby(SurvivalInteractionActive ? survivalSync.VisibleGroundItems : null,
                     inputRig != null && inputRig.HeadPoseDriver != null ? inputRig.HeadPoseDriver.transform : null,
                     groundTarget);
+
+            if (groundTarget == 0 && TryPointAtNpc(out var npc))
+            {
+                PointedNpc = npc;
+                hasTarget = false;
+            }
 
             if (PlaceModifierActive && hasTarget && groundTarget == 0)
             {
@@ -279,6 +286,7 @@ namespace Blockiverse.VR
 
         void Unbind()
         {
+            PointedNpc = null;
             if (survivalSync != null)
                 survivalSync.SwingProgress -= OnSwingProgress;
             ResetSwings();
@@ -525,6 +533,8 @@ namespace Blockiverse.VR
                 return;
             }
 
+            if (UseNpcRay()) return;
+
             if (!TryGetTarget(out BlockPosition target, out _))
                 return;
 
@@ -634,6 +644,7 @@ namespace Blockiverse.VR
                 survivalSync.TrySubmitPickup(id, out _);
                 return;
             }
+            if (UseNpcRay(inspectOnly: true)) return;
             if (!TryGetTarget(out BlockPosition target, out Vector3 normal))
             {
                 if (WorldActionAllowed && SurvivalInteractionActive && survivalSync.EquippedItemIsConsumable &&

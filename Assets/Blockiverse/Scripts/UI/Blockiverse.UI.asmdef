@@ -5,6 +5,7 @@
     "Blockiverse.Core",
     "Blockiverse.Gameplay",
     "Blockiverse.Persistence",
+    "Blockiverse.Npc",
     "Blockiverse.Survival",
     "Blockiverse.Networking",
     "Blockiverse.MetaPlatform",

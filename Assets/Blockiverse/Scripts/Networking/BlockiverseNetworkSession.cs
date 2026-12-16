@@ -19,8 +19,8 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Version 6 adds the world mode to snapshots and host-validated swing mining.
-        public const int ApprovalPayloadProtocolVersion = 6;
+        // Version 7 adds authoritative population, encounter and journal messages.
+        public const int ApprovalPayloadProtocolVersion = 7;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

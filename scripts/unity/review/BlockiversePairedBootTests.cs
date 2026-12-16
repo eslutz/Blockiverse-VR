@@ -8,6 +8,7 @@ using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.UI;
 using Blockiverse.Voxel;
@@ -113,7 +114,13 @@ namespace Blockiverse.Tests.PlayMode
             yield return Until(() => manager.World != null && menu.Router.AllowWorldInput, "playable");
             Assert.That(manager.GameMode, Is.EqualTo(WorldGameMode.Survival));
             Assert.That(inventory.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-            Trace("Gameplay ready. Mode=" + manager.GameMode + " spawn=" + manager.SpawnPosition);
+            yield return Until(() => inventory.Journal != null &&
+                inventory.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell), "wickkeeper and player journal");
+            var wickkeeper = inventory.VisibleNpcs.Single(n => n.Kind == NpcKind.Nell);
+            Assert.That(manager.Sites, Is.Not.Null);
+            Assert.That(inventory.ExportPopulation() != null, Is.EqualTo(hosting));
+            Trace("Gameplay ready. Mode=" + manager.GameMode + " spawn=" + manager.SpawnPosition +
+                " wickkeeper=" + wickkeeper.Id + " at " + wickkeeper.Feet);
         }
 
         IEnumerator Leave()

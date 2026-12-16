@@ -520,6 +520,17 @@ namespace Blockiverse.Networking
         internal static Transform FindController(Transform parent, bool left) =>
             parent.Find(left ? LeftControllerName : RightControllerName);
 
+        internal bool TryEquippedPose(out int slot, out Pose grip)
+        {
+            slot = requestedToolSlot;
+            grip = default;
+            if (slot < 0 || !TryResolveRemoteSwing(requestedToolLeft, slot, true, out var head, out var hand) ||
+                (hand - head).sqrMagnitude > 2.25f) return false;
+            var rotation = requestedToolLeft ? targetRemotePose.LeftHandLocalRotation : targetRemotePose.RightHandLocalRotation;
+            grip = new Pose(hand, targetRemotePose.RootRotation * rotation);
+            return true;
+        }
+
         internal bool TryResolveRemoteSwing(bool left, int slot, bool tool, out Vector3 head, out Vector3 hand)
         {
             head = hand = default;

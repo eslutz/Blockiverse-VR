@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Blockiverse.Gameplay
 {
     [DefaultExecutionOrder(-9000)]
-    public sealed class CreativeWorldManager : MonoBehaviour, IMultiplayerWorldContext
+    public sealed partial class CreativeWorldManager : MonoBehaviour, IMultiplayerWorldContext
     {
         [SerializeField] string textureSet = BlockTextureSetIds.Default;
         [SerializeField] bool initializeDefaultWorldOnAwake;
@@ -58,6 +58,7 @@ namespace Blockiverse.Gameplay
         public WorldGenerationSettings Settings { get; private set; }
         public CreativeWorldGenerationPreset GenerationPreset { get; private set; }
         public VoxelWorld World { get; private set; }
+        public WorldSites Sites { get; private set; }
         // Sky occlusion for this world. Owned by the simulation, not the renderer, because crop
         // growth and cave detection read it and must work with no renderer in the process.
         public VoxelSkyLightMap SkyLight { get; private set; }
@@ -414,9 +415,9 @@ namespace Blockiverse.Gameplay
             WorldGenerationSettings settings,
             VoxelWorld world,
             CreativeWorldGenerationPreset generationPreset,
-            IReadOnlyList<StructureContainerLoot> containerLoot = null)
+            IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null)
         {
-            InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, generationPreset, containerLoot));
+            InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, generationPreset, containerLoot, sites));
         }
 
         public void InitializeGeneratedWorld(
@@ -436,6 +437,7 @@ namespace Blockiverse.Gameplay
             Settings = settings;
             GenerationPreset = generatedWorld.GenerationPreset;
             World = generatedWorld.World;
+            Sites = generatedWorld.Sites;
             pendingContainerLoot = generatedWorld.ContainerLoot;
             ConfigureWorldRuntime(settings, authoritySyncOverride, deferInitialRendererRebuild);
 
@@ -469,6 +471,8 @@ namespace Blockiverse.Gameplay
             // Built before the presentation is configured so the renderer shares this instance
             // rather than constructing a second map that could drift from the simulation's.
             SkyLight = new VoxelSkyLightMap(World, Registry);
+            emitters = null;
+            npcLightRays = null;
 
             ResolvePresentation();
 
@@ -602,6 +606,7 @@ namespace Blockiverse.Gameplay
 
         void OnBlockChanged(BlockChange change)
         {
+            if (Presentation == null) emitters?.ApplyChange(change);
             // The renderer's rebuild queue applies edits to the sky map whenever a presentation
             // exists. With none — a dedicated server — nothing else would, and crop growth reads
             // it. Applied ONLY in that case: a double apply would hand the rebuild queue a wrong
@@ -703,6 +708,9 @@ namespace Blockiverse.Gameplay
         public void SetActivePlayerInventory(Inventory inventory) => activePlayerInventory = inventory;
 
         [SerializeField] MultiplayerSurvivalSync survivalSyncForLoot;
+        // NGO can move the session into DontDestroyOnLoad. Actors must use
+        // this world's binding, even when its owner is in a different scene.
+        public MultiplayerSurvivalSync SurvivalSession => survivalSyncForLoot;
 
         Inventory ResolveLocalSurvivalInventory() =>
             survivalSyncForLoot != null ? survivalSyncForLoot.LocalInventory : null;

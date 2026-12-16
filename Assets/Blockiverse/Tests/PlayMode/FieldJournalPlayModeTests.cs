@@ -1533,7 +1533,7 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
-        static void CapturePanel(string name, UiToolkitScreenController screen)
+        internal static void CapturePanel(string name, UiToolkitScreenController screen)
         {
             if (Environment.GetEnvironmentVariable("BLOCKIVERSE_JOURNAL_PREVIEWS") != "1")
                 return;

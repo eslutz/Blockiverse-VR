@@ -55,6 +55,7 @@ namespace Blockiverse.WorldGen
         // Deterministic from the world seed, so callers can build container inventories without
         // transmitting them across the network.
         public IReadOnlyList<StructureContainerLoot> ContainerLoot => containerLoot;
+        public WorldSites Sites { get; private set; }
 
         // Saves and late joiners rebuild the original seed, then replay the host's changes.
         // Only a genuinely new world gets a supply pass, recorded as ordinary block edits.
@@ -79,6 +80,7 @@ namespace Blockiverse.WorldGen
             using (s_BuildSurfaceHeightsMarker.Auto())
             {
                 surfaceHeights = BuildSurfaceHeights(biomeMap);
+                Sites = new WorldSites(settings.Bounds.Width, surfaceHeights);
             }
 
             using (s_FillTerrainMarker.Auto())
@@ -104,7 +106,7 @@ namespace Blockiverse.WorldGen
             containerLoot.Clear();
             using (s_PlaceStructuresMarker.Auto())
             {
-                StructureService.PlaceStructures(world, registry, settings, settings.Seed, biomeResolver.BiomeIndexAt, containerLoot);
+                StructureService.PlaceStructures(world, registry, settings, settings.Seed, biomeResolver.BiomeIndexAt, containerLoot, Sites);
             }
 
             using (s_PlaceSparseVegetationMarker.Auto())
@@ -135,6 +137,9 @@ namespace Blockiverse.WorldGen
 
             using (s_ApplySpawnSafetyMarker.Auto())
             {
+                // Finish before the new-world-only supply pass. Settlements must be
+                // present on regeneration, including headless hosts and late joins.
+                SettlementLayout.Place(world, settings, Sites, biomeMap);
                 ApplySpawnSafety(world, biomeMap);
             }
 
@@ -449,6 +454,7 @@ namespace Blockiverse.WorldGen
                         int endY = Clamp(centerY - 2 + Range(tunnelHash, 8, 5), 3, bounds.Height - 4);
                         int endZ = Clamp(centerZ - 6 + Range(tunnelHash, 16, 13), 1, bounds.Depth - 2);
                         CarveTunnel(world, surfaceHeights, centerX, centerY, centerZ, endX, endY, endZ, carveFill);
+                        Sites.RecordCave(world, centerX, centerY, centerZ);
                     }
                 }
             }

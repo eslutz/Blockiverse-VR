@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Field Guide · Blockiverse Review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f5e9;color:#173c32;font:16px/1.55 'Segoe UI',sans-serif}header{background:#103d32;color:#fff7e7}header nav,.wrap{width:min(94%,1200px);margin:auto}header nav{min-height:65px;display:flex;gap:22px;align-items:center;flex-wrap:wrap}header a{color:#fff7e7}header strong{font:1.35rem Georgia,serif}a{color:#146351;text-underline-offset:.2em}a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ae621e;outline-offset:3px}h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.17}h1{font-size:clamp(2.25rem,5vw,4.4rem);margin:.35em 0}h2{font-size:1.75rem;margin-top:1.45em}h3{font-size:1.32rem}.intro{padding:30px 0 22px;max-width:76ch}.intro p{color:#51665a}.catalogue{display:grid;grid-template-columns:minmax(240px,285px) minmax(0,1fr);gap:28px;padding-bottom:50px}.filters,article{background:#fffdf6;border:1px solid #cbd2c0;border-radius:16px}.filters{padding:17px;align-self:start;position:sticky;top:10px}.filters label{display:block;font-weight:650;margin:8px 0 4px}.filters input,.filters select{width:100%;padding:.55rem;border:1px solid #94a99a;border-radius:6px;background:#fffdf6;color:#173c32;font:inherit}.count{color:#51665a;font-size:.88rem;margin:12px 0 6px}.results{list-style:none;padding:0;margin:0;max-height:48vh;overflow:auto}.results a{display:block;border-radius:7px;padding:.5rem .6rem;text-decoration:none;line-height:1.35}.results a:hover{background:#edf1e5}.results a[aria-current=page]{background:#dcead4;color:#143e33;font-weight:650}.results small{display:block;color:#536a5d}.crumbs{margin-bottom:12px;font-size:.89rem}article{padding:clamp(19px,4vw,44px);overflow-wrap:break-word}article>p,article>ul{max-width:76ch}.portrait{float:right;width:min(38%,275px);margin:2px 0 20px 22px;border-radius:10px}blockquote{border-inline-start:3px solid #bf893f;margin:1.25rem 0;padding:4px 14px;font:1.2rem/1.5 Georgia,serif;color:#526658}.table-wrap{overflow:auto;margin:1rem 0}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{padding:.65rem .75rem;border-bottom:1px solid #dce1d1;text-align:left;vertical-align:top}th{background:#e8eddf}th:first-child{min-width:7em}.status strong{background:#e8edda;border-radius:30px;padding:.3em .65em;font-size:.87rem;display:inline-block}.status[data-phase=proposed] strong{background:#f6e6cb;color:#663a17}article::after{content:"";display:block;clear:both}.skip{position:absolute;left:12px;top:-120px;background:white;padding:9px}.skip:focus{top:8px}
+@media(max-width:730px){.catalogue{grid-template-columns:1fr;gap:16px}.filters{position:static}.results{max-height:14em}.portrait{float:none;width:min(100%,290px);margin:0 0 15px}.intro{padding:16px 0}.wrap{width:92%}}
+</style>
+<a class="skip" href="#entry">Skip to guide entry</a>
+<header><nav aria-label="Review"><strong>Blockiverse</strong><a href="../index.html">Gameplay review</a><a href="#README.md">Field Guide</a></nav></header>
+<main class="wrap">
+  <div class="intro"><h1>Field Guide</h1><p>Browse the people, creatures, plants, recipes and resources of Blockiverse. Each page marks its place in development.</p></div>
+  <div class="catalogue">
+    <aside class="filters" aria-label="Browse catalogue">
+      <label for="search">Search the guide</label><input id="search" type="search" placeholder="Name, habitat or ingredient">
+      <label for="chapter">Chapter</label><select id="chapter"><option value="">All chapters</option></select>
+      <label for="phase">Availability</label><select id="phase"><option value="">All stages</option><option value="current">Current development build</option><option value="baseline">First NPC rollout</option><option value="proposed">Expansion proposals</option></select>
+      <p id="result-count" class="count" role="status"></p><ul id="results" class="results"></ul>
+    </aside>
+    <article id="entry" tabindex="-1" aria-label="Guide entry"></article>
+  </div>
+</main>
+<script>
+const entries = /* FIELD_GUIDE_DATA */;
+const element = (tag, value) => {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  return node;
+};
+const entry = document.querySelector('#entry');
+const search = document.querySelector('#search');
+const chapter = document.querySelector('#chapter');
+const phase = document.querySelector('#phase');
+const results = document.querySelector('#results');
+const count = document.querySelector('#result-count');
+const activeKey = () => {
+  try { return decodeURIComponent(location.hash.slice(1)) || 'README.md'; }
+  catch { return 'README.md'; }
+};
+const folders = Object.keys(entries).filter(key => key.includes('/') && key.endsWith('/README.md'));
+for (const key of folders.sort((a,b) => entries[a].title.localeCompare(entries[b].title))) {
+  const option = element('option', entries[key].title);
+  option.value = key.split('/')[0];
+  chapter.append(option);
+}
+const phaseOf = body => /^\*\*Expansion proposal/m.test(body) ? 'proposed' :
+  /^\*\*First NPC rollout/m.test(body) ? 'baseline' : /^\*\*Current development build/m.test(body) ? 'current' : '';
+const items = Object.entries(entries)
+  .filter(([key]) => key.includes('/') && !key.endsWith('/README.md'))
+  .sort((a,b) => a[1].title.localeCompare(b[1].title));
+function showResults() {
+  const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const selected = activeKey();
+  const matches = items.filter(([key, page]) => {
+    const folder = key.split('/')[0];
+    const haystack = (page.body + ' ' + entries[folder + '/README.md'].title).toLowerCase();
+    return (!chapter.value || folder === chapter.value) && (!phase.value || phaseOf(page.body) === phase.value) &&
+      words.every(word => haystack.includes(word));
+  });
+  count.textContent = matches.length + (matches.length === 1 ? ' entry' : ' entries');
+  results.replaceChildren(...matches.map(([key, page]) => {
+    const item = element('li');
+    const link = element('a', page.title);
+    link.href = '#' + key;
+    if (key === selected) link.setAttribute('aria-current', 'page');
+    const folder = key.split('/')[0];
+    link.append(element('small', entries[folder + '/README.md'].title));
+    item.append(link);
+    return item;
+  }));
+}
+function targetFor(key, target) {
+  if (target.endsWith('People-of-Blockiverse.pdf')) return 'Assets/People-of-Blockiverse.pdf';
+  if (!target.endsWith('.md')) return null;
+  const parts = key.split('/').slice(0, -1);
+  for (const part of target.split('/')) {
+    if (part === '..') { if (!parts.length) return null; parts.pop(); }
+    else if (part !== '.') parts.push(part);
+  }
+  const route = parts.join('/');
+  return Object.hasOwn(entries, route) ? '#' + route : null;
+}
+function inline(node, text, key) {
+  const markup = /\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\x60([^\x60]+)\x60/g;
+  let used = 0;
+  for (const match of text.matchAll(markup)) {
+    node.append(text.slice(used, match.index));
+    if (match[1]) {
+      const href = targetFor(key, match[2]);
+      const link = element(href ? 'a' : 'span', match[1]);
+      if (href) link.href = href;
+      node.append(link);
+    } else node.append(element(match[3] ? 'strong' : 'code', match[3] ?? match[4]));
+    used = match.index + match[0].length;
+  }
+  node.append(text.slice(used));
+}
+function showPage(moveFocus = false) {
+  const requested = activeKey();
+  const key = Object.hasOwn(entries, requested) ? requested : 'README.md';
+  const page = entries[key];
+  entry.replaceChildren();
+  const lines = page.body.split(/\r?\n/);
+  let list, table, body;
+  for (const [index,line] of lines.entries()) {
+    if (!line.trim()) { list = table = body = null; continue; }
+    if (line.startsWith('|')) {
+      const cells = line.trim().slice(1,-1).split('|').map(cell => cell.trim());
+      if (cells.every(cell => /^:?-+:?$/.test(cell))) continue;
+      const row = element('tr');
+      if (!table) {
+        const wrapper = element('div'); wrapper.className = 'table-wrap';
+        table = element('table');
+        const head = element('thead');
+        head.append(row);
+        body = element('tbody'); table.append(head, body); wrapper.append(table); entry.append(wrapper);
+        cells.forEach(value => { const th = element('th'); th.scope = 'col'; inline(th,value,key); row.append(th); });
+      } else {
+        cells.forEach(value => { const td = element('td'); inline(td,value,key); row.append(td); });
+        body.append(row);
+      }
+      continue;
+    }
+    table = body = null;
+    if (line.startsWith('- ')) {
+      if (!list) { list = element('ul'); entry.append(list); }
+      const li = element('li'); inline(li,line.slice(2),key); list.append(li);
+      continue;
+    }
+    list = null;
+    const mark = line.match(/^(#{1,3}|>) /);
+    const status = /^\*\*(Expansion proposal|First NPC rollout|Current development build)/.test(line);
+    const node = element(mark ? mark[1] === '>' ? 'blockquote' : 'h' + Math.min(3,mark[1].length + 1) : 'p');
+    if (status) { node.className = 'status'; node.dataset.phase = phaseOf(line); }
+    if (line.startsWith('[Field guide]')) node.className = 'crumbs';
+    inline(node, mark ? line.slice(mark[0].length) : line, key);
+    entry.append(node);
+    if (index === 0 && page.portrait) {
+      const image = element('img');
+      image.className = 'portrait'; image.src = page.portrait; image.alt = 'Portrait of ' + page.title;
+      entry.append(image);
+    }
+  }
+  document.title = page.title + ' · Blockiverse Review';
+  showResults();
+  if (moveFocus) { entry.focus({preventScroll:true}); entry.scrollIntoView({block:'start'}); }
+}
+search.addEventListener('input', showResults);
+chapter.addEventListener('change', showResults);
+phase.addEventListener('change', showResults);
+window.addEventListener('hashchange', () => showPage(true));
+showPage();
+</script>
+</html>

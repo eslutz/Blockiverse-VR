@@ -446,12 +446,11 @@ of both trees’ spacing limits, including across chunk boundaries. Water, lack 
 headroom, protected starts and occupied ground can reduce the final count.
 The starter supply pass in §20 can add a small grove on an isolated island.
 
-Schema 1 saves record `TerrainRevision` in the manifest. A missing field or 0
-preserves the original per-column tree rolls, forms and meadow spawn floor.
-Revision 1 uses these chunk budgets, staggered conifer tiers, a local spawn
-surface and the original subsoil for that biome. Saving again preserves the
-revision. Older builds cannot reconstruct revision 1. Keep host and clients on
-protocol 6 and avoid opening newer worlds in older builds.
+New worlds use terrain revision 1 with these chunk budgets, staggered conifer
+tiers, a local spawn surface and the original subsoil for that biome. The same
+terrain pass places the [settlements and paths](voxel_living_settlements_ruleset.md)
+before adding starter supplies. Start a fresh world with a population record
+and keep the host and clients on protocol 7.
 
 | Biome | Trees / Chunk | Shrubs / Chunk | Ground Cover Chance | Primary Tree Variants | Signature Plants |
 |---|---:|---:|---:|---|---|

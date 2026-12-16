@@ -42,13 +42,14 @@ namespace Blockiverse.Networking
             WorldGenerationSettings settings,
             VoxelWorld world,
             CreativeWorldGenerationPreset generationPreset,
-            IReadOnlyList<StructureContainerLoot> containerLoot = null)
+            IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null)
         {
             Registry = registry;
             Settings = settings;
             World = world;
             GenerationPreset = generationPreset;
             ContainerLoot = containerLoot;
+            Sites = sites;
         }
 
         public BlockRegistry Registry { get; }
@@ -57,6 +58,7 @@ namespace Blockiverse.Networking
         public CreativeWorldGenerationPreset GenerationPreset { get; }
         // Container loot rolled during generation (null when the preset places none).
         public IReadOnlyList<StructureContainerLoot> ContainerLoot { get; }
+        public WorldSites Sites { get; }
     }
 
     public interface ISurvivalVitalsContext
@@ -74,9 +76,10 @@ namespace Blockiverse.Networking
         void RebuildSpawnRegion(BlockPosition spawn, int radiusChunks = 1);
     }
 
-    public interface IMultiplayerWorldContext
+    public interface IMultiplayerWorldContext : Npc.INpcEnvironment
     {
         VoxelWorld World { get; }
+        WorldSites Sites { get; }
         BlockRegistry Registry { get; }
         WorldGenerationSettings Settings { get; }
         WorldTimeClock WorldTimeClock { get; }
@@ -90,7 +93,7 @@ namespace Blockiverse.Networking
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
         void BindLootRecipient(MultiplayerSurvivalSync sync);
         void ReleaseLootRecipient(MultiplayerSurvivalSync sync);
-        void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world, CreativeWorldGenerationPreset generationPreset, IReadOnlyList<StructureContainerLoot> containerLoot = null);
+        void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world, CreativeWorldGenerationPreset generationPreset, IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null);
         void InitializeDefaultWorld();
         void RestoreWeatherSyncState(WeatherSyncState sync, bool preserveForNextWorldInitialization = false);
         WeatherSyncState GetWeatherSyncState();

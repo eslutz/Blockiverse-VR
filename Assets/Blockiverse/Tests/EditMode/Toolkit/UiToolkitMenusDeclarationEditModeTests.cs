@@ -27,7 +27,7 @@ namespace Blockiverse.Tests.EditMode
             MenuActions.CreativeToolsScreen, MenuActions.DeathScreen, MenuActions.LanMultiplayerScreen,
             MenuActions.StationMenuScreen, MenuActions.ConfirmModal, MenuActions.ErrorModal,
             MenuActions.InventoryScreen, MenuActions.CraftingScreen, MenuActions.CatalogScreen,
-            MenuActions.StationCrateScreen,
+            MenuActions.StationCrateScreen, MenuActions.PeopleScreen,
             // The pause menu's single "Screens" row opens this hub, which carries the guaranteed
             // route into inventory, crafting, the shared crate and the block catalog now that the
             // action bar lives on the support wrist.

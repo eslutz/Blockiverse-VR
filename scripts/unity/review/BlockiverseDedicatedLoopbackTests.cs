@@ -3,12 +3,16 @@ using System;
 using System.Collections;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Persistence;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -129,6 +133,50 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(session.IsServer, Is.False);
                 Assert.That(session.LocalClientId, Is.Not.EqualTo(lastClientId));
                 Assert.That(inventory.LocalInventory.HotbarSlotCount, Is.EqualTo(10));
+                // Wait for an actual server population sample, including after a
+                // change of connection ID. The client's own simulation stays off.
+                deadline = Time.realtimeSinceStartup + 20;
+                while ((inventory.Journal == null || !inventory.VisibleNpcs.Any(a => a.Kind == NpcKind.Nell)) &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                var keeper = inventory.VisibleNpcs.Single(a => a.Kind == NpcKind.Nell);
+                Assert.That(inventory.ExportPopulation(), Is.Null);
+                Assert.That(inventory.Journal, Is.Not.Null);
+                if (visit == 1)
+                {
+                    var rig = Object.FindAnyObjectByType<BlockiverseInputRig>();
+                    var origin = rig.GetComponent<XROrigin>();
+                    while ((!BlockiverseRuntimeState.AllowWorldInput || rig.LocomotionSuppressed) &&
+                        Time.realtimeSinceStartup < deadline) yield return null;
+                    var transition = rig.GetComponent<BlockiverseComfortTransition>();
+                    while (transition != null && transition.IsTransitioning &&
+                        Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+                    deadline = Time.realtimeSinceStartup + 25;
+                    bool motor = rig.CharacterController.enabled;
+                    rig.CharacterController.enabled = false;
+                    try
+                    {
+                        var feet = keeper.Feet;
+                        var stop = new Vector3(feet.X + .5f, feet.Y + 1.6f, feet.Z + .5f);
+                        Debug.Log($"[Dedicated loopback] Approaching {feet} from {origin.Camera.transform.position} at {inventory.ActorSample}.");
+                        while ((origin.Camera.transform.position - stop).sqrMagnitude > .05f &&
+                            Time.realtimeSinceStartup < deadline)
+                        {
+                            origin.MoveCameraToWorldLocation(Vector3.MoveTowards(origin.Camera.transform.position, stop,
+                                4 * Time.unscaledDeltaTime));
+                            yield return null;
+                        }
+                        BlockiverseRigPlacement.NotifyRelocation(rig.transform);
+                        while (!inventory.Journal.Knows(NpcKind.Nell) && Time.realtimeSinceStartup < deadline) yield return null;
+                        Debug.Log($"[Dedicated loopback] Reached {origin.Camera.transform.position} at {inventory.ActorSample}.");
+                        Assert.That(inventory.Journal.Knows(NpcKind.Nell), Is.True, "Server did not observe the walk to Nell.");
+                        Assert.That(inventory.TryInteractNpc(keeper.Id, NpcRequest.Talk), Is.True);
+                        while (inventory.Journal.trust[0] == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+                    }
+                    finally { rig.CharacterController.enabled = motor; }
+                }
+                Assert.That(inventory.Journal.trust[0], Is.EqualTo(1), "Private progress must survive reconnect.");
+                Debug.Log($"[Dedicated loopback] Visit {visit} saw Nell and received the correct private journal.");
                 yield return null;
                 var bookmark = BlockiverseServerBookmarkStore.Find(endpoint);
                 Assert.That(bookmark, Is.Not.Null);

@@ -5,6 +5,7 @@
     "Blockiverse.Core",
     "Blockiverse.Networking",
     "Blockiverse.Persistence",
+    "Blockiverse.Npc",
     "Blockiverse.Survival",
     "Blockiverse.Voxel",
     "Blockiverse.WorldGen"

@@ -1630,7 +1630,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 40828000300240003
-    m_Localized: Mine · Swing to strike
+    m_Localized: "Mine \xB7 Swing to strike"
     m_Metadata:
       m_Items: []
   - m_Id: 40435047621017600
@@ -1745,6 +1745,14 @@ MonoBehaviour:
     m_Localized: 'Quest access unverified.
 
       Local play is available.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41468270291533824
+    m_Localized: Creature Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41468270346059776
+    m_Localized: People & Wildlife
     m_Metadata:
       m_Items: []
   references:

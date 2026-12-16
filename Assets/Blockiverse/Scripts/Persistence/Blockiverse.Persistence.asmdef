@@ -3,6 +3,7 @@
   "rootNamespace": "Blockiverse.Persistence",
   "references": [
     "Blockiverse.Core",
+    "Blockiverse.Npc",
     "Blockiverse.Survival",
     "Blockiverse.Voxel"
   ],

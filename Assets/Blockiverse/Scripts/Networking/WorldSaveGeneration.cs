@@ -96,7 +96,7 @@ namespace Blockiverse.Networking
             var preset = world.TerrainRevision == TerrainRevision.SpacedVegetation
                 ? CreativeWorldGenerationPreset.SurvivalSpacedVegetation
                 : CreativeWorldGenerationPreset.SurvivalLite;
-            return new GeneratedCreativeWorld(registry, settings, world, preset, terrain.ContainerLoot);
+            return new GeneratedCreativeWorld(registry, settings, world, preset, terrain.ContainerLoot, terrain.Sites);
         }
 
         // The renderer only keeps nearby chunks live; generation and persistence remain full-world.

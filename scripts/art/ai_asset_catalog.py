@@ -15,6 +15,7 @@ ITEM_ART = ART / "Items"
 BLOCK_REGISTRY = SCRIPTS / "Voxel/VoxelTypes.cs"
 ITEM_IDS = SCRIPTS / "Survival/ItemId.cs"
 ITEM_REGISTRY = SCRIPTS / "Survival/ItemRegistry.cs"
+FIELD_GEAR = SCRIPTS / "Survival/FieldGear.cs"
 VEGETATION_PROFILES = SCRIPTS / "WorldGen/BiomeVegetationProfile.cs"
 TERRAIN_PRESET = SCRIPTS / "WorldGen/SurvivalTerrainPreset.cs"
 ATLAS = SCRIPTS / "Gameplay/BlockVisualAtlas.cs"
@@ -106,6 +107,18 @@ def read_items(root: Path, blocks: dict) -> list[dict]:
         for material_id, material_name, tier in tiers
         for tool_class, suffix, class_name in classes
     )
+    if "FieldGear.Register(registry)" in registry:
+        sets = re.findall(
+            r'\(\s*"([^"]+)"\s*,\s*\d+\s*,\s*\d+\s*,\s*ItemId\.\w+\s*,\s*'
+            r'ItemId\.(\w+)\s*,\s*ItemId\.(\w+)\s*\)',
+            source(root, FIELD_GEAR),
+        )
+        if not sets:
+            raise ValueError("Could not read the field gear sets")
+        for material, striker, guard in sets:
+            for symbol, suffix in ((striker, "Striker"), (guard, "Guard")):
+                items.append({"id": ids[symbol], "name": f"{material} {suffix}",
+                              "item_kind": "FieldGear", "block_id": None})
     if len(items) != len({item["id"] for item in items}):
         raise ValueError("Duplicate canonical item ID in the art catalog")
     return items
@@ -322,7 +335,7 @@ def build_catalog(root: Path) -> dict:
     environment = environment_entries(root, blocks, generator["BLOCK_TEXTURE_SET_IDS"])
     return {
         "schema_version": 1,
-        "sources": [path.as_posix() for path in (BLOCK_REGISTRY, ITEM_IDS, ITEM_REGISTRY, VEGETATION_PROFILES,
+        "sources": [path.as_posix() for path in (BLOCK_REGISTRY, ITEM_IDS, ITEM_REGISTRY, FIELD_GEAR, VEGETATION_PROFILES,
                                                   TERRAIN_PRESET, ATLAS, RIG, VEGETATION_RULES, SURVIVAL_RULES,
                                                   ART_GENERATOR)],
         "assets": sorted([*environment, *tools, *icons], key=lambda entry: (entry["category"], entry["id"])),

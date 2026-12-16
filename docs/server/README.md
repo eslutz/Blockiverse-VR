@@ -9,9 +9,10 @@ Architecture and rationale: [ADR 0007](../adr/0007-self-hosted-dedicated-server.
 
 ## Before you start
 
-**Upgrade host and clients together.** The join protocol is version 5. The game version,
-registry and join protocol must all match. Before an upgrade, back up the world directory and
-the private server configuration. Changing the server address, port or encryption mode may start
+**Upgrade host and clients together.** The join protocol is version 7. The game version,
+registry and join protocol must all match. Start a fresh world for living settlements.
+Worlds saved before this feature cannot be loaded. Keep earlier worlds and the private
+configuration backed up separately. Changing the server address, port or encryption mode may start
 a fresh inventory for a returning player. Read the [identity notes](security-posture.md)
 before changing how players connect.
 

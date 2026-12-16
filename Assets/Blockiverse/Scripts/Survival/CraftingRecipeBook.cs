@@ -128,6 +128,7 @@ namespace Blockiverse.Survival
 
             // ── §9.5 Tool recipes ────────────────────────────────────────────
             RegisterToolRecipes(book, itemRegistry);
+            FieldGear.RegisterRecipes(book, itemRegistry);
 
             // ── §9.6 Utility and survival items (registered outputs only) ─────
             book.Register(new CraftingRecipe(new ItemStack(ItemId.LumenLamp, 2), CraftingStation.BuildTable,

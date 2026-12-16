@@ -226,6 +226,12 @@ ITEMS = [
     ("flint_knife", (70, 75, 80), (220, 221, 204), "knife"),
     ("flint_tiller", (70, 75, 80), (220, 221, 204), "tiller"),
     ("field_bandage", (216, 205, 178), (236, 84, 91), "bandage"),
+    ("reedwood_striker", (153, 89, 51), (239, 195, 107), "striker"),
+    ("reedwood_guard", (153, 89, 51), (239, 195, 107), "guard"),
+    ("bronze_striker", (177, 84, 45), (99, 225, 175), "striker"),
+    ("bronze_guard", (177, 84, 45), (99, 225, 175), "guard"),
+    ("deepsteel_striker", (77, 97, 152), (159, 236, 255), "striker"),
+    ("deepsteel_guard", (77, 97, 152), (159, 236, 255), "guard"),
 ]
 
 
@@ -659,8 +665,69 @@ def empty_image(width, height, color=(0, 0, 0, 0)):
     return [[color for _ in range(width)] for _ in range(height)]
 
 
+def field_gear_icon(base, accent, shape):
+    # A gem-set gauntlet and a short mantle. Work on a half-resolution pixel grid
+    # to keep the facets legible on the hotbar and in the held silhouette.
+    image = empty_image(64, 64)
+    ink = (35, 31, 40)
+    shadow = tuple(int(v * 0.58) for v in base)
+    highlight = tuple((v + 232) // 2 for v in base)
+    glint = (255, 244, 205)
+
+    def pixel(x, y, color):
+        for j in (2 * y, 2 * y + 1):
+            for i in (2 * x, 2 * x + 1):
+                image[j][i] = with_alpha(color, 255)
+
+    def shape_at(x, y):
+        if shape == "guard":
+            side = min(x, 31 - x)
+            if 4 <= y <= 12 and max(3, 10 - y) <= side <= 11 + (y - 4) // 2:
+                return True
+            return 10 <= y <= 26 and side >= min(7, y - 6) and y <= 24 + (side - 7) // 3
+        if 5 <= y <= 12 and 9 <= x <= 24:
+            return y >= (6, 4, 5, 7)[(x - 9) // 4]
+        return ((12 <= y <= 21 and 9 <= x <= 24 - (y - 12) // 3)
+                or (12 <= y <= 19 and 5 + (y - 12) // 2 <= x <= 11)
+                or (21 <= y <= 26 and 9 <= x <= 22))
+
+    for y in range(2, 30):
+        for x in range(2, 30):
+            if not shape_at(x, y):
+                if any(shape_at(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    pixel(x, y, ink)
+                continue
+            color = base if x <= 16 else shadow
+            if shape == "guard":
+                side = min(x, 31 - x)
+                if y < 13:
+                    color = highlight if x <= 16 else base
+                if y == 11 + side // 4 or y == 23 + (side - 7) // 3:
+                    color = accent
+                elif y in (19, 20) or (y < 10 and side == 11 + (y - 4) // 2):
+                    color = shadow
+            else:
+                if y <= 11:
+                    color = shadow if x % 4 == 0 else highlight if y < 8 or x % 4 == 1 else base
+                if y in (11, 22, 25):
+                    color = accent
+                if x < 10 and y <= 18:
+                    color = highlight
+            if not shape_at(x, y - 1) or not shape_at(x - 1, y):
+                color = highlight
+            distance = abs(x - 16) + abs(y - 15)
+            if distance == 4:
+                color = ink
+            elif distance < 4:
+                color = glint if x + y <= 29 else accent
+            pixel(x, y, color)
+    return image
+
+
 def make_item_icon(item):
     _, base, accent, shape = item
+    if shape in ("guard", "striker"):
+        return field_gear_icon(base, accent, shape)
     image = empty_image(64, 64)
     for y in range(64):
         for x in range(64):

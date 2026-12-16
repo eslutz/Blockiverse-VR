@@ -204,6 +204,7 @@ namespace Blockiverse.Survival
             registry.Register(new ItemDefinition(ItemId.CookedMorsel, "Cooked Morsel", ItemKind.Consumable, FoodStackSize));
             registry.Register(new ItemDefinition(ItemId.TrailRation, "Trail Ration", ItemKind.Consumable, FoodStackSize));
 
+            FieldGear.Register(registry);
             return registry;
         }
 

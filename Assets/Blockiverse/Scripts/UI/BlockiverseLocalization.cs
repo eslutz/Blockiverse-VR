@@ -87,6 +87,7 @@ public const string SettingsAudio = "ui.action.settings.audio";
             public const string UiVolume = "ui.generated.audio_feedback.ui_volume";
             public const string WeatherVolume = "ui.generated.audio_feedback.weather_volume";
             public const string AmbienceVolume = "ui.generated.audio_feedback.ambience_volume";
+            public const string CreatureVolume = "ui.generated.audio_feedback.creature_volume";
             public const string MusicVolume = "ui.generated.audio_feedback.music_volume";
             public const string HapticStrength = "ui.generated.audio_feedback.haptic_strength";
             public const string CreativeToolsTitle = "ui.generated.creative_tools.title";

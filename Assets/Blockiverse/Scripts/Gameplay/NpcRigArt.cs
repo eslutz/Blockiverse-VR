@@ -1,0 +1,44 @@
+using Blockiverse.Npc;
+using UnityEngine;
+
+namespace Blockiverse.Gameplay
+{
+    // Imported meshes and materials are owned by the FieldModel asset.
+    // The presenter caches only a view of each requested appearance and LOD.
+    public sealed class NpcRigArt
+    {
+        public enum Joint
+        {
+            Root, Back, Head, LeftArm, LeftHand, RightArm, RightHand,
+            LeftLeg, LeftFoot, RightLeg, RightFoot, Tail, LeftEar, RightEar, Trim, Eyes,
+            Tip, Brush, Jaw, LeftWrist, RightWrist, LeftAnkle, RightAnkle, Count
+        }
+
+        public static readonly Joint[] Parent =
+        {
+            Joint.Root, Joint.Root, Joint.Back, Joint.Back, Joint.LeftArm, Joint.Back, Joint.RightArm,
+            Joint.Root, Joint.LeftLeg, Joint.Root, Joint.RightLeg, Joint.Root, Joint.Head, Joint.Head, Joint.Back, Joint.Head,
+            Joint.Tail, Joint.Tip, Joint.Head, Joint.LeftHand, Joint.RightHand, Joint.LeftFoot, Joint.RightFoot
+        };
+
+        public readonly Mesh Mesh;
+        public readonly Vector3[] Pivots;
+        public readonly Material Surface;
+
+        public NpcRigArt(NpcKind kind, int variant, int lod)
+        {
+            string id = NpcCatalog.Get(kind).Id;
+            int style = Mathf.Clamp(variant, 0, kind.AppearanceCount() - 1);
+            var source = Resources.Load<FieldModel>($"FieldModels/{id}_{style}");
+            if (!source || !source.surface || source.levels == null || source.levels.Length != 3)
+                throw new System.InvalidOperationException($"Missing field model {id} style {style}.");
+            Mesh = source.levels[Mathf.Clamp(lod, 0, 2)];
+            if (!Mesh || Mesh.bindposeCount != (int)Joint.Count)
+                throw new System.InvalidOperationException($"Invalid rig for {id} style {style}, LOD {lod}.");
+            Surface = source.surface;
+            var poses = Mesh.bindposes;
+            Pivots = new Vector3[poses.Length];
+            for (int i = 0; i < poses.Length; i++) Pivots[i] = -poses[i].GetColumn(3);
+        }
+    }
+}

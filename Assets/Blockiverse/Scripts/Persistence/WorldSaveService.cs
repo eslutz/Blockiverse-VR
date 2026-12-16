@@ -160,6 +160,7 @@ namespace Blockiverse.Persistence
     // player presence/vitals, vegetation/farming simulation queues, and timed-station contents.
     public sealed class WorldSaveExtras
     {
+        public Npc.NpcSave Population;
         public int WeatherTicksInState;
         public uint WeatherRngState = 1u;
         public bool HasSpawnPosition;
@@ -176,6 +177,7 @@ namespace Blockiverse.Persistence
     [Serializable]
     public sealed class WorldSaveData
     {
+        public Npc.NpcSave Population;
         public int SchemaVersion;
         public string WorldName;
         public int Width;
@@ -534,6 +536,8 @@ namespace Blockiverse.Persistence
             if (hasSpawnPosition && !world.Bounds.Contains(spawnPosition))
                 throw new ArgumentException("Spawn position must be inside the world bounds.", nameof(extras));
 
+            if (extras?.Population != null && !extras.Population.IsValid(world.Bounds))
+                throw new InvalidDataException("Cannot save invalid population data.");
             ValidateGroundItems(extras?.GroundItems, world.Bounds.Width, world.Bounds.Height, world.Bounds.Depth, worldTimeTicks);
             return new WorldSaveSnapshot(
                 path,
@@ -598,6 +602,7 @@ namespace Blockiverse.Persistence
                 ModifiedAtUtc = now,
                 BlockRegistryHash = blockHash,
                 ItemRegistryHash = itemHash,
+                Population = snapshot.Extras?.Population == null ? "empty" : "active",
                 HasSpawnPosition = snapshot.HasSpawnPosition,
                 SpawnX = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.X : 0,
                 SpawnY = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.Y : 0,
@@ -752,6 +757,10 @@ namespace Blockiverse.Persistence
             VxlwEnvironment environment = LoadEnvironmentState(path);
             SavedContainer[] containers = LoadContainerFile(path);
             VxlwSimulationFile simulation = LoadSimulationFile(path);
+            if (manifest.Population != "active" && manifest.Population != "empty")
+                return FailedLoad(path, "This world predates living settlements. Create a new world.");
+            if (manifest.Population == "active" && (simulation?.Population == null || !simulation.Population.IsValid(bounds)))
+                return FailedLoad(path, "World save is corrupt: missing or invalid population.");
             VxlwStation[] stations = LoadStationFile(path);
             ValidateGroundItems(simulation?.GroundItems, manifest.Width, manifest.Height, manifest.Depth, environment?.WorldTimeTicks ?? 0);
 
@@ -791,6 +800,7 @@ namespace Blockiverse.Persistence
                 WildRegrowth = simulation?.WildRegrowth,
                 BerrybushRegrowth = simulation?.BerrybushRegrowth,
                 Stations = stations,
+                Population = manifest.Population == "active" ? simulation.Population : null,
                 GroundItems = simulation?.GroundItems
             };
 
@@ -1219,7 +1229,7 @@ namespace Blockiverse.Persistence
                 (extras?.Saplings?.Length ?? 0) > 0 ||
                 (extras?.WildRegrowth?.Length ?? 0) > 0 ||
                 (extras?.BerrybushRegrowth?.Length ?? 0) > 0 ||
-                (extras?.GroundItems?.Length ?? 0) > 0;
+                (extras?.GroundItems?.Length ?? 0) > 0 || extras?.Population != null;
 
             if (!hasContent)
             {
@@ -1234,6 +1244,7 @@ namespace Blockiverse.Persistence
                 Saplings = extras.Saplings ?? Array.Empty<VxlwSaplingProgress>(),
                 WildRegrowth = extras.WildRegrowth ?? Array.Empty<VxlwWildRegrowthMarker>(),
                 BerrybushRegrowth = extras.BerrybushRegrowth ?? Array.Empty<VxlwBerrybushRegrowth>(),
+                Population = extras.Population,
                 GroundItems = extras.GroundItems ?? Array.Empty<VxlwGroundItem>()
             });
         }
@@ -1526,6 +1537,7 @@ namespace Blockiverse.Persistence
                 WildRegrowth = CloneWildRegrowth(extras.WildRegrowth),
                 BerrybushRegrowth = CloneBerrybushRegrowth(extras.BerrybushRegrowth),
                 Stations = CloneStations(extras.Stations),
+                Population = extras.Population?.Copy(),
                 GroundItems = CloneGroundItems(extras.GroundItems),
                 SharedCrateInventory = null
             };

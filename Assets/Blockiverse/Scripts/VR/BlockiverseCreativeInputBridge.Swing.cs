@@ -28,6 +28,7 @@ namespace Blockiverse.VR
 
         void ResetSwings()
         {
+            lastFieldSample = 0;
             leftSwing.Reset();
             rightSwing.Reset();
             ClearSwingProgress();
@@ -85,12 +86,14 @@ namespace Blockiverse.VR
             // changes above still cancel it immediately.
             if (IsInteractionRayOverUi())
             {
+                lastFieldSample = 0;
                 leftSwing.Reset();
                 rightSwing.Reset();
                 HarvestTarget = swingCell;
                 return;
             }
 
+            if (SampleFieldGear(now)) return;
             string tool = survivalSync.LocalEquippedToolId;
             bool both = tool == null && !inputRig.SingleControllerEnabled;
             bool left = inputRig.ActiveToolHand == BlockiverseControllerRole.Left;

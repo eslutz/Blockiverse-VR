@@ -170,7 +170,8 @@ namespace Blockiverse.WorldGen
             WorldGenerationSettings settings,
             int seed,
             Func<int, int, int> biomeAt = null,    // (x, z) → TerrainBiome as int; null = Meadow everywhere
-            List<StructureContainerLoot> lootSink = null) // receives rolled loot for each placed crate
+            List<StructureContainerLoot> lootSink = null,
+            WorldSites sites = null)
         {
             if (world == null)    throw new ArgumentNullException(nameof(world));
             if (registry == null) throw new ArgumentNullException(nameof(registry));
@@ -220,7 +221,7 @@ namespace Blockiverse.WorldGen
 
                     if (def.Id == "cave_shrine")
                     {
-                        PlaceCaveShrine(world, worldX, surfaceY, worldZ, seed, def, degradation, lootSink);
+                        PlaceCaveShrine(world, worldX, surfaceY, worldZ, seed, def, degradation, lootSink, sites);
                         placed = true;
                     }
                     else if (def.Id == "bridge_segment")
@@ -230,7 +231,7 @@ namespace Blockiverse.WorldGen
                     }
                     else if (def.PlacementKind != StructurePlacementKind.Surface)
                     {
-                        placed = PlaceUndergroundStructure(world, worldX, surfaceY, worldZ, degradation, seed, def, lootSink);
+                        placed = PlaceUndergroundStructure(world, worldX, surfaceY, worldZ, degradation, seed, def, lootSink, sites);
                     }
                     else
                     {
@@ -239,7 +240,11 @@ namespace Blockiverse.WorldGen
                     }
 
                     if (placed)
+                    {
                         accepted.Add((worldX, worldZ));
+                        if (def.PlacementKind == StructurePlacementKind.Surface)
+                            sites?.Add(def.Id, new BlockPosition(worldX, surfaceY + 1, worldZ), 9);
+                    }
                 }
             }
         }
@@ -360,9 +365,10 @@ namespace Blockiverse.WorldGen
         // Small shrine: 3×3 cutstone base with four corner pillars and a lumen lamp, set into the
         // first cave pocket beneath the column (the surface when the column has no cave). The
         // loot crate sits beside the lamp.
-        static void PlaceCaveShrine(VoxelWorld world, int centerX, int surfaceY, int centerZ, int seed, StructureDefinition def, StructureDegradation degradation, List<StructureContainerLoot> lootSink)
+        static void PlaceCaveShrine(VoxelWorld world, int centerX, int surfaceY, int centerZ, int seed, StructureDefinition def, StructureDegradation degradation, List<StructureContainerLoot> lootSink, WorldSites sites = null)
         {
             int baseY = FindCaveFloorY(world, centerX, centerZ, surfaceY) ?? surfaceY + 1;
+            sites?.Add(def.Id, new BlockPosition(centerX, baseY, centerZ), 2, baseY < surfaceY);
 
             // 3×3 cutstone floor, with the interior cell above it cleared so the shrine always has
             // headroom (a cave pocket may have rock where the lamp/crate go).
@@ -518,7 +524,8 @@ namespace Blockiverse.WorldGen
             StructureDegradation degradation,
             int seed,
             StructureDefinition def,
-            List<StructureContainerLoot> lootSink)
+            List<StructureContainerLoot> lootSink,
+            WorldSites sites = null)
         {
             int maxY = Math.Min(def.MaxPlacementY, surfaceY - 6);
             int minY = Math.Max(2, def.MinPlacementY);
@@ -528,6 +535,7 @@ namespace Blockiverse.WorldGen
             int baseY = minY + (int)(Hash(seed, centerX, surfaceY, centerZ, salt: 6211) % (uint)(maxY - minY + 1));
             const int radius = 2;
             const int roomHeight = 3;
+            sites?.Add(def.Id, new BlockPosition(centerX, baseY, centerZ), 3, underground: true);
 
             // 1. Clear shaft to surface
             for (int y = baseY; y <= surfaceY; y++)
