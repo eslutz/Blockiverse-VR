@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Raw materials](README.md)
 
-**Current development build · source reference**
-
 Crystalline salt from Brightsalt Crust or boiled Brine.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Spade the crust, or boil a Brine Bucket at a Campfire.
 ## Uses and field notes
 
 Trail Rations and other salt recipes.
+
+<!-- Game registry -->
+
+Recipe · [Brightsalt](../crafting/brightsalt.md) at Campfire.
+
+## Used to make
+
+[Trail Ration](../crafting/trail_ration.md), [Brine Glaze](../crafting/brine_glaze.md).

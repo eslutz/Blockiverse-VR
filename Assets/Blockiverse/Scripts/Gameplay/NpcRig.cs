@@ -1,4 +1,5 @@
 using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Joint = Blockiverse.Gameplay.NpcRigArt.Joint;
@@ -14,8 +15,14 @@ namespace Blockiverse.Gameplay
         static readonly int Exposure = Shader.PropertyToID("_Exposure");
         Vector3 from, to;
         Quaternion look;
-        float movedAt, moveTime, actedAt;
-        bool initialized;
+        float movedAt, moveTime, actedAt, unfoldUntil;
+        const float WingUnfoldSeconds = .4f;
+        bool initialized, takingOff;
+        // Render-only travel state. Never move the authority cell to produce a pose.
+        float stridePhase, strideWeight, bow, bank;
+        Vector3 approach;
+        bool posingTravel;
+        public bool StepContact { get; private set; }
         NpcView view;
         NpcRigArt rig;
 
@@ -48,7 +55,10 @@ namespace Blockiverse.Gameplay
 
         public void ReturnToPool()
         {
-            initialized = false;
+            initialized = takingOff = false;
+            stridePhase = strideWeight = bow = bank = 0;
+            StepContact = posingTravel = false;
+            ashore = false;
             Skin.sharedMesh = null;
             Skin.sharedMaterial = null;
             rig = null;
@@ -68,7 +78,22 @@ namespace Blockiverse.Gameplay
                 joints[i].localPosition = rig.Pivots[i] - rig.Pivots[(int)NpcRigArt.Parent[i]];
             }
             Skin.sharedMesh = rig.Mesh;
-            Skin.localBounds = new Bounds(Vector3.up * .93f, new Vector3(3.2f, 2.6f, 3.4f));
+            facialControls = rig.Mesh.blendShapeCount == FaceControls;
+            // Unity can retain weights when a pooled renderer changes mesh.
+            // Always start a near face at rest, including a return from LOD1.
+            ResetExpression(true);
+            // The skimmer banks and the crab sweeps its claws sideways.
+            // Allow the longest axis of large creatures to turn across the box.
+            var bounds = new Bounds(Vector3.up * .93f, new Vector3(3.2f, 2.7f, 3.4f));
+            var span = rig.Mesh.bounds;
+            if (span.size.x > 2 || span.size.z > 2)
+            {
+                float reach = Mathf.Max(Mathf.Abs(span.center.x) + span.extents.x,
+                    Mathf.Abs(span.center.z) + span.extents.z) + .4f;
+                bounds.Encapsulate(new Vector3(-reach, span.min.y - 1.05f, -reach));
+                bounds.Encapsulate(new Vector3(reach, span.max.y + 1.05f, reach));
+            }
+            Skin.localBounds = bounds;
         }
 
         public void SetLight(float level)
@@ -77,21 +102,43 @@ namespace Blockiverse.Gameplay
             Skin.SetPropertyBlock(properties);
         }
 
-        public void UpdateView(NpcView next, float time)
+        public void UpdateView(NpcView next, float time, VoxelWorld world = null)
         {
-            bool first = !initialized || view.Id != next.Id;
-            if (first || next.Action != view.Action) actedAt = time;
-            if (first || view.Feet != next.Feet)
+            bool first = !initialized || view.Id != next.Id || view.Kind != next.Kind;
+            if (first || next.Action != view.Action)
             {
+                // A bird streamed in on its perch already has folded wings.
+                // Reverse that fold on departure, once the body has lifted.
+                bool flying = next.Kind.Motion() == NpcMotion.Fly;
+                actedAt = first && flying && next.Action == NpcAction.Rest ? time - .3f : time;
+                unfoldUntil = !first && flying && view.Action == NpcAction.Rest ? time + WingUnfoldSeconds : time;
+            }
+            float height = next.Feet.Y + HabitatHeight(next, world);
+            if (first || view.Feet != next.Feet || height != to.y)
+            {
+                takingOff = unfoldUntil > time && view.Action == NpcAction.Rest;
                 from = Root.position;
-                to = new Vector3(next.Feet.X + .5f, next.Feet.Y, next.Feet.Z + .5f);
+                to = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
                 movedAt = time;
+                approach = Root.forward;
                 moveTime = next.Action switch
                 {
                     NpcAction.Retreat or NpcAction.Strike => .19f,
                     NpcAction.Guide or NpcAction.Stalk or NpcAction.Follow => .32f,
                     _ => .49f
                 };
+                if (next.Kind.Motion() == NpcMotion.Fly && next.Action != NpcAction.Rest)
+                {
+                    float beats = next.Kind == NpcKind.QuartzwingMoth ? 1 : .4f;
+                    moveTime = beats * (Mathf.Abs(to.x - from.x) > .65f && Mathf.Abs(to.z - from.z) > .65f ? 1.5f : 1);
+                }
+                else if (next.Action == NpcAction.Walk)
+                    moveTime = next.Kind switch
+                    {
+                        NpcKind.Tuftback => 1, NpcKind.Sailbill => .8f,
+                        _ when next.Kind.Worker() || next.Kind.Animal() && next.Kind.Motion() == NpcMotion.Walk => .6f,
+                        _ => moveTime
+                    };
                 if (first || (to - from).sqrMagnitude > 36) Root.position = from = to;
             }
             look = Quaternion.Euler(0, next.Facing * 45, 0);
@@ -109,13 +156,61 @@ namespace Blockiverse.Gameplay
         {
             float t = Mathf.Clamp01((time - movedAt) / moveTime);
             float lift = from == to ? 0 : Mathf.Sin(t * Mathf.PI);
-            Vector3 point = Vector3.Lerp(from, to, t);
+            bool flying = view.Kind.Motion() == NpcMotion.Fly;
+            bool pads = view.Kind.Animal() && (view.Kind.Motion() == NpcMotion.Walk || ashore) &&
+                view.Kind != NpcKind.GloamSnail;
+            bool moving = t < 1 && from != to;
+            // Keep some velocity through each step instead of freezing on the grid.
+            float fraction = pads ? t - Mathf.Sin(t * 2 * Mathf.PI) * .027f : t;
+            Vector3 point = Vector3.Lerp(from, to, fraction);
+            if (flying)
+            {
+                // The body must clear the perch before the first downstroke. A moth's
+                // slow horizontal flight can take much longer than unfolding its wings.
+                if (takingOff && to.y > from.y)
+                    point.y = Mathf.SmoothStep(from.y, to.y, (time - movedAt) / WingUnfoldSeconds);
+                // Bend the approach along the incoming tangent, within the
+                // swept cell. Roll into the heading change and level off.
+                var course = to - from;
+                course.y = 0;
+                if (course.sqrMagnitude > .01f && Vector3.Dot(approach, course) >= 0)
+                    point += (approach - course.normalized) * (t * (1 - t) * (1 - t) * .82f);
+                float turn = Mathf.DeltaAngle(Root.eulerAngles.y, look.eulerAngles.y);
+                bank = Mathf.MoveTowards(bank, Mathf.Clamp(-turn * .52f, -28, 28), delta * 103);
+            }
+            StepContact = false;
+            if (pads)
+            {
+                float dx = point.x - Root.position.x, dz = point.z - Root.position.z;
+                float distance = Mathf.Sqrt(dx * dx + dz * dz) / Root.localScale.x;
+                float stride = view.Kind switch
+                {
+                    NpcKind.Tuftback => .52f, NpcKind.Chimehorn => .72f, NpcKind.Sailbill => .36f,
+                    NpcKind.MossbackHare => .72f,
+                    _ => Mathf.Clamp(NpcCatalog.Get(view.Kind).Height * .68f, .36f, .82f)
+                };
+                float phase = stridePhase + distance * (2 * Mathf.PI / stride);
+                float period = view.Kind == NpcKind.MossbackHare ? 2 * Mathf.PI : Mathf.PI;
+                StepContact = distance > 0 && Mathf.Floor((phase - Mathf.PI / 2) / period) !=
+                    Mathf.Floor((stridePhase - Mathf.PI / 2) / period);
+                stridePhase = Mathf.Repeat(phase, 2 * Mathf.PI);
+                strideWeight = Mathf.MoveTowards(strideWeight, moving ? 1 : 0, delta * 7);
+                bow = Mathf.MoveTowards(bow, view.Action == NpcAction.Graze && !moving ? 1 : 0, delta * 2.5f);
+            }
             // Step up before the foot reaches the riser, step down after clearing it.
-            if (from.y != to.y)
+            if (from.y != to.y && (view.Kind.Motion() == NpcMotion.Walk || ashore))
                 point.y = Mathf.Lerp(from.y, to.y, to.y > from.y ? Mathf.Min(t * 2.3f, 1) : Mathf.Max(t * 2 - 1, 0));
-            point.y += lift * (view.Kind == NpcKind.Siftfoot ? .16f : .035f);
-            Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * 540));
-            Pose(view.Kind, view.Action, time + view.Id * 1.73f, time - actedAt, t < 1 && from != to);
+            // Keep planted feet on the floor. Other creatures already have
+            // a local gait, wing beat or swimming stroke on their skeleton.
+            if (view.Kind == NpcKind.Siftfoot) point.y += lift * .16f;
+            else if (view.Kind.Named() || view.Kind.Worker()) point.y += lift * .035f;
+            float speed = flying ? 205 : pads ? 275 : 540;
+            Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * speed));
+            bool unfolding = time < unfoldUntil;
+            posingTravel = pads;
+            Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + view.Id * 1.73f,
+                unfolding ? unfoldUntil - time : time - actedAt, moving || pads && strideWeight > 0);
+            posingTravel = false;
         }
 
         void Rotate(Joint j, float x = 0, float y = 0, float z = 0) =>
@@ -123,7 +218,10 @@ namespace Blockiverse.Gameplay
 
         // Joint motion stays local to the skeleton. Combat telegraphs and reactions
         // use the server phase, independent of the walk cycle and render frame rate.
-        public void Pose(NpcKind kind, NpcAction action, float time, float age, bool walking) =>
+        public void Pose(NpcKind kind, NpcAction action, float time, float age, bool walking)
+        {
+            ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
+        }
     }
 }

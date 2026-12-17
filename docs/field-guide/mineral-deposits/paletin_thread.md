@@ -1,8 +1,6 @@
 # Paletin Thread
 
-[Field guide](../README.md) / [Mineral deposits](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Mining](README.md)
 
 A pale vein yielding Raw Paletin.
 
@@ -19,3 +17,13 @@ Use a Flint-tier or better pickaxe.
 Clay Kiln smelting supplies Paletin Bars for Bronze and Mirror Panes.
 
 See also [Mirror Pane](../crafting-materials/mirror_pane.md), [Paletin Bar](../crafting-materials/paletin_bar.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Flint Pickaxe or better
+
+World Y · 30–124, at least three blocks below the local surface
+
+Drops · [Raw Paletin](../harvests/raw_paletin.md) ×1

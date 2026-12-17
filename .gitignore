@@ -433,6 +433,9 @@ Temporary Items
 ExportedObj/
 .consulo/
 *.csproj
+!/scripts/unity/review/sweep/Sweep.csproj
+/scripts/unity/review/sweep/obj/
+/scripts/unity/review/sweep/bin/
 *.unityproj
 *.sln
 *.booproj

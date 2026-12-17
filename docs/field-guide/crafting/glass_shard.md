@@ -1,15 +1,21 @@
 # Glass Shard
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Clay Kiln**
 
 A glass intermediate for panes, flasks and lamps.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Clay Kiln | Glass Shard ×2 | 8 seconds | Pale Sand ×2 |
+| Clay Kiln | Glass Shard ×2 | 8 s | [Pale Sand](../terrain-and-fluids/pale_sand.md) ×2 |
 
-Keep the station fueled while the batch runs.
+See [Glass Shard](../crafting-materials/glass_shard.md) for field notes.
+
+## Used to make
+
+[Pantry Jar](../crafting/pantry_jar.md), [Clearpane Glass](../crafting/clearpane_glass.md), [Water Flask](../crafting/water_flask.md), [Lumen Lamp](../crafting/lumen_lamp.md).

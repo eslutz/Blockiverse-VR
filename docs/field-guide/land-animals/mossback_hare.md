@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Land animals](README.md)
 
-**Expansion proposal · wave A**
-
 A small hare with moss-green markings and blunt ears.
 
 ## Where to find it
@@ -19,3 +17,7 @@ Freezes when it senses movement, then takes short bounds between cover.
 Look for Berrybush nearby when it stops to feed. Wild.
 
 See also [Berrybush](../crops/berrybush.md).
+
+<!-- Game registry -->
+
+Look for berries where it stops to feed.

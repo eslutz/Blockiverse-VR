@@ -8,6 +8,134 @@ from studio import bell, fade
 
 # Dorsal, flank, belly, accent, shadow, iris, pupil style.
 COLORS = {
+    "mossback_hare": (
+        "527338",
+        "af8a57",
+        "ffedc7",
+        "b1d054",
+        "443039",
+        "944b24",
+        "round",
+    ),
+    "ironcrest_ibex": (
+        "4d5465",
+        "8292a5",
+        "fce9c3",
+        "c29a60",
+        "242737",
+        "eba739",
+        "bar",
+    ),
+    "brambleback": (
+        "754724",
+        "c68946",
+        "ffe4b3",
+        "e0ae4b",
+        "482634",
+        "733417",
+        "round",
+    ),
+    "sunpelt": ("cc793b", "eab760", "fff5db", "905838", "5b3440", "318081", "slit"),
+    "frostpad": ("a3c6ca", "e8f6f5", "fffbf1", "8cabbe", "48556f", "3a708e", "bar"),
+    "gloam_snail": (
+        "887ba9",
+        "bd9cbd",
+        "ffdcdb",
+        "f8e7ed",
+        "593579",
+        "ebc151",
+        "round",
+    ),
+    "ribbonfin": ("09565c", "37c8a7", "ffde97", "f06a37", "0f3043", "f3a643", "round"),
+    "glass_minnow": (
+        "569ebb",
+        "aae6df",
+        "fffde7",
+        "efa659",
+        "284e68",
+        "165b99",
+        "round",
+    ),
+    "siltback_terrapin": (
+        "5a5730",
+        "859344",
+        "d6ce71",
+        "9f6c44",
+        "35402d",
+        "f1af36",
+        "bar",
+    ),
+    "saltfan_shrimp": (
+        "973435",
+        "de6947",
+        "ffc079",
+        "ff9e51",
+        "651f3a",
+        "ffe349",
+        "round",
+    ),
+    "duskfin": ("172741", "313454", "84659b", "a3fff6", "13172a", "8dfff3", "round"),
+    "kelpback_ray": (
+        "434f2c",
+        "83913f",
+        "faeac6",
+        "c9c85d",
+        "303932",
+        "d69234",
+        "slit",
+    ),
+    "windcrest": ("8c4a2a", "d28939", "ffe5b3", "f26f27", "432534", "694732", "round"),
+    "reedwing": ("11604b", "25a271", "fce146", "eeb346", "122b44", "5ff7c6", "round"),
+    "quartzwing_moth": (
+        "b69c75",
+        "efd9ad",
+        "fffce8",
+        "b0e9ed",
+        "76535e",
+        "69b9c9",
+        "round",
+    ),
+    "lantern_swift": (
+        "151e3d",
+        "283761",
+        "f6a433",
+        "ed6d2f",
+        "141724",
+        "b26728",
+        "round",
+    ),
+    "snowkite": ("bacede", "f0f4f7", "fefbf0", "f0af31", "182339", "9d5420", "round"),
+    "shadehorn": ("141522", "45495a", "898795", "ee702e", "141021", "ffad41", "slit"),
+    "rootlurker": ("344832", "535d37", "9d894a", "d3dc60", "232033", "f6cd49", "slit"),
+    "slate_rattler": (
+        "202534",
+        "4d5068",
+        "736889",
+        "f29241",
+        "1a1526",
+        "ff9229",
+        "slit",
+    ),
+    "siltmaw": ("162d38", "285965", "83af88", "ec7946", "0f2031", "ffff81", "bar"),
+    "rime_prowler": (
+        "919eb4",
+        "d4e1ee",
+        "fffbee",
+        "8edbe9",
+        "20243a",
+        "39e4ff",
+        "slit",
+    ),
+    "rift_skimmer": (
+        "12192a",
+        "343451",
+        "c56543",
+        "f29449",
+        "0d1424",
+        "ff7e55",
+        "slit",
+    ),
+    "saltclaw": ("9d4426", "da812c", "ffbd6c", "ffdb74", "642733", "83fff2", "slit"),
     "sailbill": ("105672", "13acac", "fff0cb", "ff933d", "153655", "f6ab42", "round"),
     "siftfoot": ("9b4b36", "e89448", "ffebbd", "ffbf73", "613431", "955329", "round"),
     "chimehorn": ("7587a0", "ccdedc", "fff6db", "e6c275", "33415d", "5cc3c8", "bar"),
@@ -77,6 +205,43 @@ def coat(name, u, v):
     c = mul(base, 0.97 + 0.08 * mottling(u, v))
     c = lay(c, dorsal, fade(w, 0, 1) ** 2)
     c = lay(c, cream, fade(w, -0.33, -0.54))
+    if name == "ribbonfin":
+        for pos in (0.22, 0.45, 0.68):
+            c = lay(c, dark, fade(abs(v - pos - 0.05 * w), 0.053, 0.029))
+        return c * scales(u, v)
+    if name in ("glass_minnow", "duskfin"):
+        if name == "glass_minnow":
+            c = lay(c, "e4ffff", fade(abs(w - 0.064), 0.37, 0.05))
+            c = lay(c, "ffdfb3", bell(w, 0.33, 0.04) * 0.72)
+        else:
+            c = lay(c, accent, fade(w, 0.89, 0.96))
+        return c * scales(u, v)
+    if name in (
+        "mossback_hare",
+        "frostpad",
+        "brambleback",
+        "siltback_terrapin",
+        "siltmaw",
+        "rootlurker",
+        "rime_prowler",
+    ):
+        spots = mottling(u, v, 1.7) + 0.14 * np.cos(v * 38 + np.cos(u * 44))
+        c = lay(c, dorsal, fade(spots, 0.05, 0.58) * fade(w, -0.49, 0.66))
+        c = lay(c, accent, fade(spots, 0.35, 0.81) * fade(w, -0.38, 0.91) * 0.61)
+    if name in ("shadehorn", "ironcrest_ibex"):
+        c = lay(c, dark, fade(w, 0.63, 0.92))
+        c = lay(c, cream, bell(w + 0.36 * v, -0.14, 0.083) * 0.65)
+    if name in ("gloam_snail", "slate_rattler", "quartzwing_moth"):
+        return c * marble(u, v)
+    if name in (
+        "saltfan_shrimp",
+        "saltclaw",
+        "kelpback_ray",
+        "siltback_terrapin",
+        "siltmaw",
+        "reedwing",
+    ):
+        return c * scales(u, v)
     if name == "sailbill":
         c = lay(c, "12385b", fade(v, 0.49, 0.56) * fade(v, 0.69, 0.6))
         c = lay(c, "ffde86", bell(v, 0.575 + 0.035 * w, 0.015))
@@ -128,6 +293,19 @@ def face(name, u, v):
             bell(h, 0.794 - 0.17 * abs(x - 0.53), 0.05) * fade(x, 1.03, 0.75),
         )
         c = lay(c, "fff3c3", fade(x, 0.17 - 0.086 * h, 0.03) * fade(v, 0.86, 0.55))
+    if name in (
+        "mossback_hare",
+        "sunpelt",
+        "ironcrest_ibex",
+        "frostpad",
+        "rime_prowler",
+        "shadehorn",
+    ):
+        c = lay(c, dark, bell(x, 0.54, 0.32) * bell(h, 0.55, 0.21) * 0.75)
+        c = lay(
+            c, cream, bell(h, 0.734 - 0.23 * abs(x - 0.47), 0.055) * fade(x, 1.1, 0.74)
+        )
+        c = lay(c, cream, fade(x, 0.22, 0.06) * fade(h, 0.82, 0.58) * 0.8)
     if name == "chimehorn":
         c = lay(
             c, "384666", fade(x, 0.05, 0.34) * bell(x, 0.6, 0.42) * fade(h, 0.88, 0.64)

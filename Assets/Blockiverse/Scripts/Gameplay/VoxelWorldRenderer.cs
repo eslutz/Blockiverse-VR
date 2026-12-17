@@ -59,6 +59,8 @@ namespace Blockiverse.Gameplay
         // Alpha-cutout clone of the same authored atlas material, shared by leaf canopies
         // (submesh 1 of the chunk mesh) and the foliage child's cross quads.
         Material cutoutMaterial;
+        Material glassMaterial;
+        internal Material GlassMaterial => glassMaterial;
         internal Material SolidMaterial => chunkMaterial;
         internal Material CutoutMaterial => cutoutMaterial;
         /// <summary>
@@ -85,6 +87,7 @@ namespace Blockiverse.Gameplay
             bound |= BlockVisualAtlas.TryRebindAtlas(fluidMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(fluidDepthPrimeMaterial, atlas);
             bound |= BlockVisualAtlas.TryRebindAtlas(cutoutMaterial, atlas);
+            bound |= BlockVisualAtlas.TryRebindAtlas(glassMaterial, atlas);
 
             return bound;
         }
@@ -111,7 +114,7 @@ namespace Blockiverse.Gameplay
         // FillMesh pads the fluid mesh bounds by this much so troughs are not frustum-culled and
         // popped at the edge of vision -- very visible in VR, where head rotation sweeps geometry
         // across the screen edge constantly. Must stay >= 2x the largest _Wave*.x amplitude.
-        public const float MaxWaveDipMeters = 0.05f;
+        public const float MaxWaveDipMeters = 0.14f;
 
         // The per-column sky map kept current by the rebuild queue; also consumable by
         // gameplay systems that need cheap "is this cell under open sky" answers.
@@ -155,6 +158,7 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidMaterial);
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
+            DestroyGeneratedObject(glassMaterial);
 
             world = voxelWorld ?? throw new ArgumentNullException(nameof(voxelWorld));
             registry = blockRegistry ?? throw new ArgumentNullException(nameof(blockRegistry));
@@ -165,6 +169,7 @@ namespace Blockiverse.Gameplay
             fluidMaterial = BlockVisualAtlas.CreateFluidMaterial(material, selectedAtlas, textureSetId);
             fluidDepthPrimeMaterial = BlockVisualAtlas.CreateFluidDepthPrimeMaterial(material, selectedAtlas, textureSetId);
             cutoutMaterial = BlockVisualAtlas.CreateCutoutMaterial(material, selectedAtlas, textureSetId);
+            glassMaterial = BlockVisualAtlas.CreateGlassMaterial(material, selectedAtlas, textureSetId);
             interactionLayer = layer;
             fluidLayer = ResolveFluidLayer();
             passableLayer = ResolvePassableLayer();
@@ -389,9 +394,9 @@ namespace Blockiverse.Gameplay
 
             FillMesh(mesh, meshData);
 
-            // Submesh 1 exists only when the chunk holds leaves, so a leaf-free chunk keeps exactly
-            // one material and its renderer is byte-identical to before this feature.
-            ApplyChunkMaterials(chunkObject, meshData.CutoutTriangleCount > 0);
+            // Material slots follow the submesh order chosen by FillMesh. Any
+            // missing optional stream leaves no empty material slot behind.
+            ApplyChunkMaterials(chunkObject, meshData.CutoutTriangleCount > 0, meshData.GlassTriangleCount > 0);
 
             // The chunk's MeshCollider is fed only by the solid mesh. A fluid-only chunk has an
             // empty solid mesh, so queuing its solid collider would schedule a no-op recook that
@@ -410,7 +415,7 @@ namespace Blockiverse.Gameplay
                 : 0;
 
             int triangleCount =
-                meshData.TriangleCount + meshData.CutoutTriangleCount +
+                meshData.TriangleCount + meshData.CutoutTriangleCount + meshData.GlassTriangleCount +
                 fluidData.TriangleCount + foliageData.TriangleCount;
             chunkTriangleCounts[chunk] = triangleCount;
             totalTriangleCount += triangleCount - previousTriangleCount;
@@ -423,15 +428,13 @@ namespace Blockiverse.Gameplay
             mesh.Clear();
             mesh.SetVertices(data.Vertices);
 
-            // Submesh 0 is always the opaque stream. Submesh 1, when the chunk holds any, carries
-            // alpha-cutout indices (leaf canopies) into the SAME vertex buffer, drawn by a second
-            // entry in the renderer's shared materials. A chunk with no leaves keeps exactly one
-            // submesh and one material, so nothing changes for the common case.
-            int cutoutIndexCount = data.CutoutTriangles == null ? 0 : data.CutoutTriangles.Count;
-            mesh.subMeshCount = cutoutIndexCount > 0 ? 2 : 1;
+            // Keep one solid collider. A chunk only pays for the extra
+            // material slots when it actually contains leaves or glass.
+            int slot = 1;
+            mesh.subMeshCount = 1 + (data.CutoutTriangleCount > 0 ? 1 : 0) + (data.GlassTriangleCount > 0 ? 1 : 0);
             mesh.SetTriangles(data.Triangles, 0);
-            if (cutoutIndexCount > 0)
-                mesh.SetTriangles(data.CutoutTriangles, 1);
+            if (data.CutoutTriangleCount > 0) mesh.SetTriangles(data.CutoutTriangles, slot++);
+            if (data.GlassTriangleCount > 0) mesh.SetTriangles(data.GlassTriangles, slot);
 
             mesh.SetUVs(0, data.Uvs);
             if (data.FluidVertexData != null && data.FluidVertexData.Count > 0)
@@ -772,23 +775,44 @@ namespace Blockiverse.Gameplay
         // 1). Kept in one place because the array length is an observable invariant: the water
         // tests assert it, and silently growing it for every chunk would cost a draw call per
         // chunk for geometry most chunks do not have.
-        void ApplyChunkMaterials(GameObject chunkObject, bool hasCutoutGeometry)
+        void ApplyChunkMaterials(GameObject chunkObject, bool hasCutoutGeometry, bool hasGlass)
         {
-            var renderer = chunkObject.GetComponent<MeshRenderer>();
+            var target = chunkObject.GetComponent<VoxelChunkTarget>();
+            var renderer = target.SurfaceRenderer;
             if (renderer == null || chunkMaterial == null)
                 return;
+
+            // The interaction layer draws transparent surfaces after the scene
+            // with ZTest Always for legible menus. Glass must instead be hidden
+            // by nearer terrain and actors. Keep the collider, teleport area and
+            // target on the interaction layer, and pool a single world renderer
+            // on the first glass edit. Both filters reference the same mesh.
+            if (hasGlass && renderer.gameObject.layer == BlockiverseProject.InteractionLayerIndex)
+            {
+                var surfaces = new GameObject("World surfaces");
+                surfaces.transform.SetParent(chunkObject.transform, false);
+                surfaces.AddComponent<MeshFilter>().sharedMesh = chunkObject.GetComponent<MeshFilter>().sharedMesh;
+                renderer.enabled = false;
+                var worldRenderer = surfaces.AddComponent<MeshRenderer>();
+                worldRenderer.shadowCastingMode = renderer.shadowCastingMode;
+                worldRenderer.receiveShadows = renderer.receiveShadows;
+                target.SurfaceRenderer = renderer = worldRenderer;
+            }
 
             // GetSharedMaterials fills a reusable list; the `sharedMaterials` PROPERTY allocates a
             // fresh Material[] on every read, which on this path would be one allocation per chunk
             // per rebuild — a GC hitch source on Quest for a value we only want the length of.
             renderer.GetSharedMaterials(sharedMaterialScratch);
-            int wanted = hasCutoutGeometry && cutoutMaterial != null ? 2 : 1;
-            if (sharedMaterialScratch.Count == wanted)
-                return;
-
-            renderer.sharedMaterials = wanted == 2
-                ? new[] { chunkMaterial, cutoutMaterial }
-                : new[] { chunkMaterial };
+            int wanted = 1 + (hasCutoutGeometry ? 1 : 0) + (hasGlass ? 1 : 0);
+            // Two slots can mean either foliage or glass after a player edit.
+            if (sharedMaterialScratch.Count == wanted && sharedMaterialScratch[0] == chunkMaterial &&
+                (!hasCutoutGeometry || sharedMaterialScratch[1] == cutoutMaterial) &&
+                (!hasGlass || sharedMaterialScratch[wanted - 1] == glassMaterial)) return;
+            sharedMaterialScratch.Clear();
+            sharedMaterialScratch.Add(chunkMaterial);
+            if (hasCutoutGeometry) sharedMaterialScratch.Add(cutoutMaterial);
+            if (hasGlass) sharedMaterialScratch.Add(glassMaterial);
+            renderer.SetSharedMaterials(sharedMaterialScratch);
         }
 
         static void AssignColliderMesh(MeshCollider collider, Mesh currentMesh)
@@ -840,6 +864,7 @@ namespace Blockiverse.Gameplay
             MeshCollider chunkCollider = chunkObject.AddComponent<MeshCollider>();
             chunkCollider.cookingOptions = MeshColliderCookingOptions.UseFastMidphase | MeshColliderCookingOptions.WeldColocatedVertices | MeshColliderCookingOptions.CookForFasterSimulation;
             VoxelChunkTarget target = chunkObject.AddComponent<VoxelChunkTarget>();
+            target.SurfaceRenderer = renderer;
             target.Configure(world);
 
             ConfigureTeleportationArea(chunkObject, chunkCollider);
@@ -887,6 +912,7 @@ namespace Blockiverse.Gameplay
             DestroyGeneratedObject(fluidMaterial);
             DestroyGeneratedObject(fluidDepthPrimeMaterial);
             DestroyGeneratedObject(cutoutMaterial);
+            DestroyGeneratedObject(glassMaterial);
         }
 
         // Destroys every generated chunk object and mesh and resets the bookkeeping — used on
@@ -954,6 +980,7 @@ namespace Blockiverse.Gameplay
     {
         VoxelWorld world;
         internal VoxelWorld World => world;
+        internal MeshRenderer SurfaceRenderer { get; set; }
 
         public void Configure(VoxelWorld voxelWorld)
         {

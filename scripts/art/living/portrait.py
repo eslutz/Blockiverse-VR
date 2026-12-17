@@ -4,12 +4,29 @@ import mender
 import numpy as np
 import visage
 from anatomy import pebble
-from studio import HAIR, METAL, SATIN, SKIN, angles, bell, fade, mix, pi, rgb, vec
-from wardrobe import BRAM, DELLA, DYES, IRI, KATE, NELL, dyes
+from studio import BONES, METAL, SATIN, SKIN, angles, bell, fade, mix, pi, rgb, vec
+from wardrobe import (
+    BEN,
+    BRAM,
+    DELLA,
+    DYES,
+    IRI,
+    KATE,
+    MARA,
+    NELL,
+    OWEN,
+    TESS,
+    VILLAGE_MEN,
+    dyes,
+)
 
 # Jaw breadth, cheek volume, chin length, eye opening, inclination of the
 # eyes, brow attitude, nose breadth, bridge height, grin and dimple.
 FEATURES = {
+    MARA: (-0.01, 0.63, -0.76, 1.055, 0.108, 0.43, 1.11, 0.11, 1.12, 0.56),
+    OWEN: (0.245, 0.91, 0.35, 0.875, -0.135, 0.44, 1.56, 0.39, 1.04, -0.12),
+    TESS: (0.045, -0.15, 0.74, 0.934, 0.11, 0.05, 1.36, -0.08, 0.51, -0.32),
+    BEN: (0.115, 0.04, 1.61, 1.018, 0.039, 0.26, 1.033, 0.49, 1.02, 0.42),
     NELL: (-0.01, 0.39, -1.22, 1.19, 0.034, 0.51, 1.28, -0.27, 1.03, 0.25),
     BRAM: (0.205, 0.22, 1.15, 0.794, -0.062, 0.11, 1.43, 0.51, 0.64, 0.19),
     IRI: (0.08, -0.18, 1.06, 0.98, -0.07, 0.33, 0.96, 0.67, 0.67, 0.29),
@@ -18,12 +35,50 @@ FEATURES = {
 }
 VILLAGERS = (
     (0.11, 0.52, -1.0, 1.07, 0.19, 0.32, 1.14, -0.51, 0.0, 0.22),
-    (0.21, 0.12, 1.2, 0.8, 0.02, -0.28, 1.05, 0.27, 0.0, -0.28),
-    (0.15, 0.08, 0.78, 0.79, -0.27, -0.27, 1.28, 0.36, 0.0, -0.12),
+    (0.20, 0.03, 1.24, 0.908, 0.024, -0.025, 1.25, 0.51, 0.0, -0.355),
+    (0.065, 0.17, 0.87, 0.944, -0.024, 0.043, 1.29, 0.565, 0.0, -0.09),
     (0.09, 0.64, -0.31, 1.14, -0.13, 0.38, 0.94, -0.2, 0.0, -0.12),
     (0.0, -0.04, 0.11, 0.93, 0.25, -0.24, 0.92, 0.21, 0.0, 0.23),
-    (0.37, 0.48, 1.38, 0.91, -0.16, 0.06, 1.31, 0.16, 0.0, 0.21),
+    (0.311, 0.22, 1.32, 0.915, -0.055, 0.02, 1.61, 0.19, 0.0, 0.248),
 )
+
+
+# Zero-based appearance slots. Keep the copper crop youthful, the man with
+# waves more tapered and the short coils broad-faced with a softer smile.
+# Brow height, thickness, arch, ridge depth, chin breadth and corner drop.
+WORKMEN = {
+    1: (157.32, 0.875, 0.29, 0.23, 0.11, 0.113),
+    2: (157.41, 0.96, 0.185, 0.26, 0.071, 0.20),
+    5: (157.31, 0.994, 0.09, 0.28, 0.196, 0.132),
+}
+
+
+def workman_planes(p, style):
+    _, _, _, ridge, breadth, drop = WORKMEN[style]
+    x, y, z = p.T.copy()
+    q = abs(x)
+    front = fade(z, 1.3, 5.6)
+    # Keep the hairline, ears, neck junction and head pivot in place.
+    orbit = bell(q, 3.88, 3.1) * front
+    p[:, 2] += orbit * (ridge * bell(y, 157.44, 1.17) - 0.20 * bell(y, 155.49, 0.8))
+    p[:, 2] += ridge * bell(x, 0, 1.45) * bell(y, 154.53, 2.49) * front
+    # Flatten the upper lip and bring down the raised outer corners. Leave
+    # a little more depth at the center of the lower lip on the broad face.
+    seam = y - visage.lip_break(x)
+    mouth = front * fade(q, 5.11, 3.44) * bell(seam, 0, 1.48)
+    p[:, 1] -= mouth * (drop * np.minimum(1, q / 3.46) ** 2 + 0.12)
+    p[:, 2] -= mouth * (
+        0.125 * bell(seam, 0.34, 0.58)
+        + (-0.05 if style == 5 else 0.065) * bell(seam, -0.43, 0.54)
+    )
+    p[:, 0] -= x * mouth * (0.063 if style == 1 else 0.012)
+    # Adjust the chin separately from the corner below the ear so the
+    # chestnut-haired look can taper below fuller cheeks.
+    chin = bell(y, 144.14, 2.02) * front
+    corner = bell(y, 147.3, 2.53) * fade(q, 3.13, 6.35) * fade(z, -1.7, 0.98)
+    p[:, 0] += breadth * x * (chin * fade(q, 7.8, 3.38) + 0.122 * corner)
+    p[:, 2] += chin * (0.13 + 0.72 * ridge) * fade(q, 5.4, 2.72)
+    p[:, 2] -= ridge * bell(q, 5.53, 1.44) * bell(y, 149.49, 1.83) * front
 
 
 def shape(p, params):
@@ -82,6 +137,17 @@ def impish(p):
     p[:, 2] -= 0.13 * socket
 
 
+# The approved B studies were measured on the finished face in centimetres.
+# Keep the painted lip, cheek transition and enamel in the same coordinates.
+SMILE_REDUCTION = {NELL: 0.14, IRI: 0.10, BEN: 0.10}
+
+
+def fit_smile(points, reduction):
+    x, y, z = points.T
+    influence = fade(abs(x), 6.90, 3.94) * fade(abs(y - 147.97), 2.97, 1.24)
+    x *= 1 - reduction * influence * (z >= 4)
+
+
 def smile_line(m, amount, color):
     # Place the dark corners and warm enamel on a curved band following
     # the mouth line. The upper edge stays anchored while the jaw moves.
@@ -89,6 +155,10 @@ def smile_line(m, amount, color):
     t = (u - 0.5) * 2
     x = 3.44 * t
     f = np.maximum(0.001, 1 - t * t) ** 0.99
+    # Tess keeps the length and tilt of her relaxed smile. Bring up the
+    # lower edge and soften the exposed enamel without moving the corners.
+    if m.name == TESS:
+        amount *= 0.66
     y = visage.lip_break(x) + amount * f * (v * 1.23 - 0.86)
     z = visage.locate(x, y) + 0.042 + 0.053 * f
     c = mix(rgb("67242a"), rgb(color), fade(v, 0.32, 0.04)[..., None])
@@ -107,11 +177,11 @@ def hoop(m, center, rx, ry, width, color="f2b24e", n=None, yaw=0, pitch=0):
     m.strand(p, width, color, m.select(6, 4, 3), mat=METAL)
 
 
-def ear_point(s, lateral, height, depth):
+def ear_point(s, lateral, height, depth, pierced=True):
     """Local helix coordinates, shared by the ear shell and the piercing."""
     x = 8.93 + 0.49 * ((height - 152.62) / 2.628)
     # Turn the upper fold out at the front, clear of the hairline.
-    turn = fade(height, 151.45, 153.35) if s < 0 else 0
+    turn = fade(height, 151.45, 153.35) if pierced and s < 0 else 0
     a = 0.657 - 0.492 * turn
     x = x + 0.48 * turn + np.sin(a) * lateral + np.cos(a) * depth
     z = 0.038 - np.cos(a) * lateral + np.sin(a) * depth
@@ -121,7 +191,9 @@ def ear_point(s, lateral, height, depth):
 def ear_rim(m, s, skin):
     # A single curved shell, with a shallow bowl and rounded helix, gives
     # the two kinds of upper piercing a continuous surface to pass through.
-    if s < 0 and m.detail:
+    if m.name != KATE:
+        u, v = angles(m.select(15, 10, 7), m.select(11, 7, 4))
+    elif s < 0 and m.detail:
         u, v = angles(m.select(28, 18, 8), m.select(18, 13, 6))
     else:
         u, v = angles(m.select(20, 13, 8), m.select(16, 10, 6))
@@ -135,7 +207,7 @@ def ear_rim(m, s, skin):
     bowl = fade(r, 0.85, 0.54) * front
     # Leave the centre of the bar clear of the concha, with a rolled lip
     # on both sides deep enough to envelop the entire wire.
-    relief = fade(y, 0.04, 0.24) if s < 0 else 0
+    relief = fade(y, 0.04, 0.24) if m.name == KATE and s < 0 else 0
     depth = (
         0.993 * depth
         + (0.176 + 0.198 * relief) * bell(r, 0.91, 0.185) * front
@@ -143,7 +215,7 @@ def ear_rim(m, s, skin):
     )
     depth += 0.106 * bell(x, -0.33, 0.18) * bell(y, -0.071, 0.35) * front
     lateral = 1.423 * x * (1 + 0.15 * y)
-    p = ear_point(s, lateral, 152.62 + 2.628 * y, depth)
+    p = ear_point(s, lateral, 152.62 + 2.628 * y, depth, m.name == KATE)
     color = rgb(skin) * mix(np.ones(3), np.array([0.91, 0.69, 0.65]), bowl[..., None])
     m.surface(p, color=color, closed=True, mat=SKIN, flip=s < 0)
 
@@ -193,7 +265,7 @@ def earring(m, name, s):
     if name == KATE:
         kate_piercings(m, s)
         return
-    if name in (NELL, IRI):
+    if name in (NELL, IRI, MARA):
         hoop(
             m,
             (s * 9.25, 149.39, 0.63),
@@ -319,87 +391,12 @@ def spectacles(m, name):
     )
 
 
-def beard(m, base, salt, long=True):
-    m.group("whiskers")
-    # A contour from chin to sideburns, with a centre cut around the mouth.
-    if long:
-        u, v = angles(m.select(38, 22, 12), m.select(11, 7, 4))
-        t = 2 * u - 1
-        x = 8.03 * t * (0.67 + 0.33 * v)
-        floor = 141.78 + 4.91 * np.abs(t) ** 1.87 + 0.18 * np.sin(31 * t)
-        rim = 146.89 + 0.76 * t * t + 5.16 * t**6 + 0.44 * bell(abs(t), 0.51, 0.25)
-        y = mix(floor, rim, v)
-        z = (
-            10.21
-            + 0.51 * np.sin(v * pi)
-            - 3.36 * t**2
-            - 3.61 * t**6
-            - 2.4 * fade(v, 0.46, 0)
-        )
-        z = np.maximum(z, visage.locate(x, np.maximum(y, 143.5)) + 0.127)
-        c = mix(
-            rgb(base),
-            rgb(salt),
-            (0.21 + 0.19 * np.sin(96 * t + np.sin(4 * v)) + 0.41 * fade(v, 0.95, 0))[
-                ..., None
-            ],
-        )
-        m.surface(
-            vec(x, y, z),
-            color=c,
-            mat=HAIR,
-            swatch="hair",
-            uv=(u, v * 0.31),
-            bones=("Jaw", "Head", fade(abs(t), 0.61, 1)),
-        )
-        m.oval(
-            (0, 144.49, 6.0),
-            (5.56, 2.69, 3.66),
-            m.select(14, 9, 6),
-            m.select(9, 6, 4),
-            mat=HAIR,
-            swatch="hair",
-            color=salt,
-            bones="Jaw",
-        )
-        for s in [-1, 1]:
-            m.sweep(
-                [
-                    (s * 8.76, 155.7, 2, 0.99, 0.73),
-                    (s * 8.14, 151.18, 3.87, 1.55, 1.69),
-                    (s * 7.21, 148.08, 4.98, 1.72, 1.77),
-                    (s * 5.01, 144.98, 7.33, 1.73, 1.36),
-                    (s * 2.41, 143.27, 8.32, 0.22, 0.39),
-                ],
-                m.select(9, 6, 4),
-                m.select(10, 6, 4),
-                swatch="hair",
-                color=salt,
-                mat=HAIR,
-            )
-    for s in [-1, 1]:
-        m.sweep(
-            [
-                (0, 149.53, 9.66, 0.46, 0.28),
-                (s * 1.16, 149.55, 9.95, 0.97, 0.5),
-                (s * 2.93, 149.23, 9.32, 0.91, 0.66),
-                (s * 4.26, 148.77, 8.14, 0.68, 0.49),
-                (s * 4.86, 149.1, 7.22, 0.028, 0.021),
-            ],
-            m.select(9, 6, 4),
-            m.select(13, 8, 5),
-            color=base,
-            mat=HAIR,
-            swatch="hair",
-        )
-
-
 def distant_head(m, style):
     # Out in the village the whole head is only a few pixels tall. Keep
     # the same jaw line and eye placement but drop the eyelid rolls.
     m.group("face")
     start = len(m.parts)
-    skin, hair, _ = dyes(m.name, style)
+    skin, _, _ = dyes(m.name, style)
     m.bone = "Head"
     u, v = angles(12, 8)
     a = (u - 0.5) * 2 * pi
@@ -417,10 +414,10 @@ def distant_head(m, style):
     )
     m.surface(
         vec(x, y, z),
-        swatch="complexion",
+        swatch=VILLAGE_MEN.get(style, "complexion"),
         color=rgb(skin) / rgb("fac19a"),
         mat=SKIN,
-        uv=(u, (y - 143) / 24.1),
+        uv=(visage.portrait_u(a) if style in WORKMEN else u, (y - 143) / 24.1),
         closed=True,
         bones=("Head", "Jaw", fade(y, 149, 146.5)),
     )
@@ -434,26 +431,9 @@ def distant_head(m, style):
             color="382320",
             bones="Eyes",
         )
-        if style in (1, 2, 5):
-            m.oval(
-                (s * 2, 149.32, 9.43),
-                (2.56, 0.85, 0.97),
-                5,
-                3,
-                color=hair,
-                rot=-s * 0.12,
-            )
-    if style in (2, 5):
-        m.oval(
-            (0, 145.44, 4.15),
-            (6.52, 3.59, 5.82),
-            8,
-            4,
-            color=hair,
-            swatch="hair",
-            mat=HAIR,
-        )
     for p, *_ in m.parts[start:]:
+        if style in WORKMEN:
+            workman_planes(p, style)
         shape(p, VILLAGERS[style])
 
 
@@ -470,13 +450,19 @@ def build(m, style, male):
     params = FEATURES.get(name, VILLAGERS[style])
     start = len(m.parts)
     # Reserve the densest facial sampling for conversations. Workers have
-    # a lighter head and one shared per-trade complexion swatch.
+    # a lighter head and share the atlas for their trade.
     lod = m.lod
     if local:
         m.lod = min(lod + 1, 2)
         m.near = False
         m.detail = not lod
-    visage.head(m)
+    workman = local and male
+    visage.head(
+        m,
+        bare_crown=name == OWEN,
+        worker_brow=WORKMEN[style][:3] if workman else None,
+        swatch=VILLAGE_MEN[style] if workman else "complexion",
+    )
     m.lod, m.near, m.detail = lod, lod == 0, lod < 2
     first_eye = list(m.groups.values())[-2]
     second_eye = list(m.groups.values())[-1]
@@ -497,9 +483,7 @@ def build(m, style, male):
             if local:
                 c = c * (rgb(skin) / rgb("fac19a"))
         elif i in (second_eye - 1, len(m.parts) - 1):
-            col = rgb("583226" if name == BRAM else hair) * 0.77
-            if style == 2 and local:
-                col = rgb("654a39")
+            col = rgb({BRAM: "583226", MARA: "9a532b"}.get(name, hair)) * 0.77
             c = c[:, 0:1] * 2.17 * col
             if name in (BRAM, KATE):
                 s = -1 if name == BRAM else 1
@@ -512,6 +496,10 @@ def build(m, style, male):
                 width = 1.36 * (0.5 + 0.5 * fade(u, 0, 0.095)) * (1 - 0.93 * u**1.69)
                 y = 157.99 + 0.33 * np.sin(pi * u) - 0.53 * u + (v - 0.5) * width
                 p[:] = vec(x, y, visage.locate(x, y) + 0.15 + 0.24 * np.sin(v * pi))
+            elif name == MARA:
+                p[:, 1] = 157.99 + (p[:, 1] - 157.99) * 1.23 + 0.29 * np.sign(p[:, 0])
+            elif workman:
+                c *= 0.82 if style == 1 else 0.91
             elif male:
                 p[:, 1] = 157.98 + (p[:, 1] - 157.98) * 1.51
         else:
@@ -519,7 +507,7 @@ def build(m, style, male):
         m.parts[i] = (p, uv, c, mat, j, w, tri, soft)
     m.group("ears")
     for s in [-1, 1]:
-        if name == KATE:
+        if name in (KATE, MARA, OWEN):
             ear_rim(m, s, skin)
         else:
             m.oval(
@@ -543,17 +531,24 @@ def build(m, style, male):
                 )
         if (not male and m.detail) or name == IRI and s < 0:
             earring(m, name, s)
-    if name in (NELL, DELLA, IRI):
+    if name in (NELL, DELLA, IRI, MARA, OWEN, TESS, BEN):
         smile_line(m, params[-2], "c45642" if name != NELL else "873433")
-    if local and style in (1, 2, 5):
-        beard(m, hair, rgb(hair) * 0.92, style != 1)
-    if name == BRAM:
+    if name in (BRAM, OWEN):
         source = m.parts[start][0].copy()
-    for p, *_ in m.parts[start:]:
+    for p, _, _, _, joints, *_ in m.parts[start:]:
+        if workman:
+            workman_planes(p, style)
         shape(p, params)
+        if name in SMILE_REDUCTION and BONES.index("Jaw") in joints[0]:
+            fit_smile(p, SMILE_REDUCTION[name])
         if name == KATE:
             impish(p)
     if name == BRAM:
         mender.sculpt(m.parts[start][0], source)
+    if name == OWEN:
+        import kettle
+
+        kettle.cheeks(m.parts[start][0], source)
+        kettle.moustache(m)
     if name in (NELL, BRAM, IRI):
         spectacles(m, name)

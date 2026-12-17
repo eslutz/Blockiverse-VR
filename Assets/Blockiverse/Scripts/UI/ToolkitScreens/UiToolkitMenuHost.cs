@@ -103,6 +103,8 @@ namespace Blockiverse.UI
             else
                 panel.localPosition = position;
             panel.localRotation = Quaternion.Euler(attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
+            if (placement != null && attribute.Panel != HudPanel.None)
+                placement.BindPanel(attribute.Panel, new Vector2(attribute.WidthPixels, attribute.HeightPixels));
         }
 
         void AttachWristPanel(UiToolkitScreenController controller, Transform cameraOffset)
@@ -286,6 +288,8 @@ namespace Blockiverse.UI
             string activeId = router.ActiveScreen.ScreenId;
             string inputTarget = router.InputTarget;
 
+            if (activeId != MenuActions.ComfortSettingsScreen || router.HasModal)
+                FindScreen<ComfortSettingsScreenController>()?.FinishLayout(false);
             UiToolkitScreenController anchor = FindVisibleAnchoredScreen();
             awaitingRelease = null;
 
@@ -346,6 +350,7 @@ namespace Blockiverse.UI
             }
 
             bool inSession = SessionActive();
+            placement.SetReadingDistance(inSession);
             var mode = inSession
                 ? BlockiversePanelPlacementMode.LazyFollow
                 : BlockiversePanelPlacementMode.WorldFixed;

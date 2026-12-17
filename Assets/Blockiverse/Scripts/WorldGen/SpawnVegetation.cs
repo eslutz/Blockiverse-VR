@@ -18,7 +18,7 @@ namespace Blockiverse.WorldGen
         static readonly (int dx, int dz)[] Neighbours = { (1, 0), (0, 1), (-1, 0), (0, -1) };
 
         public static void Populate(VoxelWorld world, BlockPosition spawn, int[] heights, TerrainBiome[] biomes,
-            Func<TerrainBiome, int, int, BlockId> spawnSurface)
+            Func<TerrainBiome, int, int, BlockId> spawnSurface, WorldSites landmarks)
         {
             int width = world.Bounds.Width;
             bool dunes = biomes[spawn.X + spawn.Z * width] == TerrainBiome.Dunes;
@@ -56,7 +56,7 @@ namespace Blockiverse.WorldGen
             {
                 if (logs >= Logs) break;
                 if (world.GetBlock(feet) != BlockRegistry.Air ||
-                    VegetationService.HasNearbyLog(world, feet, clearance)) continue;
+                    VegetationService.HasNearbyLog(world, feet, clearance) || OverhangsTrail(feet)) continue;
                 trees.PlaceBiomeTree(world, feet, biomes[feet.X + feet.Z * width], trackChange: true);
                 if (world.GetBlock(feet) == BlockRegistry.BranchwoodLog)
                     logs += 4; // All variants have at least four harvestable logs.
@@ -84,6 +84,16 @@ namespace Blockiverse.WorldGen
                     food++;
                 }
                 world.SetBlock(feet, plant);
+            }
+
+            // A gravel road can lie just inside the radius of the starter
+            // grove. Keep trunks and low branches off the walking surface.
+            bool OverhangsTrail(BlockPosition tree)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                    if (landmarks.OnTrail(tree.X + dx, tree.Z + dz)) return true;
+                return false;
             }
 
             void Survey()
@@ -122,7 +132,8 @@ namespace Blockiverse.WorldGen
                         if (IsFiber(block)) fiber++;
                         else if (block == BlockRegistry.Berrybush) food++;
                         else if (block != BlockRegistry.Air) continue;
-                        else if (distance > ClearRadius * ClearRadius && Natural(world.GetBlock(new BlockPosition(x, y - 1, z))))
+                        else if (distance > ClearRadius * ClearRadius && !landmarks.OnTrail(x, z) &&
+                            Natural(world.GetBlock(new BlockPosition(x, y - 1, z))))
                         {
                             uint rank = DeterministicHash.Hash(world.Seed, x, y, z, ColumnSalt);
                             // Scatter the first few materials close by without arranging them in a ring.

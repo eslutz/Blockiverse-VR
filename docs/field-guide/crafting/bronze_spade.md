@@ -1,13 +1,15 @@
 # Bronze Spade
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Bellows Forge**
 
 Dig soils, sand, clay, gravel and snow.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Bellows Forge | Bronze Spade ×1 | Instant | Bronze Bar ×1, Stout Pole ×2 |
+| Bellows Forge | Bronze Spade ×1 | Instant | [Bronze Bar](../crafting-materials/bronze_bar.md) ×1, [Stout Pole](../crafting-materials/stout_pole.md) ×2 |

@@ -1,13 +1,15 @@
 # Field Bandage
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Prep Board**
 
 A consumable that helps restore health.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Prep Board | Field Bandage ×2 | Instant | Reed Fiber ×4, Resin Knot ×1 |
+| Prep Board | Field Bandage ×2 | Instant | [Reed Fiber](../raw-materials/reed_fiber.md) ×4, [Resin Knot](../raw-materials/resin_knot.md) ×1 |

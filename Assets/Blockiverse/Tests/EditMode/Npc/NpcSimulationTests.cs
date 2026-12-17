@@ -75,6 +75,37 @@ namespace Blockiverse.Tests.EditMode
         NpcPlayer Local(int emission = 0) => new(Owner, player, bag, 0, light: player, emission: emission, moving: true, adult: true);
         void Tick(int tick, float time = .8f, int emission = 0) => simulation.Advance(tick, time, new[] { Local(emission) });
 
+        [Test]
+        public void PrivateSpeechNeedsAdultSoloPresenceAndSeriousActionsNeedSeparateConfirmation()
+        {
+            Start(Actor(NpcKind.Nell));
+            Tick(0);
+            var state = simulation.Profile(Owner).Feelings(NpcKind.Nell);
+            bool Hear(SpokenIntent intent, bool clear = true, bool confirmed = false) =>
+                simulation.ApplySpokenTreatment(Local(), 1, NpcKind.Nell, intent, clear, confirmed);
+            Assert.That(simulation.CanSpeak(Local(), 1, NpcKind.Nell), Is.True);
+            Assert.That(simulation.CanSpeak(Local(), 1, NpcKind.Ben), Is.False);
+            Assert.That(simulation.CanSpeak(new NpcPlayer(Owner, player, bag, 0), 1, NpcKind.Nell), Is.False);
+            Assert.That(Hear(SpokenIntent.Kindness), Is.True);
+            int first = state.affection;
+            Assert.That(first, Is.GreaterThan(0));
+            Assert.That(Hear(SpokenIntent.Kindness), Is.False);
+            Assert.That(Hear(SpokenIntent.Disrespect, false, true), Is.False);
+            Assert.That(Hear(SpokenIntent.Disrespect), Is.False);
+            Assert.That(Hear(SpokenIntent.BrokenCommitment, true, true), Is.False);
+            Assert.That(state.affection, Is.EqualTo(first));
+            Assert.That(Hear(SpokenIntent.Disrespect, true, true), Is.True);
+            Assert.That(state.affection, Is.LessThan(first));
+            Assert.That(Hear(SpokenIntent.Apology), Is.True);
+            Assert.That(simulation.Profile(Owner).Feelings(NpcKind.Ben).affection, Is.Zero);
+            player = Offset(player, 14, 0, 0);
+            Assert.That(Hear(SpokenIntent.Gratitude), Is.False);
+            player = Offset(player, -14, 0, 0);
+            var guest = new NpcPlayer("guest", player, new Inventory(), 0, adult: true);
+            simulation.Advance(8, .8f, new[] { Local(), guest });
+            Assert.That(Hear(SpokenIntent.Gratitude), Is.False);
+        }
+
         [TestCase(false, 16)]
         [TestCase(true, 0)]
         public void VaultbackRechecksChamberBoundaryDuringWarning(bool stepOutside, int expectedDamage)
@@ -153,6 +184,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(actor.action, Is.EqualTo(NpcAction.Stalk));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DaylightEscapeRechecksEachStepAfterMiningOrANewShadow(bool buildWall)
+        {
+            Start(Actor(NpcKind.Veilpaw));
+            light.Read = _ => 15;
+            Tick(0);
+            Tick(4);
+            var actor = simulation.Actors.Single();
+            var start = actor.Feet;
+            Assert.That(start, Is.EqualTo(Offset(player, 2, 0, 0)));
+            var predicted = Offset(start, 1, 0, 0);
+            var shade = Offset(start, 0, 0, 1);
+            if (buildWall)
+            {
+                world.SetBlock(predicted, BlockRegistry.CutstoneBlock);
+                world.SetBlock(Offset(predicted, 0, 1, 0), BlockRegistry.CutstoneBlock);
+            }
+            else light.Read = p => p == shade ? 1 : 15;
+            Tick(8);
+            Assert.That(actor.Feet, Is.Not.EqualTo(predicted));
+            Assert.That(Distance2(start, actor.Feet), Is.EqualTo(1));
+            if (!buildWall) Assert.That(actor.Feet, Is.EqualTo(shade));
+            Assert.That(actor.warningEnd, Is.Zero);
+            Assert.That(simulation.Save().IsValid(world.Bounds), Is.True);
+        }
+
         [Test]
         public void DawnDrivesMobsAcrossBrightGroundWithoutDamageOrAttacks()
         {
@@ -212,6 +270,25 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(actor.fleeing, Is.True);
             Tick(48);
             Assert.That(actor.fleeing, Is.False);
+        }
+
+        [Test]
+        public void TrappedCreatureNoticesANewExitBeforeTheNextLongSearch()
+        {
+            Start(Actor(NpcKind.Veilpaw, 3));
+            var actor = simulation.Actors.Single();
+            var exit = Offset(actor.Feet, 1, 0, 0);
+            foreach (var (x, z) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+            for (int h = 0; h < 3; h++)
+                world.SetBlock(Offset(actor.Feet, x, h, z), BlockRegistry.Graystone);
+            light.Read = p => p == exit ? 2 : 12;
+            for (int tick = 0; tick <= 12; tick += NpcSimulation.Period) Tick(tick);
+            Assert.That(actor.action, Is.EqualTo(NpcAction.Cower));
+            for (int h = 0; h < 3; h++) world.SetBlock(Offset(exit, 0, h, 0), BlockRegistry.Air);
+            Tick(16);
+            Tick(20);
+            Assert.That(actor.Feet, Is.EqualTo(exit));
+            Assert.That(actor.action, Is.EqualTo(NpcAction.Retreat));
         }
 
         [Test]
@@ -299,7 +376,7 @@ namespace Blockiverse.Tests.EditMode
             var lines = Enumerable.Range(0, 3).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Line).ToList();
             Assert.That(lines.Distinct().Count(), Is.EqualTo(3));
             var profile = simulation.Profile(Owner);
-            Assert.That(profile.trust[(int)kind], Is.EqualTo(1));
+            Assert.That(profile.Feelings(kind).trust, Is.Zero);
             profile.accepted = profile.objectives = profile.completed = 1 << (int)kind;
             Assert.That(lines, Does.Not.Contain(simulation.Request(Local(), 1, NpcRequest.Talk).Line));
         }
@@ -310,15 +387,95 @@ namespace Blockiverse.Tests.EditMode
             Start(Actor(NpcKind.Kate));
             Tick(0);
             Assert.That(simulation.Request(new NpcPlayer(Owner, player, bag), 1, NpcRequest.Flirt).Accepted, Is.False);
+            var state = simulation.Profile(Owner).Feelings(NpcKind.Kate);
+            state.trust = state.affection = state.respect = 60;
+            state.stage = Courtship.Attraction;
             Assert.That(simulation.Request(Local(), 1, NpcRequest.Flirt).Accepted, Is.True);
             Assert.That(simulation.Request(Local(), 1, NpcRequest.Friendly).Accepted, Is.True);
             Assert.That(simulation.Request(Local(), 1, NpcRequest.Flirt).Accepted, Is.False);
-            Assert.That(simulation.Profile(Owner).trust[(int)NpcKind.Kate], Is.Zero);
+            Assert.That(state.trust, Is.EqualTo(60));
             var saved = simulation.Save();
-            Assert.That(saved.players.Single().banter, Is.EqualTo(BanterChoice.Friendly));
-            saved.players[0].trust[0] = 7;
+            Assert.That(saved.players.Single().Feelings(NpcKind.Kate).friendsOnly, Is.True);
+            saved.players[0].relationships[0].trust = 101;
             Assert.That(saved.IsValid(world.Bounds), Is.False);
-            Assert.That(simulation.Profile(Owner).trust[0], Is.Zero);
+            Assert.That(simulation.Profile(Owner).relationships[0].trust, Is.Zero);
+        }
+
+        [Test]
+        public void CatalogCountsAndWireMasksCoverTheFullGuide()
+        {
+            var kinds = Enum.GetValues(typeof(NpcKind)).Cast<NpcKind>().ToArray();
+            Assert.That(kinds.Select(k => NpcCatalog.Get(k).Id).Distinct().Count(), Is.EqualTo(53));
+            Assert.That(kinds.Count(k => k.Named()), Is.EqualTo(10));
+            Assert.That(kinds.Count(k => k.Worker()), Is.EqualTo(10));
+            Assert.That(kinds.Count(k => k.Hostile()), Is.EqualTo(12));
+            Assert.That(kinds.Count(k => NpcCatalog.Get(k).Family == NpcFamily.Land), Is.EqualTo(9));
+            Assert.That(kinds.Count(k => NpcCatalog.Get(k).Family == NpcFamily.Water), Is.EqualTo(7));
+            Assert.That(kinds.Count(k => NpcCatalog.Get(k).Family == NpcFamily.Air), Is.EqualTo(5));
+            Assert.That(NpcCatalog.ValidDiscovery(1UL << 52), Is.True);
+            Assert.That(NpcCatalog.ValidDiscovery(1UL << 53), Is.False);
+        }
+
+        [Test]
+        public void DeedsAreDailyAndPersonalAndTheHostPricesWholeBundles()
+        {
+            Start(Actor(NpcKind.Nell));
+            var profile = simulation.Profile(Owner);
+            var s = profile.Feelings(NpcKind.Nell);
+            NpcResult Ask(NpcRequest request) => simulation.Request(Local(), 1, request);
+            bag.Add(new ItemStack(ItemId.ResinKnot, 10));
+            Assert.That(Ask(NpcRequest.Gift).Accepted, Is.True);
+            var after = s.affection;
+            Assert.That(Ask(NpcRequest.Gift).Accepted, Is.False);
+            Assert.That(bag.CountOf(ItemId.ResinKnot), Is.EqualTo(9));
+            Assert.That(s.affection, Is.EqualTo(after));
+            Assert.That(profile.Feelings(NpcKind.Ben).affection, Is.Zero);
+            Assert.That(simulation.Profile("visitor").Feelings(NpcKind.Nell).affection, Is.Zero);
+            foreach (var expected in new[] { (0, 3), (-20, 2), (60, 4) })
+            {
+                s.trust = s.respect = 60;
+                s.affection = expected.Item1;
+                int old = bag.CountOf(ItemId.Glowwick);
+                Assert.That(Ask(NpcRequest.Trade).Accepted, Is.True);
+                Assert.That(bag.CountOf(ItemId.Glowwick) - old, Is.EqualTo(expected.Item2));
+            }
+            s.affection = -60;
+            Assert.That(Ask(NpcRequest.Trade).Accepted, Is.False);
+            Assert.That(Ask(NpcRequest.Quest).Accepted, Is.True);
+            Assert.That(Ask(NpcRequest.Apologize).Accepted, Is.True);
+            var saved = simulation.Save();
+            Assert.That(saved.IsValid(world.Bounds), Is.True);
+            simulation = new NpcSimulation(world, BlockRegistry.Default, sites, default, light, saved);
+            Assert.That(Ask(NpcRequest.Gift).Accepted, Is.False);
+            Assert.That(Ask(NpcRequest.Trade).Accepted, Is.False);
+        }
+
+        [Test]
+        public void GroupRequiresEveryVoteAndLeavingDoesNotDamageFriendship()
+        {
+            Start(Actor(NpcKind.Clara), Actor(NpcKind.Della, -1));
+            Tick(0);
+            var p = simulation.Profile(Owner);
+            foreach (var kind in new[] { NpcKind.Della, NpcKind.Clara })
+            {
+                var s = p.Feelings(kind);
+                s.trust = s.affection = s.respect = s.interest = 70;
+                s.stage = Courtship.Dating;
+            }
+            var guest = new NpcPlayer(Owner, player, bag);
+            Assert.That(simulation.Request(guest, 1, NpcRequest.ProposeGroup).Accepted, Is.False);
+            Assert.That(simulation.Request(Local(), 1, NpcRequest.Exclusive).Accepted, Is.False);
+            Assert.That(simulation.Request(Local(), 1, NpcRequest.ProposeGroup).Accepted, Is.True);
+            Assert.That(simulation.Request(Local(), 1, NpcRequest.Consent).Accepted, Is.True);
+            Assert.That(p.group, Is.Zero);
+            Assert.That(simulation.Request(Local(), 2, NpcRequest.Consent).Accepted, Is.True);
+            Assert.That(p.Feelings(NpcKind.Clara).agreement, Is.EqualTo(Agreement.Group));
+            Assert.That(p.Feelings(NpcKind.Della).agreement, Is.EqualTo(Agreement.Group));
+            Assert.That(simulation.Save().IsValid(world.Bounds), Is.True);
+            Assert.That(simulation.Request(Local(), 1, NpcRequest.Leave).Accepted, Is.True);
+            Assert.That(p.group, Is.Zero);
+            Assert.That(p.Feelings(NpcKind.Della).trust, Is.EqualTo(70));
+            Assert.That(p.Feelings(NpcKind.Della).agreement, Is.EqualTo(Agreement.None));
         }
 
         [Test]

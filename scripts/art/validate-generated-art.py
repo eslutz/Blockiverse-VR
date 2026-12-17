@@ -38,7 +38,7 @@ class GeneratedArtAssetTests(unittest.TestCase):
         ui_names = [sprite[0] for sprite in self.generator.UI_SPRITES]
         vfx_names = [sprite[0] for sprite in self.generator.VFX_SPRITES]
 
-        self.assertEqual(len(block_names), 97)
+        self.assertEqual(len(block_names), 98)
         self.assertEqual(len(set(block_names)), len(block_names))
         self.assertIn("worldroot", block_names)
         self.assertIn("mend_bench", block_names)

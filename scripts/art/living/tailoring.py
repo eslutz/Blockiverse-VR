@@ -19,14 +19,42 @@ from studio import (
     sides,
     vec,
 )
-from wardrobe import BRAM, DELLA, DYES, GARDEN, IRI, KATE, NELL, RUINS, SHOP, dyes
+from wardrobe import (
+    ARCHIVE,
+    BAKER,
+    BEN,
+    BRAM,
+    DELLA,
+    DYES,
+    GARDEN,
+    IRI,
+    KATE,
+    LAMP,
+    MARA,
+    MASON,
+    NELL,
+    NET,
+    OWEN,
+    POND,
+    PORTER,
+    RUINS,
+    SHOP,
+    TESS,
+    VILLAGE_MEN,
+    dyes,
+)
 
 GOLD = "eeb756"
 HIDE = "794026"
 EDGE = "bc743c"
 LINEN = "f6ddae"
+BERRY = "ab4d69"
 # Shoulder, chest width/depth, waist width/depth, hip, arm, neck, leg.
 CUTS = {
+    MARA: (17.82, 19.28, 11.37, 14.86, 10.57, 22.79, 6.32, 5.72, 1.215),
+    OWEN: (23.49, 26.41, 18.61, 26.37, 20.74, 25.47, 7.35, 8.24, 1.414),
+    TESS: (19.87, 18.83, 11.71, 15.88, 10.57, 18.87, 5.73, 5.42, 1.08),
+    BEN: (20.76, 18.94, 11.56, 15.25, 10.83, 16.71, 5.87, 5.48, 0.96),
     NELL: (18.82, 17.82, 10.8, 14.61, 10.11, 18.47, 5.44, 5.03, 0.99),
     BRAM: (23.42, 23.64, 14.53, 19.88, 13.84, 21.12, 7.76, 7.23, 1.25),
     IRI: (18.64, 17.76, 10.96, 14.82, 9.97, 16.13, 5.13, 5.32, 0.91),
@@ -42,6 +70,17 @@ SIZES = (
     (21.62, 21.44, 13.22, 19.21, 12.79, 20.25, 6.25, 6.43, 1.19),
 )
 COAT = {
+    MARA: "1f716d",
+    OWEN: "713f32",
+    TESS: "496953",
+    BEN: "315570",
+    LAMP: "533745",
+    PORTER: "786242",
+    BAKER: "dbb48a",
+    NET: "75a7ac",
+    POND: "4f8779",
+    MASON: "c6b497",
+    ARCHIVE: "613c62",
     NELL: "475537",
     DELLA: "798253",
     IRI: "f0cf9f",
@@ -86,15 +125,18 @@ class Pattern:
         name = self.name = m.name
         self.hero = name in DYES
         self.style = style
-        self.male = name in (BRAM, IRI) or (not self.hero and style in (1, 2, 5))
+        self.male = name in (BRAM, IRI, OWEN, BEN) or (
+            not self.hero and style in VILLAGE_MEN
+        )
         self.skin = dyes(name, style)[0]
         self.coat = rgb(COAT[name]) * (
             1 if self.hero else [1.12, 0.86, 1.25, 1, 0.79, 0.92][style]
         )
-        self.open = name in (NELL, DELLA)
+        self.open = name in (NELL, DELLA, MARA, TESS)
         self.apron = name in (BRAM, SHOP)
-        self.heavy = name == BRAM
+        self.heavy = name in (BRAM, OWEN)
         self.guard = name == KATE
+        self.cuffed = name in (MARA, OWEN, TESS, BEN)
         self.quality = m.lod if self.hero else min(2, m.lod + 1)
         a, b, d, w, r, h, g, k, l = CUTS.get(name, SIZES[style])
         self.shoulder, self.arm, self.neck, self.leg = a, g, k, l
@@ -121,6 +163,40 @@ class Pattern:
             ]
         )
         self.bulk = 0 if self.male else (3.29 if self.hero else 2.03)
+        if name == MARA:
+            # Keep the ribs narrow under the blouse. The coat flares over
+            # the hips, and the sash sits at the narrowest part of the waist.
+            self.bulk = 5.04
+            self.sections[2:8, 1:] = [
+                (h - 1.36, 13.45, -0.92),
+                (w + 1.44, r + 0.92, -0.31),
+                (w, r, 0),
+                (w - 0.27, r - 0.12, -0.04),
+                (w + 1.04, r, -0.28),
+                (b - 0.68, d, -0.31),
+            ]
+        elif name == OWEN:
+            # The waistcoat buttons over a forward, rounded abdomen. Keep
+            # the rear relatively upright and tuck in below the low belt.
+            self.sections[:, 1:] = [
+                (h + 0.48, 16.02, -1.05),
+                (h + 0.86, 17.44, -0.56),
+                (h + 0.77, 18.87, 0.27),
+                (w - 0.32, r - 0.41, 1.83),
+                (w, r, 2.32),
+                (w + 2.01, r + 2.22, 3.39),
+                (w + 2.63, r + 2.18, 3.41),
+                (b + 1.68, d + 2.89, 2.42),
+                (b, d + 0.86, 1.43),
+                (b - 1.29, d - 1.59, 0.49),
+                (a - 0.06, d - 4.87, -0.15),
+                (a - 2.75, d - 7.57, -0.36),
+                (a * 0.66, 9.84, -0.53),
+                (k + 1.02, 8.83, -0.57),
+                (k - 0.24, 8.21, -0.77),
+                (k - 0.12, 8.14, -0.95),
+                (k + 0.14, 8.51, -1.08),
+            ]
 
     def q(self, a, b, c):
         if not self.hero and not self.m.detail and c >= 6:
@@ -185,7 +261,7 @@ class Pattern:
             * (0.78 + 0.36 * bell(abs(x), 6.38, 4.26))
         )
         if self.open:
-            # Nell and Della share a blouse, with different torso measurements.
+            # Fit each open jacket over the same layered linen construction.
             # The skin rounds back towards the sternum. The linen lies across
             # both sides and only turns inward at the free edge of the V.
             q = abs(w * sn)
@@ -199,6 +275,9 @@ class Pattern:
                 )
             else:
                 span = 0.46 * bell(y, 120.2, 5.63) * bell(q, 0, 3.25)
+                if self.name == MARA:
+                    # Let the linen bridge the shallow gap beneath the V.
+                    span += 0.56 * bell(y, 120.5, 6.18) * bell(q, 0, 3.79)
                 lip = 0.42 * fade(y, 123.4, 125.8) * bell(q, 0, 2.61)
                 rounding = 0.27 * bell(q, 3.8, 3) * bell(y, 126.8, 3)
                 roll += front * (span + rounding - lip * fade(y, 132.5, 128))
@@ -223,6 +302,10 @@ class Pattern:
             - (136.83 - low) * np.maximum(0, 1 - abs(a) / 0.768) ** 1.35
             - 0.92 * fade(abs(a), 1.57, 3.14)
         )
+        if self.name == MARA:
+            # Gather the linen into a scoop. Keep the same centre height and
+            # blend into the existing shoulders under the teal lapels.
+            y -= (y - low) * bell(a, 0, 0.317)
         if self.open:
             # Run the blouse binding under the lapel before the shoulder
             # turns towards the neck. Avoid a hooked tip above the jacket.
@@ -300,7 +383,11 @@ class Pattern:
             np.stack([panel, lining]),
             closed=True,
             swatch="shirt" if self.open else "leather",
-            color="b2946c" if self.open else "883942",
+            color="6d293f"
+            if self.name == MARA
+            else "b2946c"
+            if self.open
+            else "883942",
             bones="Back",
         )
 
@@ -353,10 +440,19 @@ class Pattern:
         ymin = 96.02
         y = mix(ymin - 0.68 * np.cos(a * 2), self.edge(a), v)
         p = self.form(a, y)
+        color = LINEN if self.open else self.coat
+        if name == MARA:
+            # Shallow pleats spread from the drawstring and disappear before
+            # the smooth lower panel. The sewn edge stays on the facing.
+            down = self.edge(a) - y
+            gather = fade(abs(a), 0.46, 0.29) * fade(down, 8, 0)
+            pleats = np.cos(44 * a / (1 + 0.041 * down))
+            p[..., 2] += 0.117 * (1 - pleats) * gather * fade(down, 0, 1.35)
+            color = rgb(BERRY) * (1 - gather * (0.045 + 0.16 * pleats))[..., None]
         m.surface(
             p,
             closed=True,
-            color=LINEN if self.open else self.coat,
+            color=color,
             swatch="shirt"
             if self.open or name == IRI
             else "leather"
@@ -388,9 +484,15 @@ class Pattern:
             # caretakers' and salvagers' scarves cover the same seam.
             if self.apron:
                 self.seam(p[0], 0.38, self.coat * 1.28, SATIN)
-        elif not self.guard and (self.hero or self.m.detail):
+        elif (
+            not self.guard
+            and self.name not in (BEN, OWEN)
+            and (self.hero or self.m.detail)
+        ):
             self.collar()
-        if m.detail and not self.apron:
+        if self.name == MARA:
+            self.drawstring()
+        elif m.detail and not self.apron and self.name not in (NET, BAKER, OWEN):
             m.bone = "Back"
             # The upper fastenings are hidden under Kate's leather strap.
             buttons = (
@@ -407,6 +509,27 @@ class Pattern:
                     mat=METAL,
                 )
 
+    def drawstring(self):
+        """A bound neckline with a gathered centre and two short knotted ends."""
+        m = self.m
+        m.bone = "Back"
+        cord = "f7c483"
+        a = self.neck_angles()
+        a = a[np.abs(a) < 0.78]
+        self.seam(self.form(a, self.edge(a), 0.11), 0.5, "8c344e", SATIN)
+        self.seam(self.form(a, self.edge(a) - 0.11, 0.46), 0.19, cord, SATIN)
+        top = self.edge(0) - 0.27
+        if m.detail:
+            for side in (-1, 1):
+                # Silk cords follow the front instead of cutting through folds.
+                t = np.linspace(0, 1, self.q(9, 6, 4))
+                x = side * (0.26 + 1.48 * t + 0.31 * np.sin(1.6 * pi * t))
+                y = top - (4.85 + 0.76 * side) * t
+                line = self.front(x, y, 0.51 - 0.29 * t)
+                self.seam(line, 0.155, cord, SATIN)
+                pebble(m, line[-1], (0.34, 0.51, 0.33), GOLD, mat=METAL)
+        pebble(m, self.front(0, top, 0.56), (0.73, 0.6, 0.52), GOLD, mat=METAL)
+
     def collar(self):
         m = self.m
         m.bone = "Back"
@@ -422,6 +545,10 @@ class Pattern:
                 self.seam(p[0], 0.23, self.coat * 1.49, SATIN)
 
     def opening(self, y):
+        if self.name == MARA:
+            return 0.315 + 0.31 * fade(y, 99, 78) + 0.28 * fade(y, 112, 136)
+        if self.name == TESS:
+            return 0.248 + 0.075 * fade(y, 98, 78) + 0.285 * fade(y, 112, 136)
         return 0.281 + 0.086 * fade(y, 99, 78) + 0.289 * fade(y, 114, 136)
 
     def jacket(self):
@@ -436,7 +563,17 @@ class Pattern:
             v,
         )
         a = mix(self.opening(y), 2 * pi - self.opening(y), u)
-        p = self.form(a, y, 1.18 + 0.63 * fade(y, 101, 75))
+        sweep = fade(y, 101, 75)
+        if self.name == MARA:
+            # Let the coat flare over the two hips, cut back from the apron.
+            y += sweep * (2.3 + 1.3 * np.cos(6 * a))
+            sweep *= 1.7 + 1.46 * np.sin(a) ** 2 + 0.35 * np.cos(9 * a)
+        pad = 1.18 + 0.63 * sweep
+        if self.name == MARA:
+            # Compress the coat and its piping together under the apron ties.
+            waist = fade(y, 87, 93.4) * fade(y, 102, 98.5)
+            pad -= 0.93 * fade(np.cos(a), 0.5, 0.74) * waist
+        p = self.form(a, y, pad)
         m.surface(p, swatch="cloth", color=self.coat, bones=waist_weights(p))
         # Fold the top edge inward against the shoulder. At the collar,
         # the lapel and strap sit on this facing.
@@ -476,9 +613,10 @@ class Pattern:
             lapel_end = self.form(s * (self.opening(135.57) + 0.096 * u), 135.57, 1.18)
             p = mix(p, lapel_end, roll[..., None])
             m.surface(p, color=self.coat * 1.18, swatch="cloth", flip=s < 0)
-            self.seam(p[:, -1], 0.28, self.coat * 1.52, SATIN)
-            if m.detail:
-                for y in [82, 91, 111.5, 117]:
+            binding = "ebba63" if self.name == MARA else self.coat * 1.52
+            self.seam(p[:, -1], 0.28, binding, SATIN)
+            if m.detail or self.name == MARA:
+                for y in [111.5, 117] if self.name == MARA else [82, 91, 111.5, 117]:
                     m.bone = "Back" if y > 100 else "Root"
                     pebble(
                         m,
@@ -488,9 +626,10 @@ class Pattern:
                         mat=METAL,
                     )
             # A stitched cuff around the opening of the cotton shirt.
-            front = self.neck_angles()
-            a = front[(front >= 0) & (front < 0.85)] * s
-            self.seam(self.form(a, self.edge(a), 0.11), 0.44, LINEN, SATIN)
+            if self.name != MARA:
+                front = self.neck_angles()
+                a = front[(front >= 0) & (front < 0.85)] * s
+                self.seam(self.form(a, self.edge(a), 0.11), 0.44, LINEN, SATIN)
 
     def waistband(self):
         m = self.m
@@ -499,9 +638,8 @@ class Pattern:
         u, v = angles(self.q(36, 23, 14), self.q(6, 4, 3))
         a = (u - 0.5) * 2 * pi
         y = 97.9 + (v - 0.5) * (7.11 if self.guard else 5.61) + 0.41 * np.cos(a * 2)
-        pad = (2.05 if self.open else 1.96 if self.apron else 0.73) + 0.34 * np.sin(
-            pi * v
-        )
+        layered = self.apron or self.name in (NET, BAKER)
+        pad = (2.05 if self.open else 1.96 if layered else 0.73) + 0.34 * np.sin(pi * v)
         p = self.form(a, y, pad)
         m.surface(
             p,
@@ -510,10 +648,28 @@ class Pattern:
             closed=True,
             bones=waist_weights(p),
         )
-        z = self.front(0, 98, (2.94 if self.open else 2.81 if self.apron else 1.55))[2]
+        if self.name == MARA:
+            # Turn the bottom of the leather over the gathered apron waist.
+            inside = self.form(a[0], y[0] + 0.08, 0.72)
+            fold = np.stack((inside, p[0]))
+            m.surface(
+                fold,
+                closed=True,
+                color="59301d",
+                swatch="belt",
+                bones=waist_weights(fold),
+            )
+        z = self.front(0, 98, (2.94 if self.open else 2.81 if layered else 1.55))[2]
+        start = len(m.parts)
         buckle(
             m, 0, 98.23, z, 4.2 if self.guard else 3.44, 2.81 if self.guard else 2.37
         )
+        if self.name == OWEN:
+            # Tip the frame and its pin as a unit to clear the curved belt.
+            for points, *_ in m.parts[start:]:
+                h, depth = points[:, 1] - 98.23, points[:, 2] - z
+                points[:, 1] = 98.23 + 0.89 * h - 0.456 * depth
+                points[:, 2] = z + 0.69 + 0.456 * h + 0.89 * depth
         if m.detail:
             for i in range(3):
                 pebble(
@@ -521,7 +677,7 @@ class Pattern:
                     self.form(
                         0.31 + i * 0.14,
                         98.12,
-                        2.5 if self.open else 2.31 if self.apron else 1.15,
+                        2.5 if self.open else 2.31 if layered else 1.15,
                     ),
                     (0.21, 0.23, 0.24),
                     "281614",
@@ -537,6 +693,10 @@ class Pattern:
             IRI: "463d40",
             DELLA: "805136",
             KATE: "49302d",
+            TESS: "484428",
+            MARA: "713535",
+            BEN: "504441",
+            OWEN: "4b3a36",
         }.get(self.name, "554036")
         joining = None
         for s in [-1, 1]:
@@ -547,12 +707,16 @@ class Pattern:
             x = self.hip * 0.516
             f = x + 2.31 * l
             k = x + 1.15 * l
+            if self.name == MARA:
+                # A light-footed serving stance. Bring the knees and the
+                # matching pivots in under the hips rather than splaying out.
+                f, k = x - 0.48, x - 1.42
             m.bone_at(leg, (s * x, 82, 0.01))
             m.bone_at(knee, (s * k, 45, 2.12))
             m.bone_at(foot, (s * f, 7.62, 0.23))
             # Soft fullness at the boot top, a break at the knee and a
             # fitted thigh. A single skin carries both sides of the bend.
-            high = self.guard or self.name == DELLA
+            high = self.guard or self.name in (DELLA, TESS, BEN)
             top = 32.34 if high else 22.81
 
             contact = self.leg_panel(s, x, f, k, top, pant)
@@ -606,7 +770,7 @@ class Pattern:
             color=leather,
             swatch="leather",
         )
-        for i in range(2 if m.detail and self.hero else 1):
+        for i in range(2 if m.detail and self.hero and not self.cuffed else 1):
             y = top - 1.14 - i * (12.64 if self.guard else 7.25)
             r = (6.97 - 1.28 * i) * l
             loft(
@@ -624,19 +788,25 @@ class Pattern:
             )
             if self.hero and m.detail:
                 buckle(m, x + s * r * 0.45, y, r + 0.21, 1.63, 1.23, "cc883f")
-        if not dark and m.detail:
+        if not dark and (m.detail or self.name in (MARA, OWEN)):
             loft(
                 m,
                 [
-                    (x, top, 0.15, 5.92 * l, 6.12 * l),
+                    (
+                        x,
+                        top,
+                        0.15,
+                        (6.64 if self.cuffed else 5.92) * l,
+                        (6.66 if self.cuffed else 6.12) * l,
+                    ),
                     (x, top + 2, 0.18, 7.41 * l, 7.51 * l),
                     (x, top + 3.8, 0.18, 7.28 * l, 7.43 * l),
                     (x, top + 4.27, 0.18, 5.32 * l, 5.33 * l),
                 ],
                 k=(3, 3, 2),
                 n=(14, 10, 6),
-                swatch="shirt",
-                color="e5c291",
+                swatch="weave" if self.name == TESS else "shirt",
+                color="dcac61" if self.name == TESS else "e5c291",
             )
         m.bone = foot
 
@@ -679,7 +849,7 @@ class Pattern:
                 deform=toe,
             )
         if self.hero and m.detail:
-            for i in range(3):
+            for i in range(0 if self.name in (TESS, OWEN) else 3):
                 y = 9.54 + 2.1 * i
                 z = (7.29 if not i else 6.53) * l
                 m.strand(
@@ -727,6 +897,17 @@ class Pattern:
             (x, 78, -0.46, 8.71, 9.63),
             (x, 84, -0.71, 8.92, 10.02),
         ]
+        if self.cuffed:
+            # Tuck the leg below both the leather band and the rolled lining.
+            shape[2:4] = [
+                (f - 0.07, top + 1.53, 0.26, 5.72, 5.65),
+                (f - 0.21, top + 4.06, 0.44, 6.18, 6.1),
+            ]
+        if self.name == MARA:
+            shape[7:9] = [
+                (x - 0.97, 55.8, 1.19, 7.6, 7.96),
+                (x - 0.49, 64, 0.51, 8.29, 8.88),
+            ]
         # At the inseam, keep the two legs separate until the saddle.
         n = m.select(20, 12, 8) if self.hero else m.select(12, 8, 8)
         rings = m.select(22, 14, 10) if self.hero else m.select(13, 9, 7)

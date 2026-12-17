@@ -2,9 +2,9 @@
 
 [Field guide](README.md)
 
-## Adoption order
+## Development status
 
-Use the first NPC milestone's validated build as the starting point. Verify multiplayer state, darkness and retreat, save and reload, and physical Quest performance before adding more actors. The waves below describe the original 50 proposals. The later additions layer on twelve submerged plants, four named residents and seven proposed craftable items.
+The three waves below are the original design notes. The development build now includes all three. Use the [generated index](README.md) for current counts, the [settlement guide](../living-settlements/README.md) for a first walk and the [validation guide](../testing/living-settlements.md) for repeatable checks. Live conversation quality, hardware performance and release approval remain separate gates.
 
 | Wave | Additions | What to prove |
 |---|---|---|
@@ -22,22 +22,21 @@ Use the first NPC milestone's validated build as the starting point. Verify mult
 - Keep all hostile species on the same light rules. Cancel pending attacks and damage when adequate light arrives, including for swimming and flying species. Keep attack warning, player personal space, and encounter caps in the validated baseline. Monitor total actor, rendering and animation cost on Quest 3 and 3S during each wave.
 - NPC and resource IDs in proposed filenames are suggestions. Finalize them in the owning rulesets before wiring game data. Verify the completed entry against the actual build before promoting it to the player wiki.
 
-## Two-way voice for named characters
+## Voice for named characters
 
-1. **Voice the scripted conversations.** Bundle reviewed recordings for all six named characters. Add optional caption bubbles, on by default, and a separate dialogue volume control. Future interactive named characters get the same voice coverage.
-2. **Pilot one character on Quest.** Invite opted-in adult testers to hold a button and speak. The character answers aloud in their assigned voice and uses the same words in the caption bubble. Ground replies in that character's personality, relationships, lore and approved world events. Keep quest progress, trades and rewards under game control.
-3. **Expand to the other five.** Confirm listening stops on release or exit, captions match speech, and the game falls back to recorded dialogue when network, permissions or budget prevent a live reply. Then extend the pilot to the other named characters and reuse it for future ones.
+Every named resident has recorded conversations available offline. Captions start enabled and speech has its own volume control. Test the [cast and script](../../scripts/npc_dialogue/README.md) independently of live dialogue.
 
-The [Living Settlements ruleset](../rulesets/voxel_living_settlements_ruleset.md) defines the pilot's scope and acceptance checks.
+A separate private pilot includes all ten characters. Start with Nell and repeat the same checks with the other nine adults. Eligibility, consent, provider setup and a verified budget are prerequisites. Confirm listening stops on release or exit, captions match speech and the game falls back to recorded dialogue when network, permissions or budget prevent a live reply. Check voice continuity before a wider trial.
+
+The [Living Settlements ruleset](../rulesets/voxel_living_settlements_ruleset.md) describes the pilot and acceptance checks.
 
 ## Source references
 
 - [Survival rules](../rulesets/voxel_survival_ruleset.md) and [Biome and vegetation rules](../rulesets/voxel_biome_vegetation_ruleset.md) define the intended world content.
 - [Block registry](../../Assets/Blockiverse/Scripts/Voxel/VoxelTypes.cs), [item registry](../../Assets/Blockiverse/Scripts/Survival/ItemRegistry.cs), [harvest rules](../../Assets/Blockiverse/Scripts/Survival/BlockHarvestRules.cs) and [recipes](../../Assets/Blockiverse/Scripts/Survival/CraftingRecipeBook.cs) establish current registered content and acquisition.
 - [Farming service](../../Assets/Blockiverse/Scripts/Survival/FarmingService.cs) and [resource vein tuning](../../Assets/Blockiverse/Scripts/WorldGen/SurvivalResourceTuning.cs) establish current growth profiles and nominal depth ranges.
-- The first-rollout descriptions were compared with the in-progress NPC implementation on the shared checkout. Those figures and behaviors should be confirmed when that rollout is tested.
-- [People of Blockiverse source](../../Assets/Blockiverse/UI/Resources/People/guide.json) supplies the six current bios, relationships and quest descriptions. [Field gear recipes](../../Assets/Blockiverse/Scripts/Survival/FieldGear.cs) are included with a first-rollout label.
+- [People of Blockiverse](../../Assets/Blockiverse/UI/Resources/People/guide.json) supplies ten biographies and all 45 permanent bonds. [Field gear recipes](../../Assets/Blockiverse/Scripts/Survival/FieldGear.cs) are listed with the other recipes.
 
 ## Offline review
 
-From the repository root, run `node scripts/art/build-field-guide-review.mjs` to refresh the Field Guide chapter of the private gameplay review. The script also accepts the path to an existing review folder as its first argument. The exported chapter embeds the guide and uses local copies of the portraits and printable guide.
+From the repository root, run `node scripts/art/build-field-guide-review.mjs` to refresh the Field Guide chapter of the private gameplay review. The script also accepts the path to an existing review folder as its first argument. The exported chapter embeds the guide and uses local copies of the portraits and both printable guides. The [character review](../../scripts/art/living/README.md) also contains playtests, animations and voice auditions.

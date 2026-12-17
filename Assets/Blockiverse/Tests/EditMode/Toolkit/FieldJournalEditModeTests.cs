@@ -72,7 +72,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(meters.xMax, Is.LessThan(belt.xMin - 0.01f));
             Assert.That(meters.yMin + 0.038f * scale, Is.EqualTo(belt.center.y).Within(0.0001f));
             Assert.That(belt.center.x, Is.EqualTo(0f).Within(0.0001f));
-            Assert.That(belt.center.y, Is.EqualTo(-0.34f * scale).Within(0.0001f));
+            Assert.That(belt.center.y, Is.EqualTo(-0.52f * scale).Within(0.0001f));
             Assert.That(Layout<JournalPinController>().NonInteractive && Layout<JournalClockController>().NonInteractive, Is.True);
         }
 

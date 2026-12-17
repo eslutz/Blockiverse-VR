@@ -23,6 +23,7 @@ namespace Blockiverse.UI
     {
         // Requested table entries (not yet in "UI"); UiText.Get falls back to the key string
         // until they land, so the rows are labelled either way.
+        const string NpcCaptionBubblesLabelKey = "ui.generated.audio_feedback.npc_caption_bubbles";
         const string MuteAllLabelKey = "ui.generated.audio_feedback.mute_all";
         const string HapticsLabelKey = "ui.generated.audio_feedback.haptics";
         const string ReducedFlashLabelKey = "ui.generated.audio_feedback.reduced_flash";
@@ -35,9 +36,11 @@ namespace Blockiverse.UI
         Slider weatherVolumeSlider;
         Slider ambienceVolumeSlider;
         Slider creatureVolumeSlider;
+        Slider npcDialogueVolumeSlider;
         Slider musicVolumeSlider;
         Slider hapticStrengthSlider;
         Toggle muteAllToggle;
+        Toggle npcCaptionBubblesToggle;
         Toggle hapticsToggle;
         Toggle reducedFlashToggle;
         Toggle reducedParticlesToggle;
@@ -77,9 +80,11 @@ namespace Blockiverse.UI
             weatherVolumeSlider = Require<Slider>(root, "bv-audio-weather-volume", ref allFound);
             ambienceVolumeSlider = Require<Slider>(root, "bv-audio-ambience-volume", ref allFound);
             creatureVolumeSlider = Require<Slider>(root, "bv-audio-creature-volume", ref allFound);
+            npcDialogueVolumeSlider = Require<Slider>(root, "bv-audio-npc-dialogue-volume", ref allFound);
             musicVolumeSlider = Require<Slider>(root, "bv-audio-music-volume", ref allFound);
             hapticStrengthSlider = Require<Slider>(root, "bv-audio-haptic-strength", ref allFound);
             muteAllToggle = Require<Toggle>(root, "bv-audio-mute-all", ref allFound);
+            npcCaptionBubblesToggle = Require<Toggle>(root, "bv-audio-npc-captions", ref allFound);
             hapticsToggle = Require<Toggle>(root, "bv-audio-haptics", ref allFound);
             reducedFlashToggle = Require<Toggle>(root, "bv-audio-reduced-flash", ref allFound);
             reducedParticlesToggle = Require<Toggle>(root, "bv-audio-reduced-particles", ref allFound);
@@ -111,6 +116,8 @@ namespace Blockiverse.UI
 
             if (creatureVolumeSlider != null)
                 creatureVolumeSlider.RegisterValueChangedCallback(OnCreatureVolumeChanged);
+            if (npcDialogueVolumeSlider != null)
+                npcDialogueVolumeSlider.RegisterValueChangedCallback(OnNpcDialogueVolumeChanged);
 
             if (musicVolumeSlider != null)
                 musicVolumeSlider.RegisterValueChangedCallback(OnMusicVolumeChanged);
@@ -120,6 +127,8 @@ namespace Blockiverse.UI
 
             if (muteAllToggle != null)
                 muteAllToggle.RegisterValueChangedCallback(OnMuteAllChanged);
+            if (npcCaptionBubblesToggle != null)
+                npcCaptionBubblesToggle.RegisterValueChangedCallback(OnNpcCaptionBubblesChanged);
 
             if (hapticsToggle != null)
                 hapticsToggle.RegisterValueChangedCallback(OnHapticsChanged);
@@ -162,6 +171,8 @@ namespace Blockiverse.UI
 
             if (creatureVolumeSlider != null)
                 creatureVolumeSlider.UnregisterValueChangedCallback(OnCreatureVolumeChanged);
+            if (npcDialogueVolumeSlider != null)
+                npcDialogueVolumeSlider.UnregisterValueChangedCallback(OnNpcDialogueVolumeChanged);
 
             if (musicVolumeSlider != null)
                 musicVolumeSlider.UnregisterValueChangedCallback(OnMusicVolumeChanged);
@@ -171,6 +182,8 @@ namespace Blockiverse.UI
 
             if (muteAllToggle != null)
                 muteAllToggle.UnregisterValueChangedCallback(OnMuteAllChanged);
+            if (npcCaptionBubblesToggle != null)
+                npcCaptionBubblesToggle.UnregisterValueChangedCallback(OnNpcCaptionBubblesChanged);
 
             if (hapticsToggle != null)
                 hapticsToggle.UnregisterValueChangedCallback(OnHapticsChanged);
@@ -199,9 +212,11 @@ namespace Blockiverse.UI
             weatherVolumeSlider = null;
             ambienceVolumeSlider = null;
             creatureVolumeSlider = null;
+            npcDialogueVolumeSlider = null;
             musicVolumeSlider = null;
             hapticStrengthSlider = null;
             muteAllToggle = null;
+            npcCaptionBubblesToggle = null;
             hapticsToggle = null;
             reducedFlashToggle = null;
             reducedParticlesToggle = null;
@@ -242,6 +257,8 @@ namespace Blockiverse.UI
 
             if (creatureVolumeSlider != null)
                 creatureVolumeSlider.SetValueWithoutNotify(feedbackSettings.CreatureVolume);
+            if (npcDialogueVolumeSlider != null)
+                npcDialogueVolumeSlider.SetValueWithoutNotify(feedbackSettings.NpcDialogueVolume);
 
             if (musicVolumeSlider != null)
                 musicVolumeSlider.SetValueWithoutNotify(feedbackSettings.MusicVolume);
@@ -251,6 +268,8 @@ namespace Blockiverse.UI
 
             if (muteAllToggle != null)
                 muteAllToggle.SetValueWithoutNotify(feedbackSettings.MuteAll);
+            if (npcCaptionBubblesToggle != null)
+                npcCaptionBubblesToggle.SetValueWithoutNotify(feedbackSettings.NpcCaptionBubbles);
 
             if (hapticsToggle != null)
                 hapticsToggle.SetValueWithoutNotify(feedbackSettings.HapticsEnabled);
@@ -310,6 +329,13 @@ namespace Blockiverse.UI
                 settings.CreatureVolume = value;
         }
 
+        public void ApplyNpcDialogueVolume(float value)
+        {
+            BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
+            if (settings != null)
+                settings.NpcDialogueVolume = value;
+        }
+
         public void ApplyMusicVolume(float value)
         {
             BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
@@ -329,6 +355,13 @@ namespace Blockiverse.UI
             BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
             if (settings != null)
                 settings.MuteAll = value;
+        }
+
+        public void ApplyNpcCaptionBubbles(bool value)
+        {
+            BlockiverseFeedbackSettings settings = ResolveFeedbackSettings();
+            if (settings != null)
+                settings.NpcCaptionBubbles = value;
         }
 
         public void ApplyHapticsEnabled(bool value)
@@ -375,6 +408,8 @@ namespace Blockiverse.UI
         {
             if (muteAllToggle != null)
                 muteAllToggle.label = UiText.Get(MuteAllLabelKey);
+            if (npcCaptionBubblesToggle != null)
+                npcCaptionBubblesToggle.label = UiText.Get(NpcCaptionBubblesLabelKey);
 
             if (hapticsToggle != null)
                 hapticsToggle.label = UiText.Get(HapticsLabelKey);
@@ -401,6 +436,7 @@ namespace Blockiverse.UI
 
         void OnAmbienceVolumeChanged(ChangeEvent<float> evt) => ApplyAmbienceVolume(evt.newValue);
         void OnCreatureVolumeChanged(ChangeEvent<float> evt) => ApplyCreatureVolume(evt.newValue);
+        void OnNpcDialogueVolumeChanged(ChangeEvent<float> evt) => ApplyNpcDialogueVolume(evt.newValue);
 
         void OnMusicVolumeChanged(ChangeEvent<float> evt) => ApplyMusicVolume(evt.newValue);
 
@@ -413,6 +449,7 @@ namespace Blockiverse.UI
         }
 
         void OnMuteAllChanged(ChangeEvent<bool> evt) => ApplyMuteAll(evt.newValue);
+        void OnNpcCaptionBubblesChanged(ChangeEvent<bool> evt) => ApplyNpcCaptionBubbles(evt.newValue);
 
         void OnHapticsChanged(ChangeEvent<bool> evt) => ApplyHapticsEnabled(evt.newValue);
 

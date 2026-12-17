@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Dense, soft natural clay.
 
 ## Where to find it
@@ -19,3 +17,11 @@ Dig with a spade.
 A source of Clay Lumps.
 
 See also [Clay Lump](../raw-materials/clay_lump.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Spade (faster)
+
+Drops · [Clay Lump](../raw-materials/clay_lump.md) ×2–4

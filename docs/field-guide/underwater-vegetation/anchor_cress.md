@@ -1,8 +1,6 @@
 # Anchor Cress
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A curled edible green with red roots.
 
@@ -17,3 +15,23 @@ Set a sprig into still Freshwater at light 8+. Pick the outer leaves and leave t
 ## Uses
 
 Cook with grain to make Spring Stew. Its compact form fits a one-block bed.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Anchor Cress Sprig](../underwater-vegetation/anchor_cress.md)
+
+Ground · Shingle Gravel
+
+Water · Still Freshwater, 1–2 blocks deep
+
+Light · 8–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Anchor Cress Clipping](../harvests/anchor_cress_clipping.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

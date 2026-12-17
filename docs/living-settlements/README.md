@@ -1,6 +1,6 @@
 # Living settlements
 
-[Open the illustrated field guide](People-of-Blockiverse.pdf) to meet the six residents, follow their connections and look up wildlife. Choose any portrait on the cover to jump to that character. Pages 8–12 cover the relationship chart, village workers, animal care, the night roads and the caves. The guide reveals the quest rewards.
+[Meet the ten residents](People-of-Blockiverse.pdf) and follow the links between their stories. The illustrated book also introduces the workers, animals and night creatures. For growing conditions, materials and recipes, open the [printable Field Guide](../field-guide/Blockiverse-Field-Guide.pdf) or [browse by subject](../field-guide/README.md).
 
 ## Take your first walk
 
@@ -17,6 +17,20 @@
 | Della Fen, 36 | Mossroot gardens and pasture | Meet two tuftbacks and learn to raise a family. |
 | Clara Vale, 32 | Glassway workshop, then Mossroot in the evening | Follow the mystery of her pendant. Finish both partners’ stories for an evening walk with Della and Clara. |
 | Kate Rowan, 34 | The road between camp, Mossroot and Glassway | Check on the salvage crew after dark and invite a trusted friend along. |
+| Mara Finch, 28 | Copper Kettle Inn | Find a missing pack, ask for news and buy supper. |
+| Owen Brook, 53 | The inn and morning market | Light the windows, then check in to favor the inn when you respawn at a bedroll. |
+| Tess Marsh, 41 | Mossroot landing | Collect cuttings and bring back a clipping from your own garden. |
+| Ben Tanner, 31 | The landing and Glassway dock | Mark a dry exit and light the way along the water. |
+
+## Returning for a visit
+
+Once you’ve met two people, open **People → Connections** beside one of them. Choose **Ask about** to hear a story. Visit the other resident to hear how they remember it. If someone refuses to talk, try making amends through **Disagreements** first.
+
+Open **Friendship** to bring a gift, make a promise or ask for a story. Keep the promises you make. If someone asks for space, wait until morning. **Disagreements** lets you apologize and help make amends. Visit the [friendship guide](../field-guide/relationships.md) for more about gifts, boundaries and shared experiences.
+
+Friendship gives you every quest and reward. Solo players with a current adult and ownership result from Meta can also explore **Feelings**. An outing has a meeting spot, shown by a flower. Close the journal so everyone can get there. Reopen the host’s page at the meeting spot to take part.
+
+**Settings → Audio** lets you adjust NPC Dialogue Volume and NPC Caption Bubbles. The development recordings use synthetic voices and play offline. Captions start on.
 
 ## Travel with light
 
@@ -29,6 +43,12 @@ For encounters, craft Reedwood gear at a Build Table. Craft Bronze and Deepsteel
 ## Care for animals
 
 Point at a tuftback with grain or a sailbill with berries and choose **Feed**. Return on another day to earn its trust. A fed adult yields supplies once that day. Choose **Follow**, **Stay** or **Set home**. Bring two fed adults of one kind home, keep them close and choose **Pair**. Leave room for the arrival at dawn. All players share eight animal places.
+
+## Start a water garden
+
+Find Tess at the landing. Trim a mature wild patch and plant a [Brook Ribbon Cutting](../field-guide/underwater-vegetation/brook_ribbon.md) in still freshwater on River Silt or Claybed. Aim for one to three blocks of water and good light. Harvest by hand for a Brook Ribbon Reed and another cutting. The roots remain in place. Check each [underwater species](../field-guide/underwater-vegetation/README.md) before moving to deeper water.
+
+Use the **Guide** tab to look up a recipe, follow its ingredient links, or find a mining depth and tool. Try **Spring Stew** or **Waterproof Stake Lamp**.
 
 ## For development
 

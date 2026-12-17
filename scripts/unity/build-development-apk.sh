@@ -8,6 +8,23 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/unity/editor-path.sh
 source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
 OUTPUT_PATH="${1:-${UNITY_ANDROID_BUILD_OUTPUT:-$PROJECT_ROOT/Builds/Android/BlockiverseVR-development.apk}}"
+build_method=Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
+if [ "${2:-}" = --private-dialogue-side-by-side ]; then
+  case "${1:-}" in
+    *-side-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.BuildSideBySide ;;
+    *) echo 'Use a separate output ending in -side-private.apk for a parallel pilot.' >&2; exit 64 ;;
+  esac
+elif [ "${2:-}" = --private-dialogue ]; then
+  # Require a distinct explicit output. The ordinary build must stay microphone-free.
+  case "${1:-}" in
+    *-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.Build ;;
+    *) echo 'Use a separate output ending in -private.apk for the dialogue pilot.' >&2; exit 64 ;;
+  esac
+elif [ "$#" -gt 1 ]; then
+  echo 'Usage: build-development-apk.sh [output.apk] [--private-dialogue|--private-dialogue-side-by-side]' >&2
+  exit 64
+fi
+if [ "$#" -gt 2 ]; then exit 64; fi
 BASE_VERSION_FILE="$PROJECT_ROOT/ProjectSettings/BlockiverseVersion.txt"
 
 if [ ! -x "$UNITY_EDITOR" ]; then
@@ -45,7 +62,7 @@ unity_args=(
   -quit
   -buildTarget Android
   -projectPath "$PROJECT_ROOT"
-  -executeMethod Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
+  -executeMethod "$build_method"
   -blockiverseBuildOutput "$OUTPUT_PATH"
   -logFile "${UNITY_BUILD_LOG:-${OUTPUT_PATH%.apk}.log}"
 )
@@ -68,6 +85,7 @@ fi
 
 {
   echo "Building Blockiverse Android development APK"
+  echo "  method: $build_method"
   echo "  output: $OUTPUT_PATH"
   echo "  log: ${UNITY_BUILD_LOG:-${OUTPUT_PATH%.apk}.log}"
   echo "  versionName: ${UNITY_ANDROID_VERSION_NAME:-<unchanged from ProjectSettings>}"

@@ -2,19 +2,17 @@
 
 [Field guide](../README.md)
 
-Surface hostiles emerge outdoors at night. Naturally dark generated caves and ruins may host them by day. Player-built rooms and hand-dug tunnels are exempt from new spawns, but creatures can follow a player into an unlit building. At light 0–4 they can hunt. At 5 they hesitate. At 6 or more they cancel attacks and seek reachable darkness. A trapped creature cowers. Give a retreating mob space while it waits for darkness to return. Light causes no damage. Carried and placed light count, and solid walls can block protection. Proposed combat values are Normal-mode tuning targets.
+At light 0–4 night creatures can appear and hunt. Light 5 interrupts attacks. At 6–15 they seek reachable darkness, or cower if cornered. Light never burns them.
 
-| Entry | Status | Where to look |
-|---|---|---|
-| [Veilpaw](veilpaw.md) | First NPC rollout · pending validation | Meadows and Pinewild at night. |
-| [Reedcaller](reedcaller.md) | First NPC rollout · pending validation | Wetlands at night and eligible dark generated ruins. |
-| [Dunewheel](dunewheel.md) | First NPC rollout · pending validation | Drybrush and Dunes at night. |
-| [Hollowbell](hollowbell.md) | First NPC rollout · pending validation | Naturally dark caverns and generated cellars. |
-| [Vaultback](vaultback.md) | First NPC rollout · pending validation | Dark buried structures and ancient chambers. |
-| [Shadehorn](shadehorn.md) | Expansion proposal · wave A | Highlands passes after dusk, near caves or natural dens. |
-| [Rootlurker](rootlurker.md) | Expansion proposal · wave A | Pinewild at night and naturally dark ruin gardens. |
-| [Slate Rattler](slate_rattler.md) | Expansion proposal · wave A | Naturally dark cave passages in Dark Slate. |
-| [Siltmaw](siltmaw.md) | Expansion proposal · wave B | Shaded Wetland pools at night and dark freshwater cave shallows. |
-| [Rime Prowler](rime_prowler.md) | Expansion proposal · wave C | Tundra nights near natural dens and shaded snow ruins. |
-| [Rift Skimmer](rift_skimmer.md) | Expansion proposal · wave C | Large, natural dark cavern voids with a reachable roost. |
-| [Saltclaw](saltclaw.md) | Expansion proposal · wave C | Dark brine basin ledges and eligible night shorelines. |
+- [Dunewheel](dunewheel.md) · Drybrush and Dunes
+- [Hollowbell](hollowbell.md) · Natural caverns
+- [Reedcaller](reedcaller.md) · Wetlands and ruins
+- [Rift Skimmer](rift_skimmer.md) · Large cave voids
+- [Rime Prowler](rime_prowler.md) · Tundra dens
+- [Rootlurker](rootlurker.md) · Pinewild and dark ruins
+- [Saltclaw](saltclaw.md) · Dark brine ledges
+- [Shadehorn](shadehorn.md) · Highlands passes
+- [Siltmaw](siltmaw.md) · Shaded freshwater shallows
+- [Slate Rattler](slate_rattler.md) · Dark Slate caves
+- [Vaultback](vaultback.md) · Buried chambers
+- [Veilpaw](veilpaw.md) · Meadow and Pinewild nights

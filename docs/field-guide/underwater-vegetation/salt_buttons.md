@@ -1,8 +1,6 @@
 # Salt Buttons
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A tiny, bead-bearing brine plant.
 
@@ -17,3 +15,23 @@ Set a cutting at light 8+. Pick ripe beads and leave the stems to regrow.
 ## Uses
 
 Dry for a salty garnish. Brightsalt remains the standard mineral ingredient.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Salt Buttons Cutting](../underwater-vegetation/salt_buttons.md)
+
+Ground · Shingle Gravel
+
+Water · Still Brine, 1–2 blocks deep
+
+Light · 8–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Salt Buttons Beads](../harvests/salt_buttons_beads.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

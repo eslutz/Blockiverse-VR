@@ -110,8 +110,10 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(flock.Length, Is.GreaterThanOrEqualTo(2));
                 var lamb = (Center(flock[0].Feet) + Center(flock[1].Feet)) * .5f;
                 Debug.Log("[Living walk] Pasture " + lamb + " village " + garden);
-                yield return Film("pasture", 3, lamb + new Vector3(2.92f, 1.35f, .36f),
-                    lamb + new Vector3(2.48f, 1.02f, -.18f), lamb + Vector3.up * .57f);
+                // Look in from the water. The caretaker crosses between the
+                // Tuftbacks and the garden gate on the opposite side.
+                yield return Film("pasture", 3, lamb + new Vector3(-4.12f, 1.86f, -.78f),
+                    lamb + new Vector3(-3.4f, 1.45f, -.06f), lamb + Vector3.up * .86f);
 
                 var kate = sync.ExportPopulation().actors.Single(a => a.kind == NpcKind.Kate);
                 spot = Center(kate.Feet);
@@ -136,7 +138,10 @@ namespace Blockiverse.Tests.PlayMode
                 }
                 var clara = sync.VisibleNpcs.Single(a => a.Kind == NpcKind.Clara);
                 var della = sync.VisibleNpcs.Single(a => a.Kind == NpcKind.Della);
-                Assert.That(Distance2(clara.Feet, della.Feet), Is.LessThanOrEqualTo(9));
+                Assert.That(Distance2(clara.Feet, della.Feet), Is.LessThanOrEqualTo(9),
+                    $"Clara stopped at {clara.Feet}. Della stopped at {della.Feet}.");
+                Assert.That(clara.Action, Is.EqualTo(NpcAction.Talk));
+                Assert.That(della.Action, Is.EqualTo(NpcAction.Talk));
                 var pair = (Center(clara.Feet) + Center(della.Feet)) * .5f;
                 yield return Settle();
                 yield return Film("garden", 3, pair + new Vector3(.61f, 1.43f, 3.49f),

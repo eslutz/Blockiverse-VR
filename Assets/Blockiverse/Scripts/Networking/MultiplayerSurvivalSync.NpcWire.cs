@@ -14,16 +14,19 @@ namespace Blockiverse.Networking
         const string ReplyMessage = "Blockiverse.Population.Reply";
         const string DamageMessage = "Blockiverse.Population.Damage";
         const int ViewBytes = 16;
-        const int HeaderBytes = 12 + 6 + 4 + 6 + NpcCatalog.PeopleCount + 1;
+        // Fixed fields plus five bytes of private social context per resident.
+        static int HeaderBytes => 12 + 6 + 8 + 6 + 4 + 5 * NpcCatalog.PeopleCount + 1;
         readonly Dictionary<ulong, uint> npcSequences = new();
         readonly List<NpcView> npcBuffer = new(NpcCatalog.MaxActors);
         readonly HashSet<int> npcIds = new();
         readonly NpcProfile pendingJournal = new();
         uint nextNpcRequest, lastNpcReply;
+        int lastRequestedActor;
         long lastNpcSnapshot = -1;
 
         void RegisterPopulationMessages(CustomMessagingManager messages)
         {
+            messages.RegisterNamedMessageHandler(GardensMessage, ReceiveGardens);
             messages.RegisterNamedMessageHandler(ActorsMessage, ReceiveNpcSnapshot);
             messages.RegisterNamedMessageHandler(RequestMessage, ReceiveNpcRequest);
             messages.RegisterNamedMessageHandler(ReplyMessage, ReceiveNpcReply);
@@ -32,6 +35,7 @@ namespace Blockiverse.Networking
 
         void UnregisterPopulationMessages(CustomMessagingManager messages)
         {
+            messages.UnregisterNamedMessageHandler(GardensMessage);
             messages.UnregisterNamedMessageHandler(ActorsMessage);
             messages.UnregisterNamedMessageHandler(RequestMessage);
             messages.UnregisterNamedMessageHandler(ReplyMessage);
@@ -47,9 +51,10 @@ namespace Blockiverse.Networking
             if (!CanShareInventoryWith(client)) return;
             var p = population.Profile(player.Key);
             if (p == null) return;
+            if (populationTick % 20 < NpcSimulation.Period) SendGardens(client, player);
             npcBuffer.Clear();
             CollectNearby(player, npcBuffer);
-            // A complete <= 1060 byte view repairs a dropped datagram on the next tick.
+            // A complete single datagram view repairs a dropped datagram on the next tick.
             // Each recipient sees only their own progress and relative ownership flags.
             using var w = new FastBufferWriter(HeaderBytes + ViewBytes * npcBuffer.Count, Allocator.Temp);
             w.WriteValueSafe(populationWorld.Seed);
@@ -58,13 +63,22 @@ namespace Blockiverse.Networking
             w.WriteValueSafe((short)SurveyPoint.Y);
             w.WriteValueSafe((short)SurveyPoint.Z);
             w.WriteValueSafe(p.seen);
-            w.WriteByteSafe((byte)p.accepted);
-            w.WriteByteSafe((byte)p.completed);
-            w.WriteByteSafe((byte)p.objectives);
-            w.WriteByteSafe((byte)p.banter);
+            w.WriteValueSafe((ushort)p.accepted);
+            w.WriteValueSafe((ushort)p.completed);
+            w.WriteValueSafe((ushort)p.objectives);
+            w.WriteByteSafe((byte)p.gardenProgress);
             w.WriteByteSafe((byte)(p.bodySlot + 1));
             w.WriteByteSafe((byte)p.trailProgress);
-            foreach (var level in p.trust) w.WriteByteSafe((byte)level);
+            w.WriteByteSafe((byte)(p.stayingAtInn ? 1 : 0));
+            foreach (var state in p.relationships)
+            {
+                w.WriteByteSafe((byte)state.trust);
+                w.WriteByteSafe((byte)(state.affection + 100));
+                w.WriteByteSafe((byte)state.respect);
+                w.WriteByteSafe((byte)state.mood);
+                w.WriteByteSafe((byte)(state.grievances | (state.met ? 8 : 0) | (state.promiseDue >= 0 ? 16 : 0) |
+                    (state.givingSpace ? 32 : 0) | (state.RespectedSpace ? 64 : 0)));
+            }
             w.WriteByteSafe((byte)npcBuffer.Count);
             foreach (var a in npcBuffer)
             {
@@ -90,6 +104,7 @@ namespace Blockiverse.Networking
             var world = worldManager.World;
             if (world != populationWorld)
             {
+                ResetGardens();
                 populationWorld = world;
                 population = null;
                 lastNpcSnapshot = -1;
@@ -103,31 +118,54 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out short sy);
             r.ReadValueSafe(out short sz);
             var survey = new BlockPosition(sx, sy, sz);
-            r.ReadValueSafe(out int seen);
-            r.ReadByteSafe(out byte accepted);
-            r.ReadByteSafe(out byte completed);
-            r.ReadByteSafe(out byte objectives);
-            r.ReadByteSafe(out byte banter);
+            r.ReadValueSafe(out ulong seen);
+            r.ReadValueSafe(out ushort accepted);
+            r.ReadValueSafe(out ushort completed);
+            r.ReadValueSafe(out ushort objectives);
+            r.ReadByteSafe(out byte garden);
             r.ReadByteSafe(out byte body);
             r.ReadByteSafe(out byte trail);
-            if (!world.Bounds.Contains(survey) || (seen >> NpcCatalog.SpeciesCount) != 0 || accepted > 127 ||
-                (completed & ~accepted) != 0 || objectives > 127 || banter > 2 || body > Survival.Inventory.DefaultSlotCount || trail > 1) return;
+            r.ReadByteSafe(out byte room);
+            if (!world.Bounds.Contains(survey) || !NpcCatalog.ValidDiscovery(seen) ||
+                ((accepted | objectives) & ~NpcCatalog.QuestMask) != 0 || (completed & ~accepted) != 0 ||
+                room > 1 || (room != 0 && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
+                garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3) return;
             var p = pendingJournal;
             p.seen = seen;
             p.accepted = accepted;
             p.completed = completed;
             p.objectives = objectives;
-            p.banter = (BanterChoice)banter;
+            p.gardenProgress = garden;
             p.bodySlot = body - 1;
             p.trailProgress = trail;
+            p.stayingAtInn = room != 0;
             bool dirty = journal == null || journal.seen != seen || journal.accepted != accepted || journal.completed != completed ||
-                journal.objectives != objectives || journal.banter != p.banter || journal.bodySlot != p.bodySlot || journal.trailProgress != trail;
-            for (int i = 0; i < p.trust.Length; i++)
+                journal.objectives != objectives || journal.gardenProgress != garden ||
+                journal.bodySlot != p.bodySlot || journal.trailProgress != trail || journal.stayingAtInn != p.stayingAtInn;
+            for (int i = 0; i < p.relationships.Length; i++)
             {
-                r.ReadByteSafe(out byte level);
-                if (level > 4) return;
-                dirty |= journal == null || journal.trust[i] != level;
-                p.trust[i] = level;
+                r.ReadByteSafe(out byte trust);
+                r.ReadByteSafe(out byte affection);
+                r.ReadByteSafe(out byte respect);
+                r.ReadByteSafe(out byte mood);
+                r.ReadByteSafe(out byte social);
+                if (trust > 100 || affection > 200 || respect > 100 || mood > (byte)NpcMood.Playful ||
+                    social > 127 || (social & 7) > 5 || (social & 96) == 96 || ((social & 32) != 0 && (social & 8) == 0)) return;
+                var state = p.relationships[i];
+                state.trust = trust;
+                state.affection = affection - 100;
+                state.respect = respect;
+                state.mood = (NpcMood)mood;
+                state.grievances = social & 7;
+                state.met = (social & 8) != 0;
+                state.promiseDue = (social & 16) != 0 ? 0 : -1;
+                state.givingSpace = (social & 32) != 0;
+                state.lastingEvents = (social & 64) != 0 ? 1 << (int)Deed.Boundary : 0;
+                var old = journal?.relationships[i];
+                dirty |= old == null || old.trust != trust || old.affection != state.affection ||
+                    old.respect != respect || old.mood != state.mood || old.grievances != state.grievances ||
+                    old.met != state.met || old.promiseDue != state.promiseDue ||
+                    old.givingSpace != state.givingSpace || old.RespectedSpace != state.RespectedSpace;
             }
             r.ReadByteSafe(out byte count);
             if (count > NpcCatalog.MaxActors || r.Length - r.Position != ViewBytes * count) return;
@@ -148,7 +186,7 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte flags);
                 var feet = new BlockPosition(x, y, z);
                 if (id <= 0 || !npcIds.Add(id) || !world.Bounds.Contains(feet) || kind >= NpcCatalog.SpeciesCount ||
-                    action > (int)NpcAction.Celebrate || facing > 7 || variant > 5 || hp > NpcCatalog.Get((NpcKind)kind).Health || flags > 63) return;
+                    action > (int)NpcAction.Celebrate || facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health || flags > 63) return;
                 npcBuffer.Add(new NpcView(id, (NpcKind)kind, feet, (NpcAction)action, facing, variant, hp, flags, light));
             }
             lastNpcSnapshot = tick;
@@ -167,6 +205,7 @@ namespace Blockiverse.Networking
             if (!ReadyForNpcs) return false;
             using var w = new FastBufferWriter(13, Allocator.Temp);
             if (++nextNpcRequest == 0) nextNpcRequest++;
+            lastRequestedActor = id;
             w.WriteValueSafe(nextNpcRequest);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteValueSafe(id);
@@ -188,7 +227,7 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out int seed);
             r.ReadValueSafe(out int id);
             r.ReadByteSafe(out byte kind);
-            if (serial == 0 || seed != populationWorld.Seed || kind > (byte)NpcRequest.Restore ||
+            if (serial == 0 || seed != populationWorld.Seed || kind > (byte)NpcRequest.Last ||
                 (npcSequences.TryGetValue(client, out uint last) && unchecked((int)(serial - last)) <= 0)) return;
             npcSequences[client] = serial;
             var result = ProcessNpcRequest(client, id, (NpcRequest)kind);
@@ -207,7 +246,9 @@ namespace Blockiverse.Networking
             if (accepted > 1 || unchecked((int)(serial - lastNpcReply)) <= 0 || unchecked((int)(nextNpcRequest - serial)) < 0 ||
                 !SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref r, 300, out string line) || r.Position != r.Length) return;
             lastNpcReply = serial;
-            NpcFeedback?.Invoke(new NpcResult(accepted == 1, line));
+            // Older replies cannot be attributed to the newest interlocutor.
+            if (serial == nextNpcRequest)
+                NpcFeedback?.Invoke(new NpcResult(accepted == 1, line, actor: lastRequestedActor));
         }
 
         void SendNpcDamage(ulong client, int amount)

@@ -16,7 +16,7 @@ ITEM_DIR = "Assets/Blockiverse/Art/Textures/Items"
 UI_DIR = "Assets/Blockiverse/Art/Sprites/UI"
 VFX_DIR = "Assets/Blockiverse/Art/Sprites/VFX"
 ATLAS_COLUMNS = 16
-# 16x10 = 160 slots for 97 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
+# 16x10 = 160 slots for 98 used. Mirrored by BlockVisualAtlas.Columns/Rows in C#.
 #
 # COLUMNS IS 16 SO A TILE INDEX IS ITS OWN COORDINATE IN HEX: index = row << 4 | column, so
 # 0x63 is row 6, column 3. That is why the indices below are written as hex -- in decimal the
@@ -130,6 +130,7 @@ BLOCKS = [
     ("rootsoil_side", 0x5E, (70, 51, 35), (148, 94, 53), "roots", 631),
     ("branchwood_log_end", 0x5F, (143, 91, 45), (220, 161, 82), "rings", 641),
     ("smooth_branchwood_end", 0x60, (145, 94, 49), (218, 158, 81), "rings", 643),
+    ("pond_basket", 0x61, (92, 63, 40), (249, 190, 98), "pond_weave", 647),
 ]
 
 FOLIAGE_TILE_NAMES = frozenset(
@@ -232,6 +233,88 @@ ITEMS = [
     ("bronze_guard", (177, 84, 45), (99, 225, 175), "guard"),
     ("deepsteel_striker", (77, 97, 152), (159, 236, 255), "striker"),
     ("deepsteel_guard", (77, 97, 152), (159, 236, 255), "guard"),
+    ("garden_compost", (128, 84, 56), (181, 205, 90), "field:soil"),
+    ("potters_ochre", (214, 107, 56), (255, 190, 103), "field:soil"),
+    ("ridge_mica", (167, 224, 219), (226, 255, 255), "field:facets"),
+    ("lake_pearl", (231, 212, 185), (255, 254, 218), "field:pearl"),
+    ("brine_glaze", (59, 188, 165), (148, 230, 206), "field:flask"),
+    ("windglass", (73, 155, 174), (137, 233, 214), "field:facets"),
+    ("frost_dye", (145, 195, 238), (221, 251, 255), "field:flask"),
+    ("waterproof_stake_lamp", (50, 140, 139), (255, 194, 54), "field:lamp"),
+    ("planting_peg", (135, 85, 52), (81, 209, 174), "field:peg"),
+    ("spring_stew", (221, 148, 61), (135, 207, 71), "field:stew"),
+    ("berry_cordial", (180, 60, 94), (241, 116, 161), "field:flask"),
+    ("route_board", (138, 76, 43), (233, 177, 84), "field:board"),
+    ("pond_basket", (189, 117, 58), (163, 223, 200), "field:basket"),
+    ("net_float", (230, 101, 59), (252, 231, 182), "field:float"),
+    ("roasted_copperroot", (188, 78, 39), (252, 166, 67), "field:roots"),
+    ("brushbean_porridge", (211, 179, 128), (126, 172, 79), "field:stew"),
+    ("roasted_squash", (221, 118, 33), (253, 215, 112), "field:squash"),
+    ("roasted_turnip", (185, 110, 93), (255, 228, 173), "field:turnip"),
+    ("cooked_cap", (175, 83, 44), (215, 149, 86), "field:mushroom"),
+    ("cooked_pebblewort", (151, 103, 68), (211, 119, 54), "field:leaves"),
+    ("dried_kelp", (89, 109, 60), (181, 167, 82), "field:ribbons"),
+    ("dried_brine_lace", (194, 133, 72), (233, 196, 128), "field:fan"),
+    ("violet_ink", (81, 50, 119), (165, 133, 217), "field:flask"),
+    ("scarlet_dye", (185, 34, 47), (255, 138, 85), "field:flask"),
+    ("cave_dye", (83, 98, 119), (184, 171, 196), "field:flask"),
+    ("tassel_trim", (114, 175, 207), (229, 246, 252), "field:fringe"),
+    ("candle_trim", (205, 131, 37), (249, 224, 116), "field:fringe"),
+    ("pearl_inlay", (83, 141, 145), (255, 236, 207), "field:tile"),
+    ("painted_tile", (181, 76, 44), (245, 188, 70), "field:tile"),
+    ("glazed_tile", (19, 118, 139), (103, 213, 210), "field:tile"),
+    ("windglass_inlay", (35, 89, 125), (132, 255, 229), "field:tile"),
+    ("dried_salt_buttons", (216, 126, 76), (255, 187, 133), "field:beads"),
+    ("mirror_inlay", (85, 73, 121), (214, 243, 255), "field:tile"),
+    ("garden_kit", (153, 82, 49), (88, 171, 106), "field:kit"),
+    ("copperroot_seed", (211, 104, 53), (226, 159, 128), "field:seed"),
+    ("copperroot", (211, 104, 53), (226, 159, 128), "field:roots"),
+    ("brushbean_seed", (106, 156, 67), (161, 192, 137), "field:seed"),
+    ("brushbean", (106, 156, 67), (161, 192, 137), "field:beans"),
+    ("goldcap_seed", (249, 173, 25), (249, 202, 110), "field:seed"),
+    ("goldcap_squash", (249, 173, 25), (249, 202, 110), "field:squash"),
+    ("loomflax_seed", (87, 124, 206), (149, 172, 223), "field:seed"),
+    ("loomflax", (87, 124, 206), (149, 172, 223), "field:flower"),
+    ("rime_turnip_seed", (198, 162, 231), (218, 195, 238), "field:seed"),
+    ("rime_turnip", (198, 162, 231), (218, 195, 238), "field:turnip"),
+    ("cap_spore_patch", (244, 146, 65), (246, 186, 135), "field:seed"),
+    ("deeplamp_cap", (244, 146, 65), (246, 186, 135), "field:mushroom"),
+    ("brook_ribbon", (64, 158, 102), (135, 193, 158), "field:cut_ribbons"),
+    ("brook_ribbon_reed", (64, 158, 102), (135, 193, 158), "field:ribbons"),
+    ("pebblewort", (201, 84, 70), (220, 147, 138), "field:cut_leaves"),
+    ("pebblewort_leaves", (201, 84, 70), (220, 147, 138), "field:leaves"),
+    ("brine_lace", (229, 165, 55), (237, 197, 129), "field:cut_fan"),
+    ("brine_lace_frond", (229, 165, 55), (237, 197, 129), "field:fan"),
+    ("tide_kelp", (115, 148, 71), (166, 187, 139), "field:cut_ribbons"),
+    ("tide_kelp_blade", (115, 148, 71), (166, 187, 139), "field:ribbons"),
+    ("anchor_cress", (172, 219, 83), (202, 231, 146), "field:cut_leaves"),
+    ("anchor_cress_clipping", (172, 219, 83), (202, 231, 146), "field:leaves"),
+    ("button_lily", (255, 195, 81), (253, 216, 145), "field:cut_lily"),
+    ("button_lily_bud", (255, 195, 81), (253, 216, 145), "field:lily"),
+    ("bluewater_moss", (44, 190, 166), (122, 213, 198), "field:cut_moss"),
+    ("bluewater_moss_mat", (44, 190, 166), (122, 213, 198), "field:moss"),
+    ("glassleaf_eelgrass", (134, 212, 205), (178, 226, 222), "field:cut_blades"),
+    ("glassleaf_eelgrass_leaf", (134, 212, 205), (178, 226, 222), "field:blades"),
+    ("salt_buttons", (255, 169, 121), (253, 200, 170), "field:cut_beads"),
+    ("salt_buttons_beads", (255, 169, 121), (253, 200, 170), "field:beads"),
+    ("mirror_fan", (177, 200, 217), (205, 219, 230), "field:cut_fan"),
+    ("mirror_fan_frond", (177, 200, 217), (205, 219, 230), "field:fan"),
+    ("pearlwort", (231, 218, 171), (238, 230, 201), "field:cut_leaves"),
+    ("pearlwort_tips", (231, 218, 171), (238, 230, 201), "field:leaves"),
+    ("silt_fan", (178, 131, 84), (205, 176, 147), "field:cut_fan"),
+    ("silt_fan_clipping", (178, 131, 84), (205, 176, 147), "field:fan"),
+    ("coldstream_tassel", (211, 237, 245), (226, 242, 247), "field:cut_fringe"),
+    ("coldstream_tassel_trim", (211, 237, 245), (226, 242, 247), "field:fringe"),
+    ("inkroot", (146, 68, 178), (186, 137, 205), "field:cut_roots"),
+    ("inkroot_stem", (146, 68, 178), (186, 137, 205), "field:roots"),
+    ("cave_needle", (61, 133, 91), (133, 177, 151), "field:cut_blades"),
+    ("cave_needle_stem", (61, 133, 91), (133, 177, 151), "field:blades"),
+    ("crown_bladderweed", (210, 156, 84), (225, 192, 147), "field:cut_pod"),
+    ("crown_bladderweed_pod", (210, 156, 84), (225, 192, 147), "field:pod"),
+    ("candle_thread", (229, 188, 68), (237, 212, 137), "field:cut_fringe"),
+    ("candle_thread_trim", (229, 188, 68), (237, 212, 137), "field:fringe"),
+    ("scarlet_brinebrush", (198, 56, 58), (218, 130, 131), "field:cut_spikes"),
+    ("scarlet_brinebrush_branch", (198, 56, 58), (218, 130, 131), "field:spikes"),
 ]
 
 
@@ -483,6 +566,11 @@ def block_pixel(base, accent, pattern, seed, x, y):
     elif pattern == "tilled":
         factor += 0.30 if x % 8 <= 2 or h % 17 == 0 else 0.0
         dark = x % 8 == 0 or h % 10 == 0
+    elif pattern == "pond_weave":
+        # Split willow over dark uprights with a lighter binding at the rim.
+        braid = (x + (y // 5 % 2) * 4) % 8
+        factor += .42 if braid in (1, 2, 3) or y < 3 or y > last - 4 else .18
+        dark = (y % 5 == 0 and braid not in (0, 1)) or braid == 7
     elif pattern == "basket":
         factor += 0.38 if (x + y) % 8 <= 2 or (x - y) % 8 <= 2 else 0.0
         dark = x % 8 == 0 or y % 8 == 0
@@ -726,6 +814,9 @@ def field_gear_icon(base, accent, shape):
 
 def make_item_icon(item):
     _, base, accent, shape = item
+    if shape.startswith("field:"):
+        from living_icons import draw
+        return draw(item[0], base, accent, shape[6:])
     if shape in ("guard", "striker"):
         return field_gear_icon(base, accent, shape)
     image = empty_image(64, 64)

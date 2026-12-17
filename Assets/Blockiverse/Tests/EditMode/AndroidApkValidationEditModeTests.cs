@@ -12,6 +12,34 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class AndroidApkValidationEditModeTests
     {
+        [TestCase("0.1.0-alpha.run43.1.123abcd", true)]
+        [TestCase("0.1.0-beta.run43.1.123abcd", false)]
+        [TestCase("0.1.0", false)]
+        [TestCase(null, false)]
+        public void OnlySignedAlphaVersionEnablesInvitations(string version, bool expected) =>
+            Assert.AreEqual(expected, BlockiverseBuildSmoke.IsAlphaVersion(version));
+
+        [Test]
+        public void AlphaInvitationBindsTheBearerAndCertificateToTheUsbRoute()
+        {
+            var ticket = new Blockiverse.UI.NpcStoryInvite
+            {
+                invite = "bv_" + new string('a', 64),
+                certificateSha256 = new string('c', 64),
+                endpoint = "https://127.0.0.1:8746/v1/talk"
+            };
+            const string verifier = "b1082ee75fa5ed39d19444675403f68dca7268dbe2ffe8b9631e68488339b450";
+            Assert.IsTrue(ticket.MatchesAlpha(verifier));
+            ticket.endpoint = "https://127.0.0.1:8747/v1/talk";
+            Assert.IsFalse(ticket.MatchesAlpha(verifier));
+            ticket.endpoint = "https://127.0.0.1:8746/v1/talk";
+            ticket.invite = "bv_" + new string('b', 64);
+            Assert.IsFalse(ticket.MatchesAlpha(verifier));
+            ticket.invite = "bv_" + new string('a', 64);
+            ticket.certificateSha256 = new string('d', 64);
+            Assert.IsFalse(ticket.MatchesAlpha(verifier));
+        }
+
         [Test]
         public void QuestPlayerRequiresAnExplicitEngineDiagnosticsOptOut()
         {
@@ -48,6 +76,33 @@ namespace Blockiverse.Tests.EditMode
             }
             keys.Add("DEBUG_MODE_ON");
             Assert.That(AndroidShaderValidation.IsQuestAvatarVariant(keys, material), Is.False);
+        }
+
+        [Test]
+        public void OnlyExplicitDevelopmentPilotRequestsOptionalMicrophoneAfterDisclosure()
+        {
+            const string internet = "uses-permission: name='android.permission.INTERNET'\n";
+            const string mic = "uses-permission: name='android.permission.RECORD_AUDIO'\n";
+            const string feature = "  E: uses-feature (line=33)\n    A: android:name(0x01010003)=\"android.hardware.microphone\"\n" +
+                "    A: android:required(0x0101028e)=(type 0x12)0x0\n";
+            const string flag = "  E: meta-data (line=48)\n    A: android:name(0x01010003)=\"unityplayer.SkipPermissionsDialog\"\n" +
+                "    A: android:value(0x01010024)=(type 0x12)";
+            string ordinary = flag + "0x0\n";
+            string pilot = feature + flag + "0xffffffff\n";
+            AndroidApkValidation.VerifyNetworkPermissions(internet);
+            AndroidApkValidation.VerifyPermissions(internet + mic, true);
+            AndroidApkValidation.VerifyPromptPolicy(ordinary, false);
+            AndroidApkValidation.VerifyPromptPolicy(pilot, true);
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyNetworkPermissions(internet + mic));
+            foreach (string invalid in new[] { internet, mic, internet + mic + mic,
+                internet + mic.Replace("permission:", "permission-sdk-23:"),
+                internet + mic + mic.Replace("RECORD_AUDIO", "CAMERA") })
+                Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPermissions(invalid, true));
+            foreach (string invalid in new[] { ordinary, feature + ordinary, feature + pilot, flag + "0xffffffff",
+                pilot.Replace("(type 0x12)0x0", "(type 0x12)0xffffffff"),
+                pilot.Replace("android:required", "android:unrelated"), "" })
+                Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(invalid, true));
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(pilot, false));
         }
 
         [TestCase("RECORD_AUDIO")]

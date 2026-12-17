@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Water animals](README.md)
 
-**Expansion proposal · wave B**
-
 A tiny russet crustacean with fan-shaped tail plates.
 
 ## Where to find it
@@ -19,3 +17,7 @@ Hovers near a fixed patch and darts back to cover if disturbed.
 Look for Shellgrit or Brightsalt near established colonies. Observation only.
 
 See also [Brightsalt](../raw-materials/brightsalt.md), [Shellgrit](../raw-materials/shellgrit.md).
+
+<!-- Game registry -->
+
+Russet fans return to shell deposits.

@@ -207,7 +207,7 @@ namespace Blockiverse.Tests.EditMode
 
             for (int seed = 1; seed <= 6 && !foundFluid; seed++)
             {
-                VoxelWorld world = GenerateSurvivalWorld(seed);
+                var (world, preset, _) = GenerateSurvivalPreset(seed);
                 int fluidBelowTable = 0;
                 int fluidAtOrAboveTable = 0;
 
@@ -221,10 +221,19 @@ namespace Blockiverse.Tests.EditMode
                             if (block != BlockRegistry.Freshwater && block != BlockRegistry.Brine)
                                 continue;
 
-                            if (y < WorldConstants.SeaLevel)
-                                fluidBelowTable++;
-                            else
-                                fluidAtOrAboveTable++;
+                            // Spring pools and masonry cisterns are individually
+                            // sealed structures, independent of the terrain flood.
+                            if (IsBasin(preset.Sites, x, y, z, block))
+                            {
+                                foreach (var d in BasinWalls)
+                                {
+                                    var wall = world.GetBlock(new BlockPosition(x + d.X, y + d.Y, z + d.Z));
+                                    Assert.That(wall == block || BlockRegistry.Default.Get(wall).IsSolid, Is.True,
+                                        $"Seed {seed}: leaking basin at {x},{y},{z} toward {d}.");
+                                }
+                            }
+                            else if (y < WorldConstants.SeaLevel) fluidBelowTable++;
+                            else fluidAtOrAboveTable++;
                         }
                     }
                 }
@@ -236,6 +245,27 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(foundFluid, Is.True,
                 "Expected at least one scanned seed to flood columns below sea level (§5.4).");
+        }
+
+        static readonly BlockPosition[] BasinWalls =
+        {
+            new(0, -1, 0), new(-1, 0, 0), new(1, 0, 0), new(0, 0, -1), new(0, 0, 1)
+        };
+
+        static bool IsBasin(WorldSites sites, int x, int y, int z, BlockId fluid)
+        {
+            foreach (var p in sites.Pools)
+            {
+                int dx = x - p.X, dz = z - p.Z;
+                if (dx * dx + dz * dz < 25 && y < p.Y && y >= p.Y - 5) return true;
+            }
+            if (fluid == BlockRegistry.Freshwater && sites.TryFind(WorldSites.Village, out var v))
+                return x - v.X is >= 4 and <= 9 && z - v.Z is >= 5 and <= 9 &&
+                    y - v.Y < 0 && y - v.Y >= (z - v.Z == 5 ? -1 : -2);
+            if (fluid == BlockRegistry.Brine && sites.TryFind(WorldSites.Market, out var m))
+                return x - m.X is >= 11 and <= 14 && z - m.Z is >= -6 and <= -3 &&
+                    y - m.Y < 0 && y - m.Y >= 10 - (x - m.X);
+            return false;
         }
 
         [Test]

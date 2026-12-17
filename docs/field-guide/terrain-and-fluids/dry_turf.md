@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Dry surface ground.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Use a spade.
 ## Uses and field notes
 
 Warm-region landscaping.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Spade (faster)
+
+Drops · [Loose Loam](../terrain-and-fluids/loose_loam.md) ×1, [Drygrass Seed](../planting-stock/drygrass_seed.md) ×1 (10%)

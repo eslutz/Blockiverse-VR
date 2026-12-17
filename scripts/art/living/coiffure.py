@@ -3,7 +3,18 @@
 import numpy as np
 from anatomy import pebble
 from studio import HAIR, METAL, angles, bell, curve, fade, mix, pi, rgb, vec
-from wardrobe import BRAM, DELLA, DYES, GARDEN, IRI, KATE, NELL, dyes
+from wardrobe import (
+    BEN,
+    BRAM,
+    DELLA,
+    IRI,
+    KATE,
+    MARA,
+    NELL,
+    OWEN,
+    TESS,
+    dyes,
+)
 
 STYLES = {
     DELLA: ("braid", "pony", "chignon", "crown"),
@@ -11,10 +22,8 @@ STYLES = {
 }
 
 
-def cap(m, color, close):
-    u, v = angles(
-        m.select(30, 20, 13) if not close else m.select(18, 12, 8), m.select(12, 8, 5)
-    )
+def cap(m, color):
+    u, v = angles(m.select(30, 20, 13), m.select(12, 8, 5))
     a = 2 * pi * (u - 0.5)
     edge = (
         0.998
@@ -27,7 +36,9 @@ def cap(m, color, close):
         edge -= 0.46 * bell(abs(a), 1.23, 0.45)
     if m.name == KATE:
         edge -= 0.083 * bell(a, 0, 0.73)
-    b = 0.018 + v * edge
+    if m.name == MARA:
+        edge -= 0.15 * bell(a, 0, 0.46) + 0.174 * bell(abs(a), 1.24, 0.21)
+    b = (0.0001 if m.name == MARA else 0.018) + v * edge
     k = 1 + 0.022 * np.sin(14 * a + 3 * v) + 0.026 * np.cos(11 * a - 2 * v)
     if m.name == KATE:
         k = 1 + (k - 1) * 0.28
@@ -301,15 +312,26 @@ def build(m, style):
     m.bone = "Head"
     m.group("hair")
     color = dyes(m.name, style)[1]
-    cap(m, rgb(color) * 0.83, m.name not in DYES)
+    if m.name in (MARA, OWEN):
+        import kettle
+
+        if m.name == OWEN:
+            kettle.silver(m, color)
+        else:
+            cap(m, rgb(color) * 0.985)
+            kettle.waves(m, color)
+        return
+    cap(m, rgb(color) * 0.83)
     if m.name == NELL:
         puff(m, color)
+    elif m.name in (BEN, TESS):
+        import trades
+
+        trades.cropped(m, color)
     elif m.name in (IRI, BRAM):
         brushed(m, color, m.name == BRAM)
     elif m.name in STYLES:
         tied(m, color, STYLES[m.name][style])
-    else:
-        work_hair(m, color, style)
 
 
 def plait(m, path, color, turns, normal=(0, 0, 1), drape=False):
@@ -647,132 +669,3 @@ def tied(m, color, style):
                 normal=(-1, 0, 0.42),
                 swatch="hair",
             )
-
-
-def work_hair(m, color, style):
-    if style == 0:
-        m.oval(
-            (0, 153.1, -11.92),
-            (6.09, 5.26, 5.5),
-            m.select(12, 9, 6),
-            m.select(8, 6, 4),
-            color=color,
-            mat=HAIR,
-            swatch="hair",
-        )
-    if style == 4:
-        for x in (-7.41, -3.81, 0, 3.81, 7.41):
-            z = -10.1 + 0.12 * x * x
-            lock(
-                m,
-                [
-                    (x, 159, z, 2.33, 1.76),
-                    (x * 1.14, 154, z - 1.14, 3.14, 2.08),
-                    (x * 1.21, 146, z - 1.57, 2.98, 2.46),
-                    (x * 1.42, 141, z + 0.84, 2.57, 1.96),
-                    (x * 1.34, 139 + 1.07 * np.sin(x), z + 1.76, 0.28, 0.21),
-                ],
-                rgb(color) * 1.12,
-                drape=True,
-            )
-    for s in [-1, 1]:
-        hat = m.name == GARDEN
-        lock(
-            m,
-            [
-                (0, 161.03 if hat else 161.92, 7.91, 1.83, 1.12),
-                (
-                    s * 4.1,
-                    160.67 if hat else 163.5,
-                    8.36 if hat else 9.03,
-                    1.67 if hat else 2.72,
-                    1.15 if hat else 1.76,
-                ),
-                (s * 8.81, 159.08, 5.16, 2.05, 1.37),
-                (s * 9.38, 154.68, 1.87, 1.02, 0.8),
-                (s * 8.53, 151.44, 2.94, 0.07, 0.04),
-            ],
-            rgb(color) * 1.23,
-        )
-    if style == 3:
-        plait(
-            m,
-            [
-                (0, 154, -8, 3.96),
-                (0, 146, -11, 3.63),
-                (1, 136, -13, 3.36),
-                (2, 124, -16, 1.68),
-            ],
-            1.13 * rgb(color),
-            2.37,
-            drape=True,
-        )
-    if m.name == GARDEN:
-        # Curved straw brim, ribbon and a pinched crown.
-        u, v = angles(m.select(24, 16, 10), 9)
-        a = (u - 0.5) * 2 * pi
-        r = np.interp(
-            v,
-            np.arange(10) / 9,
-            [9.0, 16.57, 16.63, 11.74, 11.39, 11.71, 10.11, 9.24, 7.64, 0.04],
-        )
-        y = np.interp(
-            v,
-            np.arange(10) / 9,
-            [160, 160.12, 160.61, 162, 162.74, 164.73, 168.11, 170.16, 170.72, 170.41],
-        )
-        y += (np.cos(2 * a) * -1.21 - 0.79 * np.sin(3 * a)) * fade(r, 11.9, 16.77)
-        y += np.array([0.77, -0.37, 0.34, 1.63, -0.76, 0.19])[style] * fade(r, 11.9, 16)
-        r += np.array([1.04, -0.73, 0.51, -0.06, -1.17, 0.041])[style] * fade(
-            r, 11.9, 16
-        )
-        p = vec(r * np.sin(a), y, -1.26 + r * 1.09 * np.cos(a))
-        shade = mix(
-            rgb("e8b15f"),
-            rgb(["387053", "b54e23", "78452a"][style % 3]),
-            ((v > 0.43) & (v < 0.61))[..., None],
-        )
-        m.surface(p, closed=True, swatch="weave", color=shade)
-        if m.detail:
-            m.strand(p[1], 0.37, "cf8035", 4)
-            if style % 2 == 0:
-                center = np.array((7.91, 163.34, 8.18))
-                for i in range(5):
-                    t = i * 2 * pi / 5
-                    m.oval(
-                        center + [np.sin(t), np.cos(t), -0.4 * np.sin(t)],
-                        (0.68, 1.21, 0.73),
-                        6,
-                        4,
-                        color="ffe8a3" if style != 4 else "dc8451",
-                        rot=-t,
-                    )
-                pebble(
-                    m, center + [0.26, 0, 0.51], (0.94, 0.96, 0.74), "ff981c", mat=METAL
-                )
-    elif style in (1, 2, 5):
-        for i in range(3):
-            lock(
-                m,
-                [
-                    (-7 + i * 4, 160.34, 7, 1.82, 1.36),
-                    (-4 + i * 3.81, 166.42, 7.67, 3.19, 2.21),
-                    (-1 + i * 3.29, 168.23, 0, 2.88, 2.26),
-                    (i * 2.91, 165, -6, 0.66, 0.79),
-                ],
-                1.19 * rgb(color),
-                axis=(0, 1, 0),
-            )
-    else:
-        m.sweep(
-            [
-                (0, 160.04, -1, 9.98, 11.62),
-                (0, 161.12, -1, 11.16, 11.48),
-                (0, 164.31, -1, 10.57, 10.89),
-                (0, 165.46, -1, 9.14, 9.15),
-            ],
-            m.select(18, 13, 9),
-            5,
-            swatch="border",
-            horizontal=True,
-        )

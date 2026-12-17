@@ -268,8 +268,9 @@ def metadata():
     people = {p["id"]: p for p in journal["people"]}
     defs = (actors / "Scripts/Npc/NpcCatalog.cs").read_text(encoding="utf-8")
     result = {}
-    for key, title, height, habitat, field in re.findall(
-        r'new\("([a-z_]+)", "([^"]+)", ([\d.]+)f, "([^"]+)", "([^"]+)"', defs
+    for family, key, title, height, habitat, field in re.findall(
+        r'new\(NpcKind\.\w+, NpcFamily\.(\w+), "([a-z_]+)", "([^"]+)", ([\d.]+)f, "([^"]+)", "([^"]+)"',
+        defs,
     ):
         if key not in CATALOG:
             continue
@@ -280,7 +281,7 @@ def metadata():
             "Workers"
             if key in WORKERS
             else "Wildlife"
-            if key in ("tuftback", "sailbill", "siftfoot", "chimehorn")
+            if family in ("Land", "Water", "Air")
             else "Night"
         )
         role, info = habitat, field
@@ -338,12 +339,81 @@ def animated(data, larger, fps, clips):
     return packet
 
 
+INN_COMPARISONS = {
+    "mara_finch": "della_fen",
+    "della_fen": "mara_finch",
+    "owen_brook": "bram_holt",
+    "bram_holt": "owen_brook",
+}
+
+EXTRAS = (
+    "Review.html",
+    "Creatures.html",
+    "Creature-photos.html",
+    "Copper-Kettle.png",
+    "Copper-Kettle-faces.png",
+    "Look-03.png",
+    "Look-03-in-game.png",
+    "Village-men.png",
+    "Village-faces.html",
+    "Voices.html",
+    "Range.html",
+    "Dialogue.html",
+    "Blockiverse-voices.wav",
+    "Blockiverse-voices.mp4",
+    "Blockiverse-stories.mp4",
+    "Blockiverse-walk.mp4",
+    "World.html",
+    "Journal.html",
+    "People-of-Blockiverse.pdf",
+    "Blockiverse-Field-Guide.pdf",
+)
+
+
 def archive(page, assets):
     # Only include this build's links. Exclude experiments, saves and raw frames.
     target = REVIEW / "Blockiverse-3D.zip"
     with ZipFile(target, "w", compression=ZIP_DEFLATED, compresslevel=5) as bundle:
         bundle.write(page, page.name)
         bundle.write(REVIEW / "Lineup.html", "Lineup.html")
+        linked = {
+            "Range.html": "Voices.html",
+            "Blockiverse-voices.mp4": "Dialogue.html",
+            "Blockiverse-stories.mp4": "Voices.html",
+            "Blockiverse-walk.mp4": "World.html",
+        }
+        for extra in EXTRAS:
+            file = REVIEW / extra
+            if not file.is_file():
+                continue
+            if extra in linked:
+                viewer = REVIEW / linked[extra]
+                if not viewer.is_file() or extra not in viewer.read_text(
+                    encoding="utf-8"
+                ):
+                    continue
+            bundle.write(file, extra)
+        if (REVIEW / "Faces.html").is_file():
+            bundle.write(REVIEW / "Faces.html", "Faces.html")
+            face_page = (REVIEW / "Faces.html").read_bytes()
+            for version in ("", "Before"):
+                for key in [*NAMED, *WORKERS]:
+                    for image in sorted(
+                        (REVIEW / "Faces" / version / key).glob("*.png")
+                    ):
+                        if re.fullmatch(
+                            r"[0-5]-(front|turn|side|back|ee|oo|ah|closed)\.png",
+                            image.name,
+                        ):
+                            bundle.write(image, image.relative_to(REVIEW))
+            if b'"turns":true' in face_page:
+                bundle.write(REVIEW / "Villager-turns.mp4", "Villager-turns.mp4")
+            if b'"pdf":true' in face_page:
+                bundle.write(REVIEW / "Face-review.pdf", "Face-review.pdf")
+            if b'"comparison":true' in face_page:
+                bundle.write(REVIEW / "Mouth-widths.mp4", "Mouth-widths.mp4")
+            if b'"chapters":[' in face_page:
+                bundle.write(REVIEW / "Resident-Lip-Sync.mp4", "Resident-Lip-Sync.mp4")
         for item in assets.values():
             files = [entry["file"] for entry in item["styles"]]
             files.extend(item["links"].values())
@@ -351,11 +421,20 @@ def archive(page, assets):
                 bundle.write(REVIEW / file, file)
         bundle.writestr(
             "Start here.txt",
-            "Extract all files and open Lineup.html in a WebGL 2 browser.\r\n"
+            "Extract all files. Open Review.html for the full site if included.\r\n"
+            "Open Creatures.html for Survival photos, motion and field sounds.\r\n"
+            "Open Creature-photos.html for all the images and calls in a smaller file.\r\n"
+            "Open Faces.html to compare smiles and work hats. Select a face, then Inspect in 3D to turn that model.\r\n"
+            "Open Lineup.html in a WebGL 2 browser to start with the cast.\r\n"
             "Select a resident to focus or compare any pair at matching scale. "
             "Open Inspect.html for individual models, workers, wildlife and night creatures.\r\n"
             "Select a group and a character. Drag to orbit, scroll to zoom, and right-drag to pan. "
             "Select an action to replay poses captured from Unity when those files are available.\r\n"
+            "Open Dialogue.html for Unity performances and Voices.html to compare all recordings.\r\n"
+            "Choose a connection in Voices.html to hear both sides or watch the matching chapter when included.\r\n"
+            "Open Range.html to compare emotions and hear the cast read fresh test lines.\r\n"
+            "Journal.html links to the game profiles, recordings, materials, recipes and print guides.\r\n"
+            "Use World.html for the Unity walkthrough and recorded gameplay scenarios. These examples cannot change a save.\r\n"
             f"Clara's fit {clara.FIT} matches the game. Fit 0 is the fuller end and 200 the smaller end.\r\n"
             "The rigged GLBs contain the high-detail meshes. The default style is the bare file name. "
             "The other looks have a suffix. WebGL and GLB lighting may differ from the Unity captures.\r\n",
@@ -439,12 +518,14 @@ def main():
                 item["styles"].append({"label": label, "file": filename + ".glb"})
             files = {
                 "In game": "-game.png",
+                "Second angle": "-field.png",
                 "Motion": ".mp4",
                 "Views": "-views.png",
                 "Fit": "-fit.png",
                 "Pack": "-pack.png",
                 "Pack in game": "-back.png",
                 "Portrait": "-portrait.png",
+                "Hair": "-hair.png",
                 "Actions": "-actions.png",
                 "Styles": "-styles.png",
                 "Detail levels": "-lods.png",
@@ -454,6 +535,31 @@ def main():
                 for label, ext in files.items()
                 if (REVIEW / (name + ext)).is_file()
             }
+            item["review"] = {
+                label: file + "#" + name
+                for label, file in (
+                    ("Voices", "Voices.html"),
+                    ("Auditions", "Dialogue.html"),
+                    ("Journal", "Journal.html"),
+                    ("Playtest", "World.html"),
+                )
+                if (name in NAMED or label == "Journal") and (REVIEW / file).is_file()
+            }
+            if (
+                item["group"] in ("Wildlife", "Night")
+                and (REVIEW / "Creatures.html").is_file()
+            ):
+                item["review"]["Fieldbook"] = "Creatures.html#" + name
+            if name in INN_COMPARISONS:
+                peer = INN_COMPARISONS[name]
+                label = "Compare with " + peer.split("_")[0].title()
+                item["review"][label] = f"Lineup.html#{name},{peer}"
+                for label, filename in (
+                    ("Heights", "Copper-Kettle.png"),
+                    ("Faces", "Copper-Kettle-faces.png"),
+                ):
+                    if (REVIEW / filename).is_file():
+                        item["review"][label] = filename
             if name == "kate_rowan":
                 for label, shot in {
                     "Piercings": "Kate-piercings.png",

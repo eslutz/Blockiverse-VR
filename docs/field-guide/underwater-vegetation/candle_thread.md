@@ -1,8 +1,6 @@
 # Candle Thread
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A fine gold plant whose tips resemble candle flames.
 
@@ -17,3 +15,23 @@ Attach a fragment at light 6–8 and clip the threads. Flowing cells suspend gro
 ## Uses
 
 Produces gold textile trim. Its bright tips are decorative.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Candle Thread Fragment](../underwater-vegetation/candle_thread.md)
+
+Ground · Shingle Gravel
+
+Water · Still Freshwater, 1–3 blocks deep
+
+Light · 6–8
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Candle Thread Trim](../harvests/candle_thread_trim.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

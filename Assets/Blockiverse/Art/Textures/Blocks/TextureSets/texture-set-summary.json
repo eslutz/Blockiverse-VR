@@ -1,22 +1,22 @@
 {
-  "textureCount": 100,
+  "textureCount": 101,
   "sets": {
     "original": {
-      "sourceCount": 100
+      "sourceCount": 101
     },
     "enhanced": {
-      "sourceCount": 100
+      "sourceCount": 101
     },
     "grove": {
-      "sourceCount": 100
+      "sourceCount": 101
     },
     "ai_simplified": {
-      "sourceCount": 100,
+      "sourceCount": 101,
       "missingCount": 0,
       "missingPromptManifest": "ai_simplified/missing-prompts.json"
     },
     "ai": {
-      "sourceCount": 100,
+      "sourceCount": 101,
       "missingCount": 0,
       "missingPromptManifest": "ai/missing-prompts.json"
     }

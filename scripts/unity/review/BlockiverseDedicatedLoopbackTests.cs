@@ -141,6 +141,9 @@ namespace Blockiverse.Tests.PlayMode
                 var keeper = inventory.VisibleNpcs.Single(a => a.Kind == NpcKind.Nell);
                 Assert.That(inventory.ExportPopulation(), Is.Null);
                 Assert.That(inventory.Journal, Is.Not.Null);
+                Assert.That(inventory.Journal.relationships, Has.Length.EqualTo(NpcCatalog.PeopleCount));
+                Assert.That(inventory.AdultSoloAvailable, Is.False);
+                Assert.That(inventory.CanSpeakLocally(keeper.Id, NpcKind.Nell), Is.False);
                 if (visit == 1)
                 {
                     var rig = Object.FindAnyObjectByType<BlockiverseInputRig>();
@@ -171,11 +174,21 @@ namespace Blockiverse.Tests.PlayMode
                         Debug.Log($"[Dedicated loopback] Reached {origin.Camera.transform.position} at {inventory.ActorSample}.");
                         Assert.That(inventory.Journal.Knows(NpcKind.Nell), Is.True, "Server did not observe the walk to Nell.");
                         Assert.That(inventory.TryInteractNpc(keeper.Id, NpcRequest.Talk), Is.True);
-                        while (inventory.Journal.trust[0] == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+                        while (!inventory.Journal.Feelings(NpcKind.Nell).met && Time.realtimeSinceStartup < deadline)
+                            yield return null;
+                        Assert.That(inventory.Journal.Feelings(NpcKind.Nell).affection, Is.Zero,
+                            "Talking alone should not earn affection.");
+                        Assert.That(inventory.TryInteractNpc(keeper.Id, NpcRequest.Appreciate), Is.True);
+                        while (inventory.Journal.Feelings(NpcKind.Nell).affection == 0 && Time.realtimeSinceStartup < deadline)
+                            yield return null;
                     }
                     finally { rig.CharacterController.enabled = motor; }
                 }
-                Assert.That(inventory.Journal.trust[0], Is.EqualTo(1), "Private progress must survive reconnect.");
+                var opinion = inventory.Journal.Feelings(NpcKind.Nell);
+                Assert.That(opinion.met, Is.True, "Private progress must survive reconnect.");
+                Assert.That(opinion.affection, Is.Positive, "Server treatment must survive reconnect.");
+                Assert.That(inventory.Journal.Feelings(NpcKind.Bram).affection, Is.Zero);
+                Assert.That(opinion.interest, Is.Zero);
                 Debug.Log($"[Dedicated loopback] Visit {visit} saw Nell and received the correct private journal.");
                 yield return null;
                 var bookmark = BlockiverseServerBookmarkStore.Find(endpoint);

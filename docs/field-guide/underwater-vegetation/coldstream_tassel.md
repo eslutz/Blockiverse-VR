@@ -1,8 +1,6 @@
 # Coldstream Tassel
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A frost-tolerant plant with white tassels below the surface.
 
@@ -17,3 +15,23 @@ Anchor a cutting at light 6+. Keep it submerged in liquid water. Ice suspends gr
 ## Uses
 
 Weave clipped tassels into pale trim. No automatic insulation benefit.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Coldstream Tassel Cutting](../underwater-vegetation/coldstream_tassel.md)
+
+Ground · River Silt
+
+Water · Still Freshwater, 1–3 blocks deep
+
+Light · 6–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Coldstream Tassel Trim](../harvests/coldstream_tassel_trim.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

@@ -19,9 +19,11 @@ namespace Blockiverse.Gameplay
             int faceCount,
             List<Vector2> fluidVertexData = null,
             List<int> cutoutTriangles = null,
-            List<Vector3> normals = null)
+            List<Vector3> normals = null,
+            List<int> glassTriangles = null)
         {
             CutoutTriangles = cutoutTriangles;
+            GlassTriangles = glassTriangles;
             Normals = normals;
             Vertices = vertices;
             Triangles = triangles;
@@ -49,6 +51,8 @@ namespace Blockiverse.Gameplay
         // chunk mesh is what keeps them collidable — a canopy you can fall through is a worse bug
         // than a canopy that looks solid. Null when the chunk has no cutout blocks.
         public List<int> CutoutTriangles { get; }
+        public List<int> GlassTriangles { get; }
+        public int GlassTriangleCount => (GlassTriangles?.Count ?? 0) / 3;
 
         // Explicit per-vertex normals. Only the foliage mesh supplies these: Mesh.RecalculateNormals
         // on intersecting vertical quads yields horizontal normals, which lights grass as a set
@@ -82,6 +86,7 @@ namespace Blockiverse.Gameplay
         [ThreadStatic] static List<BlockPosition> pooledEmitters;
         // Cutout indices share the terrain vertex buffer, so only the index list is pooled here.
         [ThreadStatic] static List<int> pooledCutoutTriangles;
+        [ThreadStatic] static List<int> pooledGlassTriangles;
         // Cross-quad / decal foliage is its own mesh on its own GameObject, so it needs a full set.
         [ThreadStatic] static FoliageTargetGeometry pooledFoliageTargets;
         [ThreadStatic] static List<Vector3> pooledFoliageVertices;
@@ -192,6 +197,8 @@ namespace Blockiverse.Gameplay
             List<int> cutoutTriangles = pooledCutoutTriangles ??= new();
             cutoutTriangles.Clear();
             int cutoutFaceCount = 0;
+            List<int> glassTriangles = pooledGlassTriangles ??= new();
+            glassTriangles.Clear();
 
             List<Vector3> foliageVertices = pooledFoliageVertices ??= new();
             List<int> foliageTriangles = pooledFoliageTriangles ??= new();
@@ -371,6 +378,13 @@ namespace Blockiverse.Gameplay
                                     world, position, face, definition.Id, vertexColor, fluidFamily, wallFootFollowsSurface);
                                 fluidFaceCount++;
                             }
+                            else if (definition.Id == BlockRegistry.ClearpaneGlass)
+                            {
+                                // Keep collision and mining in the solid mesh.
+                                // The pane alone blends after the opaque pass.
+                                AddFace(vertices, glassTriangles, uvs, colors, position, face, definition.Id, vertexColor);
+                                faceCount++;
+                            }
                             else if (shape == BlockRenderShape.CutoutCube)
                             {
                                 // Identical geometry to a cube — only the index list differs, so
@@ -404,7 +418,7 @@ namespace Blockiverse.Gameplay
             // the canopy would vanish.
             return new ChunkMeshData(
                 vertices, triangles, uvs, colors, faceCount + cutoutFaceCount,
-                cutoutTriangles: cutoutTriangles);
+                cutoutTriangles: cutoutTriangles, glassTriangles: glassTriangles);
         }
 
         // True when the cell under this face's (non-fluid) neighbour is the same fluid family. That
@@ -431,6 +445,9 @@ namespace Blockiverse.Gameplay
                 return true;
 
             BlockDefinition neighborDefinition = registry.Get(world.GetBlock(neighbor));
+
+            if (current.Id == BlockRegistry.ClearpaneGlass && neighborDefinition.Id == current.Id)
+                return false;
 
             int layer = BlockRegistry.SnowDepth(current.Id);
             if (layer > 0)
@@ -743,7 +760,11 @@ namespace Blockiverse.Gameplay
         {
             int vertexStart = vertices.Count;
             // Face-aware: a turf block samples grass on top, dirt on the sides, loam underneath.
-            Rect uvRect = BlockVisualAtlas.GetTileRect(blockId, faceIndex);
+            // Clearpane's procedural bevel and streaks use the whole face.
+            // Preserve local coordinates through held-item scaling and batching.
+            Rect uvRect = blockId == BlockRegistry.ClearpaneGlass
+                ? new Rect(0, 0, 1, 1)
+                : BlockVisualAtlas.GetTileRect(blockId, faceIndex);
             var origin = new Vector3(position.X, position.Y, position.Z);
 
             for (int i = 0; i < 4; i++)

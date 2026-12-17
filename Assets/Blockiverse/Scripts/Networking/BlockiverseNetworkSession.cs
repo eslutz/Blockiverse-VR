@@ -20,7 +20,7 @@ namespace Blockiverse.Networking
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
         // Version 7 adds authoritative population, encounter and journal messages.
-        public const int ApprovalPayloadProtocolVersion = 7;
+        public const int ApprovalPayloadProtocolVersion = 8;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";

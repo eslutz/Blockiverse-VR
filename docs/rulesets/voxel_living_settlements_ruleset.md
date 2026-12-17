@@ -10,13 +10,17 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 
 | Site | Everyday use | Personal story |
 | --- | --- | --- |
-| `wickkeeper_camp` | First lit stop beyond the landing. Nell trades one resin knot for three glowwicks. | **Before the Sun Goes Down** requires three placed lights on the camp path and a visit at dusk or night. Nell gives six glowwicks. |
+| `wickkeeper_camp` | First lit stop beyond the landing. Nell trades one resin knot for three glowwicks at the standard rate. | **Before the Sun Goes Down** requires three placed lights on the camp path and a visit at dusk or night. Nell gives six glowwicks. |
 | `mossroot_village` | Garden houses, 3–5 caretakers and a guaranteed pair of tuftbacks. Della trades two reed fibers for grain. | **A Place to Call Home** follows a tuftback birth. Della gives five grain bundles. |
 | `glassway_market` | Workshops, repair bench, glass stall and 5–8 artisans. Bram repairs selected gear and trades two clay lumps for a brick. | **The Forge That Fell Silent** uses four fired bricks to restore the marked hearth at the survey camp. Bram gives two bronze bars. |
 | `glassway_market` | Clara exchanges two glass shards for clearpane glass. | **The Light Between Us** requires visiting the yard with a shard, then handing in two shards and one lumen crystal. Clara gives two lumen lamps. |
 | `kiln_survey_camp` and `kiln_cellar` | Iri surveys the ruins with 1–3 salvagers. The stairwell is east of the hearth. Ordinary random kiln yards do not replace this site. | **Beneath the World** visits the yard, then its underground survey point. Iri gives five spark flares and trades one shard for two flares. |
 | Settlement road | Kate patrols the road. She exchanges a fiber cord for a field bandage. | **The Last One Home** requires three lights around the marked yard and a visit within five blocks of a salvager at night. Kate gives four bandages. |
-| Mossroot garden | Della and Clara are romantic partners. Clara walks from Glassway to meet Della in the evening. | **Where the Lanterns Grow** follows both personal stories. Light the garden, then meet either partner there between world phases 0.44 and 0.61. The player receives four lamps, garden ornamentation and maximum trust with both women. |
+| Mossroot garden | Della and Clara are romantic partners. Clara walks from Glassway to meet Della in the evening. | **Where the Lanterns Grow** follows both personal stories. Light the garden, then meet either partner there between world phases 0.44 and 0.61. This strengthens the player's bond with both partners. |
+| Copper Kettle Inn | Mara offers meals, cordials and rumors. | **The Empty Table** brings a lost pack back from the market road. |
+| Copper Kettle Inn | Owen provides lodging and supplies. | **A Light in Every Window** lights three windows and ends after dark. |
+| Mossroot landing | Tess teaches freshwater propagation. | **Below the Waterline** asks the player to plant Brook Ribbon, trim the new growth and deliver a clipping. |
+| Wetland docks | Ben marks safe routes between the landing and Glassway. | **Safe Passage** marks a dry exit with a Stout Pole and lights three places along the bank. |
 
 Gold diamonds disappear individually as players place glowwicks, lumen lamps, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
 
@@ -30,32 +34,41 @@ Clara, Kate and Della change their hair at dawn. The host selects one of four st
 | Kate | High ponytail | Braided updo | Side braid | Low chignon |
 | Della | Side braid | High ponytail | Low chignon | Braided updo |
 
-`guide.json` supplies player-facing ages, genders, appearance, motives, schedules, services, rewards and all 15 pairwise relationships. The print guide reveals all connections. The in-world journal reveals a connection once both residents are known. Caretakers, artisans and salvagers have six appearance variants each and their own daily routes. They have guide entries but no buttons, dialogue, trades or inventory actions.
+The [cast file](../../Assets/Blockiverse/UI/Resources/People/guide.json) supplies biographies, delivery notes and 45 unique bonds. All ten residents have nine connections. These are read-only facts for the Journal, print guide and private dialogue relay. Jealousy, friendship, amends and changing agreements only affect how a resident feels about the player.
 
-The first conversation per resident per world day earns one trust level. A personal quest adds two, capped at four. The levels are Stranger, Acquaintance, Friend, Trusted Friend and Companion. From Friend onward, Kate can accompany one player at a time for three minutes, once per player per day. She interrupts a nearby threat at most once every five seconds and leaves it at least one health point. Dismissal and losing the player's connection end the trip.
+Caretakers, artisans, salvagers, lamptenders, porters, bakers, pondkeepers, netmenders, masons and archivists each have six looks. Small towns have two or three workers with distinct appearances. Workers reserve role-specific stations, collect supplies, carry occupational props, make handoffs, shelter in bad weather and react with short sounds. They have reference entries but no trade or conversation commands.
 
-Kate is a warrior with no rank. Her playful dialogue needs an explicit choice in solo play with a current live adult result and entitlement. Neutral and friendly choices remain available and have identical gameplay rewards. No player age or account details enter the dialogue text. Authored responses work offline. The [developer-only story experiment](../../scripts/npc_dialogue/README.md) is excluded from ordinary players.
+### Friendship and adult relationships
+
+`NpcRelationshipState` stores trust, respect, affection, interest, jealousy, mood and agreements independently per resident and player. A greeting alone earns nothing. Authored deeds apply limited daily changes with individual preferences and duplicate protection. Serious grievances last until repaired. Mood and jealousy gradually ease. The Journal uses qualitative descriptions. For the concrete values and thresholds see [the rules in code](../../Assets/Blockiverse/Scripts/Npc/NpcRelationships.cs).
+
+- Price tiers use integer bundles. Nell trades one Resin Knot for two, three or four Glowwicks. Hostility closes optional trades while leaving quests, apology, relevant amends and a chance to give space until morning available.
+- At the Copper Kettle, Mara also takes grain for a packed supper. Owen also exchanges berries for raw morsels. Each button shows both quantities at the current price. If the player is short, the resident asks for the ingredient for the selected trade and the Journal repeats the offer. The host removes nothing until it can deliver the full order.
+- After A Light in Every Window, the player can check in with Owen. Respawn at Bedroll then prefers the inn bed by the back window. The reservation belongs to the individual player. Checkout stays available even after a falling out. If the bedroll goes missing or either space above it is obstructed, the game checks other usable beds and falls back to world spawn. The world clock keeps running.
+- From Friendly onward, Kate can accompany one player at a time for three minutes, once per player per day. She interrupts a nearby threat at most once every five seconds and leaves it at least one health point. Dismissal and losing the player's connection end the trip.
+- Kate is a warrior with no rank. Every resident offers the full friendship route. Attraction, flirting, dating and partnership require both an entitled adult result and a matching solo player. No manual age override exists. Declining or ending a relationship has no automatic penalty.
+- The game checks the preferences of each participant. A change in the proposed group invalidates prior votes. Owen can agree to exclusive or open partnerships. Bram can agree to exclusive or group partnerships. Della and Clara always stay together. Their shared path needs the garden story and both partners' agreement. A disclosure or witnessed event can lead to a request for reassurance or a broken promise.
+- Personal outings and shared meals, walks, gardening, celebrations and excursions use a time-limited invitation. A flower marks the meeting place. Guests share a bounded reverse search, recheck every step and yield at narrow crossings. Finishing requires attendance and sight. A meal spends one Flatbread only on completion. Shared moments persist. Active invitations lapse on reload, a change of participants or loss of eligibility.
 
 ### Spoken dialogue and captions
 
-Full voice coverage is required for Nell, Bram, Iri, Della, Clara, Kate and every future interactive named character. Each greeting, selected topic reply, and trade or quest line the character says to the player plays in that character's voice. Use reviewed, prerecorded lines bundled with the game for the authored conversations. Background workers and generic villagers use short nonverbal reactions.
+Each of the 45 permanent connections has a first-person account from each resident. **People → Connections** reveals the connection after both introductions. **Ask about** requires a non-hostile speaker within three blocks and a clear line of sight. These stories never change a friendship, quest, reward or memory. Private voice questions about a named relationship use the same recording and checks.
 
-Place a readable caption bubble above or beside the speaker, synchronized to the line and kept clear of the face. Add a per-player **NPC Caption Bubbles** toggle in Accessibility, enabled by default. Turning off bubbles leaves the voice and Field Journal transcript available. Give **NPC Dialogue Volume** its own setting, separate from creature calls and interface sounds.
+All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip and keeps any objective detail after the newline in the Journal. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
 
-Play speech near the character in the listener's game. Keep private conversations local to the player who started them. End or replace the current line if the conversation closes or a new line starts. Speech and captions use the same authored line ID. If optional live dialogue arrives later, play a reviewed authored line with matching audio and captions whenever generated speech is unavailable.
+Use the [offline recording and review tools](../../scripts/npc_dialogue/README.md) to regenerate the line manifest, review alternatives and check each WAV. For a private conversation, the PC can synthesize the approved sentence with the same local cast and independently transcribe it before releasing the buffer. The optional provider voice route is a separate casting test.
 
-Test the six characters offline. Verify that the caption toggle persists, spoken lines match their captions, stopping a conversation cuts off the voice, and a second co-op player cannot hear private dialogue. Voice assets and runtime integration are pending.
+### Private conversation pilot
 
-### Private pilot for live voice conversations
+Only the [private development build](../testing/private-voice-pilot.md) requests microphone access. Verify the nearby speaker, line of sight, current Meta entitlement and adult age result in solo Survival. A pinned, authenticated status request to the PC carries no player information. Display the selected processing route, model improvement sharing and retention before opt-in. After consent, listen only while the listening indicator is present. Detect each utterance locally and submit on a pause or the twelve-second cap. Stop the mic while waiting and during playback. Reopen it only for an eligible follow-up. End capture on leave or extended silence. Stop playback and discard pending responses on loss of eligibility, distance, focus, scene or note revision.
 
-Extend the optional private dialogue experiment to let an invited, opted-in adult in a solo session talk aloud to a named character. Keep the pilot off by default. Start with one character for end-to-end validation, then enable the other five and use the same design for future named characters. The existing topic choices and recorded conversations remain the offline path.
+The operator chooses PC recognition and local cast, cloud recognition and local cast, or cloud recognition and cloud speech. All routes use validated structured dialogue and an atomic reservation against the same PC ledger. The original trial allows four upstream calls total. A headset cannot select a different processing route or supply the biography, voice, provider credentials or budget. Keep microphone data, relay credentials and memory notes out of multiplayer state.
 
-- The player selects **Talk** and holds a push-to-talk control. Show a visible listening indicator. Capture only while held, stop on release or at ten seconds, and cancel on exit. Explain the remote processing before asking for microphone access. Offer topic choices when access is declined or unavailable.
-- The private service transcribes speech, checks the request, and generates a short reply using the character's authored personality, speech style, relationships, current location and approved game facts. The server supplies the character and topic rules. Treat the transcript as player input. Replies stay in character, redirect unrelated or personal requests, and leave quests, purchases, rewards and relationships to game logic. Kate's existing dialogue preferences still apply.
-- Check the reply before generating speech in the character's assigned voice. Use that same reply for the optional caption bubble. If talk is canceled, recognition fails or the service times out, return control promptly and offer a related recorded line or topic list. Voice, text generation and transcription share the pilot's spending cap.
-- Keep microphone capture scoped to the selected NPC interaction. Avoid storing raw recordings or transcripts in game saves, app logs or the relay. Verify provider data handling, permission disclosure and age gating before testing with invited players.
+Local synthesis supplies one mouth pose every ten milliseconds after final speech timing, cuts and padding. The player validates the sequence against the approved audio and drives close-range lip and jaw controls from the audio sample cursor. Bundled performances use the same poses. Match their timing to the exact approved recording during authoring. If a bundled track is missing or has a different sample count, fall back to the audio level. Cloud audio without a sequence uses measured speech energy and frequency changes. End or cancel a line by releasing all speech poses, including a pooled actor’s resting smile override. No per-frame speech data belongs in saves or multiplayer messages.
 
-Validate on a physical Quest with background noise, interrupted speech, denied microphone permission, expired access, poor connection and exhausted budget. Check that characters stay consistent when asked about lore, refuse to promise unavailable rewards, use the same words in audio and captions, and stop listening on exit. Two-way voice is a planned extension of the pilot.
+The game checks the returned transcript, allowed emotions, gestures, memories and treatment classifications. Only game logic can change a relationship, agreement, price, inventory or quest. Unknown or ambiguous speech cannot impose permanent harm. Permission refusal, invalid replies, loss of eligibility, exhaustion of budget and connectivity failures preserve the offline choices.
+
+**Settings → NPC Memories** manages eight short, encrypted notes per resident on this app profile. A validated, successfully played turn may update a current goal or requested nickname, refresh a repeat or add a new fact. If space is needed, replace the oldest unedited fact other than the preferred name. Keep manual edits protected. Never evict another resident's notes. Disabling memory stops both learning and sending notes. Review, edit, forget, clear one resident or clear everyone without changing permanent bonds, rewards or progression. Raw microphone input and conversation transcripts stay out of local storage, save files, networked player records and relay logs.
 
 ## Wildlife
 
@@ -65,10 +78,33 @@ Validate on a physical Quest with background noise, interrupted speech, denied m
 | `sailbill` | Freshwater margins and wetlands | Offer a berry cluster. A fed adult yields one reed cutting per day. |
 | `siftfoot` | Dunes and drybrush | Its digging pose points toward a mineral block up to two cells away on each horizontal axis and four cells below. It never modifies the seam. |
 | `chimehorn` | Highlands and tundra | Turns toward a hostile creature within ten blocks and rings, including at night. Ignores a fleeing creature. |
+| `mossback_hare` | Morning forest edges | Look for berries where it stops to feed. |
+| `ironcrest_ibex` | Highlands scree | Its route can suggest a safe descent. Check your footing. |
+| `brambleback` | Pinewild and Drybrush at dawn | Look for clay where it digs. |
+| `sunpelt` | Dune shade at dawn and dusk | Watch its route between patches of shade. |
+| `frostpad` | Sheltered snow breaks | Follow the pair toward winter forage. |
+| `gloam_snail` | Damp cave mouths | Its purple feelers disappear at a footfall. |
+| `ribbonfin` | Sunlit freshwater beds | Striped schools gather near Brook Ribbon. |
+| `glass_minnow` | Clear, sandy shallows | A ripple of silver marks a school escaping a shadow. |
+| `siltback_terrapin` | Low freshwater banks | Look for a gentle exit where it climbs out to bask. |
+| `saltfan_shrimp` | Shallow brine | Russet fans return to shell deposits. |
+| `duskfin` | Shaded pools and flooded caves | A pale stripe traces submerged ledges. |
+| `kelpback_ray` | Deep brine basins | Its path marks clear channels above Tide Kelp. |
+| `windcrest` | Highlands on clear mornings | A forked tail circles above exposed ridges. |
+| `reedwing` | Wetland pools | Look beneath its flight for shallow plant beds. |
+| `quartzwing_moth` | Dim cave mouths at dusk | Reflective wings flicker in quiet limestone alcoves. |
+| `lantern_swift` | Towers and settlement lamps at dusk | Warm throats catch the light before the flock roosts. |
+| `snowkite` | Cold bluffs | A descending kite can signal shelter before heavy snow. |
 
-Animals appear by day near players. Limit untamed animals to 16, with six nearby per spawn check. Unfed wild animals away from players and settlements can be recycled. Protect livestock and ongoing care. The first feed reserves an animal for one carer. The second feed on a different day establishes ownership. A partial bond lapses after more than three days without food. Follow, stay and home are individual orders.
+Wildlife attempts cycle between swimming, flying and foraging. Allow up to 20 untamed animals and 12 within 32 blocks of the chosen player, including at most six ground animals, six swimmers and three fliers nearby. Leave two places and pending births free. Check connected volume and salinity before introducing a school. Only amphibious species can cross banks. Nearby individuals steer with their flock and avoid obstacles. Before allocating the next group, release roaming animals more than 42 blocks from every player. This also applies to flyways and ponds inside settlements. Preserve Della’s two pasture Tuftbacks, animals in care and their young. The first feed reserves an animal for one carer. The second feed on a different day establishes ownership. A partial bond lapses after more than three days without food. Follow, stay and home are individual orders.
 
 Pairing requires two fed adults of the same kind and owner within eight blocks of each other. Both must be near home, with homes within eight blocks. Keep three days between pairings. Each pending birth reserves one of the eight shared pet places. Deliver the young at home at dawn and mature them after two days.
+
+### Gardening and gathering
+
+Ten cultivars include both saplings. The 18 underwater plants occupy fluid cells while preserving their water and salinity. Substrate, depth, lighting, planting and propagation rules come from the garden registry. The [Field Guide](../field-guide/README.md) lists each plant and its clipping, all mining and processing paths and every recipe including tools and stations. Regenerate it from the same registries used for game decisions.
+
+A compact island can lack a meadow, wetland or high ground. Each pond has a short gravel strand with flint and pebbles. Look for berry bushes and resin on the freshwater bank, shells at the brine pool and packed snow at the alpine pool. These occupy the bank outside the teaching beds. When the vein pass places fewer than 64 Rosycopper blocks, a seam follows the gravel four or five blocks below the bank surface, within the configured depth band. A tuning profile that disables copper stays disabled. This preserves the Flint Pickaxe requirement and the kiln and forge sequence. A Brushbean and a Copperroot at the Prep Board provide Raw Morsel independently of Owen’s offer.
 
 ## Light and encounters
 
@@ -77,7 +113,7 @@ Read sky access, the day curve, moon and weather, occlusion, the voxel emitter i
 | Local light | Decision |
 | --- | --- |
 | 0–4 | Dark. Eligible for a natural spawn or a hunt. |
-| 5 | Hesitate and cancel a pending strike. |
+| 5 | Hesitate and cancel a pending strike. After pausing, a fleeing creature can finish one step directly into adjacent darkness. |
 | 6–15 | Recoil, cancel targeting and run for reachable shade. Stay unharmed. |
 
 Spawning checks natural sites, cave samples and night surface positions. Reject exposed daytime terrain, bright cells, occupied space, nearby construction, the first 16 blocks around spawn, settlement margins and locations within 12 blocks of a player. Avoid creating an actor in a player's forward view. Cap hostiles at eight globally and reject spawns that would bring a player's local cluster above three. Suppress targeting at the landing, in settlements and during entry or respawn grace.
@@ -89,8 +125,15 @@ Spawning checks natural sites, cave samples and night surface positions. Reject 
 | `dunewheel` | 28 | 10 | On dry terrain, lines up a straight five-cell roll. Stepping aside, a wall or a light interrupts the run. |
 | `hollowbell` | 24 | 8 | Responds to movement or mining in caves. Stand still outside its immediate reach or leave the four-block pulse. |
 | `vaultback` | 50 | 16 | Guards an underground chamber. The player can withdraw beyond nine blocks of its home. |
+| `shadehorn` | 26 | 9 | Highlands passes. Ground scraping warns of a lunge. Move aside. |
+| `rootlurker` | 22 | 7 | Pinewild and dark ruins. A raised head warns of a sweep. Back away. |
+| `slate_rattler` | 20 | 7 | Dark Slate caves. Listen for rising clicks. A lit bend stops its rush. |
+| `siltmaw` | 30 | 10 | Shaded freshwater shallows. Step clear of the ripples and light the bank. |
+| `rime_prowler` | 30 | 11 | Tundra dens. Its crouch warns of a pounce. Place a light in the snow. |
+| `rift_skimmer` | 20 | 8 | Large cave voids. Cross its glide path before it dives. |
+| `saltclaw` | 34 | 11 | Dark brine ledges. It rakes the water before a sweep. Use a waterproof lamp. |
 
-A player receives one attack warning at a time. The host allows 16 ticks to react, or 24 for a vaultback, then rechecks reach, light and sight. Bright light takes priority over a pending attack. A fleeing creature first favors reachable dark ground and then a lower-exposure route. On uniformly bright ground it moves away from the threat, looks for openings and crouches if trapped. Two continuous seconds in darkness are required to resume hunting. No daylight damage, burning effect or kill reward for forcing a retreat.
+A player receives one attack warning at a time. The host allows 16 ticks to react, 20 for Slate Rattler, Shadehorn and Rime Prowler, and 24 for Vaultback, Saltclaw and Rift Skimmer. It rechecks reach, light and sight. Bright light takes priority over a pending attack. A fleeing creature first favors reachable dark ground and then a lower-exposure route. On uniformly bright ground it moves away from the threat, looks for openings and crouches if trapped. A partial daylight path can retain three further steps. Changes to immediate lighting, other occupants or terrain force re-evaluation. Two continuous seconds in darkness are required to resume hunting. No daylight damage, burning effect or kill reward for forcing a retreat.
 
 ### Field gear
 
@@ -106,10 +149,10 @@ Each striker costs two matching materials and one fiber cord. A guard costs four
 
 - `Blockiverse.Npc` is engine-free. Solo, LAN host and headless Linux all advance the same state through `MultiplayerSurvivalSync`. Use four world ticks between decisions, nominally five updates per second. Process urgent threats first, throttle distant routines and never relocate a working person into a player's view for schedule catch-up.
 - `NpcNavigation` searches the current walkable voxel surface. Four-way movement can climb or descend one block with head clearance. A* uses Manhattan distance and elevation cost. Light escape uses a bounded Dijkstra search with exposure penalties. Check both cells at a ray corner. Replan from the actual next cell as the world changes.
-- The host caps the entire population at 64. Protocol 7 uses one sequenced datagram per recipient for actors within 48 blocks, each with a 35-byte header and 16 bytes per actor. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. Clients see only their own trust, discoveries, objectives and relative ownership. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
+- The host caps the entire population at 64. Protocol 8 uses one sequenced datagram per recipient for actors within 48 blocks. The fixed fields take 37 bytes, including the recipient’s room key, each resident takes five bytes and each nearby actor takes 16. The ten-resident header is 87 bytes and the largest sample is 1,111 bytes. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. The host sends the recipient their own bounded social fields, 64-bit discoveries, 16-bit quest masks and relative ownership. Romantic details and editable notes stay out of the wire format. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
 - Save the population marker and an independent copy of actor state and up to 128 personal records in the existing world snapshot. Persist homes, care, timers, trust and story progress. Never replay an unfinished attack on load. Reject missing markers and invalid active snapshots. Do not migrate earlier worlds.
-- `NpcWorldPresenter` pools rigs and caches original meshes by kind, appearance and detail level. Use close models through eight blocks, medium through 20 and distant through 42. Pose the last two at roughly 24 and 10 Hz. One shared ground-contact mesh serves close and medium actors. Six spatial voices share a volume control. The server has no dependency on the presentation assembly.
-- All six residents, three worker roles, four animals and five hostile creatures use [textured models](../../scripts/art/living/README.md). Each appearance has one skinned renderer with three detail levels. Workers have six looks per role. Bram has a continuous grey beard. Kate wears two studs on each lobe, a silver bar through the right upper ear and two rings on the left. Her woven serpent tattoo runs from the shoulder guard under the cuff, across the right hand and onto the index finger.
+- `NpcWorldPresenter` pools rigs and caches original meshes by kind, appearance and detail level. Use close models through eight blocks, medium through 20 and distant through 42. Pose the last two at roughly 24 and 10 Hz. One shared ground-contact mesh serves close and medium actors. Spatial effects and NPC speech have separate volume controls. The server has no dependency on the presentation assembly.
+- All ten residents, ten worker roles, 21 animals and twelve hostile creatures use [textured models](../../scripts/art/living/README.md). Each appearance has one skinned renderer with three detail levels. Workers have six looks per role. Bram has a continuous grey beard. Kate wears two studs on each lobe, a silver bar through the right upper ear and two rings on the left. Her woven serpent tattoo runs from the shoulder guard under the cuff, across the right hand and onto the index finger.
 - Clara's half-up waves lie over her left shoulder. The raised gold edge of the green dress frames the glass pendant. Embroidered bands run from the brooches over both shoulders to the back of the bodice, framing the gathered linen sleeves. The Tuftback lowers its leaf ruff to graze. The Veilpaw folds its ears before a pounce and recoils when a light interrupts it. The host controls encounter timing and health.
 
 ## Why these algorithms

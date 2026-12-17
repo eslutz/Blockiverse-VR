@@ -1,13 +1,15 @@
 # Spark Flare
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 A bright temporary light for dark routes.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Spark Flare ×3 | Instant | Spark Niter ×1, Reed Fiber ×1, Embercoal ×1 |
+| Build Table | Spark Flare ×3 | Instant | [Spark Niter](../harvests/spark_niter.md) ×1, [Reed Fiber](../raw-materials/reed_fiber.md) ×1, [Embercoal](../harvests/embercoal.md) ×1 |

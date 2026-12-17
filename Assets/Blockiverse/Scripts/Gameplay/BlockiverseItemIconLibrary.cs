@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Survival;
+using Blockiverse.Voxel;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -23,6 +24,7 @@ namespace Blockiverse.Gameplay
         VoxelWorldRenderer worldRenderer;
         Material fallbackSolid;
         Material fallbackCutout;
+        Material fallbackGlass;
         Material iconMaterial;
         MaterialPropertyBlock properties;
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
@@ -145,7 +147,13 @@ namespace Blockiverse.Gameplay
                 Material solid = worldRenderer != null ? worldRenderer.SolidMaterial : null;
                 if (solid == null)
                     solid = fallbackSolid ??= BlockVisualAtlas.CreateMaterial(atlasMaterial);
-                if (held.cutout)
+                if (item.BlockId.Value == BlockRegistry.ClearpaneGlass)
+                {
+                    var glass = worldRenderer != null ? worldRenderer.GlassMaterial : null;
+                    if (glass == null) glass = fallbackGlass ??= BlockVisualAtlas.CreateGlassMaterial(atlasMaterial, null, null);
+                    renderer.sharedMaterials = new[] { solid, glass };
+                }
+                else if (held.cutout)
                 {
                     Material cutout = worldRenderer != null ? worldRenderer.CutoutMaterial : null;
                     if (cutout == null)
@@ -180,6 +188,7 @@ namespace Blockiverse.Gameplay
                 Release(held.mesh);
             Release(fallbackSolid);
             Release(fallbackCutout);
+            Release(fallbackGlass);
             Release(iconMaterial);
         }
 

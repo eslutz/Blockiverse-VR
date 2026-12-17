@@ -262,31 +262,35 @@ namespace Blockiverse.Survival
             }
         }
 
-        // Attempts to start a craft: picks the first station recipe the inputs satisfy whose output
-        // can be received and whose duration the loaded fuel can power, then consumes the fuel.
+        // A loaded pigment should be used before a plain clay-only batch starts.
+        // Prefer the most specific satisfiable recipe. Keep registry order for ties.
         public bool TryBeginCraft()
         {
             if (IsActive)
                 return true;
 
+            CraftingRecipe selected = null;
             foreach (CraftingRecipe recipe in recipeBook.All)
             {
                 if (recipe.RequiredStation != stationType || recipe.TimeTicks <= 0)
                     continue;
+                if (selected != null && selected.AggregatedIngredients.Count >= recipe.AggregatedIngredients.Count)
+                    continue;
                 if (!InputsSatisfy(recipe) || !CanReceiveOutput(recipe.Output))
                     continue;
-                if (!SmeltingModel.HasEnoughFuel(recipe, Fuel, stationType))
-                    continue;
-
-                int fuelUnits = SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, Fuel.ItemId, stationType);
-                Fuel = Decrement(Fuel, fuelUnits);
-                ActiveRecipe = recipe;
-                ProgressTicks = 0;
-                ContentVersion++;
-                return true;
+                if (SmeltingModel.HasEnoughFuel(recipe, Fuel, stationType))
+                    selected = recipe;
             }
 
-            return false;
+            if (selected == null)
+                return false;
+
+            int fuelUnits = SmeltingModel.FuelUnitsRequired(selected.TimeTicks, Fuel.ItemId, stationType);
+            Fuel = Decrement(Fuel, fuelUnits);
+            ActiveRecipe = selected;
+            ProgressTicks = 0;
+            ContentVersion++;
+            return true;
         }
 
         void CompleteCraft()

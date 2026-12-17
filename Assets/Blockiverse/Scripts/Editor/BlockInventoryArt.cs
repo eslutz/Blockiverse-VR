@@ -89,15 +89,29 @@ namespace Blockiverse.Editor
                         float z = p.z + e.z * u + f.z * v;
                         if (z < depth[index]) continue;
                         var uv = mesh.Uvs[a] * (1-u-v) + mesh.Uvs[b] * u + mesh.Uvs[c] * v;
-                        var color = texels[(int)(uv.y * height) * width + (int)(uv.x * width)];
+                        Color32 color;
+                        if (id == BlockRegistry.ClearpaneGlass)
+                        {
+                            // The glass shader draws the bevel directly in face coordinates.
+                            // Sampling these as atlas coordinates can read beyond the last row.
+                            float x0 = uv.x, y0 = uv.y;
+                            float edge = Mathf.Min(Mathf.Min(x0, 1 - x0), Mathf.Min(y0, 1 - y0));
+                            color = edge < .034f ? new Color32(116, 103, 73, 255) :
+                                edge < .06f || Mathf.Abs(x0 + y0 - .7f) < .034f ? new Color32(227, 252, 255, 255) :
+                                new Color32(157, 205, 212, 161);
+                        }
+                        else
+                            color = texels[(int)(uv.y * height) * width + (int)(uv.x * width)];
                         if (color.a < 128) continue;
-                        pixels[index] = (Color32)new Color(color.r * shade / 255, color.g * shade / 255, color.b * shade / 255, 1);
+                        pixels[index] = (Color32)new Color(color.r * shade / 255, color.g * shade / 255, color.b * shade / 255,
+                            id == BlockRegistry.ClearpaneGlass ? color.a / 255f : 1);
                         depth[index] = z;
                     }
                 }
             }
             Draw(mesh.Triangles);
             Draw(mesh.CutoutTriangles);
+            Draw(mesh.GlassTriangles);
             // Frame the visible plant, including early growth stages with blank space above
             // them in the atlas. Its in-world scale remains part of the terrain tile.
             if (mesh == foliage)

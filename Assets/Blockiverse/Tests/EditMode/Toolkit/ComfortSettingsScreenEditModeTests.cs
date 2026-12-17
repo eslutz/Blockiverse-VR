@@ -24,8 +24,8 @@ namespace Blockiverse.Tests.EditMode
     {
         const string DocumentPath = "Assets/Blockiverse/UI/Documents/ComfortSettingsScreen.uxml";
 
-        // 20 boolean fields, 6 sliders, close, height reset, 3 tabs and 3 angle presets.
-        const int ExpectedElementCallbackCount = 34;
+        // 21 booleans, 6 sliders, close, height reset, 3 tabs, 3 angle presets and 4 layout actions.
+        const int ExpectedElementCallbackCount = 39;
 
         readonly List<GameObject> objectsToDestroy = new();
 

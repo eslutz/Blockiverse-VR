@@ -11,6 +11,11 @@ namespace Blockiverse.Core
     {
         public static Func<bool> CanUseMetaSocialFeatureCallback;
 
+        // Separate from avatar availability. A cached age or an unknown entitlement
+        // must never unlock adult interactions, even while the menu is closed.
+        public static Func<bool> IsEntitledAdultCallback;
+        public static bool IsEntitledAdult => IsEntitledAdultCallback?.Invoke() == true;
+
         public static bool CanUseMetaSocialFeature =>
             CanUseMetaSocialFeatureCallback?.Invoke() == true;
     }

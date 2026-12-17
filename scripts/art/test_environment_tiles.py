@@ -29,12 +29,21 @@ class EnhancedEnvironmentTests(unittest.TestCase):
             self.assertEqual(image.tobytes(), Image.open(ROOT / tiles.ENHANCED / (name + ".png")).tobytes(), name)
             slots[index] = image
         self.assertEqual(len(slots), 41)  # 39 entries and the two end-grain faces
+        basket = next(entry for entry in generator["BLOCKS"] if entry[0] == "pond_basket")
+        self.assertEqual(basket[1], 0x61)
+        slots[basket[1]] = Image.open(ROOT / tiles.ENHANCED / "pond_basket.png").convert("RGBA")
+        self.assertEqual(list(slots[basket[1]].get_flattened_data()),
+                         [p for row in generator["make_block_tile"](basket) for p in row])
         for i in range(160):
             x, y = (i % 16) * 48, (i // 16) * 48
             region = atlas.crop((x, y, x + 48, y + 48))
             if i not in slots:
                 untouched.update(region.tobytes())
                 continue
+            if i == basket[1]:
+                # Keep the old unused-slot bytes for the historical digest.
+                # Validate the newly occupied tile and its gutter separately below.
+                untouched.update(bytes((58, 60, 65, 255)) * 48 * 48)
             src = slots[i].load()
             self.assertEqual(list(region.get_flattened_data()), [
                 src[max(0, min(31, u-8)), max(0, min(31, v-8))]

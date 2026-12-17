@@ -12,13 +12,15 @@ namespace Blockiverse.Gameplay
     }
 
     [DisallowMultipleComponent]
-    public sealed class NpcWorldPresenter : MonoBehaviour
+    public sealed partial class NpcWorldPresenter : MonoBehaviour
     {
         sealed class Actor
         {
             public NpcRig rig;
+            public NpcContactBody body;
             public NpcView state;
             public int lod;
+            public bool audible;
             public float nextPose;
             public long sample;
         }
@@ -33,8 +35,10 @@ namespace Blockiverse.Gameplay
         Material markerMaterial;
         NpcSoundscape audioField;
         NpcWaymarks marks;
+        GardenPresentation gardens;
         NpcContactShadows shadows;
         long last = -1;
+        long lastViewRevision, refreshPass;
         float clock;
 
         public int VisibleCount => actors.Count;
@@ -47,12 +51,12 @@ namespace Blockiverse.Gameplay
             RecycleAll();
         }
 
-        void LateUpdate()
+        bool SyncViews()
         {
             if (world == null || BlockiverseRuntimeState.InTitleWorld || world.GameMode != WorldGameMode.Survival)
             {
                 if (last >= 0 || actors.Count != 0) RecycleAll();
-                return;
+                return false;
             }
             if (sync != world.SurvivalSession)
             {
@@ -62,34 +66,51 @@ namespace Blockiverse.Gameplay
             if (sync == null)
             {
                 if (last >= 0 || actors.Count != 0) RecycleAll();
-                return;
+                return false;
             }
             if (viewer == null) viewer = BlockiverseWorldPresentation.ResolveLocalViewer(world);
-            if (viewer == null) return;
-            if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
+            if (viewer == null) return false;
 
             long sample = sync.ActorSample;
-            if (sample != last)
+            if (sample != last || lastViewRevision != sync.LocalViewRevision)
             {
                 last = sample;
-                Refresh(sample);
+                lastViewRevision = sync.LocalViewRevision;
+                // An independent mark also retires stale rigs on a paused tick.
+                Refresh(++refreshPass);
             }
+            return true;
+        }
+
+        void LateUpdate()
+        {
+            if (!SyncViews()) return;
+            if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
+            AnimateSpeaker();
             if (BlockiverseRuntimeState.IsGamePaused) return;
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
-                if (actor.nextPose <= clock)
+                if (actor.nextPose <= clock && entry.Key != speaker)
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
                     actor.rig.Animate(clock, Mathf.Max(interval, Time.deltaTime));
+                    if (actor.audible && actor.rig.StepContact && audioField != null &&
+                        (actor.rig.Root.position - viewer.transform.position).sqrMagnitude < 100)
+                        audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
+                    if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
+                        actor.rig.Express(sync.Journal.Feelings(actor.state.Kind).mood);
                     actor.nextPose = clock + interval;
                 }
+                if (actor.lod == 0 && gardens != null)
+                    gardens.Pass(actor.rig.Root, actor.state.Kind, clock);
                 if (actor.lod < 2)
                 {
                     shadows ??= new NpcContactShadows(transform);
                     shadows.Add(world, actor.state, actor.rig.Root.position);
                 }
             }
+            gardens?.Sway(clock);
             shadows?.Draw();
         }
 
@@ -97,7 +118,7 @@ namespace Blockiverse.Gameplay
         {
             var views = sync.VisibleNpcs;
             var eye = viewer.transform.position;
-            if (markerMaterial == null && sync.Journal?.accepted > 0)
+            if (markerMaterial == null && (sync.Journal?.accepted > 0 || sync.VisibleBeds.Count > 0))
             {
                 var shader = Resources.Load<Shader>("LivingPalette");
                 if (shader != null) markerMaterial = new Material(shader) { hideFlags = HideFlags.DontSave };
@@ -106,6 +127,11 @@ namespace Blockiverse.Gameplay
             {
                 marks ??= new NpcWaymarks(transform, markerMaterial);
                 marks.Refresh(world, sync.Journal, eye, sync.SurveyPoint);
+            }
+            if (markerMaterial != null && (gardens != null || sync.VisibleBeds.Count != 0))
+            {
+                gardens ??= new GardenPresentation(transform, markerMaterial);
+                gardens.Refresh(sync.GardenRevision, sync.VisibleBeds, world.Sites);
             }
             for (int i = 0; i < views.Count; i++)
             {
@@ -117,8 +143,10 @@ namespace Blockiverse.Gameplay
                 if (!actors.TryGetValue(state.Id, out var actor))
                 {
                     actor = pool.Count != 0 ? pool.Pop() : new Actor { rig = new NpcRig(transform) };
+                    if (actor.body == null) actor.body = NpcContactBody.Attach(actor.rig.Root);
                     actor.rig.Root.gameObject.SetActive(true);
                     actor.nextPose = 0;
+                    actor.audible = false;
                     actor.state = default;
                     actors.Add(state.Id, actor);
                 }
@@ -134,12 +162,23 @@ namespace Blockiverse.Gameplay
                     actor.rig.SetModel(model);
                     actor.lod = lod;
                 }
-                if (actor.state.Action != state.Action && d < 22 * 22)
+                if (!state.Kind.Named())
                 {
-                    if (audioField == null) audioField = gameObject.AddComponent<NpcSoundscape>();
-                    audioField.React(state, center);
+                    float radius = state.Kind.Worker() ? 12 : state.Kind.Hostile() || state.Action == NpcAction.Warn ? 22 : 17;
+                    bool audible = d < radius * radius;
+                    if (audible)
+                    {
+                        if (audioField == null) audioField = gameObject.AddComponent<NpcSoundscape>();
+                        var source = center;
+                        source.y = state.Feet.Y + NpcCatalog.Get(state.Kind).Height *
+                            (state.Kind.Worker() && state.Action == NpcAction.Warn ? .91f : .57f);
+                        audioField.React(state, source, !actor.audible || actor.state.Action != state.Action);
+                    }
+                    else if (actor.audible && audioField != null) audioField.Silence(state.Id);
+                    actor.audible = audible;
                 }
-                actor.rig.UpdateView(state, clock);
+                actor.rig.UpdateView(state, clock, world.World);
+                actor.body.Bind(state);
                 if (actor.state.Id != state.Id || actor.state.Light != state.Light)
                     actor.rig.SetLight(.16f + .84f * state.Light / 15f);
                 actor.state = state;
@@ -157,13 +196,17 @@ namespace Blockiverse.Gameplay
 
         void Recycle(Actor actor)
         {
+            if (actor.audible && audioField != null) audioField.Silence(actor.state.Id);
             actor.rig.ReturnToPool();
             pool.Push(actor);
         }
 
         void RecycleAll()
         {
+            StopLine();
             marks?.Hide();
+            gardens?.Hide();
+            gardens?.Sway(clock);
             shadows?.Draw();
             foreach (var pair in actors) Recycle(pair.Value);
             actors.Clear();
@@ -175,7 +218,10 @@ namespace Blockiverse.Gameplay
         void OnDestroy()
         {
             RecycleAll();
+            if (bubble != null) Destroy(bubble.gameObject);
+            if (dialogue != null) Destroy(dialogue.gameObject);
             marks?.Dispose();
+            gardens?.Dispose();
             shadows?.Dispose();
             models.Clear();
             if (markerMaterial != null) Destroy(markerMaterial);

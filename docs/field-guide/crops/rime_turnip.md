@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Crops](README.md)
 
-**Expansion proposal · wave C**
-
 A frost-tolerant white root with purple leaves.
 
 ## Where to find it
@@ -17,3 +15,25 @@ Plant Rime Turnip Seed in moist Tended Soil at light 7+. Keep the crown clear of
 ## Uses and field notes
 
 Roast for a cold-region food option. Edibility stays independent of new temperature buffs.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Rime Turnip Seed](../harvests/rime_turnip_seed.md)
+
+Ground · Tended Soil
+
+Moisture · Nearby freshwater required
+
+Light · 7–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · Any Spade
+
+Yield · [Rime Turnip](../crops/rime_turnip.md) and two pieces of planting stock. Replant one for the next crop.
+
+## Used to make
+
+[Roasted Turnip](../crafting/roasted_turnip.md).

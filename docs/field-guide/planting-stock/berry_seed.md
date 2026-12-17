@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Planting stock](README.md)
 
-**Current development build · source reference**
-
 Planting stock for Berrybush.
 
 ## Where to find it

@@ -1,8 +1,6 @@
 # Crown Bladderweed
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A rounded brine plant with rows of buoyant pods.
 
@@ -16,4 +14,26 @@ Set a cutting at light 4–6 with two submerged cells of headroom. Collect pods 
 
 ## Uses
 
-Pods float for pickup in the proposed harvest loop and supply decorative net floats.
+Pods float for pickup at the surface and supply decorative net floats.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Crown Bladderweed Cutting](../underwater-vegetation/crown_bladderweed.md)
+
+Ground · Pale Sand
+
+Water · Still Brine, 4–7 blocks deep
+
+Light · 4–6
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Crown Bladderweed Pod](../harvests/crown_bladderweed_pod.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Watch the surface for floating pods.
+
+Plant on the bottom. Water remains in the occupied cells.

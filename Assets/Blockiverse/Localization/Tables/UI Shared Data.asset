@@ -2100,6 +2100,81 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110289523277825
+  - m_Id: 41648307284295680
+    m_Key: ui.generated.audio_feedback.npc_caption_bubbles
+    m_Metadata:
+      m_Items:
+      - rid: 7453110300775546880
+  - m_Id: 41648307338821632
+    m_Key: ui.generated.audio_feedback.npc_dialogue_volume
+    m_Metadata:
+      m_Items:
+      - rid: 7453110300775546881
+  - m_Id: 41648307338821633
+    m_Key: ui.settings.npc_memories
+    m_Metadata:
+      m_Items:
+      - rid: 7453110300775546882
+  - m_Id: 41985195136335872
+    m_Key: ui.comfort.survival_pointer
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215104
+  - m_Id: 41985195190861824
+    m_Key: ui.layout.arrange
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215105
+  - m_Id: 41985195190861825
+    m_Key: ui.layout.belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215106
+  - m_Id: 41985195190861826
+    m_Key: ui.layout.cancel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215107
+  - m_Id: 41985195190861827
+    m_Key: ui.layout.clock
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215108
+  - m_Id: 41985195190861828
+    m_Key: ui.layout.hint
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215109
+  - m_Id: 41985195190861829
+    m_Key: ui.layout.hintline
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215110
+  - m_Id: 41985195190861830
+    m_Key: ui.layout.notice
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215111
+  - m_Id: 41985195190861831
+    m_Key: ui.layout.pin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215112
+  - m_Id: 41985195190861832
+    m_Key: ui.layout.reset
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215113
+  - m_Id: 41985195190861833
+    m_Key: ui.layout.save
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215114
+  - m_Id: 41985195190861834
+    m_Key: ui.layout.vitals
+    m_Metadata:
+      m_Items:
+      - rid: 7453110321831215115
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -3779,3 +3854,63 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Survival field guide, nearby conversations and animal care.
+    - rid: 7453110300775546880
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Display captions beside the resident who is speaking.
+    - rid: 7453110300775546881
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Independent level of conversations with residents.
+    - rid: 7453110300775546882
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Private pilot settings for reviewing and forgetting conversation notes.
+    - rid: 7453110321831215104
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Menus always show the pointer.
+    - rid: 7453110321831215105
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215106
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215107
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215108
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215109
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215110
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215111
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215112
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215113
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215114
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110321831215115
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Arrange HUD in Comfort settings.

@@ -19,6 +19,114 @@ using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
+    public sealed class NpcFieldSoundTests
+    {
+        [UnityTest]
+        public IEnumerator SolidActorsStopWalkingPointingAndLandingAndRecycleCleanly()
+        {
+            var actor = new GameObject("Solid resident");
+            var player = new GameObject("Walker");
+            try
+            {
+                var proxy = NpcContactBody.Attach(actor.transform);
+                var walker = player.AddComponent<CharacterController>();
+                walker.radius = .25f;
+                walker.height = 1.8f;
+                walker.center = Vector3.up * .9f;
+                var start = new Vector3(300, 500, 300);
+                foreach (var kind in new[] { NpcKind.Artisan, NpcKind.Nell, NpcKind.Tuftback, NpcKind.Veilpaw })
+                {
+                    actor.transform.position = start + Vector3.forward * 2;
+                    player.transform.position = start;
+                    proxy.Bind(new NpcView(7, kind, default, NpcAction.Idle, 0, 0, 1, 0));
+                    Physics.SyncTransforms();
+                    int mask = BlockiverseProject.InteractionLayerMask;
+                    Assert.That(Physics.Raycast(start + Vector3.up * .61f, Vector3.forward, out var hit, 3, mask), Is.True, kind.ToString());
+                    Assert.That(hit.collider.GetComponent<NpcContactBody>().View.Kind, Is.EqualTo(kind));
+                    var landing = actor.transform.position;
+                    Assert.That(Physics.CheckCapsule(landing + Vector3.up * .25f, landing + Vector3.up * 1.55f,
+                        .25f, mask, QueryTriggerInteraction.Ignore), Is.True);
+                    walker.Move(Vector3.forward * 3.6f);
+                    Assert.That(player.transform.position.z - start.z, Is.InRange(.7f, 1.85f), kind.ToString());
+                }
+                actor.SetActive(false);
+                Physics.SyncTransforms();
+                Assert.That(Physics.Raycast(start + Vector3.up * .61f, Vector3.forward, 3,
+                    BlockiverseProject.InteractionLayerMask), Is.False);
+                yield return null;
+            }
+            finally { Object.Destroy(actor); Object.Destroy(player); }
+        }
+
+        [UnityTest]
+        public IEnumerator DistanceDrivenHoovesStopWhenGrazing()
+        {
+            var root = new GameObject("Gait");
+            try
+            {
+                var rig = new NpcRig(root.transform);
+                rig.SetModel(new NpcRigArt(NpcKind.Tuftback, 0, 0));
+                NpcView At(int z, NpcAction action) =>
+                    new(1, NpcKind.Tuftback, new BlockPosition(1, 1, z), action, 0, 0, 8, 0);
+                rig.UpdateView(At(1, NpcAction.Idle), 0);
+                rig.UpdateView(At(2, NpcAction.Walk), 1);
+                int beats = 0;
+                for (int i = 1; i <= 72; i++)
+                {
+                    rig.Animate(1 + i / 72f, 1 / 72f);
+                    if (rig.StepContact) beats++;
+                }
+                Assert.That(beats, Is.InRange(3, 4));
+                rig.UpdateView(At(2, NpcAction.Graze), 2);
+                for (int i = 1; i <= 72; i++)
+                {
+                    rig.Animate(2 + i / 72f, 1 / 72f);
+                    Assert.That(rig.StepContact, Is.False);
+                }
+                yield return null;
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
+        public IEnumerator WarningsAreBoundedSpatialCuesAndStopAtTheLightBoundary()
+        {
+            var host = new GameObject("Field mix test");
+            try
+            {
+                var settings = host.AddComponent<BlockiverseFeedbackSettings>();
+                settings.CreatureVolume = 1;
+                settings.MasterVolume = 1;
+                var mix = host.AddComponent<NpcSoundscape>();
+                var p = new Vector3(1, 2, 3);
+                NpcView View(int id, NpcAction action, byte light) =>
+                    new(id, NpcKind.SlateRattler, default, action, 0, 0, 10, 0, light);
+                mix.React(View(1, NpcAction.Telegraph, 5), p);
+                Assert.That(host.GetComponentsInChildren<AudioSource>(), Is.Empty);
+                mix.React(View(1, NpcAction.Telegraph, 4), p);
+                var first = host.GetComponentInChildren<AudioSource>();
+                Assert.That(first, Is.Not.Null);
+                Assert.That(first.clip.name, Is.EqualTo("slate_rattler"));
+                Assert.That(first.spatialBlend, Is.EqualTo(1));
+                Assert.That(first.transform.position, Is.EqualTo(p));
+                mix.React(View(1, NpcAction.Hesitate, 5), p);
+                Assert.That(first.clip, Is.Null);
+                mix.React(View(1, NpcAction.Recoil, 6), p);
+                Assert.That(host.GetComponentsInChildren<AudioSource>()
+                    .Any(a => a.clip != null && a.clip.name == "slate_rattler_recoil"), Is.True);
+                settings.CreatureVolume = 0;
+                mix.React(View(2, NpcAction.Telegraph, 0), p);
+                Assert.That(first.clip, Is.Null);
+                settings.CreatureVolume = 1;
+                for (int i = 2; i <= NpcCatalog.MaxActors; i++)
+                    mix.React(View(i, NpcAction.Telegraph, 0), p);
+                Assert.That(host.GetComponentsInChildren<AudioSource>().Length, Is.LessThanOrEqualTo(6));
+                yield return null;
+            }
+            finally { Object.Destroy(host); }
+        }
+    }
+
     public sealed class NpcPlayModeTests : BootScenePlayModeFixture
     {
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
@@ -85,20 +193,95 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(menu.IsActiveScreen(MenuActions.PeopleScreen), Is.True);
                 Assert.That(journal.AcceptsInput, Is.True);
                 Assert.That(sync.Journal.Knows(NpcKind.Nell), Is.True);
-                Assert.That(sync.Journal.trust[0], Is.EqualTo(1), "One visit should start one conversation.");
+                Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True, "One visit should start one conversation.");
+                Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.True);
+                Assert.That(journal.Root.Q<Label>("bv-visit-title").text, Does.Contain("Nell Alder"));
+                Assert.That(menu.Router.IsGamePaused, Is.False);
+                Assert.That(menu.Router.AllowWorldInput, Is.False);
+                Assert.That(journal.Root.Q("bv-content").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                Assert.That(rig.InConversation, Is.True);
+                FieldJournalPlayModeTests.CapturePanel("NPC-00-Meeting", journal);
+                Click(journal.Root, "Journal");
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.False);
+                Assert.That(rig.InConversation, Is.False);
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
+                var presenter = Find<NpcWorldPresenter>();
+                var source = presenter.GetComponentsInChildren<AudioSource>(true)
+                    .Single(x => x.name == "Resident dialogue");
+                Assert.That(source.clip, Is.Not.Null);
+                var greeting = source.clip;
+                Assert.That(source.spatialBlend, Is.EqualTo(1));
+                Assert.That(source.ignoreListenerPause, Is.True);
+                // A recorded greeting must move beyond jaw amplitude even
+                // while the journal is open. Some CI players have no output.
+                if (source.isPlaying)
+                {
+                    var face = presenter.GetComponentsInChildren<SkinnedMeshRenderer>()
+                        .Single(item => item.name == NpcCatalog.Get(NpcKind.Nell).Name);
+                    double limit = Time.realtimeSinceStartupAsDouble + greeting.length + 1;
+                    float shape = 0;
+                    while (shape < 10 && source.isPlaying && Time.realtimeSinceStartupAsDouble < limit)
+                    {
+                        shape = Mathf.Max(face.GetBlendShapeWeight(5), face.GetBlendShapeWeight(6));
+                        yield return null;
+                    }
+                    Assert.That(shape, Is.GreaterThanOrEqualTo(10), "Nell should round or spread her lips in the greeting.");
+                }
+                var caption = presenter.GetComponentsInChildren<Canvas>(true)
+                    .SingleOrDefault(x => x.name == "Resident caption");
+                Assert.That(caption, Is.Not.Null, "A real, close-range greeting should start a local reading.");
+                Assert.That(caption.gameObject.activeSelf, Is.True);
+                var settings = Find<BlockiverseFeedbackSettings>();
+                if (settings != null)
+                {
+                    bool oldCaptions = settings.NpcCaptionBubbles;
+                    float oldVolume = settings.NpcDialogueVolume;
+                    try
+                    {
+                        settings.NpcDialogueVolume = 0;
+                        yield return null;
+                        Assert.That(caption.gameObject.activeSelf, Is.True);
+                        Assert.That(source.volume, Is.Zero);
+                        settings.NpcCaptionBubbles = false;
+                        yield return null;
+                        Assert.That(caption.gameObject.activeSelf, Is.False);
+                    }
+                    finally
+                    {
+                        settings.NpcCaptionBubbles = oldCaptions;
+                        settings.NpcDialogueVolume = oldVolume;
+                    }
+                }
                 FieldJournalPlayModeTests.CapturePanel("NPC-01-Nell", journal);
                 var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
-                Click(journal.Root, "↓");
+                Assert.That(notes.contentViewport.layout.height, Is.GreaterThan(150f));
+                Assert.That(journal.Root.Q("bv-npc-actions").Q<Button>().text, Is.EqualTo("Talk"));
+                Click(journal.Root, "Down");
                 yield return null;
                 Assert.That(notes.scrollOffset.y, Is.GreaterThan(20f));
-                Click(journal.Root, "↑");
+                Click(journal.Root, "Up");
                 yield return null;
                 Assert.That(notes.scrollOffset.y, Is.LessThan(2f));
+                long pausedSample = sync.ActorSample;
+                long viewRevision = sync.LocalViewRevision;
                 Click(journal.Root, "Accept task");
                 yield return null;
+                Assert.That(sync.ActorSample, Is.EqualTo(pausedSample), "The journal must not advance the world.");
+                Assert.That(sync.LocalViewRevision, Is.GreaterThan(viewRevision),
+                    "A local request republishes nearby speakers even while the world is paused.");
                 Assert.That(sync.Journal.Started(NpcQuest.Sundown), Is.True);
+                Assert.That(source.clip, Is.Not.Null, "Accepting the task has its own voice line.");
+                Assert.That(source.clip, Is.Not.EqualTo(greeting), "A quest has its own line.");
+                Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Unloaded),
+                    "Release the decoded greeting when a new line starts.");
+                Assert.That(greeting.LoadAudioData(), Is.True);
+                Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Loaded));
+                Assert.That(greeting.UnloadAudioData(), Is.True);
+                // Barlow has no arrow glyphs. Keep the exchange legible in the button and reply.
+                Assert.That(NpcSimulation.Offer(NpcKind.Nell), Is.EqualTo("1 × Resin Knot for 3 × Glowwick"));
                 Click(journal.Root, NpcSimulation.Offer(NpcKind.Nell));
                 yield return null;
                 Assert.That(sync.LocalInventory.CountOf(ItemId.Glowwick), Is.EqualTo(wicks + 3));
@@ -107,6 +290,36 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("gold diamond"));
                 FieldJournalPlayModeTests.CapturePanel("NPC-02-Tasks", journal);
+                Click(journal.Root, "Guide");
+                yield return null;
+                var query = journal.Root.Q<TextField>("bv-field-query");
+                Assert.That(query.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Click(journal.Root, "Recipes");
+                yield return null;
+                query.value = "spring stew";
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Spring Stew"));
+                Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("Anchor Cress Clipping"));
+                Assert.That(journal.Root.Q<Label>("bv-npc-subtitle").text, Does.Contain("Campfire"));
+                Assert.That(journal.Root.Q<Image>("bv-npc-art").sprite, Is.Not.Null);
+                FieldJournalPlayModeTests.CapturePanel("NPC-06-Guide-Light", journal);
+                Click(journal.Root, "Related");
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Anchor Cress Clipping"));
+                Click(journal.Root, "Back");
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Spring Stew"));
+                query.value = "zznomatch";
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("No matching pages"));
+                Click(journal.Root, "Reset search");
+                yield return null;
+                Assert.That(query.value, Is.Empty);
+                Click(journal.Root, "›");
+                yield return null;
+                Click(journal.Root, "‹");
+                yield return null;
                 Click(journal.Root, "Close");
                 yield return null;
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
@@ -128,6 +341,19 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(journal.Root.Q("bv-npc-actions").childCount, Is.Zero);
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
                 FieldJournalPlayModeTests.CapturePanel("NPC-03-Caretakers", journal);
+                Click(journal.Root, "Guide");
+                yield return null;
+                query.value = "Clara Vale";
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("Life partners"));
+                Assert.That(journal.Root.Q<Label>("bv-npc-subtitle").text, Does.Contain("32"));
+                FieldJournalPlayModeTests.CapturePanel("NPC-07-Guide-Dark", journal);
+                query.value = "glassleaf eelgrass";
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("Brine"));
+                FieldJournalPlayModeTests.CapturePanel("NPC-08-Guide-Garden", journal);
                 Click(journal.Root, "Gear");
                 yield return null;
                 yield return null;
@@ -151,12 +377,20 @@ namespace Blockiverse.Tests.PlayMode
                 sync.InspectNpc(nell.Id);
                 yield return null;
                 yield return null;
+                Click(journal.Root, "Journal");
+                yield return null;
                 Click(journal.Root, "Story");
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.StartWith("Return to Nell Alder."));
                 Click(journal.Root, "Turn in");
                 yield return null;
                 Assert.That(sync.Journal.Done(NpcQuest.Sundown), Is.True);
+                var thanks = journal.Root.Q<Label>("bv-npc-reply").text.Split('\n')[0];
+                Assert.That(thanks, Does.StartWith("See those three lights?"));
+                var rewardLine = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(NpcKind.Nell, thanks));
+                Assert.That(rewardLine, Is.Not.Null);
+                Assert.That(source.clip, Is.SameAs(rewardLine), "Turning in a task speaks the actual reward line.");
+                Assert.That(caption.gameObject.activeSelf, Is.True);
                 menu.ClosePeopleScreen();
                 yield return null;
                 Assert.That(sync.LocalInventory.CountOf(ItemId.Glowwick), Is.EqualTo(wicks + 9));
@@ -208,6 +442,75 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(world.World.GetBlock(hearth), Is.EqualTo(BlockRegistry.ClayKiln));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.FiredBrick), Is.EqualTo(bricks - 4));
                 Assert.That(sync.Journal.Achieved(NpcQuest.Forge), Is.True);
+
+                foreach (var host in new[] { NpcKind.Mara, NpcKind.Owen })
+                {
+                    var person = sync.ExportPopulation().actors.Single(a => a.kind == host);
+                    Travel(person.Feet);
+                    yield return null;
+                    yield return null;
+                    sync.InspectNpc(person.id);
+                    yield return null;
+                    yield return null;
+                    Click(journal.Root, "Journal");
+                    yield return null;
+
+                    var offer = NpcSimulation.InnBundle(host, sync.Journal);
+                    var bag = sync.LocalInventory;
+                    int ingredients = bag.CountOf(offer.Cost);
+                    if (ingredients != 0) Assert.That(bag.Remove(offer.Cost, ingredients), Is.True);
+                    Click(journal.Root, offer.Label);
+                    yield return null;
+                    yield return null;
+                    var reply = journal.Root.Q<Label>("bv-npc-reply").text;
+                    Assert.That(reply, Does.EndWith("\n" + offer.Label));
+                    var quote = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, reply.Split('\n')[0]));
+                    Assert.That(quote, Is.Not.Null);
+                    Assert.That(source.clip, Is.SameAs(quote));
+                    FieldJournalPlayModeTests.CapturePanel("NPC-09-Inn-" + host, journal);
+
+                    int before = bag.CountOf(offer.Goods);
+                    Assert.That(bag.TryAddAll(new ItemStack(offer.Cost, offer.Count)), Is.True);
+                    Click(journal.Root, offer.Label);
+                    yield return null;
+                    Assert.That(bag.CountOf(offer.Goods), Is.EqualTo(before + offer.Quantity));
+                    Assert.That(bag.CountOf(offer.Cost), Is.Zero);
+                    var served = journal.Root.Q<Label>("bv-npc-reply").text.Split('\n')[0];
+                    var receipt = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, served));
+                    Assert.That(receipt, Is.Not.Null.And.Not.SameAs(quote));
+                    Assert.That(source.clip, Is.SameAs(receipt));
+
+                    // Nell and the innkeeper have both been met in this run.
+                    // Reveal the rest in the local journal copy to exercise all
+                    // pages without granting the player any real discoveries.
+                    Assert.That(sync.Journal.Knows(NpcKind.Nell) && sync.Journal.Knows(host), Is.True);
+                    var original = sync.Journal.seen;
+                    foreach (var neighbor in NpcCatalog.Residents) sync.Journal.seen |= 1UL << (int)neighbor;
+                    Click(journal.Root, "Connections");
+                    yield return null;
+                    yield return null;
+                    string beforeAccount = JsonUtility.ToJson(sync.Journal);
+                    Click(journal.Root, "Ask about Nell");
+                    yield return null;
+                    yield return null;
+                    string account = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Nell);
+                    Assert.That(journal.Root.Q<Label>("bv-npc-reply").text, Is.EqualTo(account));
+                    Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, account))));
+                    FieldJournalPlayModeTests.CapturePanel("NPC-10-Connections-" + host, journal);
+                    Click(journal.Root, "More  1/3");
+                    yield return null;
+                    Click(journal.Root, "More  2/3");
+                    yield return null;
+                    Click(journal.Root, "Ask about Ben");
+                    yield return null;
+                    string last = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Ben);
+                    Assert.That(journal.Root.Q<Label>("bv-npc-reply").text, Is.EqualTo(last));
+                    Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, last))));
+                    Assert.That(JsonUtility.ToJson(sync.Journal), Is.EqualTo(beforeAccount));
+                    sync.Journal.seen = original;
+                    menu.ClosePeopleScreen();
+                    yield return null;
+                }
             }
             finally
             {
@@ -261,12 +564,15 @@ namespace Blockiverse.Tests.PlayMode
             NpcView At(int id, NpcKind kind, int z) =>
                 new(id, kind, new BlockPosition(2, 1, z), NpcAction.Idle, 0, 0, NpcCatalog.Get(kind).Health, 0);
             var ray = new Ray(new Vector3(2.5f, 1.7f, .5f), Vector3.forward);
-            var people = new[] { At(1, NpcKind.Veilpaw, 3), At(2, NpcKind.Nell, 2), At(3, NpcKind.Artisan, 1) };
+            var people = new[] { At(1, NpcKind.Veilpaw, 3), At(2, NpcKind.Nell, 2) };
             Assert.That(BlockiverseCreativeInputBridge.FindNpc(people, ray, 3, false, out var person), Is.True);
             Assert.That(person.Id, Is.EqualTo(2));
             Assert.That(BlockiverseCreativeInputBridge.FindNpc(people, ray, 1.5f, false, out _), Is.False);
-            Assert.That(BlockiverseCreativeInputBridge.FindNpc(people, ray, 3, true, out var hostile), Is.True);
-            Assert.That(hostile.Id, Is.EqualTo(1));
+            Assert.That(BlockiverseCreativeInputBridge.FindNpc(people, ray, 3, true, out _), Is.False,
+                "A person between the hand and a hostile blocks the swing.");
+            var blocked = people.Append(At(3, NpcKind.Artisan, 1)).ToArray();
+            Assert.That(BlockiverseCreativeInputBridge.FindNpc(blocked, ray, 3, false, out _), Is.False);
+            Assert.That(BlockiverseCreativeInputBridge.FindNpc(new[] { people[0] }, ray, 3, true, out _), Is.True);
         }
 
         [UnityTest]
@@ -303,7 +609,7 @@ namespace Blockiverse.Tests.PlayMode
                 }
                 yield return null;
             }
-            Assert.That(count, Is.EqualTo(126));
+            Assert.That(count, Is.EqualTo(System.Enum.GetValues(typeof(NpcKind)).Cast<NpcKind>().Sum(k => 3 * k.AppearanceCount())));
             Debug.Log($"NPC model loading in editor: {count} models, {total} triangles, " +
                 $"{allocations} managed allocations, {footprint} mesh bytes, {timer.Elapsed.TotalMilliseconds:F1} ms total.");
         }
@@ -317,9 +623,14 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(a.Surface.mainTexture, Is.InstanceOf<Texture2D>());
             Assert.That(a.Surface.shader.name, Is.EqualTo("Blockiverse/Field Surface"));
             Assert.That(a.Surface.shader.isSupported, Is.True);
+            Assert.That(a.Mesh.bindposeCount, Is.EqualTo((int)NpcRigArt.Joint.Count));
+            Assert.That(a.Mesh.isReadable, Is.EqualTo(Application.isEditor));
+            Assert.That(a.Mesh, Is.SameAs(b.Mesh));
+            Assert.That(a.Surface, Is.SameAs(b.Surface));
+            Assert.That(a.Pivots, Is.EqualTo(b.Pivots));
+            if (!Application.isEditor) return;
             Assert.That(a.Mesh.uv.Length, Is.EqualTo(a.Mesh.vertexCount));
             Assert.That(a.Mesh.colors32.Length, Is.EqualTo(a.Mesh.vertexCount));
-            Assert.That(a.Mesh.bindposeCount, Is.EqualTo((int)NpcRigArt.Joint.Count));
             // The metal bell is articulated at rigid hinges. The other actors
             // also blend surfaces through their bending joints.
             if (kind == NpcKind.Hollowbell)
@@ -328,8 +639,6 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(a.Mesh.boneWeights.Any(w => w.weight1 > .01f), Is.True);
             Assert.That(a.Mesh.boneWeights.All(w => w.weight0 >= w.weight1 &&
                 Mathf.Abs(w.weight0 + w.weight1 - 1) < .002f), Is.True);
-            Assert.That(a.Mesh, Is.SameAs(b.Mesh));
-            Assert.That(a.Surface, Is.SameAs(b.Surface));
         }
 
         [TestCase(NpcKind.Veilpaw)]
@@ -359,6 +668,67 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [TestCase(NpcKind.Nell, true, false)]
+        [TestCase(NpcKind.Bram, true, false)]
+        [TestCase(NpcKind.Iri, true, false)]
+        [TestCase(NpcKind.Della, false, false)]
+        [TestCase(NpcKind.Clara, false, true)]
+        [TestCase(NpcKind.Kate, true, false)]
+        [TestCase(NpcKind.Mara, true, false)]
+        [TestCase(NpcKind.Owen, true, false)]
+        [TestCase(NpcKind.Tess, false, false)]
+        [TestCase(NpcKind.Ben, true, false)]
+        public void GreetingLeavesOccupiedHandsSteady(NpcKind kind, bool right, bool left)
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                rig.SetModel(new NpcRigArt(kind, 0, 0));
+                var bones = rig.Skin.bones;
+                void Greet(string gesture) => rig.Converse(kind, rig.HeadPosition + Vector3.forward, 1,
+                    .56f, NpcMood.Grateful, gesture, .6f, .02f);
+                Greet("nod");
+                var before = bones.Select(b => b.localRotation).ToArray();
+                Greet("wave");
+                float Angle(NpcRigArt.Joint joint) =>
+                    Quaternion.Angle(bones[(int)joint].localRotation, before[(int)joint]);
+                void Check(NpcRigArt.Joint joint, bool free)
+                {
+                    if (free) Assert.That(Angle(joint), Is.GreaterThan(15), joint.ToString());
+                    else Assert.That(Angle(joint), Is.LessThan(.1f), joint.ToString());
+                }
+                Check(NpcRigArt.Joint.LeftArm, left);
+                Check(NpcRigArt.Joint.LeftHand, left);
+                Check(NpcRigArt.Joint.RightArm, right);
+                Check(NpcRigArt.Joint.RightHand, right);
+                if (!left && !right) Assert.That(Angle(NpcRigArt.Joint.Head), Is.GreaterThan(5));
+            }
+            finally
+            {
+                Object.Destroy(rig.Root.gameObject);
+            }
+        }
+
+        [Test]
+        public void AReusedRendererClearsThePreviousSpeakersMouthEvenAfterALowerDetailModel()
+        {
+            var rig = new NpcRig(null);
+            try
+            {
+                rig.SetModel(new NpcRigArt(NpcKind.Nell, 0, 0));
+                rig.Articulate(new NpcMouthPose(.9f, .6f));
+                Assert.That(rig.Skin.GetBlendShapeWeight(8), Is.EqualTo(100));
+                rig.SetModel(new NpcRigArt(NpcKind.Artisan, 0, 1));
+                rig.SetModel(new NpcRigArt(NpcKind.Bram, 0, 0));
+                for (int i = 0; i < rig.Skin.sharedMesh.blendShapeCount; i++)
+                    Assert.That(rig.Skin.GetBlendShapeWeight(i), Is.Zero);
+            }
+            finally
+            {
+                Object.Destroy(rig.Root.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ChangingDetailAndReusingTheRigKeepsTheCorrectPoseAndSilhouette()
         {
@@ -378,9 +748,32 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(rig.Skin.sharedMaterial, Is.SameAs(model.Surface));
                         Assert.That(rig.Skin.quality, Is.EqualTo(SkinQuality.Bone2));
                         Assert.That(rig.Skin.bones.Length, Is.EqualTo(model.Mesh.bindposeCount));
+                        bool facial = level == 0 && kind.Named();
+                        Assert.That(model.Mesh.blendShapeCount, Is.EqualTo(facial ? 9 : 0));
+                        if (facial)
+                        {
+                            rig.Converse(kind, rig.HeadPosition + Vector3.forward, 1, .7f, NpcMood.Hurt, "still", .8f, .02f);
+                            Assert.That(rig.Skin.GetBlendShapeWeight(0), Is.GreaterThan(95));
+                            Assert.That(rig.Skin.GetBlendShapeWeight(4), Is.EqualTo(80).Within(.01f));
+                            rig.Converse(kind, rig.HeadPosition + Vector3.forward, 2, .2f, NpcMood.Playful, "smile", 0, .02f);
+                            Assert.That(rig.Skin.GetBlendShapeWeight(0), Is.Zero);
+                            Assert.That(rig.Skin.GetBlendShapeWeight(3), Is.Positive);
+                            Assert.That(rig.Skin.GetBlendShapeWeight(4), Is.Zero);
+                            rig.Converse(kind, rig.HeadPosition + Vector3.forward, 2, .2f, NpcMood.Playful,
+                                "smile", new NpcMouthPose(.4f, .8f, .1f, .05f), .02f);
+                            Assert.That(rig.Skin.GetBlendShapeWeight(5), Is.EqualTo(80).Within(.01f));
+                            Assert.That(rig.Skin.GetBlendShapeWeight(6), Is.EqualTo(10).Within(.01f));
+                            Assert.That(rig.Skin.GetBlendShapeWeight(7), Is.EqualTo(5).Within(.01f));
+                            rig.CloseMouth();
+                            Assert.That(rig.Skin.GetBlendShapeWeight(3), Is.Positive);
+                            for (int iShape = 4; iShape < 9; ++iShape)
+                                Assert.That(rig.Skin.GetBlendShapeWeight(iShape), Is.Zero);
+                        }
                         var p = new BlockPosition(5 + i, 1, 3);
                         rig.UpdateView(new NpcView(1, kind, p, NpcAction.Walk, 0, style, 0, 0), 2);
                         rig.Animate(2.1f, .016f);
+                        for (int shape = 0; shape < model.Mesh.blendShapeCount; shape++)
+                            Assert.That(rig.Skin.GetBlendShapeWeight(shape), Is.Zero);
                         yield return null;
                         rig.Skin.BakeMesh(baked);
                         Assert.That(baked.vertexCount, Is.EqualTo(model.Mesh.vertexCount));

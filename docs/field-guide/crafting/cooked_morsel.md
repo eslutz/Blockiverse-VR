@@ -1,13 +1,15 @@
 # Cooked Morsel
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Campfire**
 
-A cooked food. A repeatable Raw Morsel source is unverified.
+Cook a portion from your Prep Board or Owen’s provisions over a Campfire.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Cooked Morsel ×1 | Instant | Raw Morsel ×1 |
+| Campfire | Cooked Morsel ×1 | Instant | [Raw Morsel](../raw-materials/raw_morsel.md) ×1 |

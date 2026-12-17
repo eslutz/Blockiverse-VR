@@ -1,15 +1,15 @@
 # Spring Stew
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Campfire**
 
-A cooked freshwater vegetable meal. Returns an empty Water Flask.
+A hot meal made with clipped Anchor Cress.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Campfire** using 1 Anchor Cress Clipping, 1 Grain Bundle, 1 Clean Water Flask.
+## Recipe
 
-## Why it belongs
-
-Gives a new underwater crop a concrete food use.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Campfire | Spring Stew ×1 | Instant | [Anchor Cress Clipping](../harvests/anchor_cress_clipping.md) ×1, [Grain Bundle](../harvests/grain_bundle.md) ×1, [Clean Water Flask](../crafting/clean_water_flask.md) ×1 |

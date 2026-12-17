@@ -1,8 +1,6 @@
 # Windcrest
 
-[Field guide](../README.md) / [Air animals](README.md)
-
-**Expansion proposal · wave B**
+[Field guide](../README.md) / [Flying animals](README.md)
 
 An ochre ridge bird with a forked tail and pointed crest.
 
@@ -17,3 +15,7 @@ Circles on clear mornings, then perches on an exposed branch. Grounds in storms.
 ## Field notes
 
 Circling often identifies an open stretch of ridge. Observation only.
+
+<!-- Game registry -->
+
+A forked tail circles above exposed ridges.

@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Dense lower-world stone.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Use an Ironroot-tier or better pickaxe.
 ## Uses and field notes
 
 Heavy building stone and a sign to look for deep minerals.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Ironroot Pickaxe or better
+
+Drops · [Deepmantle](../terrain-and-fluids/deepmantle.md) ×1

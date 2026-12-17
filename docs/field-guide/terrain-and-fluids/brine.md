@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Salt water used to obtain Brightsalt.
 
 ## Where to find it
@@ -16,6 +14,6 @@ Collect at a source with an Empty Bucket. Boil at a Campfire.
 
 ## Uses and field notes
 
-Brightsalt and future brine habitats.
+Gather Brightsalt and grow brine plants here.
 
 See also [Brightsalt](../raw-materials/brightsalt.md).

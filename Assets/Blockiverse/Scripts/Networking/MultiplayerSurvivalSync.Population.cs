@@ -27,9 +27,13 @@ namespace Blockiverse.Networking
 
         public IReadOnlyList<NpcView> VisibleNpcs => visibleNpcs;
         public long ActorSample => lastNpcSnapshot >= 0 ? lastNpcSnapshot : populationTick;
+        // A journal interaction can republish the local actor list at the same
+        // simulation tick. This revision is local and never sent on the wire.
+        public long LocalViewRevision { get; private set; }
         public NpcProfile Journal => journal;
         public BlockPosition SurveyPoint { get; private set; }
-        public bool AdultBanterAvailable { get; set; }
+        public bool AdultSoloAvailable => BlockiverseMetaSocialPolicy.IsEntitledAdult &&
+            ResolveNetworkManagerOrNull()?.IsListening != true;
         public event Action<int> EncounterDamage;
         public event Action<int> NpcFocusRequested;
         public void InspectNpc(int id) => NpcFocusRequested?.Invoke(id);
@@ -42,6 +46,7 @@ namespace Blockiverse.Networking
         public void RestorePopulation(NpcSave saved)
         {
             visibleNpcs.Clear();
+            ResetGardens();
             previousHead.Clear();
             wetWicks.Clear();
             populationTick = lastNpcSnapshot = -1;
@@ -63,6 +68,7 @@ namespace Blockiverse.Networking
         {
             populationKeys.Clear();
             populationClients.Clear();
+            ResetGardens();
             previousHead.Clear();
             wetWicks.Clear();
             npcSequences.Clear();
@@ -71,7 +77,7 @@ namespace Blockiverse.Networking
             lastNpcReply = 0;
             visibleNpcs.Clear();
             journal = null;
-            if (population != null) journal = population.Profile(LocalProfile)?.Copy();
+            if (population != null) journal = population.Profile(LocalProfile)?.JournalCopy();
         }
 
         void ForgetPopulationClient(ulong clientId)
@@ -105,6 +111,7 @@ namespace Blockiverse.Networking
             if (context?.World == null || context.GameMode != WorldGameMode.Survival)
             {
                 if (visibleNpcs.Count != 0) visibleNpcs.Clear();
+                if (localBeds.Count != 0) ResetGardens();
                 return;
             }
             // Replicas only consume the host's snapshots. They need no local
@@ -125,6 +132,10 @@ namespace Blockiverse.Networking
             }
             else if (!BlockiverseRuntimeState.InTitleWorld) ObserveClient(ResolveLocalClientId());
 
+            var weather = context.GetWeatherSyncState().State;
+            population.Wet = weather is WorldGen.WeatherState.LightRain or WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm;
+            population.Storm = weather is WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm or
+                WorldGen.WeatherState.HeavySnow or WorldGen.WeatherState.Blizzard;
             if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return;
             for (int i = 0; i < npcPlayers.Count; i++)
             {
@@ -133,7 +144,9 @@ namespace Blockiverse.Networking
                 {
                     visibleNpcs.Clear();
                     CollectNearby(player, visibleNpcs);
-                    journal ??= population.Profile(player.Key)?.Copy();
+                    population.NearbyBeds(player.Feet, bedScratch);
+                    PublishBeds();
+                    journal ??= population.Profile(player.Key)?.JournalCopy();
                 }
                 else SendNpcSnapshot(populationClients[player.Key], player);
             }
@@ -217,16 +230,41 @@ namespace Blockiverse.Networking
             if (trackMotion) previousHead[id] = head.position;
             var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             player = new NpcPlayer(PopulationKey(id), feet, bag, slot, forward.x, forward.z, socket, emission, moving,
-                local && AdultBanterAvailable);
+                local && AdultSoloAvailable);
             return true;
         }
 
+#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+        public int ConversationDay => population?.Day ?? -1;
+        public bool ConversationStorm => population?.Storm == true;
+
+        bool ConversationPlayer(out NpcPlayer observer)
+        {
+            observer = default;
+            return AdultSoloAvailable && population != null && worldManager?.GameMode == WorldGameMode.Survival &&
+                populationWorld == worldManager.World && TryObserve(ResolveLocalClientId(), false, out observer);
+        }
+
+        public bool CanSpeakLocally(int id, NpcKind kind) =>
+            ConversationPlayer(out var observer) && population.CanSpeak(observer, id, kind);
+
+        public bool KeepResidentListening(int id, NpcKind kind)
+        {
+            if (!ConversationPlayer(out var observer) || !population.CanSpeak(observer, id, kind)) return false;
+            population.ListenTo(id, observer.Feet);
+            return true;
+        }
+
+        public bool RespondLocally(int id, NpcKind kind, SpokenIntent intent, bool clear, bool confirmed) =>
+            ConversationPlayer(out var observer) && population.ApplySpokenTreatment(observer, id, kind, intent, clear, confirmed);
+#endif
+
         public bool TryInteractNpc(int id, NpcRequest request)
         {
-            if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Restore) return false;
+            if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly()) return SendNpcRequest(id, request);
             NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
-            NpcFeedback?.Invoke(result);
+            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Line, result.InventoryChanged, id));
             return result.Accepted;
         }
 
@@ -242,6 +280,7 @@ namespace Blockiverse.Networking
             {
                 visibleNpcs.Clear();
                 CollectNearby(observation, visibleNpcs);
+                LocalViewRevision++;
             }
             if (result.InventoryChanged) SendInventorySnapshot(client);
             return result;
@@ -250,7 +289,7 @@ namespace Blockiverse.Networking
         void OnHostJournalChanged(string key)
         {
             if (key != LocalProfile) return;
-            journal = population.Profile(key)?.Copy();
+            journal = population.Profile(key)?.JournalCopy();
             JournalChanged?.Invoke();
         }
 

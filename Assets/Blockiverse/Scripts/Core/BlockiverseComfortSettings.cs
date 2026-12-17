@@ -218,6 +218,9 @@ namespace Blockiverse.Core
         public BlockiverseControllerRole ActiveControllerHand =>
             singleControllerEnabled ? singleControllerHand : dominantHand;
 
+        public HudLayout HudLayout { get; } = new();
+        public bool SurvivalPointerEnabled { get; set; }
+
         public SurvivalMiningMethod MiningMethod { get; set; }
 
         public bool ToggleToMineEnabled

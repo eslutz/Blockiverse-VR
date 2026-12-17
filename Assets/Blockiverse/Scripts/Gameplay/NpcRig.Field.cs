@@ -59,22 +59,27 @@ namespace Blockiverse.Gameplay
         void Quadruped(bool cat, NpcAction action, float time, float age, bool walking, float breath)
         {
             float ease = Mathf.SmoothStep(0, 1, age * 3.3f);
-            float graze = action == NpcAction.Graze ? Mathf.SmoothStep(0, 1, age * 1.9f) : 0;
+            float graze = posingTravel ? Mathf.SmoothStep(0, 1, bow) : action == NpcAction.Graze ? Mathf.SmoothStep(0, 1, age * 1.9f) : 0;
             float warn = action is NpcAction.Telegraph or NpcAction.Warn ? ease : 0;
             float strike = action == NpcAction.Strike ? Mathf.Sin(Mathf.Clamp01(age / .35f) * Mathf.PI) : 0;
             float fear = action is NpcAction.Cower or NpcAction.Recoil ? ease : 0;
             float rest = action is NpcAction.Rest or NpcAction.Recover ? ease : 0;
             float alert = action is NpcAction.Watch or NpcAction.Hesitate ? ease : 0;
             float flee = action == NpcAction.Retreat ? 1 : 0;
-            float phase = time * (cat ? 9.2f + 5 * flee : 7.9f);
+            float phase = posingTravel ? stridePhase : time * (cat ? 9.2f + 5 * flee : 7.9f);
             float duck = warn * .067f + fear * .071f + rest * .042f + graze * .031f;
             var offset = new Vector3(0, .003f * breath - duck + strike * .048f, -.053f * warn + strike * .088f);
+            float weight = posingTravel ? strideWeight : walking ? 1 : 0;
+            float sway = Mathf.Sin(phase) * weight;
+            offset.x += .013f * sway;
+            offset.y += (.011f * Mathf.Sin(phase * 2 - .45f) - .008f) * weight;
             joints[(int)Joint.Root].localPosition = offset;
             float pitch = .65f * breath + graze * 8 + warn * 7 + 5 * rest - 4 * fear - 5 * strike;
-            Rotate(Joint.Back, pitch);
+            pitch += 1.6f * weight * Mathf.Sin(phase * 2);
+            Rotate(Joint.Back, pitch, 1.9f * sway, -2.4f * sway);
             joints[(int)Joint.Head].localPosition = rig.Pivots[(int)Joint.Head] - rig.Pivots[(int)Joint.Back]
                 + graze * new Vector3(0, -.028f, .079f);
-            Rotate(Joint.Head, graze * (73 + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn
+            Rotate(Joint.Head, graze * (73 + 3 * Mathf.Sin(4 * time)) + 8 * rest - 11 * warn - 2.7f * weight * Mathf.Sin(phase * 2 - .6f)
                 - 7 * alert - 10 * fear + 1.45f * breath, (cat ? 3 : 6) * Mathf.Sin(1.52f * time), alert * 6);
             Rotate(Joint.Jaw, cat ? 14 * strike + 5 * warn : graze * (3 + 2 * Mathf.Sin(8 * time)));
             float twitch = Mathf.Pow(Mathf.Max(0, Mathf.Sin(time * 3.17f)), 12);
@@ -84,7 +89,7 @@ namespace Blockiverse.Gameplay
             Rotate(Joint.Tail, 4 * breath + 7 * strike, (cat ? 11 : 19) * Mathf.Sin(time * 2));
             Rotate(Joint.Tip, 7 * Mathf.Sin(time * 2.13f - .6f) - 13 * warn, 9 * Mathf.Sin(time * 2 - .7f));
             Rotate(Joint.Brush, 7 * Mathf.Cos(time * 2.4f - 1.1f), 14 * Mathf.Sin(time * 2.3f - 1.1f));
-            float reach = walking ? (cat ? .175f + .08f * flee : .106f) : 0;
+            float reach = weight * (cat ? .175f + .08f * flee : .13f);
             Plant(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, pitch, offset, phase, reach, strike);
             Plant(Joint.RightArm, Joint.RightHand, Joint.RightWrist, pitch, offset, phase + Mathf.PI, reach, strike);
             Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase + 3.49f, reach, 0);
@@ -101,7 +106,15 @@ namespace Blockiverse.Gameplay
             Vector3 spine = p[(int)Joint.Back];
             Vector3 start = spine + Quaternion.Euler(pitch, 0, 0) * (hip - spine);
             float lift = reach * .48f * Mathf.Max(0, Mathf.Cos(phase));
-            Vector3 target = ankle + new Vector3(0, lift + .153f * pounce, reach * Mathf.Sin(phase) + .25f * pounce);
+            float advance = Mathf.Sin(phase);
+            if (posingTravel && view.Kind == NpcKind.Tuftback)
+            {
+                // Retract a planted hoof at ground speed over half a stride.
+                // Swing the unloaded hoof forward on an arc.
+                float stance = Mathf.Repeat(phase - .5f * Mathf.PI, 2 * Mathf.PI) / Mathf.PI;
+                if (stance <= 1) advance = 1 - 2 * stance;
+            }
+            Vector3 target = ankle + new Vector3(0, lift + .153f * pounce, reach * advance + .25f * pounce);
             Vector3 d = target - start - offset;
             Vector3 a = knee - hip, b = ankle - knee;
             float l1 = Length(a), l2 = Length(b), length = Mathf.Max(.001f, Length(d));

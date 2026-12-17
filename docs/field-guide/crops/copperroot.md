@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Crops](README.md)
 
-**Expansion proposal · wave A**
-
 A copper-colored edible root with broad green tops.
 
 ## Where to find it
@@ -17,3 +15,25 @@ Plant Copperroot Seed in moist Tended Soil at light 8+. Dig the mature root with
 ## Uses and field notes
 
 Roast at a Campfire. An alternative staple for players growing a small garden.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Copperroot Seed](../harvests/copperroot_seed.md)
+
+Ground · Tended Soil
+
+Moisture · Nearby freshwater required
+
+Light · 8–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · Any Spade
+
+Yield · [Copperroot](../crops/copperroot.md) and two pieces of planting stock. Replant one for the next crop.
+
+## Used to make
+
+[Raw Morsel](../crafting/raw_morsel.md), [Roasted Copperroot](../crafting/roasted_copperroot.md).

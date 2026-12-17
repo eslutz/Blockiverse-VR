@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Living world · Blockiverse VR</title>
+<style>
+:root{color-scheme:dark;--gold:#f2cf8c;--ink:#fff7e8;--mint:#a6e3d0;--muted:#b1caca;--line:#345158;--deep:#11272c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 68% 0,#214146,transparent 70%),#0c1c21;color:var(--ink);font:18px/1.4 Body,system-ui,sans-serif}
+header,main,footer{width:min(94%,1300px);margin:auto}
+header,.brand,nav,.title,.toggle,.panel,.item,.heading,.videofoot{display:flex;align-items:center}
+header,.title,.heading,.videofoot{justify-content:space-between;gap:1rem}
+header{min-height:73px;border-bottom:1px solid var(--line);padding:12px 0}
+.brand{font-size:16px;letter-spacing:.14em;font-weight:600;gap:11px}
+.brand svg{color:var(--gold);width:27px}
+a,button{font:inherit;color:inherit;text-decoration:none}button{border:0;cursor:pointer;background:none}
+nav{gap:24px;color:var(--mint);font-size:16px;font-weight:600}
+a:hover{color:var(--gold)}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.title{margin:26px 0 18px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font:600 clamp(36px,4vw,55px)/1 Slab,Georgia,serif;letter-spacing:-.025em}
+.toggle{padding:4px;background:#0e2228;border-radius:10px;border:1px solid var(--line)}
+.toggle button{padding:10px 16px;font-size:17px;font-weight:600;border-radius:7px;color:var(--muted)}
+.toggle button[aria-pressed=true]{background:#a8dfce;color:#112e2e}
+.panel{align-items:stretch;gap:14px}
+.watch{flex:1;min-width:0}
+.frame{width:100%;aspect-ratio:16/9;background:#08161a;overflow:hidden;border-radius:12px;position:relative}
+video{display:block;width:100%;height:100%;object-fit:contain}
+.videofoot{padding:14px 0 0;font-size:16px;color:var(--muted);align-items:flex-start}
+.videofoot a{color:var(--mint);white-space:nowrap}.videofoot a:hover{color:var(--gold)}
+aside{width:28%;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:#10252b}
+.heading{height:50px;padding:0 18px;border-bottom:1px solid var(--line)}
+h2{font-size:15px;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);font-weight:600}
+#length,time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:15px}
+#list{flex:1 1 0;overflow:auto;scrollbar-width:thin;scrollbar-color:#426566 transparent;padding:6px;min-height:100px}
+.item{border-radius:7px;gap:11px;width:100%;text-align:left;padding:6px 10px}
+.item:hover{background:#1c363e}.item[aria-current=true]{background:#244640;color:var(--mint)}
+.item img{width:39px;height:39px;object-fit:cover;object-position:50% 30%;border-radius:50%;background:#2a3f47}
+.item.duo img+img{margin-left:-22px;box-shadow:0 0 0 2px #10252b}
+.item.field img{width:84px;height:55px;object-position:center;border-radius:5px}
+.item span{font-weight:600;font-size:17px;line-height:1.25}
+.item small{display:block;color:var(--muted);font-weight:400;font-size:14px}
+.item time{margin-left:auto}
+.library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin:35px 0}
+.library h2{padding-bottom:10px}
+.library a{padding:11px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);font-size:19px;font-weight:600}
+.library small{color:var(--muted);font-weight:400;font-size:16px}
+.library a::after{content:"↗";font:18px system-ui;color:var(--mint)}
+.library [hidden]{display:none}
+footer{border-top:1px solid var(--line);padding:20px 0 28px;color:var(--muted);font-size:15px}
+summary{cursor:pointer;color:var(--mint);margin-top:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
+@media(max-width:1060px){aside{width:31%}.library{gap:20px}.item{gap:8px}.item img{width:34px;height:34px}.item.field img{width:66px;height:49px}.item span{font-size:16px}}
+@media(max-width:820px){.panel{flex-direction:column}aside{width:100%}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:auto;max-height:268px}.library{grid-template-columns:1fr 1fr}.title{margin:19px 0}.videofoot{padding:8px 0}nav{gap:12px}.heading{height:42px}}
+@media(max-width:570px){header{flex-wrap:wrap;gap:8px}nav{gap:18px;font-size:15px}.brand{font-size:14px}.brand svg{width:22px}.videofoot{display:grid;gap:4px;font-size:15px}.library{grid-template-columns:1fr}.library a{font-size:18px}#list{grid-template-columns:1fr}.item img{width:39px;height:39px}.item span{font-size:17px}.toggle{width:100%}.toggle button{flex:1;padding:8px 4px;font-size:clamp(13px,3.75vw,16px);white-space:nowrap}.title{gap:12px}h2{font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M17 2 32 10v18l-15 8L2 28V10zM2 10l15 9 15-9M17 19v17M10 6l15 9v9l-8 5M9 14v10l8 5"/></svg>BLOCKIVERSE VR</div>
+ <nav><a href="Voices.html">Voices</a><a href="Lineup.html">3D lineup</a><a id="faceReview" href="Faces.html" hidden>Faces</a><a href="World.html">Playtests</a><a href="Journal.html">Journal</a></nav>
+</header>
+<main>
+ <div class="title"><h1>Living world</h1><div class="toggle" role="group" aria-label="Choose a film">
+ <button id="voices">Cast reel</button><button id="pairs" hidden>Both sides</button><button id="walk">Field walk</button></div></div>
+ <div class="panel">
+  <div class="watch">
+   <div class="frame"><video id="film" controls playsinline preload="metadata" aria-label="Recorded in Unity">Open the film below to watch.</video></div>
+   <div class="videofoot"><p id="caption"></p><a id="open">Open MP4 ↗</a></div>
+  </div>
+  <aside><div class="heading"><h2 id="label">Chapters</h2><span id="length"></span></div>
+   <div id="list" aria-label="Play a chapter"></div>
+  </aside>
+ </div>
+ <div class="library">
+  <section><h2>Listen</h2>
+   <a href="Voices.html"><span>Voice library <small id="recordings"></small></span></a>
+   <a href="Voices.html#bond-della_fen-clara_vale"><span>Compare pairs <small id="connections"></small></span></a>
+   <a id="range" href="Range.html"><span>Voice tests <small id="comparison">Blind listening</small></span></a>
+   <a href="Dialogue.html"><span>Animated auditions</span></a>
+  </section>
+  <section><h2>Explore</h2>
+   <a href="Lineup.html"><span>Compare residents <small id="people"></small></span></a>
+   <a href="Inspect.html"><span>Model inspector <small id="models"></small></span></a>
+   <a id="creatureReview" href="Creatures.html" hidden><span>Creature fieldbook <small>Survival</small></span></a>
+   <a href="World.html"><span>Playtests <small id="stories"></small></span></a>
+  </section>
+  <section><h2>Read</h2>
+   <a href="Journal.html"><span>Field Journal <small id="entries"></small></span></a>
+   <a href="People-of-Blockiverse.pdf"><span>People of Blockiverse <small>PDF</small></span></a>
+   <a href="Blockiverse-Field-Guide.pdf"><span>Field Guide <small>PDF</small></span></a>
+  </section>
+ </div>
+</main>
+<footer>Captured in Unity on a desktop. The voices were synthesized locally. This review works offline and uses no microphone.
+<details><summary>Fonts and credits</summary><pre id="credit"></pre></details></footer>
+<script>
+'use strict';
+const data=/* GAME_DATA */;
+const $=id=>document.getElementById(id);
+for (const [family,weight,source] of data.faces){
+ const font=new FontFace(family,'url('+source+')',{weight:String(weight)});
+ document.fonts.add(font);font.load().catch(()=>{});
+}
+$('credit').textContent=Object.values(data.licenses).join('\n\n');
+$('faceReview').hidden=!data.hasFaces;
+$('creatureReview').hidden=!data.hasCreatures;
+$('range').hidden=!data.range;
+if(data.match)$('comparison').textContent='Mood & voice match';
+const counts=data.counts;
+$('recordings').textContent=counts.lines+' lines';
+$('connections').textContent=counts.bonds+' connections';
+$('people').textContent=counts.people+' characters';
+$('models').textContent=counts.types+' types';
+$('stories').textContent=counts.stories+' stories';
+$('entries').textContent=counts.pages+' entries';
+const film=$('film'), list=$('list');
+let chapters=[],active=-1;
+const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t)%60).padStart(2,'0');
+function highlight(){
+ let i=0;
+ while(i+1<chapters.length&&film.currentTime>=chapters[i+1].at-.005)i++;
+ if(i===active)return;
+ active=i;
+ for(const [j,b] of [...list.children].entries())b.setAttribute('aria-current',String(i===j));
+ const item=list.children[i];
+ if(!item)return;
+ const delta=item.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ if(delta<0||delta+item.offsetHeight>list.clientHeight)list.scrollTop+=delta-6;
+}
+function show(name){
+ const cast=name==='voices',pairs=name==='stories',pick=data[name];
+ film.pause();
+ chapters=pick.chapters;active=-1;
+ $('voices').setAttribute('aria-pressed',String(cast));$('pairs').setAttribute('aria-pressed',String(pairs));$('walk').setAttribute('aria-pressed',String(name==='walk'));
+ $('caption').textContent=pairs?'Each story has two voices. Pick a pair to hear what each resident remembers.':cast?'Two captioned performances per resident, recorded with the in-game models.':'Five stops from camp to nightfall. Watch the Veilpaw’s health as the light changes.';
+ $('label').textContent=pairs?'Connections':cast?'Residents':'Stops';
+ $('length').textContent='';
+ $('open').href=pick.file;
+ list.replaceChildren();
+ for(const c of chapters){
+  const button=document.createElement('button'),im=document.createElement('img'),label=document.createElement('span'),time=document.createElement('time');
+  im.src=c.thumbnail;im.alt='';label.textContent=c.title;time.textContent=stamp(c.at);
+  if(c.info){const info=document.createElement('small');info.textContent=c.info;label.append(info)}
+  button.className=pairs?'item duo':cast?'item':'item field';
+  button.append(im);
+  if(c.other){const other=document.createElement('img');other.src=c.other;other.alt='';button.append(other)}
+  button.append(label,time);
+  button.onclick=()=>{film.currentTime=c.at;film.play().catch(()=>{});highlight()};
+  list.append(button);
+ }
+ film.poster=pick.cover;film.src=pick.file;
+ film.setAttribute('aria-label',pairs?'Both sides of 45 resident stories with captions':cast?'Blockiverse cast reel with on-screen captions':'Field walk with game sounds and labeled observations');
+ list.scrollTop=0;highlight();
+}
+film.onloadedmetadata=()=>{$('length').textContent=stamp(Math.ceil(film.duration));highlight()};
+film.ontimeupdate=highlight;
+film.onerror=()=>{$('caption').textContent='Open the MP4 in a video player. When using the archive, extract all files together first.'};
+$('voices').onclick=()=>show('voices');$('walk').onclick=()=>show('walk');
+$('pairs').hidden=!data.stories;
+$('pairs').onclick=()=>show('stories');
+show(location.hash==='#pairs'&&data.stories?'stories':location.hash==='#walk'?'walk':'voices');
+</script>
+</body>
+</html>

@@ -1,8 +1,6 @@
 # Charred Log
 
-[Field guide](../README.md) / [Wood and plant materials](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Wood and fiber](README.md)
 
 Blackened wood.
 
@@ -17,3 +15,11 @@ Use an axe.
 ## Uses and field notes
 
 Dark timber for building.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Axe (faster)
+
+Drops · [Charred Log](../wood-and-plant-materials/charred_log.md) ×1

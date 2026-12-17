@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Villagers](README.md)
 
-**Expansion proposal · wave C**
-
 A scholar with ink-stained cuffs and a waxed folio.
 
 ## Where to find it
@@ -17,3 +15,7 @@ Moves between an inscription, desk and lamps, sometimes sharing an idle gesture 
 ## Field notes
 
 Shows where to look for inscriptions. The archivist never unlocks discoveries for players.
+
+<!-- Game registry -->
+
+Compares old inscriptions by lamplight.

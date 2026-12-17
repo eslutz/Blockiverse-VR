@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
@@ -27,6 +28,9 @@ namespace Blockiverse.Editor
         readonly RenderTexture previous;
         RenderTexture target;
         Texture2D sheet;
+        readonly List<Vector3> vertices = new();
+        bool measuring;
+        float sequenceSpan;
 
         FieldArtReview()
         {
@@ -78,15 +82,51 @@ namespace Blockiverse.Editor
         {
             rig.SetLight(light);
             rig.Pose(kind, action, time, age, walking);
+            DrawPose(index, kind, yaw, center, span, elevation);
+        }
+
+        void DrawPose(int index, NpcKind kind, float yaw, Vector3 center, float span, float elevation)
+        {
             rig.Skin.BakeMesh(posed);
             posed.RecalculateBounds();
             preview.sharedMaterial = rig.Skin.sharedMaterial;
             rig.Skin.GetPropertyBlock(properties);
             preview.SetPropertyBlock(properties);
-            camera.orthographicSize = span * .5f;
+            if (!kind.Named() && !kind.Worker() && kind is not (NpcKind.Veilpaw or NpcKind.Tuftback))
+            {
+                // Use the same scale for every yaw of a long animal, including wings and tails.
+                Bounds bind = rig.Skin.sharedMesh.bounds;
+                center = bind.center;
+                if (kind is NpcKind.KelpbackRay or NpcKind.Saltclaw or NpcKind.SaltfanShrimp or NpcKind.Reedwing or NpcKind.QuartzwingMoth or NpcKind.RiftSkimmer)
+                    elevation += 19;
+                float diameter = Mathf.Max(bind.size.x, bind.size.z);
+                span = Mathf.Max(span, diameter * 1.17f * target.height / target.width);
+            }
             var offset = Quaternion.Euler(-elevation, yaw, 0) * Vector3.forward * 4;
             camera.transform.position = center + offset;
             camera.transform.LookAt(center);
+            if ((kind.Animal() || kind.Hostile()) && (measuring || sequenceSpan == 0))
+            {
+                // A bind pose misses sweeping forelimbs and wings at full
+                // extension. Measure their actual projection in this camera.
+                Vector3 x = camera.transform.right * ((float)target.height / target.width);
+                Vector3 y = camera.transform.up;
+                posed.GetVertices(vertices);
+                float radius = 0;
+                foreach (var vertex in vertices)
+                {
+                    var v = vertex - center;
+                    radius = Mathf.Max(radius, Mathf.Abs(Vector3.Dot(x, v)));
+                    radius = Mathf.Max(radius, Mathf.Abs(Vector3.Dot(y, v)));
+                }
+                span = Mathf.Max(span, radius * 2.14f);
+                if (measuring)
+                {
+                    sequenceSpan = Mathf.Max(sequenceSpan, span);
+                    return;
+                }
+            }
+            camera.orthographicSize = Mathf.Max(sequenceSpan, span) * .5f;
             camera.Render();
             RenderTexture.active = target;
             sheet.ReadPixels(new Rect(0, 0, target.width, target.height), index * target.width, 0, false);
@@ -148,7 +188,7 @@ namespace Blockiverse.Editor
                 Format(portraits ? 452 : 394, portraits ? 524 : 812, NpcCatalog.PeopleCount);
                 for (int i = 0; i < NpcCatalog.PeopleCount; i++)
                 {
-                    var kind = (NpcKind)i;
+                    var kind = NpcCatalog.Residents[i];
                     float height = NpcCatalog.Get(kind).Height;
                     Select(kind);
                     Frame(i, kind, portraits ? -12 : -8, Vector3.up * height * (portraits ? .85f : .5f),
@@ -169,6 +209,62 @@ namespace Blockiverse.Editor
                         height * (hair ? .408f : 1.094f), 2.42f + i * .36f);
                 }
                 Save(NpcCatalog.Get(kind).Id + "-styles");
+            }
+        }
+
+        // The usual turnarounds normalize each actor to fill the frame. For
+        // silhouettes, keep one floor and a metre on screen the same size.
+        public static void Inn()
+        {
+            using var booth = new FieldArtReview();
+            booth.CastSheets();
+            var cast = new[] { NpcKind.Della, NpcKind.Mara, NpcKind.Owen, NpcKind.Bram };
+            booth.Format(448, 880, cast.Length);
+            for (int i = 0; i < cast.Length; ++i)
+            {
+                booth.Select(cast[i]);
+                booth.Frame(i, cast[i], -12, Vector3.up * .94f, 2.024f, elevation: 0);
+            }
+            booth.Save("Copper-Kettle");
+            booth.Format(440, 490, cast.Length);
+            for (int i = 0; i < cast.Length; ++i)
+            {
+                booth.Select(cast[i]);
+                float height = NpcCatalog.Get(cast[i]).Height;
+                booth.Frame(i, cast[i], i % 2 == 0 ? 21 : -21, Vector3.up * (.863f * height),
+                    .56f, 2.38f, NpcAction.Talk, elevation: 1);
+            }
+            booth.Save("Copper-Kettle-faces");
+            foreach (var kind in new[] { NpcKind.Mara, NpcKind.Owen })
+            {
+                booth.Select(kind);
+                booth.Views(kind);
+                booth.Actions(kind);
+                booth.WritePoses(kind);
+                var face = Vector3.up * (.875f * NpcCatalog.Get(kind).Height);
+                booth.Format(480, 510, 4);
+                booth.Frame(0, kind, -74, face, .49f, elevation: 1);
+                booth.Frame(1, kind, -131, face, .49f, elevation: 13);
+                booth.Frame(2, kind, 179, face, .49f, elevation: -3);
+                booth.Frame(3, kind, 39, face, .49f, elevation: 48);
+                booth.Save(NpcCatalog.Get(kind).Id + "-hair");
+            }
+        }
+
+        public static void Selected()
+        {
+            using var booth = new FieldArtReview();
+            string[] args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-fieldModels");
+            if (index < 0 || index + 1 >= args.Length) throw new ArgumentException("Pass -fieldModels followed by the model IDs.");
+            string[] selected = args[index + 1].Split(',');
+            foreach (var kind in Cast)
+            {
+                if (Array.IndexOf(selected, NpcCatalog.Get(kind).Id) < 0) continue;
+                booth.Select(kind);
+                booth.Views(kind);
+                booth.Actions(kind);
+                booth.WritePoses(kind);
             }
         }
 
@@ -199,6 +295,7 @@ namespace Blockiverse.Editor
         {
             NpcKind.Kate => NpcAction.Guard,
             NpcKind.Siftfoot => NpcAction.Dig,
+            NpcKind.GloamSnail => NpcAction.Cower,
             NpcKind.Chimehorn or NpcKind.Reedcaller => NpcAction.Warn,
             _ when kind.Hostile() => NpcAction.Telegraph,
             _ when kind.Animal() => NpcAction.Graze,
@@ -348,6 +445,16 @@ namespace Blockiverse.Editor
                 Frame(0, kind, 0, focus, .55f, elevation: 4);
                 Frame(1, kind, 38, focus, .55f, .85f, NpcAction.Talk, elevation: 13);
                 Frame(2, kind, 0, focus, .416f, elevation: 62);
+                Save(id + "-fit");
+            }
+            if (kind == NpcKind.Mara)
+            {
+                // Compare the gathered blouse with the apron at the waist.
+                var waist = new Vector3(0, 1.004f, .086f);
+                Format(542, 658, 3);
+                Frame(0, kind, 0, waist, .756f, elevation: 1);
+                Frame(1, kind, 35, waist, .763f, .85f, NpcAction.Talk, elevation: 6);
+                Frame(2, kind, -13, new Vector3(0, .913f, .105f), .463f, .76f, NpcAction.Work, elevation: -8);
                 Save(id + "-fit");
             }
             if (kind == NpcKind.Iri)

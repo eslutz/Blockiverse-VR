@@ -735,7 +735,14 @@ namespace Blockiverse.VR
 
             bool worldInputAllowed = BlockiverseRuntimeState.AllowWorldInput;
             bool blockEditingVisible = interactionController == null || interactionController.BlockEditingEnabled;
-            bool shouldShow = !worldInputAllowed || blockEditingVisible;
+            // Keep the interactor alive for aiming, grip use and menus.
+            // Only its beam is optional during ordinary survival play.
+            bool showBeam = !SurvivalInteractionActive || (comfortSettings != null && comfortSettings.SurvivalPointerEnabled);
+            // Keep the raycaster live even without a beam. In a face-to-face visit the
+            // player can lower their hand or point at the speaker without drawing a laser.
+            bool shouldShow = IsInteractionRayOverUi() || (worldInputAllowed
+                ? blockEditingVisible && showBeam
+                : inputRig == null || !inputRig.InConversation);
 
             if (interactionLineRenderer != null)
                 interactionLineRenderer.enabled = shouldShow && (!capturedLineRendererDefault || lineRendererDefaultEnabled);

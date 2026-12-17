@@ -107,7 +107,7 @@ select{min-width:0;max-width:100%}#actor{width:100%;margin-bottom:16px;font-weig
 <div class="pose"><input id="time" type="range" step="any" min="0" max="1" value="0" aria-label="Animation position"><output id="seconds" for="time"></output></div></fieldset>
 <fieldset><legend>Lighting</legend><div class="buttons">
 <button class="active" data-light="0">Daylight</button><button data-light="1">Side light</button><button data-light="2">Clay</button><button data-light="3">Night</button></div></fieldset>
-<fieldset id="captures"><legend>Unity captures</legend><div id="links"></div></fieldset>
+<fieldset id="captures"><legend>Review &amp; Unity captures</legend><div id="links"></div></fieldset>
 <div class="tips"><p><strong>Orbit</strong>Drag</p><p><strong>Zoom</strong>Scroll or pinch</p><p><strong>Pan</strong>Right drag or two fingers</p></div>
 <div class="share"><button id="copy">Copy view details</button><button id="image" title="Save the current angle, lighting and fit as a PNG">Save image</button></div>
 <small id="feedback" aria-live="polite"></small>
@@ -180,14 +180,16 @@ function sizeView(mode){
   extent=.85;focus=[0,1.251,-.132];yaw=155;pitch=12;
  }else if(frame==='above'){
   if(id==='kate_rowan'){extent=.36;focus=[0,1.323,.107];yaw=0;pitch=74}
-  else if(id!=='clara_vale'){extent=.46;focus=[0,1.226,.087];yaw=0;pitch=62}
+  else if(id!=='clara_vale'){extent=.46;focus=[0,id==='mara_finch' ? .742*h : 1.226,.087];yaw=0;pitch=62}
   else{extent=.628;focus=[0,1.287,.054];yaw=86;pitch=49}
  }else if(frame==='shoulder'){
   extent=.79;focus=[0,1.38,.025];yaw=-89;pitch=2;
  }else if(frame==='neckline'){
   extent=.486;focus=[0,id==='clara_vale'?1.216:assets[id].height*.736,.115];yaw=26;pitch=17;
  }else if(frame==='fit'){
-  extent=1.014;focus=[0,id==='clara_vale'?1.291:h*.746,.024];
+  // Include the hairline, apron or waistcoat hem, and the hand carrying the tray.
+  if(id==='mara_finch'||id==='owen_brook'){extent=.8*h;focus=[0,.688*h,.061]}
+  else{extent=1.014;focus=[0,id==='clara_vale'?1.291:h*.746,.024]}
  }else{
   extent=h*(isPerson()?1.37:cat?1.72:1.41);
   focus=[0,.498*h,cat?-.145:.01];
@@ -269,20 +271,21 @@ async function show(which,style=0,reset=true){
    const b=document.createElement('button');b.textContent=style.label;b.dataset.hair=i;return b
  }));
  bind('hair',v=>show(id,+v,false));activate('hair',hair);
- const blouse=id==='della_fen'||id==='nell_alder';
+ const blouse=['della_fen','nell_alder','mara_finch'].includes(id);
+ const waistcoat=id==='owen_brook';
  document.querySelector('[data-frame=shoulder]').hidden=!clara;
  document.querySelector('[data-frame=pack]').hidden=id!=='iri_calder';
  const panel=document.querySelector('[data-frame=fit]');
- panel.hidden=!clara&&!blouse;panel.textContent=clara?'Bodice':'Jacket';
+ panel.hidden=!clara&&!blouse&&!waistcoat;panel.textContent=clara?'Bodice':waistcoat?'Waistcoat':'Jacket';
  document.querySelector('[data-frame=neckline]').hidden=!clara&&!blouse;
  for(const mode of ['ear','bar','clasp','arm','hand'])
   document.querySelector('[data-frame='+mode+']').hidden=!kate;
  document.querySelector('[data-frame=above]').hidden=!clara&&!kate&&!blouse;
  $('feedback').textContent='';
- $('links').replaceChildren(...Object.entries(a.links).map(([label,path])=>{
+ $('links').replaceChildren(...Object.entries({...a.review,...a.links}).map(([label,path])=>{
    const b=document.createElement('a');b.textContent=label+' ↗';b.href=path;b.target='_blank';b.rel='noopener';return b
  }));
- $('captures').hidden=!Object.keys(a.links).length;
+ $('captures').hidden=!Object.keys(a.links).length&&!Object.keys(a.review).length;
  if(reset){yaw=kate?-25:clara?17:32;pitch=a.group==='Residents'?2:6;sizeView(kate?'face':clara?'fit':'whole')}
  if(!tex||changed||currentTexture!==id){
   $('loading').hidden=false;playback(false);
@@ -385,8 +388,12 @@ $('copy').onclick=async()=>{
  catch{$('feedback').textContent=text;const s=window.getSelection();s.selectAllChildren($('feedback'))}
 };
 new ResizeObserver(request).observe(canvas);changeLight(0);updateFit(gameFit);
-const [pick,look]=location.hash.slice(1).split(':');
+const [pick,look,viewMode]=location.hash.slice(1).split(':');
 const start=Object.hasOwn(assets,pick)?pick:'kate_rowan';
-show(start,assets[start].styles[Number(look)]?Number(look):0).catch(e=>fail("Could not load the model. "+e.message));
+show(start,assets[start].styles[Number(look)]?Number(look):0).then(()=>{
+ if(viewMode==='face'&&start===pick&&start===id&&isPerson()){
+  yaw=0;pitch=0;sizeView('face');request();
+ }
+}).catch(e=>fail("Could not load the model. "+e.message));
 </script>
 </body></html>

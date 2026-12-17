@@ -1,8 +1,6 @@
 # Reedwing
 
-[Field guide](../README.md) / [Air animals](README.md)
-
-**Expansion proposal · wave B**
+[Field guide](../README.md) / [Flying animals](README.md)
 
 A green-and-gold dragonfly with broad wings.
 
@@ -19,3 +17,7 @@ Flies tight loops over Ribbonfin habitat and rests on reeds in rain.
 Look below its flight path for shallow Brook Ribbon. Observation only.
 
 See also [Brook Ribbon](../underwater-vegetation/brook_ribbon.md).
+
+<!-- Game registry -->
+
+Look beneath its flight for shallow plant beds.

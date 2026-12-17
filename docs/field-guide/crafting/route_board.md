@@ -1,15 +1,15 @@
 # Route Board
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Build Table**
 
-A sign that displays a discovered destination selected from a fixed list.
+Place the sign at a landing or path junction. Use it with an empty hand to cycle through familiar residents.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Build Table** using 2 Work Planks, 1 Inkroot Stem, 1 Fiber Cord.
+## Recipe
 
-## Why it belongs
-
-Helps players share directions without adding open text or new map logic.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Build Table | Route Board ×1 | Instant | [Work Plank](../crafting-materials/work_plank.md) ×2, [Inkroot Stem](../harvests/inkroot_stem.md) ×1, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

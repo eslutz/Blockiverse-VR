@@ -35,8 +35,8 @@ Shader "Blockiverse/Voxel Lit"
         // Emberflow deliberately does NOT join them. It is molten rock, not water; barely moving
         // is the point, and it never shares a shoreline with a lake in a way that would show a
         // seam. Per-family TINT (above) is untouched â€” the look was never the complaint.
-        _WaveFreshwater("Freshwater Wave", Vector) = (0.025, 0.90, 1.10, 8.0)
-        _WaveBrine("Brine Wave", Vector) = (0.025, 0.90, 1.10, 8.0)
+        _WaveFreshwater("Freshwater Wave", Vector) = (0.070, 1.14, 1.56, 3.25)
+        _WaveBrine("Brine Wave", Vector) = (0.070, 1.14, 1.56, 3.25)
         _WaveEmberflow("Emberflow Wave", Vector) = (0.012, 0.45, 0.22, 3.0)
         _WaterSpecularStrength("Water Specular Strength", Range(0, 2)) = 0.35
 
@@ -124,7 +124,7 @@ Shader "Blockiverse/Voxel Lit"
             // Water, cutout and sky are four states on ONE line, not independent keywords: they
             // are mutually exclusive (no material is more than one), so this compiles 4 variants
             // where separate multi_compile_local lines would compile 8.
-            #pragma multi_compile_local _ _BLOCKIVERSE_WATER _BLOCKIVERSE_CUTOUT _BLOCKIVERSE_SKY
+            #pragma multi_compile_local _ _BLOCKIVERSE_WATER _BLOCKIVERSE_CUTOUT _BLOCKIVERSE_SKY _BLOCKIVERSE_GLASS
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -188,6 +188,7 @@ Shader "Blockiverse/Voxel Lit"
                     // prime pass makes, so the depth this pass is tested against is the depth that
                     // pass wrote.
                     float3 positionWS = positionInputs.positionWS;
+                    float stillY = positionWS.y;
                     float3 waveNormal;
                     BlockiverseApplyFluidWave(mask, wave, positionWS, waveNormal);
 
@@ -207,6 +208,11 @@ Shader "Blockiverse/Voxel Lit"
                     normalWS = normalize(normalWS + (waveNormal - float3(0, 1, 0)) * surfaceMask);
 
                     output.waterTint = BlockiverseSelectFluidTint(input.fluidData.y);
+                    // Value follows the displaced mesh on both sides of a
+                    // crest, without an extra texture sample.
+                    float heightDelta = positionWS.y - stillY;
+                    output.waterTint.rgb *= 1.0 + (0.052 + heightDelta * 1.12) *
+                        surfaceMask * (1.0 - step(1.5, input.fluidData.y));
                     // The gated mask, not the raw one: downstream this means "on an animated
                     // horizontal surface", which is what the highlight wants. A wall foot moves
                     // but must not glint.
@@ -219,7 +225,7 @@ Shader "Blockiverse/Voxel Lit"
                     // surface refract its pattern. Face currents pass down
                     // whole columns with a much slower rate for viscous rock.
                     float2 local = (input.uv * grid - tileCenter) / _FluidAtlasGrid.zw + 0.5;
-                    local += waveNormal.xz * lerp(0.38, 2.0, lava) * surfaceMask;
+                    local += waveNormal.xz * lerp(0.16, 2.0, lava) * surfaceMask;
                     float phase = dot(positionWS, float3(0.77, 0.58, 0.56)) + _Time.y * lerp(1.19, 0.49, lava);
                     float swell, drift;
                     sincos(phase, swell, drift);
@@ -230,6 +236,8 @@ Shader "Blockiverse/Voxel Lit"
                     float2 column = float2(positionWS.y * lerp(0.37, 0.16, lava) + frac(fall * 0.5) * 2.0,
                                            (positionWS.x + positionWS.z) * 0.60 + 0.055 * swell);
                     output.uv = lerp(local, column, wall);
+                #elif defined(_BLOCKIVERSE_GLASS)
+                    output.uv = input.uv;
                 #else
                     output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 #endif
@@ -472,7 +480,31 @@ Shader "Blockiverse/Voxel Lit"
                 // cave would render black inside the pool of light it casts.
                 lighting += selfEmission * half(_SelfEmissionStrength);
 
-                #if defined(_BLOCKIVERSE_WATER)
+                #if defined(_BLOCKIVERSE_GLASS)
+                    // Hand-set panes. A bevel and a pair of broken highlights
+                    // catch the light, leaving the middle clear at eye level.
+                    // Filter the narrow lines at distance to avoid stereo shimmer.
+                    float2 tileUV = input.uv;
+                    float2 sides = min(tileUV, 1.0 - tileUV);
+                    float edge = min(sides.x, sides.y);
+                    float aa = clamp(fwidth(edge), .002, .065);
+                    half frame = 1 - smoothstep(.027 - aa, .027 + aa, edge);
+                    half bevel = 1 - smoothstep(.006, .012 + aa, abs(edge - .039));
+                    float stripe = dot(tileUV, float2(.71, .71));
+                    half glint = 1 - smoothstep(.009, .020 + aa, abs(stripe - .49));
+                    glint += .70 * (1 - smoothstep(.004, .011 + aa, abs(stripe - .57)));
+                    glint *= smoothstep(.06, .18, edge) * (1 - smoothstep(.35, .63, tileUV.x));
+                    half3 viewDir = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
+                    half grazing = 1 - saturate(abs(dot(normalWS, viewDir)));
+                    half reflection = grazing * grazing;
+                    half3 pane = lerp(half3(.32, .64, .68), half3(.81, .94, 1), reflection);
+                    half3 trim = lerp(half3(.15, .22, .23), half3(.53, .46, .28),
+                        smoothstep(.002, .020, edge));
+                    half3 glass = lerp(pane, trim, frame) + (glint * .54 + bevel * .30);
+                    glass = MixFog(glass * lighting, input.fogCoord);
+                    half opacity = .105h + .29h * reflection + .41h * glint + .43h * bevel + .84h * frame;
+                    return half4(glass, saturate(opacity));
+                #elif defined(_BLOCKIVERSE_WATER)
                     // Water keeps the full terrain lighting solve above -- sky gating, the sun or
                     // moon, clustered punctual lights and self emission -- because a torch-lit
                     // pool and a glowing emberflow are exactly as load-bearing as a lit wall.

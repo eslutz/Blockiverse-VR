@@ -1,8 +1,6 @@
 # Brine Lace
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · wave B**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A low fan of amber fronds tolerant of salty water.
 
@@ -21,3 +19,23 @@ Dry the fronds for a decorative dye ingredient. Do not confuse it with Salt Reed
 See [underwater planting and harvesting](README.md) for the shared cultivation rules.
 
 See also [Salt Reed](../wild-plants/salt_reed.md).
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Brine Lace Fragment](../underwater-vegetation/brine_lace.md)
+
+Ground · Pale Sand
+
+Water · Still Brine, 1–3 blocks deep
+
+Light · 7–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Brine Lace Frond](../harvests/brine_lace_frond.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

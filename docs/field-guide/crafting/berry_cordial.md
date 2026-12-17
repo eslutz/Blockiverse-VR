@@ -1,15 +1,15 @@
 # Berry Cordial
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Prep Board**
 
-A nonalcoholic drink that uses the existing Water Flask container.
+A nonalcoholic berry drink. Mara also serves it after you finish The Empty Table.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Prep Board** using 2 Berry Clusters, 1 Clean Water Flask.
+## Recipe
 
-## Why it belongs
-
-Adds a recognizable tavern drink using familiar ingredients.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Prep Board | Berry Cordial ×1 | Instant | [Berry Cluster](../harvests/berry_cluster.md) ×2, [Clean Water Flask](../crafting/clean_water_flask.md) ×1 |

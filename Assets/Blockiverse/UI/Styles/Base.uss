@@ -690,3 +690,84 @@
     color: var(--hs-ink);
     font-size: var(--hs-type-body);
 }
+
+/* Shared scroll wells. The whole rail stays wide enough to grab with a controller.
+   Unity sets the length and position of the moving thumb as content changes. */
+.unity-scroll-view__vertical-scroller,
+.unity-scroll-view__horizontal-scroller {
+    background-image: none;
+    background-color: var(--hs-control);
+    border-width: 0;
+    border-radius: 18px;
+}
+.unity-scroll-view__vertical-scroller {
+    width: 36px;
+    min-width: 36px;
+    margin-left: 8px;
+    padding: 5px 0;
+}
+.unity-scroll-view__horizontal-scroller {
+    height: 36px;
+    min-height: 36px;
+    margin-top: 8px;
+    padding: 0 5px;
+}
+.unity-scroller .unity-scroller__low-button,
+.unity-scroller .unity-scroller__high-button {
+    display: none;
+}
+.unity-scroller .unity-base-slider,
+.unity-scroller .unity-base-slider__input,
+.unity-scroller .unity-base-slider__tracker,
+.unity-scroller .unity-base-slider__dragger-border {
+    background-image: none;
+    background-color: transparent;
+    border-width: 0;
+    margin: 0;
+    padding: 0;
+}
+.unity-scroller .unity-base-slider__dragger {
+    background-image: none;
+    border-width: 0;
+    border-radius: 14px;
+    background-color: var(--hs-accent);
+}
+.unity-scroll-view__vertical-scroller .unity-base-slider__dragger {
+    width: 26px;
+    min-height: 56px;
+    left: 5px;
+}
+.unity-scroll-view__horizontal-scroller .unity-base-slider__dragger {
+    height: 26px;
+    min-width: 56px;
+    top: 5px;
+}
+.unity-scroller .unity-base-slider__dragger:hover,
+.unity-scroller .unity-base-slider__dragger:active {
+    background-color: var(--hs-ochre);
+}
+
+.hud-grab {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+    -unity-text-align: middle-center;
+    font-size: 30px;
+    border-radius: 26px;
+    border-width: 5px;
+    border-color: var(--hs-line);
+    color: var(--hs-ink);
+    background-color: var(--hs-panel);
+}
+.hud-grab--focus {
+    border-color: var(--hs-ochre);
+    background-color: var(--hs-hover);
+}
+.hud-grab--held {
+    border-color: var(--hs-on-accent);
+    background-color: var(--hs-accent);
+    color: var(--hs-on-accent);
+}

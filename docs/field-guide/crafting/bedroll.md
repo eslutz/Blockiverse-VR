@@ -1,13 +1,15 @@
 # Bedroll
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 Sets a respawn point.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Bedroll ×1 | Instant | Leafmoss ×6, Reed Fiber ×8, Fiber Cord ×4 |
+| Build Table | Bedroll ×1 | Instant | [Leafmoss](../wood-and-plant-materials/leafmoss.md) ×6, [Reed Fiber](../raw-materials/reed_fiber.md) ×8, [Fiber Cord](../crafting-materials/fiber_cord.md) ×4 |

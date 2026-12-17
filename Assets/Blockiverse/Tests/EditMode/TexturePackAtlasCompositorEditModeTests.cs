@@ -99,7 +99,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(legacy.RequestedToken, Is.EqualTo(source));
             Assert.That(legacy.EffectiveToken, Is.EqualTo(source == "enhanced" ? source : "pack:" + id));
             var names = BlockiverseTexturePackLibrary.ListTileNames(id);
-            Assert.That(names.Count, Is.EqualTo(97));
+            Assert.That(names.Count, Is.EqualTo(BlockAtlasTileNames.AtlasTileCount));
             var basis = new Texture2D(2, 2);
             Texture2D composed = null;
             try
@@ -107,7 +107,7 @@ namespace Blockiverse.Tests.EditMode
                 composed = BlockiverseTexturePackAtlasBuilder.Compose(
                     basis, id, names, parsed.tilePixels, new FakeBaseAtlasPixelSource());
                 Assert.That(composed, Is.Not.Null);
-                Assert.That(logSink.Messages.Exists(m => m.Contains("97 tile(s)")), Is.True, string.Join(" | ", logSink.Messages));
+                Assert.That(logSink.Messages.Exists(m => m.Contains($"{BlockAtlasTileNames.AtlasTileCount} tile(s)")), Is.True, string.Join(" | ", logSink.Messages));
             }
             finally
             {

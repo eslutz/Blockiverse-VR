@@ -1,13 +1,15 @@
 # Empty Bucket
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 Collects fluid at Freshwater or Brine sources.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Empty Bucket ×1 | Instant | Rosycopper Bar ×3 |
+| Build Table | Empty Bucket ×1 | Instant | [Rosycopper Bar](../crafting-materials/rosycopper_bar.md) ×3 |

@@ -12,10 +12,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
-            // 8 handcraft + 13 build-table + 8 kiln + 6 forge + 48 tools + 3 utility +
-            // 2 campfire fluid recipes + 4 food recipes (§9, §5.4, §12.2; kiln includes
-            // the mirror_pane recipe, issue #340).
-            Assert.That(recipeBook.All.Count, Is.EqualTo(98));
+            Assert.That(recipeBook.All.Count, Is.EqualTo(134));
 
             // §9.1 basics are handcraft (no station).
             AssertRecipe(recipeBook, ItemId.WorkPlank, CraftingStation.None, new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.BranchwoodLog, 1));
@@ -49,6 +46,8 @@ namespace Blockiverse.Tests.Survival.EditMode
                 new ItemStack(ItemId.BerryCluster, 3));
             AssertRecipe(recipeBook, ItemId.Flatbread, CraftingStation.Campfire, new ItemStack(ItemId.Flatbread, 1),
                 new ItemStack(ItemId.GrainBundle, 2));
+            AssertRecipe(recipeBook, ItemId.RawMorsel, CraftingStation.PrepBoard, new ItemStack(ItemId.RawMorsel, 1),
+                new ItemStack(ItemId.Brushbean, 1), new ItemStack(ItemId.Copperroot, 1));
             AssertRecipe(recipeBook, ItemId.CookedMorsel, CraftingStation.Campfire, new ItemStack(ItemId.CookedMorsel, 1),
                 new ItemStack(ItemId.RawMorsel, 1));
         }

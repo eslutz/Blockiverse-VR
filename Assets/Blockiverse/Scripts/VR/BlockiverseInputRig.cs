@@ -19,7 +19,7 @@ using Unity.XR.CoreUtils;
 namespace Blockiverse.VR
 {
     [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders - 1)]
-    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig
+    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig, IHudGrabSource, IConversationInput
     {
         const float DefaultContinuousMoveSpeed = 1.8f;
         const float SprintMoveMultiplier = 2.2f;
@@ -106,6 +106,19 @@ namespace Blockiverse.VR
         // jump reader, whose InputActionReference is a ScriptableObject instance — must only be
         // rebuilt when a setting actually changes, never per frame.
         bool comfortApplied;
+        bool inConversation;
+        public bool InConversation
+        {
+            get => inConversation;
+            set
+            {
+                if (inConversation == value) return;
+                inConversation = value;
+                comfortApplied = false;
+                ApplyComfortSettingsToProviders();
+            }
+        }
+
         BlockiverseLocomotionMode lastLocomotionMode;
         bool lastSmoothTurn;
         float lastMoveSpeed;
@@ -281,6 +294,21 @@ namespace Blockiverse.VR
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
             }
+        }
+
+        public bool TryGetHudPointer(out Pose aim, out bool gripping)
+        {
+            aim = default;
+            gripping = false;
+            var hand = ActiveUiHand;
+            var ray = hand == BlockiverseControllerRole.Left ? leftInteractionRay : rightInteractionRay;
+            if (InputSuspended || !IsTrackedOrUnconfigured(hand) || ray == null || !ray.isActiveAndEnabled)
+                return false;
+            Transform pivot = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
+            aim = new Pose(pivot.position, pivot.rotation);
+            gripping = TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.Activate, out var grip) &&
+                grip.IsPressed();
+            return true;
         }
 
         public bool TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction)
@@ -662,6 +690,7 @@ namespace Blockiverse.VR
 
         void UpdateCrouchInput()
         {
+            if (InConversation) return;
             if (!LocomotionModifiersAllowed || cachedCrouchAction == null)
             {
                 ClearTransientCrouchState();
@@ -1517,7 +1546,7 @@ namespace Blockiverse.VR
             // swim provider reads the jump ACTION directly rather than this component, so swimming
             // up still works in Teleport mode, where the jump provider is disabled anyway.
             if (jumpProvider != null)
-                jumpProvider.enabled = isGlide && locomotionAllowed && !swimming;
+                jumpProvider.enabled = isGlide && locomotionAllowed && !swimming && !InConversation;
         }
 
         void UpdateTurnProviderEnabledState()

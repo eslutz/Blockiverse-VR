@@ -96,7 +96,8 @@ namespace Blockiverse.Survival
                 HarvestToolKind.Sickle,
                 new DropTable(
                     new DropTableEntry(ItemId.Leafmoss, 1, 1),
-                    new DropTableEntry(ItemId.MeadowSeed, 1, 1, chance: 0.2f)));
+                    new DropTableEntry(ItemId.MeadowSeed, 1, 1, chance: 0.2f),
+                    new DropTableEntry(ItemId.Sapling, 1, 1, chance: 0.08f)));
             rules.RegisterForBlock(BlockRegistry.LumenQuartzCluster, HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.EmbercoalSeam,      HarvestToolKind.Pickaxe);
             rules.RegisterForBlock(BlockRegistry.RosycopperBloom,    HarvestToolKind.Pickaxe);
@@ -106,6 +107,7 @@ namespace Blockiverse.Survival
             rules.RegisterForBlock(BlockRegistry.LumenLamp,          HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.SparkFlare,         HarvestToolKind.Hand);
             rules.RegisterForBlock(BlockRegistry.StorageCrate,       HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.PondBasket, HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ReedBasket,         HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.ToolRack,           HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.PantryJar,          HarvestToolKind.Mallet);

@@ -87,20 +87,9 @@ float4 BlockiverseSelectFluidTint(float familyIndex)
 #define BLOCKIVERSE_WAVE_FULL_DISTANCE 28.0
 #define BLOCKIVERSE_WAVE_FADE_DISTANCE 90.0
 
-// The dip amplitude every family's MEAN surface is levelled to.
-//
-// The displacement is strictly non-positive (see below), so a family rests at -amplitude — and the
-// amplitudes deliberately differ per fluid (0.025 freshwater, 0.020 brine, 0.012 emberflow, since
-// lava should barely move). That made the RESTING LEVEL differ too: brine sat 5 mm proud of
-// freshwater, so where the two met one body read as thicker than the other even though the wave
-// ran continuously across both. Eric saw exactly that on device.
-//
-// Levelling to a shared reference keeps the per-fluid MOTION (which is the point) while removing
-// the per-fluid HEIGHT (which was an accident of the same number). The reference is the cap the
-// shader properties already document — VoxelWorldRenderer.MaxWaveDipMeters * 0.5 — so the
-// deepest-moving family is unchanged and quieter ones simply sit lower rather than higher, which
-// is what preserves the non-positive invariant.
-#define BLOCKIVERSE_WAVE_REFERENCE_AMPLITUDE 0.025
+// Shared freshwater/brine height field. Its trough fits both the
+// mesh bounds and the thinnest sheet of flow (1.5 / 8.5 m).
+#define BLOCKIVERSE_WAVE_REFERENCE_AMPLITUDE 0.070
 
 void BlockiverseApplyFluidWave(float mask, float4 wave, inout float3 positionWS, out float3 waveNormal)
 {
@@ -116,39 +105,19 @@ void BlockiverseApplyFluidWave(float mask, float4 wave, inout float3 positionWS,
     float k = wave.y;
     float t = _Time.y * wave.z;
 
+    // Oblique swells meet at right angles. Their wavelengths are long
+    // enough for the one-metre mesh, with identical phases on each chunk.
+    float2 swell = float2(0.8, 0.6);
+    float2 crossing = float2(-0.6, 0.8) * 1.28;
     float sinX, cosX, sinZ, cosZ;
-    sincos(positionWS.x * k + t, sinX, cosX);
-    sincos(positionWS.z * k * 0.83 + t * 1.17, sinZ, cosZ);
-
-    // Strictly non-positive: dy lands in [-2*amp, 0]. The surface only ever dips below the voxel
-    // face plane, so a crest can never poke above the cell, and a wall either stays put or rides
-    // the surface it stands on down by exactly the same amount -- the displacement is a pure
-    // function of x and z.
-    float s = 0.5 * (sinX + sinZ);
-
-    // Level the mean. `amp * (s - 1.0)` alone puts this family's mean at -amp, so families with
-    // different amplitudes rest at different heights and step against each other at a boundary.
-    // Biasing by (reference - wave.x) drops every family's mean to -reference regardless of how
-    // far it swings, and the bias carries the same mask/distance gate as the wave so an unmasked
-    // vertex still never moves.
-    //
-    // Still strictly non-positive: at the crest (s = 1) the wave term is 0 and the bias is
-    // -(reference - wave.x) * gate <= 0 because wave.x is capped at the reference. A crest can no
-    // more poke above the voxel face than before.
-    float levellingBias = (BLOCKIVERSE_WAVE_REFERENCE_AMPLITUDE - wave.x) * gate;
-    positionWS.y += amp * (s - 1.0) - levellingBias;
-
-    // The CPU-baked flat normal cannot follow a GPU displacement, which would light the whole
-    // animated surface as one rigid sliding sheet. Rebuild it from the wave derivative and amplify
-    // by wave.w so the shading reads even though the geometry moves only a couple of centimetres.
-    // Faded by the same term. Leaving the normal at full strength would keep a distant, now-flat
-    // surface glinting as though it were still moving -- the shading is doing most of the visual
-    // work here, so a mismatch would be more obvious than the geometry ever was.
-    float slopeScale = amp * 0.5 * wave.w;
-    waveNormal = normalize(float3(
-        -slopeScale * k * cosX,
-        1.0,
-        -slopeScale * k * 0.83 * cosZ));
+    sincos(dot(positionWS.xz, swell) * k + t, sinX, cosX);
+    sincos(dot(positionWS.xz, crossing) * k + t * 1.29, sinZ, cosZ);
+    float s = 0.68 * sinX + 0.32 * sinZ;
+    // Retain the low amplitude and original level of molten rock.
+    float mean = wave.x < 0.02 ? 0.025 : BLOCKIVERSE_WAVE_REFERENCE_AMPLITUDE;
+    positionWS.y += amp * s - mean * gate;
+    float2 slope = amp * k * wave.w * (0.68 * cosX * swell + 0.32 * cosZ * crossing);
+    waveNormal = normalize(float3(-slope.x, 1.0, -slope.y));
 }
 
 #endif

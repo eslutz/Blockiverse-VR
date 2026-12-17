@@ -67,6 +67,298 @@ def crossings(m, part, a, b):
 
 
 class FieldModels(unittest.TestCase):
+    def test_grazing_nape_is_closed_at_every_lod(self):
+        for lod in range(3):
+            m = author("tuftback", 0, lod, paint_atlas("tuftback", False))
+            p, _, _, _, joints, w, tri, _ = m.parts[m.groups["body0"]]
+            weight = np.where(joints[:, 1] == BONES.index("Head"), w, 0)
+            self.assertTrue(np.any((weight > 0) & (weight < 1)))
+            first, last = m.seams[0]
+            self.assertEqual(weight[last[-1]], 1)
+            # Weld the UV cut. Every directed edge must have an inverse,
+            # including the entire ring exposed by the grazing pose.
+            index = np.arange(len(p))
+            index[last] = first
+            faces = index[tri]
+            edges = np.stack((faces, np.roll(faces, 1, axis=1)), axis=-1).reshape(-1, 2)
+            unique, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+            self.assertTrue((counts == 2).all())
+            self.assertEqual(len(np.unique(edges, axis=0)), 2 * len(unique))
+            for angle in (0, 36, 76):
+                s, c = np.sin(np.radians(angle)), np.cos(np.radians(angle))
+                pivot = m.pivots[BONES.index("Head")]
+                head = (p - pivot) @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+                head += pivot + np.array([0, -2.8, 7.9]) * (angle / 76)
+                posed = p + weight[:, None] * (head - p)
+                np.testing.assert_allclose(posed[first], posed[last], atol=1e-6)
+                a, b, d = posed[tri].transpose(1, 0, 2)
+                self.assertTrue((np.linalg.norm(np.cross(b - a, d - a), axis=1) > 1e-7).all())
+
+    def test_recorded_smiles_match_the_approved_rest_sculpts(self):
+        # Compare with an unadjusted face, before the shared export transform.
+        # This includes the narrow enamel strip as well as the painted mouth.
+        import portrait
+
+        def head(name, level, atlas):
+            m = Model(name, NAMED[name][0], level, atlas)
+            portrait.build(m, 0, name != "nell_alder")
+            return np.vstack([part[0] for part in m.parts])
+
+        for name, width in (
+            ("nell_alder", 0.86),
+            ("iri_calder", 0.90),
+            ("ben_tanner", 0.90),
+        ):
+            atlas = paint_atlas(name, False)
+            for level in range(3):
+                with self.subTest(name=name, level=level):
+                    current = head(name, level, atlas)
+                    with patch.dict(portrait.SMILE_REDUCTION, clear=True):
+                        before = head(name, level, atlas)
+                    x, y, z = before.T
+                    center = (z > 4) & (abs(x) < 3.94) & (abs(y - 147.97) < 1.24)
+                    outer = (z < 4) | (abs(x) > 6.90) | (abs(y - 147.97) > 2.97)
+                    self.assertGreater(center.sum(), 12)
+                    np.testing.assert_allclose(current[center, 0], x[center] * width)
+                    np.testing.assert_array_equal(current[outer], before[outer])
+                    np.testing.assert_array_equal(current[:, 1:], before[:, 1:])
+        for level in range(3):
+            m = Model(
+                "tess_marsh",
+                NAMED["tess_marsh"][0],
+                level,
+                paint_atlas("tess_marsh", False),
+            )
+            portrait.smile_line(m, 0.51, "c45642")
+            p = m.parts[0][0]
+            self.assertAlmostEqual(np.ptp(p[:, 0]), 6.88)
+            # The exposed band is about a third shallower. Corner locations
+            # are independent of how much of the teeth shows.
+            mid = p[np.abs(p[:, 0]) <= np.min(abs(p[:, 0])) + 1e-6]
+            self.assertTrue(0.39 < np.ptp(mid[:, 1]) < 0.43)
+
+    def test_worker_portrait_uvs_and_eyelid_silhouettes(self):
+        import portrait
+        import visage
+        from wardrobe import VILLAGE_MEN
+
+        angles = np.linspace(-np.pi, np.pi, 97)
+        np.testing.assert_allclose(
+            visage.portrait_angle(visage.portrait_u(angles)), angles, atol=1e-10
+        )
+        self.assertEqual(set(VILLAGE_MEN), {1, 2, 5})
+        self.assertEqual(set(portrait.WORKMEN), set(VILLAGE_MEN))
+        atlas = paint_atlas("artisan", False)
+        self.assertEqual(atlas.size, 1024)
+        self.assertEqual(len({atlas.bounds[key] for key in VILLAGE_MEN.values()}), 3)
+        for style in range(WORKERS["artisan"][1]):
+            male = style in VILLAGE_MEN
+            x, y, w, h = atlas.bounds[VILLAGE_MEN.get(style, "complexion")]
+            for level in range(3):
+                with self.subTest(style=style, level=level):
+                    m = Model("artisan", 1.74, level, atlas)
+                    portrait.build(m, style, male)
+                    # Check the entire head including the simplified distant face.
+                    pixels = m.parts[0][1] * atlas.size
+                    self.assertTrue((pixels[:, 0] > x + atlas.pad).all())
+                    self.assertTrue((pixels[:, 0] < x + w - atlas.pad).all())
+                    self.assertTrue(
+                        (pixels[:, 1] > atlas.size - y - h + atlas.pad).all()
+                    )
+                    self.assertTrue((pixels[:, 1] < atlas.size - y - atlas.pad).all())
+                    if male and level != 2:
+                        # The upper lid stops at the canthus, without the
+                        # extended wing. Both brows sit clear of the eye.
+                        _, left, right, ears = m.groups.values()
+                        for eye, end in [(left, right), (right, ears)]:
+                            dome, uv = m.parts[eye][:2]
+                            # Stay inside the padded eye rectangle at both
+                            # corners, away from the hair and cloth colors.
+                            ex, ey, ew, eh = atlas.bounds["hazel"]
+                            pixels = uv * atlas.size
+                            pixels[:, 1] = atlas.size - pixels[:, 1]
+                            self.assertTrue(
+                                (pixels > np.array([ex, ey]) + atlas.pad).all()
+                            )
+                            self.assertTrue(
+                                (
+                                    pixels < np.array([ex + ew, ey + eh]) - atlas.pad
+                                ).all()
+                            )
+                            rim, brow = (part[0] for part in m.parts[end - 2 : end])
+                            self.assertLessEqual(
+                                np.max(abs(rim[:, 0])), np.max(abs(dome[:, 0])) + 0.06
+                            )
+                            self.assertGreater(
+                                brow[:, 1].min() - dome[:, 1].max(), 0.25
+                            )
+
+    def test_chestnut_waves_frame_a_shorter_tapered_jaw_at_every_distance(self):
+        import portrait
+
+        atlas = paint_atlas("artisan", False)
+        for level in range(3):
+            with self.subTest(level=level):
+                chins, taper = {}, {}
+                for style in (1, 2, 5):
+                    m = Model("artisan", 1.74, level, atlas)
+                    portrait.build(m, style, True)
+                    chins[style] = m.parts[0][0][:, 1].min()
+                    section = profile(m, 0)
+                    # Compare chin and cheek width in the same control cage.
+                    taper[style] = np.ptp(section(145)[0]) / np.ptp(section(152)[0])
+                self.assertGreater(chins[2], max(chins[1], chins[5]))
+                self.assertLess(taper[2], taper[1])
+                self.assertLess(taper[1], taper[5])
+
+    def test_worker_face_paint_matches_the_baked_atlases(self):
+        # A mesh-only rebuild can leave the old cloth in the new face slots.
+        # All trades use the same neutral portraits, tinted by vertex color.
+        from PIL import Image
+        from wardrobe import VILLAGE_MEN
+
+        atlas = paint_atlas("artisan", True)
+        mouths = set()
+        for key in VILLAGE_MEN.values():
+            x, y, w, h = atlas.bounds[key]
+            # Only compare the mouth area so freckles alone do not pass.
+            lips = atlas.image.crop(
+                (x + w // 3, y + h * 7 // 10, x + 2 * w // 3, y + h * 9 // 10)
+            )
+            mouths.add(lips.tobytes())
+        self.assertEqual(len(mouths), 3)
+        for job in WORKERS:
+            with self.subTest(job=job), Image.open(OUT / f"{job}.png") as baked:
+                for key in ("complexion", *VILLAGE_MEN.values()):
+                    x, y, w, h = atlas.bounds[key]
+                    rect = (x, y, x + w, y + h)
+                    np.testing.assert_allclose(
+                        np.asarray(baked.crop(rect), dtype=float),
+                        np.asarray(atlas.image.crop(rect), dtype=float),
+                        atol=1,
+                    )
+
+    def test_clean_shaven_villagers_have_distinct_hair_at_each_distance(self):
+        import portrait
+        import village_hair
+        from studio import HAIR, MATTE
+
+        atlas = paint_atlas("artisan", False)
+        for level in range(3):
+            signatures = set()
+            for i in range(WORKERS["artisan"][1]):
+                with self.subTest(level=level, style=i):
+                    m = Model("artisan", 1.74, level, atlas)
+                    portrait.build(m, i, i in (1, 2, 5))
+                    self.assertFalse(any(np.any(part[3] == HAIR) for part in m.parts))
+                    # A far-detail stand-in must not put a new moustache over
+                    # the mouth even when it uses the plain material.
+                    if level == 2:
+                        self.assertEqual(len(m.parts), 3)
+                    start = len(m.parts)
+                    village_hair.build(m, i)
+                    hair = m.parts[start:]
+                    cloud = np.vstack([part[0] for part in hair if part[3][0] == HAIR])
+                    signatures.add(
+                        hashlib.sha256(np.round(cloud, 2).tobytes()).digest()
+                    )
+                    self.assertTrue(
+                        all(np.all(part[4] == BONES.index("Head")) for part in hair)
+                    )
+                    # The plait ties are the only fabric on the uncovered styles.
+                    for points, _, _, material, *_ in hair:
+                        if material[0] == MATTE:
+                            self.assertLess(points[:, 1].max(), 152)
+
+                    # Each point above the fringe must have a hair surface
+                    # in front of it, including the back of the cropped cut.
+                    # Offset the origin slightly to avoid coincident mesh seams.
+                    origin = np.array([0.047, 155.012, -1.031])
+                    scalp = m.parts[0][0]
+                    x, y, z = scalp.T
+                    angle = np.arctan2(abs(x), z + 1)
+                    line = np.where(
+                        angle > 1.63, 158, np.where(angle > 1.11, 160, 164.3)
+                    )
+                    for vertex in scalp[y >= line]:
+                        beyond = vertex + vertex - origin
+                        self.assertTrue(
+                            any(
+                                crossings(m, j, vertex, beyond).size
+                                for j in range(start, len(m.parts))
+                                if m.parts[j][3][0] == HAIR
+                            ),
+                            str(vertex),
+                        )
+            self.assertEqual(len(signatures), 6)
+
+    def test_hair_clears_the_rolled_scarves(self):
+        # The high collars on these two trades rise far above regular
+        # work shirts. Leave room at rest for the head to dip and turn.
+        for name in ("caretaker", "salvager"):
+            atlas = paint_atlas(name, False)
+            for style in range(WORKERS[name][1]):
+                for level in range(3):
+                    with self.subTest(name=name, style=style, level=level):
+                        m = author(name, style, level, atlas)
+                        hair = next(
+                            i for k, i in m.groups.items() if k.startswith("hair")
+                        )
+                        body = next(
+                            i for k, i in m.groups.items() if k.startswith("breeches")
+                        )
+                        scarf = next(
+                            i for k, i in m.groups.items() if k.startswith("scarf")
+                        )
+                        tip = min(p[0][:, 1].min() for p in m.parts[hair:body])
+                        collar = m.parts[scarf][0][:, 1].max()
+                        self.assertGreater(tip - collar, 0.5)
+
+    def test_baker_hair_clears_the_folded_band_even_between_vertices(self):
+        import village_hair
+
+        atlas = paint_atlas("baker", False)
+        for level in range(3):
+            for style in range(WORKERS["baker"][1]):
+                with self.subTest(level=level, style=style):
+                    m = Model("baker", 1.68, level, atlas)
+                    village_hair.build(m, style)
+                    brim = next(
+                        i for k, i in m.groups.items() if k.startswith("baker cap")
+                    )
+                    self.assertTrue(
+                        all(np.all(row[4] == BONES.index("Head")) for row in m.parts)
+                    )
+                    cap = m.parts[brim][0]
+                    floor = cap[:, 1].min()
+                    # The second ring is the outside edge of the underside.
+                    # Work in the cap's own normalized elliptical coordinates.
+                    n = np.count_nonzero(cap[:, 1] == floor) // 2
+                    rim = cap[n : 2 * n]
+                    center = (rim[0] + rim[(n - 1) // 2]) / 2
+                    x_radius = np.max(abs(rim[:, 0]))
+                    z_radius = np.max(abs(rim[:, 2] - center[2]))
+                    # Check the entire clipped polygon. Edges can cross the
+                    # lower band even when both endpoints look fine.
+                    p = np.vstack([part[0] for part in m.parts[:brim]])
+                    triangles = np.vstack([part[6] for part in m.parts[:brim]])
+                    a, b = (
+                        p[triangles.ravel()],
+                        p[np.roll(triangles, 1, axis=1).ravel()],
+                    )
+                    cross = (a[:, 1] >= floor) != (b[:, 1] >= floor)
+                    a, b = a[cross], b[cross]
+                    cut = (
+                        a + (b - a) * ((floor - a[:, 1]) / (b[:, 1] - a[:, 1]))[:, None]
+                    )
+                    self.assertGreater(len(cut), 0)
+                    inside = np.vstack((cut, p[p[:, 1] >= floor]))
+                    self.assertLess(inside[:, 1].max(), 162.25)
+                    r = np.hypot(
+                        inside[:, 0] / x_radius, (inside[:, 2] - center[2]) / z_radius
+                    )
+                    self.assertLess(r.max(), np.cos(np.pi / (n - 1)))
+
     def test_bar_pierces_both_folds_and_leaves_the_centre_clear(self):
         name = "kate_rowan"
         atlas = paint_atlas(name, False)
@@ -114,7 +406,7 @@ class FieldModels(unittest.TestCase):
                     self.assertTrue(np.all(weights[high] == 1))
 
     def test_shaped_torso_and_facing_under_a_separate_garment(self):
-        for name in ("kate_rowan", "della_fen", "nell_alder"):
+        for name in ("kate_rowan", "della_fen", "nell_alder", "mara_finch"):
             kate = name == "kate_rowan"
             atlas = paint_atlas(name, False)
             for lod in range(3):
@@ -138,7 +430,7 @@ class FieldModels(unittest.TestCase):
                         )
                         self.assertGreater(span.min(), max(np.interp([-12, 12], x, z)))
 
-                    # Keep the original V. The facing starts on the panel and
+                    # The facing starts at the cut edge of the garment and
                     # ends behind the skin, even between the far mesh's vertices.
                     seam = Pattern(m, 0).neck_angles()
                     edge = m.parts[parts["tunic"]][0][-len(seam) :]
@@ -162,12 +454,122 @@ class FieldModels(unittest.TestCase):
                     for t in np.linspace(0, 1, 9):
                         for x, y, z in inner[:-1] + t * np.diff(inner, axis=0):
                             self.assertLess(z, np.interp(x, *skin(y)))
-                    # No skin showing through the panels on either side of the V.
+                    # No skin showing through the panels beside the opening.
                     for y in np.arange(119.9, 133.1, 0.1):
                         x, z = skin(y)
                         u, v = tunic(y)
                         gap = v - np.interp(u, x, z)
                         self.assertGreater(gap[abs(u) < 13].min(), 0, msg=f"row {y}")
+
+    def test_mara_blouse_and_apron_remain_separate_at_the_belt(self):
+        name = "mara_finch"
+        for lod in range(3):
+            with self.subTest(lod=lod):
+                m = author(name, 0, lod, paint_atlas(name, False))
+                parts = {k.rstrip("0123456789"): i for k, i in m.groups.items()}
+                # The scoop rises gently at the middle. A V would climb
+                # about two centimetres in the same span.
+                fit = Pattern(m, 0)
+                self.assertLess(fit.edge(0.1) - fit.edge(0), 0.5)
+                self.assertGreater(fit.edge(0.42) - fit.edge(0), 4)
+                belt = profile(m, parts["belt"])
+                apron = profile(m, parts["apron"])
+                # Check both meshes' breakpoints across the full overlap.
+                # Different angular spacing can expose a corner of a fold
+                # even when every vertex sampled on the belt looks fine.
+                for height in np.linspace(95.52, 96.95, 24):
+                    x, z = belt(height)
+                    u, v = apron(height)
+                    self.assertLess(x.min(), u.min())
+                    self.assertGreater(x.max(), u.max())
+                    samples = np.r_[u, x[(x > u.min()) & (x < u.max())]]
+                    clearance = np.interp(samples, x, z) - np.interp(samples, u, v)
+                    self.assertGreater(clearance.min(), 0.16, msg=f"row {height}")
+
+                # Pulling the apron too far inward can reveal the jacket or
+                # its piping below the buckle, especially in the far mesh.
+                for offset in (0, 2):
+                    coat = profile(m, parts["coat"] + offset)
+                    # Start above both hems, where the fabrics overlap.
+                    for height in np.linspace(80, 96.95, 40):
+                        u, v = apron(height)
+                        x, z = coat(height)
+                        inside = (x > u.min()) & (x < u.max())
+                        clearance = np.interp(x[inside], u, v) - z[inside]
+                        self.assertGreater(clearance.min(), 0.2, msg=f"row {height}")
+
+    def test_inn_silhouettes_and_outfit_fit_at_all_distances(self):
+        for name, neighbour in (
+            ("mara_finch", "della_fen"),
+            ("owen_brook", "bram_holt"),
+        ):
+            self.assertLess(NAMED[name][0], NAMED[neighbour][0])
+            for lod in range(3):
+                with self.subTest(name=name, lod=lod):
+                    m = author(name, 0, lod, paint_atlas(name, False))
+                    parts = {k.rstrip("0123456789"): i for k, i in m.groups.items()}
+                    face = m.parts[parts["face"]][0]
+                    locks = m.parts[parts["hair"] : parts["breeches"]]
+                    hair = np.vstack([p[0] for p in locks])
+                    if lod == 0:
+                        # The Unity importer samples these rows to animate the lips.
+                        self.assertEqual(len(face), 46 * 63)
+                    if name == "mara_finch":
+                        self.assertIn("headscarf", parts)
+                        self.assertGreater(np.ptp(hair[:, 0]), 32)
+                        for side in (-1, 1):
+                            ends = hair[hair[:, 0] * side > 6, 1]
+                            self.assertTrue(132 < ends.min() < 140)
+                    else:
+                        # The crown and chin stay bare. Both wings of the
+                        # moustache stay anchored to the head as the jaw opens.
+                        self.assertLess(hair[:, 1].max(), face[:, 1].max() - 4)
+                        whiskers = m.parts[parts["moustache"] : parts["hair"]]
+                        points = np.vstack([p[0] for p in whiskers])
+                        self.assertGreater(points[:, 1].min(), 147)
+                        self.assertGreater(np.ptp(points[:, 0]), 16)
+                        for p in whiskers:
+                            self.assertTrue(np.all(p[4] == BONES.index("Head")))
+                        belt = profile(m, parts["belt"])
+                        frame = m.parts[parts["belt"] + 1][0]
+                        for x, y, z in frame:
+                            self.assertGreater(z, np.interp(x, *belt(y)))
+
+                    # Compare the actual shipped vertices and joints with the
+                    # authoring rig. Generated binaries can otherwise fall stale.
+                    m.finish(bake=False)
+                    data = (MODELS / f"{name}_0.bvskin").read_bytes()
+                    for _ in range(lod + 1):
+                        vertices, indices, pivots = unpack(data)
+                        data = data[
+                            16 + pivots.nbytes + vertices.nbytes + indices.nbytes :
+                        ]
+                    np.testing.assert_allclose(vertices["p"], m.data[0], atol=1e-6)
+                    np.testing.assert_allclose(pivots, m.pivots, atol=1e-6)
+                    np.testing.assert_array_equal(indices, m.data[-1])
+
+    def test_inn_props_rest_on_the_palm_without_fingers_through_metal(self):
+        up = np.array([0, 6, 0])
+        for name in ("mara_finch", "owen_brook"):
+            for lod in range(3):
+                with self.subTest(name=name, lod=lod):
+                    m = author(name, 0, lod, paint_atlas(name, False))
+                    parts = {k.rstrip("0123456789"): i for k, i in m.groups.items()}
+                    wrist = m.pivots[BONES.index("LeftWrist")]
+                    base = parts["implements"]
+                    hand = (
+                        np.vstack([p[0] for p in m.parts[parts["grip"] : base]]) - wrist
+                    )
+                    contact = False
+                    # Cast upward through the turned foot and rim at the
+                    # hand's vertices. Contact must stop below the top face.
+                    for x, y, z in hand[(hand[:, 2] > -1.5) & (hand[:, 1] > 0)]:
+                        start = wrist + [x, 0, z]
+                        heights = crossings(m, base, start, start + up) * up[1]
+                        if len(heights) >= 2:
+                            self.assertLess(y, heights[-1] - 0.1)
+                            contact |= y >= heights[0]
+                    self.assertTrue(contact)
 
     def test_survey_pack_and_cape_clearance(self):
         def panel(model, start):
@@ -353,6 +755,37 @@ class FieldModels(unittest.TestCase):
                         self.assertTrue(np.all(linen[5][-n:] == 1))
                         self.assertTrue(np.all(linen[4][-n:, 1] == arm[4][0, 0]))
 
+    def test_held_props_move_as_one_piece_with_the_correct_wrist(self):
+        # A greeting or a work motion should never leave the stem, a petal,
+        # the canvas ties or either of the innkeepers' trays behind.
+        for name, prop in (
+            ("mara_finch", "implements"),
+            ("owen_brook", "implements"),
+            ("ben_tanner", "canvas roll"),
+            ("tess_marsh", "water lily"),
+        ):
+            atlas = paint_atlas(name, False)
+            for lod in range(3):
+                with self.subTest(name=name, lod=lod):
+                    m = author(name, 0, lod, atlas)
+                    tools = [
+                        i for k, i in m.groups.items() if k.startswith("implements")
+                    ]
+                    self.assertEqual(len(tools), 2 if name == "tess_marsh" else 1)
+                    self.assertIn(
+                        tools[-1],
+                        [i for k, i in m.groups.items() if k.startswith(prop)],
+                    )
+                    for start in tools:
+                        end = next(
+                            (i for i in m.groups.values() if i > start), len(m.parts)
+                        )
+                        self.assertGreater(end, start)
+                        wrist = "LeftWrist" if start == tools[-1] else "RightWrist"
+                        for part in m.parts[start:end]:
+                            self.assertTrue(np.all(part[4][:, 0] == BONES.index(wrist)))
+                            self.assertTrue(np.all(part[5] == 0))
+
     def test_bracers_move_with_the_forearm_during_a_warning(self):
         # Hand is the elbow-to-wrist bone. Binding to Arm left a separate
         # floating sleeve whenever the worker raised the forearm.
@@ -373,6 +806,40 @@ class FieldModels(unittest.TestCase):
                         for part in m.parts[start:end]:
                             self.assertTrue(np.all(part[4][:, 0] == BONES.index(bone)))
                             self.assertTrue(np.all(part[5] == 0))
+
+    def test_paws_reach_the_floor_in_one_weighted_contour(self):
+        # Separate toe details can disappear at distance. The surface joining
+        # the ankle and shin must extend all the way down at every LOD.
+        paws = {
+            BONES.index(side + tip)
+            for side in ("Left", "Right")
+            for tip in ("Wrist", "Ankle")
+        }
+        for name in (
+            "sunpelt",
+            "mossback_hare",
+            "brambleback",
+            "rime_prowler",
+            "frostpad",
+        ):
+            atlas = paint_atlas(name, False)
+            for level in range(3):
+                with self.subTest(name=name, level=level):
+                    model = author(name, 0, level, atlas)
+                    legs = model.parts[
+                        model.groups["stride1"] : model.groups["muzzle2"]
+                    ]
+                    planted = []
+                    for points, _, _, _, joints, weights, _, _ in legs:
+                        links = set(np.unique(joints))
+                        if len(links) < 3:
+                            continue
+                        self.assertAlmostEqual(points[:, 1].min(), 0)
+                        sole = points[:, 1] < 0.01
+                        self.assertTrue(np.all(weights[sole] > 0.99))
+                        self.assertTrue(np.all(np.isin(joints[sole, 1], list(paws))))
+                        planted.extend(paws & links)
+                    self.assertCountEqual(planted, paws)
 
     def test_baked_review_mesh_has_valid_indices_and_rig(self):
         for kind, (height, styles) in CATALOG.items():
@@ -423,7 +890,7 @@ class FieldModels(unittest.TestCase):
                 digest = hashlib.sha256(mesh).digest()
                 self.assertNotIn(digest, art, kind)
                 art.add(digest)
-        self.assertEqual(len(art), 42)
+        self.assertEqual(len(art), sum(count for _, count in CATALOG.values()))
 
     def test_portrait_heights_and_order_match_the_journal(self):
         guide = SOURCE / "Assets/Blockiverse/UI/Resources/People/guide.json"

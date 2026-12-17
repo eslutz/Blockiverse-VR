@@ -1,13 +1,15 @@
 # Flint Mallet
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 Salvage finished stone, brick and glass.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Flint Mallet ×1 | Instant | Flinty Shingle ×4, Stout Pole ×2 |
+| Build Table | Flint Mallet ×1 | Instant | [Flinty Shingle](../raw-materials/flinty_shingle.md) ×4, [Stout Pole](../crafting-materials/stout_pole.md) ×2 |

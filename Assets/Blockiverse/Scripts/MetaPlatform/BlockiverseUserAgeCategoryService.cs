@@ -18,6 +18,10 @@ namespace Blockiverse.MetaPlatform
         {
             BlockiverseMetaSocialPolicy.CanUseMetaSocialFeatureCallback = () =>
                 BlockiverseMetaPlatformRuntime.CanUseProfile;
+            BlockiverseMetaSocialPolicy.IsEntitledAdultCallback = () =>
+                BlockiverseMetaPlatformRuntime.IsEntitled &&
+                Current.Source == BlockiverseUserAgeCategorySource.LiveApi &&
+                Current.Category == BlockiverseUserAgeCategory.Adult;
         }
 
         static BlockiverseUserAgeCategoryService sessionOwner;

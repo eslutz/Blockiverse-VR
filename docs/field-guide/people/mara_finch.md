@@ -2,24 +2,44 @@
 
 [Field guide](../README.md) / [People](README.md)
 
-**Expansion proposal**
-
-Barmaid · Woman, 28
+Barmaid · Woman, 28 · 158 cm
 
 > Save me a seat by the door. I like to know who's coming in before they know I'm looking.
 
+Mara used to tally wagons at the west gate. After a flood scattered a caravan, she spent three nights matching lost belongings to their owners from memory. Owen hired her before the last bag went home. Now she saves one empty chair at the busiest table, just in case.
+
 ## Appearance
 
-A quick-witted server with a russet braid, rolled teal sleeves and a brass tray.
+A teal ribbon holds back Mara’s honey-blonde waves. She’s short and curvy, with a berry blouse under a teal jacket and a cream apron tucked beneath her belt. Her brass tray never seems to tip.
 
 ## Where to find them
 
-**Glassway's Copper Kettle Inn.** Prepares the common room before dusk, works the busiest tables at night and sleeps late. She wants newcomers to feel recognized in a room full of strangers.
+Copper Kettle Inn. Sleeps late. Sets the tables in the afternoon and stays until the last story is told.
 
 ## What they offer
 
-Trades nonalcoholic fruit cordials and meals. Her rumor board points only to landmarks the world actually generated.
+Bring grain for a packed supper or berries for mash. After The Empty Table, Mara makes cordial instead of mash. Ask for a rumor to find a place to explore.
 
 ## The Empty Table
 
-Find a lost trader's abandoned pack near the market route and bring it back to the inn. Mara posts a route hint and adds a cordial to her menu.
+Find the trader’s pack beside the market road. Recover it at the marker and bring it to Mara.
+
+**Reward** · One berry cordial and a new drink on the menu
+
+## Connections
+
+- [Nell Alder](nell_alder.md) · **Last orders.** Nell signals with her lantern when a late party needs supper. Mara keeps a pot warm.
+- [Bram Holt](bram_holt.md) · **A clean break.** Bram mends Mara’s trays. She quietly returns every borrowed tool polished.
+- [Iri Calder](iri_calder.md) · **Rumor check.** Iri checks the distances on Mara’s board. She crosses out his guesses in red.
+- [Della Fen](della_fen.md) · **Birdwatchers.** Mara saves fallen berries for Della’s shorebirds. Together they named the loudest one.
+- [Clara Vale](clara_vale.md) · **The perfect glass.** Clara made Mara a cup that rings in tune when filled to the right mark.
+- [Kate Rowan](kate_rowan.md) · **Closing time.** Mara and Kate race to stack the chairs after the last guests leave.
+- [Owen Brook](owen_brook.md) · **A standing offer.** Owen gave Mara a start. She made the common room a place people return to.
+- [Tess Marsh](tess_marsh.md) · **A private joke.** Tess once named a fast-spreading lily after Mara. Mara put it on the drinks menu.
+- [Ben Tanner](ben_tanner.md) · **Letters home.** Mara keeps letters for Ben to carry across the water. He returns with news of old friends.
+
+## Field notes
+
+**What they want** · Give every stranger a seat at the table.
+
+**Tip** · The last guest often knows the safest way home.

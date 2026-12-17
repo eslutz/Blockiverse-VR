@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Land animals](README.md)
 
-**Expansion proposal · wave C**
-
 A broad, pearly land snail with purple feelers.
 
 ## Where to find it
@@ -17,3 +15,7 @@ Emerges in damp weather and retracts when disturbed.
 ## Field notes
 
 A marker of humid cave entrances. Observation only.
+
+<!-- Game registry -->
+
+Its purple feelers disappear at a footfall.

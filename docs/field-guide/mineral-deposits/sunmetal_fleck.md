@@ -1,8 +1,6 @@
 # Sunmetal Fleck
 
-[Field guide](../README.md) / [Mineral deposits](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Mining](README.md)
 
 Gold-colored ore yielding Raw Sunmetal.
 
@@ -19,3 +17,13 @@ Use a Bronze-tier or better pickaxe.
 Bellows Forge smelting yields Sunmetal Bars for Lumen Lamps.
 
 See also [Sunmetal Bar](../crafting-materials/sunmetal_bar.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Bronze Pickaxe or better
+
+World Y · 20–90, at least three blocks below the local surface
+
+Drops · [Raw Sunmetal](../harvests/raw_sunmetal.md) ×1

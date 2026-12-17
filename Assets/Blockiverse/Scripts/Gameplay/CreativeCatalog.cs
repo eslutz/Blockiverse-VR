@@ -157,6 +157,7 @@ namespace Blockiverse.Gameplay
 
                 // Storage
                 new(BlockRegistry.StorageCrate,     CreativeCatalogCategory.Storage),
+                new(BlockRegistry.PondBasket,       CreativeCatalogCategory.Storage),
                 new(BlockRegistry.ReedBasket,       CreativeCatalogCategory.Storage),
                 new(BlockRegistry.ToolRack,         CreativeCatalogCategory.Storage),
                 new(BlockRegistry.PantryJar,        CreativeCatalogCategory.Storage),

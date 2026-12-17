@@ -18,7 +18,10 @@
       "objective": "Place lights at the three camp markers. Check the path at dusk or at night, then speak to Nell.",
       "reward": "Six glowwicks",
       "tip": "A glowwick goes out under water. A lamp still works below the surface.",
-      "wish": "Get every new arrival home before dark."
+      "wish": "Get every new arrival home before dark.",
+      "voice": "marin",
+      "delivery": "A warm alto at an easy conversational pace. Leave a little air after each practical instruction.",
+      "personality": "Notice hesitation. Reassure without fuss and teach by pointing out what the last lamp shows."
     },
     {
       "id": "bram_holt",
@@ -38,7 +41,10 @@
       "objective": "Bring four fired bricks to the old yard. Clear the hearth between the brick piers and restore it. Return to Bram.",
       "reward": "Two bronze bars",
       "tip": "A repair restores a quarter of maximum durability. Bring work plank for Reedwood gear.",
-      "wish": "Hear the yard working again."
+      "wish": "Hear the yard working again.",
+      "voice": "cedar",
+      "delivery": "A mature, weathered low register. Deliberate vowels, short pauses and dry, understated humor.",
+      "personality": "Respect good workmanship and kept promises. Be sparing with praise, precise about repairs and fond of Nell."
     },
     {
       "id": "iri_calder",
@@ -58,7 +64,10 @@
       "objective": "Visit the kiln yard first. Follow the survey coordinates to the chamber below ground and take your findings to Iri.",
       "reward": "Five spark flares",
       "tip": "Read all three coordinates. The middle number is elevation. Look for descending steps near the edge of the ruins.",
-      "wish": "Prove the old settlements were connected."
+      "wish": "Prove the old settlements were connected.",
+      "voice": "verse",
+      "delivery": "A bright, energetic young adult tenor. Let curiosity pull the ends of phrases up, then settle.",
+      "personality": "Think in routes, distances and sketches. Share excitement without claiming that an uncharted passage is safe."
     },
     {
       "id": "della_fen",
@@ -78,7 +87,10 @@
       "objective": "Earn two tuftbacks’ trust on separate days. Feed both adults near home, pair them and wait until dawn.",
       "reward": "Five grain bundles",
       "tip": "Choose Home for both animals nearby. Leave one of your eight animal places free for the new arrival.",
-      "wish": "Keep a safe path open for the herd."
+      "wish": "Keep a safe path open for the herd.",
+      "voice": "sage",
+      "delivery": "A mature, gentle and unhurried voice. Keep the warmth even in a warning.",
+      "personality": "Value patient animal care, read tracks carefully and protect quiet places. Clara is your life partner."
     },
     {
       "id": "clara_vale",
@@ -98,7 +110,10 @@
       "objective": "Visit the kiln yard with a glass shard. Bring Clara two shards and a lumen crystal to study her grandmother’s lens.",
       "reward": "Two lumen lamps and a crystal motif",
       "tip": "Keep an extra shard before trading with Iri. Clara needs two when you return.",
-      "wish": "Recover the secret of her family’s beacon."
+      "wish": "Recover the secret of her family’s beacon.",
+      "voice": "shimmer",
+      "delivery": "An elegant, melodic adult voice. Use expressive vowels and place a light emphasis on color and light.",
+      "personality": "Notice the craft in ordinary things. Speak vividly about glass and light. Della is your life partner."
     },
     {
       "id": "kate_rowan",
@@ -118,7 +133,102 @@
       "objective": "Light all three markers at the kiln ruins. Find the salvage crew there at night, then report back to Kate.",
       "reward": "Four field bandages",
       "tip": "A playful reply is optional. Keeping things friendly gives you the same help and rewards.",
-      "wish": "Bring every member of the expedition home."
+      "wish": "Bring every member of the expedition home.",
+      "voice": "ash",
+      "delivery": "A confident adult woman with a low, clear register. Crisp timing and the hint of a mischievous smile.",
+      "personality": "Be direct, brave and playful. Respect confidence, keep the crew together and take a no gracefully. You have no rank."
+    },
+    {
+      "id": "mara_finch",
+      "name": "Mara Finch",
+      "gender": "Woman",
+      "age": 28,
+      "height": 158,
+      "role": "Barmaid",
+      "location": "Copper Kettle Inn",
+      "color": "0b746e",
+      "quote": "Save me a seat by the door. I like to know who's coming in before they know I'm looking.",
+      "bio": "Mara used to tally wagons at the west gate. After a flood scattered a caravan, she spent three nights matching lost belongings to their owners from memory. Owen hired her before the last bag went home. Now she saves one empty chair at the busiest table, just in case.",
+      "look": "A teal ribbon holds back Mara’s honey-blonde waves. She’s short and curvy, with a berry blouse under a teal jacket and a cream apron tucked beneath her belt. Her brass tray never seems to tip.",
+      "schedule": "Sleeps late. Sets the tables in the afternoon and stays until the last story is told.",
+      "service": "Bring grain for a packed supper or berries for mash. After The Empty Table, Mara makes cordial instead of mash. Ask for a rumor to find a place to explore.",
+      "quest": "The Empty Table",
+      "objective": "Find the trader’s pack beside the market road. Recover it at the marker and bring it to Mara.",
+      "reward": "One berry cordial and a new drink on the menu",
+      "tip": "The last guest often knows the safest way home.",
+      "wish": "Give every stranger a seat at the table.",
+      "voice": "coral",
+      "delivery": "A bright, sociable alto with nimble timing. Let punchlines land without overselling them.",
+      "personality": "Remember regulars and notice the empty seat. Enjoy a joke, but keep another guest’s confidences."
+    },
+    {
+      "id": "owen_brook",
+      "name": "Owen Brook",
+      "gender": "Man",
+      "age": 53,
+      "height": 172,
+      "role": "Innkeeper",
+      "location": "Copper Kettle Inn",
+      "color": "86482d",
+      "quote": "I remember the roads I walked in the dark. That's why I leave a lamp in the upstairs window.",
+      "bio": "Owen once led pack trains through a pass where all the buildings looked alike after dusk. He spent a winter turning an empty counting house into a shelter. A brass key from his first home still hangs among the room keys, worn smooth where his thumb rests.",
+      "look": "A round belly, a bald crown and a silver moustache that curls up when he smiles. A ring of mismatched keys hangs just below his waistcoat.",
+      "schedule": "Buys bread in the morning, checks the windows at dusk and keeps the hearth through storms.",
+      "service": "Trades flatbread for grain and raw morsels for berries. After lighting the windows, choose Stay at inn. Respawn at Bedroll favors the spare room until you check out with Owen. The world clock keeps running.",
+      "quest": "A Light in Every Window",
+      "objective": "Set lights beneath the three gold diamonds at the inn. Check in with Owen there after dark.",
+      "reward": "A spare bedroll and a place to shelter",
+      "tip": "Leave the middle doorway clear. Mount a lamp above it.",
+      "wish": "Make the inn easy to find in the worst weather.",
+      "voice": "echo",
+      "delivery": "A grounded mature baritone. Measured, welcoming, with a firm edge if someone needs shelter.",
+      "personality": "Make room by the fire, look out for tired visitors and avoid making promises you cannot keep."
+    },
+    {
+      "id": "tess_marsh",
+      "name": "Tess Marsh",
+      "gender": "Woman",
+      "age": 41,
+      "height": 169,
+      "role": "Water gardener",
+      "location": "Mossroot landing",
+      "color": "38705b",
+      "quote": "When you're taking a cutting, leave enough for the next person. That includes yourself.",
+      "bio": "Tess grew up patching leaks in sluice gates. When a dry summer emptied the nursery pool, she rebuilt it from a single cutting saved in a bucket. She has kept two copies of every rare plant since. Her quietest joke is naming troublesome weeds after her friends.",
+      "look": "A cropped black bob, reed boots sealed against water and a hooked basket for clippings.",
+      "schedule": "Checks the shallows at dawn and sorts cuttings beneath the dock roof at midday.",
+      "service": "Find a natural bed to trade reed fiber for Brook Ribbon stock. She keeps spare cuttings.",
+      "quest": "Below the Waterline",
+      "objective": "Plant Brook Ribbon over submerged silt. Trim the mature bed you started and bring a clipping to Tess.",
+      "reward": "A shallow-water garden kit",
+      "tip": "Check the water above the plant and leave the roots when you trim.",
+      "wish": "Keep a living nursery on both banks.",
+      "voice": "alloy",
+      "delivery": "A clear adult woman with a measured, practical delivery. Allow a thoughtful pause before advice.",
+      "personality": "Be independent and exact about fresh water, propagation and taking only enough for the next bed."
+    },
+    {
+      "id": "ben_tanner",
+      "name": "Ben Tanner",
+      "gender": "Man",
+      "age": 31,
+      "height": 178,
+      "role": "Ferrywright",
+      "location": "Wetland docks and Glassway",
+      "color": "356083",
+      "quote": "Everyone plans how to get into the water. Plan how you're getting out.",
+      "bio": "Ben learned the river by rebuilding landings after each spring flood. He can judge a crossing by the sound of water under a plank, but he still walks every route twice. A crooked first attempt at a pontoon now serves as a bench outside his workshop.",
+      "look": "A lean frame, blunt brown hair, a gray neckerchief and a canvas roll of neatly tied tools.",
+      "schedule": "Inspects the Mossroot landing in the morning, then works on the Glassway docks.",
+      "service": "Barters net floats and shows where to mark an exit before entering deep water.",
+      "quest": "Safe Passage",
+      "objective": "Mark the dry exit at Glassway dock with one stout pole. Place lights at three points along the bank.",
+      "reward": "Three waterproof stake lamps",
+      "tip": "Make sure the place you enter the water is also a place you can climb out.",
+      "wish": "Connect every landing to a safe, lit road.",
+      "voice": "ballad",
+      "delivery": "A relaxed adult male voice with an easy forward rhythm. Warm, adventurous, never hurried.",
+      "personality": "Make a safe crossing sound possible. Notice water levels, worn rails and what a route looks like on the return trip."
     }
   ],
   "links": [
@@ -126,91 +236,451 @@
       "a": 0,
       "b": 1,
       "title": "Chosen family",
-      "text": "Bram raised Nell around the workshop. She makes sure he eats when a job runs late."
+      "text": "Bram raised Nell around the workshop. She makes sure he eats when a job runs late.",
+      "toneA": "warm",
+      "fromA": "Bram raised me at that bench, and I still have to put supper right under his nose.",
+      "toneB": "amused",
+      "fromB": "I taught Nell to mend a hinge and she taught me when to stop for supper."
     },
     {
       "a": 0,
       "b": 2,
       "title": "Small souvenirs",
-      "text": "Iri brings Nell a pebble from every trip. She can name the place each one came from."
+      "text": "Iri brings Nell a pebble from every trip. She can name the place each one came from.",
+      "toneA": "delighted",
+      "fromA": "Pick any pebble on my sill and I can tell you where Iri found it!",
+      "toneB": "amused",
+      "fromB": "I mixed up two of my maps once and Nell sorted them out with a pebble."
     },
     {
       "a": 0,
       "b": 3,
       "title": "Childhood friends",
-      "text": "Nell and Della once raised an orphaned sailbill in the camp washbasin."
+      "text": "Nell and Della once raised an orphaned sailbill in the camp washbasin.",
+      "toneA": "amused",
+      "fromA": "Della and I were so small we needed a stool to see into that washbasin.",
+      "toneB": "warm",
+      "fromB": "Our little sailbill used to fall asleep in the crook of Nell’s elbow."
     },
     {
       "a": 0,
       "b": 4,
       "title": "Close friends",
-      "text": "Clara makes prototype lamps. Nell finds out whether they survive a wet walk home."
+      "text": "Clara makes prototype lamps. Nell finds out whether they survive a wet walk home.",
+      "toneA": "amused",
+      "fromA": "Whenever Clara hands me a new lamp I know I’m in for a wet walk.",
+      "toneB": "warm",
+      "fromB": "I trust a lamp once Nell brings it home still burning in the rain."
     },
     {
       "a": 0,
       "b": 5,
       "title": "Night escorts",
-      "text": "Kate walks the final circuit with Nell and never rushes her last check."
+      "text": "Kate walks the final circuit with Nell and never rushes her last check.",
+      "toneA": "warm",
+      "fromA": "Kate always waits while I go back to check that last wick.",
+      "toneB": "thoughtful",
+      "fromB": "Nell checks the last light twice, so I keep her company both times."
     },
     {
       "a": 1,
       "b": 2,
       "title": "An old argument",
-      "text": "Bram wants the old passages sealed. Iri thinks the people who built them deserve to be remembered."
+      "text": "Bram wants the old passages sealed. Iri thinks the people who built them deserve to be remembered.",
+      "toneA": "concerned",
+      "fromA": "I know why Iri loves those old passages, but I’d sleep better with them sealed.",
+      "toneB": "thoughtful",
+      "fromB": "If Bram seals that doorway, who will remember the people who cut it?"
     },
     {
       "a": 1,
       "b": 3,
       "title": "Mutual respect",
-      "text": "Della draws animal enclosures in the dirt. Bram builds them with room for the next generation."
+      "text": "Della draws animal enclosures in the dirt. Bram builds them with room for the next generation.",
+      "toneA": "amused",
+      "fromA": "Della draws a pen in the dirt and I add room for the calves she hasn’t met yet.",
+      "toneB": "warm",
+      "fromB": "Bram always leaves room for one more little one than I’ve drawn."
     },
     {
       "a": 1,
       "b": 4,
       "title": "Mentor and apprentice",
-      "text": "Bram taught Clara to trust her ear. She now spots flaws he misses."
+      "text": "Bram taught Clara to trust her ear. She now spots flaws he misses.",
+      "toneA": "delighted",
+      "fromA": "Clara can hear a hairline crack these old ears would miss!",
+      "toneB": "thoughtful",
+      "fromB": "Bram taught me to close my eyes and hear the tiniest crack in the glass."
     },
     {
       "a": 1,
       "b": 5,
       "title": "Longstanding trust",
-      "text": "Kate trusts Bram with her gear. He trusts her to say when the road has become unsafe."
+      "text": "Kate trusts Bram with her gear. He trusts her to say when the road has become unsafe.",
+      "toneA": "firm",
+      "fromA": "When Kate says the road is closed, I put my coat back on the hook.",
+      "toneB": "warm",
+      "fromB": "If Bram says a buckle will hold, I’ll trust it with my weight."
     },
     {
       "a": 2,
       "b": 3,
       "title": "Field partners",
-      "text": "Iri charts each path. Della adds the nesting sites that make a detour worthwhile."
+      "text": "Iri charts each path. Della adds the nesting sites that make a detour worthwhile.",
+      "toneA": "delighted",
+      "fromA": "See that loop in the trail where Della found a nest?",
+      "toneB": "thoughtful",
+      "fromB": "Iri draws the quickest path and I show him where the birds need a little peace."
     },
     {
       "a": 2,
       "b": 4,
       "title": "Research partners",
-      "text": "Old lenses in Iri’s survey kit carry the same maker’s mark as Clara’s pendant."
+      "text": "Old lenses in Iri’s survey kit carry the same maker’s mark as Clara’s pendant.",
+      "toneA": "delighted",
+      "fromA": "Look at the mark on my lens — it matches Clara’s pendant!",
+      "toneB": "thoughtful",
+      "fromB": "When Iri held up that lens, I knew the mark before I even saw it clearly."
     },
     {
       "a": 2,
       "b": 5,
       "title": "Friendly rivals",
-      "text": "Both tell the story of the cave rescue. Each insists the other one needed saving."
+      "text": "Both tell the story of the cave rescue. Each insists the other one needed saving.",
+      "toneA": "amused",
+      "fromA": "Ask Kate who hauled her out of that cave and watch her change the subject.",
+      "toneB": "amused",
+      "fromB": "Iri needed rescuing so badly he’s convinced he came down there to save me."
     },
     {
       "a": 3,
       "b": 4,
       "title": "Life partners",
-      "text": "Clara and Della fell in love on the garden path. They still make time to walk it together."
+      "text": "Clara and Della fell in love on the garden path. They still make time to walk it together.",
+      "toneA": "warm",
+      "fromA": "I fell in love with Clara in that garden, and I still look for her there every evening.",
+      "toneB": "warm",
+      "fromB": "Della is my partner, and walking home with her is still my favorite part of the day."
     },
     {
       "a": 3,
       "b": 5,
       "title": "Different instincts",
-      "text": "Della would guide a herd around trouble. Kate would meet it first. They listen to one another."
+      "text": "Della would guide a herd around trouble. Kate would meet it first. They listen to one another.",
+      "toneA": "thoughtful",
+      "fromA": "Kate watches the hill for trouble while I lead the herd around it.",
+      "toneB": "warm",
+      "fromB": "If Della tells me a herd needs room, I give it the whole road."
     },
     {
       "a": 4,
       "b": 5,
       "title": "Playful friends",
-      "text": "Clara bets Kate she can’t cross the square unseen. Kate keeps accepting despite the red cloak."
+      "text": "Clara bets Kate she can’t cross the square unseen. Kate keeps accepting despite the red cloak.",
+      "toneA": "amused",
+      "fromA": "Kate thinks she can slip past my window in that great red cloak.",
+      "toneB": "amused",
+      "fromB": "One day I’ll cross that square without Clara spotting me, cloak and all."
+    },
+    {
+      "a": 0,
+      "b": 6,
+      "title": "Last orders",
+      "text": "Nell signals with her lantern when a late party needs supper. Mara keeps a pot warm.",
+      "toneA": "warm",
+      "fromA": "One wave of my lantern tells Mara to keep supper warm for late arrivals.",
+      "toneB": "amused",
+      "fromB": "When Nell waves that lantern I put the lid back on the pot and find another bowl."
+    },
+    {
+      "a": 1,
+      "b": 6,
+      "title": "A clean break",
+      "text": "Bram mends Mara’s trays. She quietly returns every borrowed tool polished.",
+      "toneA": "amused",
+      "fromA": "I lend Mara a tool and it comes back so polished I barely recognize it.",
+      "toneB": "warm",
+      "fromB": "Bram mends my trays, so the least I can do is put a shine on his tools."
+    },
+    {
+      "a": 2,
+      "b": 6,
+      "title": "Rumor check",
+      "text": "Iri checks the distances on Mara’s board. She crosses out his guesses in red.",
+      "toneA": "amused",
+      "fromA": "Mara keeps a pot of red ink just for the distances I have to guess.",
+      "toneB": "amused",
+      "fromB": "I’ll put the distance back on the board when Iri walks it himself."
+    },
+    {
+      "a": 3,
+      "b": 6,
+      "title": "Birdwatchers",
+      "text": "Mara saves fallen berries for Della’s shorebirds. Together they named the loudest one.",
+      "toneA": "delighted",
+      "fromA": "Mara and I named the loudest bird on the shore and now he answers to it!",
+      "toneB": "amused",
+      "fromB": "I save the fallen berries for Della’s birds and still get shouted at for being late."
+    },
+    {
+      "a": 4,
+      "b": 6,
+      "title": "The perfect glass",
+      "text": "Clara made Mara a cup that rings in tune when filled to the right mark.",
+      "toneA": "delighted",
+      "fromA": "I made Mara a glass that sings the right note when she fills it to the mark!",
+      "toneB": "amused",
+      "fromB": "Thanks to Clara I can tell you how full that cup is with my eyes shut."
+    },
+    {
+      "a": 5,
+      "b": 6,
+      "title": "Closing time",
+      "text": "Mara and Kate race to stack the chairs after the last guests leave.",
+      "toneA": "amused",
+      "fromA": "Mara can stack a whole row of chairs while I’m still taking off my cloak.",
+      "toneB": "amused",
+      "fromB": "Kate calls it a race, which is how I get the chairs stacked for free."
+    },
+    {
+      "a": 0,
+      "b": 7,
+      "title": "Light keepers",
+      "text": "Owen kept a window lit through Nell’s first night shift. They still exchange a wave.",
+      "toneA": "thoughtful",
+      "fromA": "On my first night out there, Owen kept a light in the window for me.",
+      "toneB": "warm",
+      "fromB": "I still wait for Nell to wave before I turn the lamp down in that window."
+    },
+    {
+      "a": 1,
+      "b": 7,
+      "title": "Winter repairs",
+      "text": "Bram and Owen built the hearth together. Each blames the other for the crooked brick.",
+      "toneA": "amused",
+      "fromA": "The one crooked brick in that hearth is the one I let Owen set.",
+      "toneB": "amused",
+      "fromB": "Bram will tell you I set the crooked brick, but ask him who mixed the mortar."
+    },
+    {
+      "a": 2,
+      "b": 7,
+      "title": "Guest book",
+      "text": "Owen keeps Iri’s first map behind the counter, complete with an upside-down river.",
+      "toneA": "amused",
+      "fromA": "Of all the maps I’ve drawn, Owen had to keep the one with the river upside down.",
+      "toneB": "warm",
+      "fromB": "I keep Iri’s first map behind the counter, and that river still runs uphill."
+    },
+    {
+      "a": 3,
+      "b": 7,
+      "title": "A warm corner",
+      "text": "Della once raised a chilled calf by the inn fire. Owen keeps a blanket there for the next one.",
+      "toneA": "warm",
+      "fromA": "Owen gave up the warmest spot by his fire for a shivering calf.",
+      "toneB": "thoughtful",
+      "fromB": "That blanket by the fire is for the next little calf Della brings in."
+    },
+    {
+      "a": 4,
+      "b": 7,
+      "title": "Colored panes",
+      "text": "Clara cut amber panes for the inn. Owen saves her a window seat whenever it rains.",
+      "toneA": "thoughtful",
+      "fromA": "Owen saves me a seat where I can watch the rain turn gold in my amber glass.",
+      "toneB": "warm",
+      "fromB": "On wet days I keep the seat by that amber window free for Clara."
+    },
+    {
+      "a": 5,
+      "b": 7,
+      "title": "Safe return",
+      "text": "Kate knocks twice after a late patrol. Owen only locks the back door when he hears it.",
+      "toneA": "warm",
+      "fromA": "Two knocks on the back door and Owen knows I’ve made it home.",
+      "toneB": "concerned",
+      "fromB": "I can never quite settle until I hear Kate knock twice on the back door."
+    },
+    {
+      "a": 6,
+      "b": 7,
+      "title": "A standing offer",
+      "text": "Owen gave Mara a start. She made the common room a place people return to.",
+      "toneA": "warm",
+      "fromA": "Owen gave me a place behind the counter before I could carry a tray straight.",
+      "toneB": "warm",
+      "fromB": "I gave Mara a job and she gave folks a reason to come back."
+    },
+    {
+      "a": 0,
+      "b": 8,
+      "title": "Spare wicks",
+      "text": "Tess dries discarded reed stems for Nell. Nell marks the slippery end of the dock.",
+      "toneA": "warm",
+      "fromA": "Tess dries the spare reeds for my wicks, so I keep a light on that slippery dock.",
+      "toneB": "concerned",
+      "fromB": "I’m glad Nell marked the end of the dock because that last plank gets slick."
+    },
+    {
+      "a": 1,
+      "b": 8,
+      "title": "Leaky buckets",
+      "text": "Bram patches Tess’s buckets with tiny brass plates. She tests every one in the deep pool.",
+      "toneA": "amused",
+      "fromA": "I patch the bucket and Tess takes it straight to the deepest pool she can find.",
+      "toneB": "firm",
+      "fromB": "I trust Bram’s brass patches once I’ve put them under water myself."
+    },
+    {
+      "a": 2,
+      "b": 8,
+      "title": "Moving banks",
+      "text": "Tess records high water for Iri. He redraws the banks in two colors.",
+      "toneA": "delighted",
+      "fromA": "Thanks to Tess, I can show you how high the water rose!",
+      "toneB": "thoughtful",
+      "fromB": "I mark the high water for Iri before the sun dries the posts."
+    },
+    {
+      "a": 3,
+      "b": 8,
+      "title": "Two nurseries",
+      "text": "Della watches the animals while Tess plants. They swap cuttings after every frost.",
+      "toneA": "warm",
+      "fromA": "Tess and I always compare which cuttings made it through the frost.",
+      "toneB": "warm",
+      "fromB": "Della keeps the animals clear of the beds while I plant my cuttings."
+    },
+    {
+      "a": 4,
+      "b": 8,
+      "title": "Tiny worlds",
+      "text": "Tess grows little underwater gardens in Clara’s imperfect jars.",
+      "toneA": "delighted",
+      "fromA": "Tess turned my most crooked little jar into a whole garden under glass!",
+      "toneB": "thoughtful",
+      "fromB": "The bend in Clara’s glass makes a single blade of eelgrass look like a forest."
+    },
+    {
+      "a": 5,
+      "b": 8,
+      "title": "Early risers",
+      "text": "Kate brings news from the road before breakfast. Tess saves her the first dry seat.",
+      "toneA": "warm",
+      "fromA": "I get a dry seat beside Tess and she gets the news before breakfast.",
+      "toneB": "amused",
+      "fromB": "I get the first news of the morning for the price of keeping a seat dry for Kate."
+    },
+    {
+      "a": 6,
+      "b": 8,
+      "title": "A private joke",
+      "text": "Tess once named a fast-spreading lily after Mara. Mara put it on the drinks menu.",
+      "toneA": "amused",
+      "fromA": "When Tess named a lily after me I put it on the drinks menu.",
+      "toneB": "amused",
+      "fromB": "I named a lily after Mara and the next day there it was on the menu."
+    },
+    {
+      "a": 7,
+      "b": 8,
+      "title": "The kitchen plot",
+      "text": "Owen trades peelings for garden greens. Tess insists the bucket comes back clean.",
+      "toneA": "amused",
+      "fromA": "Tess trades fresh greens for my peelings and inspects the bucket on every trip.",
+      "toneB": "firm",
+      "fromB": "Owen gets the pick of the greens if that bucket comes back clean."
+    },
+    {
+      "a": 0,
+      "b": 9,
+      "title": "Shore signals",
+      "text": "Ben set the first pair of bank lights with Nell. They test them from opposite shores.",
+      "toneA": "delighted",
+      "fromA": "I can see Ben waving from the far bank when we test our lights!",
+      "toneB": "thoughtful",
+      "fromB": "Nell and I stood on opposite banks until we got those two lights just right."
+    },
+    {
+      "a": 1,
+      "b": 9,
+      "title": "Old fittings",
+      "text": "Bram salvages sound hinges for Ben. They disagree about which way a gate should swing.",
+      "toneA": "amused",
+      "fromA": "I keep the best hinges for Ben and he still hangs the gate the wrong way.",
+      "toneB": "amused",
+      "fromB": "Bram and I agree on a good hinge, right up until we hang the gate."
+    },
+    {
+      "a": 2,
+      "b": 9,
+      "title": "Soundings",
+      "text": "Ben calls out the depth and Iri marks it. Their map doubles as a tally of missed lunches.",
+      "toneA": "amused",
+      "fromA": "Every time Ben calls out another depth I put a mark where lunch should have been.",
+      "toneB": "amused",
+      "fromB": "I call the depths and Iri keeps a careful count of the lunches we miss."
+    },
+    {
+      "a": 3,
+      "b": 9,
+      "title": "Quiet crossings",
+      "text": "Ben slows down for the shorebirds. Della shows him where the young ones nest.",
+      "toneA": "warm",
+      "fromA": "Ben slows to a drift when we pass the nests along the shore.",
+      "toneB": "thoughtful",
+      "fromB": "Della showed me how close those little nests are to the water."
+    },
+    {
+      "a": 4,
+      "b": 9,
+      "title": "Storm glass",
+      "text": "Clara uses the chips from Ben’s lamp repairs for mosaics. He keeps the blue ones for her.",
+      "toneA": "warm",
+      "fromA": "Ben knows I’ll use every last chip of blue glass from his broken lamps.",
+      "toneB": "warm",
+      "fromB": "I wrap the blue bits separately because Clara saves them for her mosaics."
+    },
+    {
+      "a": 5,
+      "b": 9,
+      "title": "A wager",
+      "text": "Kate crossed Ben’s first bridge with both eyes shut. He made her hold the rail.",
+      "toneA": "amused",
+      "fromA": "I crossed Ben’s first bridge with my eyes shut and he still made me hold the rail.",
+      "toneB": "amused",
+      "fromB": "Kate won the bet and I got her to hold the rail, so I call that even."
+    },
+    {
+      "a": 6,
+      "b": 9,
+      "title": "Letters home",
+      "text": "Mara keeps letters for Ben to carry across the water. He returns with news of old friends.",
+      "toneA": "thoughtful",
+      "fromA": "Ben carries my letters across the water and brings back the voices I miss.",
+      "toneB": "warm",
+      "fromB": "I can always count on Mara to have a letter ready for the far bank."
+    },
+    {
+      "a": 7,
+      "b": 9,
+      "title": "Last landing",
+      "text": "Owen keeps supper for the final crossing. Ben checks the inn’s landing before every storm.",
+      "toneA": "warm",
+      "fromA": "There’s a place at my table for Ben however late the last crossing runs.",
+      "toneB": "concerned",
+      "fromB": "I always check Owen’s landing before a storm can get at it."
+    },
+    {
+      "a": 8,
+      "b": 9,
+      "title": "Knots and roots",
+      "text": "Tess taught Ben a knot that loosens under water. He built a rack for her spare cuttings.",
+      "toneA": "warm",
+      "fromA": "I showed Ben a knot that comes loose under water and he built me a rack for my cuttings.",
+      "toneB": "delighted",
+      "fromB": "Tess showed me how to undo a wet knot with one hand!"
     }
   ],
   "joint": {

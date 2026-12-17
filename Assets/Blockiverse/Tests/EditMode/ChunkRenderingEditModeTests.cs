@@ -15,6 +15,53 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GlassRespectsSceneDepthAndKeepsOneSolidTargetAcrossEdits(bool startsWithGlass)
+        {
+            var root = new GameObject("Glass depth check");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var cell = new BlockPosition(4, 2, 4);
+                var world = new VoxelWorld(new WorldBounds(16, 16, 16), chunkSize: 16, seed: 6401);
+                world.SetBlock(cell, startsWithGlass ? BlockRegistry.ClearpaneGlass : BlockRegistry.Graystone);
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.Configure(world, BlockRegistry.CreateDefault(), material, BlockiverseProject.InteractionLayerIndex);
+                var target = root.GetComponentInChildren<VoxelChunkTarget>();
+                var contact = target.GetComponent<MeshCollider>();
+                var geometry = contact.sharedMesh;
+                MeshRenderer Active() => root.GetComponentsInChildren<MeshRenderer>().Single(r => r.enabled);
+                if (!startsWithGlass)
+                    Assert.That(Active().gameObject, Is.SameAs(target.gameObject), "Plain chunks need no extra visual.");
+
+                MeshRenderer first = null;
+                foreach (var block in new[] { BlockRegistry.ClearpaneGlass, BlockRegistry.Graystone, BlockRegistry.ClearpaneGlass })
+                {
+                    world.SetBlock(cell, block);
+                    renderer.RebuildDirty();
+                    var visual = Active();
+                    if (first == null) first = visual;
+                    Assert.That(visual, Is.SameAs(first));
+                    Assert.That(visual.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(geometry));
+                    Assert.That(visual.gameObject.layer, Is.Not.EqualTo(BlockiverseProject.InteractionLayerIndex),
+                        "The HUD's always-visible transparent pass would show windows through walls.");
+                    Assert.That(visual.sharedMaterials.Length, Is.EqualTo(block == BlockRegistry.ClearpaneGlass ? 2 : 1));
+                    Assert.That(contact.gameObject.layer, Is.EqualTo(BlockiverseProject.InteractionLayerIndex));
+                    Assert.That(contact.sharedMesh, Is.SameAs(geometry));
+                    Assert.That(contact.Raycast(new Ray(new Vector3(4.5f, 2.5f, 2), Vector3.forward), out var hit, 3), Is.True);
+                    Assert.That(target.TryGetHitBlock(hit, out var selected), Is.True);
+                    Assert.That(selected, Is.EqualTo(cell));
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
         [Test]
         public void InsetFixturesKeepTheSupportingWallVisibleAcrossAChunkBoundary()
         {

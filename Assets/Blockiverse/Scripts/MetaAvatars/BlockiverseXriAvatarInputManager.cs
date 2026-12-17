@@ -29,6 +29,7 @@ namespace Blockiverse.MetaAvatars
         [SerializeField] Transform leftHandSource;
         [SerializeField] Transform rightHandSource;
 
+        internal BlockiverseMetaAvatarEntity LocalEntity { get; set; }
         OvrAvatarInputTrackingProviderBase trackingProvider;
         OvrAvatarInputControlProviderBase controlProvider;
 
@@ -90,7 +91,7 @@ namespace Blockiverse.MetaAvatars
             if (trackingProvider == null && trackingOrigin != null && headSource != null)
             {
                 trackingProvider = new OvrAvatarInputTrackingDelegatedProvider(
-                    new BlockiverseXriInputTrackingDelegate(trackingOrigin, headSource, leftHandSource, rightHandSource));
+                    new BlockiverseXriInputTrackingDelegate(trackingOrigin, headSource, leftHandSource, rightHandSource, this));
             }
 
             controlProvider ??= new OvrAvatarInputControlDelegatedProvider(new BlockiverseXriInputControlDelegate());

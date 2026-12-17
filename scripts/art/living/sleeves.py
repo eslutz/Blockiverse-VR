@@ -2,13 +2,61 @@
 
 import numpy as np
 from studio import BONES, METAL, SKIN, fade, mix, pi, rgb, sides, unit
-from tailoring import GOLD, LINEN
-from wardrobe import DELLA, GARDEN, IRI, KATE, NELL, RUINS, SHOP
+from tailoring import BERRY, GOLD, LINEN
+from wardrobe import (
+    ARCHIVE,
+    BAKER,
+    BEN,
+    DELLA,
+    GARDEN,
+    IRI,
+    KATE,
+    LAMP,
+    MARA,
+    MASON,
+    NELL,
+    NET,
+    OWEN,
+    POND,
+    PORTER,
+    RUINS,
+    SHOP,
+    TESS,
+)
 
 # Wrist prop and grip, by character side. The wrist carries the fingers
 # and prop together so animation never has to resolve a world constraint.
-LEFT = {NELL: "lamp", IRI: "map", DELLA: "journal", KATE: "hip", SHOP: "clay"}
-RIGHT = {DELLA: "pencil", GARDEN: "plants", RUINS: "lamp"}
+LEFT = {
+    MARA: "clay",
+    TESS: "lily",
+    OWEN: "clay",
+    BEN: "roll",
+    PORTER: "clay",
+    BAKER: "plants",
+    ARCHIVE: "journal",
+    LAMP: "plants",
+    MASON: "plants",
+    NELL: "lamp",
+    IRI: "map",
+    DELLA: "journal",
+    KATE: "hip",
+    SHOP: "clay",
+}
+RIGHT = {
+    TESS: "plants",
+    POND: "clay",
+    NET: "plants",
+    DELLA: "pencil",
+    GARDEN: "plants",
+    RUINS: "lamp",
+}
+
+
+def roll_grip():
+    # Keep fingers, thumb and parcel in the same palm frame.
+    axis = unit(np.array((0.31, 1.0, -0.08)))
+    across = unit(np.cross(np.array((0, 0, 1)), axis))
+    return axis, across, -unit(np.cross(axis, across))
 
 
 def pose(fit, s):
@@ -17,7 +65,15 @@ def pose(fit, s):
     x = a + 5.18
     elbow = (s * x, 103.6, 0.42)
     wrist = (s * (x + 2.96), 78.93, 6.82)
-    if prop == "lamp":
+    if fit.name == OWEN:
+        # Relax the elbows outside the vest, leaving room for the keys and
+        # keeping the candle forward of the widest part of his midsection.
+        elbow = (s * 34.38, 104.68, 2.57)
+        wrist = (28.61, 101.25, 27.3) if prop else (-35.03, 81.67, 12.34)
+    elif fit.name == MARA:
+        elbow = (s * 25.91, 104.7, 0.96)
+        wrist = (23.87, 101.83, 23.71) if prop else (-29.91, 80.19, 7.93)
+    elif prop == "lamp":
         wrist = (
             (s * (x + 1.37), 102.14, 24.12)
             if fit.hero
@@ -25,6 +81,12 @@ def pose(fit, s):
         )
     elif prop in ("map", "journal"):
         wrist = (13.34, 104.21, 21.86)
+    elif prop == "roll":
+        elbow = (26.81, 103.82, 1.97)
+        wrist = (22.75, 96.22, 24.37)
+    elif prop == "lily":
+        elbow = (29.25, 105.68, 0.27)
+        wrist = (31.88, 115.3, 22.71)
     elif prop == "pencil":
         wrist = (-15.18, 101.51, 23.84)
     elif prop == "hip":
@@ -46,7 +108,7 @@ def arm(fit, s):
     m = fit.m
     r = fit.arm
     q = fit.q
-    sleeve = rgb(fit.coat)
+    sleeve = rgb(LINEN if fit.name == OWEN else fit.coat)
     arm = sides(s) + "Arm"
     hand = sides(s) + "Hand"
     joint = sides(s) + "Wrist"
@@ -100,6 +162,9 @@ def arm(fit, s):
             ring(upper(0.81), 0.719, 0.77),
             ring(upper(0.99), 0.646, 0.71),
         ]
+    if fit.name == MARA:
+        # The jacket sleeve ends inside the rolled blouse cuff.
+        rows[-1] = ring(upper(0.865), 0.59, 0.6)
     if not bare:
         m.sweep(
             rows,
@@ -128,7 +193,9 @@ def arm(fit, s):
             p,
             q(15, 10, 7),
             q(13, 8, 5),
-            color=mix(sleeve, rgb(LINEN), 0.25 if fit.hero else 0.42),
+            color=rgb(BERRY) * 1.12
+            if fit.name == MARA
+            else mix(sleeve, rgb(LINEN), 0.25 if fit.hero else 0.42),
             swatch="shirt",
             grooves=0.023,
             deform=section,
@@ -203,7 +270,8 @@ def grip(fit, s, wrist, prop, gloves, exposed, lead):
     q = fit.q
     lamp = prop in ("lamp", "plants")
     opened = prop in ("map", "journal", "clay")
-    pencil = prop == "pencil"
+    serving = prop == "clay" and fit.name in (MARA, OWEN)
+    pencil = prop in ("pencil", "lily")
     closed = lamp or pencil
     if lamp or opened:
         axis = np.array((-s if lamp else s, 0.0, 0.0))
@@ -214,8 +282,10 @@ def grip(fit, s, wrist, prop, gloves, exposed, lead):
             normal = unit(np.array((0, 1, -0.48)))
     elif pencil:
         axis = np.array((0.0, 1.0, 0.0))
-        along = unit(np.array((0.32, 0, 1.0)))
-        normal = unit(np.array((1.0, 0, -0.32)))
+        along = unit(np.array((-0.32 * s, 0, 1.0)))
+        normal = unit(np.array((-1.0 * s, 0, -0.32)))
+    elif prop == "roll":
+        axis, along, normal = roll_grip()
     elif prop == "hip":
         axis = np.array((-0.51, 0.01, 0.86))
         along = unit(np.array((-0.43, -0.91, -0.23)))
@@ -317,6 +387,23 @@ def grip(fit, s, wrist, prop, gloves, exposed, lead):
 
     finger(
         [
+            (1.61, 1.17, 0.24, 1.17, 1.21),
+            (3.24, 2.83, 0.98, 1.39, 1.36),
+            (4.2, 2.79, 2.22, 1.23, 1.17),
+            (4.17, 1.71, 3.49, 1.06, 1.08),
+            (3.78, 1.46, 4.94, 0.32, 0.36),
+        ]
+        if prop == "roll"
+        else [
+            # Spread the thumb under the rim instead of cupping the pitcher.
+            (1.61, 1.39, 0.34, 1.19, 1.12),
+            (3.15, 3.04, 0.68, 1.48, 1.27),
+            (4.27, 4.81, 0.94, 1.29, 1.12),
+            (4.96, 6.36, 1.12, 1.04, 0.95),
+            (5.01, 7.53, 1.43, 0.22, 0.26),
+        ]
+        if serving
+        else [
             (1.61, 1.47, 0.64, 1.19, 1.21),
             (3.15, 3.12, 1.11, 1.48, 1.42),
             (4.14, 4.78, 2.36, 1.29, 1.28),
@@ -329,7 +416,16 @@ def grip(fit, s, wrist, prop, gloves, exposed, lead):
         x = 2.71 - i * 1.78 if n == 4 else 1.71 - i * 3.42
         w = [0.98, 0.978, 0.893, 0.796][i] if n == 4 else 1.74
         end = 13.41 + [0, 0.57, -0.12, -1.22][i]
-        if closed:
+        if prop == "roll":
+            path = [
+                (x, 6.24, 0.2, w, 1.21),
+                (x, 8.52, 0.62, w, 1.14),
+                (x, 10.71, 2.1, w * 0.94, 0.98),
+                (x * 0.97, 12.09, 4.52, w * 0.87, 0.84),
+                (x * 0.95, 12.19, 6.56 - 0.28 * i, w * 0.72, 0.67),
+                (x * 0.96, 12.03, 7.16 - 0.3 * i, 0.16, 0.16),
+            ]
+        elif closed:
             path = [
                 (x, 6.11, 0.14, w, 1.22),
                 (x, 8.45, 0.36, w, 1.08),
@@ -340,6 +436,8 @@ def grip(fit, s, wrist, prop, gloves, exposed, lead):
             ]
         else:
             h = 1.38 + 0.49 * i if opened else 2.14 + 0.42 * i
+            if serving:
+                h = 1.53 + 0.038 * i
             path = [
                 (x, 6.28, 0.18, w, 1.24),
                 (x * 1.021, 8.1, 0.24, w, 0.99),

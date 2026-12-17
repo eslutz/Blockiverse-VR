@@ -11,8 +11,8 @@ using UnityEngine.UIElements;
 namespace Blockiverse.UI
 {
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/JournalPin.uxml",
-        364, 420, UiToolkitPlacementProfile.Hud, HudLocalX = 0.406f, HudLocalY = 0.158f,
-        HudPitchDegrees = 0f, NonInteractive = true)]
+        364, 420, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Pin,
+        HudLocalX = 0.592f, HudLocalY = 0.304f, HudPitchDegrees = -13f, HudYawDegrees = 26f, NonInteractive = true)]
     public sealed class JournalPinController : UiToolkitScreenController
     {
         MultiplayerSurvivalSync sync;

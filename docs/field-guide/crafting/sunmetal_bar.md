@@ -1,15 +1,21 @@
 # Sunmetal Bar
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Bellows Forge**
 
 A refined metal used in Lumen Lamps.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Bellows Forge | Sunmetal Bar ×1 | 18 seconds | Raw Sunmetal ×2, Embercoal ×1 |
+| Bellows Forge | Sunmetal Bar ×1 | 18 s | [Raw Sunmetal](../harvests/raw_sunmetal.md) ×2, [Embercoal](../harvests/embercoal.md) ×1 |
 
-Keep the station fueled while the batch runs.
+See [Sunmetal Bar](../crafting-materials/sunmetal_bar.md) for field notes.
+
+## Used to make
+
+[Lumen Lamp](../crafting/lumen_lamp.md).

@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Wild plants](README.md)
 
-**Current development build · source reference**
-
 A flat, pale crust on cold ground.
 
 ## Where to find it
@@ -19,3 +17,11 @@ Wild cover. No dedicated seed crop.
 Harvest for Leafmoss.
 
 See also [Leafmoss](../wood-and-plant-materials/leafmoss.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Sickle (faster)
+
+Drops · [Leafmoss](../wood-and-plant-materials/leafmoss.md) ×1 (40%)

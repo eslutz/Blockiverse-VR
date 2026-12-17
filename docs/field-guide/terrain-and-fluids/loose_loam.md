@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Basic soft earth.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Use a spade. A tiller can convert suitable moist loam to Tended Soil.
 ## Uses and field notes
 
 Farming, garden beds and landscaping.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Spade (faster)
+
+Drops · [Loose Loam](../terrain-and-fluids/loose_loam.md) ×1

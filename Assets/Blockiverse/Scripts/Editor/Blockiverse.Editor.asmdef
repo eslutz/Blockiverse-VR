@@ -13,6 +13,7 @@
     "Blockiverse.UI",
     "Blockiverse.UI.Toolkit",
     "Blockiverse.VR",
+    "Blockiverse.WorldGen",
     "Oculus.AvatarSDK2",
     "Oculus.VR.Editor",
     "Unity.InputSystem",

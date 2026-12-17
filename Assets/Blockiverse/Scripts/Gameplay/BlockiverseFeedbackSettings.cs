@@ -9,7 +9,8 @@ namespace Blockiverse.Gameplay
         Weather,
         Music,
         Ambience,
-        Creatures
+        Creatures,
+        NpcDialogue
     }
 
     [DisallowMultipleComponent]
@@ -26,6 +27,8 @@ namespace Blockiverse.Gameplay
         // Music defaults to a bed level under the world audio (§4 bus table: Music 50%).
         [SerializeField, Range(0f, 1f)] float musicVolume = 0.5f;
         [SerializeField] bool muteAll;
+        [SerializeField, Range(0f, 1f)] float npcDialogueVolume = 1f;
+        [SerializeField] bool npcCaptionBubbles = true;
         [SerializeField] bool hapticsEnabled = true;
         [SerializeField, Range(0f, 1f)] float hapticIntensity = 1.0f;
         [SerializeField] bool reducedFlash;
@@ -62,6 +65,18 @@ namespace Blockiverse.Gameplay
         {
             get => ambienceVolume;
             set => ambienceVolume = Mathf.Clamp01(value);
+        }
+
+        public float NpcDialogueVolume
+        {
+            get => npcDialogueVolume;
+            set => npcDialogueVolume = float.IsFinite(value) ? Mathf.Clamp01(value) : 1f;
+        }
+
+        public bool NpcCaptionBubbles
+        {
+            get => npcCaptionBubbles;
+            set => npcCaptionBubbles = value;
         }
 
         public float CreatureVolume
@@ -124,6 +139,7 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCategory.Music => musicVolume,
                 BlockiverseAudioCategory.Ambience => ambienceVolume,
                 BlockiverseAudioCategory.Creatures => creatureVolume,
+                BlockiverseAudioCategory.NpcDialogue => npcDialogueVolume,
                 _ => effectsVolume
             };
 
@@ -146,6 +162,7 @@ namespace Blockiverse.Gameplay
             MusicVolume = musicVolume;
             AmbienceVolume = ambienceVolume;
             CreatureVolume = creatureVolume;
+            NpcDialogueVolume = npcDialogueVolume;
             HapticIntensity = hapticIntensity;
         }
     }

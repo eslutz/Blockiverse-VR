@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Wild plants](README.md)
 
-**Current development build · source reference**
-
 A dry clump of coarse grass.
 
 ## Where to find it
@@ -19,3 +17,11 @@ Wild groundcover. Plant Drygrass Seed in Tended Soil to grow Grain Stalk.
 Sickle for Reed Fiber.
 
 See also [Reed Fiber](../raw-materials/reed_fiber.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Sickle (faster)
+
+Drops · [Reed Fiber](../raw-materials/reed_fiber.md) ×1, [Drygrass Seed](../planting-stock/drygrass_seed.md) ×1 (15%)

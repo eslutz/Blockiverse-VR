@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Unsalted water that irrigates crops.
 
 ## Where to find it
@@ -16,4 +14,4 @@ Collect at a source with an Empty Bucket. At a Campfire, use a Water Flask to pr
 
 ## Uses and field notes
 
-Hydration and moist farming. Future habitat for freshwater plants and animals.
+Hydration and moist farming. Habitat for freshwater plants and animals.

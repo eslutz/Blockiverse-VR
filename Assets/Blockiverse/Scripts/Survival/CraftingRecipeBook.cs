@@ -108,6 +108,9 @@ namespace Blockiverse.Survival
                 new[] { new ItemStack(ItemId.EmptyBucket, 1) }));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.Flatbread, 1), CraftingStation.Campfire,
                 new ItemStack(ItemId.GrainBundle, 2)));
+            // Owen's provisions are optional even for a player he won't serve.
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.RawMorsel, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.Brushbean, 1), new ItemStack(ItemId.Copperroot, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.CookedMorsel, 1), CraftingStation.Campfire,
                 new ItemStack(ItemId.RawMorsel, 1)));
 
@@ -141,6 +144,79 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.GrainBundle, 2), new ItemStack(ItemId.BerryCluster, 2), new ItemStack(ItemId.Brightsalt, 1)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.BerryMash, 1), CraftingStation.PrepBoard,
                 new ItemStack(ItemId.BerryCluster, 3)));
+
+            // Wetland and hillside harvests. A filled flask returns on consumption, never twice.
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.SnowBlock, 1), CraftingStation.None,
+                new ItemStack(ItemId.Snowpack, 4)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.WaterproofStakeLamp, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.LumenLamp, 1), new ItemStack(ItemId.StoutPole, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.PlantingPeg, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.SpringStew, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.AnchorCressClipping, 1), new ItemStack(ItemId.GrainBundle, 1), new ItemStack(ItemId.CleanWaterFlask, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.BerryCordial, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.BerryCluster, 2), new ItemStack(ItemId.CleanWaterFlask, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.RouteBoard, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 2), new ItemStack(ItemId.InkrootStem, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.PondBasket, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.ReedBasket, 1), new ItemStack(ItemId.StoutPole, 2), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.NetFloat, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.CrownBladderweedPod, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.GardenCompost, 2), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.GrainBundle, 1), new ItemStack(ItemId.ReedFiber, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.GardenKit, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.CopperrootSeed, 1), new ItemStack(ItemId.BrushbeanSeed, 1), new ItemStack(ItemId.LoomflaxSeed, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.ReedFiber, 3), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.Loomflax, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.BrookRibbon, 1), CraftingStation.PrepBoard, 0,
+                new[] { new ItemStack(ItemId.BrookRibbonReed, 2) }, new[] { new ItemStack(ItemId.ReedFiber, 2) }));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.SiltFan, 1), CraftingStation.PrepBoard, 0,
+                new[] { new ItemStack(ItemId.SiltFanClipping, 2) }, new[] { new ItemStack(ItemId.GardenCompost, 2) }));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Leafmoss, 2), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.BluewaterMossMat, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.RoastedCopperroot, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.Copperroot, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.BrushbeanPorridge, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.Brushbean, 1), new ItemStack(ItemId.GrainBundle, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.RoastedSquash, 2), CraftingStation.Campfire,
+                new ItemStack(ItemId.GoldcapSquash, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.RoastedTurnip, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.RimeTurnip, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CookedCap, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.DeeplampCap, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CookedPebblewort, 1), CraftingStation.Campfire,
+                new ItemStack(ItemId.PebblewortLeaves, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.DriedKelp, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.TideKelpBlade, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.DriedSaltButtons, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.SaltButtonsBeads, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.DriedBrineLace, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.BrineLaceFrond, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.BrineGlaze, 1), CraftingStation.ClayKiln, Seconds(8),
+                new[] { new ItemStack(ItemId.Brightsalt, 1), new ItemStack(ItemId.DriedBrineLace, 1) }));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.FrostDye, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.PearlwortTips, 1), new ItemStack(ItemId.ReedFiber, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.VioletInk, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.InkrootStem, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.ScarletDye, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.ScarletBrinebrushBranch, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CaveDye, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.CaveNeedleStem, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.TasselTrim, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.ColdstreamTasselTrim, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.CandleTrim, 1), CraftingStation.PrepBoard,
+                new ItemStack(ItemId.CandleThreadTrim, 1), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.PearlInlay, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.LakePearl, 1), new ItemStack(ItemId.ButtonLilyBud, 1), new ItemStack(ItemId.CutstoneBlock, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.MirrorInlay, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.MirrorFanFrond, 1), new ItemStack(ItemId.GlassleafEelgrassLeaf, 1), new ItemStack(ItemId.ClearpaneGlass, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.WindglassInlay, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.Windglass, 1), new ItemStack(ItemId.VioletInk, 1), new ItemStack(ItemId.ClearpaneGlass, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.PaintedTile, 2), CraftingStation.ClayKiln, Seconds(8),
+                new[] { new ItemStack(ItemId.ClayLump, 4), new ItemStack(ItemId.PottersOchre, 1) }));
+            // Both the tile and its glaze have been fired. Set the mica inlay at the table.
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.GlazedTile, 2), CraftingStation.BuildTable,
+                new ItemStack(ItemId.PaintedTile, 2), new ItemStack(ItemId.BrineGlaze, 1), new ItemStack(ItemId.RidgeMica, 1)));
 
             return book;
         }

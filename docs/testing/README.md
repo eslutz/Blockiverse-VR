@@ -1,8 +1,9 @@
 # Testing
 
 See [Living settlements](living-settlements.md) for the fresh-world route,
-actor art, light retreat, animal care, story checks, private journals and
-paired desktop XR review.
+animated models, recordings, relationship and gathering checks, encounters,
+underwater gardens, private journals and paired desktop XR review. The
+[offline review site](living-settlements.md#offline-review-site) runs locally.
 
 See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights

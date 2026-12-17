@@ -24,13 +24,72 @@ namespace Blockiverse.MetaAvatars
         readonly Transform head;
         readonly Transform leftHand;
         readonly Transform rightHand;
+        readonly BlockiverseXriAvatarInputManager manager;
+        HandFit leftFit, rightFit;
 
-        public BlockiverseXriInputTrackingDelegate(Transform trackingOrigin, Transform head, Transform leftHand, Transform rightHand)
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Diagnostic flags for the paired headset check. Never log or save raw poses,
+        // body dimensions, account identifiers, or microphone data.
+        struct ArmCheck
+        {
+            bool joints, flexed, assisted;
+            int frames;
+
+            public void Sample(bool left, bool ready, bool bent, bool corrected)
+            {
+                joints |= ready;
+                flexed |= bent;
+                assisted |= corrected;
+                if (++frames < 720) return;
+                Debug.Log($"[ArmCheck] {(left ? "left" : "right")} joints={joints} bent={flexed} assisted={assisted}");
+                this = default;
+            }
+        }
+
+        ArmCheck leftCheck, rightCheck;
+        void CheckArm(bool left, bool ready, bool bent, bool corrected)
+        {
+            if (left) leftCheck.Sample(true, ready, bent, corrected);
+            else rightCheck.Sample(false, ready, bent, corrected);
+        }
+#endif
+
+        struct HandFit
+        {
+            Vector3 wristOffset;
+            Pose previous;
+            bool valid;
+            int frame;
+
+            public Pose Fit(in AvatarArmReach arm, Pose grip, Vector3 outside)
+            {
+                if (valid && Time.frameCount - frame > 4) valid = false;
+                if (!valid) wristOffset = new Vector3(0, -.025f, -.075f);
+                // Learn the device-to-wrist offset from stable, bent poses.
+                // Never learn from a stretched arm or a stale pose.
+                if (valid && frame != Time.frameCount && arm.Flexion > 32 &&
+                    Vector3.Distance(grip.position, previous.position) < .018f &&
+                    Quaternion.Angle(grip.rotation, previous.rotation) < 6)
+                {
+                    Vector3 sample = Quaternion.Inverse(previous.rotation) * (arm.Wrist - previous.position);
+                    if (sample.magnitude is > .035f and < .15f && sample.z < -.015f)
+                        wristOffset = Vector3.Lerp(wristOffset, sample, .08f);
+                }
+                frame = Time.frameCount;
+                valid = true;
+                previous = arm.Constrain(grip, wristOffset, outside);
+                return previous;
+            }
+        }
+
+        public BlockiverseXriInputTrackingDelegate(Transform trackingOrigin, Transform head, Transform leftHand, Transform rightHand,
+            BlockiverseXriAvatarInputManager manager = null)
         {
             this.trackingOrigin = trackingOrigin;
             this.head = head;
             this.leftHand = leftHand;
             this.rightHand = rightHand;
+            this.manager = manager;
         }
 
         // The driver preserves its last Transform when OpenXR loses a grip or the
@@ -59,17 +118,40 @@ namespace Blockiverse.MetaAvatars
             {
                 inputTrackingState.leftControllerActive = true;
                 inputTrackingState.leftControllerVisible = true;
-                inputTrackingState.leftController = ToTrackingSpace(trackingOrigin, leftHand);
+                inputTrackingState.leftController = Hand(leftHand, true, ref leftFit);
             }
 
             if (HasPose(rightHand, XRController.rightHand))
             {
                 inputTrackingState.rightControllerActive = true;
                 inputTrackingState.rightControllerVisible = true;
-                inputTrackingState.rightController = ToTrackingSpace(trackingOrigin, rightHand);
+                inputTrackingState.rightController = Hand(rightHand, false, ref rightFit);
             }
 
             return true;
+        }
+
+        CAPI.ovrAvatar2Transform Hand(Transform source, bool left, ref HandFit fit)
+        {
+            var entity = manager == null ? null : manager.LocalEntity;
+            if (entity == null || !entity.TryArm(left, out var arm))
+            {
+                fit = default;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (Debug.isDebugBuild) CheckArm(left, false, false, false);
+#endif
+                return ToTrackingSpace(trackingOrigin, source);
+            }
+            ComputeTrackingSpacePose(trackingOrigin.position, trackingOrigin.rotation, trackingOrigin.lossyScale,
+                source.position, source.rotation, out var position, out var rotation);
+            Vector3 side = Quaternion.Inverse(trackingOrigin.rotation) * head.right;
+            var result = fit.Fit(arm, new Pose(position, rotation), left ? -side : side);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (Debug.isDebugBuild)
+                CheckArm(left, true, arm.Flexion >= 32,
+                    (result.position - position).sqrMagnitude > .000025f || Quaternion.Angle(rotation, result.rotation) > 2);
+#endif
+            return new CAPI.ovrAvatar2Transform(result.position, result.rotation);
         }
 
         static CAPI.ovrAvatar2Transform ToTrackingSpace(Transform origin, Transform source)

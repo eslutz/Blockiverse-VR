@@ -1,13 +1,19 @@
 # Reed Basket
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 A woven container for supplies.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Reed Basket ×1 | Instant | Reed Fiber ×10, Fiber Cord ×2 |
+| Build Table | Reed Basket ×1 | Instant | [Reed Fiber](../raw-materials/reed_fiber.md) ×10, [Fiber Cord](../crafting-materials/fiber_cord.md) ×2 |
+
+## Used to make
+
+[Pond Basket](../crafting/pond_basket.md).

@@ -2,13 +2,11 @@
 
 [Field guide](../README.md) / [Raw materials](README.md)
 
-**Current development build · source reference**
-
-A cold-region inventory material associated with Frostglass in design references.
+A rare blue shard from the coldest slopes.
 
 ## Where to find it
 
-Cold-biome Frost Fern patches.
+Look for Frost Fern in cold regions. Rime Prowlers also drop these shards.
 
 ## How to collect or grow it
 
@@ -16,4 +14,4 @@ Harvest Frost Fern with a sickle for a small chance at a shard. Ordinary Frostgl
 
 ## Uses and field notes
 
-No required progression use is documented here.
+Keep it as a souvenir. No crafting station needs a shard for progression.

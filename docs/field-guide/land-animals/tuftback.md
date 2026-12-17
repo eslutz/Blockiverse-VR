@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Land animals](README.md)
 
-**First NPC rollout · pending validation**
-
 Cream-fleeced grazer with oversized ears and a leafy mane.
 
 ## Where to find it
@@ -19,3 +17,7 @@ Grazes in small groups and flees threats. Offer Grain Bundles on two separate da
 A fed adult can yield three Reed Fiber per day. Can follow, stay and breed.
 
 See also [Reed Fiber](../raw-materials/reed_fiber.md).
+
+<!-- Game registry -->
+
+Offer grain on two different days. A fed adult yields three reed fibers each day.

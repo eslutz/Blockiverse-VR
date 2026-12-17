@@ -1,0 +1,2 @@
+# Private relay and reviewed voice production only. No runtime dependency in Unity.
+websockets==17.4

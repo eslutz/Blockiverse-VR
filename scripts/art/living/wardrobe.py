@@ -17,10 +17,26 @@ KATE = "kate_rowan"
 GARDEN = "caretaker"
 SHOP = "artisan"
 RUINS = "salvager"
+MARA = "mara_finch"
+OWEN = "owen_brook"
+TESS = "tess_marsh"
+BEN = "ben_tanner"
+LAMP = "lamptender"
+PORTER = "porter"
+BAKER = "baker"
+POND = "pondkeeper"
+NET = "netmender"
+MASON = "mason"
+ARCHIVE = "archivist"
+
 
 # Complexion, hair, eye colour. The workers share the same paint under a
 # vertex tint so an entire profession can draw from one atlas.
 DYES = {
+    MARA: ("efad7e", "f5b647", "4c7435"),
+    OWEN: ("d38a5f", "e8dfd4", "765239"),
+    TESS: ("ab6747", "241d26", "4d793e"),
+    BEN: ("d08a60", "633620", "336a81"),
     NELL: ("b96b47", "38212a", "9a4b1e"),
     BRAM: ("f1ad80", "493431", "58412e"),
     IRI: ("edaa74", "292332", "775028"),
@@ -30,7 +46,7 @@ DYES = {
 LOCALS = (
     ("9d5c43", "302433", "63452f"),
     ("f4b58a", "954527", "538382"),
-    ("bb7651", "c9b6a5", "766028"),
+    ("bb7651", "5d3423", "766028"),
     ("ffd5ad", "d9913f", "678040"),
     ("e6a878", "342634", "776042"),
     ("7e4838", "211a22", "6c381d"),
@@ -39,6 +55,71 @@ LOCALS = (
 
 def dyes(name, style):
     return DYES.get(name, LOCALS[style])
+
+
+# Zero-based slots shared by the outfit and all three portrait meshes.
+VILLAGE_MEN = {1: "crop_face", 2: "waves_face", 5: "coils_face"}
+
+
+def workman_face(style, u, v):
+    # Neutral skin and lip values get the individual worker’s complexion
+    # from the mesh. Keep the crease readable even in the dark skin tones.
+    a = visage.portrait_angle(u)
+    c = visage.cheek_tone(0.5 + a / (2 * pi), v, base_only=True)
+    y = 143 + v * 24.1
+    x = visage.loft(y, visage.WIDTH) * np.sin(a)
+    q = abs(x)
+    front = fade(abs(a), 1.56, 1.15)
+
+    def shade(tint, amount):
+        nonlocal c
+        c = lay(c, tint, front * amount)
+
+    # Low brow ridge and the shadow of the lower lid, with clean cheeks.
+    shade("7d432c", 0.43 * bell(q, 3.98, 2.65) * bell(y, 156.5, 0.77))
+    shade("985f3a", 0.16 * bell(q, 4.16, 1.93) * bell(y, 154.29, 0.47))
+    shade("a86044", 0.21 * bell(q, 6.02, 1.48) * bell(y, 149.9, 1.6))
+    shade("ffd9ae", 0.23 * bell(x, 0, 2.38) * bell(y, 145.58, 0.61))
+    if style == 1:
+        # Freckles across the cheeks of the younger copper-haired worker.
+        for px, py, radius in [
+            (-5.87, 152, 0.109),
+            (-5.12, 151.68, 0.085),
+            (-4.48, 152.29, 0.082),
+            (-5.20, 152.61, 0.062),
+            (-2.78, 152.16, 0.06),
+            (4.74, 152.22, 0.078),
+            (5.18, 151.74, 0.087),
+            (5.92, 152.24, 0.117),
+            (4.23, 151.87, 0.064),
+        ]:
+            shade("994122", 0.61 * bell(x, px, radius) * bell(y, py, radius))
+    elif style == 2:
+        # Keep the cheek rounded and leave the brow and outer lids unlined.
+        shade("ffbf8b", 0.18 * bell(q, 5.28, 2.44) * bell(y, 151.31, 1.84))
+    # Keep the lip crease aligned to the sculpt. Adjust both the height
+    # and the shape of each lower lip, leaving the outer corners soft.
+    d = y - visage.lip_break(x)
+    ends = fade(q, 3.57, 2.13)
+    upper, lower, spread = {
+        1: (0.39, 0.57, 1.66),
+        2: (0.365, 0.564, 2.05),
+        5: (0.56, 0.86, 2.6),
+    }[style]
+    top = (upper + 0.08 * bell(q, 0.93, 0.62)) * ends
+    bottom = lower * (0.61 + 0.39 * bell(q, 0, spread)) * ends
+    shade("995b43", 0.33 * bell(d, -lower - 0.22, 0.24) * bell(x, 0, 1.65))
+    shade(
+        "aa5946", 0.79 * fade(d, top + 0.09, top - 0.17) * fade(d, -0.16, 0.08) * ends
+    )
+    shade(
+        "df897c" if style == 5 else "cb775e",
+        0.84 * fade(d, -bottom - 0.1, -bottom + 0.18) * fade(d, 0.13, -0.12) * ends,
+    )
+    shade("ffc6a3", 0.34 * bell(d, -0.63 * lower, 0.14) * bell(x, 0, 1.57))
+    shade("683728", 0.93 * bell(d, 0, 0.086 + 0.026 * ends) * fade(q, 3.66, 3.22))
+    shade("743a2a", 0.49 * bell(q, 3.37, 0.17) * bell(d, 0, 0.145))
+    return c
 
 
 def face(name, u, v):
@@ -57,7 +138,17 @@ def face(name, u, v):
         nonlocal c
         c = lay(c, col, front * strength)
 
-    if name in (BRAM, IRI):
+    if name == OWEN:
+        c = mix(c, mender.age_lines(c, x, y, a), 0.71)
+        paint("de7244", 0.43 * bell(x, 0, 2.54) * bell(y, 151.44, 1.72))
+        paint("ffbb73", 0.46 * bell(x, -0.45, 0.67) * bell(y, 151.94, 0.46))
+        paint("d86639", 0.28 * bell(q, 5.13, 2.63) * bell(y, 151.32, 1.43))
+        # Warm chin and a narrow shadow just under the silver moustache.
+        paint("85442d", 0.31 * bell(d, 0.85, 0.64) * fade(q, 5.35, 1.2))
+        paint("9c5840", 0.22 * bell(d, -0.46, 0.49) * fade(q, 3.6, 2.31))
+        paint("eea076", 0.39 * bell(q, 0, 3.65) * bell(y, 145.43, 1.27))
+        paint("a75238", 0.14 * bell(y, 161.12 - 0.03 * q**2, 0.12) * bell(q, 0, 5.2))
+    elif name in (BRAM, IRI, BEN):
         paint(
             "52383b",
             0.27 * fade(y, 150.1, 143.97) * fade(abs(d) + q * 0.21, 0.18, 1.53),
@@ -74,15 +165,23 @@ def face(name, u, v):
                 * fade(y, 150.8, 145.38)
                 * fade(q, 1.4, 2.71),
             )
-    elif name in (NELL, DELLA):
+    elif name == TESS:
+        paint("bc6951", 0.14 * bell(q, 5.52, 2.27) * bell(y, 152.18, 1.67))
+        paint("7e4732", 0.12 * bell(q, 3.89, 2.43) * bell(y, 154.54, 0.93))
+        paint("b9725e", 0.28 * bell(d, -0.51, 0.29) * bell(q, 0, 2.39))
+    elif name in (NELL, DELLA, MARA):
         paint("ec6f45", 0.22 * bell(q, 5.32, 2.38) * bell(y, 152.4, 1.43))
         paint("ffdea6", 0.29 * bell(q, 5.03, 1.78) * bell(y, 153.15, 0.52))
         paint("f9a584", 0.54 * bell(d, -0.53, 0.20) * bell(q, 0, 1.94))
-        if name == DELLA:
-            rng = np.random.default_rng(453)
+        if name == MARA:
+            paint("ce492a", 0.31 * bell(q, 5.61, 2.78) * bell(y, 152.11, 1.75))
+            paint("ea6748", 0.27 * bell(q, 0, 2.21) * bell(y, 151.48, 1.23))
+            paint("e5543f", 0.43 * bell(x, 0, 2.49) * bell(d, -0.54, 0.21))
+        if name in (DELLA, MARA):
+            rng = np.random.default_rng(1702 if name == MARA else 453)
             for _ in range(76):
                 xx = rng.uniform(-6.82, 6.82)
-                yy = rng.normal(152.26, 0.52)
+                yy = rng.normal(152.26, 0.86 if name == MARA else 0.52)
                 r = rng.uniform(0.048, 0.134)
                 mask = (abs(x - xx) < 0.5) & (abs(y - yy) < 0.5)
                 c[mask] = lay(
@@ -279,6 +378,47 @@ def paper(name, b, rng):
         compass(b, 0.832, 0.213, 0.1)
 
 
+def keepsake(name, b, rng):
+    # The unused chart on these two residents is large enough for the
+    # inn's embroidered spray and the long rush heads on the marsh sash.
+    if name == MARA:
+        for side in (-1, 1):
+
+            def point(t, side=side):
+                return 0.5 + side * 0.425 * t, 0.13 + t * t * 0.16
+
+            stem = [point(t) for t in np.linspace(0, 1, 20)]
+            b.line(stem, "865024", 7)
+            b.line(stem, "ce903f", 3)
+            for i in range(6):
+                x, y = point(0.04 + 0.152 * i)
+                b.leaf(x, y, side * 0.048, 0.098 + 0.005 * i, 0.015, "ae6025", "d4943d")
+                b.leaf(
+                    x, y, side * 0.058, -0.053 + 0.006 * i, 0.013, "a0602b", "d99043"
+                )
+        b.dot(0.5, 0.134, 13, "8e4b1e")
+        b.dot(0.5, 0.138, 8, "e8a84c")
+        for x in (0.026, 0.974):
+            b.line([(x, 0.03), (x, 1)], "a7744085", 4)
+        b.line([(0.024, 0.036), (0.976, 0.036)], "aa7243c0", 5)
+    else:
+        for x in (0.05, 0.95):
+            b.line([(x, 0), (x, 1)], "f2bc62", 9)
+        for y in (0.038, 0.081):
+            b.line([(0, y), (1, y)], "ffe095", 12)
+        for sign in (-1, 0, 1):
+            x, y = 0.5 + sign * 0.25, 0.45 - abs(sign) * 0.08
+            b.line(
+                [(0.5 + sign * 0.065, 0.12), (0.5 + sign * 0.131, 0.26), (x, y)],
+                "fdda81",
+                18,
+            )
+            b.leaf(x, y - 0.021, sign * 0.065, 0.18, 0.046, "e8a84a", "fff0ad")
+        for sign in (-1, 1):
+            b.leaf(0.5 + sign * 0.125, 0.14, sign * 0.27, 0.14, 0.031)
+            b.leaf(0.5, 0.227, sign * 0.11, 0.153, 0.022)
+
+
 def textile(name):
     return {
         NELL: "ed9a23",
@@ -289,6 +429,17 @@ def textile(name):
         RUINS: "b7532d",
         SHOP: "286376",
         BRAM: "99402d",
+        MARA: "ba5125",
+        OWEN: "914a33",
+        TESS: "46846f",
+        BEN: "808990",
+        PORTER: "31568d",
+        LAMP: "e3a532",
+        BAKER: "e3cea3",
+        POND: "528872",
+        NET: "215183",
+        MASON: "ba8754",
+        ARCHIVE: "6b3761",
     }[name]
 
 
@@ -313,6 +464,13 @@ def make(name, draw):
         # wrapped linework nearly twice as many rows within the same atlas.
         regions["cloth"] = (0, 768, 896, 256)
         regions["ink"] = (0, 1024, 896, 1024)
+    if name not in DYES:
+        # Work clothes never sample the decorative hem. Reuse its space
+        # for three portraits without changing the draw or atlas size.
+        x, y, span, h = regions.pop("border")
+        width = span // len(VILLAGE_MEN)
+        for i, patch in enumerate(VILLAGE_MEN.values()):
+            regions[patch] = (x + width * i, y, width, h)
     scale = 1 if name in DYES else 2
     a = Palette(
         name,
@@ -334,15 +492,26 @@ def make(name, draw):
         ),
     )
     a.put("cloth", lambda u, v: linen(u, v, "fffcf4", 0.23))
-    a.put(
-        "border",
-        lambda u, v: linen(u, v, textile(name), 0.41),
-        lambda b, r: hem(name, b, r),
-    )
+    if name in DYES:
+        a.put(
+            "border",
+            lambda u, v: linen(u, v, textile(name), 0.41),
+            lambda b, r: hem(name, b, r),
+        )
+    else:
+        for style, patch in VILLAGE_MEN.items():
+            a.put(patch, lambda u, v, s=style: workman_face(s, u, v))
     if name == KATE:
         import serpent
 
         a.put("ink", lambda u, v: rgb("ffffff"), serpent.paint)
+    elif name in (MARA, TESS):
+        dye = "f5deb5" if name == MARA else "bc8120"
+        a.put(
+            "paper",
+            lambda u, v: linen(u, v, dye, 0.49),
+            lambda b, r: keepsake(name, b, r),
+        )
     else:
         a.put(
             "paper",

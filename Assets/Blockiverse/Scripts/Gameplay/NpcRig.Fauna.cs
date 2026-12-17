@@ -21,7 +21,13 @@ namespace Blockiverse.Gameplay
             float rest = action is NpcAction.Rest or NpcAction.Recover ? ease : 0;
             float feed = action is NpcAction.Graze or NpcAction.Dig ? Mathf.SmoothStep(0, 1, age * 2.1f) : 0;
             float startle = action is NpcAction.Hesitate or NpcAction.Watch ? ease : 0;
-            float phase = time * (kind switch
+            if (kind is not (NpcKind.Sailbill or NpcKind.Chimehorn or NpcKind.Siftfoot or NpcKind.Reedcaller
+                or NpcKind.Dunewheel or NpcKind.Hollowbell or NpcKind.Vaultback))
+            {
+                PoseHabitat(kind, time, walking, breath, warn, strike, fear, flee, rest, feed, startle);
+                return;
+            }
+            float phase = posingTravel ? stridePhase : time * (kind switch
             {
                 NpcKind.Vaultback => 5.23f,
                 NpcKind.Sailbill => 10.4f,
@@ -31,7 +37,7 @@ namespace Blockiverse.Gameplay
             float swing = walking ? Mathf.Sin(phase) : 0;
             if (kind == NpcKind.Hollowbell)
             {
-                Bell(time, breath, swing, warn, strike, fear, flee);
+                Bell(time, breath, phase, walking, warn, strike, fear, flee);
                 return;
             }
 
@@ -98,10 +104,12 @@ namespace Blockiverse.Gameplay
                     // root about the shell centre for the straight rush.
                     float fraction = action == NpcAction.Strike ? Mathf.Clamp01(age / .36f) : 0;
                     float tuck = action == NpcAction.Strike ? 1 - Mathf.SmoothStep(0, 1, (fraction - .77f) * 4.35f) : warn;
-                    joints[(int)Joint.Head].localPosition = BindOffset(Joint.Head) + tuck * new Vector3(0, -.031f, -.213f);
-                    Rotate(Joint.Tail, -52 * tuck, 7 * breath);
-                    Rotate(Joint.Tip, -18 * tuck);
-                    Rotate(Joint.Brush, -15 * tuck);
+                    joints[(int)Joint.Head].localPosition = BindOffset(Joint.Head) + tuck * new Vector3(0, .008f, -.251f);
+                    // Keep the tail against the shell until the last quarter turn.
+                    float tail = fraction > 0 ? Mathf.SmoothStep(1, 0, (fraction - .91f) / .09f) : tuck;
+                    Rotate(Joint.Tail, -55 * tail, 7 * breath);
+                    Rotate(Joint.Tip, -20 * tail);
+                    Rotate(Joint.Brush, -15 * tail);
                     if (tuck == 0)
                     {
                         Rotate(Joint.Root);
@@ -112,8 +120,15 @@ namespace Blockiverse.Gameplay
                     var center = Vector3.up * (NpcCatalog.Get(kind).Height * .51f);
                     Rotate(Joint.Root, 360 * fraction);
                     delta += center - root.localRotation * center;
-                    // The claws retract slightly inside the shell's rolling radius.
-                    delta.y -= .035f * tuck * tuck * Mathf.Max(0, Mathf.Cos(2 * Mathf.PI * fraction));
+                    // Brace on the foreclaws, then ride the uneven shell as
+                    // the head folds in and the hind feet land on the last turn.
+                    if (fraction == 0) delta.y += tuck * (.037f - .086f * tuck * tuck);
+                    else
+                    {
+                        float key = fraction * (RollHeight.Length - 1);
+                        int i = Mathf.Min((int)key, RollHeight.Length - 2);
+                        delta.y += .001f * Mathf.Lerp(RollHeight[i], RollHeight[i + 1], key - i);
+                    }
                     root.localPosition = delta;
                     Rotate(Joint.Back, pitch * (1 - tuck));
                     Rotate(Joint.Head, head * (1 - tuck) + 29 * tuck, yaw * (1 - tuck));
@@ -150,6 +165,7 @@ namespace Blockiverse.Gameplay
                 Rotate(Joint.RightEar, -ear + 2 * breath, 0, -5 * breath);
             }
             if (!walking) reach = 0;
+            else if (posingTravel) reach *= strideWeight;
             if (kind != NpcKind.Sailbill)
             {
                 float strokes = Mathf.Abs(scratch) * .119f;
@@ -161,8 +177,19 @@ namespace Blockiverse.Gameplay
             Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, delta, phase + .34f, reach, 0);
         }
 
-        void Bell(float time, float breath, float stride, float warn, float strike, float fear, float flee)
+        // Vertical keyframes in millimetres at 9-degree intervals. Based on
+        // the posed Dunewheel's contact points at all three levels of detail.
+        static readonly sbyte[] RollHeight =
         {
+            -49, -42, -48, -42, -21, -14, -20, -39, -65, -73,
+            -35,   2,  24,  32,  23,   0,   0, -16, -16, -22,
+            -23, -19, -22,  -9,  -9,  10,  18,  35,  51,  50,
+             33,   1, -46, -52, -42, -41, -21,  40,  58,  39, 0
+        };
+
+        void Bell(float time, float breath, float phase, bool walking, float warn, float strike, float fear, float flee)
+        {
+            float stride = walking ? Mathf.Sin(phase) : 0;
             float sound = warn * Mathf.Sin(24 * time);
             float shift = .093f * strike + .037f * fear - .056f * warn;
             var body = joints[(int)Joint.Back];
@@ -171,12 +198,37 @@ namespace Blockiverse.Gameplay
             Rotate(Joint.Trim, 9 * breath + 35 * sound + 43 * strike, 0, .42f + 6 * stride);
             Rotate(Joint.LeftEar, 0, 0, 3 * breath + warn * 19 - fear * 14);
             Rotate(Joint.RightEar, 0, 0, -3 * breath - warn * 19 + fear * 14);
-            Rotate(Joint.LeftArm, 12 * stride, 0, shift * 81);
-            Rotate(Joint.LeftHand, -10 * stride - 14 * flee, 0, -shift * 150);
-            Rotate(Joint.RightArm, -12 * stride, 0, -shift * 81);
-            Rotate(Joint.RightHand, 10 * stride - 14 * flee, 0, shift * 150);
-            Rotate(Joint.LeftLeg, 10 * stride - shift * 73);
-            Rotate(Joint.LeftFoot, -15 * stride + shift * 110);
+            // The rear hip is parented to Root. Follow the dome like the other two.
+            joints[(int)Joint.LeftLeg].localPosition = BindOffset(Joint.LeftLeg) + body.localPosition - BindOffset(Joint.Back);
+            float travel = walking ? .093f + flee * .041f : 0;
+            BellStep(Joint.LeftArm, Joint.LeftHand, Joint.LeftWrist, phase);
+            BellStep(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, phase + 2 * Mathf.PI / 3);
+            BellStep(Joint.RightArm, Joint.RightHand, Joint.RightWrist, phase + 4 * Mathf.PI / 3);
+
+            // Solve each leg in its own radial plane. The three tips take
+            // turns lifting, leaving two grounded throughout the stride.
+            void BellStep(Joint hip, Joint knee, Joint end, float beat)
+            {
+                var pivots = rig.Pivots;
+                var socket = pivots[(int)hip];
+                var hinge = pivots[(int)knee];
+                var foot = pivots[(int)end];
+                // The round cap is one sculpt unit inward and three below the foot pivot.
+                var tip = new Vector3(foot.x * (44f / 45), foot.y - (hinge.y - foot.y) * (3f / 44), foot.z * (44f / 45));
+                var upper = hinge - socket;
+                var lower = tip - hinge;
+                var start = socket + body.localPosition - BindOffset(Joint.Back);
+                var target = tip + travel * new Vector3(0, Mathf.Max(0, Mathf.Cos(beat) - .5f), Mathf.Sin(beat));
+                var axis = target - start;
+                float length = axis.magnitude;
+                axis /= length;
+                float reach = (upper.sqrMagnitude + length * length - lower.sqrMagnitude) / (2 * length);
+                var radial = Vector3.ProjectOnPlane(new Vector3(foot.x, 0, foot.z), axis).normalized;
+                var bend = start + axis * reach + radial * Mathf.Sqrt(Mathf.Max(0, upper.sqrMagnitude - reach * reach));
+                var first = Quaternion.FromToRotation(upper, bend - start);
+                joints[(int)hip].localRotation = first;
+                joints[(int)knee].localRotation = Quaternion.Inverse(first) * Quaternion.FromToRotation(lower, target - bend);
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ namespace Blockiverse.Gameplay
 {
     public static class BlockVisualAtlas
     {
-        // 16x10 = 160 slots for 97 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
+        // 16x10 = 160 slots for 98 used. Mirrors ATLAS_COLUMNS/ATLAS_ROWS in
         // scripts/art/generate-art-assets.py; the two must agree or every UV rect addresses the
         // wrong pixels.
         //
@@ -38,6 +38,7 @@ namespace Blockiverse.Gameplay
         // .shader file: GraphicsSettings' m_AlwaysIncludedShaders lists this shader alone, so a
         // separate water shader reached only through Shader.Find would be stripped from the
         // Android player and water would render magenta on device while looking right in editor.
+        public const string GlassShaderKeyword = "_BLOCKIVERSE_GLASS";
         public const string WaterShaderKeyword = "_BLOCKIVERSE_WATER";
 
         // Same stripping constraint as the water keyword above: it is a third state on the SAME
@@ -166,6 +167,7 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.Reedgrass_S2.Value,       0x42 },
             { BlockRegistry.Reedgrass_S3.Value,       0x43 },
             { BlockRegistry.SmoothBranchwood.Value,   0x44 },
+            { BlockRegistry.PondBasket.Value,         0x61 },
             { BlockRegistry.ReedBasket.Value,         0x45 },
             { BlockRegistry.ToolRack.Value,           0x46 },
             { BlockRegistry.PantryJar.Value,          0x47 },
@@ -308,6 +310,19 @@ namespace Blockiverse.Gameplay
                 (maxY - minY) / AtlasHeightPixels);
         }
 
+        public static Material CreateGlassMaterial(Material sourceMaterial, Texture2D selectedAtlas, string textureSetId)
+        {
+            Material material = CreateMaterial(sourceMaterial, selectedAtlas, textureSetId);
+            material.name = "Blockiverse Clearpane";
+            ApplySurfaceState(material, "Transparent", (int)RenderQueue.Transparent + 1,
+                BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, 0, CullMode.Back);
+            material.DisableKeyword(CutoutShaderKeyword);
+            material.EnableKeyword(GlassShaderKeyword);
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.SetShaderPassEnabled("DepthOnly", false);
+            return material;
+        }
+
         public static Material CreateMaterial(Material sourceMaterial)
         {
             return CreateMaterial(sourceMaterial, selectedAtlas: null, textureSetId: BlockTextureSetIds.Default);
@@ -349,6 +364,7 @@ namespace Blockiverse.Gameplay
                 dstBlend: BlendMode.Zero,
                 zWrite: 1.0f);
             material.DisableKeyword(WaterShaderKeyword);
+            material.DisableKeyword(GlassShaderKeyword);
             material.SetShaderPassEnabled(WaterDepthPrimePassName, false);
             material.SetShaderPassEnabled(ForwardPassName, true);
 
@@ -421,6 +437,7 @@ namespace Blockiverse.Gameplay
                 cull: CullMode.Off);
             material.EnableKeyword(CutoutShaderKeyword);
             material.DisableKeyword(WaterShaderKeyword);
+            material.DisableKeyword(GlassShaderKeyword);
             material.SetShaderPassEnabled(WaterDepthPrimePassName, false);
             material.SetShaderPassEnabled(ForwardPassName, true);
             SetFloatIfPresent(material, "_Cutoff", DefaultAlphaCutoff);
@@ -464,6 +481,7 @@ namespace Blockiverse.Gameplay
                 cull: CullMode.Back);
             material.EnableKeyword(SkyShaderKeyword);
             material.DisableKeyword(WaterShaderKeyword);
+            material.DisableKeyword(GlassShaderKeyword);
             material.DisableKeyword(CutoutShaderKeyword);
             material.SetShaderPassEnabled(WaterDepthPrimePassName, false);
             material.SetShaderPassEnabled(ForwardPassName, true);

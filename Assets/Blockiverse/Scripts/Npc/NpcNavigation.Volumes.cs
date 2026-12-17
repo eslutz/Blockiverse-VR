@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using Blockiverse.Voxel;
+using B = Blockiverse.Voxel.BlockRegistry;
+
+namespace Blockiverse.Npc
+{
+    public sealed partial class NpcNavigation
+    {
+        readonly BlockPosition[] connected = new BlockPosition[128];
+        readonly HashSet<BlockPosition> flood = new();
+
+        bool Liquid(BlockPosition cell, BlockId water) =>
+            world.Bounds.Contains(cell) && world.GetBlock(cell) == water;
+
+        public bool Shore(BlockPosition cell, BlockId water)
+        {
+            if (!Walkable(cell)) return false;
+            for (int i = 0; i < 4; i++)
+            {
+                var next = Offset(cell, Dx[i], 0, Dz[i]);
+                if (Liquid(next, water) || Open(next) && Liquid(Offset(next, 0, -1, 0), water)) return true;
+            }
+            return false;
+        }
+
+        // A fluid family and a connected volume are separate conditions. A flow
+        // pouring through a wall is not a passage. Large rays and gliders need
+        // clearance on opposite sides, not merely one unoccupied voxel.
+        public bool Passable(BlockPosition cell, NpcMotion motion)
+        {
+            if (motion == NpcMotion.Walk) return Walkable(cell);
+            if (!world.Bounds.Contains(cell)) return false;
+            if (motion == NpcMotion.Fly) return Open(cell);
+            if (motion == NpcMotion.Glide)
+                return Open(cell) && Open(Offset(cell, 0, 1, 0)) && (Open(Offset(cell, 1, 0, 0)) &&
+                    Open(Offset(cell, -1, 0, 0)) || Open(Offset(cell, 0, 0, 1)) && Open(Offset(cell, 0, 0, -1)));
+            BlockId water = motion is NpcMotion.Brine or NpcMotion.BrineBank or NpcMotion.Ray ? B.Brine : B.Freshwater;
+            if (!Liquid(cell, water))
+                return motion is NpcMotion.FreshBank or NpcMotion.BrineBank && Shore(cell, water);
+            if (motion != NpcMotion.Ray) return true;
+            return (Liquid(Offset(cell, 0, 1, 0), water) || Liquid(Offset(cell, 0, -1, 0), water)) &&
+                (Liquid(Offset(cell, -1, 0, 0), water) && Liquid(Offset(cell, 1, 0, 0), water) ||
+                Liquid(Offset(cell, 0, 0, -1), water) && Liquid(Offset(cell, 0, 0, 1), water));
+        }
+
+        public bool Neighbor(BlockPosition p, int direction, NpcMotion motion, out BlockPosition at)
+        {
+            at = p;
+            if ((uint)direction >= 6) return false;
+            if (motion == NpcMotion.Walk)
+                return direction < 4 && Step(p, Dx[direction], Dz[direction], out at);
+            at = direction >= 4 ? Offset(p, 0, direction == 4 ? 1 : -1, 0) : Offset(p, Dx[direction], 0, Dz[direction]);
+            if (Passable(at, motion)) return true;
+            if (direction >= 4 || motion is not (NpcMotion.FreshBank or NpcMotion.BrineBank)) return false;
+            // Move one step up out of a pool or down into it. No diagonal
+            // shortcuts under a ceiling and no climbing away from the shoreline.
+            var water = motion == NpcMotion.BrineBank ? B.Brine : B.Freshwater;
+            if (Liquid(p, water) && Open(Offset(p, 0, 1, 0)) && Shore(Offset(at, 0, 1, 0), water))
+            {
+                at = Offset(at, 0, 1, 0);
+                return true;
+            }
+            if (Open(p) && Open(at) && Liquid(Offset(at, 0, -1, 0), water))
+            {
+                at = Offset(at, 0, -1, 0);
+                return true;
+            }
+            return false;
+        }
+
+        // Reuse a small flood queue at spawn. Never flood the entire ocean.
+        public int Volume(BlockPosition start, NpcMotion motion, int limit)
+        {
+            if (limit <= 0 || !Passable(start, motion)) return 0;
+            limit = Math.Min(limit, connected.Length);
+            flood.Clear();
+            flood.Add(start);
+            connected[0] = start;
+            int size = 1;
+            for (int head = 0; head < size && size < limit; head++)
+            for (int i = 0; i < 6 && size < limit; i++)
+                if (Neighbor(connected[head], i, motion, out var next) && flood.Add(next))
+                    connected[size++] = next;
+            return size;
+        }
+    }
+}

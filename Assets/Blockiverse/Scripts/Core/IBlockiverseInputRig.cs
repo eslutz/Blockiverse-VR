@@ -3,6 +3,12 @@ using UnityEngine.Events;
 
 namespace Blockiverse.Core
 {
+    // The encounter owns the action buttons, but never stops walking or world time.
+    public interface IConversationInput
+    {
+        bool InConversation { get; set; }
+    }
+
     public interface IBlockiverseInputRig
     {
         bool LocomotionSuppressed { get; set; }

@@ -734,11 +734,20 @@ namespace Blockiverse.Gameplay
             BlockPosition best = default;
             int bestDistance = int.MaxValue;
             bool found = false;
+            BlockPosition innBed = default;
+            bool hasInn = worldManager.Sites != null && worldManager.Sites.TryInnBed(out innBed);
             foreach (BlockPosition bedroll in bedrollPositions)
             {
+                if (!WorldSites.UsableBed(world, bedroll)) continue;
                 var candidate = new BlockPosition(bedroll.X, bedroll.Y + 1, bedroll.Z);
-                if (!world.Bounds.Contains(candidate) || world.GetBlock(candidate) != BlockRegistry.Air)
-                    continue;
+                if (hasInn && bedroll.Equals(innBed))
+                {
+                    // The room is a private choice. Never offer the public inn as a
+                    // shortcut before check-in or override another player's bedroll.
+                    if (survivalSync?.Journal?.stayingAtInn != true) continue;
+                    spawnPosition = candidate;
+                    return true;
+                }
 
                 int dx = bedroll.X - reference.X;
                 int dy = bedroll.Y - reference.Y;

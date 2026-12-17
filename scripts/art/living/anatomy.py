@@ -25,10 +25,10 @@ def loft(m, rows, *, n=(22, 14, 9), k=(19, 13, 8), **kw):
     m.sweep(rows, m.select(*n), m.select(*k), horizontal=True, **kw)
 
 
-def trunk(m, sections, **kw):
+def trunk(m, sections, *, rings=(23, 14, 9), **kw):
     # The dorsal UV seam sits under the belly. Keep transverse sections
     # vertical even for small animals with strongly arched backs.
-    u, v = angles(m.select(26, 18, 11), m.select(23, 14, 9))
+    u, v = angles(m.select(26, 18, 11), m.select(*rings))
     a = 2 * pi * (u - 0.5)
     z, y, w, h = np.moveaxis(curve(sections, v), -1, 0)
     p = vec(-w * np.sin(a), y + h * np.cos(a), z)
@@ -126,7 +126,20 @@ def blade(
     )
 
 
-def legs(m, s, front, hip, knee, ankle, rows, shade, *, swatch="fuzz", mat=HAIR):
+def legs(
+    m,
+    s,
+    front,
+    hip,
+    knee,
+    ankle,
+    rows,
+    shade,
+    *,
+    swatch="fuzz",
+    mat=HAIR,
+    paw_color=None,
+):
     """Bind a continuous leg to two hinges and the foot, blending at the joints."""
     prefix = sides(s)
     upper = prefix + ("Arm" if front else "Leg")
@@ -151,13 +164,21 @@ def legs(m, s, front, hip, knee, ankle, rows, shade, *, swatch="fuzz", mat=HAIR)
         )
 
     def tint(p, u, v):
-        return mix(rgb(shade[0]), rgb(shade[1]), fade(v, 0.2, 0.75)[..., None])
+        if paw_color is None:
+            return mix(rgb(shade[0]), rgb(shade[1]), fade(v, 0.2, 0.75)[..., None])
+        y = p[..., 1]
+        sock = mix(
+            rgb(paw_color),
+            rgb(shade[0]),
+            fade(y, ankle[1] * 0.7, ankle[1] * 1.45)[..., None],
+        )
+        return mix(sock, rgb(shade[1]), fade(y, ankle[1], knee[1] + radius)[..., None])
 
     loft(
         m,
         rows,
         n=(13, 9, 7),
-        k=(16, 10, 6),
+        k=(22, 14, 8) if paw_color is not None else (16, 10, 6),
         tint=tint,
         weights=weights,
         swatch=swatch,
