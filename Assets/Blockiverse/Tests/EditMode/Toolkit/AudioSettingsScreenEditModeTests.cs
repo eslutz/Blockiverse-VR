@@ -153,7 +153,7 @@ namespace Blockiverse.Tests.EditMode
                 CreateAttachedWithSettings();
 
             controller.ApplyMasterVolume(0.25f);
-            Assert.That(settings.AmbienceVolume, Is.EqualTo(0.6f));
+            Assert.That(settings.AmbienceVolume, Is.EqualTo(BlockiverseFeedbackSettings.DefaultAmbienceVolume));
             controller.ApplyAmbienceVolume(0.36f);
             Assert.That(settings.AmbienceVolume, Is.EqualTo(0.36f).Within(1e-5f));
             controller.ApplyMusicVolume(0.05f);
@@ -287,7 +287,9 @@ namespace Blockiverse.Tests.EditMode
             Slider music = root.Q<Slider>("bv-audio-music-volume");
 
             // Positive control: the document's design-time preview value, untouched so far.
-            Assert.That(music.value, Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(music.value, Is.EqualTo(BlockiverseFeedbackSettings.DefaultMusicVolume).Within(1e-5f));
+            Assert.That(root.Q<Slider>("bv-audio-ambience-volume").value,
+                Is.EqualTo(BlockiverseFeedbackSettings.DefaultAmbienceVolume).Within(1e-5f));
 
             controller.SetVisible(true, true);
 
@@ -306,7 +308,8 @@ namespace Blockiverse.Tests.EditMode
             controller.RefreshControlsFromSettings();
 
             Assert.That(secondRoot.Q<Slider>("bv-audio-music-volume").value, Is.EqualTo(0.15f).Within(1e-5f));
-            Assert.That(firstRoot.Q<Slider>("bv-audio-music-volume").value, Is.EqualTo(0.5f).Within(1e-5f),
+            Assert.That(firstRoot.Q<Slider>("bv-audio-music-volume").value,
+                Is.EqualTo(BlockiverseFeedbackSettings.DefaultMusicVolume).Within(1e-5f),
                 "the detached tree must no longer receive pushes");
         }
 
