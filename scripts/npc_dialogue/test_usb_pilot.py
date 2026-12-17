@@ -13,6 +13,33 @@ import provider
 
 
 class AlphaAccessTests(unittest.TestCase):
+    def test_lost_reverse_only_returns_for_exact_enrolled_owner_and_ticket(self):
+        ticket = dict(invite="bv_" + "x" * 48)
+        payload = b"test payload"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as root, patch.object(pilot, "adb_path", return_value="adb"), \
+                patch.object(pilot, "android") as adb:
+            marker = Path(root) / "alpha.active"
+            def restore():
+                pilot.restore_route(marker, ticket, 8746, ("sha256sum", pilot.ALPHA_INVITE))
+
+            restore()
+            marker.touch()
+            restore()
+            adb.assert_not_called()
+            marker.write_text(pilot.route_binding(ticket, "own-quest", payload))
+            self.assertNotIn("own-quest", marker.read_text())
+            for replies in (["different-quest"], ["own-quest", "UsbFfs tcp:8746 tcp:9111"],
+                            ["own-quest", "", "1"], ["own-quest", "", "0", "obsolete"]):
+                adb.reset_mock()
+                adb.side_effect = replies
+                restore()
+                self.assertNotIn("--no-rebind", str(adb.call_args_list))
+            adb.side_effect = ["own-quest", "UsbFfs tcp:8747 tcp:8747", "0", digest + "  file", ""]
+            restore()
+            adb.assert_called_with("adb", "-s", "own-quest", "reverse", "--no-rebind",
+                                   "tcp:8746", "tcp:8746", timeout=4)
+
     def test_status_distinguishes_pc_from_missing_quest_tunnel(self):
         from unittest.mock import Mock
         with patch.object(pilot, "load_ledger", return_value=(Mock(balance=lambda: 4970000), pilot.datetime(2026, 12, 28))), \

@@ -11,8 +11,9 @@ import sqlite3
 import ssl
 import subprocess
 import sys
+import threading
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from http.client import HTTPSConnection
 from pathlib import Path
@@ -29,6 +30,7 @@ PACKAGE = "dev.ericslutz.blockiversevr"
 APK = PROJECT / "Builds/LivingWorld/LivingWorld-usb-private.apk"
 SIDE_PACKAGE = PACKAGE + ".voicepilot"
 SIDE_APK = APK.with_name("LivingWorld-usb-side-private.apk")
+ALPHA_INVITE = f"/sdcard/Android/data/{PACKAGE}/files/.npc-alpha.json"
 MODES = ("local_audio", "turn", "local_voice")
 
 
@@ -165,6 +167,65 @@ def alpha_verifier(ticket):
     return hashlib.sha256((ticket["invite"] + ":" + ticket["certificateSha256"]).encode("ascii")).hexdigest()
 
 
+def device_digest(ticket, serial):
+    # Never retain a headset serial or the bearer in the route marker.
+    return hmac.digest(ticket["invite"].encode("ascii"), serial.encode("ascii"), "sha256").hex()
+
+
+def route_binding(ticket, serial, payload):
+    return device_digest(ticket, serial) + " " + hashlib.sha256(payload).hexdigest()
+
+
+def restore_route(marker, ticket, port, checksum):
+    if not marker.is_file():
+        return
+    binding = marker.read_text("ascii")
+    if not re.fullmatch(r"[0-9a-f]{64} [0-9a-f]{64}", binding):
+        return
+    expected, digest = binding.split()
+    tool = adb_path(None)
+    serial = android(tool, "-d", "get-serialno", timeout=4)
+    if not re.fullmatch("[A-Za-z0-9_-]+", serial) or not hmac.compare_digest(
+        expected, device_digest(ticket, serial)
+    ):
+        return
+
+    def usb(*args):
+        return android(tool, "-s", serial, *args, timeout=4)
+
+    local = f"tcp:{port}"
+    if any(row.split()[-2:-1] == [local] for row in usb("reverse", "--list").splitlines()):
+        return  # Already restored or owned by another service. Never rebind.
+    if usb("shell", "am", "get-current-user") != "0":
+        return
+    if usb("shell", *checksum).split()[:1] != [digest]:
+        return
+    if marker.read_text("ascii") == binding:
+        usb("reverse", "--no-rebind", local, local)
+
+
+@contextmanager
+def maintain_route(marker, ticket, port, checksum):
+    # A Unity or Developer Hub restart can erase adb reverse during a visit.
+    # Watch only for the lifetime of the owner relay, outside the speech loop.
+    stopped = threading.Event()
+
+    def watch():
+        while not stopped.wait(8):
+            try:
+                restore_route(marker, ticket, port, checksum)
+            except (OSError, UnicodeError, subprocess.TimeoutExpired, PilotError):
+                pass  # Cable disconnected or owner disabled access.
+
+    thread = threading.Thread(target=watch, name="Quest USB route", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        thread.join(timeout=1)
+
+
 def alpha_access(app, folder, invitation):
     ticket = alpha_ticket(invitation)
     expected = "Bearer " + ticket["invite"]
@@ -206,7 +267,8 @@ def run(folder, mode):
     app = relay.application(
         ledger, {identity}, remote, local_voice=cast, local_input=mode == "local_audio"
     )
-    with relay.listener(alpha_access(app, folder, invitation), settings(folder), PORT) as server:
+    with relay.listener(alpha_access(app, folder, invitation), settings(folder), PORT) as server, \
+         maintain_route(folder / "alpha.active", alpha_ticket(invitation), PORT, ("sha256sum", ALPHA_INVITE)):
         pid_path = folder / "relay.pid"
         stop_path = folder / "relay.stop"
         stop_path.unlink(missing_ok=True)
@@ -347,9 +409,9 @@ def adb_path(explicit):
     return Path(known)
 
 
-def android(tool, *args, data=None):
+def android(tool, *args, data=None, timeout=210):
     result = subprocess.run(
-        [str(tool), *args], input=data, capture_output=True, check=False, timeout=210
+        [str(tool), *args], input=data, capture_output=True, check=False, timeout=timeout
     )
     if result.returncode:
         raise PilotError(
@@ -421,7 +483,7 @@ def device(folder, args):
         details = adb("shell", "dumpsys", "package", package)
         if "DEBUGGABLE" in details or not re.search(r"versionName=\S+-alpha\.run[0-9]+", details):
             raise PilotError("Use the signed Blockiverse Alpha installation.")
-        target = f"/sdcard/Android/data/{PACKAGE}/files/.npc-alpha.json"
+        target = ALPHA_INVITE
         if args.action == "disconnect":
             adb("shell", "rm", "-f", target)
             print("Alpha access revoked. Other clients and saved worlds unchanged.")
@@ -450,6 +512,8 @@ def device(folder, args):
                 adb("reverse", "--no-rebind", port, port)
             if [port, port] not in [r.split()[-2:] for r in adb("reverse", "--list").splitlines()]:
                 raise PilotError("Could not verify Alpha relay mapping.")
+            if funded:
+                enabled.write_text(route_binding(ticket, serial, payload), encoding="ascii")
         except Exception:
             enabled.unlink(missing_ok=True)
             raise

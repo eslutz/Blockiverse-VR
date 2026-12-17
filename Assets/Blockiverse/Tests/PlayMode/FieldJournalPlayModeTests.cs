@@ -499,9 +499,10 @@ namespace Blockiverse.Tests.PlayMode
                     comfort.UiScale = next;
                     yield return null;
                     yield return null;
-                    float inset = OuterEdge(clock, -1);
-                    Assert.That(OuterEdge(stats, -1), Is.EqualTo(inset).Within(0.0002f));
-                    Assert.That(OuterEdge(pin, 1), Is.EqualTo(-inset).Within(0.0002f));
+                    float left = OuterEdge(stats, -1);
+                    float clockWidth = OuterEdge(clock, 1) - OuterEdge(clock, -1);
+                    Assert.That(OuterEdge(clock, -1), Is.EqualTo(left + clockWidth * .5f).Within(0.0002f));
+                    Assert.That(OuterEdge(pin, 1), Is.EqualTo(-left).Within(0.0002f));
                     Assert.That(OuterEdge(stats, 1), Is.LessThan(OuterEdge(hud, -1)));
                     float right = float.NaN;
                     foreach (ItemId output in new[] { ItemId.WorkPlank, ItemId.Glowwick, ItemId.BellowsForge })
