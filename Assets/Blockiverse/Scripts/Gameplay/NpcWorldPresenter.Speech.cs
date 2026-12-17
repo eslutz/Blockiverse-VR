@@ -31,6 +31,16 @@ namespace Blockiverse.Gameplay
         public bool ReplyPlaying(int id) => speaker == id && dialogue != null && dialogue.clip != null &&
             (dialogue.isPlaying || elapsed < .12f);
 
+        public float[] SpeechReference(int actor, out int rate)
+        {
+            rate = 0;
+            var clip = actor == speaker && dialogue != null ? dialogue.clip : null;
+            if (clip == null || clip.channels != 1 || clip.samples > 20 * clip.frequency) return null;
+            rate = clip.frequency;
+            var samples = new float[clip.samples];
+            return clip.GetData(samples, 0) ? samples : null;
+        }
+
         public static string RecordingPath(NpcKind kind, string words)
         {
             using var sha = SHA256.Create();

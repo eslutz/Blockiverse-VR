@@ -55,7 +55,9 @@ class TestReadings(TestCase):
             author.CUES.read_text("utf-8-sig"),
             "Use author.py --sync after reviewing a dialogue change.",
         )
-        self.assertLessEqual(len(paths) * spending.COST["authored"], spending.CEILING)
+        # The catalog is offline. A single remote recording must fit the shared budget.
+        self.assertEqual(len(paths), len(readings))
+        self.assertTrue(0 < spending.COST["authored"] <= spending.CEILING)
 
     def test_both_sides_select_the_correct_recordings_once_for_every_pair(self):
         readings = author.dialogue()

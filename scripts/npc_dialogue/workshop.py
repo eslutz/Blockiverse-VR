@@ -352,13 +352,13 @@ def pcm(take, engine, *, timing=None):
     return np.rint(data * 32767).astype("<i2").tobytes()
 
 
-def local_voice(directory):
+def local_voice(directory, *, gpu=False):
     from kokoro_onnx import Kokoro
     from prosody import Session
 
     source, voices = (validated(directory / name) for name in MODELS)
     engine = Kokoro(source, voices)
-    engine.sess = Session(source, directory / "stages")
+    engine.sess = Session(source, directory / "stages", gpu=gpu)
     engine.has_timings = True
     return engine
 

@@ -218,15 +218,23 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(book.Remember(person, "project", "bridge"), Is.True);
                 book = new NpcMemoryBook(vault);
                 Assert.That(book.Share(person).Select(n => n.value), Is.EqualTo(new[]
-                    { person.ToString(), "lake pearls", "glass", "slate", "frost", "lantern garden", "stone", "bridge" }));
-                Assert.That(book.IsEdited(person, 1), Is.True);
+                    { person.ToString(), "chalk", "lake pearls", "glass", "slate", "frost", "lantern garden", "stone", "bridge" }));
+                Assert.That(book.IsEdited(person, 2), Is.True);
                 Assert.That(JsonUtility.ToJson(NpcTurnContext.Create(person, new NpcProfile(), book, 1,
                     "on_the_road", false, false)), Does.Not.Contain("edited"));
                 Assert.That(book.Forget(person, 0), Is.True);
-                Assert.That(book.IsEdited(person, 0), Is.True);
+                Assert.That(book.IsEdited(person, 1), Is.True);
                 Assert.That(book.Remember(person, "name", person.ToString()), Is.True);
-                for (int i = 0; i < 8; i++) Assert.That(book.Edit(person, i, book.Review(person)[i].value), Is.True);
+                foreach (var note in new[] { "bay", "meadow", "hills", "ruins", "cove", "stream", "docks", "garden", "mill" })
+                    Assert.That(book.Remember(person, "place", note), Is.True);
+                for (int i = 0; i < 18; i++) Assert.That(book.Edit(person, i, book.Review(person)[i].value), Is.True);
                 Assert.That(book.Remember(person, "place", "new campsite"), Is.False);
+                foreach (var topic in new[] { "market", "rain", "inn", "leaves", "crops", "shelter", "rain", "wind" })
+                    Assert.That(book.Remember(person, "topic", topic), Is.True);
+                book = new NpcMemoryBook(vault);
+                Assert.That(book.Share(person).Where(n => n.kind == "topic").Select(n => n.value),
+                    Is.EqualTo(new[] { "inn", "leaves", "crops", "shelter", "rain", "wind" }));
+                Assert.That(book.Review(person).Length, Is.EqualTo(24));
             }
             book = new NpcMemoryBook(vault);
             foreach (var person in NpcCatalog.Residents)

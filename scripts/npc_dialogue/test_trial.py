@@ -1,5 +1,6 @@
 """Supervised pilot boundaries with inert fixtures. No real credentials or upstream."""
 
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
@@ -8,6 +9,8 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import relay
+import provider
+import time
 import spending
 
 
@@ -26,111 +29,75 @@ class TrialTests(TestCase):
             self.db, self.project, self.clock + 79000, 20000, True, now=self.clock
         )
 
-    def test_four_requests_across_routes_restarts_and_credit_periods(self):
-        self.assertEqual(self.ledger.remaining_calls(), 4)
+    def test_no_automatic_retry_and_drained_connection_reuse(self):
+        with patch.object(provider, "_credential", return_value="test"), \
+             patch.object(provider, "HTTPSConnection") as transport, \
+             patch.object(provider.select, "select", return_value=([], [], [])):
+            client = provider.OpenAI(self.project)
+            connection = transport.return_value
+            response = connection.getresponse.return_value
+            response.status, response.will_close, response.length = 200, False, 0
+            response.read.return_value = b'{"status":"completed"}'
+            for _ in range(2):
+                self.assertEqual(client._post("/v1/responses", b"{}", "application/json", time.time()+3),
+                                 {"status": "completed"})
+            transport.assert_called_once()
+            connection.getresponse.side_effect = ConnectionResetError()
+            with self.assertRaises(ConnectionResetError):
+                client._post("/v1/responses", b"{}", "application/json", time.time()+3)
+            self.assertEqual(connection.request.call_count, 3)
+            connection.close.assert_called_once()
+            self.assertIsNone(client._api)
+
+    def test_budget_persists_beyond_four_calls(self):
         self.assertTrue(self.ledger.unused_for_probe())
-        self.ledger.reserve("turn", self.actor)
-        self.assertEqual(self.ledger.remaining_calls(), 1)
-        self.clock += 60
-        with self.assertRaises(spending.Unfunded):
-            self.ledger.reserve("turn", self.actor)
+        for _ in range(8):
+            self.ledger.reserve("local_audio", self.actor)
         self.ledger.reserve("authored")
-        self.assertEqual(self.ledger.remaining_calls(), 0)
-        self.clock += 80000
-        self.activate()
-        reopened = spending.Ledger(self.db, self.project, lambda: self.clock)
-        self.assertEqual(reopened.balance(), spending.CEILING)
-        with self.assertRaises(spending.Unfunded):
-            reopened.reserve("story", self.actor)
-
-    def test_explicit_batch_does_not_reset_spend_or_previous_usage(self):
         self.ledger.reserve("turn", self.actor)
-        before = self.ledger.balance()
-        record = spending.record_owner_approval
-        with self.assertRaises(spending.Unfunded):
-            record(self.ledger, "stale-approval", expected_remaining=2)
-        self.assertEqual(self.ledger.remaining_calls(), 1)
-        self.assertTrue(record(self.ledger, "headset-001", expected_remaining=1))
-        self.assertEqual(self.ledger.remaining_calls(), 4)
-        self.assertEqual(self.ledger.balance(), before)
-        self.assertFalse(self.ledger.unused_for_probe())
-        self.assertEqual(self.ledger.availability("local_audio", self.actor), "ready")
-        self.clock += 31
-        self.ledger.reserve("local_audio", self.actor)
-        self.assertFalse(record(self.ledger, "headset-001", expected_remaining=1))
         reopened = spending.Ledger(self.db, self.project, lambda: self.clock)
-        self.assertEqual(reopened.remaining_calls(), 3)
-        self.assertEqual(reopened.balance(), before - spending.DIALOGUE)
-        self.clock += 80000
+        self.assertFalse(reopened.unused_for_probe())
+        self.assertEqual(reopened.balance(), 5_000_000 - 8 * 6000 - 13000 - 18000)
         self.activate()
-        self.assertEqual(reopened.remaining_calls(), 3)
-        reopened.reserve("turn", self.actor)
-        with self.assertRaises(spending.Unfunded):
-            reopened.reserve("authored")
-        self.assertEqual(reopened.remaining_calls(), 0)
+        self.assertEqual(self.ledger.balance(), reopened.balance())
+        self.clock += 80000
+        self.assertEqual(reopened.balance(), 0)
+        self.activate()
+        self.assertEqual(reopened.balance(), 5_000_000)
+        self.assertFalse(reopened.unused_for_probe())
 
-    def test_approval_cannot_create_credit_or_exceed_four_under_contention(self):
-        self.ledger.reserve("turn", self.actor)
-        spending.record_owner_approval(
-            self.ledger, "test-owner-2", expected_remaining=1
-        )
-
-        def reserve(i):
+    def test_simultaneous_requests_cannot_cross_cap(self):
+        with closing(self.ledger.connect()) as db, db:
+            db.execute("UPDATE periods SET used=4985000")
+        def attempt(i):
             try:
-                self.ledger.reserve("local_audio", sha256(str(i).encode()).hexdigest())
-                return 1
+                self.ledger.reserve("story", sha256(str(i).encode()).hexdigest())
+                return True
             except spending.Unfunded:
-                return 0
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            self.assertEqual(sum(pool.map(reserve, range(12))), 4)
-        self.assertEqual(self.ledger.remaining_calls(), 0)
-        self.clock += 80000
-        with self.assertRaises(spending.Unfunded):
-            spending.record_owner_approval(
-                self.ledger, "expired-trial", expected_remaining=0
-            )
-
-    def test_two_local_performances_exhaust_the_same_four_upstream_calls(self):
-        self.ledger.reserve("local_voice", self.actor)
-        self.clock += 31
-        self.assertEqual(self.ledger.remaining_calls(), 2)
-        with self.assertRaises(spending.Unfunded):
-            self.ledger.reserve("turn", self.actor)
-        self.ledger.reserve("local_voice", self.actor)
-        self.assertEqual(self.ledger.remaining_calls(), 0)
-        self.assertEqual(
-            self.ledger.balance(),
-            spending.CEILING - 2 * (spending.TRANSCRIPTION + spending.DIALOGUE),
-        )
+                return False
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            self.assertEqual(sum(pool.map(attempt, range(18))), 5)
+        self.assertEqual(self.ledger.balance(), 0)
+        self.assertEqual(self.ledger.availability("local_audio", self.actor), "spent")
         with self.assertRaises(spending.Unfunded):
             self.ledger.reserve("authored")
 
-    def test_parallel_recordings_and_story_share_the_limit(self):
-        self.ledger.reserve("story", self.actor)
-
-        def reserve(_):
-            try:
-                self.ledger.reserve("authored")
-                return 1
-            except spending.Unfunded:
-                return 0
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            self.assertEqual(sum(pool.map(reserve, range(12))), 3)
-        self.assertEqual(self.ledger.remaining_calls(), 0)
-
-    def test_cloud_then_local_audio_availability_never_reopens_spent_calls(self):
-        self.assertEqual(self.ledger.availability("turn", self.actor), "ready")
-        self.ledger.reserve("turn", self.actor)
+    def test_full_turn_must_fit_and_daily_safety_still_applies(self):
+        with closing(self.ledger.connect()) as db, db:
+            db.execute("UPDATE periods SET used=4994000")
         self.assertEqual(self.ledger.availability("turn", self.actor), "spent")
-        self.assertEqual(self.ledger.availability("local_audio", self.actor), "ready")
-        self.ledger.reserve("local_audio", self.actor)
-        self.assertEqual(self.ledger.availability("local_audio", self.actor), "spent")
-        self.clock += 90
         with self.assertRaises(spending.Unfunded):
+            self.ledger.reserve("turn", self.actor)
+        self.ledger.reserve("local_audio", self.actor)
+        self.assertEqual(self.ledger.balance(), 0)
+
+    def test_invite_day_is_independent_of_period(self):
+        for _ in range(spending.MAX_DAILY):
             self.ledger.reserve("local_audio", self.actor)
-        self.assertEqual(self.ledger.remaining_calls(), 0)
+        self.assertEqual(self.ledger.availability("local_audio", self.actor), "spent")
+        self.assertGreater(self.ledger.balance(), 0)
+        with self.assertRaises(spending.Unfunded):
+            self.ledger.reserve("story", self.actor)
 
     def test_plaintext_wildcard_external_and_partial_tls_bind_fail_before_listening(
         self,

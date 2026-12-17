@@ -337,8 +337,10 @@ def run(case, checkout, tag):
                 ledger.path, ledger.project, now + 3600, 10, True, now=now
             )
             if case == "spent":
-                for _ in range(spending.PILOT_CALLS):
+                while ledger.balance() >= spending.COST["authored"]:
                     ledger.reserve("authored")
+                while ledger.balance() >= spending.COST["story"]:
+                    ledger.reserve("story", "a" * 64)
 
         token = "bv_" + secrets.token_urlsafe(32)
         identity = hashlib.sha256(token.encode()).hexdigest()

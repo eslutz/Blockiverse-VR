@@ -42,7 +42,7 @@ def stages(source, folder):
 
 
 class Session:
-    def __init__(self, source, folder):
+    def __init__(self, source, folder, *, gpu=False):
         import onnxruntime as ort
 
         if not all((folder / f).is_file() for f in ("predict.onnx", "speak.onnx")):
@@ -52,11 +52,19 @@ class Session:
         options.inter_op_num_threads = 1
 
         def load(name):
-            return ort.InferenceSession(
+            providers = ["CPUExecutionProvider"]
+            if gpu:
+                providers.insert(0, ("CUDAExecutionProvider", {
+                    "cudnn_conv_algo_search": "HEURISTIC", "use_tf32": "0",
+                }))
+            session = ort.InferenceSession(
                 str(folder / (name + ".onnx")),
                 sess_options=options,
-                providers=["CPUExecutionProvider"],
+                providers=providers,
             )
+            if gpu and session.get_providers()[0] != "CUDAExecutionProvider":
+                raise RuntimeError("CUDA provider unavailable")
+            return session
 
         self.encoder = load("predict")
         self.decoder = load("speak")

@@ -13,7 +13,8 @@ import secrets
 import time
 import unicodedata
 import wave
-from contextlib import closing
+import select
+from threading import Lock
 from http.client import HTTPSConnection
 from io import BytesIO
 from pathlib import Path
@@ -239,6 +240,9 @@ class ProviderUnavailable(ValueError):
 class OpenAI:
     def __init__(self, project):
         verify_project(project)
+        self._api = None
+        self._lock = Lock()
+        self._last = 0.0
         self._headers = {
             "Authorization": "Bearer " + _credential(),
             "OpenAI-Project": project,
@@ -251,20 +255,42 @@ class OpenAI:
             raise TimeoutError()
         return seconds
 
+    def close(self):
+        with self._lock:
+            if self._api is not None:
+                self._api.close()
+                self._api = None
+
     def _post(self, endpoint, body, content_type, deadline):
-        with closing(
-            HTTPSConnection(DOMAIN, timeout=self.remaining(deadline, 12))
-        ) as api:
-            api.request(
-                "POST", endpoint, body, {**self._headers, "Content-Type": content_type}
-            )
-            result = api.getresponse()
-            if result.status != 200:
-                raise ProviderUnavailable(result.status)
-            data = result.read(65537)
-            if len(data) > 65536:
-                raise ValueError("Oversize result.")
-            return decode(data)
+        # Reuse one fully drained TLS connection. Never retry an ambiguous POST:
+        # a single reservation entitles exactly one upstream request.
+        with self._lock:
+            timeout = self.remaining(deadline, 12)
+            api, self._api = self._api, None
+            try:
+                if api and (not api.sock or time.monotonic() - self._last > 40 or
+                            select.select([api.sock], [], [], 0)[0]):
+                    api.close()
+                    api = None
+                if api is None:
+                    api = HTTPSConnection(DOMAIN, timeout=timeout)
+                else:
+                    api.sock.settimeout(timeout)
+                api.request("POST", endpoint, body, {**self._headers, "Content-Type": content_type})
+                result = api.getresponse()
+                if result.status != 200:
+                    raise ProviderUnavailable(result.status)
+                data = result.read(65537)
+                if len(data) > 65536 or not result.isclosed() or result.length:
+                    raise ValueError("Incomplete or oversized provider response.")
+                parsed = decode(data)
+                if not result.will_close and api.sock:
+                    self._last = time.monotonic()
+                    self._api, api = api, None
+                return parsed
+            finally:
+                if api is not None:
+                    api.close()
 
     def transcribe(self, pcm, deadline):
         body, kind = transcription_upload(pcm)

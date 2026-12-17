@@ -25,7 +25,6 @@ class StoryTests(unittest.TestCase):
     def setUp(self):
         # The unit-test provider is a mock. Exercise the independent budget
         # limits and full cast beyond the size of the live quality trial.
-        self.enterContext(patch.object(spending, "PILOT_CALLS", 1000))
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.db = Path(directory.name) / "allowance.sqlite"

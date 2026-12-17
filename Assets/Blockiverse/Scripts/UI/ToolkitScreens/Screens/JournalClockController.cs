@@ -13,7 +13,7 @@ namespace Blockiverse.UI
 {
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/JournalClock.uxml",
         368, 80, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Clock,
-        HudLocalX = -0.59f, HudLocalY = 0.474f, HudPitchDegrees = -20f, HudYawDegrees = -27f, NonInteractive = true)]
+        HudLocalX = -0.406f, HudLocalY = 0.414f, HudPitchDegrees = -19f, HudYawDegrees = -19f, NonInteractive = true)]
     public sealed class JournalClockController : UiToolkitScreenController
     {
         public override string ScreenId => MenuActions.GameplayHudScreen;

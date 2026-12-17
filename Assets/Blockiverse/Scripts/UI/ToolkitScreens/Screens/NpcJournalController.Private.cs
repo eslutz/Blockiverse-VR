@@ -19,6 +19,7 @@ namespace Blockiverse.UI
     [Serializable]
     public sealed class NpcStoryInvite
     {
+        public string terms;
         public string endpoint;
         public string invite;
         public string certificateSha256;
@@ -121,13 +122,33 @@ namespace Blockiverse.UI
             public string mode = "", state = "";
         }
         VoiceStep step;
+        bool visitHidden, pressHeld, restoreCollider;
+
+        void HideVisit(bool hidden)
+        {
+            if (visitHidden == hidden) return;
+            visitHidden = hidden;
+            if (hidden) pressHeld = MenuController?.IsUiPressHeld == true;
+            if (meetingTitle != null)
+                meetingTitle.parent.style.display = hidden ? UnityEngine.UIElements.DisplayStyle.None :
+                    new UnityEngine.UIElements.StyleEnum<UnityEngine.UIElements.DisplayStyle>(UnityEngine.UIElements.StyleKeyword.Null);
+            if (visitCollider == null) return;
+            if (hidden) restoreCollider = visitCollider.enabled;
+            visitCollider.enabled = !hidden && restoreCollider;
+        }
         string voiceRoute, offlineReason;
         string previousReply;
         double resumeAfter, nextCheck;
         int frameSamples, bufferCursor, checkedActor;
         float[] frame;
         NpcSpeechGate gate;
-        bool microphoneOpen;
+        bool microphoneOpen, interrupted;
+        NpcDuplexBuffer duplex;
+        double lastInput;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        AndroidJavaObject recorder;
+        bool nativeEcho;
+#endif
 
         bool trialComplete;
         int voiceActor, captureVersion;
@@ -190,15 +211,92 @@ namespace Blockiverse.UI
             invitation != null && page == Page.People && Nearby((NpcKind)index).Id == voiceActor &&
             sync.CanSpeakLocally(voiceActor, (NpcKind)index);
 
-        partial void CancelStory()
+        void AbortTurn()
         {
-            bool hadVoice = step != VoiceStep.Off;
-            step = VoiceStep.Off;
             if (storyReader != null) StopCoroutine(storyReader);
             storyReader = null;
             pendingStory?.Abort();
             pendingStory?.Dispose();
             pendingStory = null;
+        }
+
+        void InterruptReply(double now)
+        {
+            // Cancel only this answer, never the microphone or the user's pre-roll.
+            AbortTurn();
+            StopSpeech();
+            previousReply = null;
+            interrupted = true;
+            step = VoiceStep.Recording;
+            recordingStarted = now;
+            Invalidate();
+        }
+
+        bool OpenDuplex()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                recorder = new AndroidJavaObject("dev.blockiverse.pilot.PilotMicrophone");
+                nativeEcho = recorder.Call<bool>("hasEchoControl");
+                duplex = new NpcDuplexBuffer();
+                captureVersion = NpcMemoryBook.Local.Revision;
+                lastInput = recordingStarted = Time.realtimeSinceStartupAsDouble;
+                step = VoiceStep.Recording;
+                Invalidate();
+                return true;
+            }
+            catch (Exception) { StopCapture(); }
+#endif
+            return false;
+        }
+
+        void ListenDuringTurn(double now)
+        {
+            if (!HasMicrophone() || captureVersion != NpcMemoryBook.Local.Revision ||
+                now - lastInput > 1 || (step == VoiceStep.Recording && now - recordingStarted > 25))
+            {
+                CancelStory();
+                return;
+            }
+            if (step == VoiceStep.Speaking && (talking == null || !talking.ReplyPlaying(voiceActor)))
+            {
+                step = VoiceStep.Recording;
+                recordingStarted = now;
+                Invalidate();
+            }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            for (int i = 0; i < 25; i++)
+            {
+                short[] samples = recorder.Call<short[]>("poll");
+                if (samples == null) return;
+                lastInput = now;
+                string phrase;
+                try { phrase = duplex.Push(samples, step == VoiceStep.Speaking, nativeEcho); }
+                finally { Array.Clear(samples, 0, samples.Length); }
+                if (step is VoiceStep.Sending or VoiceStep.Speaking)
+                {
+                    if (!duplex.Interrupt) continue; // Too brief to be a deliberate interruption.
+                    InterruptReply(now);
+                }
+                if (phrase == null) continue;
+                step = VoiceStep.Sending;
+                Invalidate();
+                storyReader = StartCoroutine(VoiceRequest(phrase));
+                return;
+            }
+            // A stalled main thread may have lost samples. Never submit a fragment.
+            CancelStory();
+#endif
+        }
+
+        partial void CancelStory()
+        {
+            HideVisit(false);
+            bool hadVoice = step != VoiceStep.Off;
+            step = VoiceStep.Off;
+            AbortTurn();
+            interrupted = false;
             StopCapture();
             invitation = null;
             voiceRoute = offlineReason = null;
@@ -238,6 +336,7 @@ namespace Blockiverse.UI
             invitation = invite;
             line = null;
             step = VoiceStep.Checking;
+            HideVisit(true);
             notes.scrollOffset = Vector2.zero;
             storyReader = StartCoroutine(CheckRelay());
         }
@@ -285,6 +384,10 @@ namespace Blockiverse.UI
             {
                 voiceRoute = status.mode;
                 step = VoiceStep.Consent;
+#if BLOCKIVERSE_ALPHA_DIALOGUE
+                if (voiceRoute == "local_audio" && invitation.terms == "local-review-v1")
+                    RequestMicrophone();
+#endif
             }
             else
             {
@@ -304,15 +407,14 @@ namespace Blockiverse.UI
             drawn = true;
             var kind = (NpcKind)index;
             string name = guide.people[kind.ProfileIndex()].name;
+            // Only show the card when a decision is needed, never for turn progress.
+            HideVisit(step is not (VoiceStep.Consent or VoiceStep.Offline or VoiceStep.Complete or VoiceStep.Confirm));
+            if (visitHidden) return;
             ResizeVisit(step == VoiceStep.Consent);
             meetingTitle.text = name;
             void Option(string label, Action act) => Choice(meetingActions, label, act);
             switch (step)
             {
-                case VoiceStep.Checking:
-                    meetingText.text = "Connecting to the pilot PC. Mic off.";
-                    Option("Talk offline", OfflineTalk);
-                    break;
                 case VoiceStep.Offline:
                     meetingText.text = offlineReason;
                     Option("Talk offline", OfflineTalk);
@@ -323,26 +425,10 @@ namespace Blockiverse.UI
                         (voiceRoute == "local_audio" ? "Your PC handles speech and voice locally. "
                             : "Your PC sends up to 12 seconds of audio to OpenAI per turn. ") +
                         "OpenAI receives your words, game context and enabled notes. Abuse logs may last up to 30 days, " +
-                        "longer for safety or legal reasons. The game saves no audio or transcripts. Avoid personal details.\n\n" +
-                        "The mic listens between replies and sends when you pause. Leave to stop. Allow for this chat?";
+                        "longer for safety or legal reasons. No audio saved. Enrolled PC review may save encrypted text for seven days. Avoid personal details.\n\n" +
+                        "Mic on during Talk. Pause to send. Tap the speaker or walk away to stop. Allow this chat?";
                     Option("I agree", RequestMicrophone);
                     Option("Talk offline", OfflineTalk);
-                    break;
-                case VoiceStep.Permission:
-                    meetingText.text = "Waiting for microphone permission. Mic off.";
-                    break;
-                case VoiceStep.Ready:
-                    meetingText.text = "Getting ready…";
-                    break;
-                case VoiceStep.Recording:
-                    Root.AddToClassList("npc-listening");
-                    meetingText.text = gate?.Speaking == true ? "Hearing you   ·   Pause to send" : "Listening   ·   Speak naturally";
-                    break;
-                case VoiceStep.Sending:
-                    meetingText.text = "Thinking…   ·   Mic off";
-                    break;
-                case VoiceStep.Speaking:
-                    meetingText.text = "Speaking   ·   Mic off";
                     break;
                 case VoiceStep.Complete:
                     meetingText.text = "Last live turn used. Recorded dialogue is still available.";
@@ -374,7 +460,7 @@ namespace Blockiverse.UI
         {
             pendingIntent = SpokenIntent.Neutral;
             step = trialComplete ? VoiceStep.Complete : VoiceStep.Ready;
-            resumeAfter = Time.realtimeSinceStartupAsDouble + .16;
+            resumeAfter = Time.realtimeSinceStartupAsDouble + .10;
             Invalidate();
         }
 
@@ -382,6 +468,17 @@ namespace Blockiverse.UI
         {
             pendingIntent = SpokenIntent.Neutral;
             step = VoiceStep.Speaking;
+            if (trialComplete) StopCapture();
+            else if (duplex != null && talking != null)
+            {
+                var reference = talking.SpeechReference(voiceActor, out int rate);
+                if (reference == null) StopCapture();
+                else
+                {
+                    duplex.Playback(reference, rate);
+                    Array.Clear(reference, 0, reference.Length);
+                }
+            }
             Invalidate();
         }
 
@@ -392,6 +489,10 @@ namespace Blockiverse.UI
             permissionStarted = Time.realtimeSinceStartupAsDouble;
             if (HasMicrophone()) { Ready(); return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
+            const string asked = "Blockiverse.MicrophoneRequested";
+            if (PlayerPrefs.GetInt(asked) != 0) { OfflineTalk(); return; }
+            PlayerPrefs.SetInt(asked, 1);
+            PlayerPrefs.Save();
             var callbacks = new UnityEngine.Android.PermissionCallbacks();
             int actor = voiceActor;
             var original = invitation;
@@ -440,10 +541,30 @@ namespace Blockiverse.UI
             }
             if (step == VoiceStep.Off) return;
             if (!CanContinue) { CancelStory(); return; }
+            if (visitHidden && MenuController != null)
+            {
+                bool held = MenuController.IsUiPressHeld;
+                if (held && !pressHeld && MenuController.PointsAtResident(voiceActor))
+                {
+                    CancelStory();
+                    Leave();
+                    return;
+                }
+                pressHeld = held;
+            }
             if (step == VoiceStep.Permission)
             {
                 if (HasMicrophone() && Application.isFocused) Ready();
                 else if (now - permissionStarted > 30) OfflineTalk();
+                return;
+            }
+            if (step is VoiceStep.Ready or VoiceStep.Recording or VoiceStep.Sending)
+                GetPresenter()?.Attend(voiceActor, step == VoiceStep.Recording && (duplex?.Speaking ?? gate?.Speaking) == true,
+                    step == VoiceStep.Sending);
+            if (duplex != null)
+            {
+                try { ListenDuringTurn(now); }
+                catch (Exception) { OfflineTalk(); }
                 return;
             }
             if (step == VoiceStep.Speaking)
@@ -471,6 +592,7 @@ namespace Blockiverse.UI
         void StartCapture()
         {
             StopSpeech();
+            if (OpenDuplex()) return;
             try
             {
 #if UNITY_EDITOR
@@ -537,18 +659,27 @@ namespace Blockiverse.UI
                 if (!microphone.GetData(frame, bufferCursor)) { CancelStory(); return; }
                 bufferCursor = (bufferCursor + frameSamples) % microphone.samples;
                 available -= frameSamples;
-                bool speaking = gate.Speaking;
                 if (gate.Feed(frame))
                 {
                     FinishCapture(gate.Start * frameSamples % microphone.samples, gate.Length * frameSamples);
                     return;
                 }
-                if (speaking != gate.Speaking) Invalidate();
             }
         }
 
         void StopCapture()
         {
+            duplex?.Reset();
+            duplex = null;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (recorder != null)
+            {
+                try { recorder.Call("close"); }
+                catch (AndroidJavaException) { /* Disconnected during shutdown. */ }
+                recorder.Dispose();
+                recorder = null;
+            }
+#endif
             if (microphoneOpen)
             {
                 try { Microphone.End(null); }
@@ -652,6 +783,8 @@ namespace Blockiverse.UI
                         sync.ConversationStorm)
                 };
                 turn.context.lastReply = previousReply ?? string.Empty;
+                turn.context.interrupted = interrupted;
+                interrupted = false;
                 byte[] payload = Encoding.UTF8.GetBytes(JsonUtility.ToJson(turn));
                 audio = null;
                 turn.audio = null;
@@ -671,6 +804,16 @@ namespace Blockiverse.UI
             if (!CanContinue || !HasMicrophone() || captureVersion != NpcMemoryBook.Local.Revision)
             {
                 CancelStory();
+                yield break;
+            }
+            if (duplex != null && pendingStory.result == UnityWebRequest.Result.Success &&
+                pendingStory.responseCode == 204)
+            {
+                pendingStory.Dispose();
+                pendingStory = null;
+                recordingStarted = Time.realtimeSinceStartupAsDouble;
+                step = VoiceStep.Recording;
+                Invalidate();
                 yield break;
             }
             NpcTurnReply answer = null;
@@ -702,6 +845,7 @@ namespace Blockiverse.UI
             Answered();
             if (answer.NeedsConfirmation)
             {
+                StopCapture();
                 step = VoiceStep.Confirm;
                 pendingIntent = answer.Intent;
             }
@@ -711,6 +855,7 @@ namespace Blockiverse.UI
                     sync.RespondLocally(voiceActor, kind, answer.Intent, true, false);
                 if (answer.MemoryKind != "none")
                     NpcMemoryBook.Local.Remember(kind, answer.MemoryKind, answer.MemoryValue);
+                captureVersion = NpcMemoryBook.Local.Revision;
             }
         }
     }

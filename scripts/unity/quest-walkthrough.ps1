@@ -5,6 +5,7 @@ param(
     [ValidateSet('Status','Start','Frame','Sync','Note','Arms','Stop')]
     [string] $Action,
     [switch] $Cast,
+    [switch] $SideBySide,
     [ValidateLength(0, 500)]
     [string] $Note,
     [ValidateRange(0, 9999)]
@@ -14,7 +15,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $review = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../TestResults/Unity/PairedWalk'))
 $active = Join-Path $review 'active.json'
-$package = 'dev.ericslutz.blockiversevr.voicepilot'
+if (Test-Path -LiteralPath $active) {
+    $current = Get-Content -LiteralPath $active -Raw | ConvertFrom-Json
+    $SideBySide = $null -eq $current.SideBySide -or $current.SideBySide
+}
+$package = 'dev.ericslutz.blockiversevr'
+if ($SideBySide) { $package += '.voicepilot' }
+$label = if ($SideBySide) { 'Blockiverse Voice Pilot' } else { 'Blockiverse VR Alpha' }
+$bookmarkPattern = '(?:^|\s)(' + [regex]::Escape($package) + '-\d{8}-\d{6}\.jpg)\s*$'
 if ($Cast -and $Action -ne 'Start') { throw 'Use -Cast with Start only.' }
 if ($Number -and $Action -ne 'Note') { throw 'Use -Number with Note only.' }
 if ($Note -and $Action -notin 'Frame','Note') { throw 'Attach a note to Frame or Note.' }
@@ -32,7 +40,7 @@ function Test-PilotForeground {
 }
 
 function Assert-PilotForeground {
-    if (!(Test-PilotForeground)) { throw 'Open Blockiverse Voice Pilot on the headset. No frame was saved.' }
+    if (!(Test-PilotForeground)) { throw "Open $label on the headset. No frame was saved." }
 }
 
 function Test-QuestCasting {
@@ -45,7 +53,7 @@ function Test-QuestCasting {
 function Get-PilotBookmarks {
     $listing = Invoke-QuestTool @('files','ls','/sdcard/Oculus/Screenshots')
     foreach ($entry in $listing) {
-        if ($entry -cmatch '(?:^|\s)(dev\.ericslutz\.blockiversevr\.voicepilot-\d{8}-\d{6}\.jpg)\s*$') {
+        if ($entry -cmatch $bookmarkPattern) {
             $Matches[1]
         }
     }
@@ -85,7 +93,7 @@ article:target,article:focus-within{outline:3px solid #eebd68}h2{margin:0 0 12px
 time,header p{color:#abdad2}time{font:15px monospace;margin-right:.5em}img{width:100%;display:block;border-radius:6px}
 article p{overflow-wrap:anywhere;margin:.7em 0 0}
 </style>
-<header><h1>Quest walkthrough</h1><p>Blockiverse Voice Pilot · $stamp · Select a frame to see it at full size.</p></header>
+<header><h1>Quest walkthrough</h1><p>$label · $stamp · Select a frame to see it at full size.</p></header>
 <main>$($cards -join [Environment]::NewLine)</main></html>
 "@
     Set-Content -LiteralPath (Join-Path $folder 'index.html') -Value $html -Encoding UTF8
@@ -112,7 +120,7 @@ if ($Action -eq 'Start') {
     $name = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
     $folder = Join-Path $review $name
     $null = New-Item -Path $folder -ItemType Directory -Force
-    $session = [pscustomobject]@{ Folder = $name; Cast = $Cast.IsPresent }
+    $session = [pscustomobject]@{ Folder = $name; Cast = $Cast.IsPresent; SideBySide = $SideBySide.IsPresent }
     if ($null -ne $before) {
         $before | Set-Content -LiteralPath (Join-Path $folder 'seen.txt') -Encoding UTF8
         if (!$before.Count) { Set-Content -LiteralPath (Join-Path $folder 'seen.txt') -Value '' -Encoding UTF8 }
@@ -130,7 +138,7 @@ if ($Action -eq 'Start') {
     Write-Output "Walk folder $folder"
     return
 }
-if (!(Test-Path -LiteralPath $active)) { throw 'Run Start in Blockiverse Voice Pilot first.' }
+if (!(Test-Path -LiteralPath $active)) { throw "Run Start in $label first." }
 $session = Get-Content -LiteralPath $active -Raw | ConvertFrom-Json
 if ($session.Folder -notmatch '^\d{8}-\d{6}-\d{3}$') { throw 'Invalid walk folder.' }
 $folder = Join-Path $review $session.Folder

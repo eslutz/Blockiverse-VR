@@ -183,6 +183,8 @@ namespace Blockiverse.Tests.PlayMode
                     Click(root, "I agree");
                     yield return null;
                     yield return null;
+                    Assert.That(root.Q<VisualElement>("bv-visit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None),
+                        "Conversation status must not obscure the speaker.");
                     Assert.That(root.Q<Button>("bv-hold-to-talk"), Is.Null);
                     Assert.That(menu.Router.IsGamePaused, Is.False);
                     Assert.That(rig.InConversation, Is.True);

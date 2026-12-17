@@ -82,6 +82,20 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
+        int attentionActor, attentionFrame = -10;
+        float attentionStart;
+        bool hearing, thinking;
+
+        public void Attend(int actor, bool speechDetected, bool waiting)
+        {
+            if (actor != attentionActor || hearing != speechDetected || thinking != waiting ||
+                attentionFrame != Time.frameCount - 1) attentionStart = clock;
+            attentionFrame = Time.frameCount;
+            attentionActor = actor;
+            hearing = speechDetected;
+            thinking = waiting;
+        }
+
         void LateUpdate()
         {
             if (!SyncViews()) return;
@@ -99,7 +113,13 @@ namespace Blockiverse.Gameplay
                         (actor.rig.Root.position - viewer.transform.position).sqrMagnitude < 100)
                         audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
                     if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
-                        actor.rig.Express(sync.Journal.Feelings(actor.state.Kind).mood);
+                    {
+                        var mood = sync.Journal.Feelings(actor.state.Kind).mood;
+                        if (attentionFrame == Time.frameCount && attentionActor == entry.Key)
+                            actor.rig.Attend(actor.state.Kind, viewer.transform.position, clock, clock - attentionStart,
+                                mood, hearing, thinking, Time.deltaTime);
+                        else actor.rig.Express(mood);
+                    }
                     actor.nextPose = clock + interval;
                 }
                 if (actor.lod == 0 && gardens != null)

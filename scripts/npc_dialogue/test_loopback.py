@@ -30,7 +30,7 @@ OPENSSL = os.environ.get("BLOCKIVERSE_TEST_OPENSSL") or shutil.which("openssl")
     OPENSSL, "Set BLOCKIVERSE_TEST_OPENSSL to enable local TLS validation."
 )
 class LoopbackTest(unittest.TestCase):
-    def test_one_invited_nell_exchange_and_four_call_boundary(self):
+    def test_one_invited_nell_exchange_and_budget_boundary(self):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
             chain, key = work / "ephemeral.pem", work / "ephemeral.key"
@@ -60,7 +60,7 @@ class LoopbackTest(unittest.TestCase):
             now = 1800000000
             ledger = spending.Ledger(work / "test.db", "proj_not_real", lambda: now)
             spending.open_period(
-                ledger.path, ledger.project, now + 8000, 20000, True, now=now
+                ledger.path, ledger.project, now + 8000, 2, True, now=now
             )
             invite = "bv_" + "z" * 32
             provider = Mock()
@@ -122,7 +122,7 @@ class LoopbackTest(unittest.TestCase):
                     now += 60
                     self.assertEqual(post(invite), (429, b""))
                     self.assertEqual(len(provider.method_calls), 3)
-                    self.assertEqual(ledger.remaining_calls(), 1)
+                    self.assertEqual(ledger.balance(), 2000)
                 finally:
                     server.shutdown()
                     thread.join(timeout=5)

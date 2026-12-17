@@ -1,6 +1,6 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-16 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-17 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Living settlements (2026-12-16)
 
@@ -20,17 +20,19 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [voice workflow](scripts/npc_dialogue/README.md) bundles reviewed local synthetic
 performances. The dedicated OpenAI project key has model access. The local USB
-pilot uses a loopback HTTPS relay, pinned certificate, and a ten-cent ledger
-with owner-approved four-call batches. The original synthetic Nell probe spent
-three calls. The owner restored availability to four on December 16 for headset
-testing in `local_audio`. Preserve prior usage and check `pilot.ps1 Status` before use.
-On Quest 3, **Blockiverse Voice Pilot** is installed alongside Alpha 42. Use
+pilot uses a loopback HTTPS relay, pinned certificate, and a shared $5 cap
+per credit period. Preserve all prior reservations. There is no batch limit.
+Check `pilot.ps1 Status` before use. Run `pilot.ps1 Connect -Alpha` after reconnecting signed Alpha.
+On Quest 3, **Blockiverse Voice Pilot** is installed alongside the signed Alpha. Use
 `pilot.ps1 Connect -SideBySide` after reconnecting USB. The app-private invite,
 APK digest and pinned HTTPS status through the Quest passed. On-device startup
 verified Meta entitlement and received the live policy response. A trigger press opens a
-small unpaused visit. After Talk and consent, speech detection sends questions on a
-pause and resumes listening after playback. No jump binding or timed cooldown is
-needed. The [USB pilot](docs/testing/private-voice-pilot.md) keeps bios and permanent
+small unpaused visit. The owner opts into Fast dialogue, generated voices and encrypted PC text review at enrollment.
+Talk uses Android echo control, interruption handling and a 500 ms end-of-turn pause.
+Tap the resident or walk away to leave. Each resident can retain eighteen personal
+notes and six recent topics. Keep manual edits and names protected. The PC can use
+the isolated CUDA 12 speech runtime. Keep CPU fallback for other PCs.
+The [USB pilot](docs/testing/private-voice-pilot.md) keeps bios and permanent
 relationships separate from encrypted, editable notes. Use the [paired Quest check](docs/testing/paired-quest-walkthrough.md)
 for a wearer to judge repeated turns, arm flexion, collisions and comfort.
 Keep provider credentials on the PC. Signed Alpha uses a separate owner ticket with Connect -Alpha. Ordinary releases omit the microphone.

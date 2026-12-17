@@ -78,6 +78,26 @@ def settings(folder):
     }
 
 
+_dlls = []
+
+
+def _enable_cuda(folder):
+    # Keep the pinned dependencies local to this process, not system PATH.
+    if os.name != "nt" or not (folder / "onnxruntime").is_dir():
+        return False
+    paths = sorted((folder / "nvidia").glob("*/bin"))
+    if not any((p / "cublas64_12.dll").is_file() for p in paths):
+        return False
+    _dlls.extend(os.add_dll_directory(str(p)) for p in paths)
+    os.environ["PATH"] = os.pathsep.join([*map(str, paths), os.environ.get("PATH", "")])
+    sys.path.insert(0, str(folder))
+    import onnxruntime as ort
+    ort.preload_dlls(directory="")
+    import ctranslate2
+    return (ctranslate2.get_cuda_device_count() > 0 and
+            "CUDAExecutionProvider" in ort.get_available_providers())
+
+
 def load_cast():
     root = PROJECT / ".tmp/voice-workshop"
     if not (root / "check/model.bin").is_file():
@@ -88,9 +108,19 @@ def load_cast():
         TOKENIZERS_PARALLELISM="false",
         OMP_NUM_THREADS="4",
         OPENBLAS_NUM_THREADS="1",
+        ONNX_PROVIDER="CPUExecutionProvider",  # Base tokenizer session, replaced by the split network.
     )
     from local_cast import LocalCast
 
+    if os.environ.get("BLOCKIVERSE_SPEECH_CPU") != "1":
+        try:
+            if _enable_cuda(home() / "gpu12"):
+                cast = LocalCast(root, gpu=True)
+                # The first real kernels, not library discovery, reveal an incompatible driver.
+                cast("nell_alder", "warm", "Good morning.", time.time() + 30)
+                return cast
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError):
+            print("GPU speech unavailable. Using local CPU speech.", flush=True)
     return LocalCast(root)
 
 
@@ -139,10 +169,20 @@ def alpha_access(app, folder, invitation):
     ticket = alpha_ticket(invitation)
     expected = "Bearer " + ticket["invite"]
 
+    # Only the opted-in Alpha owner gets short-term context. Never replay review files.
+    history = []
+
     def authorize(env, start_response):
         auth = env.get("HTTP_AUTHORIZATION", "")
         if auth.isascii() and hmac.compare_digest(auth, expected):
             if (folder / "alpha.active").is_file():
+                if env.get("PATH_INFO") == "/v1/status":
+                    history.clear()
+                if env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
+                    env = dict(env, **{"blockiverse.history": history})
+                if (folder / "review.enabled").is_file() and env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
+                    from pilot_review import writer
+                    env = dict(env, **{"blockiverse.review": writer(folder)})
                 # Keep both clients on the same ledger identity and limits.
                 env = dict(env, HTTP_AUTHORIZATION="Bearer " + invitation["invite"])
         return app(env, start_response)
@@ -183,6 +223,7 @@ def run(folder, mode):
                     break
                 server.handle_request()
         finally:
+            remote.close()
             if pid_path.is_file() and pid_path.read_text("ascii").strip() == pid:
                 pid_path.unlink()
                 stop_path.unlink(missing_ok=True)
@@ -201,10 +242,7 @@ def start(folder, mode):
             )
         return state
     ledger, _ = load_ledger(folder)
-    if (
-        ledger.remaining_calls() < spending.CALLS[mode]
-        or ledger.balance() < spending.COST[mode]
-    ):
+    if ledger.balance() < spending.COST[mode]:
         raise PilotError("No complete live turn remains for this mode.")
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     process = subprocess.Popen(
@@ -260,10 +298,8 @@ def stop(folder):
 def status(folder):
     ledger, expiry = load_ledger(folder)
     invitation = config(folder)
-    calls, balance = ledger.remaining_calls(), ledger.balance()
-    print(
-        f"Remaining upstream calls {calls} of {spending.PILOT_CALLS}. Unreserved allowance USD {balance / 1e6:.3f}."
-    )
+    balance = ledger.balance()
+    print(f"Unreserved allowance USD {balance / 1e6:.3f}. Period ceiling USD {spending.CEILING / 1e6:.2f}.")
     print(f"Credit window closes {expiry:%Y-%m-%d %H:%M UTC}.")
     try:
         state = check_pc(folder, invitation)
@@ -271,10 +307,17 @@ def status(folder):
         print("The PC relay is stopped.")
         return
     mode = state["mode"]
-    turns = min(balance // spending.COST[mode], calls // spending.CALLS[mode])
-    print(
-        f"Pinned USB relay {state['state']}. Mode {mode}. At most {turns} live turn(s)."
-    )
+    print(f"PC relay {state['state']}. Mode {mode}. Daily safeguard {spending.MAX_DAILY} turns per invite.")
+    try:
+        mappings = android(adb_path(None), "-d", "reverse", "--list")
+    except (PilotError, OSError, subprocess.TimeoutExpired):
+        print("Quest USB link unverified. Attach one authorized headset and reconnect the pilot.")
+        return
+    port = f"tcp:{PORT}"
+    if not any(line.split()[-2:] == [port, port] for line in mappings.splitlines()):
+        print("Quest USB tunnel missing. For signed Alpha run pilot.ps1 Connect -Alpha.")
+        return
+    print("Quest USB tunnel mapped on port 8746.")
 
 
 def adb_path(explicit):
@@ -397,6 +440,8 @@ def device(folder, args):
         try:
             if funded:
                 check_pc(folder, ticket)
+            if args.mode == "local_audio" and (folder / "review.enabled").is_file():
+                ticket["terms"] = "local-review-v1"
             payload = json.dumps(ticket, separators=(",", ":")).encode("ascii")
             adb("shell", "-T", f"umask 077 && cat > {target}.new && mv {target}.new {target}", data=payload)
             if adb("shell", "sha256sum", target).split()[0] != hashlib.sha256(payload).hexdigest():

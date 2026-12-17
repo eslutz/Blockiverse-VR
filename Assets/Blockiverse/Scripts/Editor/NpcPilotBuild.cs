@@ -93,16 +93,19 @@ namespace Blockiverse.Editor
             if (module.Name != "unityLibrary") throw new BuildFailedException("Missing Unity Android library.");
             string main = Path.Combine(module.FullName, "src", "main");
             NpcPilotBuild.PrepareManifest(Path.Combine(main, "AndroidManifest.xml"), NpcPilotBuild.IncludesVoice);
-            string source = Path.Combine(main, "java", "dev", "blockiverse", "pilot", "ResidentVault.java");
-            if (NpcPilotBuild.IncludesVoice)
+            foreach (string file in new[] { "ResidentVault.java", "PilotMicrophone.java" })
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(source));
-                File.Copy("scripts/npc_dialogue/android/ResidentVault.java", source, true);
-            }
-            else if (File.Exists(source))
-            {
-                // The Gradle directory may be reused after a private build.
-                File.Delete(source);
+                string source = Path.Combine(main, "java", "dev", "blockiverse", "pilot", file);
+                if (NpcPilotBuild.IncludesVoice)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(source));
+                    File.Copy(Path.Combine("scripts", "npc_dialogue", "android", file), source, true);
+                }
+                else if (File.Exists(source))
+                {
+                    // Remove private code when Gradle output is reused for a non-pilot build.
+                    File.Delete(source);
+                }
             }
         }
     }

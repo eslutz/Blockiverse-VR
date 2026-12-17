@@ -59,6 +59,30 @@ namespace Blockiverse.Gameplay
             NpcMood mood, string gesture, float mouth, float delta) =>
             Converse(kind, listener, time, age, mood, gesture, new NpcMouthPose(mouth), delta);
 
+        // Nonverbal turn taking. Keep the idle hands and the resident's current mood.
+        public void Attend(NpcKind kind, Vector3 viewer, float time, float age, NpcMood mood,
+            bool hearing, bool thinking, float delta)
+        {
+            Converse(kind, viewer, time, age, mood, "still", 0f, delta);
+            float onset = Mathf.SmoothStep(0, 1, age / .32f);
+            float glance = thinking ? onset * (1 - Mathf.SmoothStep(0, 1, (age - .55f) / .65f)) : 0;
+            float cycle = Mathf.Repeat(age, 3.7f + ((int)kind % 5) * .23f);
+            float nod = hearing ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((cycle - .48f) / .58f)) : 0;
+            float side = ((int)kind & 1) == 0 ? 1 : -1;
+            joints[(int)Joint.Head].localRotation *= Quaternion.Euler(
+                4.2f * nod - 3 * glance, 9 * side * glance, side * (4 * glance + (hearing ? 2 * onset : 0)));
+            joints[(int)Joint.Back].localRotation *= Quaternion.Euler(hearing ? 1.6f * onset : 0, 0, 0);
+            if (thinking)
+            {
+                var hand = kind == NpcKind.Clara ? Joint.LeftHand : Joint.RightHand;
+                if (kind is not (NpcKind.Della or NpcKind.Tess))
+                    joints[(int)hand].localRotation *= Quaternion.Euler(-7 * glance, 0, 0);
+                Shape(1, .22f * glance);
+            }
+            else if (hearing && mood is not (NpcMood.Hurt or NpcMood.Angry or NpcMood.Uneasy))
+                Shape(3, .16f * nod);
+        }
+
         public void CloseMouth()
         {
             if (facialControls)
