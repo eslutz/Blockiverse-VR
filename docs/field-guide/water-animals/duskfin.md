@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Water animals](README.md)
 
-**Expansion proposal · wave B**
-
 A dark freshwater fish with a pale stripe along its back.
 
 ## Where to find it
@@ -17,3 +15,7 @@ Circles submerged ledges and stays under cover near bright lamps.
 ## Field notes
 
 A useful silhouette for identifying pools with deeper ledges. Observation only.
+
+<!-- Game registry -->
+
+A pale stripe traces submerged ledges.

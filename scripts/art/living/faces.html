@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face study · Blockiverse VR</title>
+<style>
+:root{color-scheme:dark;--paper:#fff3da;--mint:#94dbc6;--gold:#f6cf88;--line:#385257;--muted:#b3c9ca;--bg:#102328}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(148deg,#153238,#0c1b20 62%) fixed;color:var(--paper);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+main,header{width:min(94%,1540px);margin:auto}
+a,button{font:inherit;color:inherit;cursor:pointer;background:none;text-decoration:none;border:0}
+button{padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+[hidden]{display:none!important}
+header,.row,nav,.toggle,.summary,.caption,.byline,.foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.summary,.caption,.byline,.foot{justify-content:space-between}
+header{min-height:72px;border-bottom:1px solid var(--line);padding:12px 0}
+.brand{display:flex;gap:11px;align-items:center;font-size:15px;letter-spacing:.15em;font-weight:600}
+.brand svg{color:var(--gold);width:26px}
+nav{gap:25px;color:var(--muted);font-weight:500}
+nav a{padding:7px 0;border-bottom:2px solid transparent}
+nav a:hover,nav [aria-current]{color:var(--gold);border-color:var(--gold)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:Georgia,serif;font-weight:normal;letter-spacing:-.025em;line-height:1.12}
+h1{font-size:clamp(34px,4vw,56px)}
+h2{font-size:clamp(27px,2.6vw,37px)}
+h3{font-size:19px;font-weight:500}
+p,.sub,.foot{color:var(--muted)}
+.summary{margin:28px 0 23px;gap:18px}
+.summary p{margin-top:7px;max-width:730px}
+.toggle{padding:4px;border-radius:9px;background:#08191c;gap:2px}
+.toggle button,.action{font-size:15px;font-weight:550;border-radius:6px;padding:8px 13px;color:#c4dcdd}
+.toggle [aria-pressed=true],.action:hover{background:#314e51;color:#fff6dc}
+.action{border:1px solid #49666a}
+#detail[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:15px}
+.workers{--n:6;gap:11px}
+h3.byline{margin:26px 0 11px;color:#e8dfca}
+.byline span{font-weight:400;letter-spacing:.06em;font-size:13px;text-transform:uppercase;color:var(--mint)}
+.card{display:block;text-align:left;border-radius:11px;background:#20393f;overflow:hidden;position:relative;border:1px solid #365258;min-width:0}
+button.card:hover{border-color:var(--mint);background:#28454a}
+.image{display:block;overflow:hidden;aspect-ratio:756/840;background:#283f49}
+.image img{display:block;width:100%;height:100%;object-fit:contain}
+.zoom .image{aspect-ratio:1.28}
+.zoom .image img{height:auto;transform:translateY(-34%) scale(2.03);transform-origin:50% 69%}
+.caption{padding:12px 14px;gap:6px}
+.caption b{font-size:17px;font-weight:550}
+.caption small{font-size:13px;display:block;color:var(--muted);margin-top:1px}
+.caption i{font-size:19px;color:var(--mint);font-style:normal}
+.workers .caption{padding:9px 12px}
+.workers .caption b{font-size:15px}
+.foot{margin:32px 0 24px;padding-top:19px;border-top:1px solid var(--line);font-size:14px}
+.foot a,.downloads a{color:var(--mint)}
+.downloads{display:flex;flex-wrap:wrap;gap:7px 22px;margin-top:12px;font-size:15px;font-weight:600}
+.downloads a:hover,.foot a:hover{text-decoration:underline}
+.study{display:grid;grid-template-columns:minmax(215px, .82fr) 2.6fr;gap:32px;margin:0;padding:29px 0;border-top:1px solid var(--line)}
+.study .grid{max-width:1020px}
+.study p,.intro p{margin:10px 0 18px;max-width:37em}
+.tag{display:block;color:var(--mint);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 11px}
+.pick{border:1px solid var(--gold)}
+.pick .caption{background:#423c30;color:var(--gold)}
+.pick .caption small{color:#f8dbac}
+dialog{color:inherit;background:#132b30;border-radius:17px;border:1px solid #456163;max-height:94dvh;width:min(94vw,1250px);max-width:96vw;padding:22px;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(1,10,14,.85)}
+dialog h2{margin:7px 0}
+dialog .grid{margin-top:16px;display:flex;justify-content:center;align-items:stretch}
+dialog .grid .card{flex:1;max-width:min(50vh,600px)}
+dialog.zoom .grid .card{max-width:630px}
+dialog .intro{margin-top:16px}
+dialog .intro p{max-width:75ch;margin:7px 0}
+#reel{display:grid;grid-template-columns:1.45fr 1fr;gap:30px;max-width:1160px;margin:0 auto}
+video{display:block;width:100%;max-height:76vh;background:#0a1a1e;border-radius:12px}
+.track{border-top:1px solid var(--line);padding:9px 7px 10px;display:block;width:100%;text-align:left}
+.track:hover,.track[aria-current]{color:var(--gold);background:#254248}
+.track small{display:block;color:var(--muted);font-size:14px}
+@media(max-width:1050px){.grid{--n:3}.workers{--n:3}.study{gap:17px;grid-template-columns:1fr}.caption{padding:8px}.caption b{font-size:15px}.study p{max-width:none;margin-bottom:0}}
+@media(max-width:720px){.grid{--n:2;gap:10px}.workers{--n:3}.toggle button,.action{font-size:14px;padding:7px 9px}.toggle{flex-wrap:wrap}.caption i,.brand svg{display:none}.workers .caption{padding:7px}.workers .caption b{font-size:13px}nav{gap:15px}header{gap:6px}.summary{margin:19px 0 15px}#reel{grid-template-columns:1fr}.study .grid{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}.study .caption{padding:8px 5px}.study .caption b{font-size:13px}dialog{padding:14px}dialog .grid{flex-wrap:wrap}dialog .grid .card{flex-basis:40%}dialog .grid .card:nth-child(3){max-width:49%}.caption small{font-size:12px}dialog .row{gap:6px}.foot{font-size:13px}.tag{margin-bottom:4px}}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="Review.html">
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 2 30 9.5v13L16 30 2 22.5v-13zM2 9.5l14 7.6 14-7.6M16 17v13M9 6l14 7.6v7"/></svg>
+BLOCKIVERSE VR</a>
+<nav aria-label="Review"><a href="#residents">Residents</a><a href="#workers">Villagers</a><a href="#studies">Smile changes</a><a href="#film" hidden>In motion</a></nav>
+</header>
+<main>
+<div class="summary"><div><h1 id="title"></h1><p id="hint"></p>
+<div class="downloads" id="files" hidden>
+<a id="widthFilm" href="Mouth-widths.mp4" hidden>Watch the smiles ↗</a>
+<a id="villagers3d" href="Village-faces.html" hidden>Compare 2, 3 and 6 in 3D ↗</a>
+<a id="turns" href="Villager-turns.mp4" hidden>Villager turnarounds ↗</a>
+<a id="pdf" href="Face-review.pdf" hidden>Face review PDF ↗</a>
+</div></div>
+<div class="row" id="tools"><div class="toggle" id="pose" role="group" aria-label="Pose"></div>
+<div id="version" class="toggle" role="group" aria-label="Model version" hidden></div>
+<button class="action" id="detail" aria-pressed="false">Mouth detail</button></div></div>
+<div id="gallery"></div>
+<div id="reel" hidden><video id="film" playsinline controls preload="none"></video><div id="chapters"></div></div>
+<div class="foot"><span>Unity · Close-range meshes · Faces aligned at eye level</span>
+<a href="Lineup.html">3D lineup ↗</a><a href="Inspect.html">Model inspector ↗</a></div>
+</main>
+<dialog id="viewer" aria-labelledby="faceName">
+<div class="row"><h2 id="faceName"></h2><div class="row">
+<button class="action" id="prev" aria-label="Previous face">←</button>
+<button class="action" id="next" aria-label="Next face">→</button>
+<button class="action" id="close">Close ×</button></div></div>
+<div class="row"><div id="angle" class="toggle" role="group" aria-label="Study pose"></div><div class="row"><button id="crop" class="action">Mouth detail</button>
+<a class="action" id="inspect" href="Inspect.html" target="_blank" rel="noopener">Inspect in 3D ↗</a></div></div>
+<div id="looks" class="grid"></div>
+<div class="intro"><div class="byline"><h3 id="verdict"></h3><div class="toggle" id="hair" aria-label="Appearance"></div></div><p id="note"></p></div>
+</dialog>
+<script>
+'use strict';
+const data=/* GAME_DATA */;
+const by=id=>document.getElementById(id);
+by('files').hidden=!data.pdf&&!data.comparison&&!data.turns&&!data.villagers3d;
+by('turns').hidden=!data.turns;
+by('widthFilm').hidden=!data.comparison;
+by('pdf').hidden=!data.pdf;
+const named=data.actors.filter(a=>a.named), workers=data.actors.filter(a=>!a.named);
+const poses={front:'Front',turn:'Three-quarter',closed:'M / B / P',ee:'EE',oo:'OO',ah:'AH',side:'Side',back:'Back'};
+const titles={
+  residents:['Named residents','Select a portrait to compare proportions, speech and hairstyles. The first view shows the current models at rest.'],
+  workers:['Village faces','Select a portrait to compare the eyes, smile and profile. Looks 2, 3 and 6 compare faces. Look 3 shows the change from a square jaw to a softer taper.'],
+  studies:['Smile changes','The gold frame marks the current Unity model. Switch between the resting smile and speech poses.'],
+  film:['Speaking in Unity','Synthetic readings on the current models. Select any line to jump to its first frame.']
+};
+let tab='residents',version='new',pose='front',zoom=false,current=null,look=0,study='front',crop=false;
+function button(label,action,cls=''){
+  const el=document.createElement('button'); el.className=cls; el.textContent=label; el.onclick=action; return el;
+}
+function toggle(node,entries,choice,choose){
+  node.replaceChildren();
+  for(const [id,text] of entries){
+    const el=button(text,()=>choose(id));
+    el.setAttribute('aria-pressed',String(choice)===String(id));node.append(el);
+  }
+}
+function angles(named,first=true){
+  const options=named?(first?['front','turn','closed','ee','oo','ah']:['front','turn']):['front','turn','side','back'];
+  return options.map(key=>[key,poses[key]]);
+}
+function card(a,index,state,{before=false,compare=false,large=false}={}){
+  const el=large?document.createElement('div'):button('',()=>openFace(a,index));
+  el.className='card'+(compare&&!before?' pick':'');
+  const image=document.createElement('img');
+  const tag=before?'Before':'Current';
+  image.alt=[a.name,a.styles[index],poses[state],tag].join(', ');
+  image.src='Faces/'+(before?'Before/':'')+a.key+'/'+index+'-'+state+'.png';
+  image.loading=large?'eager':'lazy';image.decoding='async';
+  const box=document.createElement('span');box.className='image';box.append(image);el.append(box);
+  const label=document.createElement('span');label.className='caption';
+  const group=document.createElement('span');const name=document.createElement('b');group.append(name);
+  name.textContent=compare?tag:large?a.styles[index]:a.named?a.name:a.styles[index];
+  const text=compare?(before?'':a.change||data.cuts[index]):a.named?a.role:(before?'Earlier model':data.cuts[index]);
+  if(text&&!large){
+    const small=document.createElement('small');small.textContent=text;group.append(small);
+  }
+  label.append(group);
+  if(!large){const icon=document.createElement('i');icon.textContent='↗';icon.setAttribute('aria-hidden','true');label.append(icon)}
+  el.append(label);return el;
+}
+function grid(actors,cls=''){
+  const group=document.createElement('div');group.className='grid '+cls;
+  for(const a of actors)group.append(card(a,0,pose));return group;
+}
+function render(){
+  const film=tab==='film',people=tab!=='workers';
+  by('title').textContent=titles[tab][0];by('hint').textContent=titles[tab][1];
+  for(const a of document.querySelectorAll('nav a')){
+    if(a.hash==='#'+tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  }
+  by('tools').hidden=film;by('reel').hidden=!film;
+  if(!film)by('film').pause();
+  const gallery=by('gallery');gallery.replaceChildren();
+  if(film)return;
+  const options=angles(people);
+  if(!options.some(([id])=>pose===id))pose='front';
+  toggle(by('pose'),options,pose,p=>{pose=p;render()});
+  by('villagers3d').hidden=tab!=='workers'||!data.villagers3d;
+  by('detail').hidden=!people;
+  by('detail').setAttribute('aria-pressed',zoom);gallery.classList.toggle('zoom',people&&zoom);
+  by('version').hidden=people||!workers.every(a=>a.before);
+  if(!by('version').hidden)toggle(by('version'),[['new','Current'],['old','Before']],version,p=>{version=p;render()});
+  if(tab==='residents')gallery.append(grid(named));
+  if(tab==='workers'){
+    workers.forEach(a=>{
+      const row=document.createElement('h3');row.className='byline';row.textContent=a.name;
+      const n=document.createElement('span');n.textContent=a.role;row.append(n);
+      const looks=grid([],'workers');
+      a.styles.forEach((s,i)=>looks.append(card(a,i,pose,{before:a.before&&version==='old'})));
+      gallery.append(row,looks);
+    });
+  }
+  if(tab==='studies'){
+    for(const a of named.filter(a=>a.change)){
+      const row=document.createElement('section');row.className='study';
+      const intro=document.createElement('div');
+      for(const [tag,label] of [['span',a.change],['h2',a.name],['p',a.notes[0]]]){
+        const el=document.createElement(tag);el.textContent=label;if(tag==='span')el.className='tag';intro.append(el);
+      }
+      const group=grid([]);group.style.setProperty('--n',2);
+      if(a.before)group.append(card(a,0,pose,{before:true,compare:true}));
+      group.append(card(a,0,pose,{compare:true}));
+      row.append(intro,group);gallery.append(row);
+    }
+  }
+}
+function openFace(a,index=0){
+  location.hash=a.key+(index?'/'+(index+1):'');
+}
+function detail(){
+  const a=current,options=angles(a.named,look===0);
+  if(!options.some(([id])=>study===id))study='front';
+  by('faceName').textContent=a.name+(!a.named?' · '+a.styles[look]:'');
+  toggle(by('angle'),options,study,p=>{study=p;detail()});
+  by('viewer').classList.toggle('zoom',a.named&&crop);
+  by('inspect').href='Inspect.html#'+a.key+':'+look+':face';
+  by('crop').hidden=!a.named;
+  by('crop').textContent=crop?'Full face':'Mouth detail';
+  by('hair').hidden=a.styles.length===1;
+  toggle(by('hair'),a.styles.map((s,i)=>[i,s]),look,i=>{look=i;setFaceUrl();detail()});
+  by('looks').replaceChildren();
+  if(a.before)by('looks').append(card(a,look,study,{before:true,compare:true,large:true}));
+  by('looks').append(card(a,look,study,{compare:a.before,large:true}));
+  by('verdict').textContent=a.named?(a.change||a.role):data.cuts[look];
+  by('note').textContent=a.notes[a.named?0:look];
+}
+function setFaceUrl(){
+  history.replaceState(null,'','#'+current.key+(look?'/'+(look+1):''));
+}
+function move(offset){
+  const group=current.named?named:workers;
+  current=group[(group.indexOf(current)+offset+group.length)%group.length];
+  if(current.named)look=0;
+  setFaceUrl();detail();
+}
+function closeFace(){
+  by('viewer').close();current=null;
+  history.replaceState(null,'','#'+tab);
+}
+function route(){
+  const [id,slot]=location.hash.slice(1).split('/');
+  const a=data.actors.find(a=>a.key===id);
+  if(a){
+    const section=a.named?(tab==='studies'?'studies':'residents'):'workers';
+    if(section!==tab||!by('gallery').childElementCount){tab=section;render()}
+    current=a;look=Number.isInteger(+slot)&&+slot>=1&&+slot<=a.styles.length?+slot-1:0;
+    study=pose;crop=zoom;detail();
+    if(!by('viewer').open)by('viewer').showModal();
+  }else{
+    if(by('viewer').open)by('viewer').close();
+    current=null;tab=Object.hasOwn(titles,id)&&!(id==='film'&&!data.chapters)?id:'residents';
+    render();window.scrollTo(0,0);
+  }
+}
+by('prev').onclick=()=>move(-1);by('next').onclick=()=>move(1);
+by('detail').onclick=()=>{zoom=!zoom;render()};
+by('crop').onclick=()=>{crop=!crop;detail()};
+by('close').onclick=closeFace;
+by('viewer').oncancel=e=>{e.preventDefault();closeFace()};
+by('viewer').onclick=e=>{
+  if(e.target!==by('viewer'))return;
+  const rect=e.target.getBoundingClientRect();
+  if(e.clientY<rect.top||e.clientY>rect.bottom||e.clientX<rect.left||e.clientX>rect.right)closeFace();
+};
+window.addEventListener('keydown',e=>{
+  if(!current||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();move(e.key==='ArrowLeft'?-1:1);
+});
+if(data.chapters){
+  document.querySelector('nav a[href="#film"]').hidden=false;
+  const video=by('film');video.src='Resident-Lip-Sync.mp4';
+  const tracks=data.chapters.map(ch=>{
+    const el=button(ch.name,()=>{video.currentTime=ch.start;video.play().catch(()=>{})},'track');
+    const sub=document.createElement('small');sub.textContent=ch.line;el.append(sub);by('chapters').append(el);return el;
+  });
+  video.ontimeupdate=()=>tracks.forEach((el,i)=>{
+    if(video.currentTime>=data.chapters[i].start&&(!data.chapters[i+1]||video.currentTime<data.chapters[i+1].start))el.setAttribute('aria-current','true');
+    else el.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>

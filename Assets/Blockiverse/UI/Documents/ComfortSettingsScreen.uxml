@@ -2,11 +2,40 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-comfort-header" class="hs-screen__header" picking-mode="Ignore">
             <engine:Label name="bv-comfort-title" class="hs-screen__title" picking-mode="Ignore" />
+            <engine:Button name="bv-arrange" text="Arrange HUD" class="hs-button">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.layout.arrange" />
+                </Bindings>
+            </engine:Button>
             <engine:Button name="bv-comfort-close" text="Close" class="hs-button">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />
                 </Bindings>
             </engine:Button>
+        </engine:VisualElement>
+        <engine:VisualElement name="bv-layout-tools" class="layout-tools">
+            <engine:Label name="bv-layout-hintline" text="Point at a panel. Hold grip, move or tilt, then release." class="hs-body">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.layout.hintline" />
+                </Bindings>
+            </engine:Label>
+            <engine:VisualElement class="journal-pair" picking-mode="Ignore">
+                <engine:Button name="bv-layout-reset" text="Reset" class="hs-button">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.layout.reset" />
+                    </Bindings>
+                </engine:Button>
+                <engine:Button name="bv-layout-cancel" text="Cancel" class="hs-button">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.layout.cancel" />
+                    </Bindings>
+                </engine:Button>
+                <engine:Button name="bv-layout-save" text="Save layout" class="hs-button hs-button--primary">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.layout.save" />
+                    </Bindings>
+                </engine:Button>
+            </engine:VisualElement>
         </engine:VisualElement>
         <engine:VisualElement name="bv-comfort-tabs" class="journal-pair" picking-mode="Ignore">
             <engine:Button name="bv-comfort-tab-0" text="Quick settings" class="hs-button">
@@ -87,6 +116,7 @@
                     <engine:Label name="bv-comfort-control-options-heading" class="hs-heading" picking-mode="Ignore" />
                     <bv:JournalChoice name="bv-comfort-mining" class="comfort-choice" />
                     <engine:Toggle name="bv-comfort-toggle-to-mine" class="hs-field" />
+                    <engine:Toggle name="bv-comfort-survival-pointer" class="hs-field" />
                     <engine:Toggle name="bv-comfort-sprint-toggle" class="hs-field" />
                     <engine:Toggle name="bv-comfort-crouch-toggle" class="hs-field" />
                     <engine:Toggle name="bv-comfort-place-modifier-toggle" class="hs-field" />

@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Warm speckled stone.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Use a Flint-tier or better pickaxe.
 ## Uses and field notes
 
 Building material with a warm finish.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Flint Pickaxe or better
+
+Drops · [Warm Granite](../terrain-and-fluids/warm_granite.md) ×1

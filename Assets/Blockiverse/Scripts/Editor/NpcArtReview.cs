@@ -63,8 +63,9 @@ namespace Blockiverse.Editor
                 sun.type = LightType.Directional;
                 sun.intensity = 1.0f;
                 sun.transform.rotation = Quaternion.Euler(35, 205, 0);
-                for (int i = guide ? NpcCatalog.PeopleCount : 0; i < NpcCatalog.SpeciesCount; i++)
+                for (int i = 0; i < NpcCatalog.SpeciesCount; i++)
                 {
+                    if (guide && ((NpcKind)i).Named()) continue;
                     if (hair && !((NpcKind)i).ChangesHair()) continue;
                     var rig = new NpcRig(null);
                     SceneManager.MoveGameObjectToScene(rig.Root.gameObject, scene);
@@ -79,7 +80,7 @@ namespace Blockiverse.Editor
                     preview.AddComponent<MeshFilter>().sharedMesh = posed;
                     var kind = (NpcKind)i;
                     var spec = NpcCatalog.Get(kind);
-                    var model = new NpcRigArt(kind, kind.Worker() ? i % 6 : 0, 0);
+                    var model = new NpcRigArt(kind, kind.Worker() ? i % kind.AppearanceCount() : 0, 0);
                     try
                     {
                         var shader = model.Surface.shader;
@@ -110,9 +111,24 @@ namespace Blockiverse.Editor
                                 camera.transform.LookAt(center);
                                 rig.Root.rotation = Quaternion.identity;
                             }
-                            rig.Pose(kind, j == 2 && kind.Hostile() ? NpcAction.Telegraph : NpcAction.Idle, 2.4f, .4f, false);
+                            rig.Pose(kind, j == 2 && kind.Hostile() && !(guide && kind == NpcKind.Saltclaw)
+                                ? NpcAction.Telegraph : NpcAction.Idle, 2.4f, .4f, false);
                             rig.Skin.BakeMesh(posed);
                             posed.RecalculateBounds();
+                            if (!kind.Named() && !kind.Worker())
+                            {
+                                var bounds = posed.bounds;
+                                var size = bounds.size;
+                                float span = Mathf.Max(size.x, size.y, size.z);
+                                Vector3 targetPoint = rig.Root.TransformPoint(bounds.center);
+                                bool overhead = kind is NpcKind.KelpbackRay or NpcKind.Saltclaw or NpcKind.SaltfanShrimp
+                                    or NpcKind.QuartzwingMoth or NpcKind.RiftSkimmer or NpcKind.Snowkite;
+                                Vector3 angle = guide ? new Vector3(kind == NpcKind.Saltclaw ? -.9f : -2.7f,
+                                    overhead ? 3.56f : 1.16f, 4) : camera.transform.position - center;
+                                camera.transform.position = targetPoint + angle;
+                                camera.transform.LookAt(targetPoint);
+                                camera.orthographicSize = span * (guide ? .58f : .78f);
+                            }
                             surface.sharedMaterial = rig.Skin.sharedMaterial;
                             rig.Skin.GetPropertyBlock(properties);
                             surface.SetPropertyBlock(properties);

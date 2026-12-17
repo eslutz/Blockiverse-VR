@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Crafting materials](README.md)
 
-**Current development build · source reference**
-
 A dressed masonry block.
 
 ## Where to find it
@@ -17,3 +15,17 @@ Processed stone.
 ## Uses and field notes
 
 Walls and crafting, including Deep Lockers.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Mallet (faster)
+
+Drops · [Cutstone Block](../crafting-materials/cutstone_block.md) ×1
+
+Recipe · [Cutstone Block](../crafting/cutstone_block.md) at Build Table.
+
+## Used to make
+
+[Deep Locker](../crafting/deep_locker.md), [Pearl Inlay](../crafting/pearl_inlay.md).

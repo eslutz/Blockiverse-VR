@@ -7,9 +7,10 @@ namespace Blockiverse.Gameplay
     public static partial class ChunkMeshBuilder
     {
         internal static bool HasFixtureMesh(BlockId id) =>
+            SurfaceFind(id) || Furnishing(id) ||
             id == BlockRegistry.Glowwick || id == BlockRegistry.LumenLamp ||
             id == BlockRegistry.SparkFlare || id == BlockRegistry.Campfire ||
-            id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket;
+            id == BlockRegistry.PantryJar || id == BlockRegistry.ReedBasket || id == BlockRegistry.PondBasket;
 
         // Derive the fitting from the adjacent blocks so saves and joining peers
         // agree. A grounded or handheld light needs no hardware. Never anchor
@@ -68,7 +69,7 @@ namespace Blockiverse.Gameplay
         // Sixteenths of a cell, shared by the chunk, the held mesh and the icon baker.
         // All parts use the selected pack's existing atlas. No prefab, extra material
         // or separately cooked collider per fixture.
-        readonly struct FixtureMesh
+        readonly partial struct FixtureMesh
         {
             readonly List<Vector3> positions;
             readonly List<int> indices;
@@ -94,7 +95,9 @@ namespace Blockiverse.Gameplay
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
                 if (support != default) Mount(id, support, dark);
-                if (id == BlockRegistry.Campfire)
+                if (SurfaceFind(id)) DrawFind(id);
+                else if (Furnishing(id)) DrawFurniture(id);
+                else if (id == BlockRegistry.Campfire)
                 {
                     Box(id, 1, 0, 1, 14, 2, 14, .38f);
                     Box(dark, 1, 2, 3, 14, 2, 2, .16f);
@@ -151,11 +154,25 @@ namespace Blockiverse.Gameplay
                     Band(id, 9.5f, 7.5f, 9.5f, 6.25f, 1, .88f);
                     Band(id, 9.5f, 6.25f, 1, 4.25f, .88f, .03f);
                     Cap(id, 1, 4.25f, true);
-                    Box(id,  .5f, 9.5f, 7, 1.5f, 3.5f, 2);
-                    Box(id, 14, 9.5f, 7, 1.5f, 3.5f, 2);
-                    Box(id, .5f, 13, 7, 3.5f, 1.5f, 2);
-                    Box(id, 12, 13, 7, 3.5f, 1.5f, 2);
-                    Box(id, 2.5f, 14.5f, 7, 11, 1.5f, 2);
+                    if (id == BlockRegistry.PondBasket)
+                    {
+                        // Two raised rails and a weathered cord around the rim.
+                        Band(BlockRegistry.SmoothBranchwood, 5, 6.5f, 6, 6.75f, .24f, .38f);
+                        for (int rail = 2; rail <= 12; rail += 10)
+                        {
+                            Box(id, rail, 9.5f, 3, 1.5f, 2.5f, 1.5f);
+                            Box(id, rail, 9.5f, 11.5f, 1.5f, 2.5f, 1.5f);
+                            Box(BlockRegistry.SmoothBranchwood, rail, 12, 3, 1.5f, 1, 10);
+                        }
+                    }
+                    else
+                    {
+                        Box(id,  .5f, 9.5f, 7, 1.5f, 3.5f, 2);
+                        Box(id, 14, 9.5f, 7, 1.5f, 3.5f, 2);
+                        Box(id, .5f, 13, 7, 3.5f, 1.5f, 2);
+                        Box(id, 12, 13, 7, 3.5f, 1.5f, 2);
+                        Box(id, 2.5f, 14.5f, 7, 11, 1.5f, 2);
+                    }
                 }
                 return (positions.Count - first) / 4;
             }
@@ -266,7 +283,7 @@ namespace Blockiverse.Gameplay
                     {
                         uv = cap ? Window(uv, .42f, .42f, .16f, .16f) : Window(uv, .25f, .38f, .5f, .24f);
                     }
-                    else if (tile == BlockRegistry.ReedBasket)
+                    else if (tile == BlockRegistry.ReedBasket || tile == BlockRegistry.PondBasket)
                         uv = Window(uv, .05f, .14f, Mathf.Min(.9f, width / 12), height / 12);
                     BoxFace(offset, size, side, uv, glow, !cap && axis != 1 ? axis : -1);
                 }
@@ -319,7 +336,7 @@ namespace Blockiverse.Gameplay
                 // Keep painted medallions on the jar's belly and the braid on the basket's lip.
                 if (tile == BlockRegistry.PantryJar)
                     uv = Window(uv, .1f, up ? .79f : .01f, .8f, .075f);
-                else if (tile == BlockRegistry.ReedBasket)
+                else if (tile == BlockRegistry.ReedBasket || tile == BlockRegistry.PondBasket)
                     uv = Window(uv, .12f, .14f, .76f, .72f);
                 // An octagon splits into three convex quads sharing the first corner.
                 for (int start = 1; start <= 5; start += 2)

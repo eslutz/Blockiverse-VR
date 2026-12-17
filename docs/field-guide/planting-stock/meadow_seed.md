@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Planting stock](README.md)
 
-**Current development build · source reference**
-
 Planting stock for Grain Stalk.
 
 ## Where to find it

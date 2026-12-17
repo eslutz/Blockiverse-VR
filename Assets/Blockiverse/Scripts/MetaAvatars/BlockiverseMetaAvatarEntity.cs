@@ -28,6 +28,13 @@ namespace Blockiverse.MetaAvatars
     /// </summary>
     public sealed class BlockiverseMetaAvatarEntity : OvrAvatarEntity
     {
+        static readonly CAPI.ovrAvatar2JointType[] ArmJoints =
+        {
+            CAPI.ovrAvatar2JointType.LeftArmUpper, CAPI.ovrAvatar2JointType.LeftArmLower,
+            CAPI.ovrAvatar2JointType.LeftHandWrist, CAPI.ovrAvatar2JointType.RightArmUpper,
+            CAPI.ovrAvatar2JointType.RightArmLower, CAPI.ovrAvatar2JointType.RightHandWrist
+        };
+
         readonly List<OvrAvatarRenderable> bodyParts = new();
         AvatarLOD localLod;
         Shader errorShader;
@@ -166,6 +173,9 @@ namespace Blockiverse.MetaAvatars
             }
 
             configuredMode = mode;
+            // GPU skinning doesn't expose bone transforms by default.
+            // Register the six monitored joints before native creation.
+            if (isLocal) _criticalJointTypes = (CAPI.ovrAvatar2JointType[])ArmJoints.Clone();
             // Includes both views, Full body, all LODs/submeshes and Light quality.
             _creationInfo.renderFilters = CAPI.OvrAvatar2_DefaultLoadFiltersFullManifestation;
             SetActiveManifestation(_creationInfo.renderFilters.manifestationFlags);
@@ -225,8 +235,26 @@ namespace Blockiverse.MetaAvatars
             if (configuredMode != MetaAvatarPresentationMode.LocalFirstPerson)
                 return;
             OvrAvatarInputManagerBehavior resolvedInputManager = inputManager ?? ResolveInputManager();
+            if (resolvedInputManager is BlockiverseXriAvatarInputManager rig)
+                rig.LocalEntity = this;
             if (resolvedInputManager != null)
                 SetInputManager(resolvedInputManager);
+        }
+
+        internal bool TryArm(bool left, out AvatarArmReach arm)
+        {
+            arm = default;
+            if (!isActiveAndEnabled || !IsCreated || !HasJoints ||
+                configuredMode != MetaAvatarPresentationMode.LocalFirstPerson) return false;
+            int index = left ? 0 : 3;
+            var shoulder = GetSkeletonTransformByType(ArmJoints[index]);
+            var elbow = GetSkeletonTransformByType(ArmJoints[index + 1]);
+            var wrist = GetSkeletonTransformByType(ArmJoints[index + 2]);
+            if (shoulder == null || elbow == null || wrist == null) return false;
+            var space = transform;
+            arm = new AvatarArmReach(space.InverseTransformPoint(shoulder.position),
+                space.InverseTransformPoint(elbow.position), space.InverseTransformPoint(wrist.position));
+            return arm.Valid;
         }
 
         public bool TryLoadUserAvatar(ulong userId)

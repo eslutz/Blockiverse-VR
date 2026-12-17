@@ -4,27 +4,51 @@ using Blockiverse.Voxel;
 
 namespace Blockiverse.Npc
 {
+    public enum NpcMotion { Walk, Fly, Fresh, Brine, FreshBank, BrineBank, Ray, Glide }
+
     // One scratch space per host. No baked navigation mesh in a mineable world.
-    public sealed class NpcNavigation
+    public sealed partial class NpcNavigation
     {
         const int MaxNodes = 384;
         static readonly int[] Dx = { 0, 1, 0, -1 };
         static readonly int[] Dz = { 1, 0, -1, 0 };
         readonly VoxelWorld world;
         readonly BlockRegistry registry;
-        readonly Dictionary<BlockPosition, int> visited = new(MaxNodes);
-        readonly Node[] nodes = new Node[MaxNodes];
-        readonly int[] heap = new int[MaxNodes];
+        readonly Dictionary<BlockPosition, int> visited;
+        readonly Node[] nodes;
+        readonly int[] heap;
         int count, queued;
 
         struct Node
         {
             public BlockPosition cell, first;
-            public int cost, priority, slot;
+            public int cost, priority, slot, previous;
         }
 
-        public NpcNavigation(VoxelWorld world, BlockRegistry registry)
+        // In uniform daylight, reuse at most three more cells of a known
+        // path away from danger. There is no cache on a path to actual shade.
+        internal struct DaylightPath
         {
+            public BlockPosition next, after, last;
+            public int light;
+
+            public void Consume()
+            {
+                next = after;
+                after = last;
+                last = default;
+            }
+        }
+
+        internal DaylightPath Continuation { get; private set; }
+
+        public NpcNavigation(VoxelWorld world, BlockRegistry registry) : this(world, registry, MaxNodes) { }
+
+        NpcNavigation(VoxelWorld world, BlockRegistry registry, int capacity)
+        {
+            visited = new Dictionary<BlockPosition, int>(capacity);
+            nodes = new Node[capacity];
+            heap = new int[capacity];
             this.world = world;
             this.registry = registry;
         }
@@ -57,6 +81,47 @@ namespace Blockiverse.Npc
             if (p.Y < 1 || !Open(p) || !Open(Offset(p, 0, 1, 0))) return false;
             var floor = world.GetBlock(Offset(p, 0, -1, 0));
             return registry.Get(floor).HasGroundCollider && floor != BlockRegistry.Leafmoss;
+        }
+
+        // A walkable voxel can be a narrow step between solid walls.
+        // Wide creatures need space for their limbs when first appearing.
+        public bool SpawnClearance(BlockPosition feet, NpcKind kind)
+        {
+            if (!Passable(feet, kind.Motion())) return false;
+            if (kind is not (NpcKind.SlateRattler or NpcKind.Rootlurker or NpcKind.Vaultback)) return true;
+            for (int i = 0; i < 4; i++)
+            {
+                var side = Offset(feet, Dx[i], 0, Dz[i]);
+                if (!Open(side) || kind == NpcKind.Vaultback && !Open(Offset(side, 0, 1, 0))) return false;
+            }
+            return true;
+        }
+
+        // Recorded cave centres often sit at the bottom of a shallow pit.
+        // Follow real, walkable steps to the rim. Never jump a wall into
+        // another tunnel or choose a disconnected cell across a drop.
+        public bool FindRattlerFloor(BlockPosition start, out BlockPosition floor)
+        {
+            floor = start;
+            if (!Walkable(start)) return false;
+            if (SpawnClearance(start, NpcKind.SlateRattler)) return true;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!Step(start, Dx[i], Dz[i], out var side)) continue;
+                if (SpawnClearance(side, NpcKind.SlateRattler))
+                {
+                    floor = side;
+                    return true;
+                }
+                for (int j = 0; j < 4; j++)
+                    if (Step(side, Dx[j], Dz[j], out var next) && next != start &&
+                        SpawnClearance(next, NpcKind.SlateRattler))
+                    {
+                        floor = next;
+                        return true;
+                    }
+            }
+            return false;
         }
 
         public bool FindFloor(BlockPosition near, int radius, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
@@ -93,7 +158,13 @@ namespace Blockiverse.Npc
 
         // Supercover ray between cell centres. Check both sides of a corner:
         // a pair of touching walls cannot be used to reach through a diagonal.
-        public bool Clear(BlockPosition from, BlockPosition to, bool light = false)
+        public bool Clear(BlockPosition from, BlockPosition to, bool light = false) =>
+            Clear(world, registry, from, to, light);
+
+        // Read-only journal playback uses the same sight rule without
+        // allocating a navigation search or sending an interaction to the host.
+        public static bool Clear(VoxelWorld world, BlockRegistry registry, BlockPosition from, BlockPosition to,
+            bool light = false)
         {
             if (!world.Bounds.Contains(from) || !world.Bounds.Contains(to)) return false;
             int ax = Math.Abs(to.X - from.X), ay = Math.Abs(to.Y - from.Y), az = Math.Abs(to.Z - from.Z);
@@ -125,18 +196,21 @@ namespace Blockiverse.Npc
         // that is the only exit. A partial search still makes progress on long routes.
         public bool Next(BlockPosition start, BlockPosition goal, out BlockPosition step,
             HashSet<BlockPosition> occupied = null, Func<BlockPosition, int> light = null, int budget = 96,
-            BlockPosition? danger = null)
+            BlockPosition? danger = null, NpcMotion motion = NpcMotion.Walk)
         {
             step = start;
+            Continuation = default;
             if (light == null && start == goal) return false;
             count = queued = 0;
             visited.Clear();
-            Offer(start, start, 0, 0);
+            Offer(start, start, 0, 0, -1);
             int best = light == null ? Estimate(start, goal) : light(start);
             int distance = danger.HasValue ? Distance2(start, danger.Value) : 0;
-            BlockPosition fallback = start;
-            while (queued > 0 && budget-- > 0 && count < MaxNodes - 4)
+            int fallback = -1;
+            int choices = motion == NpcMotion.Walk ? 4 : 6;
+            while (queued > 0 && budget-- > 0 && count <= MaxNodes - choices)
             {
+                int current = heap[0];
                 Node n = Pop();
                 int score = light == null ? Estimate(n.cell, goal) : light(n.cell);
                 // On an evenly lit plain the nearest shadow can be beyond this
@@ -144,7 +218,7 @@ namespace Blockiverse.Npc
                 if (danger.HasValue && score <= best && Distance2(n.cell, danger.Value) > distance)
                 {
                     distance = Distance2(n.cell, danger.Value);
-                    fallback = n.first;
+                    fallback = current;
                 }
                 if (score < best)
                 {
@@ -152,24 +226,38 @@ namespace Blockiverse.Npc
                     step = n.first;
                     if (light == null ? score == 0 : score <= NpcCatalog.Dark) break;
                 }
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < choices; i++)
                 {
-                    if (!Step(n.cell, Dx[i], Dz[i], out var at)) continue;
+                    if (!Neighbor(n.cell, i, motion, out var at)) continue;
                     if (occupied != null && occupied.Contains(at) && n.cell == start) continue;
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3;
                     if (visited.TryGetValue(at, out int old) && (nodes[old].slot < 0 || nodes[old].cost <= cost)) continue;
                     if (light != null) cost += Math.Max(0, light(at) - NpcCatalog.Dark) * 2;
-                    Offer(at, n.cell == start ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0));
+                    Offer(at, n.cell == start ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0), current);
                 }
             }
-            if (step == start) step = fallback;
+            if (step == start && fallback >= 0)
+            {
+                step = nodes[fallback].first;
+                if (light != null)
+                {
+                    var path = new DaylightPath { light = best };
+                    for (int i = fallback; nodes[i].cell != step; i = nodes[i].previous)
+                    {
+                        path.last = path.after;
+                        path.after = path.next;
+                        path.next = nodes[i].cell;
+                    }
+                    Continuation = path;
+                }
+            }
             return step != start;
         }
 
         static int Estimate(BlockPosition a, BlockPosition b) =>
             10 * (Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z)) + 3 * Math.Abs(a.Y - b.Y);
 
-        void Offer(BlockPosition at, BlockPosition first, int cost, int priority)
+        void Offer(BlockPosition at, BlockPosition first, int cost, int priority, int previous)
         {
             int slot;
             if (visited.TryGetValue(at, out int i))
@@ -183,7 +271,7 @@ namespace Blockiverse.Npc
                 visited.Add(at, i);
                 slot = queued++;
             }
-            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority };
+            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous };
             while (slot > 0)
             {
                 int parent = (slot - 1) / 2;

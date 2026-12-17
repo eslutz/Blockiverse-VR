@@ -139,8 +139,11 @@ namespace Blockiverse.Tests.EditMode
             foreach (BlockDefinition definition in registry.All)
             {
                 bool leaves = definition.Id == BlockRegistry.Leafmoss;
-                bool inset = definition.Id == BlockRegistry.ReedBasket ||
-                    definition.Id == BlockRegistry.PantryJar || definition.Id == BlockRegistry.LumenLamp;
+                bool inset = definition.Id == BlockRegistry.ReedBasket || definition.Id == BlockRegistry.PondBasket ||
+                    definition.Id == BlockRegistry.PantryJar || definition.Id == BlockRegistry.LumenLamp ||
+                    definition.Id == BlockRegistry.BuildTable || definition.Id == BlockRegistry.ToolRack ||
+                    definition.Id == BlockRegistry.BellowsForge || definition.Id == BlockRegistry.PrepBoard ||
+                    definition.Id == BlockRegistry.MendBench;
                 if (inset || leaves)
                     Assert.That(definition.IsSolid, Is.True, definition.CanonicalId);
 

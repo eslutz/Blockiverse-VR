@@ -344,6 +344,9 @@ namespace Blockiverse.Survival
         // failures (e.g. hand-harvesting a 1–2 ResinKnot with room for exactly one).
         static ItemStack[] MaxDropsForTool(BlockHarvestRule rule, HarvestToolKind usedTool)
         {
+            if (rule.BlockId == BlockRegistry.Leafmoss)
+                return usedTool == HarvestToolKind.Sickle ? rule.Table.MaxStacks :
+                    new[] { rule.Drop, new ItemStack(ItemId.Sapling, 1) };
             if (!UsesDropTable(rule, usedTool))
                 return new[] { rule.Drop };
 
@@ -385,6 +388,14 @@ namespace Blockiverse.Survival
 
         ItemStack[] RollDrops(BlockHarvestRule rule, HarvestToolKind usedTool)
         {
+            // Saplings get exactly one independent roll per leaf. The sickle's usual
+            // best-of-two primary yield must not multiply this probability.
+            if (rule.BlockId == BlockRegistry.Leafmoss)
+            {
+                if (usedTool == HarvestToolKind.Sickle) return rule.Table.Roll(ref rngState);
+                ItemStack seedling = new DropTableEntry(ItemId.Sapling, 1, 1, .05f).Roll(ref rngState);
+                return seedling.IsEmpty ? new[] { rule.Drop } : new[] { rule.Drop, seedling };
+            }
             if (usedTool == HarvestToolKind.Sickle && rule.EffectiveTool == HarvestToolKind.Sickle)
             {
                 // Double-roll: roll twice, keep the primary drop with the higher count.

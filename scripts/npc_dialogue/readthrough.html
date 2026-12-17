@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice tests · Blockiverse</title>
+<style>
+:root{--ink:#fff4df;--gold:#ebc784;--mint:#a1dfcf;--dim:#b2c6c6;--edge:#37545a;--base:#0d1d22;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at 35% 0%,#214049,transparent 65%),var(--base);min-height:100vh;color:var(--ink);font:17px/1.5 system-ui,sans-serif;margin:0}
+header,main,footer{margin:auto;width:min(1160px,93%)}
+header,nav,.title,.actions,.voice,.controls,.tile{display:flex;align-items:center}
+header{min-height:72px;gap:18px;justify-content:space-between;border-bottom:1px solid var(--edge);flex-wrap:wrap;padding:16px 0}
+nav{gap:20px}
+.logo,.eyebrow{letter-spacing:.16em;font-size:13px;font-weight:700;color:var(--gold);text-transform:uppercase}
+a{color:var(--mint);text-underline-offset:4px}nav a{text-decoration:none;font-size:15px;font-weight:600}a:hover{color:var(--ink)}
+h1,h2,p,blockquote{margin:0}h1,h2,blockquote{font:normal clamp(28px,4.2vw,51px)/1.16 Georgia,serif;letter-spacing:-.025em}
+.title{gap:14px;justify-content:space-between;flex-wrap:wrap;margin:30px 0 20px}
+.title p{font-size:16px;margin-top:8px;color:var(--dim)}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--edge);background:#172e34;padding:9px 14px;font-size:15px;border-radius:8px;min-height:43px}
+button:hover,select:hover,.tile:hover{background:#28464b}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{border-color:var(--mint);background:#214341;color:var(--mint)}
+button.primary{background:var(--mint);font-weight:700;color:#123335;border-color:var(--mint)}
+button.primary:hover{background:#cff6e8}
+#cast{display:grid;gap:8px;grid-template-columns:repeat(10,1fr)}
+.tile{gap:5px;padding:7px 5px;flex-direction:column;font-weight:600;background:#13282e}
+.tile img{width:min(100%,66px);aspect-ratio:1;object-fit:cover;object-position:50% 35%;border-radius:50%;background:#22393d}
+.panel{display:grid;grid-template-columns:31% minmax(0,1fr);border:1px solid var(--edge);border-radius:14px;overflow:hidden;margin-top:19px;background:#10242a}
+.person{display:flex;flex-direction:column;background:linear-gradient(#29464c,#1b353b);text-align:center;padding:24px 15px 0;min-height:406px}
+h2{font-size:32px}
+#portrait{display:block;width:100%;height:290px;object-fit:contain;margin-top:auto;filter:drop-shadow(0 6px 14px #0f202759)}
+#role{font-size:15px;color:var(--mint);margin:4px auto 10px}
+.session{padding:27px 30px 20px}
+.controls,.actions{flex-wrap:wrap;gap:10px}.controls{margin:19px 0 8px}
+blockquote{font-size:clamp(23px,2.7vw,34px);margin-bottom:20px}
+.modes{display:flex;gap:7px}.modes[hidden],.session [hidden]{display:none}
+#rows.match .voice{min-height:58px}
+.match .quote{flex:2;line-height:1.33;font-size:16px;text-wrap:pretty}
+.match .stamp{display:block;color:var(--mint);font-size:13px;font-weight:650;letter-spacing:.02em}
+#rows.match .voice:nth-child(even){border-top:none;margin-bottom:10px}
+#rows.match .voice:last-child{margin-bottom:0}
+@media(max-width:580px){.match .shape{display:none}.match .quote{font-size:15px}.match .voice{padding:7px 0}}
+.voice{border-top:1px solid var(--edge);gap:14px;min-height:73px}
+.voice>button{width:84px;font-weight:700}
+.voice.moving button{color:#122829;background:var(--gold)}
+.voice select,.answer{width:126px;font-size:15px}
+.voice select{padding:8px;background:#162e34}
+.answer{text-transform:capitalize;color:var(--mint);font-weight:650}
+.answer small{display:block;text-transform:none;color:var(--dim);font-weight:400}
+.time{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.shape{position:relative;flex:1;min-width:0;height:48px}
+.shape svg{width:100%;position:absolute;inset:0;overflow:hidden;height:100%}
+.shape .played{clip-path:inset(0 100% 0 0)}
+#feedback{min-height:22px;color:var(--dim);font-size:14px}
+footer{color:var(--dim);font-size:14px;padding:20px 0 40px}
+@media(max-width:840px){
+ #cast{grid-template-columns:repeat(5,1fr)}
+ .tile{flex-direction:row;justify-content:center;padding:6px 5px;font-size:14px}.tile img{width:32px}
+ .panel{grid-template-columns:1fr}.person{min-height:auto;flex-direction:row-reverse;gap:16px;align-items:center;text-align:left;justify-content:end;padding:6px 20px 0}
+ #portrait{height:88px;width:88px}h2{font-size:26px}#role{margin:0}.session{padding:20px}
+}
+@media(max-width:590px){
+ header,nav{gap:12px}nav a{font-size:13px}.logo{font-size:11px}.title{margin:20px 0 15px}
+ .tile{flex-direction:column;font-size:13px}.tile img{width:min(45px,100%)}#cast{gap:5px}
+ .voice{gap:8px}.voice>button{width:56px;padding:5px;font-size:14px}.voice select,.answer{width:99px;font-size:13px}
+ .time{display:none}.session{padding:15px}.person{padding-left:15px}
+ .controls button{font-size:14px;padding:8px}.controls{gap:6px}
+}
+</style>
+</head>
+<body>
+<header><div class="logo">Blockiverse</div><nav><a id="library" href="Voices.html">Voice library</a><a href="Dialogue.html">Animated auditions</a></nav></header>
+<main>
+<div class="title"><div><h1 id="title">One line, three readings</h1>
+<p id="intro">Listen for delight, hurt and firmness. Pick a mood for each take before revealing the directions.</p></div>
+<div class="modes" id="modes" role="group" aria-label="Listening test" hidden>
+<button id="blind" aria-pressed="true">Blind listening</button>
+<button id="match" aria-pressed="false">Voice match</button></div></div>
+<div id="cast" aria-label="Choose a resident"></div>
+<div class="panel">
+<section class="person"><div><h2 id="who"></h2><p id="role"></p></div><img id="portrait" alt=""></section>
+<section class="session">
+<blockquote id="line"></blockquote><div id="rows"></div>
+<div class="controls"><button class="primary" id="playAll">Play all three</button><button id="show">Reveal directions</button><button id="shuffle">Shuffle</button><button id="next">Next resident →</button></div>
+<p id="feedback" role="status" aria-live="polite"></p>
+</section></div>
+<audio id="player" preload="none"></audio>
+</main>
+<footer>All voices are synthesized locally. The test lines were written for this session. Your picks stay in this tab.</footer>
+<script>
+'use strict';
+const {people,words}=/*READINGS*/;
+const $=id=>document.getElementById(id);
+const player=$('player'),states=new Map(),tiles=new Map();
+let person=null,state=null,index=-1,sequence=false,animation,matching=false;
+const blindIntro=$('intro').textContent;
+const canMatch=people.every(p=>p.matches?.length===4);
+$('modes').hidden=!canMatch;
+function mode(match){
+ stop();
+ matching=match&&canMatch;
+ $('title').textContent=matching?'Does the voice carry over?':'One line, three readings';
+ $('intro').textContent=matching?'Each pair starts with a game recording. Then the same PC voice reads a new test line in that mood.':blindIntro;
+ $('match').setAttribute('aria-pressed',String(matching));
+ $('blind').setAttribute('aria-pressed',String(!matching));
+ $('line').hidden=$('show').hidden=$('shuffle').hidden=matching;
+ $('rows').classList.toggle('match',matching);
+ if(person)select(person);
+}
+$('blind').onclick=()=>mode(false);
+$('match').onclick=()=>mode(true);
+$('line').textContent='“'+words+'”';
+const names=['Delighted','Hurt','Firm'];
+function make(type,text=''){const node=document.createElement(type);node.textContent=text;return node}
+function fresh(p){
+ const order=[...p.takes];
+ for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+ const last=states.get(p.id)?.order;
+ if(last&&order.every((t,i)=>t.tone===last[i].tone))order.push(order.shift());
+ return {order,guesses:order.map(()=>''),open:false};
+}
+function tile(p){
+ const b=make('button');b.className='tile';const img=make('img');img.src=p.image;img.alt='';
+ b.append(img,make('span',p.name.split(' ')[0]));b.setAttribute('aria-label',p.name);
+ b.onclick=()=>select(p);tiles.set(p.id,b);$('cast').append(b);
+}
+function graph(values){
+ const holder=make('div');holder.className='shape';holder.setAttribute('aria-hidden','true');
+ const ns='http://www.w3.org/2000/svg';
+ for(const style of ['unplayed','played']){
+  const chart=document.createElementNS(ns,'svg');
+  chart.setAttribute('viewBox','0 0 '+values.length*5+' 48');chart.setAttribute('preserveAspectRatio','none');chart.classList.add(style);
+  const bars=document.createElementNS(ns,'path');
+  bars.setAttribute('d',values.map((v,i)=>'M'+(i*5+2)+' '+(24-v/2)+'v'+v).join(' '));
+  bars.setAttribute('stroke-width',3);bars.setAttribute('stroke',style==='played'?'#ebc784':'#78a9a6');
+  chart.append(bars);holder.append(chart);
+ }
+ return holder;
+}
+function rows(){
+ $('rows').replaceChildren();
+ for(const [i,t] of state.order.entries()){
+  const letter='ABCD'[i],row=make('div'),play=make('button','▶  '+letter);
+  row.className='voice';play.setAttribute('aria-label','Play take '+letter);
+  play.onclick=()=>index===i?stop():listen(i,false);
+  const time=make('span',t.seconds.toFixed(1)+' s');time.className='time';
+  row.append(play);
+  if(matching){
+   const quote=make('span');quote.className='quote';
+   const stamp=make('span',t.source+' · '+t.tone);stamp.className='stamp';
+   quote.append(stamp,document.createTextNode('“'+t.words+'”'));
+   row.append(quote);
+   play.setAttribute('aria-label','Play take '+letter+', '+stamp.textContent);
+  }
+  row.append(graph(t.shape),time);
+  if(!matching&&state.open){
+   const answer=make('div',t.tone);answer.className='answer';
+   if(state.guesses[i])answer.append(make('small','Pick · '+state.guesses[i]));
+   row.append(answer);
+  }else if(!matching){
+   const pick=make('select');pick.setAttribute('aria-label','Mood for take '+letter);
+   pick.add(new Option('Mood…',''));for(const name of names)pick.add(new Option(name,name));
+   pick.value=state.guesses[i];pick.onchange=()=>{state.guesses[i]=pick.value};
+   row.append(pick);
+  }
+  $('rows').append(row);
+ }
+ $('show').textContent=state.open?'Hide directions':'Reveal directions';
+ $('feedback').textContent=matching?'Listen for the voice, accent and pacing across each pair. No microphone or live service is used.':state.open?'Shuffle for a fresh order, or compare the next resident.':'Play a take again to compare timing and emphasis.';
+}
+function stop(){
+ player.onended=null;player.pause();cancelAnimationFrame(animation);
+ if(index>=0){
+  const row=$('rows').children[index],b=row.firstElementChild;
+  row.classList.remove('moving');b.textContent='▶  '+'ABCD'[index];b.setAttribute('aria-label','Play take '+'ABCD'[index]+(matching?', '+row.querySelector('.stamp').textContent:''));
+  row.querySelector('.played').style.clipPath='';
+ }
+ index=-1;sequence=false;$('playAll').textContent=matching?'Play all four':'Play all three';
+}
+function listen(i,all){
+ stop();index=i;sequence=all;
+ if(all)$('playAll').textContent='Stop';
+ const row=$('rows').children[i],b=row.firstElementChild,bar=row.querySelector('.played');
+ b.textContent='■  '+'ABCD'[i];b.setAttribute('aria-label','Stop take '+'ABCD'[i]);row.classList.add('moving');
+ function progress(){
+  const amount=player.duration?Math.min(1,player.currentTime/player.duration):0;
+  bar.style.clipPath='inset(0 '+(100-100*amount)+'% 0 0)';animation=requestAnimationFrame(progress);
+ }
+ player.src=state.order[i].audio;
+ player.onended=()=>all&&i+1<state.order.length?listen(i+1,true):stop();
+ player.play().catch(e=>{if(e.name!=='AbortError'){stop();$('feedback').textContent='Playback unavailable. Try a different browser.'}});
+ progress();
+}
+function select(p){
+ stop();person=p;
+ if(!states.has(p.id))states.set(p.id,fresh(p));
+ state=matching?{order:p.matches}:states.get(p.id);
+ for(const [id,b] of tiles)b.setAttribute('aria-pressed',String(id===p.id));
+ $('who').textContent=p.name;$('role').textContent=p.role+' · '+p.age;$('portrait').src=p.image;
+ $('library').href='Voices.html#'+p.id;rows();
+}
+$('playAll').onclick=()=>sequence?stop():listen(0,true);
+$('show').onclick=()=>{stop();state.open=!state.open;rows()};
+$('shuffle').onclick=()=>{stop();states.set(person.id,fresh(person));select(person)};
+$('next').onclick=()=>select(people[(people.indexOf(person)+1)%people.length]);
+people.forEach(tile);mode(location.hash==='#match');select(people.find(p=>location.hash==='#'+p.id)||people[0]);
+</script>
+</body></html>

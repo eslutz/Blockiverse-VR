@@ -121,11 +121,12 @@ silently defaulting.
 
 ### Server-side security posture is honest but not complete
 
-The approval payload checks protocol v7, game version, world-save schema and registry
+The approval payload checks protocol v8, game version, world-save schema and registry
 hashes. The compiled-in key provides a compatibility check only. Clients and servers must
 update together. Gameplay messages carry inventory actions, held item state,
 ground items, station and container visits, population snapshots, the recipient's
-journal updates and authoritative feedback.
+journal updates, private relationship and pricing feedback. Multiplayer uses the host’s
+per-player service decisions. The solo romance and speech pilot are unavailable in network sessions.
 
 ### Authentication and encryption: challenge-response, platform identity, ACME TLS
 

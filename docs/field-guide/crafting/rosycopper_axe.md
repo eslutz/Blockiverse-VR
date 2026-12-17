@@ -1,13 +1,15 @@
 # Rosycopper Axe
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Bellows Forge**
 
 Harvest timber efficiently.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Bellows Forge | Rosycopper Axe ×1 | Instant | Rosycopper Bar ×3, Stout Pole ×2 |
+| Bellows Forge | Rosycopper Axe ×1 | Instant | [Rosycopper Bar](../crafting-materials/rosycopper_bar.md) ×3, [Stout Pole](../crafting-materials/stout_pole.md) ×2 |

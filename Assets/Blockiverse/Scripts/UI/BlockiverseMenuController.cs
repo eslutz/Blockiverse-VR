@@ -26,6 +26,7 @@ namespace Blockiverse.UI
         [SerializeField] MonoBehaviour serializedInputRig;
         IBlockiverseInputRig inputRig;
         bool HasLiveInputRig => inputRig != null && (inputRig is not UnityEngine.Object owner || owner != null);
+        internal IHudGrabSource HudGrabSource => HasLiveInputRig ? inputRig as IHudGrabSource : null;
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal bool CanUseSupportWrist => HasLiveInputRig && inputRig.CanUseSupportWrist;
         readonly BlockiverseRuntimeState.Publisher runtimeState = new();
@@ -222,11 +223,22 @@ namespace Blockiverse.UI
                 MenuActions.GameplayScreens(survivalSync != null && survivalSync.Journal != null));
         }
 
+        bool CanViewNpcMemories()
+        {
+#if BLOCKIVERSE_ALPHA_DIALOGUE
+            return !InMultiplayerGameplay && NpcStoryInvite.ReadAlpha() != null;
+#elif DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
+            return !InMultiplayerGameplay;
+#else
+            return false;
+#endif
+        }
+
         void RefreshSettingsMenu()
         {
             string title = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.TitleSettings);
             frontend?.SetActionMenu(
-                MenuActions.SettingsScreen, title, MenuActions.Settings(DebugOverlayEnabled));
+                MenuActions.SettingsScreen, title, MenuActions.Settings(DebugOverlayEnabled, CanViewNpcMemories()));
         }
 
         // Reads through to the comfort settings, which own the persisted flag. False when they are
@@ -309,6 +321,7 @@ namespace Blockiverse.UI
 
             if (HasLiveInputRig)
             {
+                if (inputRig is IConversationInput conversation) conversation.InConversation = false;
                 inputRig.MenuPressed.RemoveListener(OnMenuPressed);
                 inputRig.ScreensPressed.RemoveListener(OnScreensPressed);
                 inputRig.HotbarNextPressed.RemoveListener(OnHotbarNextPressed);
@@ -374,12 +387,15 @@ namespace Blockiverse.UI
         }
 
         internal int FocusedNpcId { get; private set; }
+        internal bool ViewingNpcMemories { get; private set; }
 
         void OnNpcFocused(int id)
         {
             if (!isActiveAndEnabled || !CanOpenScreensHub()) return;
+            ViewingNpcMemories = false;
             FocusedNpcId = id;
-            router.PushScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
+            // A direct encounter owns only interaction, not simulation time.
+            router.PushScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: id == 0));
         }
 
         void OnStationOpen(BlockPosition position, CraftingStation type)
@@ -686,6 +702,14 @@ namespace Blockiverse.UI
                 case MenuActions.SettingsOpenComfort:
                     router.PushScreen(new ScreenRoute(MenuActions.ComfortSettingsScreen, pauseGame: true));
                     break;
+#if (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE
+                case MenuActions.SettingsMemories:
+                    if (!CanViewNpcMemories()) break;
+                    FocusedNpcId = 0;
+                    ViewingNpcMemories = true;
+                    router.PushScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
+                    break;
+#endif
                 case MenuActions.SettingsOpenAudio:
                     router.PushScreen(new ScreenRoute(MenuActions.AudioSettingsScreen, pauseGame: true));
                     break;
@@ -795,6 +819,9 @@ namespace Blockiverse.UI
             // session and are world fixtures in the title mini-world, so movement stays free
             // in both. Block editing remains gated by AllowWorldInput while a menu has focus.
             // Only the world-loading transition (rig being repositioned) blocks locomotion.
+            if (inputRig is IConversationInput conversation)
+                conversation.InConversation = router.ActiveScreen.ScreenId == MenuActions.PeopleScreen &&
+                    !router.ActiveScreen.PauseGame;
             bool isWorldLoading = string.Equals(router.ActiveScreen.ScreenId, MenuActions.WorldLoadingScreen, StringComparison.Ordinal);
             if (!isWorldLoading)
                 inputRig.LocomotionSuppressed = false;

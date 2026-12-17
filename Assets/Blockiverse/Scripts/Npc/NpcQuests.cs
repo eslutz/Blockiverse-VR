@@ -18,57 +18,50 @@ namespace Blockiverse.Npc
             NpcQuest.Home => "Befriend two tuftbacks with grain. Pair them at home and wait for a birth at dawn.",
             NpcQuest.Light => "Visit the kiln yard with a glass shard. Bring two glass shards and a lumen crystal to Clara.",
             NpcQuest.Rescue => "Light the three markers beside the kiln yard and meet the salvage crew there at night.",
+            NpcQuest.EmptyTable => "Collect the marked pack beside the market road, then bring it to Mara.",
+            NpcQuest.Windows => "Light all three marked windows and meet Owen at the inn after dark.",
+            NpcQuest.Waterline => "Plant Brook Ribbon in the shallows, trim your own first crop and bring a clipping to Tess.",
+            NpcQuest.Passage => "Mark the dry exit at the dock with a pole, then light three points along the bank.",
             _ => "Light the three garden markers at Mossroot, then meet Clara or Della there in the evening."
         };
 
         public static BlockPosition Marker(BlockPosition center, NpcQuest quest, int index) =>
+            // Two front sills and the back window. Keep the entrance and
+            // the two market walks clear, including after the lamps are lit.
+            quest == NpcQuest.Windows ? Offset(center, index == 0 ? -2 : 2, 0, index == 2 ? 8 : 0) :
+            quest == NpcQuest.Passage ? Offset(center, 0, 0, 3 * (index - 1)) :
             quest == NpcQuest.Lanterns ? Offset(center, 5 * (index - 1), 0, 3) :
             quest == NpcQuest.Rescue ? Offset(center, -4 + index * 4, 0, 4) :
             Offset(center, -4 + index * 4, 0, -3);
 
-        public static string Offer(NpcKind kind) => kind switch
-        {
-            NpcKind.Nell => "1 resin knot → 3 glowwicks",
-            NpcKind.Bram => "2 clay lumps → 1 fired brick",
-            NpcKind.Iri => "1 glass shard → 2 spark flares",
-            NpcKind.Della => "2 reed fibers → 1 grain bundle",
-            NpcKind.Clara => "2 glass shards → 1 clearpane glass",
-            _ => "1 fiber cord → 1 field bandage"
-        };
-
-        static NpcResult Trade(NpcKind kind, Inventory bag)
-        {
-            var (cost, count, output, quantity) = kind switch
-            {
-                NpcKind.Nell => (ItemId.ResinKnot, 1, ItemId.Glowwick, 3),
-                NpcKind.Bram => (ItemId.ClayLump, 2, ItemId.FiredBrick, 1),
-                NpcKind.Iri => (ItemId.GlassShard, 1, ItemId.SparkFlare, 2),
-                NpcKind.Della => (ItemId.ReedFiber, 2, ItemId.GrainBundle, 1),
-                NpcKind.Clara => (ItemId.GlassShard, 2, ItemId.ClearpaneGlass, 1),
-                _ => (ItemId.FiberCord, 1, ItemId.FieldBandage, 1)
-            };
-            var staged = bag.Copy();
-            if (!staged.Remove(cost, count)) return NpcResult.No("You need " + count + " × " + ItemRegistry.Default.Get(cost).Name + ".");
-            if (!staged.TryAddAll(new ItemStack(output, quantity))) return NpcResult.No("Make room in your pack.");
-            bag.RestoreFrom(staged);
-            return NpcResult.Yes("Traded for " + quantity + " × " + ItemRegistry.Default.Get(output).Name + ".", true);
-        }
-
         public static string Destination(NpcQuest quest) => quest switch
         {
+            NpcQuest.EmptyTable => WorldSites.LostPack,
+            NpcQuest.Windows => WorldSites.Inn,
+            NpcQuest.Waterline => WorldSites.Landing,
+            NpcQuest.Passage => WorldSites.Dock,
             NpcQuest.Sundown => WorldSites.Shelter,
             NpcQuest.Lanterns or NpcQuest.Home => WorldSites.Village,
             _ => WorldSites.Kiln
         };
 
         public static bool HasLightPath(NpcQuest quest) =>
-            quest == NpcQuest.Lanterns || quest == NpcQuest.Sundown || quest == NpcQuest.Rescue;
+            quest == NpcQuest.Lanterns || quest == NpcQuest.Sundown || quest == NpcQuest.Rescue ||
+            quest == NpcQuest.Windows || quest == NpcQuest.Passage;
 
         // Generated lamps and carried light never substitute for the three placed path lights.
-        public static bool MarkerLit(VoxelWorld world, BlockPosition marker)
+        public static bool MarkerLit(VoxelWorld world, BlockPosition marker, int radius = 1,
+            System.Collections.Generic.IReadOnlyList<GardenView> visibleBeds = null)
         {
-            for (int x = -1; x <= 1; x++)
-            for (int z = -1; z <= 1; z++)
+            if (visibleBeds != null)
+                for (int i = 0; i < visibleBeds.Count; i++)
+                {
+                    var bed = visibleBeds[i];
+                    if (bed.Kind == GardenKind.WaterproofStakeLamp && StakeAt(GardenCatalog.Up(bed.Floor), marker, radius))
+                        return true;
+                }
+            for (int x = -radius; x <= radius; x++)
+            for (int z = -radius; z <= radius; z++)
             for (int y = -1; y <= 2; y++)
             {
                 var at = Offset(marker, x, y, z);
@@ -83,22 +76,35 @@ namespace Blockiverse.Npc
             return false;
         }
 
+        static bool StakeAt(BlockPosition p, BlockPosition marker, int radius) =>
+            Math.Abs(p.X - marker.X) <= radius && Math.Abs(p.Z - marker.Z) <= radius &&
+            p.Y >= marker.Y - 1 && p.Y <= marker.Y + 2;
+
         bool ThreeLights(BlockPosition center, NpcQuest quest)
         {
+            int radius = quest == NpcQuest.Windows ? 0 : 1;
             for (int i = 0; i < LightPathCount; i++)
-                if (!MarkerLit(world, Marker(center, quest, i))) return false;
+            {
+                var at = Marker(center, quest, i);
+                if (MarkerLit(world, at, radius)) continue;
+                bool staked = false;
+                foreach (var stake in stakes)
+                    if (StakeAt(stake, at, radius)) { staked = true; break; }
+                if (!staked) return false;
+            }
             return true;
         }
 
         void Observe(NpcPlayer player, NpcProfile p)
         {
-            int oldSeen = p.seen, oldObjectives = p.objectives, oldProgress = p.trailProgress, oldSlot = p.bodySlot;
+            ulong oldSeen = p.seen;
+            int oldObjectives = p.objectives, oldProgress = p.trailProgress, oldSlot = p.bodySlot;
             if (p.bodySlot >= 0 && (player.Bag == null || p.bodySlot >= player.Bag.SlotCount ||
                 FieldGear.GuardPercent(player.Bag.GetSlot(p.bodySlot).ItemId) == 0)) p.bodySlot = -1;
             foreach (var a in actors)
             {
-                if (p.Knows(a.kind) || a.kind.Worker() || Distance2(a.Feet, player.Feet) > (a.kind.Named() ? 16 : 100)) continue;
-                if (nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.Feet, 0, 1, 0), true)) p.seen |= 1 << (int)a.kind;
+                if (p.Knows(a.kind) || Distance2(a.Feet, player.Feet) > (a.kind.Named() ? 16 : 100)) continue;
+                if (nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.Feet, 0, 1, 0), true)) p.seen |= 1UL << (int)a.kind;
             }
             if (Distance2(player.Feet, yard) <= 9 * 9)
             {
@@ -126,14 +132,26 @@ namespace Blockiverse.Npc
             if (p.Started(NpcQuest.Lanterns) && !p.Achieved(NpcQuest.Lanterns) && GardenHours(phase) &&
                 Distance2(player.Feet, village) <= 144 && ThreeLights(village, NpcQuest.Lanterns))
                 p.Mark(NpcQuest.Lanterns);
+            if (p.Started(NpcQuest.Windows) && !p.Achieved(NpcQuest.Windows) && WorldConstants.IsNight(phase) &&
+                Distance2(player.Feet, inn) <= 64 && ThreeLights(inn, NpcQuest.Windows)) p.Mark(NpcQuest.Windows);
+            if (p.Started(NpcQuest.Passage) && !p.Achieved(NpcQuest.Passage) && (p.trailProgress & 2) != 0 &&
+                Distance2(player.Feet, dock) <= 100 && ThreeLights(dock, NpcQuest.Passage)) p.Mark(NpcQuest.Passage);
+            if (p.Started(NpcQuest.Waterline) && (p.gardenProgress & 6) == 6 &&
+                player.Bag?.CountOf(ItemId.BrookRibbonReed) > 0) p.Mark(NpcQuest.Waterline);
             if (oldSeen != p.seen || oldObjectives != p.objectives || oldProgress != p.trailProgress || oldSlot != p.bodySlot)
                 ProfileChanged?.Invoke(p.key);
         }
 
         public NpcResult Request(NpcPlayer player, int id, NpcRequest request)
         {
-            if (player.Bag == null || !world.Bounds.Contains(player.Feet) || request > NpcRequest.Restore ||
+            if (player.Bag == null || !world.Bounds.Contains(player.Feet) || request > NpcRequest.Last ||
                 !profiles.TryGetValue(player.Key, out var p)) return NpcResult.No("Wait for the world to be ready.");
+            if (request == NpcRequest.CancelVisit && id == 0 && EligibleSolo(player) && p.visit.Active)
+            {
+                CancelVisit(p);
+                ProfileChanged?.Invoke(p.key);
+                return NpcResult.Yes("Visit canceled.");
+            }
             if (request == NpcRequest.EquipGuard)
             {
                 if (id < -1 || id >= player.Bag.SlotCount || (id >= 0 &&
@@ -142,6 +160,24 @@ namespace Blockiverse.Npc
                 p.bodySlot = id;
                 ProfileChanged?.Invoke(p.key);
                 return NpcResult.Yes(id < 0 ? "Guard removed." : "Guard equipped.");
+            }
+            if (request == NpcRequest.Table || request == NpcRequest.MarkExit)
+            {
+                bool recover = request == NpcRequest.Table;
+                var at = recover ? pack : dock;
+                var story = recover ? NpcQuest.EmptyTable : NpcQuest.Passage;
+                if (!p.Started(story) || p.Achieved(story) || Distance2(player.Feet, at) > 9 ||
+                    !nav.Walkable(at) || !nav.Clear(Offset(player.Feet, 0, 1, 0), at))
+                    return NpcResult.No("Stand by the marked spot on dry ground.");
+                if (recover) p.Mark(story);
+                else
+                {
+                    if ((p.trailProgress & 2) != 0 || !player.Bag.Remove(ItemId.StoutPole, 1))
+                        return NpcResult.No("One stout pole marks the exit.");
+                    p.trailProgress |= 2;
+                }
+                ProfileChanged?.Invoke(p.key);
+                return NpcResult.Yes(recover ? "Pack recovered. Take it to Mara." : "Dry exit marked.", !recover);
             }
             if (request == NpcRequest.Restore)
             {
@@ -164,7 +200,7 @@ namespace Blockiverse.Npc
                 if (a.id != id || a.kind.Worker()) continue;
                 if (Distance2(a.Feet, player.Feet) > NpcCatalog.Reach * NpcCatalog.Reach ||
                     !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.Feet, 0, 1, 0))) break;
-                p.seen |= 1 << (int)a.kind;
+                p.seen |= 1UL << (int)a.kind;
                 if (request == NpcRequest.Strike)
                 {
                     lightCache.Clear();
@@ -172,7 +208,18 @@ namespace Blockiverse.Npc
                 }
                 var result = a.kind.Animal() ? Care(a, player, p, request) : a.kind.Named() ?
                     Talk(a, player, p, request) : NpcResult.No("Keep your distance.");
-                if (result.Accepted) ProfileChanged?.Invoke(p.key);
+                if (result.Accepted)
+                {
+                    if (a.kind.Named())
+                    {
+                        var feelings = p.Feelings(a.kind);
+                        if (request is not (NpcRequest.GiveSpace or NpcRequest.Quest or NpcRequest.Together or
+                            NpcRequest.Deliver or NpcRequest.Leave or NpcRequest.Friendly or NpcRequest.Dismiss))
+                            feelings.givingSpace = false;
+                        Reconsider(p, a.kind);
+                    }
+                    ProfileChanged?.Invoke(p.key);
+                }
                 return result;
             }
             return NpcResult.No("Move closer and keep a clear line of sight.");
@@ -180,14 +227,48 @@ namespace Blockiverse.Npc
 
         NpcResult Talk(NpcActor a, NpcPlayer player, NpcProfile p, NpcRequest request)
         {
-            int index = (int)a.kind;
-            if (request == NpcRequest.Trade) return Trade(a.kind, player.Bag);
-            if (request == NpcRequest.Quest) return Quest(p, (NpcQuest)index, player);
+            var state = p.Feelings(a.kind);
+            var resident = ResidentProfile.For(a.kind);
+            if (request == NpcRequest.Quest) return Quest(a.kind, p, resident.Quest, player);
             if (request == NpcRequest.Together && (a.kind == NpcKind.Della || a.kind == NpcKind.Clara))
-                return Quest(p, NpcQuest.Lanterns, player);
+                return Quest(a.kind, p, NpcQuest.Lanterns, player);
+            // Returning the key is always allowed, even if Owen now refuses new bookings.
+            if (a.kind == NpcKind.Owen && request == NpcRequest.CheckOut)
+            {
+                if (!p.stayingAtInn) return NpcResult.No("I’ve got your key here already.");
+                p.stayingAtInn = false;
+                return NpcResult.Yes("I’ll hang your key up. Safe travels, now.");
+            }
+            if (state.Standing == Bond.Hostile && request is NpcRequest.Trade or NpcRequest.Invite or
+                NpcRequest.Mend or NpcRequest.Provisions or NpcRequest.Supper or NpcRequest.Meal or NpcRequest.RestAtInn or NpcRequest.Rumor)
+                return NpcResult.No(NpcLines.Refuse(a.kind));
+            if ((a.kind == NpcKind.Mara && request == NpcRequest.Supper) ||
+                (a.kind == NpcKind.Owen && request == NpcRequest.Provisions))
+                return Trade(a.kind, p, player.Bag, kitchen: true);
+            if (a.kind == NpcKind.Mara && request == NpcRequest.Rumor)
+            {
+                if (sites.Landmarks.Count == 0) return NpcResult.No("Quiet night. No news yet.");
+                var site = sites.Landmarks[(day + (p.Done(NpcQuest.EmptyTable) ? 1 : 0)) % sites.Landmarks.Count];
+                return NpcResult.Yes("Check the route board. Someone’s been out exploring.\n" + site.Id.Replace('_', ' ') + "  " + site.Feet);
+            }
+            if (a.kind == NpcKind.Owen && request == NpcRequest.RestAtInn)
+            {
+                if (!p.Done(NpcQuest.Windows)) return NpcResult.No("Help me light the inn first.");
+                if (!sites.TryInnBed(out var bed) || !WorldSites.UsableBed(world, bed))
+                    return NpcResult.No("Check the bed by the back window. It needs a bedroll and room to stand.");
+                p.stayingAtInn = true;
+                return NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.\nRespawn at Bedroll now favors the inn. Check out with Owen to change back.");
+            }
+            if (request == NpcRequest.Trade)
+            {
+                if (a.kind == NpcKind.Tess && (p.gardenProgress & 1) == 0)
+                    return NpcResult.No("Find a natural bed at the landing first.");
+                return Trade(a.kind, p, player.Bag);
+            }
             if (request == NpcRequest.Mend && a.kind == NpcKind.Bram)
             {
                 var repair = MendBenchRepair.TryRepair(ItemRegistry.Default, player.Bag, player.EquippedSlot, CraftingStation.MendBench);
+                if (repair.Succeeded) state.Apply(a.kind, Deed.Craft, day);
                 return repair.Succeeded ? NpcResult.Yes("Good as a new morning.", true) :
                     NpcResult.No("Select worn gear and bring its matching material.");
             }
@@ -195,9 +276,9 @@ namespace Blockiverse.Npc
             {
                 if (request == NpcRequest.Invite)
                 {
-                    if (p.trust[index] < 2 || a.restUntil > now && a.action != NpcAction.Talk ||
+                    if (state.Standing < Bond.Friendly || a.restUntil > now && a.action != NpcAction.Talk ||
                         !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
-                        return NpcResult.No("Friends can invite Kate once a day when she’s rested and free.");
+                        return NpcResult.No("I go out with friends once a day. Let me get some rest first.");
                     a.owner = player.Key;
                     p.expeditionDay = day;
                     a.following = true;
@@ -211,44 +292,52 @@ namespace Blockiverse.Npc
                     a.following = false;
                     return NpcResult.Yes("See you back on the road.");
                 }
-                if (request == NpcRequest.Friendly || request == NpcRequest.Neutral)
-                {
-                    p.banter = request == NpcRequest.Friendly ? BanterChoice.Friendly : BanterChoice.Neutral;
-                    return NpcResult.Yes("Of course. I’m glad we’re on the same team.");
-                }
-                if (request == NpcRequest.Flirt && player.Adult && p.banter != BanterChoice.Friendly)
-                {
-                    p.banter = BanterChoice.Playful;
-                    return Speak(a.kind, p, true);
-                }
             }
-            if (request != NpcRequest.Talk) return NpcResult.No("That option isn’t available.");
+            if (request != NpcRequest.Talk) return Social(a, player, p, request);
+            state.met = true;
             a.action = NpcAction.Talk;
             a.facing = (byte)Facing(a.Feet, player.Feet);
             a.restUntil = Math.Max(a.restUntil, now + 60);
-            if (p.conversationDay[index] != day)
-            {
-                p.conversationDay[index] = day;
-                p.trust[index] = Math.Min(4, p.trust[index] + 1);
-            }
-            return Speak(a.kind, p, player.Adult);
+            return Speak(a.kind, p, EligibleSolo(player));
         }
 
-        NpcResult Quest(NpcProfile p, NpcQuest quest, NpcPlayer player)
+        static string Thanks(NpcQuest quest) => quest switch
         {
-            if (p.Done(quest)) return NpcResult.Yes("You’ve already finished " + NpcCatalog.QuestTitle(quest) + ".");
+            NpcQuest.Sundown => "See those three lights? I can find my way back even in the rain now.",
+            NpcQuest.Forge => "Hear that? Good draw. That hearth will outlast both of us.",
+            NpcQuest.Beneath => "You made it all the way down! Here, mark the passage on my map.",
+            NpcQuest.Home => "Look at those wobbly knees. Give the little one a moment to find its feet.",
+            NpcQuest.Light => "Hold the glass up to the light. There, that little star is yours.",
+            NpcQuest.Rescue => "I counted every one of them in. I’d trust you on my flank anytime.",
+            NpcQuest.EmptyTable => "Lucky you found that pack. You’ve earned a seat at my table.",
+            NpcQuest.Windows => "No one will miss the turn tonight. Come on in and get warm.",
+            NpcQuest.Waterline => "A clean cut and the crown still growing. I’ll start a second bed with this.",
+            NpcQuest.Passage => "There’s the way home, clear as day. Let’s get the ferry moving.",
+            _ => throw new ArgumentOutOfRangeException(nameof(quest))
+        };
+
+        NpcResult Quest(NpcKind kind, NpcProfile p, NpcQuest quest, NpcPlayer player)
+        {
+            if (p.Done(quest)) return NpcResult.Yes(NpcLines.DoneAlready(kind));
             if (quest == NpcQuest.Lanterns && (!p.Done(NpcQuest.Home) || !p.Done(NpcQuest.Light)))
-                return NpcResult.No("Help both Clara and Della with their own stories first.");
+                return NpcResult.No("Help us both with our own work first.");
+            string request = (quest == NpcQuest.Lanterns
+                ? "Light the garden path for us. We’ll meet you there this evening."
+                : NpcLines.Quest(kind)) + "\n" + Objective(quest);
             if (!p.Started(quest))
             {
                 p.accepted |= 1 << (int)quest;
-                return NpcResult.Yes(Objective(quest));
+                return NpcResult.Yes(request);
             }
             Observe(player, p);
-            if (!p.Achieved(quest)) return NpcResult.No(Objective(quest));
+            if (!p.Achieved(quest)) return NpcResult.No(request);
             if (quest == NpcQuest.Lanterns && (!GardenHours(phase) || Distance2(player.Feet, village) > 144))
                 return NpcResult.No("Meet us in the village garden this evening.");
+            if (quest == NpcQuest.Windows && (!WorldConstants.IsNight(phase) || Distance2(player.Feet, inn) > 64 ||
+                !ThreeLights(inn, quest))) return NpcResult.No("Meet me at the lit inn after dark.");
             var staged = player.Bag.Copy();
+            if (quest == NpcQuest.Waterline && !staged.Remove(ItemId.BrookRibbonReed, 1))
+                return NpcResult.No("Bring a clipping from your Brook Ribbon bed.");
             if (quest == NpcQuest.Light && (!staged.Remove(ItemId.GlassShard, 2) || !staged.Remove(ItemId.LumenCrystal, 1)))
                 return NpcResult.No("Bring two glass shards and a lumen crystal.");
             ItemStack gift = quest switch
@@ -259,18 +348,23 @@ namespace Blockiverse.Npc
                 NpcQuest.Home => new(ItemId.GrainBundle, 5),
                 NpcQuest.Light => new(ItemId.LumenLamp, 2),
                 NpcQuest.Rescue => new(ItemId.FieldBandage, 4),
+                NpcQuest.EmptyTable => new(ItemId.BerryCordial, 1),
+                NpcQuest.Windows => new(ItemId.Bedroll, 1),
+                NpcQuest.Waterline => new(ItemId.GardenKit, 1),
+                NpcQuest.Passage => new(ItemId.WaterproofStakeLamp, 3),
                 _ => new(ItemId.LumenLamp, 4)
             };
-            if (!staged.TryAddAll(gift)) return NpcResult.No("Make room for your reward.");
+            if (!staged.TryAddAll(gift)) return NpcResult.No(NpcLines.RewardSpace(kind));
             player.Bag.RestoreFrom(staged);
             p.completed |= 1 << (int)quest;
             if (quest == NpcQuest.Lanterns)
             {
-                p.trust[(int)NpcKind.Clara] = p.trust[(int)NpcKind.Della] = 4;
+                p.Feelings(NpcKind.Clara).Apply(NpcKind.Clara, Deed.Lanterns, day);
+                p.Feelings(NpcKind.Della).Apply(NpcKind.Della, Deed.Lanterns, day);
                 return NpcResult.Yes("We met on this walk. Now every garden lantern carries a little of that evening.", true);
             }
-            p.trust[(int)quest] = Math.Min(4, p.trust[(int)quest] + 2);
-            return NpcResult.Yes("Complete! Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".", true);
+            p.Feelings(kind).Apply(kind, Deed.Quest, day);
+            return NpcResult.Yes(Thanks(quest) + "\nReceived " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".", true);
         }
     }
 }

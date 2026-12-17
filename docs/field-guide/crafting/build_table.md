@@ -1,13 +1,15 @@
 # Build Table
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Handcraft**
 
 The station for early tools, storage and building supplies.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Handcraft | Build Table ×1 | Instant | Work Plank ×8, Fiber Cord ×2 |
+| Handcraft | Build Table ×1 | Instant | [Work Plank](../crafting-materials/work_plank.md) ×8, [Fiber Cord](../crafting-materials/fiber_cord.md) ×2 |

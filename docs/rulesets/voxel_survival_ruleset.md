@@ -369,6 +369,10 @@ The water table tops out one block below sea level so shorelines keep a one-bloc
 from dry land — a readable shore edge in VR instead of water sitting flush with the beach.
 
 Use `brine` instead of `freshwater` in dune coastlines, salt flats, and enclosed dry basins.
+A spring pool may sit above this table within a sealed rock bed. The Mossroot landing
+and Glassway dock also have lined basins at the level of the settlement. Each elevated
+water cell must have solid banks and a solid bottom or adjacent water of the same kind.
+These locally contained water sources never change the terrain flood height.
 
 Emberflow placement (rolled once per carved cave pocket during §5.5 carving, matching the
 §5.5 flood table):
@@ -1071,7 +1075,10 @@ Campfire actions:
 |---|---|---:|
 | `berry_cluster ×3` | `berry_mash ×1` | 6 sec |
 | `grain_bundle ×2` | `flatbread ×1` | 10 sec |
-| `raw_morsel ×1` | `cooked_morsel ×1` | 8 sec |
+| `brushbean ×1` + `copperroot ×1` at a Prep Board | `raw_morsel ×1` | Instant |
+| `raw_morsel ×1` at a Campfire | `cooked_morsel ×1` | Instant |
+
+Owen also trades two uncooked portions for Berry Clusters. The [current recipe index](../field-guide/crafting/README.md) lists every station, batch and ingredient.
 
 Clean water comes from the §9.6 Campfire craft (`water_flask` + `freshwater_bucket`, one flask
 per craft with the bucket returned) — there is no batch purification recipe.

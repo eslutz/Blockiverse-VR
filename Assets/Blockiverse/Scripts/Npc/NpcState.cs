@@ -40,17 +40,62 @@ namespace Blockiverse.Npc
     public sealed class NpcProfile
     {
         public string key;
-        public int seen, accepted, completed, objectives;
-        public int[] trust = new int[NpcCatalog.PeopleCount];
-        public int[] conversationDay = { -1, -1, -1, -1, -1, -1 };
-        public BanterChoice banter;
+        public ulong seen;
+        public int accepted, completed, objectives;
+        public NpcRelationshipState[] relationships = CreateRelationships();
+        public int group, proposed, consent;
+        [NonSerialized] public NpcVisit visit;
+        public int gardenProgress;
+        public bool stayingAtInn;
+        public static int ResidentMask => (1 << NpcCatalog.PeopleCount) - 1;
+
+        static NpcRelationshipState[] CreateRelationships()
+        {
+            var result = new NpcRelationshipState[NpcCatalog.PeopleCount];
+            for (int i = 0; i < result.Length; i++) result[i] = new NpcRelationshipState();
+            return result;
+        }
+
+        public NpcRelationshipState Feelings(NpcKind resident) => relationships[resident.ProfileIndex()];
+
+        public bool RelationshipsValid(int day)
+        {
+            if (relationships == null || relationships.Length != NpcCatalog.PeopleCount ||
+                ((group | proposed) & ~ResidentMask) != 0 || (consent & ~proposed) != 0 ||
+                (group != 0 && (group & (group - 1)) == 0)) return false;
+            int exclusive = 0, partners = 0;
+            int pair = (1 << NpcKind.Clara.ProfileIndex()) | (1 << NpcKind.Della.ProfileIndex());
+            // A proposal always retains the current group until everyone has
+            // voted on the new roster. The final vote commits it in one step.
+            if (((group & pair) != 0 && (group & pair) != pair) ||
+                ((proposed & pair) != 0 && (proposed & pair) != pair) ||
+                (proposed != 0 && ((proposed & group) != group || consent == proposed))) return false;
+            for (int i = 0; i < relationships.Length; i++)
+            {
+                var state = relationships[i];
+                if (state == null || !state.IsValid(day) ||
+                    (state.disclosed & (1 << i)) != 0 ||
+                    ((group & (1 << i)) != 0) != (state.agreement == Agreement.Group)) return false;
+                var preferences = ResidentProfile.For(NpcCatalog.Residents[i]);
+                if ((proposed & (1 << i)) != 0 && (state.stage < Courtship.Dating ||
+                    (preferences.Accepts & Arrangement.Group) == 0)) return false;
+                if (state.agreement != Agreement.None &&
+                    ((int)preferences.Accepts & (1 << ((int)state.agreement - 1))) == 0) return false;
+                if (state.agreement == Agreement.Exclusive) exclusive++;
+                if (state.stage == Courtship.Partnership) partners++;
+            }
+            var clara = Feelings(NpcKind.Clara);
+            var della = Feelings(NpcKind.Della);
+            if ((clara.stage >= Courtship.Dating) != (della.stage >= Courtship.Dating)) return false;
+            return exclusive == 0 || partners == 1;
+        }
         public int bodySlot = -1;
         public int expeditionDay = -1;
         public long safeUntil, nextStrike, rescuedAt;
         public int homeX, homeY, homeZ;
         public int trailProgress;
 
-        public bool Knows(NpcKind kind) => (seen & (1 << (int)kind)) != 0;
+        public bool Knows(NpcKind kind) => (seen & (1UL << (int)kind)) != 0;
         public bool Started(NpcQuest quest) => (accepted & (1 << (int)quest)) != 0;
         public bool Done(NpcQuest quest) => (completed & (1 << (int)quest)) != 0;
         public bool Achieved(NpcQuest quest) => (objectives & (1 << (int)quest)) != 0;
@@ -64,18 +109,26 @@ namespace Blockiverse.Npc
         internal int NextReply(NpcKind kind)
         {
             replies ??= new byte[NpcCatalog.PeopleCount];
-            int i = (int)kind;
+            int i = kind.ProfileIndex();
             int value = replies[i];
             replies[i] = (byte)((value + 1) % 3);
             return value;
         }
 
+        // Only local presentation can receive transient invitations.
+        public NpcProfile JournalCopy()
+        {
+            var local = Copy();
+            local.visit = visit;
+            return local;
+        }
+
         public NpcProfile Copy()
         {
             var copy = (NpcProfile)MemberwiseClone();
-            copy.trust = (int[])trust.Clone();
-            copy.conversationDay = (int[])conversationDay.Clone();
+            copy.relationships = Array.ConvertAll(relationships, state => state.Copy());
             copy.replies = null;
+            copy.visit = default;
             return copy;
         }
     }
@@ -88,15 +141,19 @@ namespace Blockiverse.Npc
         public NpcAction action;
         public byte facing, variant;
         public string owner;
-        public bool following, fleeing, young, stay;
+        public bool following, fleeing, young, stay, pasture;
         public int fedDay = -1, gatheredDay = -1, birthDay = -1, pairedDay = -10, dueDay = -1;
         public int feeds;
         public long restUntil, endTrip;
         // A pending hit or target is never replayed after a save/reconnect.
         [NonSerialized] public long nextMove, nextDecision, warningEnd, darkSince = -1, memoryUntil, nextCall, lastMoved;
-        [NonSerialized] public string target;
+        [NonSerialized] public string target, activityPlayer;
+        [NonSerialized] public long activityUntil;
+        [NonSerialized] public NpcRequest activity;
         [NonSerialized] public BlockPosition intent, lastSeen;
         [NonSerialized] public int stuck;
+        [NonSerialized] internal NpcNavigation.DaylightPath retreat;
+        [NonSerialized] internal NpcNavigation.WalkRoute commute;
 
         public BlockPosition Feet
         {
@@ -115,11 +172,15 @@ namespace Blockiverse.Npc
             var actor = (NpcActor)MemberwiseClone();
             // In-memory snapshots must have the same boundaries as JSON. In
             // particular, loading never resumes a telegraphed hit or an old target.
-            actor.target = null;
+            actor.target = actor.activityPlayer = null;
+            actor.activityUntil = 0;
+            actor.activity = default;
             actor.nextMove = actor.nextDecision = actor.warningEnd = actor.memoryUntil = 0;
             actor.nextCall = actor.lastMoved = actor.stuck = 0;
             actor.darkSince = -1;
             actor.intent = actor.lastSeen = default;
+            actor.retreat = default;
+            actor.commute = null;
             return actor;
         }
     }
@@ -127,6 +188,7 @@ namespace Blockiverse.Npc
     [Serializable]
     public sealed class NpcSave
     {
+        public GardenPlot[] gardens = Array.Empty<GardenPlot>();
         public NpcActor[] actors = Array.Empty<NpcActor>();
         public NpcProfile[] players = Array.Empty<NpcProfile>();
         public int nextId = 1, day;
@@ -137,6 +199,7 @@ namespace Blockiverse.Npc
         public NpcSave Copy()
         {
             var copy = (NpcSave)MemberwiseClone();
+            copy.gardens = Array.ConvertAll(gardens, b => b.Copy());
             copy.actors = Array.ConvertAll(actors, a => a.Copy());
             copy.players = Array.ConvertAll(players, p => p.Copy());
             return copy;
@@ -144,29 +207,32 @@ namespace Blockiverse.Npc
 
         public bool IsValid(WorldBounds bounds)
         {
-            if (actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > 128 ||
+            if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > 128 ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
                 !(phase >= 0 && phase < 1) || nextSpawn < 0) return false;
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
                 if (p == null || string.IsNullOrWhiteSpace(p.key) || p.key.Length > 128 || !keys.Add(p.key) ||
-                    p.trust == null || p.trust.Length != NpcCatalog.PeopleCount ||
-                    p.conversationDay == null || p.conversationDay.Length != NpcCatalog.PeopleCount ||
-                    p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount || p.banter > BanterChoice.Friendly ||
-                    (p.seen >> NpcCatalog.SpeciesCount) != 0 || (p.accepted >> 7) != 0 || (p.objectives >> 7) != 0 ||
+                    (p.stayingAtInn && !p.Done(NpcQuest.Windows)) ||
+                    !p.RelationshipsValid(day) || (p.gardenProgress & ~7) != 0 ||
+                    p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount ||
+                    !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
                     (p.completed & ~p.accepted) != 0 || !bounds.Contains(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
-                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~1) != 0) return false;
-                foreach (var level in p.trust) if (level < 0 || level > 4) return false;
-                foreach (var date in p.conversationDay) if (date < -1 || date > day) return false;
+                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return false;
+            }
+            foreach (var bed in gardens)
+            {
+                bool recordsPlanter = !bed.wild && bed.kind == GardenKind.BrookRibbon;
+                if (recordsPlanter ? !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return false;
             }
             var ids = new HashSet<int>();
-            int cast = 0, hostiles = 0, pets = 0;
+            int cast = 0, hostiles = 0, pets = 0, pasture = 0;
             foreach (var a in actors)
             {
                 if (a == null || a.id < 1 || a.id >= nextId || !ids.Add(a.id) ||
                     (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Celebrate ||
-                    !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= 6 ||
+                    !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
                     a.restUntil < 0 || a.endTrip < 0 || a.fedDay < -1 || a.fedDay > day || a.gatheredDay < -1 ||
                     a.gatheredDay > day || a.birthDay < -1 || a.birthDay > day || a.pairedDay > day ||
                     a.dueDay < -1 || a.dueDay > day + 1 || (a.dueDay != -1 && (!a.Tamed || a.young)) ||
@@ -175,10 +241,11 @@ namespace Blockiverse.Npc
                     (!string.IsNullOrEmpty(a.owner) && (!keys.Contains(a.owner) || (!a.kind.Domestic() && a.kind != NpcKind.Kate)))) return false;
                 if (a.kind.Named())
                 {
-                    int bit = 1 << (int)a.kind;
+                    int bit = 1 << a.kind.ProfileIndex();
                     if ((cast & bit) != 0) return false;
                     cast |= bit;
                 }
+                if (a.pasture && (a.kind != NpcKind.Tuftback || a.young || ++pasture > 2)) return false;
                 if (a.kind.Hostile() && (++hostiles > NpcCatalog.MaxHostiles || a.hp == 0)) return false;
                 if (a.Tamed)
                 {
@@ -230,10 +297,12 @@ namespace Blockiverse.Npc
     public readonly struct NpcResult
     {
         public readonly bool Accepted, InventoryChanged;
+        public readonly int Actor;
         public readonly string Line;
 
-        public NpcResult(bool accepted, string line, bool inventoryChanged = false)
+        public NpcResult(bool accepted, string line, bool inventoryChanged = false, int actor = 0)
         {
+            Actor = actor;
             Accepted = accepted;
             Line = line;
             InventoryChanged = inventoryChanged;

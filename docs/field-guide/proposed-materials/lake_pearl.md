@@ -1,8 +1,6 @@
 # Lake Pearl
 
-[Field guide](../README.md) / [Proposed materials](README.md)
-
-**Expansion proposal · wave B**
+[Field guide](../README.md) / [Local materials](README.md)
 
 A cream-colored bead found in submerged shell deposits.
 
@@ -17,3 +15,15 @@ Gather by hand from a pearl node. Independent of living animal harvest.
 ## Uses and field notes
 
 Jewelry and decorative inlay.
+
+<!-- Game registry -->
+
+## Gathering
+
+Look on Shingle Gravel. Gather Lake Pearl using the listed tool.
+
+Tool · By hand
+
+## Used to make
+
+[Pearl Inlay](../crafting/pearl_inlay.md).

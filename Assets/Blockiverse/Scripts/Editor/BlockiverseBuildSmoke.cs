@@ -77,6 +77,12 @@ namespace Blockiverse.Editor
             BlockiverseProjectBootstrapper.Run();
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
+            // Give a USB tester a separate sandbox without replacing their signed Alpha.
+            if (NpcPilotBuild.SideBySide)
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BlockiverseProject.AndroidApplicationIdentifier + ".voicepilot");
+                PlayerSettings.productName = "Blockiverse Voice Pilot";
+            }
 
             var options = new BuildPlayerOptions
             {
@@ -84,7 +90,8 @@ namespace Blockiverse.Editor
                 locationPathName = outputPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development | BuildOptions.CompressWithLz4
+                options = BuildOptions.Development | BuildOptions.CompressWithLz4,
+                extraScriptingDefines = NpcPilotBuild.Active ? new[] { NpcPilotBuild.Symbol } : Array.Empty<string>()
             };
             if (Array.Exists(Environment.GetCommandLineArgs(), value =>
                     string.Equals(value, CleanBuildArgument, StringComparison.OrdinalIgnoreCase)))
@@ -102,12 +109,19 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android development build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
-                AndroidApkValidation.Verify(outputPath);
+                AndroidApkValidation.Verify(outputPath, NpcPilotBuild.Active);
                 ReportBuildResults(summary);
             }
         }
 
-        public static void BuildReleaseAndroid()
+        public static void BuildReleaseAndroid() =>
+            NpcPilotBuild.SignedAlpha(IsAlphaVersion(GetArgumentValue(BuildVersionNameArgument)), BuildSignedAndroid);
+
+        public static bool IsAlphaVersion(string version) =>
+            !string.IsNullOrEmpty(version) && System.Text.RegularExpressions.Regex.IsMatch(version,
+                @"\A[0-9]+\.[0-9]+\.[0-9]+-alpha\.run[0-9]+\.[0-9]+\.[0-9a-f]{7,40}\z");
+
+        static void BuildSignedAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultReleaseBuildOutputPath;
             string outputDirectory = Path.GetDirectoryName(outputPath);
@@ -126,7 +140,8 @@ namespace Blockiverse.Editor
                 locationPathName = outputPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.None
+                options = BuildOptions.None,
+                extraScriptingDefines = NpcPilotBuild.Alpha ? new[] { NpcPilotBuild.AlphaSymbol } : Array.Empty<string>()
             };
 
             BuildAddressablesContentOrThrow();
@@ -141,7 +156,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android release build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
-                AndroidApkValidation.Verify(outputPath);
+                AndroidApkValidation.Verify(outputPath, NpcPilotBuild.Alpha);
                 ReportBuildResults(summary);
             }
         }
@@ -291,11 +306,14 @@ namespace Blockiverse.Editor
             var ids = new GlobalObjectId[preloads.Length];
             GlobalObjectId.GetGlobalObjectIdsSlow(preloads, ids);
             string product = PlayerSettings.productName;
+            string androidId = target == BuildTarget.Android ? PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) : null;
             string version = PlayerSettings.bundleVersion;
             int androidCode = target == BuildTarget.Android ? PlayerSettings.Android.bundleVersionCode : 0;
 
             return new DisposableAction(() =>
             {
+                if (target == BuildTarget.Android && PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != androidId)
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, androidId);
                 if (PlayerSettings.productName != product)
                     PlayerSettings.productName = product;
                 if (PlayerSettings.bundleVersion != version)

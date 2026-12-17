@@ -65,6 +65,8 @@ namespace Blockiverse.Survival
         }
 
         // Maximum count of the primary (first) entry — used for inventory-capacity pre-checks.
+        public int EntryCount => entries.Length;
+        public DropTableEntry EntryAt(int index) => entries[index];
         public ItemId PrimaryItemId => entries[0].ItemId;
         public int PrimaryMaxCount => entries[0].Max;
         public bool CanRollNoDrops

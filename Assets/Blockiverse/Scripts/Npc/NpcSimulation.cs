@@ -30,7 +30,10 @@ namespace Blockiverse.Npc
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
-        readonly BlockPosition camp, village, market, yard, cellar;
+        readonly BlockPosition camp, village, market, yard, cellar, inn, landing, dock, pack;
+        public bool Wet { get; set; }
+        public bool Storm { get; set; }
+        readonly Dictionary<BlockPosition, int> reservations = new();
 
         public IReadOnlyList<NpcActor> Actors => actors;
         public int Day => day;
@@ -55,9 +58,14 @@ namespace Blockiverse.Npc
             village = Site(WorldSites.Village, camp);
             market = Site(WorldSites.Market, village);
             yard = Site(WorldSites.Kiln, market);
+            inn = Site(WorldSites.Inn, market);
+            landing = Site(WorldSites.Landing, village);
+            dock = Site(WorldSites.Dock, market);
+            pack = Site(WorldSites.LostPack, market);
             cellar = FindCellar();
             if (save == null) return;
             if (!save.IsValid(world.Bounds)) throw new ArgumentException("Invalid NPC snapshot.", nameof(save));
+            foreach (var plot in save.gardens) Insert(plot.Copy());
             nextId = save.nextId;
             day = save.day;
             phase = save.phase;
@@ -105,6 +113,7 @@ namespace Blockiverse.Npc
         {
             var save = new NpcSave
             {
+                gardens = ExportBeds(),
                 actors = new NpcActor[actors.Count], players = new NpcProfile[profiles.Count],
                 nextId = nextId, day = day, phase = phase, nextSpawn = nextSpawn, populated = populated
             };
@@ -163,7 +172,21 @@ namespace Blockiverse.Npc
                 populated = true;
             }
             if (dawn) { day++; NewDay(); }
+            GrowBeds();
+            CheckVisit();
             if (players.Count == 0) return true;
+            // Release roaming animals before allocating the next group, even
+            // when a pond or a flyway overlaps a settlement. Only the original
+            // pasture pair and animals in a player's care stay active far away.
+            if (now >= nextSpawn)
+            {
+                for (int i = actors.Count - 1; i >= 0; i--)
+                {
+                    var animal = actors[i];
+                    if (animal.kind.Animal() && !animal.pasture && animal.feeds == 0 && !NearAny(animal.Feet, 42))
+                        actors.RemoveAt(i);
+                }
+            }
             occupied.Clear();
             foreach (var a in actors) occupied.Add(a.Feet);
             for (int i = 0; i < players.Count; i++)
@@ -173,6 +196,7 @@ namespace Blockiverse.Npc
                 if (Profile(player.Key) is { } p) Observe(player, p);
             }
 
+            roads?.BeginRoadTick(now, occupied);
             if (now >= nextSpawn)
             {
                 nextSpawn = now + 40;
@@ -187,7 +211,8 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (!a.kind.Hostile()) continue;
-                if (!NearAny(a.Feet, 56) || (!nav.Walkable(a.Feet) && !Relocate(a, a.Feet, 2)))
+                if (!NearAny(a.Feet, 56) || (!nav.Passable(a.Feet, a.kind.Motion()) &&
+                    (a.kind.Motion() != NpcMotion.Walk || !Relocate(a, a.Feet, 2))))
                 {
                     occupied.Remove(a.Feet);
                     actors.RemoveAt(i);
@@ -200,16 +225,21 @@ namespace Blockiverse.Npc
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
                 bool near = NearAny(a.Feet, 42);
-                if (!near && a.kind.Animal() && !a.Tamed && a.feeds == 0 && !sites.InSettlement(a.Home))
-                {
-                    occupied.Remove(a.Feet);
-                    actors.RemoveAt(i);
-                    continue;
-                }
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
-                bool travelling = a.kind.Named() && a.action == NpcAction.Walk;
+                bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null);
                 a.nextDecision = now + (near || travelling ? Period : 40 + a.id % 20);
+                if (a.kind.Motion() != NpcMotion.Walk)
+                {
+                    // Never jump a sealed wall or move a stranded fish to another pond.
+                    if (!nav.Passable(a.Feet, a.kind.Motion()))
+                    {
+                        occupied.Remove(a.Feet);
+                        actors.RemoveAt(i);
+                    }
+                    else if (near) Steer(a);
+                    continue;
+                }
                 if (!nav.Walkable(a.Feet) && !Relocate(a, a.Feet, 3)) continue;
                 if (a.kind.Animal()) Tend(a, near);
                 else Routine(a, near);
@@ -217,21 +247,56 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        NpcActor Add(NpcKind kind, BlockPosition near, int radius = 3)
+        NpcActor Add(NpcKind kind, BlockPosition near, int radius = 3, bool pasture = false)
         {
-            if (actors.Count >= NpcCatalog.MaxActors || !nav.FindFloor(near, radius, out var feet, occupied)) return null;
+            if (actors.Count >= NpcCatalog.MaxActors) return null;
+            BlockPosition feet = near;
+            if (kind.Motion() == NpcMotion.Walk)
+            {
+                if (!nav.FindFloor(near, radius, out feet, occupied)) return null;
+            }
+            else if (occupied.Contains(feet) || !nav.Passable(feet, kind.Motion())) return null;
             var a = new NpcActor
             {
-                id = nextId++, kind = kind, Feet = feet, Home = feet, hp = NpcCatalog.Get(kind).Health,
-                variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % 6)
+                id = nextId++, kind = kind, Feet = feet, Home = feet, pasture = pasture, hp = NpcCatalog.Get(kind).Health,
+                variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % kind.AppearanceCount())
             };
+            if (kind.Worker()) a.variant = LocalAppearance(a, a.variant);
+            if (kind.Animal() || kind.Hostile()) a.facing = InitialHeading(kind, feet);
             actors.Add(a);
             occupied.Add(feet);
             return a;
         }
 
+        // Give nearby school members the same preferred direction. A creature
+        // at the bank or a cave wall turns towards open space before its first step.
+        byte InitialHeading(NpcKind kind, BlockPosition feet)
+        {
+            var motion = kind.Motion();
+            int shift = motion is NpcMotion.Fresh or NpcMotion.Brine ? 3 : 0;
+            int first = (int)(DeterministicHash.Hash(world.Seed, feet.X >> shift, (int)kind, feet.Z >> shift, 7201) & 3);
+            int best = first, score = -1;
+            for (int i = 0; i < 4; i++)
+            {
+                int direction = (first + i) % 4;
+                int dx = HeadingX[direction * 2], dz = HeadingZ[direction * 2];
+                var ahead = Offset(feet, dx, 0, dz);
+                if (!nav.Passable(ahead, motion)) continue;
+                int room = nav.Passable(Offset(ahead, dx, 0, dz), motion) ? 2 : 1;
+                if (motion is NpcMotion.Ray or NpcMotion.Glide &&
+                    nav.Passable(Offset(feet, dz, 0, -dx), motion) && nav.Passable(Offset(feet, -dz, 0, dx), motion))
+                    room += 2;
+                if (room <= score) continue;
+                best = direction;
+                score = room;
+                if (room == 4 || room == 2 && motion is not (NpcMotion.Ray or NpcMotion.Glide)) break;
+            }
+            return (byte)(best * 2);
+        }
+
         void Populate()
         {
+            WildGardens();
             if (!sites.TryFind(WorldSites.Shelter, out _)) return;
             Add(NpcKind.Nell, camp);
             Add(NpcKind.Bram, Offset(market, -10, 0, 9));
@@ -239,21 +304,31 @@ namespace Blockiverse.Npc
             Add(NpcKind.Della, Offset(village, 4, 0, 0));
             Add(NpcKind.Clara, Offset(market, 10, 0, -9));
             Add(NpcKind.Kate, Offset(market, 0, 0, 4));
-            int villagers = 3 + (int)(DeterministicHash.Hash(world.Seed, 1, 2, 3, 99) % 3);
-            int artisans = 5 + (int)(DeterministicHash.Hash(world.Seed, 4, 5, 6, 99) % 4);
-            int crew = 1 + (int)(DeterministicHash.Hash(world.Seed, 7, 8, 9, 99) % 3);
-            for (int i = 0; i < villagers; i++) Add(NpcKind.Caretaker, Offset(village, i * 2 - 4, 0, -2));
-            for (int i = 0; i < artisans; i++) Add(NpcKind.Artisan, Offset(market, i * 3 - 10, 0, 3));
-            for (int i = 0; i < crew; i++) Add(NpcKind.Salvager, Offset(yard, i - 1, 0, 3));
-            // A pair in Della's care keeps husbandry accessible on island and desert seeds.
-            Add(NpcKind.Tuftback, Offset(village, -5, 0, 0));
-            Add(NpcKind.Tuftback, Offset(village, -7, 0, 0));
+            Add(NpcKind.Mara, Offset(inn, 1, 0, 3));
+            Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
+            Add(NpcKind.Tess, landing);
+            Add(NpcKind.Ben, dock);
+            // One post per trade. The landing, dock and kiln have their own
+            // duties so the main street is never populated by a row of clones.
+            Add(NpcKind.Lamptender, Offset(camp, 2, 0, -2));
+            Add(NpcKind.Caretaker, Offset(village, 6, 0, 0));
+            Add(NpcKind.Baker, Offset(village, -6, 0, -6));
+            Add(NpcKind.Pondkeeper, Offset(landing, -2, 0, 0));
+            Add(NpcKind.Porter, Offset(market, -7, 0, 0));
+            Add(NpcKind.Artisan, Offset(market, 7, 0, 0));
+            Add(NpcKind.Netmender, Offset(dock, 0, 0, -1));
+            Add(NpcKind.Mason, Offset(yard, -2, 0, -1));
+            Add(NpcKind.Archivist, Offset(yard, 2, 0, 3));
+            Add(NpcKind.Salvager, Offset(yard, 1, 0, -1));
+
+            Add(NpcKind.Tuftback, Offset(village, -5, 0, 0), pasture: true);
+            Add(NpcKind.Tuftback, Offset(village, -7, 0, 0), pasture: true);
         }
 
         public int LightAt(BlockPosition cell)
         {
             if (lightCache.TryGetValue(cell, out int light)) return light;
-            light = environment.LightAt(cell);
+            light = StakeLight(cell, environment.LightAt(cell));
             for (int i = 0; i < players.Count; i++)
             {
                 NpcPlayer p = players[i];
@@ -290,23 +365,52 @@ namespace Blockiverse.Npc
             return true;
         }
 
+        bool ContinueRetreat(NpcActor a, int duration)
+        {
+            var next = a.retreat.next;
+            if (next == default || a.action != NpcAction.Retreat || occupied.Contains(next) ||
+                LightAt(a.Feet) != a.retreat.light) return false;
+            var motion = a.kind.Motion();
+            bool open = false;
+            for (int n = 0; n < (motion == NpcMotion.Walk ? 4 : 6); n++)
+            {
+                // Recheck after a wall, water, a moving light or another
+                // creature changes the route. Any new shade gets a fresh search.
+                if (!nav.Neighbor(a.Feet, n, motion, out var at) || occupied.Contains(at)) continue;
+                if (LightAt(at) != a.retreat.light) return false;
+                if (at == next) open = true;
+            }
+            if (!open) return false;
+            StepTo(a, next, NpcAction.Retreat, duration);
+            a.retreat.Consume();
+            return true;
+        }
+
         bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false)
         {
             if (now < a.nextMove || (!escape && a.Feet == goal)) return false;
+            if (escape && ContinueRetreat(a, duration)) return true;
+            a.retreat = default;
             if (searches >= 14 && !a.kind.Hostile()) return false;
             searches++;
-            if (!nav.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, escape ? 144 : 84,
-                escape ? a.lastSeen : (BlockPosition?)null))
+            // A trapped creature still tests nearby openings on every attempt.
+            // Stagger the larger searches until one finds a way out. Checking
+            // the light on the creature itself is never throttled.
+            bool waiting = escape && a.action == NpcAction.Cower && a.stuck > 0;
+            int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
+            if (!nav.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
+                escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;
                 a.nextMove = now + 8;
                 return false;
             }
-            if (a.kind.Hostile() && !escape && LightAt(next) >= NpcCatalog.Repel)
+            if (a.kind.Hostile() && !escape && LightAt(next) > NpcCatalog.Dark)
             {
                 a.action = NpcAction.Hesitate;
                 return false;
             }
+            if (escape) a.retreat = nav.Continuation;
             StepTo(a, next, action, duration);
             return true;
         }

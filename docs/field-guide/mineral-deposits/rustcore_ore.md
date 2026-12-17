@@ -1,8 +1,6 @@
 # Rustcore Ore
 
-[Field guide](../README.md) / [Mineral deposits](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Mining](README.md)
 
 Iron-bearing ore yielding Raw Rustcore.
 
@@ -19,3 +17,13 @@ Use a Rosycopper-tier or better pickaxe.
 Bellows Forge smelting yields Ironroot Bars.
 
 See also [Ironroot Bar](../crafting-materials/ironroot_bar.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Rosycopper Pickaxe or better
+
+World Y · 15–95, at least three blocks below the local surface
+
+Drops · [Raw Rustcore](../harvests/raw_rustcore.md) ×1

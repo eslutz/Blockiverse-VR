@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Water animals](README.md)
 
-**First NPC rollout · pending validation**
-
 A teal shorebird with a coral bill, broad feet and a fan crest.
 
 ## Where to find it
@@ -16,6 +14,10 @@ Walks the banks and serves as a freshwater clue. Offer Berry Clusters on two sep
 
 ## Field notes
 
-A cared-for bird can give a Reed Cutting from its nest. The baseline entry is a shorebird.
+A cared-for bird can give a Reed Cutting from its nest.
 
 See also [Reed Cutting](../planting-stock/reed_cutting.md).
+
+<!-- Game registry -->
+
+Befriend with berries on two different days. Look for a reed cutting in its nest.

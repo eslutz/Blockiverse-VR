@@ -59,8 +59,8 @@ def sculpt(p, source):
     )
 
 
-def finish(skin, x, y, a):
-    """Directional whiskers and age lines. The mouth and hair share one UV island."""
+def age_lines(skin, x, y, a):
+    """Smile lines and age around the eyes, independent of facial hair."""
     q, theta = abs(x), abs(a)
     front = fade(theta, 1.51, 0.89)
 
@@ -101,6 +101,13 @@ def finish(skin, x, y, a):
     skin = lay(
         skin, "db6c42", 0.22 * front * bell(q, 5.35, 1.97) * bell(y, 152.49, 1.29)
     )
+    return skin
+
+
+def finish(skin, x, y, a):
+    """Directional whiskers on the same UV island as the mouth."""
+    q, theta = abs(x), abs(a)
+    skin = age_lines(skin, x, y, a)
     # A part below the nose changes the grain from diagonal into vertical.
     _, crest = whiskers(a, x, y)
     side = (

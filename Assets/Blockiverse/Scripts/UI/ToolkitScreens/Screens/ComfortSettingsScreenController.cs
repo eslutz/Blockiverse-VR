@@ -61,6 +61,9 @@ namespace Blockiverse.UI
 
         Label titleLabel;
         Button closeButton;
+        Button arrange, saveHud, resetHud, cancelHud;
+        HudLayoutEditor layoutEditor;
+        EventCallback<ClickEvent> editLayout, saveLayout, resetLayout, cancelLayout;
         Label movementHeading;
         Label turningHeading;
         Label controlOptionsHeading;
@@ -75,6 +78,7 @@ namespace Blockiverse.UI
         JournalChoice leftHandToggle;
         Toggle singleControllerToggle;
         JournalChoice singleLeftToggle;
+        Toggle survivalPointer;
         Toggle toggleToMineToggle;
         Toggle sprintToggleToggle;
         Toggle crouchToggleToggle;
@@ -148,6 +152,10 @@ namespace Blockiverse.UI
             SelectPage(0);
 
             titleLabel = Require<Label>(root, "bv-comfort-title", ref allFound);
+            arrange = Require<Button>(root, "bv-arrange", ref allFound);
+            saveHud = Require<Button>(root, "bv-layout-save", ref allFound);
+            resetHud = Require<Button>(root, "bv-layout-reset", ref allFound);
+            cancelHud = Require<Button>(root, "bv-layout-cancel", ref allFound);
             closeButton = Require<Button>(root, "bv-comfort-close", ref allFound);
             movementHeading = Require<Label>(root, "bv-comfort-movement-heading", ref allFound);
             turningHeading = Require<Label>(root, "bv-comfort-turning-heading", ref allFound);
@@ -163,6 +171,7 @@ namespace Blockiverse.UI
             leftHandToggle = Require<JournalChoice>(root, "bv-comfort-left-hand", ref allFound);
             singleControllerToggle = Require<Toggle>(root, "bv-comfort-single-controller", ref allFound);
             singleLeftToggle = Require<JournalChoice>(root, "bv-comfort-single-left", ref allFound);
+            survivalPointer = Require<Toggle>(root, "bv-comfort-survival-pointer", ref allFound);
             toggleToMineToggle = Require<Toggle>(root, "bv-comfort-toggle-to-mine", ref allFound);
             sprintToggleToggle = Require<Toggle>(root, "bv-comfort-sprint-toggle", ref allFound);
             placeModifierToggleToggle = Require<Toggle>(root, "bv-comfort-place-modifier-toggle", ref allFound);
@@ -219,6 +228,7 @@ namespace Blockiverse.UI
             RegisterToggle(leftHandToggle, onToggleChanged);
             RegisterToggle(singleControllerToggle, onToggleChanged);
             RegisterToggle(singleLeftToggle, onToggleChanged);
+            RegisterToggle(survivalPointer, onToggleChanged);
             RegisterToggle(toggleToMineToggle, onToggleChanged);
             RegisterToggle(sprintToggleToggle, onToggleChanged);
             RegisterToggle(crouchToggleToggle, onToggleChanged);
@@ -255,6 +265,14 @@ namespace Blockiverse.UI
                 RegisterButton(tab, changeTab);
             foreach (Button preset in presets)
                 RegisterButton(preset, selectAngle);
+            editLayout ??= _ => BeginLayout();
+            saveLayout ??= _ => FinishLayout(true);
+            resetLayout ??= _ => layoutEditor?.Reset();
+            cancelLayout ??= _ => FinishLayout(false);
+            RegisterButton(arrange, editLayout);
+            RegisterButton(saveHud, saveLayout);
+            RegisterButton(resetHud, resetLayout);
+            RegisterButton(cancelHud, cancelLayout);
             RegisterButton(closeButton, onCloseClicked);
             RegisterButton(heightResetButton, onHeightResetClicked);
 
@@ -275,6 +293,7 @@ namespace Blockiverse.UI
             UnregisterToggle(leftHandToggle, onToggleChanged);
             UnregisterToggle(singleControllerToggle, onToggleChanged);
             UnregisterToggle(singleLeftToggle, onToggleChanged);
+            UnregisterToggle(survivalPointer, onToggleChanged);
             UnregisterToggle(toggleToMineToggle, onToggleChanged);
             UnregisterToggle(sprintToggleToggle, onToggleChanged);
             UnregisterToggle(crouchToggleToggle, onToggleChanged);
@@ -299,6 +318,10 @@ namespace Blockiverse.UI
                 UnregisterButton(tab, changeTab);
             foreach (Button preset in presets)
                 UnregisterButton(preset, selectAngle);
+            UnregisterButton(arrange, editLayout);
+            UnregisterButton(saveHud, saveLayout);
+            UnregisterButton(resetHud, resetLayout);
+            UnregisterButton(cancelHud, cancelLayout);
             UnregisterButton(closeButton, onCloseClicked);
             UnregisterButton(heightResetButton, onHeightResetClicked);
 
@@ -308,6 +331,8 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            FinishLayout(false);
+            arrange = saveHud = resetHud = cancelHud = null;
             presetRow = null;
             System.Array.Clear(tabs, 0, tabs.Length);
             System.Array.Clear(pages, 0, pages.Length);
@@ -329,6 +354,7 @@ namespace Blockiverse.UI
             leftHandToggle = null;
             singleControllerToggle = null;
             singleLeftToggle = null;
+            survivalPointer = null;
             toggleToMineToggle = null;
             sprintToggleToggle = null;
             crouchToggleToggle = null;
@@ -389,7 +415,32 @@ namespace Blockiverse.UI
             RefreshFromSettings();
         }
 
-        public void RequestClose() => DispatchAction(MenuActions.ComfortSettingsClose);
+        protected override void OnHidden() => FinishLayout(false);
+
+        void BeginLayout()
+        {
+            if (layoutEditor != null || Host == null || settings == null || MenuController?.HudGrabSource == null)
+                return;
+            layoutEditor = new HudLayoutEditor(this, settings);
+        }
+
+        void LateUpdate()
+        {
+            if (layoutEditor != null)
+                layoutEditor.Update(AcceptsInput ? MenuController?.HudGrabSource : null);
+        }
+
+        internal void FinishLayout(bool save)
+        {
+            layoutEditor?.Finish(save);
+            layoutEditor = null;
+        }
+
+        public void RequestClose()
+        {
+            if (layoutEditor != null) FinishLayout(false);
+            else DispatchAction(MenuActions.ComfortSettingsClose);
+        }
 
         public void ResetPlayerHeight()
         {
@@ -490,6 +541,8 @@ namespace Blockiverse.UI
 
             }
 
+            if (survivalPointer != null)
+                settings.SurvivalPointerEnabled = survivalPointer.value;
             if (toggleToMineToggle != null)
                 settings.ToggleToMineEnabled = toggleToMineToggle.value;
 
@@ -557,6 +610,7 @@ namespace Blockiverse.UI
                 singleLeftToggle?.SetValueWithoutNotify(settings.SingleControllerHand == BlockiverseControllerRole.Left);
                 RefreshControllerOptions();
                 leftHandToggle?.SetValueWithoutNotify(settings.DominantHand == BlockiverseControllerRole.Left);
+                survivalPointer?.SetValueWithoutNotify(settings.SurvivalPointerEnabled);
                 toggleToMineToggle?.SetValueWithoutNotify(settings.ToggleToMineEnabled);
                 realPlayerHeightToggle?.SetValueWithoutNotify(settings.RealPlayerHeightEnabled);
                 sprintToggleToggle?.SetValueWithoutNotify(settings.SprintToggleEnabled);
@@ -607,6 +661,7 @@ namespace Blockiverse.UI
             SetFieldLabel(glideBobToggle, WalkHeadBobKey);
             SetFieldLabel(turnAroundToggle, TurnAroundKey);
             SetFieldLabel(singleControllerToggle, SingleControllerKey);
+            SetFieldLabel(survivalPointer, "ui.comfort.survival_pointer");
             SetFieldLabel(toggleToMineToggle, ToggleToMineKey);
             SetFieldLabel(sprintToggleToggle, SprintToggleKey);
             SetFieldLabel(placeModifierToggleToggle, PlaceModifierToggleKey);

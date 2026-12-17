@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Land animals](README.md)
 
-**Expansion proposal · wave A**
-
 A small sand-colored mammal with a white tail stripe.
 
 ## Where to find it
@@ -19,3 +17,7 @@ Rests through the hottest part of the day and walks from cover to cover.
 Watching it can help locate a shaded path to a freshwater oasis.
 
 See also [Freshwater](../terrain-and-fluids/freshwater.md).
+
+<!-- Game registry -->
+
+Watch its route between patches of shade.

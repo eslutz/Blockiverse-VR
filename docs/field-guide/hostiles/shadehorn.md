@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Hostiles](README.md)
 
-**Expansion proposal · wave A**
-
 A narrow, horned creature with a black-and-gray ridge along its spine.
 
 ## Where to find it
@@ -12,12 +10,20 @@ Highlands passes after dusk, near caves or natural dens.
 
 ## Behavior and attributes
 
-Scrapes the ground before lunging a short distance. Proposed Normal 26 health and 9 damage.
+Scrapes the ground before lunging a short distance.
 
 ## Field notes
 
-Use side space and light. Proposed drop is Stone Rubble.
+Use side space and light. Drops Stone Rubble.
 
-See [the shared rules for darkness and retreat](README.md) for the common light response.
+
 
 See also [Stone Rubble](../raw-materials/stone_rubble.md).
+
+<!-- Game registry -->
+
+Ground scraping warns of a lunge. Move aside.
+
+Normal difficulty · 26 health, 9 damage
+
+At light 0–4 night creatures can appear and hunt. Light 5 interrupts attacks. At 6–15 they seek reachable darkness, or cower if cornered. Light never burns them.

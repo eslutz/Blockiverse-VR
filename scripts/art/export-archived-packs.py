@@ -27,7 +27,7 @@ def export(directory):
             "license": "All Rights Reserved",
         }
         files = sorted((ART / source / "Source").glob("*.png"))
-        if len(files) != 100:
+        if len(files) != 101:
             raise ValueError(f"Review tile count for {source}")
         with zipfile.ZipFile(directory / (slug + ".zip"), "w", compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr(slug + "/blockiverse-pack.json", json.dumps(manifest, indent=2) + "\n")

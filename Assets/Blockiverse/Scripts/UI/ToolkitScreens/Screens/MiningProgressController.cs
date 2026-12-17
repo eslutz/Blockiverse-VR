@@ -13,7 +13,8 @@ namespace Blockiverse.UI
 {
     // The card sits above the optional comfort anchor. The controller ray owns targeting.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/MiningProgress.uxml",
-        400, 112, UiToolkitPlacementProfile.Hud, HudLocalY = 0.096f, NonInteractive = true)]
+        400, 112, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Hint,
+        HudLocalX = -0.58f, HudLocalY = -0.246f, HudPitchDegrees = 11f, HudYawDegrees = -27f, NonInteractive = true)]
     public sealed class MiningProgressController : UiToolkitScreenController
     {
         VisualElement target;
@@ -38,6 +39,9 @@ namespace Blockiverse.UI
         NpcView? aimedNpc;
         ItemId heldItem;
         bool showingTarget;
+        int pendingActor;
+        BlockPosition? pendingBlock;
+        float steadySince;
         int percent = -1;
         float fill;
 
@@ -125,15 +129,16 @@ namespace Blockiverse.UI
         // Move once per activation, using the same scaled inset as the day panel.
         void MakeRoomForMirror(bool active)
         {
-            if (active == ordinaryPosition.HasValue || placement == null || !placement.HudPosition.HasValue)
+            if (active == ordinaryPosition.HasValue || placement == null || !placement.HudPosition.HasValue ||
+                active && comfort != null && comfort.HudLayout[HudPanel.Hint].HasValue)
                 return;
 
             if (active)
             {
                 ordinaryPosition = placement.HudPosition;
                 ordinaryRotation = transform.localRotation;
-                placement.SetHudPosition(new Vector3(-.388f, .208f, ordinaryPosition.Value.z));
-                transform.localRotation = Quaternion.identity;
+                placement.SetHudPosition(new Vector3(-.633f, .208f, ordinaryPosition.Value.z));
+                transform.localRotation = Quaternion.Euler(-9f, -29f, 0);
             }
             else
             {
@@ -150,12 +155,37 @@ namespace Blockiverse.UI
                 return;
             MakeRoomForMirror(world != null && world.Presentation is BlockiverseWorldPresentation presentation &&
                 presentation.HasActiveMirror);
-            if (!IsShowingMiningProgress && bridge is INpcPointer pointer && pointer.PointedNpc is NpcView npc && sync != null)
+            // A passing hand is not an inspection command. Keep resource hints off
+            // during ordinary play and wait for a deliberate aim on other actors.
+            var pointed = (bridge as INpcPointer)?.PointedNpc;
+            int actorId = pointed?.Id ?? 0;
+            BlockPosition? cell = actorId == 0 ? bridge?.HarvestTarget : null;
+            if (actorId != pendingActor || !System.Nullable.Equals(cell, pendingBlock))
+            {
+                pendingActor = actorId;
+                pendingBlock = cell;
+                steadySince = Time.unscaledTime;
+                if (!IsShowingMiningProgress && showingTarget) ClearTarget();
+            }
+            if (!IsShowingMiningProgress && Time.unscaledTime - steadySince < (actorId != 0 ? .24f : .48f))
+                return;
+            if (!IsShowingMiningProgress && pointed is NpcView npc && sync != null)
             {
                 ShowNpc(npc, sync.EquippedItem.ItemId);
                 return;
             }
-            if (aimedNpc.HasValue) ClearTarget();
+            if (!IsShowingMiningProgress && bridge?.HarvestTarget is BlockPosition bed && sync != null &&
+                sync.TryGetBed(bed, out var view))
+            {
+                ShowBed(view, sync.EquippedItem.ItemId);
+                return;
+            }
+            if (aimedNpc.HasValue || aimedBed.HasValue) ClearTarget();
+            if (!IsShowingMiningProgress && (comfort == null || !comfort.SurvivalPointerEnabled))
+            {
+                if (aimedBlock.HasValue) ClearTarget();
+                return;
+            }
             if (bridge?.HarvestTarget is not BlockPosition position || sync == null ||
                 interaction == null || !interaction.TryGetBlock(position, out BlockId block) ||
                 block == BlockRegistry.Air)
@@ -178,11 +208,36 @@ namespace Blockiverse.UI
             ShowTarget(preview);
         }
 
+        GardenView? aimedBed;
+
+        void ShowBed(GardenView view, ItemId hand)
+        {
+            if (aimedBed.HasValue && aimedBed.Value.Equals(view) && heldItem == hand) return;
+            aimedBed = view;
+            aimedNpc = null;
+            aimedBlock = null;
+            heldItem = hand;
+            showingTarget = true;
+            targetIcon.style.display = DisplayStyle.None;
+            var d = GardenCatalog.Get(view.Kind);
+            string name = ItemRegistry.Default.Get(d.Stock).Name;
+            targetName.text = name;
+            action.text = view.Dormant ? "Restore still water" :
+                view.Kind == GardenKind.RouteBoard && view.Destination > 0 ?
+                    NpcCatalog.Get(NpcCatalog.Residents[view.Destination - 1]).Name + " · Use to change" :
+                d.Decoration ? "Use a mallet to retrieve" :
+                view.Stage < GardenCatalog.Mature ? (view.Compost ? "Composted" : "Growing · Use compost") :
+                d.Tool == HarvestToolKind.Hand ? "Use to gather" :
+                "Use " + (d.Tier == 3 ? "Bronze " : d.Tier == 2 ? "Flint " : "") + d.Tool;
+            ApplyDisplay();
+        }
+
         void ShowNpc(NpcView npc, ItemId hand)
         {
             if (aimedNpc is NpcView old && old.Id == npc.Id && old.Kind == npc.Kind &&
                 old.Hp == npc.Hp && old.Action == npc.Action && hand == heldItem) return;
             aimedBlock = null;
+            aimedBed = null;
             aimedNpc = npc;
             heldItem = hand;
             showingTarget = true;
@@ -237,6 +292,7 @@ namespace Blockiverse.UI
         {
             aimedBlock = null;
             aimedNpc = null;
+            aimedBed = null;
             showingTarget = false;
             ApplyDisplay();
         }

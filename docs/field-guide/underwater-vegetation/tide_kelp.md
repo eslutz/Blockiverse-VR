@@ -1,8 +1,6 @@
 # Tide Kelp
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · wave B**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A tall colony with broad, flexible fronds.
 
@@ -21,3 +19,23 @@ Dry at a Prep Board for snacks. Mature stands shelter Kelpback Rays. Farms cap h
 See [underwater planting and harvesting](README.md) for the shared cultivation rules.
 
 See also [Kelpback Ray](../water-animals/kelpback_ray.md).
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Tide Kelp Cutting](../underwater-vegetation/tide_kelp.md)
+
+Ground · Pale Sand or Shingle Gravel
+
+Water · Still Brine, 2–6 blocks deep
+
+Light · 6–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Tide Kelp Blade](../harvests/tide_kelp_blade.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

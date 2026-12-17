@@ -3,6 +3,7 @@ using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
@@ -171,6 +172,54 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(runtime.HasBedrollSpawn, Is.False,
                 "The bedroll option must not show when the spawn cell above it is blocked.");
+        }
+
+        [Test]
+        public void InnCheckInSelectsOnlyAnAvailableRoomAndPreservesOtherBedrolls()
+        {
+            var manager = CreateWorldManagerWithFlatWorld();
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                terrain.ContainerLoot, terrain.Sites));
+            manager.SetGameMode(WorldGameMode.Survival);
+            var sync = CreateSurvivalSync(manager);
+            sync.RestorePopulation(null);
+            InvokePrivate(sync, "ClearPopulationSession");
+            Assert.That(sync.Journal, Is.Not.Null);
+            var runtime = CreateVitalsRuntime();
+            runtime.Configure(sync, manager);
+            var rig = CreateRig();
+            var world = manager.World;
+            Assert.That(manager.Sites.TryInnBed(out var inn), Is.True);
+            var beds = new List<BlockPosition>();
+            world.CollectBlockPositions(BlockRegistry.Bedroll, beds);
+            foreach (var bed in beds) if (!bed.Equals(inn)) world.SetBlock(bed, BlockRegistry.Air);
+            Assert.That(runtime.HasBedrollSpawn, Is.False, "A new arrival has no booking.");
+            var other = settings.SpawnPosition;
+            var head = new BlockPosition(inn.X, inn.Y + 2, inn.Z);
+            world.SetBlock(other, BlockRegistry.Bedroll);
+            Assert.That(WorldSites.UsableBed(world, other), Is.True);
+
+            void CheckRespawn(BlockPosition expected)
+            {
+                runtime.RespawnAtBedroll();
+                Assert.That(rig.transform.position, Is.EqualTo(new Vector3(expected.X + .5f, expected.Y + 1, expected.Z + .5f)));
+            }
+            CheckRespawn(other);
+            sync.Journal.completed = sync.Journal.accepted = 1 << (int)NpcQuest.Windows;
+            sync.Journal.stayingAtInn = true;
+            CheckRespawn(inn);
+            world.SetBlock(head, BlockRegistry.WorkPlank);
+            CheckRespawn(other);
+            world.SetBlock(head, BlockRegistry.Air);
+            CheckRespawn(inn);
+            world.SetBlock(inn, BlockRegistry.Air);
+            CheckRespawn(other);
+            world.SetBlock(inn, BlockRegistry.Bedroll);
+            sync.Journal.stayingAtInn = false;
+            CheckRespawn(other);
         }
 
         [Test]

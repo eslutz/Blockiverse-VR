@@ -94,6 +94,24 @@ namespace Blockiverse.Editor
                     booth.Spin(kind);
         }
 
+        // Use a single scale across each moving shot. Sampling without
+        // rendering first keeps tails in frame without a pulsing zoom.
+        void Film(NpcKind kind, string path, int count, Action<int> pose)
+        {
+            if (kind.Animal() || kind.Hostile())
+            {
+                measuring = true;
+                for (int i = 0; i < count; i++) pose(i);
+                measuring = false;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                pose(i);
+                Save($"{path}-{i:000}");
+            }
+            sequenceSpan = 0;
+        }
+
         void Spin(NpcKind kind)
         {
             bool human = kind.Named() || kind.Worker(), cat = kind == NpcKind.Veilpaw;
@@ -104,17 +122,16 @@ namespace Blockiverse.Editor
             Vector3 target = Vector3.up * (.5f * NpcCatalog.Get(kind).Height);
             if (cat) target.z -= .094f;
             const int fps = 30, frames = 8 * fps;
-            for (int i = 0; i < frames; i++)
+            Film(kind, id + "/spin", frames, i =>
             {
                 float t = i / (float)fps;
                 Frame(0, kind, t * 45, target, Span(kind), t + 1.2f, elevation: 6);
-                Save($"{id}/spin-{i:000}");
-            }
+            });
             // A short second shot keeps a fixed camera on the identifying movement.
             if (human) target = Vector3.up * (.756f * NpcCatalog.Get(kind).Height);
             else if (cat) target.z = .186f;
             const int modeFrames = 4 * fps;
-            for (int i = 0; i < modeFrames; i++)
+            Film(kind, id + "/detail", modeFrames, i =>
             {
                 float t = i / (float)fps;
                 var pose = Signature(kind);
@@ -145,8 +162,7 @@ namespace Blockiverse.Editor
                 }
                 float span = human ? Span(kind) * .522f : cat ? 1.13f : Span(kind) * (kind.Hostile() ? 1.12f : 1);
                 Frame(0, kind, yaw, target, span, t + 1.2f, pose, ramp, walking, level, kind.Hostile() ? 9 : 3);
-                Save($"{id}/detail-{i:000}");
-            }
+            });
         }
     }
 }

@@ -1,153 +1,256 @@
-"""Optional private-build story relay. Run behind a private HTTPS reverse proxy.
+"""Supervised private Quest relay on a development PC. See README before use."""
 
-Reads the six public bios, never player state. The only accepted input is a
-character ID. Each call reserves its full allowance before contacting the API.
-No request bodies, IP addresses, replies or provider credentials are logged.
-"""
-from contextlib import closing
-from datetime import datetime, timezone
-from hashlib import sha256
-from http.client import HTTPSConnection
-import json
+import base64
 import os
-from pathlib import Path
 import re
 import sqlite3
+import ssl
 import time
-from wsgiref.simple_server import make_server, WSGIRequestHandler
+from hashlib import sha256
+from ipaddress import IPv4Address, IPv4Network
+from pathlib import Path
+from threading import Lock
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
+from conversation import (
+    LINE,
+    PEOPLE,
+    UNSAFE_LINE,
+    choice,
+    mentioned,
+    output,
+    proposal,
+    query_data,
+    request,
+    structure,
+)
+from provider import OpenAI, decode, encode, verify_voice
+from spending import Unfunded, configured_ledger
 
-GUIDE = Path(__file__).resolve().parents[2] / "Assets/Blockiverse/UI/Resources/People/guide.json"
-PEOPLE = {p["id"]: p for p in json.loads(GUIDE.read_text(encoding="utf-8"))["people"]}
+# The original one-sentence story route remains a text-only smoke test. It
+# shares the real allowance and throttle with microphone requests.
 MOODS = ("warm", "thoughtful", "amused")
-OUTPUT = {
-    "type": "object",
-    "properties": {"line": {"type": "string"}, "emotion": {"type": "string", "enum": list(MOODS)}},
-    "required": ["line", "emotion"],
-    "additionalProperties": False,
-}
-# Reserve $0.001 per attempt, including failures and timeouts. At $0.10/$0.50
-# per million tokens this exceeds 4 KiB of input plus 96 output tokens with
-# room for protocol overhead. Change this only after rechecking model pricing.
-MONTHLY_ATTEMPTS = 5000
-DAILY_PER_INVITE = 20
-COOLDOWN_SECONDS = 30
+OUTPUT = structure({"line": {"type": "string"}, "emotion": choice(MOODS)})
+ROUTES = {"/v1/story": 80, "/v1/talk": 524288, "/v1/status": 2}
 
 
 def request_body(character):
     bio = PEOPLE[character]
     facts = {k: bio[k] for k in ("name", "role", "location", "bio", "wish")}
-    body = json.dumps({
-        "model": "gpt-6-luna",
-        "store": False,
-        "reasoning": {"effort": "none"},
-        "instructions": (
-            "Speak in first person as the fictional adult resident in the record. "
-            "Tell one short, family-friendly memory of daily work in the village. "
-            "Use only supplied facts. No new characters, romance, quests, rewards, "
-            "instructions, personal questions, claims about the player, links or markup. "
-            "One English sentence, maximum 124 characters. Use letters, spaces and ordinary punctuation."
-        ),
-        "input": json.dumps(facts, ensure_ascii=False),
-        "max_output_tokens": 96,
-        "text": {"format": {"type": "json_schema", "name": "story", "strict": True, "schema": OUTPUT}},
-    }, ensure_ascii=False).encode()
+    body = encode(
+        {
+            "model": "gpt-6-luna",
+            "store": False,
+            "reasoning": {"effort": "none"},
+            "instructions": (
+                "Speak in first person as the fictional adult resident in the record. "
+                "Tell one short, family-friendly memory of daily work in the village. "
+                "Use only supplied facts. No new characters, romance, quests, rewards, "
+                "instructions, personal questions, claims about the player, links or markup. "
+                "One English sentence, maximum 124 characters. Use letters, spaces and ordinary punctuation."
+            ),
+            "input": encode(facts).decode(),
+            "max_output_tokens": 96,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "story",
+                    "strict": True,
+                    "schema": OUTPUT,
+                }
+            },
+        }
+    )
     if len(body) > 4096:
         raise ValueError("Story request is outside the budget.")
     return body
 
 
-def reserve(path, invite_hash, now):
-    today = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
-    month = today[:7]
-    with closing(sqlite3.connect(path, timeout=0.4)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute("CREATE TABLE IF NOT EXISTS attempts (invite TEXT, day TEXT, n INTEGER, last INTEGER, "
-                   "PRIMARY KEY (invite, day))")
-        db.execute("DELETE FROM attempts WHERE day < ?", (month + "-01",))
-        used, = db.execute("SELECT coalesce(sum(n), 0) FROM attempts").fetchone()
-        count, last = db.execute(
-            "SELECT coalesce(sum(CASE WHEN day = ? THEN n ELSE 0 END), 0), coalesce(max(last), 0) "
-            "FROM attempts WHERE invite = ?", (today, invite_hash)).fetchone()
-        if used >= MONTHLY_ATTEMPTS or count >= DAILY_PER_INVITE or now - last < COOLDOWN_SECONDS:
-            return False
-        db.execute("INSERT INTO attempts VALUES (?, ?, 1, ?) ON CONFLICT(invite, day) "
-                   "DO UPDATE SET n = n + 1, last = excluded.last", (invite_hash, today, now))
-        return True
-
-
-def responses_api(body):
-    # Fixed destination. No redirects, tools, external assets or automatic retries.
-    with closing(HTTPSConnection("api.openai.com", timeout=2)) as api:
-        api.request("POST", "/v1/responses", body, {
-            "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
-            "Content-Type": "application/json",
-        })
-        result = api.getresponse()
-        if result.status != 200:
-            return None
-        data = result.read(32769)
-        if len(data) > 32768:
-            return None
-        return json.loads(data)
-
-
 def plain_reply(response):
-    if not isinstance(response, dict) or response.get("status") != "completed":
-        return None
-    messages = [o for o in response.get("output", []) if o.get("type") != "reasoning"]
-    if len(messages) != 1 or messages[0].get("type") != "message":
-        return None
-    parts = messages[0].get("content", [])
-    if len(parts) != 1 or parts[0].get("type") != "output_text":
-        return None
-    value = json.loads(parts[0]["text"])
-    if not isinstance(value, dict) or value.keys() != {"line", "emotion"} or value["emotion"] not in MOODS:
-        return None
+    value = output(response)
+    if (
+        not isinstance(value, dict)
+        or value.keys() != {"line", "emotion"}
+        or value["emotion"] not in MOODS
+    ):
+        raise ValueError("Invalid story.")
     line = value["line"]
-    if (not isinstance(line, str) or len(line) > 124 or
-            not re.fullmatch(r"[A-Za-z][A-Za-z ,’'—-]*[A-Za-z’'][.!?…]", line)):
-        return None
+    if (
+        not isinstance(line, str)
+        or len(line) > 124
+        or not LINE.fullmatch(line)
+        or UNSAFE_LINE.search(line)
+        or mentioned(line)
+    ):
+        raise ValueError("Invalid line.")
     return value
 
 
-def application(database, invites, provider=responses_api, clock=time.time):
-    if not Path(database).is_absolute():
-        raise ValueError("Use an absolute path to a persistent story allowance ledger.")
+def route(local_voice, local_input):
+    if local_input:
+        if local_voice is None or not callable(
+            getattr(local_voice, "transcribe", None)
+        ):
+            raise ValueError("Local input requires the complete offline cast.")
+        return "local_audio"
+    return "turn" if local_voice is None else "local_voice"
+
+
+def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False):
+    character, context, pcm = data
+    mode = route(local_voice, local_input)
+    if local_input:
+        # An accidental noise, uncertain local recognition or invalid message must
+        # never consume a live call. Only validated speech reaches the reservation.
+        if ledger.availability(mode, identity) != "ready":
+            raise Unfunded()
+        heard = local_voice.transcribe(pcm, time.time() + 10)
+        body = request(character, context, heard)
+        deadline = ledger.reserve(mode, identity)
+    else:
+        deadline = ledger.reserve(mode, identity)
+        heard = provider.transcribe(pcm, deadline)
+        body = request(character, context, heard)
+    result = proposal(provider.respond(body, deadline), context, heard, character)
+    # A known relationship uses a pre-reviewed clip on the headset. Only
+    # two IDs cross the wire. There is no generated dialogue or state change.
+    if "about" in result:
+        return result
+    # The operator selects the voice path at startup. The headset cannot
+    # switch it. Never retry an unverified local reading via a paid service.
+    cues = None
+    if local_voice is None:
+        bio = PEOPLE[character]
+        delivery = bio["delivery"] + " The emotional tone is " + result["emotion"] + "."
+        transcript, audio = provider.speak(
+            bio["voice"], delivery, result["line"], deadline
+        )
+    else:
+        reading = local_voice(character, result["emotion"], result["line"], deadline)
+        if len(reading) == 3:
+            transcript, audio, cues = reading
+        else:
+            transcript, audio = reading
+    verify_voice(result["line"], transcript, audio)
+    if cues is not None:
+        if len(cues) != (len(audio) + 479) // 480 or not re.fullmatch("[0-8]+", cues):
+            raise ValueError("Invalid mouth cue track.")
+        # Only the local renderer may contribute timing. No model-selected
+        # expressions or arbitrary animation instructions enter the channel.
+        result["mouth"] = cues
+    return {
+        **result,
+        "character": character,
+        "transcript": transcript,
+        "audio": base64.b64encode(audio).decode("ascii"),
+    }
+
+
+def application(ledger, invites, provider, *, local_voice=None, local_input=False):
+    mode = route(local_voice, local_input)
+    if not invites or any(not re.fullmatch("[a-f0-9]{64}", entry) for entry in invites):
+        raise ValueError("Supply hashed invites only.")
+
+    # Keep turns serial even if a threaded WSGI server is used. A completed
+    # response releases the voice immediately, without a wall-clock throttle.
+    in_turn = Lock()
 
     def handle(env, start):
-        def finish(status, data=None):
-            payload = json.dumps(data, ensure_ascii=False).encode() if data else b""
-            start(status, [("Content-Type", "application/json"), ("Content-Length", str(len(payload))),
-                           ("Cache-Control", "no-store")])
+        def finish(status, data=None, next_state=None):
+            payload = encode(data) if data else b""
+            extra = (
+                [("X-Blockiverse-Next", next_state)]
+                if next_state in ("ready", "spent")
+                else []
+            )
+            start(
+                status,
+                [
+                    ("Content-Type", "application/json"),
+                    ("Content-Length", str(len(payload))),
+                    ("Cache-Control", "no-store"),
+                    *extra,
+                ],
+            )
             return [payload]
 
-        if env.get("REQUEST_METHOD") != "POST" or env.get("PATH_INFO") != "/v1/story" or env.get("QUERY_STRING"):
+        path = env.get("PATH_INFO", "")
+        if (
+            env.get("REQUEST_METHOD") != "POST"
+            or path not in ROUTES
+            or env.get("QUERY_STRING")
+        ):
             return finish("404 Not Found")
-        match = re.fullmatch(r"Bearer (bv_[a-zA-Z0-9_-]{32,64})", env.get("HTTP_AUTHORIZATION", ""))
+        match = re.fullmatch(
+            r"Bearer (bv_[a-zA-Z0-9_-]{32,64})", env.get("HTTP_AUTHORIZATION", "")
+        )
         identity = sha256(match[1].encode()).hexdigest() if match else None
         if not identity or identity not in invites:
             return finish("403 Forbidden")
         length = env.get("CONTENT_LENGTH", "")
-        if (env.get("CONTENT_TYPE") != "application/json" or not re.fullmatch(r"[0-9]{1,3}", length)
-                or not 1 <= int(length) <= 80):
+        if (
+            env.get("CONTENT_TYPE") != "application/json"
+            or not re.fullmatch(r"[0-9]{1,6}", length)
+            or not 1 <= int(length) <= ROUTES[path]
+            or env.get("HTTP_TRANSFER_ENCODING")
+            or env.get("HTTP_CONTENT_ENCODING")
+        ):
             return finish("400 Bad Request")
         try:
-            query = json.loads(env["wsgi.input"].read(int(length)))
-            if (not isinstance(query, dict) or query.keys() != {"character"} or
-                    not isinstance(query["character"], str) or query["character"] not in PEOPLE):
+            raw = env["wsgi.input"].read(int(length))
+            if len(raw) != int(length):
                 return finish("400 Bad Request")
-            body = request_body(query["character"])
-        except (ValueError, TypeError):
+            query = decode(raw)
+            if path == "/v1/status":
+                if query != {}:
+                    return finish("400 Bad Request")
+            elif path == "/v1/talk":
+                # Bind consent to the selected audio route even across a PC
+                # restart. An old local-only client must not send cloud audio.
+                if env.get("HTTP_X_BLOCKIVERSE_ROUTE", "turn") != mode:
+                    return finish("409 Conflict")
+                data = query_data(query)
+            else:
+                if (
+                    not isinstance(query, dict)
+                    or query.keys() != {"character"}
+                    or not isinstance(query["character"], str)
+                    or query["character"] not in PEOPLE
+                ):
+                    return finish("400 Bad Request")
+                body = request_body(query["character"])
+        except (ValueError, TypeError, RecursionError, OSError):
             return finish("400 Bad Request")
+
         try:
-            if not reserve(database, identity, int(clock())):
-                return finish("429 Too Many Requests")
-            reply = plain_reply(provider(body))
-            return finish("200 OK", reply) if reply else finish("503 Service Unavailable")
-        except Exception:
-            # An outage, refusal or invalid response leaves the authored story in place.
+            if path == "/v1/status":
+                return finish(
+                    "200 OK",
+                    {"mode": mode, "state": ledger.availability(mode, identity)},
+                )
+            if not in_turn.acquire(blocking=False):
+                return finish("409 Conflict")
+            try:
+                if path == "/v1/talk":
+                    reply = converse(
+                        identity,
+                        data,
+                        ledger,
+                        provider,
+                        local_voice,
+                        local_input=local_input,
+                    )
+                    return finish("200 OK", reply, ledger.availability(mode, identity))
+                deadline = ledger.reserve("story", identity)
+                return finish("200 OK", plain_reply(provider.respond(body, deadline)))
+            finally:
+                in_turn.release()
+        except Unfunded:
+            return finish("429 Too Many Requests")
+        except Exception:  # noqa: BLE001 - untrusted transport exceptions can contain private content.
+            # Provider errors can include user content. No exception logging.
             return finish("503 Service Unavailable")
+
     return handle
 
 
@@ -155,12 +258,92 @@ class QuietHandler(WSGIRequestHandler):
     def log_message(self, *args):
         pass
 
+    def get_stderr(self):
+        # Also suppress wsgiref's unexpected-error tracebacks.
+        from io import StringIO
+
+        return StringIO()
+
+
+PRIVATE_NETWORKS = tuple(
+    IPv4Network(net)
+    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+)
+
+
+class PrivateServer(WSGIServer):
+    # One supervised tester at a time. Bound both the handshake and request
+    # reads. Don't wrap the listening socket, where a stalled handshake could
+    # hold up every subsequent connection indefinitely.
+    context = None
+
+    def get_request(self):
+        sock, peer = super().get_request()
+        sock.settimeout(6)
+        if self.context is None:
+            return sock, peer
+        try:
+            return self.context.wrap_socket(sock, server_side=True), peer
+        except Exception:
+            sock.close()
+            raise
+
+    def handle_error(self, request, client_address):
+        # Interruption, invalid input or disconnect. No addresses or traces.
+        pass
+
+
+def listener(app, settings, port=8746):
+    address = settings.get("BLOCKIVERSE_STORY_BIND", "127.0.0.1")
+    if not any(IPv4Address(address) in network for network in PRIVATE_NETWORKS):
+        raise ValueError("Use one local network interface.")
+    chain = settings.get("BLOCKIVERSE_STORY_CERT")
+    key = settings.get("BLOCKIVERSE_STORY_TLS_KEY")
+    context = None
+    # TLS is mandatory on every non-loopback listener. No wildcard bind,
+    # upgrade negotiation, plaintext fallback, or client certificate override.
+    if chain is not None or key is not None or address != "127.0.0.1":
+        for file in (chain, key):
+            if not file or not Path(file).is_absolute():
+                raise ValueError("Expected absolute TLS paths.")
+            if Path(file).resolve().is_relative_to(Path(__file__).resolve().parents[2]):
+                raise ValueError("Keep test credentials outside the project.")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(chain, key, password=lambda: b"")
+    server = make_server(
+        address, port, app, server_class=PrivateServer, handler_class=QuietHandler
+    )
+    server.context = context
+    return server
+
+
+def main():
+    try:
+        ledger = configured_ledger()
+        allow = set(os.environ["BLOCKIVERSE_STORY_INVITE_HASHES"].split(","))
+        if not ledger.balance() or not ledger.remaining_calls():
+            raise Unfunded()
+        local_voice = None
+        if "BLOCKIVERSE_LOCAL_CAST" in os.environ:
+            from local_cast import LocalCast
+
+            local_voice = LocalCast(Path(os.environ["BLOCKIVERSE_LOCAL_CAST"]))
+        app = application(
+            ledger,
+            allow,
+            OpenAI(ledger.project),
+            local_voice=local_voice,
+            local_input=os.environ.get("BLOCKIVERSE_LOCAL_INPUT") == "1",
+        )
+        server = listener(app, os.environ)
+    except (KeyError, OSError, ValueError, Unfunded, sqlite3.Error):
+        raise SystemExit(
+            "Check the private project, active credit ledger and invite configuration."
+        ) from None
+    with server:
+        server.serve_forever()
+
 
 if __name__ == "__main__":
-    allow = set(os.environ.get("BLOCKIVERSE_STORY_INVITE_HASHES", "").split(","))
-    if (not os.environ.get("OPENAI_API_KEY") or not os.environ.get("BLOCKIVERSE_STORY_DB")
-            or any(not re.fullmatch("[a-f0-9]{64}", entry) for entry in allow)):
-        raise SystemExit("Supply the server key, persistent ledger path and hashed invite list privately.")
-    with make_server("127.0.0.1", 8746, application(os.environ["BLOCKIVERSE_STORY_DB"], allow),
-                     handler_class=QuietHandler) as server:
-        server.serve_forever()
+    main()

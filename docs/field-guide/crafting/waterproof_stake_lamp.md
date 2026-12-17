@@ -1,15 +1,15 @@
 # Waterproof Stake Lamp
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Build Table**
 
-A placeable waterproof route marker with the same light as its source lamp.
+Light a route on a bank or underwater. A mallet lifts the marker.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Build Table** using 1 Lumen Lamp, 1 Stout Pole, 1 Fiber Cord.
+## Recipe
 
-## Why it belongs
-
-Underwater exits can be hard to find. Gives a visible return marker without cutting the Lumen Lamp's material cost.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Build Table | Waterproof Stake Lamp ×1 | Instant | [Lumen Lamp](../crafting/lumen_lamp.md) ×1, [Stout Pole](../crafting-materials/stout_pole.md) ×1, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

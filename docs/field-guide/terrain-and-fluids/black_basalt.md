@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Dark volcanic rock.
 
 ## Where to find it
@@ -17,3 +15,11 @@ Use a Rosycopper-tier or better pickaxe.
 ## Uses and field notes
 
 Dark construction material.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Rosycopper Pickaxe or better
+
+Drops · [Black Basalt](../terrain-and-fluids/black_basalt.md) ×1

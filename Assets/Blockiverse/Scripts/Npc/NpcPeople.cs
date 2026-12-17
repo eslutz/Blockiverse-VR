@@ -17,6 +17,10 @@ namespace Blockiverse.Npc
         {
             NpcKind.Nell => WorldSites.Shelter,
             NpcKind.Della => WorldSites.Village,
+            NpcKind.Mara => WorldSites.Inn,
+            NpcKind.Owen => time >= .1f && time < .21f ? WorldSites.Market : WorldSites.Inn,
+            NpcKind.Ben => time < .31f ? WorldSites.Landing : WorldSites.Dock,
+            NpcKind.Tess => WorldSites.Landing,
             NpcKind.Clara when GardenHours(time) => WorldSites.Village,
             NpcKind.Iri when !RestHours(time) => WorldSites.Kiln,
             NpcKind.Kate => PatrolStop(time) switch
@@ -26,13 +30,35 @@ namespace Blockiverse.Npc
             _ => WorldSites.Market
         };
 
+        // Short-lived attention only. Never serialize a conversation lock or
+        // send a second gameplay request just to keep a resident facing the player.
+        int listener;
+        long attentiveUntil;
+        BlockPosition attention;
+
+        public void ListenTo(int actorId, BlockPosition at)
+        {
+            listener = actorId;
+            attention = at;
+            attentiveUntil = now + 30;
+        }
+
         void Routine(NpcActor a, bool near)
         {
+            if (a.id == listener && now < attentiveUntil && Distance2(a.Feet, attention) <= 16)
+            {
+                a.action = NpcAction.Talk;
+                a.facing = (byte)Facing(a.Feet, attention, a.facing);
+                return;
+            }
             if (a.action == NpcAction.Talk && a.restUntil > now) return;
+            if (VisitRoutine(a, near)) return;
             if (a.kind == NpcKind.Kate && Patrol(a)) return;
             if (now < a.nextMove) return;
             bool evening = GardenHours(phase);
             bool rest = RestHours(phase);
+            if (a.kind == NpcKind.Mara) rest = phase >= .02f && phase < .31f;
+            if (a.kind == NpcKind.Owen) rest = phase < .1f;
             int turn = ((int)(phase * 48) + a.id) % 4;
             BlockPosition destination = a.Home;
             NpcAction atWork = NpcAction.Work;
@@ -60,16 +86,21 @@ namespace Blockiverse.Npc
                     destination = PatrolStop(phase) switch { 0 => camp, 1 => village, 2 => market, _ => Offset(market, 0, 0, 5) };
                     atWork = NpcAction.Guard;
                     break;
-                case NpcKind.Caretaker:
-                    destination = rest ? Offset(village, a.id % 2 == 0 ? -6 : 6, 0, -6) :
-                        Offset(village, (a.id % 2 == 0 ? -1 : 1) * (4 + turn), 0, 0);
+                case NpcKind.Mara:
+                    destination = Offset(inn, rest ? 1 : turn < 2 ? -1 : 1, 0, rest ? 6 : 2 + turn % 2);
                     break;
-                case NpcKind.Artisan:
-                    destination = rest ? Offset(market, 10 * (a.id % 3 - 1), 0, a.id % 2 == 0 ? -10 : 10) :
-                        Offset(market, (a.id % 2 == 0 ? -1 : 1) * (5 + turn), 0, turn < 2 ? -1 : 2);
+                case NpcKind.Owen:
+                    destination = Storm ? Offset(inn, -1, 0, 6) :
+                        phase >= .1f && phase < .21f ? Offset(market, -5, 0, 1) :
+                        evening ? Offset(inn, -1, 0, 0) : Offset(inn, -1, 0, rest ? 4 : 5);
                     break;
-                case NpcKind.Salvager:
-                    destination = rest ? Offset(yard, 0, 0, 2) : Offset(yard, turn - 2, 0, a.id % 2 == 0 ? -1 : 2);
+                case NpcKind.Tess:
+                    destination = rest ? Offset(village, 6, 0, -5) :
+                        Offset(landing, Storm ? 0 : turn - 1, 0, 0);
+                    break;
+                case NpcKind.Ben:
+                    destination = rest ? Offset(market, 10, 0, -9) :
+                        phase < .31f ? Offset(landing, 2, 0, -1) : Offset(dock, -turn % 2, 0, turn - 1);
                     break;
             }
 
@@ -83,19 +114,26 @@ namespace Blockiverse.Npc
                         break;
                     }
             }
+            if (a.kind.Worker())
+            {
+                WorkShift(a, near, atWork == NpcAction.Warn, destination);
+                return;
+            }
             // Offscreen schedule catch-up never moves a person into or out of view.
             if (!near && !NearAny(destination, 42) && Distance2(a.Feet, destination) > 9)
                 Relocate(a, destination, 3);
-            if (Distance2(a.Feet, destination) > (a.kind.Worker() ? 2 : 0))
+            if (Distance2(a.Feet, destination) > 0)
             {
+                if (a.kind.Named() && atWork != NpcAction.Warn && Distance2(a.Feet, destination) > 4 &&
+                    Commute(a, destination)) return;
                 var next = a.kind.Named() ? RoadWaypoint(a.Feet, destination) : destination;
                 if (Move(a, next, NpcAction.Walk, 10)) return;
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
-            a.action = rest && a.kind != NpcKind.Kate ? NpcAction.Rest : atWork;
+            a.action = rest && a.kind != NpcKind.Kate && atWork != NpcAction.Warn ? NpcAction.Rest : atWork;
             a.facing = (byte)Facing(a.Feet, destination, (a.id + turn) % 8);
-            if (evening && (a.kind == NpcKind.Della || a.kind == NpcKind.Clara))
+            if (evening && atWork != NpcAction.Warn && Partners(a.kind))
             {
                 foreach (var other in actors)
                 {
@@ -113,7 +151,14 @@ namespace Blockiverse.Npc
         // few steps ahead along the seeded trail. Each step still checks live blocks.
         BlockPosition RoadWaypoint(BlockPosition feet, BlockPosition destination)
         {
-            if (Distance2(feet, destination) < 100) return destination;
+            // When leaving the underground survey room, first clear the
+            // staircase. A horizontal target at the surface points into rock.
+            if (feet.Y < yard.Y && destination.Y >= yard.Y && cellar != default &&
+                Distance2(feet, cellar) <= 100 && sites.TryFind(WorldSites.SurveyCellar, out _))
+                return Offset(yard, 4, 0, 6);
+            if (Distance2(feet, destination) < 100 ||
+                Distance2(destination, market) <= 16 * 16 && Distance2(feet, market) <= 16 * 16)
+                return destination;
             var aim = destination;
             if (destination == camp && Distance2(feet, market) < Distance2(feet, village)) aim = village;
             int best = 24 * 24;
@@ -189,14 +234,23 @@ namespace Blockiverse.Npc
         static NpcResult Speak(NpcKind kind, NpcProfile p, bool adult)
         {
             int turn = p.NextReply(kind);
-            if (kind == NpcKind.Kate && adult && p.banter == BanterChoice.Playful)
+            var state = p.Feelings(kind);
+            if (state.Standing == Bond.Hostile) return NpcResult.Yes(NpcLines.Space(kind));
+            if (state.Standing == Bond.Disliked) return NpcResult.Yes(NpcLines.Wary(kind));
+            if (adult && !state.friendsOnly && state.jealousy >= 10)
+                return NpcResult.Yes(NpcLines.Uneasy(kind));
+            var profile = ResidentProfile.For(kind);
+            if (adult && !state.friendsOnly && state.stage == Courtship.Friendship &&
+                state.affection >= profile.Initiative && turn == 0 && (!Partners(kind) || PairReady(p)))
+                return NpcResult.Yes(NpcLines.Initiative(kind));
+            if (kind == NpcKind.Kate && adult && state.stage >= Courtship.Flirting)
                 return NpcResult.Yes(turn switch
                 {
                     0 => "I usually get my way. Tonight I’d like a walk with you. Interested?",
                     1 => "I was going to offer you a head start. Then you smiled at me, and now I want to see what you’ve got.",
                     _ => "First one to the lights picks our next date. I already know where I’m taking you."
                 });
-            if (turn == 0 && p.Done((NpcQuest)kind))
+            if (turn == 0 && p.Done(profile.Quest))
                 return NpcResult.Yes(kind switch
                 {
                     NpcKind.Nell => "Last night someone walked in from the landing all by herself. Followed your lights the whole way.",
@@ -204,6 +258,10 @@ namespace Blockiverse.Npc
                     NpcKind.Iri => "I’ve put your initials by the stairs on my map. I had to make the stairs a bit bigger.",
                     NpcKind.Della => "Did you notice the little one trying to stand? All four feet seemed to have different plans.",
                     NpcKind.Clara => "When the light hit your crystal I saw the same fleck of gold that’s in my pendant. Come and see.",
+                    NpcKind.Mara => "That trader came back for supper. I’ve saved you a seat beside her.",
+                    NpcKind.Owen => "Saw the lamps all the way from the market this morning. We had a full house.",
+                    NpcKind.Tess => "I planted your clipping across the pond. Now there are two beds.",
+                    NpcKind.Ben => "Owen’s already sending his guests along the route you marked.",
                     _ => "The crew came home together. That’s the part I’ll remember about you."
                 });
             if (turn == 1)
@@ -214,6 +272,10 @@ namespace Blockiverse.Npc
                     NpcKind.Iri => "The steps are on the east side of the yard. Keep an eye on the middle number on your map as you go down.",
                     NpcKind.Della => "If a Chimehorn calls at night, look where it’s facing. I trust those ears more than my own.",
                     NpcKind.Clara => "Fire two measures of pale sand in a clay kiln for two glass shards. Take one to compare with the old work at the yard.",
+                    NpcKind.Mara => "Ask me what I’ve heard. I check each rumor before it goes on the board.",
+                    NpcKind.Owen => "The window light stays on. The spare bedroll is yours if you need a rest.",
+                    NpcKind.Tess => "Check for still water. A cutting will wait for the current to settle.",
+                    NpcKind.Ben => "Mark the bank first. A pretty view won’t help you climb a sheer wall.",
                     _ => "When a Dunewheel goes still, step aside. It can change its mind right up until it starts rolling."
                 });
             if (turn == 2)
@@ -224,9 +286,13 @@ namespace Blockiverse.Npc
                     NpcKind.Iri => "I drew a perfect map of Mossroot once. Then Della pointed out I’d missed her entire garden.",
                     NpcKind.Della => "Clara says I talk to my plants. Well, she talks to molten glass. At least mine have ears of grain.",
                     NpcKind.Clara => "I made Della a vase for a single stem. She found a flower so tall we had to put it on the floor.",
+                    NpcKind.Mara => "Iri sketched the whole inn on a napkin. Didn’t leave room for the kitchen.",
+                    NpcKind.Owen => "Mara could tell you the name of every traveler here. I just remember their breakfasts.",
+                    NpcKind.Tess => "Della calls them underwater flowers. Try telling that to a hungry terrapin.",
+                    NpcKind.Ben => "I built that pier twice. First time, the river had other plans.",
                     _ => "Nell thinks my shortcut crosses a stream. It does. Most days you can jump it."
                 });
-            bool close = p.trust[(int)kind] >= 3;
+            bool close = state.Standing >= Bond.CloseFriend;
             return NpcResult.Yes(kind switch
             {
                 NpcKind.Nell => close ? "Bram still leaves a lamp in the window for me. Some nights I take the long way just to see it." :
@@ -239,6 +305,10 @@ namespace Blockiverse.Npc
                     "Let them come to you. Bring grain for a tuftback and berries for a sailbill. Then come back tomorrow.",
                 NpcKind.Clara => close ? "Della knows every flower on the path. I know which ones she stops to smell." :
                     "See the light in this pendant? My grandmother taught me to catch it in glass.",
+                NpcKind.Mara => close ? Confidence(kind) : "Save me a seat by the door. I like to know who’s coming in.",
+                NpcKind.Owen => close ? Confidence(kind) : "Wipe your boots and come in. There’s always room by the hearth.",
+                NpcKind.Tess => close ? Confidence(kind) : "Leave the crown when you trim. Tomorrow’s garden starts there.",
+                NpcKind.Ben => close ? Confidence(kind) : "Everyone plans how to get in the water. Plan how you’re getting out.",
                 _ => close ? "I’ll walk with you. If the crew falls behind, we turn back for them. Agreed?" :
                     "I like a challenge. Take the lead up to the kiln and let’s see how you do."
             });

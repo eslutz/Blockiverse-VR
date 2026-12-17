@@ -22,7 +22,7 @@ class GroveTileTests(unittest.TestCase):
         grove = sets / "grove"
         enhanced = sets / "enhanced/Source"
         names = {row[0] for row in (*art["BLOCKS"], *art["BLOCK_SOURCE_ALIASES"])}
-        self.assertEqual(len(names), 100)
+        self.assertEqual(len(names), 101)
         self.assertEqual(len(GROVE_TILES), 19)
         self.assertEqual({file.stem for file in (ROOT / grove / "Source").glob("*.png")}, names)
         summary = json.loads((ROOT / sets / "texture-set-summary.json").read_text())
@@ -46,7 +46,7 @@ class GroveTileTests(unittest.TestCase):
                 *sorted((test_root / grove / "Source").glob("*.png")),
                 test_root / art["texture_set_atlas_path"]("grove"),
             ]
-            self.assertEqual(len(generated), 101)
+            self.assertEqual(len(generated), len(names) + 1)
             for result in generated:
                 actual = ROOT / result.relative_to(test_root)
                 with self.subTest(image=result.name):
@@ -61,7 +61,7 @@ class GroveTileTests(unittest.TestCase):
         archive = runpy.run_path(str(SCRIPTS / "export-archived-packs.py"))
         art = runpy.run_path(str(SCRIPTS / "generate-art-assets.py"))
         slots = {row[0] for row in art["BLOCKS"]}
-        self.assertEqual(len(slots), 97)
+        self.assertEqual(len(slots), 98)
         with tempfile.TemporaryDirectory() as scratch:
             output = Path(scratch)
             archive["export"](output)

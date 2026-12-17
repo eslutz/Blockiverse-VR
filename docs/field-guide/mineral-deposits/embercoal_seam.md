@@ -1,8 +1,6 @@
 # Embercoal Seam
 
-[Field guide](../README.md) / [Mineral deposits](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Mining](README.md)
 
 Black mineral seam yielding Embercoal.
 
@@ -17,3 +15,13 @@ Use a Flint-tier or better pickaxe.
 ## Uses and field notes
 
 Fuel and Glowwicks.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Flint Pickaxe or better
+
+World Y · 35–124, at least three blocks below the local surface
+
+Drops · [Embercoal](../harvests/embercoal.md) ×1

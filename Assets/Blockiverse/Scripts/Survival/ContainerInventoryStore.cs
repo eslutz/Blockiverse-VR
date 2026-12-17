@@ -18,6 +18,7 @@ namespace Blockiverse.Survival
         public static int SlotCountFor(BlockId block)
         {
             if (block == BlockRegistry.StorageCrate) return DefaultContainerSlotCount;
+            if (block == BlockRegistry.PondBasket) return 12;
             if (block == BlockRegistry.ReedBasket) return 8;
             if (block == BlockRegistry.ToolRack) return 6;
             if (block == BlockRegistry.PantryJar) return 12;

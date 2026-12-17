@@ -175,23 +175,54 @@ namespace Blockiverse.Editor
 
         // Check the merged APK. The source manifest alone misses permissions that
         // Unity and Android libraries add during Gradle export.
-        public static void VerifyNetworkPermissions(string dump)
+        public static void VerifyNetworkPermissions(string dump) => VerifyPermissions(dump, false);
+
+        public static void VerifyPermissions(string dump, bool privatePilot)
         {
-            bool internet = false;
+            bool internet = false, microphone = false;
             foreach (string line in dump.Split('\n'))
             {
                 string text = line.Trim();
-                if (!text.StartsWith("uses-permission", StringComparison.Ordinal))
-                    continue;
+                if (!text.StartsWith("uses-permission", StringComparison.Ordinal)) continue;
                 Match match = Regex.Match(text, @"\bname='([^']+)'");
                 string permission = match.Groups[1].Value;
                 if (permission == "android.permission.INTERNET")
                     internet = true;
+                else if (privatePilot && !microphone && text == "uses-permission: name='android.permission.RECORD_AUDIO'")
+                    microphone = true;
                 else if (permission != "android.permission.ACCESS_NETWORK_STATE")
                     throw new BuildFailedException($"Unexpected Android permission declaration {text}.");
             }
-            if (!internet)
-                throw new BuildFailedException("APK is missing the Android internet permission.");
+            if (!internet) throw new BuildFailedException("APK is missing the Android internet permission.");
+            if (privatePilot && !microphone)
+                throw new BuildFailedException("The private pilot requires an explicit, unrestricted microphone permission.");
+        }
+
+        // Read compiled boolean values on the same manifest element. A Unity
+        // library or another SDK can override the source manifest at merge time.
+        public static void VerifyPromptPolicy(string tree, bool privatePilot)
+        {
+            int microphones = 0, prompts = 0;
+            foreach (string element in Regex.Split(tree, @"(?m)^[ \t]*E: "))
+            {
+                if (element.StartsWith("uses-feature ", StringComparison.Ordinal) &&
+                    element.Contains("\"android.hardware.microphone\""))
+                {
+                    microphones++;
+                    if (!Regex.IsMatch(element, @"(?m)android:required\([^)]*\)=\(type 0x12\)0x0\s*$"))
+                        throw new BuildFailedException("A microphone cannot be required for installation.");
+                }
+                if (element.StartsWith("meta-data ", StringComparison.Ordinal) &&
+                    element.Contains("\"unityplayer.SkipPermissionsDialog\""))
+                {
+                    prompts++;
+                    string expected = privatePilot ? "0xffffffff" : "0x0";
+                    if (!Regex.IsMatch(element, @"(?m)android:value\([^)]*\)=\(type 0x12\)" + expected + @"\s*$"))
+                        throw new BuildFailedException("Unexpected startup permission policy in the merged APK.");
+                }
+            }
+            if (prompts != 1 || microphones != (privatePilot ? 1 : 0))
+                throw new BuildFailedException("Wrong microphone feature or startup policy for this build.");
         }
 
         static string ValidateWithSdk(string executable, string arguments)
@@ -206,7 +237,7 @@ namespace Blockiverse.Editor
             return output;
         }
 
-        internal static void Verify(string apk)
+        internal static void Verify(string apk, bool privatePilot = false)
         {
 #if UNITY_ANDROID
             string sdk = UnityEditor.Android.AndroidExternalToolsSettings.sdkRootPath;
@@ -222,7 +253,8 @@ namespace Blockiverse.Editor
             string fullPath = Path.GetFullPath(apk);
             string aapt2 = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt2.exe" : "aapt2");
             VerifyContents(apk, ValidateWithSdk(aapt2, $"dump resources \"{fullPath}\""));
-            VerifyNetworkPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""));
+            VerifyPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""), privatePilot);
+            VerifyPromptPolicy(ValidateWithSdk(aapt, $"dump xmltree \"{fullPath}\" AndroidManifest.xml"), privatePilot);
             string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose \"{fullPath}\"");
             UnityEngine.Debug.Log($"Verified Android APK contents, permissions and signature: {apk}\n{output}");
 #else

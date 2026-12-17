@@ -1,8 +1,6 @@
 # Windglass
 
-[Field guide](../README.md) / [Proposed materials](README.md)
-
-**Expansion proposal · wave C**
+[Field guide](../README.md) / [Local materials](README.md)
 
 A translucent decorative mineral weathered from exposed rock.
 
@@ -17,3 +15,15 @@ Harvest with a Bronze-tier pickaxe. Does not grow.
 ## Uses and field notes
 
 Tinted glass inlays and trade goods. Existing glass progression remains available.
+
+<!-- Game registry -->
+
+## Gathering
+
+Look on Warm Granite or Graystone. Gather Windglass using the listed tool.
+
+Tool · Rosycopper Pickaxe or better
+
+## Used to make
+
+[Windglass Inlay](../crafting/windglass_inlay.md).

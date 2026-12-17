@@ -1,13 +1,15 @@
 # Prep Board
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 Prepares food and utility items.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Prep Board ×1 | Instant | Work Plank ×4, Flinty Shingle ×1 |
+| Build Table | Prep Board ×1 | Instant | [Work Plank](../crafting-materials/work_plank.md) ×4, [Flinty Shingle](../raw-materials/flinty_shingle.md) ×1 |

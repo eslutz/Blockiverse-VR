@@ -17,10 +17,12 @@ See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md
 - Canonical voxel registries, terrain, caves, resources, structures, vegetation, and environment systems
 - Tracked inventory items, a ten-slot hotbar, crafting, stations, farming, containers and player survival stats
 - Light and Dark Field Journal menus, two-handed play and selectable single-controller controls
-- [Living settlements](docs/living-settlements/README.md) with six named neighbors, seven stories, working residents, four animals and five creatures that retreat from light
+- [Living settlements](docs/living-settlements/README.md) with ten voiced neighbors, eleven stories, ten village trades, 21 animals and twelve creatures that retreat from light
+- Personal errands, changing friendships, shared visits and a searchable [Field Guide](docs/field-guide/README.md)
+- Ten cultivated land species and eighteen underwater plants with different growing conditions
 - Survival swing mining by default, with timed Trigger mining in **Settings → Comfort → Controls & view**
 - Material and movement sounds, visible item handling, a passive recipe pin and adjustable audio and comfort settings
-- Local saves for newly created worlds. Worlds from before living settlements cannot be opened.
+- Local saves for newly created worlds. Start fresh for this expansion. Earlier world saves cannot be opened.
 - LAN host-authoritative co-op with Meta Horizon avatars or fallback proxies
 - A self-hosted Linux dedicated server, so a world can stay up with nobody wearing a headset
 

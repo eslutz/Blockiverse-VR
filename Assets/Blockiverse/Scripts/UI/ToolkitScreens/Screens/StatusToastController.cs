@@ -20,7 +20,8 @@ namespace Blockiverse.UI
     // is unchanged: only FINAL harvest rejections (not accepted, not pending, not duplicate)
     // produce a toast.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
-        420, 138, UiToolkitPlacementProfile.Hud, HudLocalY = 0.299f, HudPitchDegrees = 0f, NonInteractive = true)]
+        420, 138, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Notice,
+        HudLocalX = 0f, HudLocalY = 0.449f, HudPitchDegrees = -21f, HudYawDegrees = 0f, NonInteractive = true)]
     public sealed class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).

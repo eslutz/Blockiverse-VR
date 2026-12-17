@@ -67,6 +67,13 @@
                     </engine:Label>
                     <engine:Slider name="bv-audio-creature-volume" low-value="0" high-value="1" value="0.8" show-input-field="false" class="hs-field" />
 
+                    <engine:Label name="bv-audio-npc-dialogue-volume-label" text="NPC Dialogue Volume" picking-mode="Ignore" class="hs-secondary">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.npc_dialogue_volume" />
+                        </Bindings>
+                    </engine:Label>
+                    <engine:Slider name="bv-audio-npc-dialogue-volume" low-value="0" high-value="1" value="1" show-input-field="false" class="hs-field" />
+
                     <engine:Label name="bv-audio-haptic-strength-label" text="Haptic Strength" picking-mode="Ignore" class="hs-secondary">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.haptic_strength" />
@@ -74,6 +81,7 @@
                     </engine:Label>
                     <engine:Slider name="bv-audio-haptic-strength" low-value="0" high-value="1" value="1" show-input-field="false" class="hs-field" />
 
+                    <engine:Toggle name="bv-audio-npc-captions" value="true" class="hs-field" />
                     <engine:Toggle name="bv-audio-mute-all" class="hs-field" />
                     <engine:Toggle name="bv-audio-haptics" value="true" class="hs-field" />
                     <engine:Toggle name="bv-audio-reduced-flash" class="hs-field" />

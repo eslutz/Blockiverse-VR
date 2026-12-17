@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blockiverse · Voice auditions</title>
+<style>
+:root{color-scheme:dark;--gold:#ecd096;--paper:#f6f1e2;--muted:#a3b6b5;--edge:#30464c;--panel:#172a30;--teal:#98d3be}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 18% 4%,#1b343c 0,transparent 68%),#0d191e;color:var(--paper);font:16px/1.45 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+button,select,input,textarea{font:inherit;color:inherit;accent-color:var(--gold)}
+button,select{cursor:pointer;border:1px solid #40565b;background:#192f36;border-radius:8px;padding:.59rem .82rem}
+button:hover,select:hover{background:#2a444c}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.52;cursor:default}
+.frame{max-width:1330px;width:94%;margin:auto;padding-bottom:32px}
+header,.row,.tools,#timebar,.hud,.sign{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:15px}
+header{padding:23px 0;border-bottom:1px solid var(--edge)}
+.brand{display:flex;align-items:center;font-weight:700;font-size:.84rem;letter-spacing:.18em;gap:13px}
+.brand svg{width:25px;color:var(--gold)}
+.sign{font-size:.86rem;color:var(--muted);gap:10px}
+.sign:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--teal)}
+main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(330px,1fr);align-items:start;gap:clamp(22px,3.4vw,54px);margin-top:27px}
+h1,h2,blockquote{font-family:Georgia,"Times New Roman",serif;font-weight:400;margin:0}
+h1{font-size:clamp(1.9rem,3vw,3.15rem);letter-spacing:-.035em;line-height:1.1;margin:4px 0 10px}
+h2{font-size:1.52rem}
+p{margin:0}
+.intro{font-size:.94rem;color:#bccccc;max-width:44ch;margin:0 0 1.15rem}
+.eyebrow{font-size:.73rem;letter-spacing:.17em;color:var(--gold);font-weight:700;text-transform:uppercase}
+#screen{position:relative;overflow:hidden;background:#283f49;border-radius:16px 16px 0 0;isolation:isolate}
+video{margin:auto;display:block;width:100%;height:clamp(412px,62vh,750px);object-fit:contain;cursor:pointer}
+#screen .hud{padding:30px 24px;position:absolute;inset:0 0 auto;gap:12px;justify-content:space-between;background:linear-gradient(#07141798,transparent);pointer-events:none}
+#screen .hud span:last-child{color:#e5edeb;font-size:.82rem}
+#subtitle{pointer-events:none;text-align:center;position:absolute;inset:auto 4% 5%;font:550 clamp(17px,1.47vw,23px)/1.44 "Segoe UI",sans-serif;text-wrap:balance}
+#subtitle span{padding:3px 8px 5px;background:#06171bee;box-decoration-break:clone;-webkit-box-decoration-break:clone;box-shadow:0 0 0 2px #06171bee;border-radius:4px}
+#player{border-radius:16px;border:1px solid var(--edge);background:#13252b;overflow:hidden}
+#timebar{gap:14px;padding:15px 19px 9px;color:#deebea;font-variant-numeric:tabular-nums;font-size:.81rem}
+input[type=range]{min-width:60px;flex:1;cursor:pointer}
+.tools{gap:8px;flex-wrap:wrap;padding:2px 19px 17px}
+.tools button,.tools select{font-size:.85rem;font-weight:550;min-height:41px;padding:.48rem .75rem}
+.tools button[aria-pressed=true]{color:var(--teal);border-color:#568473;background:#1a3838}
+#play{background:var(--gold);border-color:transparent;color:#19292c;min-width:84px;font-weight:700}
+#rate{margin-left:auto}
+.disclosure{font-size:.87rem;color:var(--muted);margin:15px 2px 0}
+.disclosure b{font-weight:600;color:#dbe7e4}
+nav{display:grid;gap:7px;grid-template-columns:repeat(5,minmax(0,1fr))}
+#scenes{display:grid;gap:7px;grid-template-columns:1fr 1fr;margin-top:14px}
+#scenes button{font-size:.91rem;padding:.6rem .45rem}
+#scenes [aria-pressed=true], .cast[aria-pressed=true]{background:#293e40;border-color:#d5b373;color:#ffdfad}
+.cast{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;gap:3px;padding:1px 1px 5px;background:#14262c;border:1px solid #32464e;font-size:.9rem;line-height:1.38}
+.cast img{width:100%;aspect-ratio:1.15;object-fit:cover;object-position:center 35%;border-radius:6px 6px 0 0}
+#sequence{padding:1px 2px;display:flex;gap:8px;font-size:.86rem;color:#b4c7c8;align-items:center}
+#sequence input{width:16px;height:16px}
+#lead{margin:0 0 1rem;flex-wrap:wrap}
+#lead p{color:var(--muted);font-size:.89rem}
+#queue{margin-top:12px;display:flex;gap:16px;flex-wrap:wrap}
+#queue a{color:var(--teal);font-size:.86rem;text-decoration:underline;text-underline-offset:3px}
+
+#sides{margin-top:22px;border-top:1px solid var(--edge);padding:19px 0}
+#sides .row span{font-size:.85rem;color:var(--teal);text-transform:capitalize}
+#event{margin-top:7px;color:#cadad8;font-size:.95rem}
+blockquote{color:#f6e8ca;font-size:clamp(1.22rem,1.6vw,1.54rem);line-height:1.4;margin-top:14px}
+#comments{padding-top:15px;border-top:1px solid var(--edge)}
+textarea{background:#101e23;display:block;padding:.65em .75em;border-radius:8px;border:1px solid #455b60;resize:vertical;width:100%;margin:9px 0 7px;min-height:68px}
+textarea::placeholder{color:#899e9f}
+#comments button{font-size:.83rem}
+#comments .hint{font-size:.77rem;color:var(--muted)}
+#status{color:var(--teal);font-size:.9rem}
+@media(max-width:890px){
+.frame{max-width:690px;width:94%}main{grid-template-columns:1fr;gap:25px}nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+
+video{height:min(64vh,100vw)}.sign{font-size:.76rem}.brand{font-size:.73rem}header{padding:14px 0}main{margin-top:16px}
+}
+@media(max-width:500px){.tools{padding:0 10px 12px;gap:6px}.tools button,.tools select{font-size:.8rem;padding:.4rem .53rem}#screen .hud{padding:13px 16px}.brand{letter-spacing:.1em;gap:5px}.sign{font-size:.71rem}#timebar{padding:10px}.frame{width:92%}}
+</style>
+</head>
+<body>
+<div class="frame">
+<header>
+<div class="brand"><svg viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M17 2 32 10v18l-15 8L2 28V10zM2 10l15 9 15-9M17 19v17M10 6l15 9v9l-8 5M9 14v10l8 5"/></svg> BLOCKIVERSE</div>
+<span class="sign"><a id="listen" href="Voices.html">All lines</a> · <a id="lineup" href="Lineup.html">3D lineup</a></span>
+</header>
+<main>
+<section aria-label="Scene player">
+<div id="player">
+<div id="screen">
+<video id="film" playsinline preload="metadata" aria-label="Unity animation"></video>
+<div class="hud"><span class="eyebrow" id="number">Take 01</span><span id="subject"></span></div>
+<div id="subtitle"><span id="words"></span></div>
+</div>
+<div id="timebar"><span id="tc">0.00</span><input id="seek" type="range" min="0" max="1" value="0" step="0.001" aria-label="Time in take"><span id="end">0.00</span></div>
+<div class="tools">
+<button id="play">▶ Play</button>
+<button id="prev" aria-label="Previous frame" title="Previous frame">−1f</button><button id="next" aria-label="Next frame" title="Next frame">+1f</button>
+<button id="cc" aria-pressed="true">Captions</button>
+<button id="sound" aria-pressed="true">Sound on</button>
+<select id="rate" aria-label="Playback speed"><option value="0.5">½ speed</option><option value="0.75">¾ speed</option><option value="1" selected>1× speed</option></select>
+</div>
+</div>
+<p class="disclosure"><b>About these auditions</b> · Each actor has a distinct AI voice generated locally with Kokoro. Unity animates the character using the recorded performance. Play back offline as often as you like.</p>
+<div id="queue"><!--FILM--><a id="download" download>Save this clip</a><a id="reel" href="Blockiverse-voices.wav" download>All 20 lines · WAV</a></div>
+<p id="status" aria-live="polite"></p>
+</section>
+<section>
+<h1>Voice auditions</h1>
+<div class="row" id="lead"><p>10 residents · 2 takes each</p><label id="sequence"><input type="checkbox" id="auto"> Play through cast</label></div>
+<nav aria-label="Choose a character"></nav>
+<div id="scenes" aria-label="Choose a take"></div>
+<div id="sides" aria-live="polite">
+<div class="row"><h2 id="name"></h2><span id="style"></span></div>
+<p id="event"></p>
+<blockquote id="quote"></blockquote>
+</div>
+<div id="comments">
+<div class="row"><label for="comment" class="eyebrow">Your notes</label><button id="mark">Add time</button></div>
+<textarea id="comment" placeholder="What would you change about this take?" rows="2"></textarea>
+<div class="row"><span class="hint">Notes stay in this tab until you close it.</span><button id="save" disabled>Save notes</button></div>
+</div>
+</section>
+</main></div>
+<script id="script" type="application/json">/*TAKES*/</script>
+<script>
+'use strict';
+const takes=JSON.parse(document.querySelector('#script').textContent);
+const el=id=>document.getElementById(id), film=el('film'), seek=el('seek'), track=el('sound');
+const notes=takes.map(()=>''), menu=document.querySelector('nav');
+const cast=[...new Set(takes.map(t=>t.kind))];
+const number=i=>String(i+1).padStart(2,'0');
+let current=0;
+function refresh(){
+  el('play').textContent=film.paused?(film.ended?'↺ Replay':'▶ Play'):'Ⅱ Pause';
+  const duration=takes[current].frames/30;
+  seek.value=film.currentTime/duration;
+  el('tc').textContent=film.currentTime.toFixed(2);
+  el('end').textContent=duration.toFixed(2)+' s';
+}
+function choose(i){
+  film.pause();
+  current=i;
+  const t=takes[i];
+  const id=t.file.split('/')[0];
+  el('listen').href='Voices.html#'+id;
+  el('lineup').href='Lineup.html#'+id;
+  document.querySelectorAll('.cast').forEach((n,j)=>n.setAttribute('aria-pressed',t.kind===cast[j]));
+  const scenes=el('scenes');
+  let k=0;
+  for(let j=0;j<takes.length;j++){
+    if(takes[j].kind!==t.kind)continue;
+    const button=scenes.children[k];
+    button.setAttribute('aria-pressed',i===j);
+    button.textContent=(k?'B':'A')+' · '+takes[j].title;
+    button.onclick=()=>{choose(j);play()};
+    k++;
+  }
+  el('number').textContent='Take '+number(i);
+  el('subject').textContent=t.title;
+  el('words').textContent=t.text;
+  el('name').textContent=t.actor;
+  el('style').textContent=t.role+' · '+t.tone;
+  el('event').textContent=t.note;
+  el('quote').textContent='“'+t.text+'”';
+  el('comment').value=notes[i];
+  el('status').textContent='';
+  film.setAttribute('aria-label',t.actor+'. '+t.title);
+  film.poster=t.poster;
+  film.src=t.clip;
+  el('download').href=t.clip;
+  el('download').download=t.kind+'-'+t.key+'.mp4';
+  film.playbackRate=Number(el('rate').value);
+  film.load();
+  refresh();
+}
+for(const kind of cast){
+  const first=takes.findIndex(t=>t.kind===kind);
+  const button=document.createElement('button');
+  button.className='cast';
+  const portrait=new Image(); portrait.alt=''; portrait.src=takes[first].poster;
+  const name=document.createElement('span'); name.textContent=kind;
+  button.append(portrait,name);
+  button.title=takes[first].actor+' · '+takes[first].role;
+  button.onclick=()=>{choose(first);play()};
+  menu.append(button);
+}
+el('scenes').append(document.createElement('button'),document.createElement('button'));
+['play','pause','timeupdate','ended','loadedmetadata','seeked'].forEach(evt=>film.addEventListener(evt,refresh));
+film.onplay=()=>{film.playbackRate=Number(el('rate').value)};
+film.onerror=()=>el('status').textContent='This browser could not open the embedded MP4. Try a desktop browser with H.264 playback.';
+seek.oninput=()=>{film.currentTime=Number(seek.value)*takes[current].frames/30;refresh()};
+function play(){
+  if(!film.paused){film.pause();return}
+  if(film.ended) film.currentTime=0;
+  film.play().catch(()=>{el('status').textContent='Select Play to retry.'});
+}
+function step(n){
+  film.pause();
+  const f=Math.floor(film.currentTime*30+.001);
+  film.currentTime=(Math.max(0,Math.min(takes[current].frames-1,f+n))+.15)/30;
+  refresh();
+}
+el('play').onclick=film.onclick=play;
+el('prev').onclick=()=>step(-1);
+el('next').onclick=()=>step(1);
+el('rate').onchange=e=>{film.playbackRate=Number(e.target.value)};
+el('cc').onclick=()=>{
+  const hidden=!el('subtitle').hidden;
+  el('subtitle').hidden=hidden;
+  el('cc').setAttribute('aria-pressed',!hidden);
+};
+film.muted=false;
+film.onended=()=>{if(el('auto').checked&&current+1<takes.length){choose(current+1);play()}};
+track.onclick=()=>{
+  film.muted=!film.muted;
+  track.textContent='Sound '+(film.muted?'off':'on');
+  track.setAttribute('aria-pressed',!film.muted);
+};
+function changed(){
+  notes[current]=el('comment').value;
+  el('save').disabled=!notes.some(n=>n.trim());
+}
+el('comment').oninput=changed;
+el('mark').onclick=()=>{
+  const field=el('comment');
+  field.value+=(field.value?'\n':'')+'['+film.currentTime.toFixed(2)+'s] ';
+  field.focus();changed();
+};
+el('save').onclick=()=>{
+  const text=notes.map((s,i)=>s.trim()?number(i)+' · '+takes[i].actor+' · '+takes[i].title+'\n'+s.trim():'').filter(Boolean).join('\n\n');
+  const url=URL.createObjectURL(new Blob([text+'\n'],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='Blockiverse-dialogue-notes.txt';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,button,select,textarea')||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.code==='Space'){e.preventDefault();play()}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight')step(e.key==='ArrowLeft'?-1:1);
+  else if(/^[0-9]$/.test(e.key))choose(((Number(e.key)+9)%10)*2);
+  else if(e.key==='a'||e.key==='b')choose(current-current%2+Number(e.key==='b'));
+});
+choose(Math.max(0,takes.findIndex(t=>t.file.split('/')[0]===location.hash.slice(1))));
+</script>
+</body>
+</html>

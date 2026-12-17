@@ -1,15 +1,21 @@
 # Lumen Dust
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Clay Kiln**
 
 Refined crystal powder used for Deepsteel.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Clay Kiln | Lumen Dust ×2 | 6 seconds | Lumen Crystal ×1 |
+| Clay Kiln | Lumen Dust ×2 | 6 s | [Lumen Crystal](../harvests/lumen_crystal.md) ×1 |
 
-Keep the station fueled while the batch runs.
+See [Lumen Dust](../crafting-materials/lumen_dust.md) for field notes.
+
+## Used to make
+
+[Deepsteel Bar](../crafting/deepsteel_bar.md).

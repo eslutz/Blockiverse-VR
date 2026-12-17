@@ -1211,6 +1211,8 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
         {
             VoxelWorld targetWorld = ResolveWorldOrNull();
+            if (GardenTarget(targetWorld, targetBlock, EquippedItem, out var bed))
+                return TrySubmitPlantSeed(bed, out requestSentToHost, SelectedHotbarSlotIndex);
             if (UseOpensStorageOrStation(targetBlock))
             {
                 // A second grip click before a reply must not replace the visit the
@@ -2220,6 +2222,8 @@ namespace Blockiverse.Networking
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
             VoxelWorld world = ResolveWorld();
+            if (GardenCatalog.Special(held.ItemId) || population?.HasBed(soilPosition) == true)
+                return HostGarden(clientId, requestId, soilPosition, equippedSlotIndex, sendResponse);
             var cropPosition = new BlockPosition(soilPosition.X, soilPosition.Y + 1, soilPosition.Z);
 
             if (held.IsEmpty ||
@@ -2353,7 +2357,7 @@ namespace Blockiverse.Networking
 
             // Flasks occupy one slot. Drinking changes the vessel in the
             // selected hand even if an earlier hotbar slot happens to be free.
-            inventory.SetSlot(slotIndex, stack.ItemId == ItemId.CleanWaterFlask
+            inventory.SetSlot(slotIndex, ConsumableEffects.ReturnsFlask(stack.ItemId)
                 ? new ItemStack(ItemId.WaterFlask, 1)
                 : stack.WithCount(stack.Count - 1));
 

@@ -12,12 +12,13 @@
 <a class="skip" href="#entry">Skip to guide entry</a>
 <header><nav aria-label="Review"><strong>Blockiverse</strong><a href="../index.html">Gameplay review</a><a href="#README.md">Field Guide</a></nav></header>
 <main class="wrap">
-  <div class="intro"><h1>Field Guide</h1><p>Browse the people, creatures, plants, recipes and resources of Blockiverse. Each page marks its place in development.</p></div>
+  <div class="intro"><h1>Field Guide</h1><p>Browse the people, creatures, plants, recipes and resources of Blockiverse. Follow a recipe back to its ingredients or explore a resident’s connections.</p></div>
   <div class="catalogue">
     <aside class="filters" aria-label="Browse catalogue">
       <label for="search">Search the guide</label><input id="search" type="search" placeholder="Name, habitat or ingredient">
       <label for="chapter">Chapter</label><select id="chapter"><option value="">All chapters</option></select>
-      <label for="phase">Availability</label><select id="phase"><option value="">All stages</option><option value="current">Current development build</option><option value="baseline">First NPC rollout</option><option value="proposed">Expansion proposals</option></select>
+      <p><a href="Assets/People-of-Blockiverse.pdf">People and wildlife PDF</a><br>
+        <a href="Assets/Blockiverse-Field-Guide.pdf">Gathering and recipes PDF</a></p>
       <p id="result-count" class="count" role="status"></p><ul id="results" class="results"></ul>
     </aside>
     <article id="entry" tabindex="-1" aria-label="Guide entry"></article>
@@ -33,7 +34,6 @@ const element = (tag, value) => {
 const entry = document.querySelector('#entry');
 const search = document.querySelector('#search');
 const chapter = document.querySelector('#chapter');
-const phase = document.querySelector('#phase');
 const results = document.querySelector('#results');
 const count = document.querySelector('#result-count');
 const activeKey = () => {
@@ -46,18 +46,17 @@ for (const key of folders.sort((a,b) => entries[a].title.localeCompare(entries[b
   option.value = key.split('/')[0];
   chapter.append(option);
 }
-const phaseOf = body => /^\*\*Expansion proposal/m.test(body) ? 'proposed' :
-  /^\*\*First NPC rollout/m.test(body) ? 'baseline' : /^\*\*Current development build/m.test(body) ? 'current' : '';
+const folderFor = key => key === 'relationships.md' ? 'people' : key.split('/')[0];
 const items = Object.entries(entries)
-  .filter(([key]) => key.includes('/') && !key.endsWith('/README.md'))
+  .filter(([key]) => key === 'relationships.md' || key === 'mining/README.md' || (key.includes('/') && !key.endsWith('/README.md')))
   .sort((a,b) => a[1].title.localeCompare(b[1].title));
 function showResults() {
   const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const selected = activeKey();
   const matches = items.filter(([key, page]) => {
-    const folder = key.split('/')[0];
+    const folder = folderFor(key);
     const haystack = (page.body + ' ' + entries[folder + '/README.md'].title).toLowerCase();
-    return (!chapter.value || folder === chapter.value) && (!phase.value || phaseOf(page.body) === phase.value) &&
+    return (!chapter.value || folder === chapter.value) &&
       words.every(word => haystack.includes(word));
   });
   count.textContent = matches.length + (matches.length === 1 ? ' entry' : ' entries');
@@ -66,7 +65,7 @@ function showResults() {
     const link = element('a', page.title);
     link.href = '#' + key;
     if (key === selected) link.setAttribute('aria-current', 'page');
-    const folder = key.split('/')[0];
+    const folder = folderFor(key);
     link.append(element('small', entries[folder + '/README.md'].title));
     item.append(link);
     return item;
@@ -74,6 +73,7 @@ function showResults() {
 }
 function targetFor(key, target) {
   if (target.endsWith('People-of-Blockiverse.pdf')) return 'Assets/People-of-Blockiverse.pdf';
+  if (target.endsWith('Blockiverse-Field-Guide.pdf')) return 'Assets/Blockiverse-Field-Guide.pdf';
   if (!target.endsWith('.md')) return null;
   const parts = key.split('/').slice(0, -1);
   for (const part of target.split('/')) {
@@ -150,7 +150,6 @@ function showPage(moveFocus = false) {
 }
 search.addEventListener('input', showResults);
 chapter.addEventListener('change', showResults);
-phase.addEventListener('change', showResults);
 window.addEventListener('hashchange', () => showPage(true));
 showPage();
 </script>

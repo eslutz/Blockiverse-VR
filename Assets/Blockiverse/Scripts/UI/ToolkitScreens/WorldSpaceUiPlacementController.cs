@@ -42,6 +42,40 @@ namespace Blockiverse.UI
         bool followGliding;
         float appliedUiScale = 1.0f;
         Vector3? hudPosition;
+        Quaternion hudRotation;
+        int layoutRevision = -1;
+
+        internal HudPanel Panel { get; private set; }
+        internal Vector2 PanelSize { get; private set; }
+        internal Pose DefaultPose => new(
+            new Vector3(hudPosition.Value.x * appliedUiScale, hudPosition.Value.y * appliedUiScale, hudPosition.Value.z),
+            hudRotation);
+
+        internal void BindPanel(HudPanel panel, Vector2 size)
+        {
+            Panel = panel;
+            PanelSize = size;
+            hudRotation = transform.localRotation;
+            ApplyScale();
+        }
+
+        internal void RestoreHudPose() => ApplyScale();
+
+        // In-world books rest below the horizon. Title fixtures retain their own pose.
+        internal void SetReadingDistance(bool inWorld)
+        {
+            distanceMeters = inWorld ? 1.19f : MenuDistanceMeters;
+            verticalOffsetMeters = inWorld ? -.50f : MenuVerticalOffsetMeters;
+            pitchDegrees = inWorld ? 22f : MenuPitchDegrees;
+        }
+
+        internal void PlaceConversation(bool consent)
+        {
+            distanceMeters = 1.09f;
+            verticalOffsetMeters = consent ? -.32f : -.47f;
+            pitchDegrees = consent ? 16f : 23f;
+            Recenter();
+        }
 
         public BlockiversePanelPlacementMode PlacementMode => placementMode;
         public bool HasWorldFixedPose => hasWorldFixedPose;
@@ -155,7 +189,9 @@ namespace Blockiverse.UI
         void LateUpdate()
         {
             float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
-            if (!Mathf.Approximately(uiScale, appliedUiScale))
+            if (!Mathf.Approximately(uiScale, appliedUiScale) ||
+                Panel != HudPanel.None && comfortSettings != null &&
+                layoutRevision != comfortSettings.HudLayout.Revision)
                 ApplyScale();
 
             if (placementMode != BlockiversePanelPlacementMode.LazyFollow)
@@ -231,7 +267,14 @@ namespace Blockiverse.UI
         {
             appliedUiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
             transform.localScale = Vector3.one * (BasePanelScale * appliedUiScale);
-            if (hudPosition is Vector3 offset)
+            if (Panel != HudPanel.None && comfortSettings != null)
+            {
+                HudLayout layout = comfortSettings.HudLayout;
+                layoutRevision = layout.Revision;
+                Pose pose = layout[Panel] ?? DefaultPose;
+                transform.SetLocalPositionAndRotation(pose.position, pose.rotation);
+            }
+            else if (hudPosition is Vector3 offset)
                 transform.localPosition = new Vector3(offset.x * appliedUiScale, offset.y * appliedUiScale, offset.z);
         }
 

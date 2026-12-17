@@ -14,6 +14,11 @@ namespace Blockiverse.WorldGen
         // The surveyed yard has a repairable hearth and a stairwell. Random
         // ruined_kiln_yard landmarks may already have a working station.
         public const string Kiln = "kiln_survey_camp";
+        internal const int InnBedX = 2, InnBedZ = 13; // Relative to the market square.
+        public const string Inn = "copper_kettle_inn";
+        public const string Landing = "mossroot_landing";
+        public const string Dock = "glassway_dock";
+        public const string LostPack = "trader_pack";
         public const string SurveyCellar = "kiln_cellar";
 
         public readonly struct Site
@@ -37,6 +42,10 @@ namespace Blockiverse.WorldGen
         }
 
         readonly List<Site> landmarks = new();
+        readonly List<BlockPosition> pools = new();
+        public IReadOnlyList<BlockPosition> Pools => pools;
+        internal void RecordPool(BlockPosition surface) => pools.Add(surface);
+
         readonly List<BlockPosition> caveFloors = new();
         readonly List<BlockPosition[]> trails = new();
         readonly int[] heights;
@@ -45,7 +54,15 @@ namespace Blockiverse.WorldGen
         public IReadOnlyList<Site> Landmarks => landmarks;
         public IReadOnlyList<BlockPosition> CaveFloors => caveFloors;
         public IReadOnlyList<BlockPosition[]> Trails => trails;
-        internal void AddTrail(BlockPosition[] route) => trails.Add(route);
+        readonly HashSet<int> trailCells = new();
+
+        internal bool OnTrail(int x, int z) => trailCells.Contains(x + z * width);
+
+        internal void AddTrail(BlockPosition[] route)
+        {
+            trails.Add(route);
+            foreach (var p in route) trailCells.Add(p.X + p.Z * width);
+        }
 
         public WorldSites(int width, int[] surfaceHeights)
         {
@@ -55,12 +72,47 @@ namespace Blockiverse.WorldGen
 
         public int SurfaceY(int x, int z) => heights[x + z * width];
 
+        public bool TryInnBed(out BlockPosition bed)
+        {
+            if (TryFind(Market, out var market))
+            {
+                bed = new BlockPosition(market.X + InnBedX, market.Y, market.Z + InnBedZ);
+                return true;
+            }
+            bed = default;
+            return false;
+        }
+
+        // Use the same clearance test when renting the room and when respawning.
+        public static bool UsableBed(VoxelWorld world, BlockPosition bed)
+        {
+            var feet = new BlockPosition(bed.X, bed.Y + 1, bed.Z);
+            var head = new BlockPosition(bed.X, bed.Y + 2, bed.Z);
+            return world.Bounds.Contains(bed) && world.Bounds.Contains(head) &&
+                world.GetBlock(bed) == BlockRegistry.Bedroll && world.GetBlock(feet) == BlockRegistry.Air &&
+                world.GetBlock(head) == BlockRegistry.Air;
+        }
+
         public bool TryFind(string id, out BlockPosition feet)
         {
+            // Interior stops inherit the containing square's level without
+            // claiming another footprint during road generation.
+            string parent = id switch
+            {
+                Inn or Dock or LostPack => Market, Landing => Village, _ => id
+            };
             foreach (var site in landmarks)
             {
-                if (site.Id != id) continue;
-                feet = site.Feet;
+                if (site.Id != parent) continue;
+                var p = site.Feet;
+                feet = id switch
+                {
+                    Inn => new BlockPosition(p.X, p.Y, p.Z + 7),
+                    Dock => new BlockPosition(p.X + 10, p.Y, p.Z - 4),
+                    Landing => new BlockPosition(p.X + 6, p.Y, p.Z + 4),
+                    LostPack => new BlockPosition(p.X - 12, p.Y, p.Z + 3),
+                    _ => p
+                };
                 return true;
             }
             feet = default;

@@ -1,13 +1,15 @@
 # Flint Knife
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Handcraft**
 
 Cut plant materials and collect resin.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Handcraft | Flint Knife ×1 | Instant | Flinty Shingle ×1, Stout Pole ×1, Fiber Cord ×1 |
+| Handcraft | Flint Knife ×1 | Instant | [Flinty Shingle](../raw-materials/flinty_shingle.md) ×1, [Stout Pole](../crafting-materials/stout_pole.md) ×1, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

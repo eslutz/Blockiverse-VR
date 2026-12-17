@@ -8,6 +8,7 @@ import unittest
 from PIL import Image
 
 from ai_asset_catalog import build_catalog
+from reconcile_catalog import generated_icon_recipes
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,7 +18,8 @@ class RolloutCatalogTests(unittest.TestCase):
     def test_catalog_hashes_sprite_bindings_and_protections(self):
         source = json.loads((ROOT / "docs/art-direction/rollout-catalog.json").read_text())
         catalog = {(r["category"], r["id"]): r for r in build_catalog(ROOT)["assets"]}
-        self.assertEqual(len(source), 229)
+        recipes = generated_icon_recipes()
+        self.assertEqual(len(source), 230 + len(recipes))
         self.assertCountEqual([(r["category"], r["id"]) for r in source], list(catalog))
         icons = set()
         for record in source:
@@ -30,7 +32,11 @@ class RolloutCatalogTests(unittest.TestCase):
                 data = data.replace(b"\r\n", b"\n")
             self.assertEqual(hashlib.sha256(data).hexdigest(), record["output_sha256"], key)
             if category == "icons":
-                icons.add(key)
+                if key in recipes:
+                    for field, value in recipes.pop(key).items():
+                        self.assertEqual(record[field], value, key)
+                else:
+                    icons.add(key)
                 self.assertTrue(asset["rig_sprite_bound"], key)
                 meta = dest.with_suffix(".png.meta").read_text()
                 self.assertEqual(re.search(r"(?m)^guid: ([0-9a-f]{32})$", meta)[1], record["sprite_guid"])
@@ -46,4 +52,5 @@ class RolloutCatalogTests(unittest.TestCase):
                 atlas = dest.with_name(key + "_albedo.png")
                 self.assertEqual(hashlib.sha256(atlas.read_bytes()).hexdigest(), record["hashes"]["atlas_sha256"])
         protected = json.loads((ROOT / "scripts/art/approved-item-icons.json").read_text())
+        self.assertFalse(recipes)
         self.assertCountEqual(icons, protected)

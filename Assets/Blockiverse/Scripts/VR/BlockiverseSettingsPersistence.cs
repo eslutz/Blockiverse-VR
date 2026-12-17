@@ -92,6 +92,8 @@ namespace Blockiverse.VR
                     KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand);
                 comfortSettings.MiningMethod = BlockiversePlayerStorage.GetInt(KeyPrefix + "MiningMethod", 0) == 1
                     ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
+                LoadHud(comfortSettings.HudLayout);
+                comfortSettings.SurvivalPointerEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "SurvivalPointer", 0) != 0;
                 comfortSettings.ToggleToMineEnabled = BlockiversePlayerStorage.GetInt(
                     KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0) != 0;
                 comfortSettings.RealPlayerHeightEnabled = BlockiversePlayerStorage.GetInt(
@@ -150,8 +152,10 @@ namespace Blockiverse.VR
                 feedbackSettings.WeatherVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume);
                 feedbackSettings.AmbienceVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume);
                 feedbackSettings.CreatureVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume);
+                feedbackSettings.NpcDialogueVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "NpcDialogueVolume", feedbackSettings.NpcDialogueVolume);
                 feedbackSettings.MusicVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume);
                 feedbackSettings.MuteAll = BlockiversePlayerStorage.GetInt(KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0) != 0;
+                feedbackSettings.NpcCaptionBubbles = BlockiversePlayerStorage.GetInt(KeyPrefix + "NpcCaptionBubbles", feedbackSettings.NpcCaptionBubbles ? 1 : 0) != 0;
                 feedbackSettings.HapticsEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0) != 0;
                 feedbackSettings.HapticIntensity = BlockiversePlayerStorage.GetFloat(KeyPrefix + "HapticIntensity", feedbackSettings.HapticIntensity);
                 feedbackSettings.ReducedFlash = BlockiversePlayerStorage.GetInt(KeyPrefix + "ReducedFlash", feedbackSettings.ReducedFlash ? 1 : 0) != 0;
@@ -161,6 +165,43 @@ namespace Blockiverse.VR
 
             Capture(saved);
             loaded = true;
+        }
+
+        // Cache keys once so polling never allocates per-panel strings.
+        static readonly string[,] HudKeys = MakeHudKeys();
+
+        static string[,] MakeHudKeys()
+        {
+            var fields = new[] { "Placed", "X", "Y", "Z", "Qx", "Qy", "Qz", "Qw" };
+            var keys = new string[HudLayout.PanelCount + 1, fields.Length];
+            for (int i = 1; i <= HudLayout.PanelCount; i++)
+            for (int k = 0; k < fields.Length; k++)
+                keys[i, k] = KeyPrefix + "Hud." + (HudPanel)i + "." + fields[k];
+            return keys;
+        }
+
+        static void LoadHud(HudLayout layout)
+        {
+            float Value(int i, int k) => BlockiversePlayerStorage.GetFloat(HudKeys[i, k]);
+            for (int i = 1; i <= HudLayout.PanelCount; i++)
+                layout[(HudPanel)i] = BlockiversePlayerStorage.GetInt(HudKeys[i, 0]) == 1
+                    ? new Pose(new Vector3(Value(i, 1), Value(i, 2), Value(i, 3)),
+                        new Quaternion(Value(i, 4), Value(i, 5), Value(i, 6), Value(i, 7)))
+                    : null;
+        }
+
+        static void CaptureHud(HudLayout layout, Snapshot target)
+        {
+            for (int i = 1; i <= HudLayout.PanelCount; i++)
+            {
+                Pose? stored = layout[(HudPanel)i];
+                target.Ints.Add((HudKeys[i, 0], stored.HasValue ? 1 : 0));
+                if (stored is not Pose pose) continue;
+                for (int k = 0; k < 3; k++)
+                    target.Floats.Add((HudKeys[i, 1 + k], pose.position[k]));
+                for (int k = 0; k < 4; k++)
+                    target.Floats.Add((HudKeys[i, 4 + k], pose.rotation[k]));
+            }
         }
 
         void SaveIfChanged()
@@ -216,6 +257,8 @@ namespace Blockiverse.VR
                 target.Ints.Add((KeyPrefix + "SingleController", comfortSettings.SingleControllerEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand));
                 target.Ints.Add((KeyPrefix + "MiningMethod", (int)comfortSettings.MiningMethod));
+                CaptureHud(comfortSettings.HudLayout, target);
+                target.Ints.Add((KeyPrefix + "SurvivalPointer", comfortSettings.SurvivalPointerEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "RealPlayerHeight", comfortSettings.RealPlayerHeightEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "SprintToggle", comfortSettings.SprintToggleEnabled ? 1 : 0));
@@ -247,8 +290,10 @@ namespace Blockiverse.VR
                 target.Floats.Add((KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume));
                 target.Floats.Add((KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume));
                 target.Floats.Add((KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume));
+                target.Floats.Add((KeyPrefix + "NpcDialogueVolume", feedbackSettings.NpcDialogueVolume));
                 target.Floats.Add((KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume));
                 target.Ints.Add((KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0));
+                target.Ints.Add((KeyPrefix + "NpcCaptionBubbles", feedbackSettings.NpcCaptionBubbles ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0));
                 target.Floats.Add((KeyPrefix + "HapticIntensity", feedbackSettings.HapticIntensity));
                 target.Ints.Add((KeyPrefix + "ReducedFlash", feedbackSettings.ReducedFlash ? 1 : 0));

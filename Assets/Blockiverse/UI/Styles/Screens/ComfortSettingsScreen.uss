@@ -99,3 +99,31 @@
     flex-grow: 1;
     min-width: 140px;
 }
+
+.layout-tools { display: none; }
+.hs-screen.hud-arranging {
+    align-items: center;
+    justify-content: center;
+    border-width: 0;
+    background-color: transparent;
+}
+.hud-arranging #bv-comfort-header,
+.hud-arranging #bv-comfort-tabs,
+.hud-arranging #bv-comfort-content { display: none; }
+.hud-arranging .layout-tools {
+    display: flex;
+    background-color: var(--hs-panel);
+    border-radius: 28px;
+    border-width: 3px;
+    border-color: var(--hs-line);
+    padding: 12px;
+    width: 660px;
+    height: 168px;
+    justify-content: center;
+}
+.layout-tools .hs-body {
+    font-size: 26px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding-bottom: 6px;
+}

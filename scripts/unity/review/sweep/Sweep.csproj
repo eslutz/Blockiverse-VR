@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Optional offline soak test. Compile the game sources directly, outside Unity. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>9</LangVersion>
+    <Game>../../../../Assets/Blockiverse</Game>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Game)/Scripts/Core/WeatherState.cs" />
+    <Compile Include="$(Game)/Scripts/Core/IPlayerVitalsView.cs" />
+    <Compile Include="$(Game)/Scripts/Core/ISurvivalVitalsView.cs" />
+    <Compile Include="$(Game)/Scripts/Voxel/**/*.cs" />
+    <Compile Include="$(Game)/Scripts/WorldGen/**/*.cs" />
+    <Compile Include="$(Game)/Scripts/Survival/**/*.cs" />
+    <Compile Include="$(Game)/Scripts/SurvivalHealth/**/*.cs" />
+    <Compile Include="$(Game)/Scripts/Npc/**/*.cs" />
+    <Compile Include="$(Game)/Tests/EditMode/Npc/SurvivalRecipePaths.cs" />
+  </ItemGroup>
+</Project>

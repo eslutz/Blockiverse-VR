@@ -134,7 +134,7 @@ def locate(x, y):
     return c + (loft(y, FRONT) - c) * np.cos(a) + relief(x, y)
 
 
-def cheek_tone(u, v):
+def cheek_tone(u, v, *, base_only=False):
     # Place gradients in the same parametric space as the sculpture.
     a = (u - 0.5) * 2 * pi
     y = 143 + v * 24.1
@@ -174,6 +174,8 @@ def cheek_tone(u, v):
     shade("ad674b", 0.21 * bell(q, 1.74, 0.18) * bell(y, 150.89, 0.35))
     shade("ffdbb0", 0.33 * bell(q, 1.41, 0.32) * bell(y, 150.98, 0.18))
     shade("96503a", 0.17 * bell(q, 3.4, 0.49) * bell(y, 148.57, 0.47))
+    if base_only:
+        return c
     # A cupid's bow, softened corners, a slight asymmetric smile and a fuller lower lip.
     d = y - lip_break(x)
     length = fade(q, 3.59, 1.32)
@@ -232,7 +234,17 @@ def hazel(u, v):
     return c
 
 
-def head(m):
+# Small portrait patches spend most of their texels on the front of the
+# head. The inverse is used to paint the lips in the same coordinates.
+def portrait_u(a):
+    return 0.5 + 0.5 * np.tanh(a) / np.tanh(pi)
+
+
+def portrait_angle(u):
+    return np.arctanh((2 * u - 1) * np.tanh(pi))
+
+
+def head(m, *, bare_crown=False, worker_brow=None, swatch="complexion"):
     m.group("face")
     m.bone = "Head"
     n = m.select(48, 28, 14)
@@ -305,6 +317,11 @@ def head(m):
         )
     if not m.detail:
         rows = sorted(Y + [147.98, 151.46])
+    if bare_crown:
+        # Keep the facial grid, including the final UV row used by
+        # FieldExpressions. Redistribute only the stations above the brow.
+        temples = [y for y in rows if y <= 158]
+        rows = temples + list(np.linspace(158, 167.1, 1 + len(rows) - len(temples))[1:])
     t = np.linspace(-1, 1, n + 1)
     angles_front = (0.544 * t + 0.456 * t**3) * pi / 2
     back = np.linspace(pi / 2, pi, rear // 2 + 1)[1:]
@@ -312,21 +329,31 @@ def head(m):
     x = loft(y, WIDTH) * np.sin(a)
     c = loft(y, CENTER)
     z = c + (loft(y, FRONT) - c) * np.cos(a) + relief(x, y) * fade(abs(a), 1.67, 1.21)
+    if bare_crown:
+        crown = y > 158
+        b = (y[crown] - 158) * ((pi / 2 - 0.0001) / 9.1)
+        x[crown] = 9.29 * np.cos(b) * np.sin(a[crown])
+        z[crown] = -0.96 + 10.5 * np.cos(b) * np.cos(a[crown])
+        y[crown] = 158 + 9.78 * np.sin(b)
     q = abs(x)
     jaw = fade(y, 148.64, 147.19) * fade(q, 7.9, 3.11) * fade(abs(a), 2.85, 1.31)
     m.surface(
         vec(x, y, z),
         closed=True,
-        swatch="complexion",
+        swatch=swatch,
         mat=SKIN,
-        uv=(0.5 + a / (2 * pi), (y - 143) / 24.1),
+        uv=(
+            portrait_u(a) if worker_brow is not None else 0.5 + a / (2 * pi),
+            np.minimum(1, (y - 143) / 24.1),
+        ),
         bones=("Head", "Jaw", jaw),
     )
     for s in [-1, 1]:
-        orbit(m, s)
+        orbit(m, s, worker_brow=worker_brow)
 
 
-def orbit(m, s):
+def orbit(m, s, *, worker_brow=None):
+    workman = worker_brow is not None
     # A domed cornea enclosed by a raised, tapered upper and lower margin.
     # The dome uses its own UVs so highlights stay round at oblique angles.
     m.group("eye")
@@ -337,7 +364,14 @@ def orbit(m, s):
         x = s * (cx + radius * t)
         mid = EYELINE + 0.167 * t + 0.1 * t * t
         height = np.power(np.maximum(0.0004, 1 - t * t), 0.71)
-        y = mid + height * mix(-0.763, 1.032, h)
+        if workman:
+            # A low upper lid with a straighter inner half. Keep the lower
+            # lid rounded so the eye still opens naturally when blinking.
+            mid = EYELINE + 0.034 * t - 0.013 * t * t
+            top = 0.81 - 0.115 * t + 0.085 * np.abs(t)
+            y = mid + height * mix(-0.69, top, h)
+        else:
+            y = mid + height * mix(-0.763, 1.032, h)
         z = locate(x, y)
         # Roll the outer edge into the temple while the centre sits in front of the socket.
         depth = (
@@ -357,6 +391,15 @@ def orbit(m, s):
         0.5 + (p[..., 0] - s * (cx - 0.191)) / 4.92,
         0.5 + (p[..., 1] - EYELINE - 0.102) / 3.03,
     )
+    if workman:
+        # Narrow the iris without pulling its center out towards the temple.
+        # Ease the white of the eye into the ends of its atlas patch. A
+        # linear scale all the way to the corners would sample the hair.
+        offset = (p[..., 0] - s * (cx - 0.155)) / 4.09
+        margin = 0.18
+        outer = np.maximum(abs(offset) - (0.5 - margin), 0)
+        offset += np.sign(offset) * (margin * np.tanh(outer / margin) - outer)
+        uv = (0.5 + offset, 0.5 + (p[..., 1] - EYELINE - 0.055) / 2.81)
     m.surface(p, mat=SATIN, bones="Eyes", flip=s < 0, swatch="hazel", uv=uv)
     # Fold the lid outward at its rim and ease it into the orbital plane.
     for top in [False, True]:
@@ -376,6 +419,8 @@ def orbit(m, s):
             rgb("f7bb93"),
             fade(v, 0.1, 0.84)[..., None],
         )
+        if workman and top:
+            lid = mix(rgb("9c593c"), rgb("b67b55"), fade(v, 0.15, 0.8)[..., None])
         m.surface(
             p, mat=SKIN, bones=("Eyes", "Head", v**2), color=lid, flip=s * sign < 0
         )
@@ -388,7 +433,10 @@ def orbit(m, s):
             w = (0.025 + (0.132 if top else 0.009) * (1 - ts**2) ** 0.58) * (
                 0.92 + 0.41 * ts
             )
-            if top:
+            if workman:
+                # The lid line ends at the actual corner, with no lash wing.
+                w = 0.008 + (0.072 if top else 0.013) * (1 - ts**2) ** 0.67
+            elif top:
                 end = path[-1] + [s * 0.49, 0.34, -0.28]
                 path = np.vstack((path, end))
                 w[-2] = 0.101
@@ -400,16 +448,25 @@ def orbit(m, s):
                 m.select(5, 4, 3),
                 len(path) - 1,
                 bones="Eyes",
-                color="392026" if top else "a26141",
+                color=("543124" if workman else "392026") if top else "a26141",
             )
-    # Soft pointed brows. These use the head bone, independent of blinking.
+    # Brows use the head bone, independent of blinking.
     u, v = angles(m.select(15, 10, 6), m.select(4, 3, 2))
-    x = s * (1.24 + 5.51 * u)
-    width = (0.133 + 0.596 * np.maximum(0, np.sin(pi * u**0.61)) ** 0.65) * (
-        1 - 0.42 * u
-    )
-    y = 157.75 + 0.66 * np.sin(u * 3.05) - 0.22 * u + (v - 0.44) * width
-    z = locate(x, y) + 0.127 + 0.082 * np.sin(v * pi)
+    if workman:
+        height, thickness, arch = worker_brow
+        # Full inner edge and a short tail that follows the temple.
+        x = s * (1.09 + 5.66 * u + (0.14 + 0.34 * v) * (1 - u) ** 4)
+        width = thickness * (0.49 + 0.51 * fade(u, 0, 0.17)) * (1 - 0.91 * u**2.36)
+        y = height + arch * np.sin(u * pi) + 0.21 * u - 0.37 * fade(u, 0.58, 1)
+        y += (v - 0.48) * width
+        z = locate(x, y) + 0.148 + 0.084 * np.sin(v * pi)
+    else:
+        x = s * (1.24 + 5.51 * u)
+        width = (0.133 + 0.596 * np.maximum(0, np.sin(pi * u**0.61)) ** 0.65) * (
+            1 - 0.42 * u
+        )
+        y = 157.75 + 0.66 * np.sin(u * 3.05) - 0.22 * u + (v - 0.44) * width
+        z = locate(x, y) + 0.127 + 0.082 * np.sin(v * pi)
     m.surface(
         vec(x, y, z), flip=s < 0, color=mix(rgb("643020"), rgb("9c502c"), v[..., None])
     )

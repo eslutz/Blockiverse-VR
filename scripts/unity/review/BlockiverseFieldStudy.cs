@@ -23,7 +23,7 @@ using Object = UnityEngine.Object;
 // Film actors from NpcWorldPresenter. No prefab or mesh is substituted here.
 namespace Blockiverse.Tests.PlayMode
 {
-    public sealed class BlockiverseFieldStudy : BootScenePlayModeFixture
+    public sealed partial class BlockiverseFieldStudy : BootScenePlayModeFixture
     {
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
         const int Fps = 30;
@@ -38,7 +38,9 @@ namespace Blockiverse.Tests.PlayMode
         static Vector3 Center(BlockPosition at) => new(at.X + .5f, at.Y, at.Z + .5f);
 
         [UnityTest]
-        public IEnumerator ObserveFieldModelsInSurvival()
+        public IEnumerator ObserveFieldModelsInSurvival() => InSurvival(6401);
+
+        IEnumerator InSurvival(int seed, System.Func<IEnumerator> survey = null)
         {
             output = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_FIELD_STUDY");
             if (string.IsNullOrWhiteSpace(output)) yield break;
@@ -61,7 +63,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 var form = Find<NewWorldScreenController>().Root;
                 form.Q<TextField>("bv-name-field").value = "Field camera";
-                form.Q<TextField>("bv-seed-field").value = "6401";
+                form.Q<TextField>("bv-seed-field").value = seed.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 menu.DispatchAction(MenuActions.NewWorldCreate);
                 double deadline = Time.realtimeSinceStartupAsDouble + 90;
                 while (Time.realtimeSinceStartupAsDouble < deadline && (!BlockiverseRuntimeState.AllowWorldInput ||
@@ -85,16 +87,28 @@ namespace Blockiverse.Tests.PlayMode
                 camera.aspect = 16f / 9;
                 pixels = new Texture2D(1600, 900, TextureFormat.RGB24, false);
 
+                if (survey != null)
+                {
+                    Assert.That(world.World.Seed, Is.EqualTo(seed));
+                    yield return survey();
+                    yield break;
+                }
+
                 if (System.Environment.GetEnvironmentVariable("BLOCKIVERSE_FIELD_RESIDENTS") == "1")
                 {
-                    for (int id = 0; id < NpcCatalog.PeopleCount; id++)
+                    var nav = new NpcNavigation(world.World, BlockRegistry.Default);
+                    foreach (var kind in NpcCatalog.Residents)
                     {
-                        var kind = (NpcKind)id;
                         var resident = sync.ExportPopulation().actors.Single(a => a.kind == kind);
-                        Stand(Center(resident.Feet) + new Vector3(0, 1.57f, 2));
+                        Stand(Center(Approach(nav, resident.Feet)) + Vector3.up * 1.57f);
                         Step();
                         yield return Settle();
-                        Assert.That(sync.TryInteractNpc(resident.id, NpcRequest.Talk), Is.True, kind.ToString());
+                        // A resident can take a scheduled step while the new
+                        // chunk becomes visible. Keep the real range and wall test.
+                        var settled = sync.ExportPopulation().actors.Single(a => a.id == resident.id);
+                        Stand(Center(Approach(nav, settled.Feet)) + Vector3.up * 1.57f);
+                        yield return null;
+                        Assert.That(sync.TryInteractNpc(settled.id, NpcRequest.Talk), Is.True, kind.ToString());
                         Step();
                         yield return Settle();
                         yield return Actor(kind, NpcCatalog.Get(kind).Id);
@@ -175,6 +189,22 @@ namespace Blockiverse.Tests.PlayMode
                 Object.Destroy(observer);
                 if (pixels != null) Object.Destroy(pixels);
             }
+        }
+
+        static BlockPosition Approach(NpcNavigation nav, BlockPosition feet)
+        {
+            // At the Copper Kettle the original fixed offset can put the
+            // observer behind a wall. Look for clear floor around the speaker.
+            for (int reach = 2; reach >= 1; reach--)
+                for (int dz = reach; dz >= -reach; dz--)
+                    for (int dx = -reach; dx <= reach; dx++)
+                    {
+                        if (Mathf.Abs(dx) + Mathf.Abs(dz) != reach) continue;
+                        var floor = Offset(feet, dx, 0, dz);
+                        if (nav.Walkable(floor) &&
+                            nav.Clear(Offset(floor, 0, 1, 0), Offset(feet, 0, 1, 0))) return floor;
+                    }
+            throw new System.InvalidOperationException($"No clear approach to {feet}");
         }
 
         void Stand(Vector3 eye)

@@ -98,9 +98,10 @@ namespace Blockiverse.WorldGen
                 CarveCaves(world, surfaceHeights, biomeMap);
             }
 
+            PondLayout.BankVeins bankVeins;
             using (s_PlaceResourceVeinsMarker.Auto())
             {
-                PlaceResourceVeins(world, surfaceHeights);
+                bankVeins = PlaceResourceVeins(world, surfaceHeights);
             }
 
             containerLoot.Clear();
@@ -140,6 +141,7 @@ namespace Blockiverse.WorldGen
                 // Finish before the new-world-only supply pass. Settlements must be
                 // present on regeneration, including headless hosts and late joins.
                 SettlementLayout.Place(world, settings, Sites, biomeMap);
+                PondLayout.Place(world, settings, Sites, biomeMap, bankVeins);
                 ApplySpawnSafety(world, biomeMap);
             }
 
@@ -149,7 +151,7 @@ namespace Blockiverse.WorldGen
             }
 
             if (newWorld)
-                SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface);
+                SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface, Sites);
 
             return world;
         }
@@ -535,11 +537,12 @@ namespace Blockiverse.WorldGen
                 world.SetBlock(position, fill, trackChange: false);
         }
 
-        void PlaceResourceVeins(VoxelWorld world, int[] surfaceHeights)
+        PondLayout.BankVeins PlaceResourceVeins(VoxelWorld world, int[] surfaceHeights)
         {
+            var banks = new PondLayout.BankVeins();
             foreach (ResourceVeinTuning vein in resourceTuning.ResourceVeins)
             {
-                PlaceResourceVeins(
+                int placed = PlaceResourceVeins(
                     world,
                     surfaceHeights,
                     vein.ResourceBlock,
@@ -549,10 +552,20 @@ namespace Blockiverse.WorldGen
                     vein.ChancePermille,
                     vein.Radius,
                     vein.VerticalRadius);
+
+                // A low island can end below the shallowest ore bands. Count
+                // during placement to avoid a second scan of the world. Keep
+                // disabled veins disabled in custom resource tunings.
+                if (vein.ChancePermille == 0) continue;
+                if (vein.ResourceBlock == BlockRegistry.RosycopperBloom && placed < 64)
+                    banks.Copper = vein;
+                if (vein.ResourceBlock == BlockRegistry.NiterstonePocket && placed < 8)
+                    banks.Niter = vein;
             }
+            return banks;
         }
 
-        void PlaceResourceVeins(
+        int PlaceResourceVeins(
             VoxelWorld world,
             int[] surfaceHeights,
             BlockId resource,
@@ -565,6 +578,7 @@ namespace Blockiverse.WorldGen
         {
             WorldBounds bounds = world.Bounds;
             const int cellSize = 8;
+            int placed = 0;
 
             maxY = Clamp(maxY, minY, bounds.Height - 4);
 
@@ -589,13 +603,14 @@ namespace Blockiverse.WorldGen
                         if (centerY < minY || centerY > maxY)
                             continue;
 
-                        CarveResourceVein(world, surfaceHeights, resource, centerX, centerY, centerZ, radius, verticalRadius, minY, maxY);
+                        placed += CarveResourceVein(world, surfaceHeights, resource, centerX, centerY, centerZ, radius, verticalRadius, minY, maxY);
                     }
                 }
             }
+            return placed;
         }
 
-        void CarveResourceVein(
+        int CarveResourceVein(
             VoxelWorld world,
             int[] surfaceHeights,
             BlockId resource,
@@ -607,6 +622,7 @@ namespace Blockiverse.WorldGen
             int minY,
             int maxY)
         {
+            int placed = 0;
             for (int dx = -radius; dx <= radius; dx++)
             {
                 for (int dy = -verticalRadius; dy <= verticalRadius; dy++)
@@ -621,28 +637,32 @@ namespace Blockiverse.WorldGen
                         if (normalized > 1d)
                             continue;
 
-                        TryPlaceResourceBlock(world, surfaceHeights, resource, centerX + dx, centerY + dy, centerZ + dz, minY, maxY);
+                        if (TryPlaceResourceBlock(world, surfaceHeights, resource, centerX + dx, centerY + dy, centerZ + dz, minY, maxY))
+                            placed++;
                     }
                 }
             }
+            return placed;
         }
 
-        void TryPlaceResourceBlock(VoxelWorld world, int[] surfaceHeights, BlockId resource, int x, int y, int z, int minY, int maxY)
+        bool TryPlaceResourceBlock(VoxelWorld world, int[] surfaceHeights, BlockId resource, int x, int y, int z, int minY, int maxY)
         {
             var position = new BlockPosition(x, y, z);
             if (!world.Bounds.Contains(position))
-                return;
+                return false;
 
             if (y < minY || y > maxY || y > surfaceHeights[SurfaceIndex(x, z)] - 3)
-                return;
+                return false;
 
             if (IsInsideSpawnProtectedColumn(x, z))
-                return;
+                return false;
 
-            if (world.GetBlock(position) == BlockRegistry.Air)
-                return;
+            var existing = world.GetBlock(position);
+            if (existing == BlockRegistry.Air || existing == resource)
+                return false;
 
             world.SetBlock(position, resource, trackChange: false);
+            return true;
         }
 
         // §12 GROUND_COVER_SAMPLE_COUNT.

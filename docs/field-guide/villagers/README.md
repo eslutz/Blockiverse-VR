@@ -2,17 +2,15 @@
 
 [Field guide](../README.md)
 
-These are background residents. They use tools and props in their daily routines and leave playable resources, structures, station inventories and quest loot alone. For trading and quests, talk to a named resident.
+Follow the workers to find workshops and useful places around settlements. They keep their own schedules and leave exposed workstations when weather makes them unsafe.
 
-| Entry | Status | Where to look |
-|---|---|---|
-| [Caretaker](caretaker.md) | First NPC rollout · pending validation | Mossroot Village gardens, paths and animal pens, mainly in daylight. |
-| [Artisan](artisan.md) | First NPC rollout · pending validation | Glassway Market Town workshops and stalls. |
-| [Salvager](salvager.md) | First NPC rollout · pending validation | Kiln ruins, watchposts and occupied expedition camps. |
-| [Lamptender](lamptender.md) | Expansion proposal · wave A | Lit village lanes and Glassway entrances around dawn and dusk. |
-| [Porter](porter.md) | Expansion proposal · wave A | Market loading yards, bridges and storage sheds during the day. |
-| [Baker](baker.md) | Expansion proposal · wave A | Village ovens and market food stalls, busiest in the morning. |
-| [Pondkeeper](pondkeeper.md) | Expansion proposal · wave B | Freshwater docks and shore gardens during daylight. |
-| [Netmender](netmender.md) | Expansion proposal · wave B | Wetland piers and brine landing stages. |
-| [Mason](mason.md) | Expansion proposal · wave C | Lit restoration camps and stable ruin courtyards. |
-| [Archivist](archivist.md) | Expansion proposal · wave C | Sheltered ruin camps and Glassway covered walkways. |
+- [Archivist](archivist.md) · Ruin camps and market arcades
+- [Artisan](artisan.md) · Glassway Market
+- [Baker](baker.md) · Village ovens and food stalls
+- [Caretaker](caretaker.md) · Mossroot Village
+- [Lamptender](lamptender.md) · Village and market lamps
+- [Mason](mason.md) · Kiln courtyard
+- [Netmender](netmender.md) · Wetland piers and brine landings
+- [Pondkeeper](pondkeeper.md) · Freshwater docks
+- [Porter](porter.md) · Market bridges and loading yard
+- [Salvager](salvager.md) · Kiln ruins

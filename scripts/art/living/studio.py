@@ -153,6 +153,7 @@ class Model:
         uv=None,
         bones=None,
         closed=False,
+        caps=False,
         flip=False,
         outward=None,
         soften=0,
@@ -179,6 +180,13 @@ class Model:
         tri = np.stack(
             (idx, idx + 1, idx + nx, idx + 1, idx + nx + 1, idx + nx), axis=-1
         ).reshape(-1, 3)
+        if caps:
+            # A closed UV strip duplicates its first meridian. Close each
+            # convex end against the original ring with the same skin weights.
+            assert closed and nx >= 4
+            end = np.arange(1, nx - 2)
+            fan = np.stack((np.zeros_like(end), end, end + 1), axis=-1)
+            tri = np.vstack((tri, fan[:, ::-1], fan + (ny - 1) * nx))
         if outward is not None:
             cross = np.cross(np.diff(p, axis=1)[:-1], np.diff(p, axis=0)[:, :-1])
             flip = np.sum(cross * outward) < 0

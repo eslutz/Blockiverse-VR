@@ -722,7 +722,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             clientSession.Configure(testConfig);
             clientSession.UnityTransport.ConnectTimeoutMS = 50;
             clientSession.UnityTransport.MaxConnectAttempts = 1;
-            LanAddressField(clientMenu).value = BlockiverseNetworkConfig.DefaultAddress;
+            // A bare address would dial 7777, which can have a real server listening.
+            LanAddressField(clientMenu).value = $"{BlockiverseNetworkConfig.DefaultAddress}:{port}";
 
             LogAssert.Expect(LogType.Error, new Regex(@"^Failed to connect to server\. Possible reasons:"));
             clientMenu.JoinLanSession();
@@ -734,6 +735,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 timeoutSeconds: 5.0f);
 
             clientMenu.RefreshStatus();
+            Assert.That(clientSession.Config.Port, Is.EqualTo(port));
             Assert.That(clientMenu.IsShowingSessionEndedMessage, Is.False);
             StringAssert.Contains("Unable to reach LAN session", LanStatusText(clientMenu));
             Assert.That(LanStatusText(clientMenu), Does.Not.Contain("host disconnected"));

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Npc;
@@ -6,115 +5,218 @@ using UnityEngine;
 
 namespace Blockiverse.Gameplay
 {
-    // Short, original nonverbal calls. Spatialize at the actor, bound the voice
-    // count, and give warning sounds priority over incidental wildlife.
+    // Baked mono one-shots. Reserve two of six emitters for warnings. The
+    // remaining four cover wildlife, tools and short nonverbal reactions.
+    [DisallowMultipleComponent]
     public sealed class NpcSoundscape : MonoBehaviour
     {
-        const int Rate = 24000;
-        readonly AudioSource[] voices = new AudioSource[6];
-        readonly Dictionary<(NpcKind, bool), AudioClip> clips = new();
+        enum Cue : byte { None, Ambient, Warning, Recoil, Work, Startle }
+        struct Emitter
+        {
+            public AudioSource source;
+            public int actor;
+            public BlockiverseAudioCategory category;
+            public float gain;
+        }
+
+        readonly Emitter[] voices = new Emitter[6];
+        readonly Dictionary<(NpcKind, Cue, int), AudioClip> clips = new();
         readonly float[] nextCall = new float[NpcCatalog.SpeciesCount];
+        float nextWork, nextAmbient, nextStartle, nextStep;
+        SceneBinding<BlockiverseAudioCuePlayer> surfaceBinding;
+        BlockiverseAudioCuePlayer surfaces;
         SceneBinding<BlockiverseFeedbackSettings> binding;
         BlockiverseFeedbackSettings settings;
 
-        public void React(NpcView view, Vector3 position)
+        static Cue Select(NpcKind kind, NpcAction action)
         {
-            if (!view.Kind.Hostile() && !view.Kind.Animal()) return;
-            bool urgent = view.Action == NpcAction.Telegraph || view.Action == NpcAction.Warn;
-            bool flee = view.Action == NpcAction.Recoil;
+            if (kind.Worker()) return action switch
+            {
+                NpcAction.Work => Cue.Work,
+                NpcAction.Warn => Cue.Startle,
+                _ => Cue.None
+            };
+            if (kind.Hostile()) return action switch
+            {
+                NpcAction.Telegraph or NpcAction.Warn => Cue.Warning,
+                NpcAction.Recoil => Cue.Recoil,
+                _ => Cue.None
+            };
+            if (!kind.Animal()) return Cue.None;
+            if (kind == NpcKind.Chimehorn && action == NpcAction.Warn) return Cue.Warning;
+            if (action is NpcAction.Graze or NpcAction.Dig or NpcAction.Guide) return Cue.Ambient;
+            if (kind == NpcKind.GloamSnail && action == NpcAction.Cower) return Cue.Ambient;
+            return NpcCatalog.Get(kind).Family is NpcFamily.Air or NpcFamily.Water &&
+                action is NpcAction.Walk or NpcAction.Retreat ? Cue.Ambient : Cue.None;
+        }
+
+        public static string Recording(NpcKind kind, NpcAction action, int appearance = 0)
+        {
+            const string prefix = "FieldSounds/";
+            var cue = Select(kind, action);
+            if (cue == Cue.None) return null;
+            if (cue == Cue.Startle) return prefix + "startle_" + (appearance % kind.AppearanceCount());
+            string suffix = cue == Cue.Recoil ? "_recoil" :
+                kind == NpcKind.Chimehorn && cue == Cue.Warning ? "_warn" : "";
+            return prefix + NpcCatalog.Get(kind).Id + suffix;
+        }
+
+        public void React(NpcView view, Vector3 position, bool changed = true)
+        {
+            var cue = Select(view.Kind, view.Action);
+            if (changed && view.Kind.Hostile()) Silence(view.Id);
+            if (cue == Cue.None || BlockiverseRuntimeState.IsGamePaused) return;
+            float now = Time.time;
             int kind = (int)view.Kind;
-            if (!urgent && !flee && view.Action != NpcAction.Graze && view.Action != NpcAction.Dig) return;
-            if (!urgent && Time.time < nextCall[kind]) return;
-            nextCall[kind] = Time.time + (flee ? 2 : 7 + view.Id % 6);
+            // Commit a telegraph only once, including when observers receive
+            // multiple snapshots of the same windup. A school shares its call.
+            if (cue is Cue.Warning or Cue.Recoil)
+            {
+                if (!changed || cue == Cue.Warning && view.Kind.Hostile() && view.Light > NpcCatalog.Dark) return;
+            }
+            else if (cue == Cue.Startle)
+            {
+                if (!changed || now < nextStartle) return;
+                nextStartle = now + 2;
+            }
+            else
+            {
+                bool work = cue == Cue.Work;
+                if (now < nextCall[kind] || now < (work ? nextWork : nextAmbient)) return;
+                nextCall[kind] = now + (work ? 5 : 9) + (view.Id * 3 + (int)now) % 7;
+                if (work) nextWork = now + 1.4f;
+                else nextAmbient = now + 1.9f;
+            }
+
+            var category = cue switch
+            {
+                Cue.Startle => BlockiverseAudioCategory.NpcDialogue,
+                Cue.Work => BlockiverseAudioCategory.Effects,
+                _ => BlockiverseAudioCategory.Creatures
+            };
             binding.Resolve(this, ref settings);
-            if (settings != null && settings.ResolveVolume(BlockiverseAudioCategory.Creatures) == 0) return;
-            int slot = -1;
-            for (int i = urgent ? 0 : 2; i < voices.Length; i++)
-                if (voices[i] == null || !voices[i].isPlaying) { slot = i; break; }
-            if (slot < 0)
+            float volume = Gain(category);
+            if (volume <= 0) return;
+            bool urgent = cue == Cue.Warning;
+            int slot = urgent ? 0 : 2;
+            while (slot < voices.Length && voices[slot].source != null && voices[slot].source.isPlaying) slot++;
+            if (slot == voices.Length)
             {
                 if (!urgent) return;
-                slot = view.Id % 2;
+                slot = view.Id & 1;
             }
-            if (voices[slot] == null)
+
+            int look = cue == Cue.Startle ? view.Variant % view.Kind.AppearanceCount() : 0;
+            var key = (view.Kind, cue, look);
+            if (!clips.TryGetValue(key, out var clip))
             {
-                var emitter = new GameObject("Creature call");
-                emitter.transform.SetParent(transform, false);
-                var source = voices[slot] = emitter.AddComponent<AudioSource>();
-                source.playOnAwake = false;
-                source.spatialBlend = 1;
-                source.dopplerLevel = 0;
-                source.rolloffMode = AudioRolloffMode.Linear;
-                source.minDistance = 2;
-                source.maxDistance = 22;
+                clip = Resources.Load<AudioClip>(Recording(view.Kind, view.Action, look));
+                clips.Add(key, clip);
             }
-            if (!clips.TryGetValue((view.Kind, urgent), out var clip))
+            if (clip == null) return;
+
+            ref Emitter emitter = ref Voice(slot);
+            emitter.actor = view.Id;
+            emitter.category = category;
+            emitter.gain = cue switch
             {
-                clip = MakeCall(view.Kind, urgent);
-                clips.Add((view.Kind, urgent), clip);
-            }
-            var voice = voices[slot];
+                Cue.Warning => .86f,
+                Cue.Recoil => .47f,
+                Cue.Work => .32f,
+                Cue.Startle => .35f,
+                _ => .38f
+            };
+            AudioSource voice = emitter.source;
+            voice.Stop();
             voice.transform.position = position;
-            voice.priority = urgent ? 64 : 150;
-            voice.volume = Gain * (urgent ? .78f : .42f);
-            voice.pitch = (view.Young ? 1.25f : .96f) + view.Variant * .016f;
+            voice.priority = urgent ? 64 : 155;
+            voice.maxDistance = urgent ? 22 : cue is Cue.Work or Cue.Startle ? 12 : 17;
+            voice.volume = volume * emitter.gain;
+            voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
             voice.clip = clip;
             voice.Play();
         }
 
-        float Gain => settings != null ? settings.ResolveVolume(BlockiverseAudioCategory.Creatures) : .8f;
+        ref Emitter Voice(int slot)
+        {
+            ref Emitter emitter = ref voices[slot];
+            if (emitter.source == null)
+            {
+                var node = new GameObject("Field sound");
+                node.transform.SetParent(transform, false);
+                var source = emitter.source = node.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.spatialBlend = 1;
+                source.dopplerLevel = 0;
+                source.rolloffMode = AudioRolloffMode.Linear;
+                source.minDistance = 1.5f;
+            }
+            return ref emitter;
+        }
+
+        // Reuse the rotating terrain banks, but keep footfalls under the
+        // creature slider and out of the two reserved warning channels.
+        public void Footfall(NpcView view, Vector3 foot, Voxel.VoxelWorld world)
+        {
+            if (BlockiverseRuntimeState.IsGamePaused || Time.time < nextStep || !view.Kind.Animal()) return;
+            int slot = voices.Length - 1;
+            while (slot >= 4 && voices[slot].source != null && voices[slot].source.isPlaying) slot--;
+            if (slot < 4) return;
+            var probe = new Bounds(foot + Vector3.up * .25f, new Vector3(.35f, .5f, .35f));
+            if (!BlockiverseLocomotionFeedback.TryResolveSurface(world, probe, out var surface)) return;
+            binding.Resolve(this, ref settings);
+            float volume = Gain(BlockiverseAudioCategory.Creatures);
+            if (volume <= 0) return;
+            surfaceBinding.Resolve(this, ref surfaces);
+            if (surfaces == null || !surfaces.isActiveAndEnabled) return;
+            var clip = surfaces.ResolveSurfaceFootstepClip(surface);
+            if (clip == null) return;
+
+            nextStep = Time.time + .074f;
+            ref var emitter = ref Voice(slot);
+            emitter.actor = view.Id;
+            emitter.category = BlockiverseAudioCategory.Creatures;
+            float size = Mathf.Clamp01(NpcCatalog.Get(view.Kind).Height * (view.Young ? .46f : .78f));
+            emitter.gain = Mathf.Lerp(.18f, .46f, size);
+            var voice = emitter.source;
+            voice.transform.position = foot;
+            voice.priority = 185;
+            voice.maxDistance = 10;
+            voice.volume = volume * emitter.gain;
+            voice.pitch = Mathf.Lerp(1.61f, 1.03f, size) + ((int)(Time.time * 23) % 5 - 2) * .033f;
+            voice.clip = clip;
+            voice.Play();
+        }
+
+        float Gain(BlockiverseAudioCategory category) =>
+            settings != null ? settings.ResolveVolume(category) : .8f;
+
+        public void Silence(int actorId)
+        {
+            for (int i = 0; i < voices.Length; i++)
+            {
+                ref var v = ref voices[i];
+                if (v.actor != actorId || v.source == null) continue;
+                v.source.Stop();
+                v.source.clip = null;
+                v.actor = 0;
+            }
+        }
 
         void Update()
         {
             for (int i = 0; i < voices.Length; i++)
             {
-                var voice = voices[i];
-                if (voice == null || !voice.isPlaying) continue;
-                voice.volume = Gain * (voice.priority == 64 ? .78f : .42f);
+                ref var v = ref voices[i];
+                if (v.source == null || !v.source.isPlaying) continue;
+                v.source.volume = Gain(v.category) * v.gain;
             }
-        }
-
-        static AudioClip MakeCall(NpcKind kind, bool warning)
-        {
-            var (frequency, sweep, tremolo) = kind switch
-            {
-                NpcKind.Tuftback => (259, -66, 13),
-                NpcKind.Sailbill => (710, 275, 5),
-                NpcKind.Siftfoot => (1130, -335, 8),
-                NpcKind.Chimehorn => (669, 12, 3),
-                NpcKind.Veilpaw => (142, 91, 17),
-                NpcKind.Dunewheel => (102, 130, 24),
-                NpcKind.Reedcaller => (387, 188, 9),
-                NpcKind.Hollowbell => (318, -22, 2),
-                _ => (82, 58, 8)
-            };
-            bool bell = kind == NpcKind.Hollowbell || kind == NpcKind.Chimehorn;
-            int length = warning ? 16320 : 11040;
-            var samples = new float[length];
-            double phase = 0, noise = 0;
-            var rng = new System.Random((int)kind + 1);
-            const double tau = 2 * Math.PI;
-            for (int i = 0; i < length; i++)
-            {
-                double t = (double)i / Rate, u = (double)i / length;
-                double pulse = Math.Sin(t * tau * tremolo);
-                phase += tau / Rate * (frequency + sweep * (warning ? u : Math.Sin(u * 4)) + pulse * (bell ? .6 : 9));
-                double attack = Math.Min(1, t * (bell ? 130 : 38));
-                double fade = Math.Min(1, (1 - u) * 9) * (bell ? Math.Exp(-u * 3) : Math.Pow(Math.Sin(u * Math.PI), .76));
-                noise = noise * .79 + .21 * (rng.NextDouble() * 2 - 1);
-                double tone = Math.Sin(phase) + .46 * Math.Sin(phase * (bell ? 2.71 : 2)) +
-                    .23 * Math.Sin(phase * (bell ? 4.17 : 3)) + (bell ? 0 : .41 * noise);
-                samples[i] = (float)(tone * .32 * attack * fade * (.72 + .28 * pulse));
-            }
-            var result = AudioClip.Create(kind + (warning ? " Warning" : " Call"), length, 1, Rate, false);
-            result.SetData(samples, 0);
-            return result;
         }
 
         void OnDestroy()
         {
-            foreach (var clip in clips.Values) if (clip != null) Destroy(clip);
-            foreach (var voice in voices) if (voice != null) Destroy(voice.gameObject);
+            // These clips are shared Resources assets. Only destroy emitters.
+            foreach (var voice in voices) if (voice.source != null) Destroy(voice.source.gameObject);
         }
     }
 }

@@ -1,15 +1,21 @@
 # Clean Water Flask
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Campfire**
 
 Drink to restore hydration or use to till dry ground.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Clean Water Flask ×1 | Instant | Water Flask ×1, Freshwater Bucket ×1 |
+| Campfire | Clean Water Flask ×1 | Instant | [Water Flask](../crafting/water_flask.md) ×1, [Freshwater Bucket](../harvests/freshwater_bucket.md) ×1 |
 
-The recipe also returns Empty Bucket ×1.
+Also returns [Empty Bucket](../crafting/empty_bucket.md) ×1.
+
+## Used to make
+
+[Spring Stew](../crafting/spring_stew.md), [Berry Cordial](../crafting/berry_cordial.md).

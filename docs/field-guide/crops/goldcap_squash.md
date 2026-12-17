@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Crops](README.md)
 
-**Expansion proposal · wave A**
-
 A sprawling plant with a gold-rinded fruit.
 
 ## Where to find it
@@ -17,3 +15,27 @@ Plant Goldcap Seed in moist Tended Soil at light 10+. Give each plant a clear ad
 ## Uses and field notes
 
 Harvest the fruit, keeping any returned seed for next planting. Roast at a Campfire.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Goldcap Seed](../harvests/goldcap_seed.md)
+
+Ground · Tended Soil
+
+Moisture · Nearby freshwater required
+
+Light · 10–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Goldcap Squash](../crops/goldcap_squash.md) and two pieces of planting stock. Replant one for the next crop.
+
+Leave an open patch of soil beside the vine for fruit.
+
+## Used to make
+
+[Roasted Squash](../crafting/roasted_squash.md).

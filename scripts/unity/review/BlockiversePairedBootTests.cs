@@ -119,6 +119,10 @@ namespace Blockiverse.Tests.PlayMode
             var wickkeeper = inventory.VisibleNpcs.Single(n => n.Kind == NpcKind.Nell);
             Assert.That(manager.Sites, Is.Not.Null);
             Assert.That(inventory.ExportPopulation() != null, Is.EqualTo(hosting));
+            Assert.That(inventory.Journal.relationships, Has.Length.EqualTo(NpcCatalog.PeopleCount));
+            Assert.That(inventory.AdultSoloAvailable, Is.False);
+            Assert.That(inventory.CanSpeakLocally(wickkeeper.Id, NpcKind.Nell), Is.False);
+            Assert.That(inventory.VisibleNpcs.Count, Is.LessThanOrEqualTo(NpcCatalog.MaxActors));
             Trace("Gameplay ready. Mode=" + manager.GameMode + " spawn=" + manager.SpawnPosition +
                 " wickkeeper=" + wickkeeper.Id + " at " + wickkeeper.Feet);
         }

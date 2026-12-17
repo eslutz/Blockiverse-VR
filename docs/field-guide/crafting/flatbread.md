@@ -1,13 +1,15 @@
 # Flatbread
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Campfire**
 
 A cooked grain food.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Campfire | Flatbread ×1 | Instant | Grain Bundle ×2 |
+| Campfire | Flatbread ×1 | Instant | [Grain Bundle](../harvests/grain_bundle.md) ×2 |

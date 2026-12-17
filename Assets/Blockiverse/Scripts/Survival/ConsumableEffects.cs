@@ -21,6 +21,9 @@ namespace Blockiverse.Survival
 
         // Preview and apply share the same restore values. A drink or a prepared
         // meal can still help when just one of its affected meters is depleted.
+        public static bool ReturnsFlask(ItemId item) => item == ItemId.CleanWaterFlask ||
+            item == ItemId.SpringStew || item == ItemId.BerryCordial;
+
         static (int hunger, int thirst, int stamina) Restores(ItemId item)
         {
             if (item == ItemId.CleanWaterFlask) return (0, CleanWaterThirstRestore, CleanWaterStaminaRestore);
@@ -30,6 +33,13 @@ namespace Blockiverse.Survival
             if (item == ItemId.Flatbread) return (FlatbreadHungerRestore, 0, 0);
             if (item == ItemId.CookedMorsel) return (CookedMorselHungerRestore, 0, 0);
             if (item == ItemId.TrailRation) return (TrailRationHungerRestore, 0, TrailRationStaminaRestore);
+            if (item == ItemId.SpringStew) return (45, 25, 5);
+            if (item == ItemId.BerryCordial) return (5, 38, 15);
+            if (item == ItemId.BrushbeanPorridge) return (42, 5, 0);
+            if (item == ItemId.RoastedCopperroot || item == ItemId.RoastedTurnip) return (25, 0, 0);
+            if (item == ItemId.CookedCap || item == ItemId.CookedPebblewort) return (18, 0, 0);
+            if (item == ItemId.RoastedSquash) return (19, 3, 0);
+            if (item == ItemId.DriedKelp || item == ItemId.DriedSaltButtons) return (10, 0, 4);
             return default;
         }
 

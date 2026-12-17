@@ -1,13 +1,15 @@
 # Deep Locker
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 A large advanced storage container.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Deep Locker ×1 | Instant | Cutstone Block ×4, Ironroot Bar ×2, Fiber Cord ×2 |
+| Build Table | Deep Locker ×1 | Instant | [Cutstone Block](../crafting-materials/cutstone_block.md) ×4, [Ironroot Bar](../crafting-materials/ironroot_bar.md) ×2, [Fiber Cord](../crafting-materials/fiber_cord.md) ×2 |

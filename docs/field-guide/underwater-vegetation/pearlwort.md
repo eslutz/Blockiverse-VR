@@ -1,8 +1,6 @@
 # Pearlwort
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · wave C**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A pale underwater cushion on limestone with bright tips.
 
@@ -19,3 +17,23 @@ Attach a Pearlwort Fragment to submerged White Limestone at light 3–6. Clip th
 Supplies pale dye. The tips are decorative and do not protect against hostiles.
 
 See [underwater planting and harvesting](README.md) for the shared cultivation rules.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Pearlwort Fragment](../underwater-vegetation/pearlwort.md)
+
+Ground · White Limestone
+
+Water · Still Freshwater, 1–4 blocks deep
+
+Light · 3–6
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Pearlwort Tips](../harvests/pearlwort_tips.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

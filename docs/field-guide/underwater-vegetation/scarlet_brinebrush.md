@@ -1,8 +1,6 @@
 # Scarlet Brinebrush
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A stiff red brush on a broad stalk.
 
@@ -17,3 +15,23 @@ Anchor a cutting at light 6–8. Clip mature side branches and leave the stalk.
 ## Uses
 
 Harvest for red pigment. Helps mark brine beds by sight.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Scarlet Brinebrush Cutting](../underwater-vegetation/scarlet_brinebrush.md)
+
+Ground · Claybed
+
+Water · Still Brine, 2–4 blocks deep
+
+Light · 6–8
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Scarlet Brinebrush Branch](../harvests/scarlet_brinebrush_branch.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

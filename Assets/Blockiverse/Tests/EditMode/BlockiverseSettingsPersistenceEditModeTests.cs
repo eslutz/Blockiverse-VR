@@ -42,6 +42,24 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo(SurvivalMiningMethod.Swing));
         }
 
+        [Test]
+        public void HudPoseRoundTripsOnlyTheChosenPanelAndResetPersists()
+        {
+            var persistence = CreateProfile();
+            var settings = persistence.GetComponent<BlockiverseComfortSettings>();
+            var pose = new Pose(new Vector3(-.5f, .45f, 1.2f), Quaternion.Euler(-18, -20, 10));
+            settings.HudLayout[HudPanel.Clock] = pose;
+            Invoke(persistence, "SaveIfChanged");
+            var next = CreateProfile();
+            var layout = next.GetComponent<BlockiverseComfortSettings>().HudLayout;
+            Assert.That(layout[HudPanel.Belt], Is.Null);
+            Assert.That(layout[HudPanel.Clock].Value.position, Is.EqualTo(pose.position));
+            Assert.That(Quaternion.Angle(layout[HudPanel.Clock].Value.rotation, pose.rotation), Is.LessThan(.01f));
+            layout[HudPanel.Clock] = null;
+            Invoke(next, "SaveIfChanged");
+            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().HudLayout[HudPanel.Clock], Is.Null);
+        }
+
         static IEnumerable<TestCaseData> Preferences()
         {
             foreach (var type in new[] { typeof(BlockiverseComfortSettings), typeof(BlockiverseFeedbackSettings) })
@@ -306,6 +324,10 @@ namespace Blockiverse.Tests.EditMode
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "MuteAll");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "SnapTurnAround");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "PlaceModifierToggle");
+            BlockiversePlayerStorage.DeleteKey(KeyPrefix + "SurvivalPointer");
+            foreach (HudPanel panel in System.Enum.GetValues(typeof(HudPanel)))
+                foreach (string field in new[] { "Placed", "X", "Y", "Z", "Qx", "Qy", "Qz", "Qw" })
+                    BlockiversePlayerStorage.DeleteKey(KeyPrefix + "Hud." + panel + "." + field);
             BlockiversePlayerStorage.Save();
         }
     }

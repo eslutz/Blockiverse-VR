@@ -1,5 +1,10 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
+        <engine:VisualElement name="bv-visit" class="npc-visit" picking-mode="Ignore">
+            <engine:Label name="bv-visit-title" class="hs-heading" picking-mode="Ignore" />
+            <engine:Label name="bv-visit-text" class="hs-body" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-visit-actions" class="npc-row" picking-mode="Ignore" />
+        </engine:VisualElement>
         <engine:VisualElement class="hs-screen__header npc-row" picking-mode="Ignore">
             <engine:Label class="hs-screen__title npc-title" text="People &amp; Wildlife" picking-mode="Ignore">
                 <Bindings>
@@ -13,6 +18,10 @@
                 </Bindings>
             </engine:Button>
         </engine:VisualElement>
+        <engine:VisualElement name="bv-field-search" class="npc-row" picking-mode="Ignore">
+            <engine:TextField name="bv-field-query" class="hs-field" max-length="48" />
+            <engine:VisualElement name="bv-field-categories" class="npc-row" picking-mode="Ignore" />
+        </engine:VisualElement>
         <engine:VisualElement name="bv-content" class="hs-screen__content npc-pages" picking-mode="Ignore">
             <engine:ScrollView name="bv-npc-list" mode="Vertical" />
             <engine:VisualElement class="npc-right" picking-mode="Ignore">
@@ -24,8 +33,8 @@
                         <engine:Label name="bv-npc-body" class="hs-secondary" picking-mode="Ignore" />
                     </engine:ScrollView>
                     <engine:VisualElement name="bv-npc-pages" picking-mode="Ignore">
-                        <engine:Button name="bv-npc-up" text="↑" class="hs-button" />
-                        <engine:Button name="bv-npc-down" text="↓" class="hs-button" />
+                        <engine:Button name="bv-npc-up" text="Up" class="hs-button" />
+                        <engine:Button name="bv-npc-down" text="Down" class="hs-button" />
                     </engine:VisualElement>
                 </engine:VisualElement>
                 <engine:Label name="bv-npc-reply" class="hs-caption" picking-mode="Ignore" />

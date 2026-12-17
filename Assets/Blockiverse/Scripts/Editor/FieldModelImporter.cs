@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Blockiverse.Editor
 {
     // Source layout and generator live in scripts/art/living/studio.py.
-    [ScriptedImporter(1, "bvskin")]
+    [ScriptedImporter(9, "bvskin")]
     public sealed class FieldModelImporter : ScriptedImporter
     {
         const string Art = "Assets/Blockiverse/Art/Models/Field/";
@@ -26,6 +26,7 @@ namespace Blockiverse.Editor
             for (int level = 0; level < model.levels.Length; level++)
             {
                 Mesh mesh = ReadMesh(reader, id + "_lod" + level);
+                if (level == 0) FieldExpressions.AddTo(mesh, kind);
                 model.levels[level] = mesh;
                 ctx.AddObjectToAsset("lod" + level, mesh);
             }

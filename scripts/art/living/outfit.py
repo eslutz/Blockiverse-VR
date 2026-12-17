@@ -5,7 +5,7 @@ from anatomy import loft, pebble
 from fieldwork import basket
 from studio import BONES, METAL, SATIN, angles, fade, mix, pi, rgb, vec
 from tailoring import EDGE, GOLD, HIDE, waist_weights
-from wardrobe import DELLA, GARDEN, IRI, KATE, NELL, RUINS, SHOP
+from wardrobe import DELLA, GARDEN, IRI, KATE, MARA, NELL, OWEN, RUINS, SHOP
 
 
 def flap(fit, center, size, color=HIDE, fasten=True, *, pack=False):
@@ -523,12 +523,22 @@ def equip(fit):
         crossbelt(fit)
     m.bone = "Root"
     x = -fit.hip * 0.79
+    # A flat satchel has to follow the angle of the hip on the fuller cuts.
+    inn = fit.name in (MARA, OWEN)
+    pouch_z = 9.41
+    if inn:
+        x = -fit.hip * 0.74
+        pouch_z = fit.front(x, 88.43, 5.36)[2]
     if fit.name != KATE:
         # Loop through the belt and down into the gusset. The basket has
         # two narrow loops, one near each end of the willow rim.
         for offset in [-3.12, 3.12] if fit.name == DELLA else [0]:
             side = x + offset
-            end = (side, 87.71, 13 if fit.open else 9.63)
+            end = (
+                (side, 90.11, pouch_z - 1.02)
+                if inn
+                else (side, 87.71, 13 if fit.open else 9.63)
+            )
             a = np.arcsin(
                 np.clip((-0.72 * fit.waist + offset) / (fit.waist + 1), -0.96, 0.96)
             )
@@ -536,7 +546,13 @@ def equip(fit):
             m.sweep(
                 [
                     (*end, 1.34, 0.43),
-                    (side, 92.94, (end[2] + edge[2]) * 0.57, 1.38, 0.38),
+                    (
+                        mix(side, edge[0], 0.32) if inn else side,
+                        92.94,
+                        (end[2] + edge[2]) * (0.506 if inn else 0.57),
+                        1.38,
+                        0.38,
+                    ),
                     (*edge, 1.43, 0.44),
                     (*fit.form(a, 100.83, 2.56 if fit.open else 1.51), 1.39, 0.49),
                     (*fit.form(a, 101.14, 0.44), 1.34, 0.53),
@@ -571,5 +587,15 @@ def equip(fit):
     elif fit.name == DELLA:
         basket(fit, (x - 1.21, 89.16, 13.68))
         flap(fit, (fit.hip * 0.77, 89, 10.04), (4.26, 5.84, 3.31), fasten=False)
-    elif fit.name in (IRI, RUINS, GARDEN):
-        flap(fit, (x, 88.43, 9.41), (6.19, 6.71, 3.67))
+    elif fit.name != KATE:
+        start = len(m.parts)
+        flap(fit, (x, 88.43, pouch_z), (6.19, 6.71, 3.67), pack=inn)
+        if inn:
+            yaw = 0.59 if fit.name == MARA else 0.62
+            co, si = np.cos(yaw), np.sin(yaw)
+            for points, *_ in m.parts[start:]:
+                dx, dz = points[:, 0] - x, points[:, 2] - pouch_z
+                points[:, 0] = x + co * dx - si * dz
+                points[:, 2] = pouch_z + si * dx + co * dz
+                if fit.name == MARA:
+                    points[:, 2] -= 0.24 * (points[:, 1] - 88.43)

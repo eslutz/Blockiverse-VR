@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Blockiverse.Gameplay;
 using Blockiverse.Npc;
 using Blockiverse.Survival;
 using UnityEngine;
@@ -18,7 +19,6 @@ namespace Blockiverse.VR
             for (int i = 0; i < views.Count; i++)
             {
                 var actor = views[i];
-                if (actor.Kind.Worker() || hostileOnly && !actor.Kind.Hostile()) continue;
                 float h = NpcCatalog.Get(actor.Kind).Height * (actor.Young ? .62f : 1);
                 var center = new Vector3(actor.Feet.X + .5f, actor.Feet.Y + h / 2, actor.Feet.Z + .5f);
                 float width = actor.Kind.Named() ? .66f : .94f;
@@ -27,7 +27,9 @@ namespace Blockiverse.VR
                 limit = distance;
                 found = actor;
             }
-            return found.Id != 0;
+            if (found.Id != 0 && !found.Kind.Worker() && (!hostileOnly || found.Kind.Hostile())) return true;
+            found = default;
+            return false;
         }
 
         bool TryPointAtNpc(out NpcView view)
@@ -36,8 +38,17 @@ namespace Blockiverse.VR
             if (!SurvivalInteractionActive || !WorldActionAllowed || inputRig == null || interactionRay == null ||
                 survivalSync.VisibleNpcs.Count == 0 ||
                 !inputRig.TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction)) return false;
-            float range = interactionRay.TryGetCurrent3DRaycastHit(out var hit)
-                ? Mathf.Min(NpcCatalog.Reach, hit.distance) : NpcCatalog.Reach;
+            float range = NpcCatalog.Reach;
+            if (interactionRay.TryGetCurrent3DRaycastHit(out var hit))
+            {
+                if (hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out var body))
+                {
+                    if (hit.distance > range || body.View.Kind.Worker()) return false;
+                    view = body.View;
+                    return view.Id != 0;
+                }
+                range = Mathf.Min(range, hit.distance);
+            }
             return FindNpc(survivalSync.VisibleNpcs, new Ray(origin, direction), range, false, out view);
         }
 
@@ -45,7 +56,16 @@ namespace Blockiverse.VR
         {
             if (!SurvivalInteractionActive || !WorldActionAllowed) return false;
             bool gear = FieldGear.Power(survivalSync.EquippedItem.ItemId) != 0;
-            if (!TryPointAtNpc(out var view)) return gear && !inspectOnly;
+            if (!TryPointAtNpc(out var view))
+            {
+                if (interactionRay != null && interactionRay.TryGetCurrent3DRaycastHit(out var hit) &&
+                    hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out _))
+                {
+                    CancelMining();
+                    return true;
+                }
+                return gear && !inspectOnly;
+            }
             CancelMining();
             if (!view.Kind.Hostile()) survivalSync.InspectNpc(view.Id);
             else if (!inspectOnly && gear) survivalSync.TryInteractNpc(view.Id, NpcRequest.Strike);

@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creature fieldbook · Blockiverse VR</title>
+<style>
+:root{color-scheme:dark;--paper:#f8f2df;--mint:#ade4d0;--gold:#edc180;--low:#abc4c3;--line:#325154;--base:#0d2429;--raised:#163539}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(80% 80% at 38% -12%,#234946 0%,transparent 87%),#0a1d23;color:var(--paper);font:17px/1.36 Body,system-ui,sans-serif;min-height:100vh}
+header,main,footer{width:min(94%,1410px);margin:auto}
+header,.brand,nav,.line,.actions,.modes,.strip,.arrows,.note,.filters,.tools,.foot,.bar,.row,button,a{display:flex;align-items:center}
+header,.line,.bar,.foot{justify-content:space-between}
+header{min-height:69px;border-bottom:1px solid var(--line);gap:1rem;padding:12px 0}
+svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
+.brand{font-weight:600;letter-spacing:.14em;font-size:15px;color:var(--paper);gap:.68rem}
+.brand svg{width:27px;height:33px;color:var(--gold)}
+nav{gap:24px}nav a{color:var(--low)}
+h1,h2,p{margin:0}h1,h2{font:600 clamp(36px,3.45vw,59px)/1 Slab,Georgia,serif;letter-spacing:-.023em}
+h2{font-size:clamp(29px,2.5vw,42px)}
+a{text-decoration:none;color:var(--mint);gap:.45rem}
+button,input{font:inherit;color:inherit}
+button{background:none;cursor:pointer;padding:0;border:0;gap:.4em;justify-content:center}
+button,a{touch-action:manipulation;font-weight:600}
+a:hover,button:hover:not(:disabled){color:#fff}
+button:hover:not(:disabled):not(.image){background:#22464b}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}button:disabled{cursor:default;opacity:.5}
+[hidden]{display:none!important}
+.line{margin:27px 0 24px;gap:18px}
+.filters{gap:4px;background:#0d2429;box-shadow:inset 0 0 0 1px var(--line);border-radius:11px;padding:5px}
+.filters button{padding:9px 14px;border-radius:7px;color:var(--low)}
+.filters button[aria-pressed=true],.filters button[aria-pressed=true]:hover{background:var(--mint);color:#123536}
+.filters small{font-size:.82em;opacity:.86;margin-left:.12em}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,25vw,355px);gap:26px;align-items:stretch}
+article,aside{min-width:0}article{display:flex;flex-direction:column;gap:13px}
+.bar{gap:13px;min-height:42px}.modes{gap:6px}
+.modes button,.strip button,.square{font-size:15px;border:1px solid transparent;padding:8px 11px;border-radius:8px;color:var(--low)}
+.modes button[aria-pressed=true],.strip button[aria-pressed=true]{background:#254747;color:#ffdfa6;border-color:#446767}
+.modes button svg{height:17px;width:17px}
+.arrows{gap:8px}.arrows span{font-variant-numeric:tabular-nums;font-size:15px;min-width:56px;text-align:center;color:var(--low)}
+.square{padding:8px;border-color:var(--line);color:var(--paper)}
+.viewer{position:relative;aspect-ratio:16/9;background:#273f49;border-radius:14px;overflow:hidden}
+.image,video{position:absolute;inset:0;width:100%;height:100%;padding:0;object-fit:contain}
+.image{cursor:zoom-in;outline-offset:-3px;border-radius:inherit}
+.image span{display:block;overflow:hidden;height:100%;max-width:100%}
+#photo{height:100%;display:block;max-width:none}
+.magnify{position:absolute;right:13px;bottom:13px;background:#081c23ce;color:white;display:flex;border:1px solid #fff5;border-radius:8px;padding:8px;pointer-events:none}
+.magnify svg{width:18px;height:18px}
+video{background:#07171b}
+.foot{min-height:36px;gap:12px;flex-wrap:wrap}
+.strip{gap:4px}.strip button{padding:6px 10px}
+#context{color:var(--low);font-size:15px;text-align:right}
+.note{justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px}
+.tag{font-size:13px;letter-spacing:.13em;color:var(--gold);font-weight:600;margin-bottom:6px}
+.actions{gap:9px;flex-wrap:wrap}
+.actions button,.actions a{border-radius:8px;padding:10px 15px;font-size:16px}
+#listen{border:1px solid #50716f;color:var(--mint)}
+.actions .primary{background:var(--mint);color:#0c3130;border:1px solid var(--mint)}
+.actions .primary:hover{background:#d0f4df;color:#0c3130}
+#note{max-width:70ch;color:var(--paper);font-size:19px;line-height:1.4}
+.tools{gap:20px;flex-wrap:wrap}
+.tools a,.tools button{font-size:16px;color:var(--mint)}
+.tools svg{width:17px;height:17px}
+aside{position:relative;border:1px solid var(--line);border-radius:14px;background:#0d242ae6;overflow:hidden}
+.listing{position:absolute;inset:0;padding:14px 9px 5px;display:flex;flex-direction:column;gap:10px}
+.find{margin:0 6px;display:flex;align-items:center;gap:9px;background:#091d22;color:var(--low);padding:0 12px;height:43px;border-radius:7px;flex:none;border:1px solid var(--line)}
+.find:focus-within{border-color:var(--mint)}.find svg{width:18px;height:18px}
+#find{background:transparent;border:none;padding:8px 0;color:var(--paper);width:100%;min-width:0;outline:none;font-size:16px}
+#find::placeholder{color:#a1b6b4}
+#list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#416566 transparent;padding:2px 3px 10px;flex:1;min-height:100px}
+.row{width:100%;gap:13px;border-radius:9px;padding:9px 10px;text-align:left;justify-content:flex-start;border:1px solid transparent}
+.row img{width:83px;aspect-ratio:16/10;border-radius:5px;background:#263e3f;object-fit:cover;flex:none}
+.row span{display:block;min-width:0;line-height:1.2}.row small{display:block;margin-top:5px;font-size:14px;color:var(--low);font-weight:400}
+.row[aria-current=true]{background:#234942;border-color:#547867;color:#e1f4df}
+.row[aria-current=true] small{color:var(--mint)}.row:focus-visible{outline-offset:-3px}
+.row strong{display:block;font-weight:600;font-size:17px}
+#empty{margin:14px;color:var(--low)}#empty button{margin-top:10px;color:var(--mint)}
+footer{font-size:14px;color:var(--low);margin-top:26px;padding:17px 0 24px;border-top:1px solid var(--line)}
+footer p{max-width:84ch}details{margin-top:8px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{width:fit-content;height:fit-content;max-width:98vw;max-height:98svh;padding:0;background:#0a1d23;border:1px solid var(--line);border-radius:10px;color:var(--paper)}
+dialog::backdrop{background:#020b10ed}
+#sheet{max-width:96vw;max-height:calc(95svh - 54px);overflow:auto}
+dialog img{display:block;max-width:96vw;max-height:calc(95svh - 54px);object-fit:contain;cursor:zoom-in}
+dialog.native img{max-width:none;max-height:none;cursor:zoom-out}
+dialog .bar{padding:8px 13px;font-size:16px}dialog .square{padding:6px}
+@media(min-width:1051px) and (max-height:960px){
+ header,main,footer{width:min(95%,max(1050px,144vh))}
+ header{min-height:54px}.line{margin:15px 0}.line h1{font-size:39px}.bar{min-height:34px}
+ .viewer{border-radius:11px}article{gap:9px}.note{padding-top:11px}.note h2{font-size:32px}
+ .modes button{padding:6px 9px}#note{font-size:17px}.layout{gap:19px;grid-template-columns:minmax(0,1fr) clamp(282px,23vw,328px)}
+}
+@media(max-width:1050px){.layout{gap:14px;grid-template-columns:minmax(0,1fr) 263px}.row{gap:8px;padding:9px 5px}.row img{width:66px}.modes button{padding:7px}.modes svg{display:none}.arrows{gap:5px}.filters button{padding:9px 11px}.line{margin:20px 0}.actions button,.actions a{padding:10px 12px}}
+@media(max-width:850px){
+ .layout{display:flex;flex-direction:column;gap:18px}header{min-height:56px}.line{flex-wrap:wrap;gap:14px;margin:19px 0 14px}
+ .listing{position:static}#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:400px}
+ .row img{width:80px}.row{padding:8px}.row strong{font-size:16px}.row small{font-size:13px}
+ nav{gap:16px;font-size:16px}.modes svg{display:block}article{gap:9px}#note{font-size:17px}footer{margin-top:17px}
+}
+@media(max-width:620px){
+ header,main,footer{width:92%}.brand{font-size:12px;gap:6px;letter-spacing:.09em}.brand svg{width:22px;height:28px}nav{font-size:14px;gap:12px}
+ nav .optional,.modes svg,.filters small,.arrows span{display:none}.line{gap:12px}.line h1{font-size:34px}
+ .filters{width:100%}.filters button{padding:8px 5px;flex:1;font-size:15px}.modes{gap:0;justify-content:space-between;flex:auto}
+ .modes button{padding:7px 5px;font-size:14px}.bar{gap:5px}.square{padding:6px}.square svg{width:16px;height:16px}
+ .viewer{border-radius:9px}.magnify{padding:6px;bottom:8px;right:8px}.strip button{padding:6px 8px;font-size:14px}
+ .foot{gap:4px}#context{font-size:14px}.note{gap:12px}.actions{gap:7px}#note{font-size:17px}.tools{gap:14px}.tools a{font-size:15px}
+ #list{display:block;max-height:310px}.row img{width:85px}.row{gap:12px}.row strong{font-size:17px}
+}
+@media(max-width:375px){.modes button{padding:7px 3px;font-size:13px}.arrows{gap:3px}.arrows button{padding:5px}.brand{font-size:11px}nav{gap:8px}.filters button{font-size:14px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="cube" viewBox="0 0 24 24"><path d="M12 1.5 22 7v10l-10 5.5L2 17V7L12 1.5ZM2 7l10 5.5L22 7M12 12.5v10M7 4.2 17 10v5.5"/></symbol>
+<symbol id="glass" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="mountains" viewBox="0 0 24 24"><path d="M2 19 10 5l8 14H2m12-7 3-5 6 12h-5M7 10l3 2 3-2"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><path d="M6 3v18l15-9L6 3Z"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</defs></svg>
+<header>
+ <a class="brand" href="Review.html"><svg viewBox="0 0 34 38" aria-hidden="true"><path d="M17 2 32 10v18l-15 8L2 28V10zM2 10l15 9 15-9M17 19v17M10 6l15 9v9l-8 5M9 14v10l8 5"/></svg>BLOCKIVERSE VR</a>
+ <nav aria-label="More reviews"><a href="Lineup.html" class="optional">Residents</a><a href="World.html">Playtests</a><a href="Journal.html">Field Journal</a></nav>
+</header>
+<main>
+ <div class="line"><h1>Creature fieldbook</h1><div id="filters" class="filters" role="group" aria-label="Creature groups"></div></div>
+ <div class="layout">
+  <article aria-labelledby="name">
+   <div class="bar">
+    <div id="modes" class="modes" role="group" aria-label="View">
+     <button data-mode="field"><svg><use href="#mountains"/></svg>Habitat</button>
+     <button data-mode="views">Model</button><button data-mode="actions">Poses</button>
+     <button data-mode="lods">Detail</button><button data-mode="motion"><svg><use href="#film"/></svg>Motion</button>
+    </div>
+    <div class="arrows"><button id="prev" aria-label="Previous creature" title="Previous creature (left arrow)" class="square"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button><span id="counter"></span><button id="next" aria-label="Next creature" title="Next creature (right arrow)" class="square"><svg><use href="#arrow"/></svg></button></div>
+   </div>
+   <div class="viewer">
+    <button class="image" id="zoom" aria-label="Enlarge the Unity capture">
+     <span id="crop"><img id="photo" alt=""></span><i class="magnify"><svg><use href="#expand"/></svg></i>
+    </button>
+    <video id="movie" controls playsinline preload="none" loop hidden></video>
+   </div>
+   <div class="foot"><div class="strip" id="strip" role="group" aria-label="Camera or pose"></div><p id="context"></p></div>
+   <div class="note">
+    <div aria-live="polite"><p class="tag" id="label"></p><h2 id="name"></h2></div>
+    <div class="actions"><button id="listen"><svg><use href="#sound"/></svg><span id="playLabel">Hear call</span></button><a class="primary" id="model"><svg><use href="#cube"/></svg>Inspect in 3D</a></div>
+   </div>
+   <p id="note"></p>
+   <div class="tools"><a id="journal"><svg><use href="#book"/></svg>Journal entry</a><a id="trial">Test light response <svg><use href="#open"/></svg></a><button id="original">Open full size <svg><use href="#expand"/></svg></button></div>
+  </article>
+  <aside aria-label="Choose a creature">
+   <div class="listing">
+    <label class="find"><svg><use href="#glass"/></svg><input type="search" id="find" aria-label="Search names or habitats" placeholder="Search names or habitats" autocomplete="off"></label>
+    <div id="list"></div>
+    <div id="empty" hidden>No matching creatures.<button id="reset">Show all</button></div>
+   </div>
+  </aside>
+ </div>
+</main>
+<footer>
+ <p>Captured in Unity on desktop. Habitat shows a Survival encounter. Model, poses and detail use studio lighting. Use the arrow keys to switch creatures and select a still to enlarge it.</p>
+ <details><summary>Encounter record</summary><p id="record"></p></details>
+ <details><summary>Font licenses</summary><pre id="credit"></pre></details>
+</footer>
+<dialog id="lightbox" aria-labelledby="enlarged"><div class="bar"><span id="enlarged"></span><button id="close" aria-label="Close enlarged view" class="square"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div><div id="sheet"><img id="large" alt=""></div></dialog>
+<audio id="audio" preload="none"></audio>
+<script>
+'use strict';
+const data=/* GAME_DATA */;
+const $=id=>document.getElementById(id);
+for(const [family,weight,url] of data.faces){
+ const face=new FontFace(family,'url('+url+')',{weight:String(weight)});
+ document.fonts.add(face);face.load().catch(()=>{});
+}
+$('credit').textContent=Object.values(data.licenses).join('\n\n');
+const all=data.species;
+const groups={'All':'','Land':'Land animals','Water':'Water animals','Sky':'Flying animals','Night':'Hostiles'};
+const modes=[...$('modes').children];
+if(!data.films){
+ document.querySelector('.brand').removeAttribute('href');
+ document.querySelector('nav').hidden=true;
+ document.querySelector('[data-mode=motion]').hidden=true;
+ $('journal').hidden=$('model').hidden=true;
+}
+const audio=$('audio'),video=$('movie'),box=$('lightbox');
+const keyOf=()=>all.find(s=>s.id===location.hash.slice(1));
+const button=(label,click)=>{const b=document.createElement('button');b.textContent=label;b.onclick=click;return b};
+const text=(tag,content)=>{const e=document.createElement(tag);e.textContent=content;return e};
+const press=(b,on)=>b.setAttribute('aria-pressed',String(on));
+let selected=keyOf()||all[0],rows=all,category='',mode='field',frame=0;
+function silence(){
+ audio.pause();audio.currentTime=0;$('playLabel').textContent='Hear call';
+}
+function views(){
+ switch(mode){
+  case 'field':return ['Field view',selected.id==='slate_rattler'?'Eye level':'Second angle'];
+  case 'views':return ['Front','Three-quarter','Profile'];
+  case 'actions':return selected.category==='Hostiles'?['Stalk','Warning','Strike','Retreat']:['Watch','Follow','Signature','Rest'];
+  case 'lods':return ['Near','Mid','Far'];
+  default:return [];
+ }
+}
+function showFrame(){
+ const list=views(),clip=mode==='motion',scene=mode==='field',id=selected.id;
+ frame=Math.min(frame,Math.max(0,list.length-1));
+ for(const el of modes)press(el,el.dataset.mode===mode);
+ video.pause();
+ if(video.hasAttribute('src')){video.removeAttribute('src');video.load()}
+ $('zoom').hidden=clip;
+ $('original').hidden=clip;
+ video.hidden=!clip;
+ $('strip').hidden=clip;
+ $('strip').replaceChildren(...list.map((name,index)=>{
+  const b=button(name,()=>{frame=index;showFrame();$('strip').children[index].focus({preventScroll:true})});
+  press(b,index===frame);return b;
+ }));
+ if(clip){
+  video.setAttribute('aria-label',selected.name+' turnaround and action');
+  video.poster=selected.shots[0];video.src=data.films[id];video.preload='metadata';
+  $('context').textContent='8 s turnaround · 4 s signature action';
+  return;
+ }
+ const file=scene?selected.shots[frame]:selected.studio[mode];
+ const aspect=scene?16/9:mode==='views'?784/536:mode==='actions'?556/396:680/500;
+ $('crop').style.aspectRatio=String(aspect);
+ $('photo').style.width=scene?'100%':(list.length*100)+'%';
+ $('photo').style.transform=scene?'none':'translateX('+(-100*frame/list.length)+'%)';
+ $('photo').src=file;
+ $('photo').alt=selected.name+' · '+list[frame];
+ $('context').textContent=scene?'Seed '+selected.seed+'  ·  Light '+selected.light+'/15  ·  '+selected.action:
+  mode==='lods'?'Unity detail level '+frame:mode==='views'?'Unity studio view':'Unity animation pose';
+}
+function choose(item,updateHash=true){
+ if(!item)return;
+ selected=item;
+ if(updateHash&&keyOf()!==item){
+  // Some embedded document viewers disallow changes to the parent URL.
+  try{history.replaceState(null,'','#'+item.id)}catch(e){if(e.name!=='SecurityError')throw e}
+ }
+ const index=rows.indexOf(item);
+ $('prev').disabled=$('next').disabled=rows.length<2;
+ $('counter').textContent=(index+1)+' / '+rows.length;
+ for(const b of $('list').children){
+  if(b.dataset.id===item.id){
+   b.setAttribute('aria-current','true');
+   const el=$('list'),pos=el.getBoundingClientRect(),rect=b.getBoundingClientRect();
+   if(rect.bottom>pos.bottom)el.scrollTop+=rect.bottom-pos.bottom+4;
+   if(rect.top<pos.top)el.scrollTop+=rect.top-pos.top-4;
+  }else b.removeAttribute('aria-current');
+ }
+ silence();
+ audio.src=item.sound;
+ $('name').textContent=item.name;
+ $('label').textContent=item.category.toUpperCase()+'  ·  '+item.height.toLocaleString('en-US',{maximumFractionDigits:2})+' m';
+ $('note').textContent=item.note;
+ $('journal').href='Journal.html#'+item.id;
+ $('trial').href='World.html#'+item.id;
+ $('trial').hidden=!data.films||item.category!=='Hostiles';
+ $('model').href='Inspect.html#'+item.id+':0:whole';
+ $('record').textContent=item.name+' · Seed '+item.seed+' · '+item.biome+' · X '+item.at[0]+' / Y '+item.at[1]+' / Z '+item.at[2]+
+  ' · Spawn light '+item.spawnLight+'/15 · Capture light '+item.light+'/15. '+item.intro;
+ document.title=item.name+' · Creature fieldbook · Blockiverse VR';
+ showFrame();
+}
+function refresh(){
+ const words=$('find').value.trim().toLowerCase().split(/\s+/);
+ rows=all.filter(item=>(!category||item.category===category)&&words.every(w=>
+  [item.name,item.category,item.habitat,item.biome].join(' ').toLowerCase().includes(w)));
+ for(const b of $('filters').children)press(b,b.dataset.category===category);
+ $('list').replaceChildren(...rows.map(item=>{
+  const b=button('',()=>{choose(item);if(matchMedia('(max-width:850px)').matches)$('modes').scrollIntoView({block:'start'})});
+  b.className='row';b.dataset.id=item.id;
+  const img=new Image();img.alt='';img.src=item.thumbnail;
+  const info=document.createElement('span');
+  info.append(text('strong',item.name),text('small',item.habitat));
+  b.append(img,info);return b;
+ }));
+ $('list').hidden=!rows.length;$('empty').hidden=!!rows.length;
+ choose(rows.includes(selected)||!rows.length?selected:rows[0]);
+}
+function step(by){if(rows.length>1)choose(rows[(rows.indexOf(selected)+by+rows.length)%rows.length])}
+function reset(){category='';$('find').value='';refresh()}
+for(const [label,filter] of Object.entries(groups)){
+ const b=button(label,()=>{category=filter;refresh()});
+ b.append(text('small',all.filter(s=>!filter||s.category===filter).length));b.dataset.category=filter;
+ $('filters').append(b);
+}
+for(const b of modes)b.onclick=()=>{mode=b.dataset.mode;frame=0;showFrame();if(mode==='motion')video.play().catch(()=>{})};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('reset').onclick=reset;
+$('find').oninput=refresh;
+$('find').onkeydown=e=>{if(e.key==='Enter'&&rows.length){choose(rows[0]);$('zoom').hidden?video.focus():$('zoom').focus()}};
+$('listen').onclick=async()=>{
+ if(!audio.paused){silence();return}
+ try{await audio.play();$('playLabel').textContent='Stop call'}catch(error){if(error.name!=='AbortError')$('playLabel').textContent='Sound unavailable'}
+};
+audio.onended=silence;
+function enlarge(native){
+ $('large').src=$('photo').src;
+ $('large').alt=selected.name+' · '+(mode==='field'?views()[frame]:'All '+modes.find(b=>b.dataset.mode===mode).textContent.toLowerCase());
+ $('enlarged').textContent=$('large').alt;
+ box.classList.toggle('native',native);
+ if(!box.open)box.showModal();
+ const sheet=$('sheet'),large=$('large');
+ const center=mode==='field' ? 0.5 : (frame+0.5)/views().length;
+ sheet.scrollLeft=large.width*center-sheet.clientWidth/2;
+ sheet.scrollTop=(large.height-sheet.clientHeight)/2;
+}
+$('zoom').onclick=()=>enlarge(false);
+$('original').onclick=()=>enlarge(true);
+$('large').onclick=()=>enlarge(!box.classList.contains('native'));
+$('close').onclick=()=>box.close();
+box.onclick=e=>{if(e.target===box)box.close()};
+window.addEventListener('keydown',e=>{
+ if(box.open||e.target===video||e.target===$('find')||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+});
+window.addEventListener('hashchange',()=>{const item=keyOf();if(item){selected=item;reset()}});
+window.addEventListener('pagehide',()=>{audio.pause();video.pause()});
+refresh();
+</script>
+</body>
+</html>

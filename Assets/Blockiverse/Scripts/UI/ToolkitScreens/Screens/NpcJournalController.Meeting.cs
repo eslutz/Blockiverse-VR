@@ -1,0 +1,100 @@
+using Blockiverse.Npc;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Blockiverse.UI
+{
+    // Keep the NPC, not a full book, in front of the player. Reuse the journal's
+    // single focus owner, authority checks, speech cleanup and interaction callbacks.
+    public sealed partial class NpcJournalController
+    {
+        Label meetingTitle, meetingText;
+        VisualElement meetingActions;
+        bool inPerson, expanded, positioned;
+        BoxCollider visitCollider;
+        Vector3 fullSize;
+        WorldSpaceUiPlacementController visitPlacement;
+
+        void StartMeeting(int id)
+        {
+            if (inPerson) return;
+            focus = id;
+            inPerson = true;
+            topic = Topic.Main;
+            connections = false;
+            visitPlacement = GetComponent<WorldSpaceUiPlacementController>();
+            visitCollider = GetComponent<BoxCollider>();
+            if (visitCollider != null) fullSize = visitCollider.size;
+            Root.AddToClassList("npc-meeting");
+            var router = MenuController?.Router;
+            if (router != null && router.ActiveScreen.PauseGame)
+                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen));
+            Invalidate();
+        }
+
+        void StartVoice(int id)
+        {
+            StartMeeting(id);
+            bool handled = false;
+            BeginTalk(id, ref handled);
+            if (!handled) Send(id, NpcRequest.Talk);
+        }
+
+        void ResizeVisit(bool large)
+        {
+            if (positioned && expanded == large) return;
+            positioned = true;
+            expanded = large;
+            Root.EnableInClassList("npc-reading", large);
+            if (visitCollider != null)
+                visitCollider.size = new Vector3(large ? 7.8f : 6.8f, large ? 4.3f : 1.88f, fullSize.z);
+            if (visitPlacement != null) visitPlacement.PlaceConversation(large);
+        }
+
+        void RestoreJournal()
+        {
+            if (!inPerson) return;
+            inPerson = positioned = false;
+            Root?.RemoveFromClassList("npc-meeting");
+            Root?.RemoveFromClassList("npc-reading");
+            Root?.RemoveFromClassList("npc-listening");
+            if (visitCollider != null) visitCollider.size = fullSize;
+            if (visitPlacement != null) visitPlacement.SetReadingDistance(true);
+        }
+
+        void OpenBook()
+        {
+            CancelStory();
+            RestoreJournal();
+            if (visitPlacement != null) visitPlacement.Recenter();
+            var router = MenuController?.Router;
+            if (router != null && !router.ActiveScreen.PauseGame)
+                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
+            notes.scrollOffset = Vector2.zero;
+            Invalidate();
+        }
+
+        void Leave() => MenuController?.ClosePeopleScreen();
+
+        void DrawMeeting()
+        {
+            var kind = (NpcKind)index;
+            var person = guide.people[kind.ProfileIndex()];
+            var near = Nearby(kind);
+            nearbyId = near.Id;
+            nearbyFlags = near.Flags;
+            meetingTitle.text = person.name + "   ·   " + person.role;
+            meetingText.text = "";
+            Root.RemoveFromClassList("npc-listening");
+            bool drawn = false;
+            VoiceOptions(ref drawn);
+            if (drawn) return;
+            ResizeVisit(false);
+            if (talking == null && !string.IsNullOrEmpty(line))
+                meetingText.text = line.Split('\n')[0];
+            Choice(meetingActions, "Talk", () => StartVoice(focus), true);
+            Choice(meetingActions, "Journal", OpenBook);
+            Choice(meetingActions, "Leave", Leave);
+        }
+    }
+}

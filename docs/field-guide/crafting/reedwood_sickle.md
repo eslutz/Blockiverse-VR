@@ -1,13 +1,15 @@
 # Reedwood Sickle
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Build Table**
 
 Harvest fiber plants and mature crops.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Build Table | Reedwood Sickle ×1 | Instant | Work Plank ×2, Stout Pole ×1, Fiber Cord ×1 |
+| Build Table | Reedwood Sickle ×1 | Instant | [Work Plank](../crafting-materials/work_plank.md) ×2, [Stout Pole](../crafting-materials/stout_pole.md) ×1, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

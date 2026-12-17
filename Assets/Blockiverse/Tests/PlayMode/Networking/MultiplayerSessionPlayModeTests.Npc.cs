@@ -79,17 +79,45 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(() =>
                 {
                     Step();
-                    return client.Journal.trust[0] == 1;
-                }, "Guest trust did not replicate.");
-                Assert.That(server.Journal == null || server.Journal.trust[0] == 0, Is.True);
+                    return client.Journal.Feelings(NpcKind.Nell).met;
+                }, "Guest introduction did not replicate.");
+                Assert.That(server.Journal == null || !server.Journal.Feelings(NpcKind.Nell).met, Is.True);
                 Assert.That(client.TryInteractNpc(1, NpcRequest.Trade), Is.True);
                 yield return WaitFor(() => answers.Count == 3 &&
                     client.LocalInventory.CountOf(ItemId.Glowwick) == 3, "Missing trade receipt or inventory.");
                 Assert.That(answers[2].Accepted, Is.True);
                 Assert.That(bag.CountOf(ItemId.Glowwick), Is.EqualTo(3));
                 Assert.That(bag.CountOf(ItemId.ResinKnot), Is.Zero);
-                Assert.That(server.ExportPopulation().players.Count(p => p.trust[0] == 1), Is.EqualTo(1));
+                Assert.That(server.ExportPopulation().players.Count(p => p.Feelings(NpcKind.Nell).met), Is.EqualTo(1));
                 Assert.That(client.ExportPopulation(), Is.Null);
+
+                // Resume with only the visiting player's room key. A private snapshot
+                // must relay the booking and a checkout must update the host's copy.
+                var atInn = server.ExportPopulation();
+                var visitor = atInn.players.Single(p => p.Feelings(NpcKind.Nell).met);
+                visitor.accepted = visitor.objectives = visitor.completed = 1 << (int)NpcQuest.Windows;
+                visitor.stayingAtInn = true;
+                atInn.actors = new[]
+                {
+                    new NpcActor { id = 1, kind = NpcKind.Owen, Feet = center, Home = center,
+                        nextDecision = 100000, hp = NpcCatalog.Get(NpcKind.Owen).Health }
+                };
+                server.RestorePopulation(atInn);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return client.Journal.stayingAtInn && client.VisibleNpcs.Any(a => a.Kind == NpcKind.Owen);
+                }, "The visiting player's reservation did not arrive.");
+                Assert.That(server.Journal?.stayingAtInn, Is.Not.True);
+                Assert.That(client.TryInteractNpc(1, NpcRequest.CheckOut), Is.True);
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return answers.Count == 4 && !client.Journal.stayingAtInn;
+                }, "Checking out must return the room key on both sides.");
+                Assert.That(answers[3].Accepted, Is.True, answers[3].Line);
+                Assert.That(server.ExportPopulation().players.Any(p => p.stayingAtInn), Is.False);
+                Assert.That(client.Journal.Done(NpcQuest.Windows), Is.True);
 
                 // Walk beyond spawn protection holding a wick from the trade.
                 // Reloading the same encounter without it must play out differently.

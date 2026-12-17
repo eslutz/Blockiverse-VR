@@ -437,8 +437,8 @@ def main() -> None:
 
     names = all_block_source_names()
     lookup = block_lookup()
-    if len(names) != 100:
-        raise RuntimeError(f"Expected 100 block source textures, found {len(names)}.")
+    if len(names) != 101:
+        raise RuntimeError(f"Expected 101 block source textures, found {len(names)}.")
 
     write_folder_metas()
     prepare_enhanced_set(names)

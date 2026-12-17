@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Common gray building stone.
 
 ## Where to find it
@@ -19,3 +17,15 @@ Use a Reedwood-tier or better pickaxe.
 Handcraft Stone Rubble.
 
 See also [Stone Rubble](../raw-materials/stone_rubble.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Reedwood Pickaxe or better
+
+Drops · [Graystone](../terrain-and-fluids/graystone.md) ×1
+
+## Used to make
+
+[Stone Rubble](../crafting/stone_rubble.md).

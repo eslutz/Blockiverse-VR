@@ -22,16 +22,42 @@ namespace Blockiverse.WorldGen
 
             // These three short walks are also the paths used in daily routines.
             // Only grade the strip outside the existing doorways and squares.
+            int width = world.Bounds.Width;
             var roads = new Dictionary<int, int>();
             Connect(market, village);
             Connect(village, camp);
             Connect(market, survey);
 
+            foreach (var street in sites.Trails)
+            for (int i = 1; i < street.Length - 1; i++)
+            {
+                var feet = street[i];
+                // A crossing is built once. Existing squares and doors are
+                // absent from roads and must keep their original blocks.
+                if (!roads.Remove(feet.X + feet.Z * width)) continue;
+                int surface = sites.SurfaceY(feet.X, feet.Z);
+                var stamp = new Stamp(world, feet);
+                bool bridge = surface < WorldConstants.SeaLevel;
+                if (!bridge || i % 5 == 0)
+                    for (int y = surface; y < feet.Y - 1; y++) stamp.Put(0, y - feet.Y, 0, B.CutstoneBlock);
+                stamp.Put(0, -1, 0, bridge ? B.WorkPlank : B.ShingleGravel);
+                for (int y = 0; y < 3; y++) stamp.Put(0, y, 0, B.Air);
+            }
+
             void Connect(BlockPosition from, BlockPosition to)
             {
                 if (from == to || from == settings.SpawnPosition || to == settings.SpawnPosition) return;
                 var route = Trail(world, sites, settings.SpawnPosition, from, to, roads);
-                if (route != null) sites.AddTrail(route);
+                if (route == null)
+                {
+                    // An earlier crossing may sit too high for this entrance.
+                    // Lay out the missing walk on its own, then fit all the
+                    // approaches together before placing any road blocks.
+                    var other = new Dictionary<int, int>();
+                    route = Trail(world, sites, settings.SpawnPosition, from, to, other);
+                    if (route == null || !JoinGrades(sites, route, roads, other, width)) return;
+                }
+                sites.AddTrail(route);
             }
 
             BlockPosition PlaceSite(string name, int radius, BlockPosition near, int preferred)
@@ -40,29 +66,37 @@ namespace Blockiverse.WorldGen
                 BlockPosition start = settings.SpawnPosition;
                 var feet = start;
                 int edge = radius + 4;
-                int stride = radius == 4 ? 2 : 4;
-                for (int x = edge; x < world.Bounds.Width - edge; x += stride)
-                for (int z = edge; z < world.Bounds.Depth - edge; z += stride)
-                {
-                    int distance = Math.Max(Math.Abs(x - near.X), Math.Abs(z - near.Z));
-                    if (Math.Max(Math.Abs(x - start.X), Math.Abs(z - start.Z)) < radius + 19 ||
-                        distance > preferred + 55 || Overlaps(sites, x, z, radius + 5)) continue;
-                    if (name == WorldSites.Shelter && distance > 28) continue;
-                    int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z));
-                    if (y + 8 >= world.Bounds.Height) continue;
+                // On compact maps, old ruins can leave a buildable strip narrower
+                // than the sample spacing. Check every cell before giving up. Both
+                // two-block grading rims and the spawn supply circle stay clear.
+                Search(radius == 4 ? 2 : 4, 19, 5);
+                if (best == int.MaxValue) Search(1, 19, 5);
+                if (best == int.MaxValue) Search(1, 17, 2);
 
-                    // Prefer a short walk across dry, even ground. A low island is still
-                    // usable on wet seeds, with a stone footing down to the original bed.
-                    int score = 4 * Math.Abs(distance - preferred) + 3 * Math.Abs(y + 1 - near.Y);
-                    if (biomes[x + z * world.Bounds.Width] == TerrainBiome.Meadow) score -= 10;
-                    score += (int)(DeterministicHash.Hash(settings.Seed, x, y, z, 6351) % 11);
-                    if (score >= best) continue;
-                    for (int dx = -radius; dx <= radius; dx += radius)
-                    for (int dz = -radius; dz <= radius; dz += radius)
-                        score += 2 * Math.Abs(y - sites.SurfaceY(x + dx, z + dz));
-                    if (score >= best) continue;
-                    best = score;
-                    feet = new BlockPosition(x, y + 1, z);
+                void Search(int stride, int clearance, int margin)
+                {
+                    for (int x = edge; x < world.Bounds.Width - edge; x += stride)
+                    for (int z = edge; z < world.Bounds.Depth - edge; z += stride)
+                    {
+                        int distance = Math.Max(Math.Abs(x - near.X), Math.Abs(z - near.Z));
+                        if (Math.Max(Math.Abs(x - start.X), Math.Abs(z - start.Z)) < radius + clearance ||
+                            distance > preferred + 55 || name == WorldSites.Shelter && distance > 28) continue;
+                        int y = Math.Max(WorldConstants.SeaLevel, sites.SurfaceY(x, z));
+                        if (y + 8 >= world.Bounds.Height || !Fits(sites, x, y + 1, z, radius, margin)) continue;
+
+                        // Prefer a short walk across dry, even ground. A low island is still
+                        // usable on wet seeds, with a stone footing down to the original bed.
+                        int score = 4 * Math.Abs(distance - preferred) + 3 * Math.Abs(y + 1 - near.Y);
+                        if (biomes[x + z * world.Bounds.Width] == TerrainBiome.Meadow) score -= 10;
+                        score += (int)(DeterministicHash.Hash(settings.Seed, x, y, z, 6351) % 11);
+                        if (score >= best) continue;
+                        for (int dx = -radius; dx <= radius; dx += radius)
+                        for (int dz = -radius; dz <= radius; dz += radius)
+                            score += 2 * Math.Abs(y - sites.SurfaceY(x + dx, z + dz));
+                        if (score >= best) continue;
+                        best = score;
+                        feet = new BlockPosition(x, y + 1, z);
+                    }
                 }
                 if (best == int.MaxValue) return near;
                 sites.Add(name, feet, radius);
@@ -96,7 +130,8 @@ namespace Blockiverse.WorldGen
                     for (int side = -1; side <= 1; side += 2)
                     {
                         stamp.House(side * 6, -6, B.WorkPlank, B.PrepBoard);
-                        stamp.House(side * 6, 6, B.WhiteLimestone, B.Air);
+                        if (side < 0) stamp.House(side * 6, 6, B.WhiteLimestone, B.Air);
+                        else stamp.Landing();
                         stamp.Post(2 * side, -2 * side);
                         for (int x = 4; x <= 8; x++)
                         {
@@ -110,13 +145,15 @@ namespace Blockiverse.WorldGen
                 {
                     for (int column = -1; column <= 1; column++)
                     {
-                        stamp.House(column * 10, 10, B.FiredBrickBlock, column == -1 ? B.MendBench : B.BuildTable);
+                        if (column == 0) stamp.Inn();
+                        else stamp.House(column * 10, 10, B.FiredBrickBlock, column == -1 ? B.MendBench : B.BuildTable);
                         stamp.House(column * 10, -10, B.WhiteLimestone, column == 1 ? B.ClayKiln : B.PrepBoard);
                         stamp.Post(column * 10 - 2, -5);
                         stamp.Post(column * 10 + 2, 5);
                     }
                     stamp.Awning(-7, 0, B.DarkSlate);
                     stamp.Awning(7, 0, B.FiredBrickBlock);
+                    stamp.Basin(11, -6, 4, 4, true);
                 }
                 return feet;
             }
@@ -172,18 +209,7 @@ namespace Blockiverse.WorldGen
                 if (Math.Abs(steps[i].Y - steps[i - 1].Y) > 1) return null;
 
             for (int i = 1; i < steps.Length - 1; i++)
-            {
-                if (tree[path[i]].preserve) continue;
-                var feet = steps[i];
-                int surface = sites.SurfaceY(feet.X, feet.Z);
-                var stamp = new Stamp(world, feet);
-                bool bridge = surface < WorldConstants.SeaLevel;
-                if (!bridge || i % 5 == 0)
-                    for (int y = surface; y < feet.Y - 1; y++) stamp.Put(0, y - feet.Y, 0, B.CutstoneBlock);
-                stamp.Put(0, -1, 0, bridge ? B.WorkPlank : B.ShingleGravel);
-                for (int y = 0; y < 3; y++) stamp.Put(0, y, 0, B.Air);
-                roads[path[i]] = feet.Y;
-            }
+                if (!tree[path[i]].preserve) roads[path[i]] = steps[i].Y;
             return steps;
 
             static int ClampStep(int y, int previous) => Math.Max(previous - 1, Math.Min(previous + 1, y));
@@ -222,12 +248,76 @@ namespace Blockiverse.WorldGen
             }
         }
 
-        static bool Overlaps(WorldSites sites, int x, int z, int pad)
+        static bool JoinGrades(WorldSites sites, BlockPosition[] extra, Dictionary<int, int> roads,
+            Dictionary<int, int> added, int width)
+        {
+            // Propagate the minimum heights that still reach each fixed square
+            // at one block per step. Restore the requested terrain heights above
+            // that floor, then lower crests until the same bound holds downhill.
+            var walks = new List<BlockPosition[]>(sites.Trails) { extra };
+            var heights = new Dictionary<int, int>();
+            foreach (var walk in walks)
+            foreach (var p in walk)
+                heights[Key(p)] = Fixed(Key(p)) ? p.Y : 0;
+            if (!Relax(1)) return false;
+            foreach (var walk in walks)
+            foreach (var p in walk) heights[Key(p)] = Math.Max(heights[Key(p)], p.Y);
+            if (!Relax(-1)) return false;
+            foreach (var walk in walks)
+            for (int i = 0; i < walk.Length; i++)
+            {
+                var p = walk[i];
+                int key = Key(p);
+                if (Fixed(key)) continue;
+                roads[key] = heights[key];
+                walk[i] = new BlockPosition(p.X, heights[key], p.Z);
+            }
+            return true;
+
+            int Key(BlockPosition p) => p.X + p.Z * width;
+            bool Fixed(int key) => !roads.ContainsKey(key) && !added.ContainsKey(key);
+
+            bool Relax(int direction)
+            {
+                bool changed;
+                do
+                {
+                    changed = false;
+                    foreach (var walk in walks)
+                    for (int i = 1; i < walk.Length; i++)
+                    {
+                        int a = Key(walk[i - 1]), b = Key(walk[i]);
+                        if (Math.Abs(heights[a] - heights[b]) <= 1) continue;
+                        if (direction * (heights[a] - heights[b]) < 0) (a, b) = (b, a);
+                        if (Fixed(b)) return false;
+                        heights[b] = heights[a] - direction;
+                        changed = true;
+                    }
+                } while (changed);
+                return true;
+            }
+        }
+
+        static bool Fits(WorldSites sites, int x, int y, int z, int radius, int margin)
         {
             var all = sites.Landmarks;
             for (int i = 0; i < all.Count; i++)
-                if (!all[i].Underground && all[i].Contains(x, z, pad)) return true;
-            return false;
+            {
+                var site = all[i];
+                if (site.Underground) continue;
+                // Settlements have two graded rims to protect. Older ruins
+                // only need space for the new site's two-block rim.
+                int spacing = site.IsSettlement ? Math.Max(4, margin) : margin;
+                if (site.Contains(x, z, radius + spacing)) return false;
+                if (!site.IsSettlement) continue;
+                // Count only the gap between level squares. The road must
+                // have enough steps to climb from one plateau to the next.
+                int reach = radius + site.Radius;
+                int run = Math.Max(0, Math.Abs(site.Feet.X - x) - reach) +
+                    Math.Max(0, Math.Abs(site.Feet.Z - z) - reach);
+                if (run < Math.Abs(site.Feet.Y - y)) return false;
+            }
+            return true;
         }
 
         readonly struct Stamp
@@ -254,9 +344,25 @@ namespace Blockiverse.WorldGen
                     int top = Math.Max(-1 - rim, Math.Min(-1 + rim, natural));
                     if (rim > 0 && natural == top) continue;
                     for (int y = Math.Min(natural, top - 2); y < top; y++) Put(x, y, z, B.CutstoneBlock);
-                    for (int y = top + 1; y < world.Bounds.Height - origin.Y; y++) Put(x, y, z, B.Air);
+                    // Preserve the sea above a graded, submerged bank. Clearing
+                    // from top + 1 carved a dry moat around the outer ring.
+                    int clearFrom = top + 1;
+                    bool submerged = false;
+                    if (origin.Y + clearFrom < WorldConstants.SeaLevel)
+                    {
+                        var sea = new BlockPosition(origin.X + x, WorldConstants.SeaLevel - 1, origin.Z + z);
+                        var water = world.GetBlock(sea);
+                        submerged = water == B.Freshwater || water == B.Brine;
+                        if (submerged)
+                        {
+                            while (origin.Y + clearFrom < WorldConstants.SeaLevel)
+                                Put(x, clearFrom++, z, water);
+                        }
+                    }
+                    for (int y = clearFrom; y < world.Bounds.Height - origin.Y; y++) Put(x, y, z, B.Air);
                     bool path = Math.Abs(x) <= 1 || Math.Abs(z) <= 1;
-                    Put(x, top, z, path ? (paved ? B.CutstoneBlock : B.ShingleGravel) : B.MeadowTurf);
+                    var ground = path ? (paved ? B.CutstoneBlock : B.ShingleGravel) : B.MeadowTurf;
+                    Put(x, top, z, submerged ? B.ShingleGravel : ground);
                 }
             }
 
@@ -295,6 +401,74 @@ namespace Blockiverse.WorldGen
                     for (int h = 0; h < 3; h++) Put(x + i, h, z + 1, B.BranchwoodLog);
                 }
                 Put(x, 2, z + 1, B.LumenLamp);
+            }
+
+            public void Inn()
+            {
+                // Leave the two north/south market walks at x = ±4 open.
+                for (int x = -3; x <= 3; x++)
+                for (int z = 8; z <= 14; z++)
+                {
+                    Put(x, -1, z, B.WorkPlank);
+                    int ridge = 4 + (3 - Math.Abs(x)) / 2;
+                    Put(x, ridge, z, B.DarkSlate);
+                    if (Math.Abs(x) != 3 && z != 8 && z != 14) continue;
+                    for (int h = 0; h < ridge; h++)
+                    {
+                        if (z == 8 && x == 0 && h < 3) continue;
+                        bool post = Math.Abs(x) == 3 && (z == 8 || z == 14);
+                        bool glass = h == 1 && (Math.Abs(x) == 2 || z == 11) || z == 8 && x == 0 && h == 3;
+                        Put(x, h, z, post ? h == 0 ? B.CutstoneBlock : B.SmoothBranchwood : glass ? B.ClearpaneGlass : h == 0 ? B.FiredBrickBlock : B.WorkPlank);
+                    }
+                }
+                Put(-2, 0, 12, B.PrepBoard);
+                Put(-2, 0, 13, B.Campfire);
+                Put(WorldSites.InnBedX, 0, WorldSites.InnBedZ, B.Bedroll);
+                Put(2, 0, 10, B.WorkPlank);
+                Put(-2, 0, 10, B.WorkPlank);
+                Put(0, 3, 11, B.LumenLamp);
+                Put(2, 3, 7, B.FiredBrickBlock);
+                Put(2, 2, 7, B.LumenLamp);
+            }
+
+            public void Landing()
+            {
+                Basin(4, 5, 6, 5, false);
+                for (int x = 4; x <= 8; x++)
+                {
+                    Put(x, -1, 4, B.WorkPlank);
+                    Put(x, 3, 4, B.WorkPlank);
+                }
+                Put(3, 0, 4, B.CutstoneBlock);
+                Put(9, 0, 4, B.CutstoneBlock);
+                for (int h = 1; h <= 3; h++)
+                {
+                    Put(3, h, 4, B.BranchwoodLog);
+                    Put(9, h, 4, B.BranchwoodLog);
+                }
+            }
+
+            public void Basin(int startX, int startZ, int width, int length, bool brine)
+            {
+                for (int i = -1; i <= width; i++)
+                for (int j = -1; j <= length; j++)
+                {
+                    int x = startX + i, z = startZ + j;
+                    if (i < 0 || j < 0 || i == width || j == length)
+                    {
+                        for (int h = -5; h <= -2; h++) Put(x, h, z, B.CutstoneBlock);
+                        continue;
+                    }
+                    int depth = brine ? i == 0 ? 1 : i + 1 : j == 0 ? 1 : 2;
+                    BlockId bed = brine ? j == 0 ? B.ShingleGravel : B.PaleSand :
+                        i == 0 ? B.ShingleGravel : i == 5 ? B.WhiteLimestone : B.RiverSilt;
+                    if (brine && i == 2 && j == 1) bed = B.WhiteLimestone;
+                    if (brine && i == 1 && j == 1) bed = B.Claybed;
+                    if (!brine && j == 4 && i == 4) bed = B.DarkSlate;
+                    if (!brine && j == 3 && i == 4) bed = B.Graystone;
+                    Put(x, -1 - depth, z, bed);
+                    for (int h = -depth; h < 0; h++) Put(x, h, z, brine ? B.Brine : B.Freshwater);
+                }
             }
 
             public void House(int x, int z, BlockId wall, BlockId station)

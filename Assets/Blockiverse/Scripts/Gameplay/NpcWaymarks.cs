@@ -37,25 +37,31 @@ namespace Blockiverse.Gameplay
             if (profile == null || manager.Sites == null || manager.World == null) { Hide(); return; }
             var world = manager.World;
             var viewer = new BlockPosition(Mathf.FloorToInt(eye.x), Mathf.FloorToInt(eye.y), Mathf.FloorToInt(eye.z));
-            for (int i = 0; i <= (int)NpcQuest.Lanterns; i++)
+            for (int i = 0; i < NpcCatalog.QuestCount; i++)
             {
                 var quest = (NpcQuest)i;
                 if (!profile.Started(quest) || profile.Achieved(quest) || profile.Done(quest)) continue;
                 if (!manager.Sites.TryFind(NpcSimulation.Destination(quest), out var center)) continue;
-                if (quest == NpcQuest.Beneath && profile.trailProgress != 0 && survey != default)
+                if (quest == NpcQuest.Beneath && (profile.trailProgress & 1) != 0 && survey != default)
                 {
                     if (Distance2(viewer, survey) <= 24 * 24) wanted.Add((survey, Mark.Survey));
                     continue;
                 }
                 if (Distance2(viewer, center) > 32 * 32) continue;
+                if (quest == NpcQuest.EmptyTable || quest == NpcQuest.Waterline ||
+                    (quest == NpcQuest.Passage && (profile.trailProgress & 2) == 0)) wanted.Add((center, Mark.Survey));
                 if (quest == NpcQuest.Forge) wanted.Add((Offset(center, 0, 0, -2), Mark.Hearth));
                 if (!NpcSimulation.HasLightPath(quest)) continue;
                 for (int k = 0; k < NpcSimulation.LightPathCount; k++)
                 {
                     var p = NpcSimulation.Marker(center, quest, k);
-                    if (world.Bounds.Contains(p) && !NpcSimulation.MarkerLit(world, p)) wanted.Add((p, Mark.Path));
+                    if (world.Bounds.Contains(p) && !NpcSimulation.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
+                        manager.SurvivalSession?.VisibleBeds)) wanted.Add((p, Mark.Path));
                 }
             }
+            if (profile.visit.Active && manager.SurvivalSession?.AdultSoloAvailable == true &&
+                Distance2(viewer, profile.visit.At) <= 32 * 32)
+                wanted.Add((profile.visit.At, Mark.Garden));
             if (profile.Done(NpcQuest.Light))
             {
                 sources.Clear();

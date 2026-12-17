@@ -1,15 +1,15 @@
 # Planting Peg
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Build Table**
 
-A removable marker for a submerged seed bed with no physical collision or light.
+Mark a garden bed. Use a mallet when you want to recover the peg.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Build Table** using 1 Work Plank, 1 Fiber Cord.
+## Recipe
 
-## Why it belongs
-
-Separates cultivated beds from wild plant patches.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Build Table | Planting Peg ×1 | Instant | [Work Plank](../crafting-materials/work_plank.md) ×1, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

@@ -9,7 +9,15 @@
 #bv-npc-art { width: 218px; margin-right: 12px; }
 #bv-npc-notes { flex-grow: 1; min-width: 0; flex-basis: 0; }
 #bv-npc-body { font-size: var(--hs-type-body); color: var(--hs-ink); white-space: normal; padding-right: 6px; }
-#bv-npc-reply { font-size: var(--hs-type-body); color: var(--hs-accent); white-space: normal; margin: 8px 0; }
+#bv-npc-reply {
+    font-size: 24px;
+    color: var(--hs-accent);
+    white-space: normal;
+    margin: 6px 0 2px 2px;
+    padding: 3px 10px;
+    border-left-color: var(--hs-accent);
+    border-left-width: 4px;
+}
 .npc-actions { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; }
 #bv-npc-actions .hs-button { min-width: 162px; }
 #bv-npc-tabs .hs-button, #bv-npc-actions .hs-button, #bv-npc-list .hs-button {
@@ -19,7 +27,93 @@
     white-space: normal;
 }
 #bv-npc-tabs .hs-button { min-width: 108px; }
-#bv-npc-list .hs-button { margin-top: 1px; margin-bottom: 1px; }
-#bv-npc-pages { width: 74px; margin-left: 6px; justify-content: center; flex-shrink: 0; }
-#bv-npc-pages .hs-button { width: 68px; height: 68px; padding: 0; font-size: 32px; margin: 4px 1px; }
+#bv-npc-list .hs-button {
+    margin: 1px 5px 1px 0;
+    -unity-text-align: middle-left;
+    border-radius: 12px;
+    padding-left: 12px;
+}
+#bv-npc-list .npc-entry {
+    background-color: transparent;
+    border-color: transparent;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--hs-line);
+    border-radius: 0;
+    color: var(--hs-ink-soft);
+}
+#bv-npc-list .hs-button:hover, #bv-npc-list .hs-button:focus {
+    border-color: var(--hs-ochre);
+    border-radius: 12px;
+}
+#bv-npc-actions.npc-services {
+    margin-top: 7px;
+    padding-top: 5px;
+    border-top-width: 2px;
+    border-top-color: var(--hs-line);
+}
+#bv-npc-actions .hs-button { margin-top: 3px; margin-bottom: 3px; }
+#bv-npc-pages { width: 80px; margin-left: 6px; justify-content: center; flex-shrink: 0; }
+#bv-npc-pages .hs-button { width: 76px; height: 68px; padding: 0; font-size: 22px; margin: 4px 1px; }
 #bv-npc-pages .hs-button:disabled { opacity: 0.40; }
+
+#bv-field-search { display: none; flex-shrink: 0; margin-bottom: 6px; }
+#bv-field-query { flex-grow: 1; min-width: 220px; flex-basis: 0; margin-right: 6px; font-size: 24px; }
+#bv-field-categories .hs-button {
+    font-size: 22px;
+    min-width: 56px;
+    min-height: 56px;
+    padding: 3px 10px;
+    margin: 2px;
+}
+#bv-npc-tabs .hs-button { margin-left: 2px; margin-right: 2px; min-width: 92px; font-size: 24px; }
+#bv-npc-list .npc-pager .hs-button { width: 66px; min-width: 54px; min-height: 56px; padding: 3px 4px; }
+.npc-pager { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.npc-pager .hs-secondary { font-size: 21px; }
+#bv-npc-list .npc-search-result { font-size: 23px; min-height: 60px; padding: 5px; }
+
+/* Keep the surrounding document transparent and shrink its world input surface
+   in lockstep. The full notebook only opens by request. */
+.npc-visit { display: none; }
+.hs-screen.npc-meeting {
+    align-items: center;
+    justify-content: center;
+    background-color: transparent;
+    padding: 0;
+    border-width: 0;
+}
+.npc-meeting .hs-screen__header, .npc-meeting .npc-pages { display: none; }
+.npc-meeting .npc-visit {
+    display: flex;
+    justify-content: center;
+    border-radius: 26px;
+    border-width: 3px;
+    border-color: var(--hs-line);
+    background-color: var(--hs-panel);
+    width: 680px;
+    height: 188px;
+    padding: 10px 20px;
+}
+.npc-meeting.npc-reading .npc-visit { width: 780px; height: 430px; }
+.npc-meeting.npc-listening .npc-visit { border-color: var(--hs-accent); border-width: 6px; }
+#bv-visit-title {
+    -unity-text-align: middle-center;
+    font-size: 32px;
+    color: var(--hs-accent);
+    margin: 0;
+    padding: 0;
+}
+#bv-visit-text {
+    -unity-text-align: middle-center;
+    font-size: 24px;
+    white-space: normal;
+    margin: 3px 0;
+    padding: 0;
+}
+#bv-visit-actions { justify-content: center; flex-shrink: 0; }
+#bv-visit-actions .hs-button {
+    min-width: 176px;
+    min-height: 62px;
+    margin: 6px;
+    padding: 4px 16px;
+    font-size: 26px;
+}

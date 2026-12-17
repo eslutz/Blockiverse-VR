@@ -85,7 +85,7 @@ canvas,#ruler{pointer-events:none}
 #ruler{z-index:-2;overflow:hidden}
 .tick{width:100%;display:flex;align-items:center;gap:10px;position:absolute;font-size:11px;font-variant-numeric:tabular-nums;color:#d4e2e1bf;transform:translateY(-50%)}
 .tick::after{content:"";flex:1;height:1px;background:#c0d5da32}
-#cast{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+#cast{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
 .piece{min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto}
 .space{position:relative;min-height:0}
 body[data-layout=lineup] #cast.detail .space{margin:0 5px 12px}
@@ -122,7 +122,7 @@ body[data-layout=compare] .piece+.piece{border-left:1px solid #aec6c929}
 .chooser .hair{background:#122730ab;border:1px solid var(--border);padding:0 9px;border-radius:7px}
 .hair select{font-size:13px}
 .hair svg:last-child{right:9px}
-.links{gap:12px;color:var(--mint);font-size:13px}
+.links{gap:3px 12px;flex-wrap:wrap;max-width:100%;color:var(--mint);font-size:13px}
 .links a{min-height:32px;gap:3px}
 .links svg{height:15px;width:15px}
 .step{width:33px;height:33px;border-radius:50%;border:1px solid var(--border);background:#0c222b6b}
@@ -155,7 +155,8 @@ footer{
  .chooser{gap:6px 11px}.chooser .meta{font-size:12px}
 }
 @media(max-width:890px),(max-aspect-ratio:6/5){
- #cast{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body[data-layout=lineup]{min-height:800px}
+ #cast{grid-template-columns:repeat(5,minmax(0,1fr))}
  #landscape{opacity:.15}
  main{background:linear-gradient(180deg,#162e39,#34505c 28%,#1c3540 52%,#375661 78%,#152e37)}
  .name{padding:4px 0 12px;gap:1px}.name strong{font-size:17px}.name::before,.name::after{display:none}
@@ -170,6 +171,8 @@ footer{
  .links{gap:10px}
 }
 @media(max-width:740px){
+ body[data-layout=lineup]{min-height:1090px}
+ #cast{grid-template-columns:repeat(3,minmax(0,1fr))}
  .tools{padding:8px 0 2px}.tools button{gap:4px}
  .brand svg{width:22px;height:28px}
  header{height:50px;display:flex}
@@ -192,6 +195,7 @@ footer{
 @media(max-width:575px){
  :root{--gutter:11px}
  body{min-height:690px}
+ body[data-layout=lineup]{min-height:1340px}
  header .actions{gap:8px}#inspector{font-size:0;border:none;padding:4px 0;gap:0}
  nav button{font-size:13px;padding:0 6px}nav button svg{display:none}
  h1{font-size:21px}
@@ -351,7 +355,8 @@ function namesSelector(slot,i){
   '<span class="meta"><span>'+r.role+'</span><span>'+r.height.toFixed(2)+' m</span></span></div>'+
   (mode==='solo'?'<button class="step next" aria-label="Next resident"><svg><use href="#next"/></svg></button>':'')+
   (r.styles.length>1?'<label class="select hair"><select aria-label="'+r.title+' hairstyle">'+looks+'</select><svg><use href="#down"/></svg></label>':'')+
-  '<span class="links">'+(shot?'<a href="'+shot+'" target="_blank" rel="noopener">Studio <svg><use href="#go"/></svg></a>':'')+
+  '<span class="links">'+['Journal','Voices','Playtest'].filter(label=>r.review[label]).map(label=>'<a href="'+r.review[label]+'" target="_blank" rel="noopener">'+label+' <svg><use href="#go"/></svg></a>').join('')+
+  (shot?'<a href="'+shot+'" target="_blank" rel="noopener">Studio <svg><use href="#go"/></svg></a>':'')+
   (r.links['In game']?'<a href="'+r.links['In game']+'" target="_blank" rel="noopener">In game <svg><use href="#go"/></svg></a>':'')+
   '<a class="download" download>GLB <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></a></span></div>';
 }
@@ -630,13 +635,18 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();
 });
 new ResizeObserver(request).observe(canvas);
-async function openStudio(){
- await Promise.all(ids.map(async id=>{residents[id].tx=await texture(residents[id])}));
+function openLink(){
  const [first,second]=location.hash.slice(1).split(',');
+ mode='lineup';
  if(ids.includes(first)){solo=first;mode='solo'}
  if(ids.includes(first)&&ids.includes(second)){pair=[first,second];mode='compare'}
- loaded=true;setMode(mode);reset();
- if(mode==='solo'&&solo==='iri_calder'){view('outfit');angle('180')}
+ setMode(mode);reset();
+}
+async function openStudio(){
+ await Promise.all(ids.map(async id=>{residents[id].tx=await texture(residents[id])}));
+ loaded=true;openLink();
+ window.addEventListener('hashchange',openLink);
+
  const animated=ids.every(id=>meshFor(id).clips);
  if(!animated)document.querySelector('.bar').hidden=true;
  $('loading').hidden=true;

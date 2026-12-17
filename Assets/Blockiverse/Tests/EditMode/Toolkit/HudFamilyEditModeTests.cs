@@ -153,14 +153,14 @@ namespace Blockiverse.Tests.EditMode
         // followed where the player stood but not where they looked, so anything off-centre left
         // the view the moment they turned. A floor-relative 1.55 read as eye-level-plus-1.55m
         // after the reparent, which is why every value here changed at once.
-        [TestCase(typeof(GameplayStatsController), 192, 156, -0.300f)]
-        [TestCase(typeof(JournalClockController), 368, 80, 0.328f)]
-        [TestCase(typeof(JournalPinController), 364, 420, 0.158f)]
-        [TestCase(typeof(HotbarStripController), 760, 92, -0.340f)]
+        [TestCase(typeof(GameplayStatsController), 192, 156, -0.480f)]
+        [TestCase(typeof(JournalClockController), 368, 80, 0.474f)]
+        [TestCase(typeof(JournalPinController), 364, 420, 0.304f)]
+        [TestCase(typeof(HotbarStripController), 760, 92, -0.520f)]
         [TestCase(typeof(ViewAnchorController), 64, 64, 0f)]
         [TestCase(typeof(GameplayDebugController), 520, 360, 0.100f)]
-        [TestCase(typeof(MiningProgressController), 400, 112, 0.096f)]
-        [TestCase(typeof(StatusToastController), 420, 138, 0.299f)]
+        [TestCase(typeof(MiningProgressController), 400, 112, -0.246f)]
+        [TestCase(typeof(StatusToastController), 420, 138, 0.449f)]
         public void HudFamilyDeclaresTheSharedScreenIdAndHudProfile(Type controllerType, int width, int height, float hudLocalY)
         {
             var attribute = (UiToolkitScreenAttribute)Attribute.GetCustomAttribute(

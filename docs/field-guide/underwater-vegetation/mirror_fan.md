@@ -1,8 +1,6 @@
 # Mirror Fan
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · initial tuning**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A thin silver fan with a matte underside.
 
@@ -17,3 +15,23 @@ Attach a fragment to submerged White Limestone at light 5–7. Take a side frond
 ## Uses
 
 An inlay for decorative glass. No reflection rendering or gameplay light.
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Mirror Fan Fragment](../underwater-vegetation/mirror_fan.md)
+
+Ground · White Limestone
+
+Water · Still Brine, 3–5 blocks deep
+
+Light · 5–7
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Mirror Fan Frond](../harvests/mirror_fan_frond.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.

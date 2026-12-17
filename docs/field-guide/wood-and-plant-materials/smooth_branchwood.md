@@ -1,8 +1,6 @@
 # Smooth Branchwood
 
-[Field guide](../README.md) / [Wood and plant materials](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Wood and fiber](README.md)
 
 A smooth-faced form of Branchwood.
 
@@ -17,3 +15,11 @@ Harvest generated or placed Smooth Branchwood with an axe.
 ## Uses and field notes
 
 Decorative timber.
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Axe (faster)
+
+Drops · [Smooth Branchwood](../wood-and-plant-materials/smooth_branchwood.md) ×1

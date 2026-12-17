@@ -37,7 +37,7 @@ namespace Blockiverse.Gameplay
             float tilt = -1.27f * gaze - 2 * talk;
             float gesture = talk * (.66f + .34f * Mathf.Sin(time * 4.3f));
             float signal = Mathf.Max(warn, cheer);
-            bool lamp = kind == NpcKind.Nell;
+            bool lamp = kind is NpcKind.Nell or NpcKind.Mara or NpcKind.Owen or NpcKind.Baker or NpcKind.Porter;
             switch (kind)
             {
                 case NpcKind.Nell:
@@ -89,6 +89,56 @@ namespace Blockiverse.Gameplay
                     tilt += 2.52f * playful + 4.75f * talk;
                     yaw -= 5 * talk;
                     Free(false, gesture + .33f * watch, Mathf.Max(signal, task), step);
+                    break;
+                case NpcKind.Mara:
+                case NpcKind.Owen:
+                case NpcKind.Porter:
+                case NpcKind.Baker:
+                {
+                    // Carry the load level, offering the free hand to visitors.
+                    bool server = kind is NpcKind.Mara or NpcKind.Owen;
+                    float offer = Mathf.Max(task, server ? .72f * gesture : 0);
+                    yaw -= 8 * offer;
+                    nod += (server ? 7 : 13) * work;
+                    tilt += (kind == NpcKind.Mara ? 5 : -2) * gesture;
+                    Carry(true, -1.5f * step - 12 * offer, -6 * work + 8 * offer, 3 * gaze);
+                    Free(false, server ? gesture : .42f * work, signal, .66f * step);
+                    break;
+                }
+                case NpcKind.Tess:
+                    // Look from the basket to the flower. Roll the stem between
+                    // her fingers while keeping the flower and the basket upright.
+                    pitch += 4 * work;
+                    nod += 15 * work - 8 * task;
+                    turn += 12 * work - 38 * task;
+                    Carry(false, -3 * step - 5 * work, -11 * work, 4 * gaze);
+                    Carry(true, 3 * step - 4 * gesture, -8 * task - 6 * gesture, 14 * task - 6 * work);
+                    break;
+                case NpcKind.Pondkeeper:
+                case NpcKind.Netmender:
+                    pitch += 15 * work;
+                    nod += 14 * work;
+                    turn += 15 * work;
+                    Carry(false, -3 * step - 8 * task, -18 * task, 9 * work * gaze);
+                    Free(true, Mathf.Max(gesture, .62f * task), signal, step);
+                    if (kind == NpcKind.Netmender)
+                        Rotate(Joint.RightWrist, 17 * task, -26 * work * gaze, 18 * task);
+                    break;
+                case NpcKind.Lamptender:
+                case NpcKind.Mason:
+                    nod += (kind == NpcKind.Lamptender ? -17 : 19) * work;
+                    turn -= 12 * work;
+                    Carry(true, -4 * step - 14 * task, -18 * work, 4 * gaze);
+                    Free(false, .55f * task, signal, step);
+                    break;
+                case NpcKind.Ben:
+                case NpcKind.Archivist:
+                    nod += 16 * work;
+                    turn -= 9 * work;
+                    Carry(true, -3 * step - 6 * task, -11 * work, -5 * work);
+                    Free(false, Mathf.Max(gesture, task), signal, step);
+                    if (work > 0)
+                        Rotate(Joint.RightHand, -62 * work + 8 * task, 37 * work);
                     break;
                 case NpcKind.Artisan:
                     nod += 13 * work + 5 * task;

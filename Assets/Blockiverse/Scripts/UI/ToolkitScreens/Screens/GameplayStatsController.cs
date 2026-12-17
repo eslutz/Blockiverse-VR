@@ -12,7 +12,8 @@ namespace Blockiverse.UI
     // The bottom 76 units are always aligned with the fixed ten-slot belt.
     // Food and water warnings grow upwards without displacing either main meter.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/GameplayStats.uxml",
-        192, 156, UiToolkitPlacementProfile.Hud, HudLocalX = -0.492f, HudLocalY = -0.300f, HudPitchDegrees = 0f, NonInteractive = true)]
+        192, 156, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Vitals,
+        HudLocalX = -0.678f, HudLocalY = -0.480f, HudPitchDegrees = 20f, HudYawDegrees = -30f, NonInteractive = true)]
     public sealed class GameplayStatsController : UiToolkitScreenController
     {
         public const float VitalsRefreshIntervalSeconds = 0.5f;

@@ -93,6 +93,7 @@ namespace Blockiverse.UI
         // ── Settings actions ──────────────────────────────────────────────────
         public const string SettingsOpenComfort = "settings.open_comfort";
         public const string SettingsOpenAudio = "settings.open_audio";
+        public const string SettingsMemories = "settings.npc_memories";
         public const string SettingsOpenControls = "settings.open_controls";
         public const string SettingsOpenTextures = "settings.open_textures";
 
@@ -231,17 +232,25 @@ namespace Blockiverse.UI
 
         public const string ScreensTitleKey = "ui.action.pause.screens";
 
-        public static IReadOnlyList<MenuAction> Settings(bool debugOverlayEnabled) => new[]
+        public static IReadOnlyList<MenuAction> Settings(bool debugOverlayEnabled, bool includeMemories = false)
         {
-            Localized(SettingsOpenComfort, BlockiverseLocalization.Keys.SettingsComfort, "Comfort"),
-            Localized(SettingsOpenAudio, BlockiverseLocalization.Keys.SettingsAudio, "Audio"),
-            Localized(SettingsOpenControls, BlockiverseLocalization.Keys.SettingsControls, "Controls"),
-            Localized(SettingsOpenTextures, BlockiverseLocalization.Keys.SettingsTextures, "Textures"),
-            debugOverlayEnabled
-                ? Localized(SettingsToggleDebugOverlay, DebugOverlayOnKey, "Debug Overlay: On")
-                : Localized(SettingsToggleDebugOverlay, DebugOverlayOffKey, "Debug Overlay: Off"),
-            Localized(SettingsClose, BlockiverseLocalization.Keys.SettingsClose, "Close"),
-        };
+            var actions = new List<MenuAction>
+            {
+                Localized(SettingsOpenComfort, BlockiverseLocalization.Keys.SettingsComfort, "Comfort"),
+                Localized(SettingsOpenAudio, BlockiverseLocalization.Keys.SettingsAudio, "Audio"),
+                Localized(SettingsOpenControls, BlockiverseLocalization.Keys.SettingsControls, "Controls"),
+                Localized(SettingsOpenTextures, BlockiverseLocalization.Keys.SettingsTextures, "Textures"),
+                debugOverlayEnabled
+                    ? Localized(SettingsToggleDebugOverlay, DebugOverlayOnKey, "Debug Overlay: On")
+                    : Localized(SettingsToggleDebugOverlay, DebugOverlayOffKey, "Debug Overlay: Off"),
+                Localized(SettingsClose, BlockiverseLocalization.Keys.SettingsClose, "Close"),
+            };
+#if (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE
+            if (includeMemories)
+                actions.Insert(actions.Count - 2, Localized(SettingsMemories, "ui.settings.npc_memories", "NPC Memories"));
+#endif
+            return actions;
+        }
 
         // Not in BlockiverseLocalization.Keys: that class is the uGUI shim's key list and dies with
         // it, and these two entries are new with the UI Toolkit settings screen.

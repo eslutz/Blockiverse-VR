@@ -1,0 +1,94 @@
+using System.Linq;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
+using NUnit.Framework;
+using static Blockiverse.Npc.NpcNavigation;
+
+namespace Blockiverse.Tests.EditMode
+{
+    public sealed class CommuteTests
+    {
+        sealed class Daylight : INpcEnvironment
+        {
+            public int LightAt(BlockPosition feet) => 15;
+        }
+
+        [TestCase(192, 6401, 9000)]
+        [TestCase(128, 6401, 2000)]
+        [TestCase(256, 56502658, 9000)]
+        public void OtherTravellersDoNotCancelTheGardenMeeting(int width, int seed, int start)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(width, 128, width, 16, seed);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
+            Assert.That(preset.Sites.TryFind(WorldSites.Village, out var village), Is.True);
+            var group = Observer(Offset(village, 0, 0, 8));
+            var morning = start == 9000 ? Observer(settings.SpawnPosition) : group;
+            // Let the full cast work first. Starting at dusk misses opposing
+            // commuters and grazers already on the one-cell footbridges.
+            for (int t = 0; t <= start; t += NpcSimulation.Period)
+                sim.Advance(t, (start == 9000 ? .065f : .28f) + Time(t), morning);
+
+            var clara = sim.Actors.Single(a => a.kind == NpcKind.Clara);
+            var della = sim.Actors.Single(a => a.kind == NpcKind.Della);
+            var nav = new NpcNavigation(world, BlockRegistry.Default);
+            for (int t = NpcSimulation.Period; t < 4000; t += NpcSimulation.Period)
+            {
+                var before = clara.Feet;
+                sim.Advance(start + t, .44f + Time(t), group);
+                AssertStep(nav, before, clara.Feet, group[0].Feet);
+                if (Distance2(clara.Feet, della.Feet) <= 9 && Distance2(clara.Feet, village) <= 36 &&
+                    clara.action == NpcAction.Talk && della.action == NpcAction.Talk) return;
+            }
+            Assert.Fail($"Missed the evening meeting. Clara at {clara.Feet}, Della at {della.Feet}.");
+        }
+
+        [TestCase(128, 6401, NpcKind.Clara)]
+        [TestCase(128, -1879881927, NpcKind.Iri)]
+        [TestCase(256, -1253254618, NpcKind.Ben)]
+        public void PeopleCanGetBackFromTheOtherSideOfTown(int width, int seed, NpcKind kind)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(width, 128, width, 16, seed);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            var sites = preset.Sites;
+            Assert.That(sites.TryFind(WorldSites.Village, out var village), Is.True);
+            Assert.That(sites.TryFind(WorldSites.Market, out var market), Is.True);
+            Assert.That(sites.TryFind(WorldSites.Landing, out var landing), Is.True);
+            Assert.That(sites.TryFind(WorldSites.Dock, out var dock), Is.True);
+            var goal = kind == NpcKind.Ben ? dock : Offset(market, kind == NpcKind.Clara ? 10 : 0, 0,
+                kind == NpcKind.Clara ? -9 : -10);
+            var group = Observer(Offset(goal, 0, 0, 3));
+            var sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, new Daylight());
+            sim.Advance(0, .25f, group);
+            var actor = sim.Actors.Single(a => a.kind == kind);
+            if (kind == NpcKind.Clara) actor.Feet = Offset(village, 1, 0, 3);
+            if (kind == NpcKind.Ben) actor.Feet = Offset(landing, 2, 0, -1);
+            float phase = kind == NpcKind.Ben ? .315f : kind == NpcKind.Clara ? .63f : .62f;
+            var nav = new NpcNavigation(world, BlockRegistry.Default);
+            for (int t = NpcSimulation.Period; t < 4500; t += NpcSimulation.Period)
+            {
+                var before = actor.Feet;
+                sim.Advance(t, phase + Time(t), group);
+                AssertStep(nav, before, actor.Feet, group[0].Feet);
+                if (Distance2(actor.Feet, goal) <= 16) return;
+            }
+            Assert.Fail($"{kind} stopped at {actor.Feet} on the way to {goal}.");
+        }
+
+        static float Time(int ticks) => (float)ticks / WorldConstants.TicksPerDay;
+
+        static NpcPlayer[] Observer(BlockPosition spot) => new[] { new NpcPlayer("local", spot, new Inventory()) };
+
+        static void AssertStep(NpcNavigation nav, BlockPosition before, BlockPosition after, BlockPosition observer)
+        {
+            if (before == after) return;
+            Assert.That(after, Is.Not.EqualTo(observer));
+            Assert.That(nav.Step(before, after.X - before.X, after.Z - before.Z, out var at) && at == after,
+                Is.True, $"Illegal move from {before} to {after}");
+        }
+    }
+}

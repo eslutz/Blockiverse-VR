@@ -80,6 +80,19 @@ def torso(m, cat):
                 + vec(np.sin(a), -np.cos(a), np.sin(v * 2 * pi) * 0.5) * wave[..., None]
             )
 
+    def spine(p, u, v):
+        back = fade(p[..., 2], -32, 22)
+        if cat:
+            return ("Root", "Back", back)
+        # The last three sections travel with the nape during a deep bow.
+        # Transition only after the torso has reached full Back influence.
+        neck = v > 0.72
+        return (
+            np.where(neck, BONES.index("Back"), BONES.index("Root")),
+            np.where(neck, BONES.index("Head"), BONES.index("Back")),
+            np.where(neck, fade(v, 0.72, 0.97), back),
+        )
+
     m.sweep(
         path,
         m.select(34 if cat else 48, 24, 14),
@@ -87,7 +100,8 @@ def torso(m, cat):
         axis=(0, 1, 0),
         deform=shape,
         swatch="body",
-        weights=lambda p, u, v: ("Root", "Back", fade(p[..., 2], -32, 22)),
+        weights=spine,
+        caps=not cat,
     )
     m.bone_at("Back", (0, 53, -9) if cat else (0, 54, -6))
 

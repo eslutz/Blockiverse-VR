@@ -7,7 +7,7 @@ const guide = join(repo, 'docs/field-guide');
 const review = resolve(repo, process.argv[2] ?? 'TestResults/Unity/BetaReview-20261213');
 const home = join(review, 'index.html');
 const heading = /^# (.+)$/m;
-const baselinePeople = ['nell_alder', 'bram_holt', 'iri_calder', 'della_fen', 'clara_vale', 'kate_rowan'];
+const { people } = JSON.parse(readFileSync(join(repo, 'Assets/Blockiverse/UI/Resources/People/guide.json'), 'utf8'));
 const reviewAssets = join(review, 'FieldGuide/Assets');
 
 function pagesIn(directory) {
@@ -29,11 +29,12 @@ const entries = Object.fromEntries(paths.map(path => {
 }));
 
 mkdirSync(reviewAssets, { recursive: true });
-for (const id of baselinePeople) {
+for (const { id } of people) {
   copyFileSync(join(repo, 'Assets/Blockiverse/UI/Resources/People', id + '.png'), join(reviewAssets, id + '.png'));
   entries['people/' + id + '.md'].portrait = 'Assets/' + id + '.png';
 }
 copyFileSync(join(repo, 'docs/living-settlements/People-of-Blockiverse.pdf'), join(reviewAssets, 'People-of-Blockiverse.pdf'));
+copyFileSync(join(guide, 'Blockiverse-Field-Guide.pdf'), join(reviewAssets, 'Blockiverse-Field-Guide.pdf'));
 const payload = JSON.stringify(entries).replaceAll('<', '\\u003c');
 const template = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'field-guide-review.html'), 'utf8');
 writeFileSync(join(review, 'FieldGuide/index.html'), template.replace('/* FIELD_GUIDE_DATA */', () => payload));

@@ -1,31 +1,16 @@
-# People of Blockiverse
+# People
 
 [Field guide](../README.md)
 
-## Planned conversation audio
+Look for residents at their usual places and check your journal for their daily route. Turn caption bubbles on or off and adjust NPC Dialogue Volume in Settings. The English voices in this development build are generated locally. Friendship and personal quests work offline.
 
-The six named characters and future interactive characters will speak their lines aloud. Caption bubbles will be optional, with a setting to turn them off while keeping voices audible. Background villagers will use short vocal reactions. Full voice lines and caption bubbles are pending implementation.
-
-## First NPC rollout
-
-An optional private pilot will let invited adult testers hold a button to speak to a character and hear an in-character answer. The same answer will appear in the caption bubble when captions are enabled. The recorded conversations will still be available offline.
-
-- [Nell Alder](nell_alder.md) · Wickkeeper · Wickkeeper camp
-- [Bram Holt](bram_holt.md) · Mender · Glassway Market
-- [Iri Calder](iri_calder.md) · Cartographer · Kiln survey camp
-- [Della Fen](della_fen.md) · Naturalist · Mossroot Village
-- [Clara Vale](clara_vale.md) · Glasswright · Glassway Market
-- [Kate Rowan](kate_rowan.md) · Warrior · Settlement roads
-
-## Where the Lanterns Grow
-
-Help both Della and Clara first. Light the three garden markers, then meet either of them at Mossroot in the evening. They’ll tell you about their first walk and give you four lumen lamps and the garden lantern design.
-
-[Printable People of Blockiverse guide](../../living-settlements/People-of-Blockiverse.pdf)
-
-## Proposed residents
-
-- [Mara Finch](mara_finch.md) · Barmaid · Glassway's Copper Kettle Inn
-- [Owen Brook](owen_brook.md) · Innkeeper · Copper Kettle Inn, Glassway Market
-- [Tess Marsh](tess_marsh.md) · Water gardener · Mossroot's freshwater landing and nearby pools
-- [Ben Tanner](ben_tanner.md) · Ferrywright · Wetland docks and Glassway's loading yard
+- [Ben Tanner](ben_tanner.md) · Ferrywright · Man, 31 · 178 cm
+- [Bram Holt](bram_holt.md) · Mender · Man, 48 · 188 cm
+- [Clara Vale](clara_vale.md) · Glasswright · Woman, 32 · 170 cm
+- [Della Fen](della_fen.md) · Naturalist · Woman, 36 · 165 cm
+- [Iri Calder](iri_calder.md) · Cartographer · Man, 27 · 180 cm
+- [Kate Rowan](kate_rowan.md) · Warrior · Woman, 34 · 180 cm
+- [Mara Finch](mara_finch.md) · Barmaid · Woman, 28 · 158 cm
+- [Nell Alder](nell_alder.md) · Wickkeeper · Woman, 32 · 163 cm
+- [Owen Brook](owen_brook.md) · Innkeeper · Man, 53 · 172 cm
+- [Tess Marsh](tess_marsh.md) · Water gardener · Woman, 41 · 169 cm

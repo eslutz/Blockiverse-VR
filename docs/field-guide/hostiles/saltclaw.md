@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Hostiles](README.md)
 
-**Expansion proposal · wave C**
-
 A heavy, ochre swimmer with long, flat claws.
 
 ## Where to find it
@@ -12,12 +10,20 @@ Dark brine basin ledges and eligible night shorelines.
 
 ## Behavior and attributes
 
-Rakes the surface as a warning, then sweeps one side from a fixed position. Proposed Normal 34 health and 11 damage.
+Rakes the surface as a warning, then sweeps one side from a fixed position.
 
 ## Field notes
 
-Use a waterproof Lumen Lamp. Proposed drop is Brightsalt.
+Use a waterproof Lumen Lamp. Drops Brightsalt.
 
-See [the shared rules for darkness and retreat](README.md) for the common light response.
+
 
 See also [Brightsalt](../raw-materials/brightsalt.md).
+
+<!-- Game registry -->
+
+It rakes the water before a sweep. Use a waterproof lamp.
+
+Normal difficulty · 34 health, 11 damage
+
+At light 0–4 night creatures can appear and hunt. Light 5 interrupts attacks. At 6–15 they seek reachable darkness, or cower if cornered. Light never burns them.

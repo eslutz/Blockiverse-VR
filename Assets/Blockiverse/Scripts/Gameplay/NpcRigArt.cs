@@ -39,6 +39,10 @@ namespace Blockiverse.Gameplay
             var poses = Mesh.bindposes;
             Pivots = new Vector3[poses.Length];
             for (int i = 0; i < poses.Length; i++) Pivots[i] = -poses[i].GetColumn(3);
+
+            // The player animates transforms and blend weights. It never reads or
+            // edits vertex buffers. Keep the source readable for editor art checks.
+            if (!Application.isEditor && Mesh.isReadable) Mesh.UploadMeshData(true);
         }
     }
 }

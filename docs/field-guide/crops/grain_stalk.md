@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Crops](README.md)
 
-**Current development build · source reference**
-
 A staple grain harvested for Grain Bundles.
 
 ## Where to find it
@@ -16,6 +14,14 @@ Plant either seed in Tended Soil with air above. Provide nearby freshwater and l
 
 ## Uses and field notes
 
-Cut mature stalks with a sickle. Grain is used for Flatbread and Trail Rations and feeds Tuftbacks in the baseline NPC design.
+Cut mature stalks with a sickle. Grain is used for Flatbread and Trail Rations and feeds Tuftbacks.
 
 See also [Tuftback](../land-animals/tuftback.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Sickle (faster)
+
+Drops · [Grain Bundle](../harvests/grain_bundle.md) ×1–2

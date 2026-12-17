@@ -1,15 +1,15 @@
 # Pond Basket
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Expansion proposal**
+**Build Table**
 
-A ventilated store for underwater cuttings. Keeps its contents when moved under the existing filled-container rules.
+Keep cuttings and other supplies together in storage at the water’s edge.
 
-## Proposed recipe
+<!-- Game registry -->
 
-Make one at the **Build Table** using 1 Reed Basket, 2 Stout Poles, 1 Fiber Cord.
+## Recipe
 
-## Why it belongs
-
-Prevents small aquatic planting supplies getting lost among ordinary harvests.
+| Station | Output | Time | Ingredients |
+|---|---|---|---|
+| Build Table | Pond Basket ×1 | Instant | [Reed Basket](../crafting/reed_basket.md) ×1, [Stout Pole](../crafting-materials/stout_pole.md) ×2, [Fiber Cord](../crafting-materials/fiber_cord.md) ×1 |

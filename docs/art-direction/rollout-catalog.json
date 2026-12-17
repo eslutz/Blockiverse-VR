@@ -418,6 +418,28 @@
   },
   {
     "category": "icons",
+    "id": "anchor_cress",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/anchor_cress",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/anchor_cress.png",
+    "sprite_guid": "0481b3110481b3110481b3110481b311",
+    "validation": "file verified",
+    "output_sha256": "284b16b23c4c4592f59b78d34842ead8fb2b670c6a9e5b0daa602d57a022c7d9"
+  },
+  {
+    "category": "icons",
+    "id": "anchor_cress_clipping",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/anchor_cress_clipping",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/anchor_cress_clipping.png",
+    "sprite_guid": "8dffbf7c8dffbf7c8dffbf7c8dffbf7c",
+    "validation": "file verified",
+    "output_sha256": "d32c8a2c4ed17b3633cf1bf4328f69faec67027f884156328e3f3746672d7c6c"
+  },
+  {
+    "category": "icons",
     "id": "bedroll",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "bedroll",
@@ -451,6 +473,17 @@
     "sprite_guid": "b5ecac1cb5ecac1cb5ecac1cb5ecac1c",
     "validation": "file verified",
     "output_sha256": "c4f9146a2fe4f1965b973575c5e7462f7eee45f11dd1e6669c0a1d64cf02230f"
+  },
+  {
+    "category": "icons",
+    "id": "berry_cordial",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/berry_cordial",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/berry_cordial.png",
+    "sprite_guid": "0e8cd41f0e8cd41f0e8cd41f0e8cd41f",
+    "validation": "file verified",
+    "output_sha256": "651d6e88dfa291e74fd41fd546acb3358ea834a3b927b708f7f40b4eb08db093"
   },
   {
     "category": "icons",
@@ -490,6 +523,28 @@
   },
   {
     "category": "icons",
+    "id": "bluewater_moss",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/bluewater_moss",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bluewater_moss.png",
+    "sprite_guid": "c56f437cc56f437cc56f437cc56f437c",
+    "validation": "file verified",
+    "output_sha256": "0559bc6e8a9194d20d24e6742a081e209c3a26f64aa1f13150016adb2bc3e364"
+  },
+  {
+    "category": "icons",
+    "id": "bluewater_moss_mat",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/bluewater_moss_mat",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bluewater_moss_mat.png",
+    "sprite_guid": "f74b83fef74b83fef74b83fef74b83fe",
+    "validation": "file verified",
+    "output_sha256": "d340908aeeb3e52200455f6938de4c2f084f369b1fdf9384f57b0e7b54de595e"
+  },
+  {
+    "category": "icons",
     "id": "branchwood_log",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "branchwood_log",
@@ -526,6 +581,39 @@
   },
   {
     "category": "icons",
+    "id": "brine_glaze",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brine_glaze",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brine_glaze.png",
+    "sprite_guid": "70acd73a70acd73a70acd73a70acd73a",
+    "validation": "file verified",
+    "output_sha256": "5af38fc9a93103189e0fe0186ef8eee04a4131444cc613d76527839ce65374f7"
+  },
+  {
+    "category": "icons",
+    "id": "brine_lace",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brine_lace",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brine_lace.png",
+    "sprite_guid": "dd264277dd264277dd264277dd264277",
+    "validation": "file verified",
+    "output_sha256": "8d6cbfe3b4db2fdd341e25216edf210ae30fc0296338ceef8c0d9c73a4d492fc"
+  },
+  {
+    "category": "icons",
+    "id": "brine_lace_frond",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brine_lace_frond",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brine_lace_frond.png",
+    "sprite_guid": "398cc304398cc304398cc304398cc304",
+    "validation": "file verified",
+    "output_sha256": "9f94d18f9f28872695b97c6b09e440b68ec373d85fa628e12eb52a7873583664"
+  },
+  {
+    "category": "icons",
     "id": "bronze_axe",
     "source": "scripts/art/equipped_tool_prototype.py",
     "recipe": "equipped mesh render",
@@ -546,6 +634,17 @@
     "sprite_guid": "430af2a385cf460ca2906d6d01d1f818",
     "validation": "file verified",
     "output_sha256": "79afd3b19191e566fc77e8fd7e647a1f3ede4b58a00f2ef695d84499fd73dd1f"
+  },
+  {
+    "category": "icons",
+    "id": "bronze_guard",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/bronze_guard",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_guard.png",
+    "sprite_guid": "0f42d02d0f42d02d0f42d02d0f42d02d",
+    "validation": "file verified",
+    "output_sha256": "32229bf4d314842c32e128cc2387febcd653a393120ec877b148ab9b01ff36a2"
   },
   {
     "category": "icons",
@@ -604,6 +703,17 @@
   },
   {
     "category": "icons",
+    "id": "bronze_striker",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/bronze_striker",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/bronze_striker.png",
+    "sprite_guid": "e1939c04e1939c04e1939c04e1939c04",
+    "validation": "file verified",
+    "output_sha256": "55fb3dce0d6adba06631dced39a164b7a219365ce15efe248276c67800e4ed35"
+  },
+  {
+    "category": "icons",
     "id": "bronze_tiller",
     "source": "scripts/art/equipped_tool_prototype.py",
     "recipe": "equipped mesh render",
@@ -612,6 +722,61 @@
     "sprite_guid": "6ff2e81927d84c8a843a2e4b0a43f226",
     "validation": "file verified",
     "output_sha256": "ee03ee21d173424812c090aa08cc87bb739196f18c84bc8f3750008e3c9ea816"
+  },
+  {
+    "category": "icons",
+    "id": "brook_ribbon",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brook_ribbon",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brook_ribbon.png",
+    "sprite_guid": "4fa3c31a4fa3c31a4fa3c31a4fa3c31a",
+    "validation": "file verified",
+    "output_sha256": "9027cc0b542adafa256d615697120d5e2a5e4111fa520629feb4cfe90c332103"
+  },
+  {
+    "category": "icons",
+    "id": "brook_ribbon_reed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brook_ribbon_reed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brook_ribbon_reed.png",
+    "sprite_guid": "9e617f3d9e617f3d9e617f3d9e617f3d",
+    "validation": "file verified",
+    "output_sha256": "0033846412b65d56a90e9eab16e3c884578a9d093a909618d05106c5f48fa36e"
+  },
+  {
+    "category": "icons",
+    "id": "brushbean",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brushbean",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brushbean.png",
+    "sprite_guid": "57cde91e57cde91e57cde91e57cde91e",
+    "validation": "file verified",
+    "output_sha256": "ce8df664063f16fb6335ae3382716f089b1336d77ddf063b34f653ffefdd5716"
+  },
+  {
+    "category": "icons",
+    "id": "brushbean_porridge",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brushbean_porridge",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brushbean_porridge.png",
+    "sprite_guid": "d321b80bd321b80bd321b80bd321b80b",
+    "validation": "file verified",
+    "output_sha256": "b05bb4bf7a47f19c99c94ee670105493cd26a72a28f827e382dbc350f02e08a4"
+  },
+  {
+    "category": "icons",
+    "id": "brushbean_seed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/brushbean_seed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/brushbean_seed.png",
+    "sprite_guid": "a896e84aa896e84aa896e84aa896e84a",
+    "validation": "file verified",
+    "output_sha256": "a8d31b1b33945fd33f5bd859b10f6667ec02c0261d6f3fb279e5550ae13128a4"
   },
   {
     "category": "icons",
@@ -627,6 +792,28 @@
   },
   {
     "category": "icons",
+    "id": "button_lily",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/button_lily",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/button_lily.png",
+    "sprite_guid": "b362b8e9b362b8e9b362b8e9b362b8e9",
+    "validation": "file verified",
+    "output_sha256": "d6759ce55bc72dc86fc39327ec0a8a4599c3ec00da7e5bf273ff6febec7184ad"
+  },
+  {
+    "category": "icons",
+    "id": "button_lily_bud",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/button_lily_bud",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/button_lily_bud.png",
+    "sprite_guid": "c66303fbc66303fbc66303fbc66303fb",
+    "validation": "file verified",
+    "output_sha256": "0d2deff4dca54d92df9eec4e4c75778cb7c0530d0b6993c5297d4a6b4775c694"
+  },
+  {
+    "category": "icons",
     "id": "campfire",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "campfire",
@@ -636,6 +823,83 @@
     "sprite_guid": "a706569ea706569ea706569ea706569e",
     "validation": "file verified",
     "output_sha256": "2cd2c521fa0fc8c3ad85807a2389da22d94d5c27a7b25ce70def4d9ef4f422b6"
+  },
+  {
+    "category": "icons",
+    "id": "candle_thread",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/candle_thread",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/candle_thread.png",
+    "sprite_guid": "1c1eab341c1eab341c1eab341c1eab34",
+    "validation": "file verified",
+    "output_sha256": "6fcf1c1b533f51f73e18c3990ed7c24217d8e3fa137ff600db44fcc7d5f4ae29"
+  },
+  {
+    "category": "icons",
+    "id": "candle_thread_trim",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/candle_thread_trim",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/candle_thread_trim.png",
+    "sprite_guid": "5cd65bad5cd65bad5cd65bad5cd65bad",
+    "validation": "file verified",
+    "output_sha256": "076b219a8184caf8024a833cddddac6520bb1f3d420c8b0494365dab819c8919"
+  },
+  {
+    "category": "icons",
+    "id": "candle_trim",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/candle_trim",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/candle_trim.png",
+    "sprite_guid": "99ef22db99ef22db99ef22db99ef22db",
+    "validation": "file verified",
+    "output_sha256": "9b33c12d29427ad4b7d26468a4a81add27d752b35f68c720531df784bd0a6a6f"
+  },
+  {
+    "category": "icons",
+    "id": "cap_spore_patch",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cap_spore_patch",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cap_spore_patch.png",
+    "sprite_guid": "e5c30aa3e5c30aa3e5c30aa3e5c30aa3",
+    "validation": "file verified",
+    "output_sha256": "a9b4591fdd6513b5f5a781893dd4269cd33691bfc27f4c0c94226781aff9fb3f"
+  },
+  {
+    "category": "icons",
+    "id": "cave_dye",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cave_dye",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cave_dye.png",
+    "sprite_guid": "0f8df2ea0f8df2ea0f8df2ea0f8df2ea",
+    "validation": "file verified",
+    "output_sha256": "f8458d5f45118c10df18fbf3c1acc8ecf049b05b53e4d885f1ee8d61af2db2ae"
+  },
+  {
+    "category": "icons",
+    "id": "cave_needle",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cave_needle",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cave_needle.png",
+    "sprite_guid": "ca9bc596ca9bc596ca9bc596ca9bc596",
+    "validation": "file verified",
+    "output_sha256": "8f94120edb2e86863e2e8dd76b1b9f480a3e79e7f5a1779aee139b67f91d2ca0"
+  },
+  {
+    "category": "icons",
+    "id": "cave_needle_stem",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cave_needle_stem",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cave_needle_stem.png",
+    "sprite_guid": "a38350c1a38350c1a38350c1a38350c1",
+    "validation": "file verified",
+    "output_sha256": "75dd4c60e74e43dd17b617390c9b53fbab29431769d053d53d58d847d3b0e6ed"
   },
   {
     "category": "icons",
@@ -711,6 +975,39 @@
   },
   {
     "category": "icons",
+    "id": "coldstream_tassel",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/coldstream_tassel",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/coldstream_tassel.png",
+    "sprite_guid": "5662e38b5662e38b5662e38b5662e38b",
+    "validation": "file verified",
+    "output_sha256": "37c9d217da30e05f3e5e0c2dfbde7f6918270a5f4a7df6f73e08a2c11aca0415"
+  },
+  {
+    "category": "icons",
+    "id": "coldstream_tassel_trim",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/coldstream_tassel_trim",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/coldstream_tassel_trim.png",
+    "sprite_guid": "c79c8201c79c8201c79c8201c79c8201",
+    "validation": "file verified",
+    "output_sha256": "86a51ce9cad5d91a3204a6165bbdcc20ef79285a4be1771e0341c9b0c442db16"
+  },
+  {
+    "category": "icons",
+    "id": "cooked_cap",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cooked_cap",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cooked_cap.png",
+    "sprite_guid": "f819ce46f819ce46f819ce46f819ce46",
+    "validation": "file verified",
+    "output_sha256": "312aff865815aa4bc4bab2e1e67306ec3c7557500114aee3a6333940fd889671"
+  },
+  {
+    "category": "icons",
     "id": "cooked_morsel",
     "source": "inventory_icon/cooked_morsel/Assets/Blockiverse/Art/Textures/Items/cooked_morsel.png",
     "receipt": "inventory_icon/cooked_morsel/approval.json",
@@ -720,6 +1017,61 @@
     "sprite_guid": "dff613cedff613cedff613cedff613ce",
     "validation": "file verified",
     "output_sha256": "1bd2a04f83d331f32c55f135c1ed17af2f6b84106cbae52609fa0a936b5c7be0"
+  },
+  {
+    "category": "icons",
+    "id": "cooked_pebblewort",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/cooked_pebblewort",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/cooked_pebblewort.png",
+    "sprite_guid": "91e2bafe91e2bafe91e2bafe91e2bafe",
+    "validation": "file verified",
+    "output_sha256": "345d949fecad4f90eddfb8a11d6ac2366319745ef37521752b809993cd9b9476"
+  },
+  {
+    "category": "icons",
+    "id": "copperroot",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/copperroot",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/copperroot.png",
+    "sprite_guid": "bec11efcbec11efcbec11efcbec11efc",
+    "validation": "file verified",
+    "output_sha256": "e9151431a579b08af2a885d2e58ffe018f7598d8de25be041354f68a2e131726"
+  },
+  {
+    "category": "icons",
+    "id": "copperroot_seed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/copperroot_seed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/copperroot_seed.png",
+    "sprite_guid": "6795e32a6795e32a6795e32a6795e32a",
+    "validation": "file verified",
+    "output_sha256": "41e372ef67008858a613cf05039b20b74eee999041ee17165ec03dbf38f918b0"
+  },
+  {
+    "category": "icons",
+    "id": "crown_bladderweed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/crown_bladderweed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/crown_bladderweed.png",
+    "sprite_guid": "be4ecd14be4ecd14be4ecd14be4ecd14",
+    "validation": "file verified",
+    "output_sha256": "1f52982575d5f210543e49b3a7f26ed431a4f170128b79d705ee0105467383ce"
+  },
+  {
+    "category": "icons",
+    "id": "crown_bladderweed_pod",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/crown_bladderweed_pod",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/crown_bladderweed_pod.png",
+    "sprite_guid": "f5d9dc33f5d9dc33f5d9dc33f5d9dc33",
+    "validation": "file verified",
+    "output_sha256": "7572ff480ba4368f9766033a1a3dd296f9f1914b6e8a6dda80daf6451a7057e2"
   },
   {
     "category": "icons",
@@ -759,6 +1111,17 @@
   },
   {
     "category": "icons",
+    "id": "deeplamp_cap",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/deeplamp_cap",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deeplamp_cap.png",
+    "sprite_guid": "0736318e0736318e0736318e0736318e",
+    "validation": "file verified",
+    "output_sha256": "322c2d88c9dd92e8ff64a683e68ffecd587a82059e800bb0066f4779b57d3b7a"
+  },
+  {
+    "category": "icons",
     "id": "deepmantle",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "deepmantle",
@@ -791,6 +1154,17 @@
     "sprite_guid": "3389869d69f646f28097bdbc8fe4ee27",
     "validation": "file verified",
     "output_sha256": "d928cac2b853001d21dbdb60f236f1a4aa731ec635dc6b40250d36829697c78a"
+  },
+  {
+    "category": "icons",
+    "id": "deepsteel_guard",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/deepsteel_guard",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_guard.png",
+    "sprite_guid": "f68d73acf68d73acf68d73acf68d73ac",
+    "validation": "file verified",
+    "output_sha256": "4f79b79c8c7c1dbcdb7ea839cae2617c048d60ba3acd6defa184670f7ef01cd5"
   },
   {
     "category": "icons",
@@ -849,6 +1223,17 @@
   },
   {
     "category": "icons",
+    "id": "deepsteel_striker",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/deepsteel_striker",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/deepsteel_striker.png",
+    "sprite_guid": "8cd43e938cd43e938cd43e938cd43e93",
+    "validation": "file verified",
+    "output_sha256": "c32993e1c43f5df45f27541389d268684c033e3a04d9593f7973e40cc0d9b603"
+  },
+  {
+    "category": "icons",
     "id": "deepsteel_tiller",
     "source": "scripts/art/equipped_tool_prototype.py",
     "recipe": "equipped mesh render",
@@ -857,6 +1242,39 @@
     "sprite_guid": "317a5b3a348a42069bfb2b4705d2e244",
     "validation": "file verified",
     "output_sha256": "dd2b9fe9051fb1c848d06d7d2e7c162cb2385e74e18a2247096b0c4e20e77494"
+  },
+  {
+    "category": "icons",
+    "id": "dried_brine_lace",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/dried_brine_lace",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/dried_brine_lace.png",
+    "sprite_guid": "e8be2db9e8be2db9e8be2db9e8be2db9",
+    "validation": "file verified",
+    "output_sha256": "210eb6148b4b94b2be9607b384c299068abdda96b6ff25b244ccd34cc841e27c"
+  },
+  {
+    "category": "icons",
+    "id": "dried_kelp",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/dried_kelp",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/dried_kelp.png",
+    "sprite_guid": "4edb62964edb62964edb62964edb6296",
+    "validation": "file verified",
+    "output_sha256": "30ffac8dc8b52f1a92b4c503ad220948118a65a86a1d450b0ad380d124c24646"
+  },
+  {
+    "category": "icons",
+    "id": "dried_salt_buttons",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/dried_salt_buttons",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/dried_salt_buttons.png",
+    "sprite_guid": "36857ad536857ad536857ad536857ad5",
+    "validation": "file verified",
+    "output_sha256": "3d2d9a6feeb9850235751c7fbdf6797618bf78ec76810b58c37aef21e58d6018"
   },
   {
     "category": "icons",
@@ -1081,6 +1499,17 @@
   },
   {
     "category": "icons",
+    "id": "frost_dye",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/frost_dye",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/frost_dye.png",
+    "sprite_guid": "b133525db133525db133525db133525d",
+    "validation": "file verified",
+    "output_sha256": "8d3196507aa21fc49e4d8d581a0995ed19f451ea923d0e4bb37c216c1cc85d35"
+  },
+  {
+    "category": "icons",
     "id": "frost_shard",
     "source": "inventory_icon/frost_shard/Assets/Blockiverse/Art/Textures/Items/frost_shard.png",
     "receipt": "inventory_icon/frost_shard/approval.json",
@@ -1105,6 +1534,28 @@
   },
   {
     "category": "icons",
+    "id": "garden_compost",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/garden_compost",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/garden_compost.png",
+    "sprite_guid": "d19a20b3d19a20b3d19a20b3d19a20b3",
+    "validation": "file verified",
+    "output_sha256": "dc7e8f5a372d4c6bf2b7e745898d62049d32c058f0466a803709070b86518eb1"
+  },
+  {
+    "category": "icons",
+    "id": "garden_kit",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/garden_kit",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/garden_kit.png",
+    "sprite_guid": "a50eb56da50eb56da50eb56da50eb56d",
+    "validation": "file verified",
+    "output_sha256": "3b3c77aad32ba44830a187584bf9dad6ac2e69bc6c941e1974a16f99ea6ea808"
+  },
+  {
+    "category": "icons",
     "id": "glass_shard",
     "source": "inventory_icon/glass_shard/Assets/Blockiverse/Art/Textures/Items/glass_shard.png",
     "receipt": "inventory_icon/glass_shard/approval.json",
@@ -1117,6 +1568,39 @@
   },
   {
     "category": "icons",
+    "id": "glassleaf_eelgrass",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/glassleaf_eelgrass",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/glassleaf_eelgrass.png",
+    "sprite_guid": "a28b8c45a28b8c45a28b8c45a28b8c45",
+    "validation": "file verified",
+    "output_sha256": "0781b7f07149d8f49c37951e40a920a3b0cfbe34228700fc4ee7a27101c7fd25"
+  },
+  {
+    "category": "icons",
+    "id": "glassleaf_eelgrass_leaf",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/glassleaf_eelgrass_leaf",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/glassleaf_eelgrass_leaf.png",
+    "sprite_guid": "b2bbc7dab2bbc7dab2bbc7dab2bbc7da",
+    "validation": "file verified",
+    "output_sha256": "13eef002fec682d0a927aa74fbc8192e4b10ade4018c2b332934dd58752e4e39"
+  },
+  {
+    "category": "icons",
+    "id": "glazed_tile",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/glazed_tile",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/glazed_tile.png",
+    "sprite_guid": "f7db9bc9f7db9bc9f7db9bc9f7db9bc9",
+    "validation": "file verified",
+    "output_sha256": "2d4cface254845c1baa9f89d277c27fb478b66c0c3755b23d4826206045c0d0b"
+  },
+  {
+    "category": "icons",
     "id": "glowwick",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "glowwick",
@@ -1126,6 +1610,28 @@
     "sprite_guid": "c8abc3f8c8abc3f8c8abc3f8c8abc3f8",
     "validation": "file verified",
     "output_sha256": "1b0570816d02b96647c6dccb33696bbdf783c220885d660fb7b25ac8234ee16d"
+  },
+  {
+    "category": "icons",
+    "id": "goldcap_seed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/goldcap_seed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/goldcap_seed.png",
+    "sprite_guid": "ad6d224aad6d224aad6d224aad6d224a",
+    "validation": "file verified",
+    "output_sha256": "5a203231f69261845845a750a98213303a812b990ac92e48f4319e768eef0260"
+  },
+  {
+    "category": "icons",
+    "id": "goldcap_squash",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/goldcap_squash",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/goldcap_squash.png",
+    "sprite_guid": "0bd5cc780bd5cc780bd5cc780bd5cc78",
+    "validation": "file verified",
+    "output_sha256": "1c44bbeff3398223c04bf5618b45020a3bb77b7af503e85a1d51adb36ced4af6"
   },
   {
     "category": "icons",
@@ -1150,6 +1656,28 @@
     "sprite_guid": "f5584507f5584507f5584507f5584507",
     "validation": "file verified",
     "output_sha256": "9e538d8d58fd6bc9de52961545f9f933781d4666c8aed389daacd78ac9ef8352"
+  },
+  {
+    "category": "icons",
+    "id": "inkroot",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/inkroot",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/inkroot.png",
+    "sprite_guid": "07aafac807aafac807aafac807aafac8",
+    "validation": "file verified",
+    "output_sha256": "8a340c9f5609416ba485c532324cdc67710d796e18b85916df99d28992516bff"
+  },
+  {
+    "category": "icons",
+    "id": "inkroot_stem",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/inkroot_stem",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/inkroot_stem.png",
+    "sprite_guid": "d715ef38d715ef38d715ef38d715ef38",
+    "validation": "file verified",
+    "output_sha256": "f4fd7d5bc828229ca96ca089d5a41b0f05acd25056dc4d8aab4260a885b7e16e"
   },
   {
     "category": "icons",
@@ -1242,6 +1770,17 @@
   },
   {
     "category": "icons",
+    "id": "lake_pearl",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/lake_pearl",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/lake_pearl.png",
+    "sprite_guid": "282633df282633df282633df282633df",
+    "validation": "file verified",
+    "output_sha256": "f26dd1151788047100e6fc248b4daae756b37d0504be73e705002403d1cacfd6"
+  },
+  {
+    "category": "icons",
     "id": "leafmoss",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "leafmoss",
@@ -1251,6 +1790,28 @@
     "sprite_guid": "baebf9f3baebf9f3baebf9f3baebf9f3",
     "validation": "file verified",
     "output_sha256": "be0a40e7d984e675a2d7254aae6c85b2ebdb53831d2eff39130669f6cd196e4d"
+  },
+  {
+    "category": "icons",
+    "id": "loomflax",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/loomflax",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/loomflax.png",
+    "sprite_guid": "91949b5391949b5391949b5391949b53",
+    "validation": "file verified",
+    "output_sha256": "dad33335dc55a13c7c938bd3656187eeac061a193fe1e4e22bbbcf66459ab11f"
+  },
+  {
+    "category": "icons",
+    "id": "loomflax_seed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/loomflax_seed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/loomflax_seed.png",
+    "sprite_guid": "370e7952370e7952370e7952370e7952",
+    "validation": "file verified",
+    "output_sha256": "674ba8d23e8bb5c646fe41848faa9eac3c9a559cf0722a878806b511edc15c96"
   },
   {
     "category": "icons",
@@ -1338,6 +1899,39 @@
   },
   {
     "category": "icons",
+    "id": "mirror_fan",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/mirror_fan",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/mirror_fan.png",
+    "sprite_guid": "917bff31917bff31917bff31917bff31",
+    "validation": "file verified",
+    "output_sha256": "065042d4a51cd1a6830fd55f48a63a45dff035feead657717e05a99bdea58a8c"
+  },
+  {
+    "category": "icons",
+    "id": "mirror_fan_frond",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/mirror_fan_frond",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/mirror_fan_frond.png",
+    "sprite_guid": "483d450b483d450b483d450b483d450b",
+    "validation": "file verified",
+    "output_sha256": "a371c11c77210308f0e24b3d3110f5aeefd445180eb0dd2fa17811973789b8e4"
+  },
+  {
+    "category": "icons",
+    "id": "mirror_inlay",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/mirror_inlay",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/mirror_inlay.png",
+    "sprite_guid": "624b223d624b223d624b223d624b223d",
+    "validation": "file verified",
+    "output_sha256": "b184111976f0f8b9f03cb98783d1cc072ad0ddef54cdbd8c24ccb345c7d4ddb7"
+  },
+  {
+    "category": "icons",
     "id": "mirror_pane",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "mirror_pane",
@@ -1347,6 +1941,28 @@
     "sprite_guid": "29c47ce529c47ce529c47ce529c47ce5",
     "validation": "file verified",
     "output_sha256": "de6b0a34070c5cb4667ee4140fed1040d460e604fe3d54de79725c52a490bcc4"
+  },
+  {
+    "category": "icons",
+    "id": "net_float",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/net_float",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/net_float.png",
+    "sprite_guid": "727071c5727071c5727071c5727071c5",
+    "validation": "file verified",
+    "output_sha256": "11298ea4aea276d501280c3db7b176cd9fadc1e1ba73817f2a0fdd5589e82d77"
+  },
+  {
+    "category": "icons",
+    "id": "painted_tile",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/painted_tile",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/painted_tile.png",
+    "sprite_guid": "d42ab9e9d42ab9e9d42ab9e9d42ab9e9",
+    "validation": "file verified",
+    "output_sha256": "bd6aee12ed93b4acdaf9588378d27b1293c466917ea177e559c979664a073aee"
   },
   {
     "category": "icons",
@@ -1381,6 +1997,95 @@
     "sprite_guid": "1b10add6caa3454d9c5a17b5cc5c279b",
     "validation": "file verified",
     "output_sha256": "36a41733899d57596bdabc5dde3cf9190eff16dc28f3e64d524729fdc88f12cd"
+  },
+  {
+    "category": "icons",
+    "id": "pearl_inlay",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/pearl_inlay",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pearl_inlay.png",
+    "sprite_guid": "905a1729905a1729905a1729905a1729",
+    "validation": "file verified",
+    "output_sha256": "c235b460ede2c0cc10a4e27baff9880b0191e457ca6dc1a31ddb95541bdbc959"
+  },
+  {
+    "category": "icons",
+    "id": "pearlwort",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/pearlwort",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pearlwort.png",
+    "sprite_guid": "682eec90682eec90682eec90682eec90",
+    "validation": "file verified",
+    "output_sha256": "1991c95346b1de2cf1f47a8defdaf605c1760303649d352e1c0ba22b44b31cb7"
+  },
+  {
+    "category": "icons",
+    "id": "pearlwort_tips",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/pearlwort_tips",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pearlwort_tips.png",
+    "sprite_guid": "2e5ae9992e5ae9992e5ae9992e5ae999",
+    "validation": "file verified",
+    "output_sha256": "b2625db0bcdb10f8802c328100e8bcf4b9b2efba28adeb76df31d2d9720ede27"
+  },
+  {
+    "category": "icons",
+    "id": "pebblewort",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/pebblewort",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pebblewort.png",
+    "sprite_guid": "4be874574be874574be874574be87457",
+    "validation": "file verified",
+    "output_sha256": "09ede043faabc37ba0886542864acbe5843ea8e9247eb7359eb2647243bf134d"
+  },
+  {
+    "category": "icons",
+    "id": "pebblewort_leaves",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/pebblewort_leaves",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pebblewort_leaves.png",
+    "sprite_guid": "ac5f8cd5ac5f8cd5ac5f8cd5ac5f8cd5",
+    "validation": "file verified",
+    "output_sha256": "7a9e19359828ea56246a29db1d9dd6d49bba9ccff28ac9201c6836c5bb87ef63"
+  },
+  {
+    "category": "icons",
+    "id": "planting_peg",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/planting_peg",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/planting_peg.png",
+    "sprite_guid": "983910a2983910a2983910a2983910a2",
+    "validation": "file verified",
+    "output_sha256": "783685c6cd21c529cc8d87c6cf84de2eaa2279db0228af1161e49f357235d64c"
+  },
+  {
+    "category": "icons",
+    "id": "pond_basket",
+    "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
+    "block": "pond_basket",
+    "texture": "Assets/Blockiverse/Art/Textures/Blocks/TextureSets/grove/blockiverse_block_atlas.png",
+    "recipe": "block geometry render",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/pond_basket.png",
+    "sprite_guid": "507d4ac5507d4ac5507d4ac5507d4ac5",
+    "validation": "file verified",
+    "output_sha256": "82cd72775c5d92b75bab8d8a2e81f6daeb3c847296fbcfc359514239a43e9b9f"
+  },
+  {
+    "category": "icons",
+    "id": "potters_ochre",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/potters_ochre",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/potters_ochre.png",
+    "sprite_guid": "f423cec6f423cec6f423cec6f423cec6",
+    "validation": "file verified",
+    "output_sha256": "da29ec2f75a6798ee97afe5b29a87d41be5fb26f3809e193e0508a0b3feda409"
   },
   {
     "category": "icons",
@@ -1515,6 +2220,17 @@
   },
   {
     "category": "icons",
+    "id": "reedwood_guard",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/reedwood_guard",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_guard.png",
+    "sprite_guid": "5af3c7135af3c7135af3c7135af3c713",
+    "validation": "file verified",
+    "output_sha256": "1b6cc9e8cb2e4ee6828b35d8c8c33edde788840a3217ce2aca564cff4e33a1a3"
+  },
+  {
+    "category": "icons",
     "id": "reedwood_knife",
     "source": "scripts/art/equipped_tool_prototype.py",
     "recipe": "equipped mesh render",
@@ -1570,6 +2286,17 @@
   },
   {
     "category": "icons",
+    "id": "reedwood_striker",
+    "source": "scripts/art/generate-art-assets.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/reedwood_striker",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/reedwood_striker.png",
+    "sprite_guid": "2385570f2385570f2385570f2385570f",
+    "validation": "file verified",
+    "output_sha256": "613bf92e1d6a49326cea1ff35d5672bb01049f033135cd62b6cf93135fdbd625"
+  },
+  {
+    "category": "icons",
     "id": "reedwood_tiller",
     "source": "scripts/art/equipped_tool_prototype.py",
     "recipe": "equipped mesh render",
@@ -1593,6 +2320,39 @@
   },
   {
     "category": "icons",
+    "id": "ridge_mica",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/ridge_mica",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/ridge_mica.png",
+    "sprite_guid": "077db030077db030077db030077db030",
+    "validation": "file verified",
+    "output_sha256": "adf45ca2602a7481176d5ece8c5a5eddc5e599ea4d3951c9200401902e7f1983"
+  },
+  {
+    "category": "icons",
+    "id": "rime_turnip",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/rime_turnip",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rime_turnip.png",
+    "sprite_guid": "e11a3b13e11a3b13e11a3b13e11a3b13",
+    "validation": "file verified",
+    "output_sha256": "f859f94dbec2faaa850f419de01c8ad5ff2dfd57409fcdb896abd53eea2c711f"
+  },
+  {
+    "category": "icons",
+    "id": "rime_turnip_seed",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/rime_turnip_seed",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/rime_turnip_seed.png",
+    "sprite_guid": "e6027762e6027762e6027762e6027762",
+    "validation": "file verified",
+    "output_sha256": "8cb017fafa53b5f31d6b6a996b2834514e37f21e9a37aa29a2eb223790de314c"
+  },
+  {
+    "category": "icons",
     "id": "river_silt",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "river_silt",
@@ -1602,6 +2362,39 @@
     "sprite_guid": "4a27693d4a27693d4a27693d4a27693d",
     "validation": "file verified",
     "output_sha256": "436bc35c949f4b9f3de7fa2217d63b69c40764a730aed04f27a6424fbef0eda0"
+  },
+  {
+    "category": "icons",
+    "id": "roasted_copperroot",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/roasted_copperroot",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/roasted_copperroot.png",
+    "sprite_guid": "70462dd570462dd570462dd570462dd5",
+    "validation": "file verified",
+    "output_sha256": "ca6cf5a4865e03de42a6bf9aa0b629ddf4d6456d84738412e12342a33bed7dfb"
+  },
+  {
+    "category": "icons",
+    "id": "roasted_squash",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/roasted_squash",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/roasted_squash.png",
+    "sprite_guid": "db7d0932db7d0932db7d0932db7d0932",
+    "validation": "file verified",
+    "output_sha256": "b55b8058265ecfffa86a8147a753f9b7dbd01c482328299845e3846b953cc8f9"
+  },
+  {
+    "category": "icons",
+    "id": "roasted_turnip",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/roasted_turnip",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/roasted_turnip.png",
+    "sprite_guid": "6a1dc7096a1dc7096a1dc7096a1dc709",
+    "validation": "file verified",
+    "output_sha256": "dd3b84d07ff1c39cfb19be8005f20c6f12f17cb4a4e77537cf3a338fce11a421"
   },
   {
     "category": "icons",
@@ -1706,6 +2499,39 @@
   },
   {
     "category": "icons",
+    "id": "route_board",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/route_board",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/route_board.png",
+    "sprite_guid": "383ff78f383ff78f383ff78f383ff78f",
+    "validation": "file verified",
+    "output_sha256": "ac7c33fbce160a6304b62c8bcda9a6dc555ba5dbe820a0662c613ea709c6c380"
+  },
+  {
+    "category": "icons",
+    "id": "salt_buttons",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/salt_buttons",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/salt_buttons.png",
+    "sprite_guid": "bef1c944bef1c944bef1c944bef1c944",
+    "validation": "file verified",
+    "output_sha256": "590411a90b845239c7342dd80925a72e9d6358a593b293ee61a1fcb871fd4e2c"
+  },
+  {
+    "category": "icons",
+    "id": "salt_buttons_beads",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/salt_buttons_beads",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/salt_buttons_beads.png",
+    "sprite_guid": "84b0b94a84b0b94a84b0b94a84b0b94a",
+    "validation": "file verified",
+    "output_sha256": "9f836d486c809fbf4326281c3194ae1fce8723abb3d15671a6ed3934a1858042"
+  },
+  {
+    "category": "icons",
     "id": "sapling",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "sapling",
@@ -1715,6 +2541,39 @@
     "sprite_guid": "18225efdad1d4fa0b346c60e1605312d",
     "validation": "file verified",
     "output_sha256": "6a935bbcd223485e396d15e7cf73861ae944cde4a00300eab97fbe562b615e02"
+  },
+  {
+    "category": "icons",
+    "id": "scarlet_brinebrush",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/scarlet_brinebrush",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/scarlet_brinebrush.png",
+    "sprite_guid": "e52d2eeae52d2eeae52d2eeae52d2eea",
+    "validation": "file verified",
+    "output_sha256": "5c96d5c12db50193e728854320a42c75c7e0f3ecc6dd6b9a36652271cd6196ba"
+  },
+  {
+    "category": "icons",
+    "id": "scarlet_brinebrush_branch",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/scarlet_brinebrush_branch",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/scarlet_brinebrush_branch.png",
+    "sprite_guid": "8f9908958f9908958f9908958f990895",
+    "validation": "file verified",
+    "output_sha256": "2c22a1ee78a625d598a449a19550596fc9973d3e8aee24924bc6b4dfadcd499f"
+  },
+  {
+    "category": "icons",
+    "id": "scarlet_dye",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/scarlet_dye",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/scarlet_dye.png",
+    "sprite_guid": "6ba666c06ba666c06ba666c06ba666c0",
+    "validation": "file verified",
+    "output_sha256": "78a7d7935371c01cd8da9e316d38445aa98667ca236cf4f12e90f2ae37b6d636"
   },
   {
     "category": "icons",
@@ -1739,6 +2598,28 @@
     "sprite_guid": "b46e2924b46e2924b46e2924b46e2924",
     "validation": "file verified",
     "output_sha256": "419c1bcb0eb6146d43991803445e99cf77c4d0204d9bb09a9c62cf11ce69ee4f"
+  },
+  {
+    "category": "icons",
+    "id": "silt_fan",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/silt_fan",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/silt_fan.png",
+    "sprite_guid": "3dab198e3dab198e3dab198e3dab198e",
+    "validation": "file verified",
+    "output_sha256": "1b72a1b86ffbd8c4ac69d2660c8af41960d480ea31c06658a9c07f78e3e86563"
+  },
+  {
+    "category": "icons",
+    "id": "silt_fan_clipping",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/silt_fan_clipping",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/silt_fan_clipping.png",
+    "sprite_guid": "ebe6f960ebe6f960ebe6f960ebe6f960",
+    "validation": "file verified",
+    "output_sha256": "f35e08d46df9d59f1587c475e902b82e5580d7bdc540a686c163628c1b9e9f98"
   },
   {
     "category": "icons",
@@ -1811,6 +2692,17 @@
     "sprite_guid": "9cd9ffac9cd9ffac9cd9ffac9cd9ffac",
     "validation": "file verified",
     "output_sha256": "0ae7dfdf8d2f21feddc8e3f3dabf6d1ac8425de85d564bcae2711bfe5cd58df7"
+  },
+  {
+    "category": "icons",
+    "id": "spring_stew",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/spring_stew",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/spring_stew.png",
+    "sprite_guid": "fe3c64c6fe3c64c6fe3c64c6fe3c64c6",
+    "validation": "file verified",
+    "output_sha256": "320e3917703c1519096a5755b3eb3ece95cbf59d69ece2ec0f744ceea11b0f71"
   },
   {
     "category": "icons",
@@ -1975,6 +2867,17 @@
   },
   {
     "category": "icons",
+    "id": "tassel_trim",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/tassel_trim",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/tassel_trim.png",
+    "sprite_guid": "4a7f65164a7f65164a7f65164a7f6516",
+    "validation": "file verified",
+    "output_sha256": "264f2836a1d92d0402e889417bbe7425b6ba80da0128c688fc899c655cf4019f"
+  },
+  {
+    "category": "icons",
     "id": "thornbrush",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "thornbrush",
@@ -1984,6 +2887,28 @@
     "sprite_guid": "a0a78721a0a78721a0a78721a0a78721",
     "validation": "file verified",
     "output_sha256": "90302f9d0bddf06712dbcbb75a6bf36c0bede6be8da600db2f44415d3f67a3d7"
+  },
+  {
+    "category": "icons",
+    "id": "tide_kelp",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/tide_kelp",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/tide_kelp.png",
+    "sprite_guid": "4d3cbf424d3cbf424d3cbf424d3cbf42",
+    "validation": "file verified",
+    "output_sha256": "3a91fb82a1df67604579a3cc4bce6ae566c97ad0d7bb2059fc63e38038f0f47f"
+  },
+  {
+    "category": "icons",
+    "id": "tide_kelp_blade",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/tide_kelp_blade",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/tide_kelp_blade.png",
+    "sprite_guid": "e731cd63e731cd63e731cd63e731cd63",
+    "validation": "file verified",
+    "output_sha256": "16a621df47402dd18a9997509b300e6c9f1eaf0fdd0ed8bb3146462c35f3f94e"
   },
   {
     "category": "icons",
@@ -2011,6 +2936,17 @@
   },
   {
     "category": "icons",
+    "id": "violet_ink",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/violet_ink",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/violet_ink.png",
+    "sprite_guid": "7d005f607d005f607d005f607d005f60",
+    "validation": "file verified",
+    "output_sha256": "a81ad5953e91484dd3009a72d96e7afdd3272f0de68bca5ff1dbacff92f0e8d2"
+  },
+  {
+    "category": "icons",
     "id": "warm_granite",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "warm_granite",
@@ -2035,6 +2971,17 @@
   },
   {
     "category": "icons",
+    "id": "waterproof_stake_lamp",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/waterproof_stake_lamp",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/waterproof_stake_lamp.png",
+    "sprite_guid": "87f1dd2387f1dd2387f1dd2387f1dd23",
+    "validation": "file verified",
+    "output_sha256": "c4257b77fa62b5ed4c0510344428f64c21c691121e3578ac333889a0e7c52615"
+  },
+  {
+    "category": "icons",
     "id": "white_limestone",
     "source": "Assets/Blockiverse/Scripts/Gameplay/ChunkMeshBuilder.cs",
     "block": "white_limestone",
@@ -2044,6 +2991,28 @@
     "sprite_guid": "08d2240c08d2240c08d2240c08d2240c",
     "validation": "file verified",
     "output_sha256": "fa31355a8be3d0ea879b0e1b5070ccea2a033e2834cb4254cfb0347d40621ba7"
+  },
+  {
+    "category": "icons",
+    "id": "windglass",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/windglass",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/windglass.png",
+    "sprite_guid": "23d8656823d8656823d8656823d86568",
+    "validation": "file verified",
+    "output_sha256": "622ee584dca48734dff011842c2b14f3301ed19732f7a8868fb7dd932425f699"
+  },
+  {
+    "category": "icons",
+    "id": "windglass_inlay",
+    "source": "scripts/art/living_icons.py",
+    "parameters": "scripts/art/generate-art-assets.py#ITEMS/windglass_inlay",
+    "recipe": "generated inventory icon",
+    "destination": "Assets/Blockiverse/Art/Textures/Items/windglass_inlay.png",
+    "sprite_guid": "cd6dafdecd6dafdecd6dafdecd6dafde",
+    "validation": "file verified",
+    "output_sha256": "fa685d1aa5d3f229b0cbf42fbb96fd737d5f59aa8b766e1442d31cdf4bea0e93"
   },
   {
     "category": "icons",

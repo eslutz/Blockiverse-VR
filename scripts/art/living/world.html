@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blockiverse · Living world playtests</title>
+<style>
+:root{color-scheme:dark;--gold:#f4cc8e;--mint:#a6e5d1;--ink:#fff9ef;--dim:#bfd2ce;--line:#426366;--deep:#11282b;--edge:#203f42}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 17% 0,#23484b,transparent 62%),#0f2226;color:var(--ink);min-height:100vh;font:17px/1.45 Body,system-ui,sans-serif}
+header,.layout,.line,.tabs,.controls,.nav,.state,.legend,.readout,.label{display:flex;align-items:center}
+main,header,footer{width:min(1310px,93%);margin:0 auto}
+header{justify-content:space-between;min-height:68px;gap:20px;border-bottom:1px solid var(--line)}
+.brand{letter-spacing:.18em;font-size:14px;font-weight:600;color:var(--gold)}
+.nav{gap:21px;font-weight:600;flex-wrap:wrap;justify-content:flex-end}
+.nav .film{color:var(--gold);white-space:nowrap}
+.nav .film:hover{text-decoration:underline}
+a,button,input,select{font:inherit;color:inherit}
+a{color:var(--mint);text-underline-offset:3px}
+.nav a{text-decoration:none}
+a:hover{color:var(--gold)}
+button,select,a,summary{cursor:pointer}
+button,select{border:1px solid var(--line);background:#183337;border-radius:7px;min-height:43px;padding:8px 15px;font-size:16px;font-weight:600}
+button:disabled{cursor:default;opacity:.42}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:not(:disabled):hover,select:hover{border-color:var(--mint);color:var(--mint)}
+input[type=range]{accent-color:var(--mint);min-height:28px;cursor:pointer;margin:0;width:100%}
+.primary,.primary:hover:not(:disabled),button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:var(--deep)}
+h1,h2,h3,blockquote{font-family:Slab,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,3.3vw,49px);letter-spacing:-.025em;margin:18px 0 10px}
+h2{font-size:clamp(29px,3vw,41px);margin:4px 0 9px}
+h3{margin:3px 0 14px;font-size:25px}
+p{margin:5px 0 14px;color:var(--dim)}
+.line{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tabs{gap:8px;flex-wrap:wrap}
+.tabs button{border:0;background:none;color:var(--dim);border-radius:0;border-bottom:3px solid transparent}
+.tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.layout{margin:17px 0 24px;gap:25px;align-items:stretch}
+.rail{flex:0 0 304px}
+.rail select{width:100%;font-size:18px}
+.rail .label{color:var(--mint);padding-bottom:5px}
+.label,.tag{font-weight:600;font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);gap:10px}
+.pills{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:13px 0 17px}
+.pills button{padding:7px 6px;font-size:15px;line-height:1.15}
+.hint{color:var(--dim);font-size:15px;margin:11px 0}
+.rail .toggle{display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer}
+.rail .toggle input{accent-color:var(--mint);width:18px;height:18px}
+.stage{padding:24px 27px;min-width:0;flex:1;background:linear-gradient(140deg,#254549,#122e32 79%);border:1px solid var(--line);border-radius:12px}
+.controls{gap:11px;flex-wrap:wrap}
+.controls button{font-size:16px}
+.step{display:flex;align-items:center;gap:12px;margin-top:14px}
+.step span{white-space:nowrap;color:var(--dim);font-variant-numeric:tabular-nums}
+.card{display:grid;grid-template-columns:minmax(160px,28%) minmax(0,1fr);gap:24px;align-items:center}
+.art{border-radius:50% 50% 16px 16px;background:radial-gradient(ellipse at center,#426568,#18373c);position:relative;overflow:hidden}
+.art:after{position:absolute;inset:7px;content:"";border-radius:inherit;border:1px solid #d7b87b52}
+.art img{position:relative;z-index:1;width:100%;height:auto;display:block;max-height:370px;object-fit:contain}
+.art.creature{border-radius:50%;background:#e8e0cf}
+.art.plant{padding:18%;background:radial-gradient(#3c7881,#143e49);border-radius:50%}
+.art.plant img{image-rendering:pixelated}
+.state{align-items:flex-start;gap:20px;padding:15px 0 7px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:16px}
+.state div{flex:1 1 110px}
+.state div:last-child{flex-grow:2}
+.state b,.state span{display:block}
+.state span,.minor{color:var(--dim);font-size:14px}
+.state b{font-size:18px;line-height:1.24;margin-top:3px}
+blockquote{margin:18px 0;font-size:clamp(23px,2.35vw,34px);color:var(--ink);line-height:1.18;min-height:2.36em}
+#speaker{color:var(--mint)}
+#action{color:var(--gold);font-weight:600}
+.log{margin:10px 0;border-top:1px solid var(--line);padding-top:12px}
+.log select{display:block;width:100%}
+.rail small{display:block;color:var(--dim);margin:7px 0}
+.tags{display:flex;gap:17px;margin:14px 0 0;font-size:15px;flex-wrap:wrap}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:14px;padding:13px 0 34px}
+details{margin-top:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.meter{margin:22px 0 15px}
+.meter .line{margin-bottom:6px}
+.meter output{font-size:23px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--gold)}
+.preset{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+.preset button{padding:6px 11px;min-height:37px}
+.trail{margin:17px 0 8px;display:grid;grid-template-columns:repeat(7,1fr);border-radius:10px;overflow:hidden;border:1px solid #61817f}
+.tile{position:relative;min-height:78px;background:#d1b278;border-right:1px solid #132c35;display:grid;place-items:center}
+.tile:last-child{border-right:0}
+.tile.stone{background:repeating-linear-gradient(113deg,#384d4e,#384d4e 7px,#304749 7px,#304749 13px)}
+.tile b{border-radius:50%;display:grid;place-items:center;background:#fff3d1;color:#263d39;min-width:36px;height:36px;font-size:14px;box-shadow:0 4px 12px #0003}
+.tile img{width:100%;height:55px;display:block;background:#f1f2debf;object-fit:contain;border-radius:4px}
+.tile small{font:600 11px Body,system-ui;color:#fff;position:absolute;padding:0 4px;left:2px;bottom:2px;border-radius:4px;background:#142f32ce}
+.legend{gap:10px;font-size:14px;color:var(--dim);justify-content:space-between}
+.notice{padding:14px 16px;background:#123034;border-left:3px solid var(--mint);color:var(--mint);border-radius:4px;margin-top:14px;font-size:17px}
+.notice.no{color:var(--gold);border-color:var(--gold)}
+.matrix{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin-top:10px}
+.matrix button{border-radius:3px;padding:0;min-height:18px;background:#36595a;border:1px solid #476766}
+.matrix button.yes{background:#83cfb2;border-color:#83cfb2}
+.matrix button[aria-pressed=true]{border:2px solid var(--gold);box-shadow:0 0 0 1px #ffeac7}
+.grow{padding-top:15px;margin-top:16px;border-top:1px solid var(--line)}
+.grow p{font-size:16px}
+@media(max-width:1080px){
+ .rail{flex-basis:252px}.stage{padding:20px}.card{gap:19px;grid-template-columns:26% auto}.layout{gap:17px}
+ .pills button{font-size:14px}.line{gap:5px}
+}
+@media(max-width:820px){
+ .layout{flex-direction:column}.rail{flex-basis:auto}.pills{grid-template-columns:repeat(auto-fit,minmax(119px,1fr))}
+ .rail .tools{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.meter{margin:4px 0 10px}
+ .stage{padding:16px}.rail p{margin-bottom:6px}.nav{gap:11px;font-size:15px}.card{grid-template-columns:24% 1fr;gap:15px}
+ h1{margin-bottom:4px}.controls{gap:7px}.controls button{padding:7px 9px;font-size:15px}
+}
+@media(max-width:540px){
+ .line{gap:3px}header{min-height:55px;gap:8px}.brand{font-size:12px}.nav a:last-child{display:none}
+ .rail .tools{display:block}.tabs{gap:1px}.tabs button{font-size:15px;padding:7px 9px}
+ .layout{gap:12px;margin-top:10px}.stage{padding:15px}h2{font-size:28px}
+ .card{grid-template-columns:minmax(76px,27%) minmax(0,1fr);gap:12px}
+ .card>div:nth-child(2){display:contents}.info{grid-column:2}.speech{grid-column:1/-1}
+ .art img{max-height:160px}.art .portrait{min-height:113px}
+ blockquote{margin:12px 0;font-size:23px}.pills{margin:8px 0}
+ .tag,.label{font-size:12px}.state{gap:13px}
+ .tile{min-height:65px}.tile img{height:43px}.tile small{font-size:10px}
+ .tile b{min-width:29px;height:29px;font-size:12px}.matrix button{min-height:17px}
+ .nav{font-size:14px}.legend{font-size:12px}
+ .hint{font-size:14px}.tags{margin:8px 0}
+}
+</style></head>
+<body>
+<header><div class="brand">BLOCKIVERSE</div><nav class="nav"><a id="walk" class="film" hidden aria-label="Watch the 18-second Unity walkthrough" title="Watch the Unity walkthrough">▶ 18 s</a><a id="journal" href="Journal.html">Journal</a><a href="Lineup.html">3D lineup</a><a href="Voices.html">Voices</a></nav></header>
+<main>
+<div class="line"><h1>Living world playtests</h1><div class="tabs" aria-label="Scenarios">
+<button id="bonds">Relationships</button><button id="night">Light &amp; retreat</button><button id="beds">Water gardens</button></div></div>
+<div class="layout">
+<section class="rail"><label for="subject" class="label" id="who"></label><select id="subject"></select>
+<div id="settings"></div></section>
+<section class="stage" id="stage"></section>
+</div>
+</main>
+<footer>These examples replay game logic captured in Unity on a test map. They use no player data and cannot change a save.
+<details><summary>About these examples</summary><p id="proof"></p><p>The voices are locally synthesized with Kokoro. Romantic examples use simulated adult solo eligibility in a test fixture. Eligibility in a game session comes from the platform. This viewer has no microphone or live conversation service.</p><pre id="licenses"></pre></details></footer>
+<script>
+'use strict';
+const data=/* GAME_DATA */;
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+if(data.walk){$('walk').href=data.walk;$('walk').hidden=false}
+for(const [family,weight,src] of data.faces){
+ const face=new FontFace(family,'url('+src+')',{weight:String(weight)});
+ document.fonts.add(face);face.load().catch(()=>{});
+}
+$('licenses').textContent=Object.values(data.licenses).join('\n\n');
+$('proof').textContent=data.paths.length+' conversations, '+data.encounters.length+' lighting trials and '+data.plants.length+' complete water garden cycles. The lighting controls replay the positions and actions of a single creature after its first warning. Growth checks include one measure of compost per stage.';
+const lists={
+ bonds:[...new Set(data.paths.map(p=>p.resident))],
+ night:[...new Set(data.encounters.map(p=>p.id))],
+ beds:data.plants.map(p=>p.id)
+};
+const vars={
+ bonds:{label:'Resident',name:k=>data.actors[k]},
+ night:{label:'Night creature',name:k=>data.actors[k]},
+ beds:{label:'Submerged plant',name:k=>data.species[k]}
+};
+let mode,key,track=0,cursor=0,tracks,clip,interval,autoVoice=true;
+const choices=(items,selected)=>items.map(([value,label])=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>').join('');
+const stats=items=>items.map(([label,value])=>'<div><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join('');
+const tags=(id,living)=>'<div class="tags"><a href="Journal.html#'+(mode==='beds'?'underwater-vegetation/':'')+id+'">Journal entry</a>'+(mode!=='beds'?'<a href="Inspect.html#'+id+':0">3D model</a>':'')+(living?'<a href="Voices.html#'+id+'">All lines</a>':'')+'</div>';
+function hush(){
+ if(clip)clip.pause();
+ clip=null;
+ if($('speak'))$('speak').textContent='▶ Play line';
+}
+function pause(){
+ clearInterval(interval);interval=undefined;
+ if($('replay'))$('replay').textContent='▶ Replay';
+}
+function stop(){hush();pause()}
+function sound(src){
+ hush();
+ const audio=new Audio(src);clip=audio;
+ if($('speak'))$('speak').textContent='■ Stop';
+ audio.addEventListener('ended',()=>{if(audio===clip)hush()},{once:true});
+ audio.play().catch(()=>{if(clip===audio){hush();if($('speak'))$('speak').textContent='Retry line'}});
+}
+function panel(id){
+ const target=id||lists.bonds[0];
+ mode=Object.keys(lists).find(k=>lists[k].includes(target))||'bonds';
+ stop();key=lists[mode].includes(target)?target:lists.bonds[0];cursor=0;track=0;
+ for(const name of Object.keys(lists))$(name).setAttribute('aria-pressed',String(name===mode));
+ $('journal').href='Journal.html#'+(mode==='beds'?'underwater-vegetation/':'')+key;
+ $('who').textContent=vars[mode].label;
+ $('subject').innerHTML=choices(lists[mode].map(k=>[k,vars[mode].name(k)]),key);
+ document.title=vars[mode].name(key)+' · Living world';
+ if(mode==='bonds')stories();else if(mode==='night')night();else bed();
+}
+function stories(){
+ tracks=data.paths.filter(t=>t.resident===key);
+ $('settings').innerHTML='<div class="pills">'+tracks.map((t,i)=>'<button data-index="'+i+'">'+esc(t.title)+'</button>').join('')+'</div><p id="storyIntro"></p><div class="log"><label for="act" class="label">Jump to a moment</label><select id="act"></select></div><label class="toggle"><input type="checkbox" id="read"'+(autoVoice?' checked':'')+'> Play each new line</label>';
+ $('stage').innerHTML='<div class="card"><div class="art"><img class="portrait" id="figure" alt=""></div><div><div class="info"><div class="tag" id="when"></div><h2 id="speaker"></h2><div id="action"></div></div><div class="speech"><blockquote id="words" aria-live="polite"></blockquote><div class="controls"><button id="speak" class="primary"></button><button id="back">Previous</button><button id="forward">Next moment</button></div><div class="step"><input type="range" min="0" id="slide" aria-label="Conversation position"><span id="counter"></span></div></div></div></div><div class="state" id="reaction"></div><div id="links"></div>';
+ $('read').onchange=()=>{autoVoice=$('read').checked;if(!autoVoice)hush()};
+ $('settings').querySelectorAll('button').forEach(b=>b.onclick=()=>{track=Number(b.dataset.index);setStory()});
+ $('back').onclick=()=>step(cursor-1,true);
+ $('forward').onclick=()=>step(cursor+1,true);
+ $('slide').oninput=()=>step(Number($('slide').value),false);
+ $('slide').onchange=()=>step(Number($('slide').value),true);
+ $('act').onchange=()=>step(Number($('act').value),true);
+ $('speak').onclick=()=>clip?hush():sound(data.speech[tracks[track].steps[cursor].take]);
+ setStory();
+}
+function setStory(){
+ const entry=tracks[track];
+ $('storyIntro').textContent=entry.intro;
+ $('act').innerHTML=choices(entry.steps.map((s,i)=>[i,(i+1)+'. '+s.action]),0);
+ $('settings').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.index)===track)));
+ $('slide').max=entry.steps.length-1;
+ step(0,false);
+}
+function step(index,play){
+ const seq=tracks[track].steps;
+ if(index<0||index>=seq.length)return;
+ hush();cursor=index;const s=seq[cursor];
+ $('words').textContent='“'+s.caption+'”';
+ $('figure').src=data.art[s.id];$('figure').alt=data.actors[s.id];
+ $('speaker').textContent=data.actors[s.id];
+ $('when').textContent='Day '+s.day+'   /   '+tracks[track].title;
+ $('action').textContent=s.action;
+ $('act').value=cursor;$('slide').value=cursor;
+ $('counter').textContent=(cursor+1)+' / '+seq.length;
+ $('back').disabled=cursor===0;$('forward').disabled=cursor===seq.length-1;
+ $('reaction').innerHTML=stats([['Mood',s.mood],['Feelings',s.standing],['Relationship',s.arrangement],['Stall offer',s.offer]]);
+ $('links').innerHTML=tags(s.id,true);
+ if(play&&autoVoice)sound(data.speech[s.take]);
+}
+
+function meter(id,label,value,max){
+ return '<div class="meter"><div class="line"><label for="'+id+'">'+label+'</label><output id="'+id+'Value">'+value+'</output></div><input id="'+id+'" type="range" min="0" max="'+max+'" value="'+value+'"></div>';
+}
+function slider(id,update){
+ $(id).oninput=()=>{$(id+'Value').textContent=$(id).value;update()};
+}
+function night(){
+ $('settings').innerHTML=meter('brightness','Light after the warning',9,15)+
+ '<div class="preset"><button data-n="3">Dark</button><button data-n="5">Dim</button><button data-n="12">Bright</button></div>'+
+ '<label class="toggle"><input id="shade" type="checkbox" checked> Open route to shade</label>'+
+ '<p class="hint">The creature starts in darkness one block away. Change the light during the warning, then replay the encounter. With the exit closed, the player and walls block all routes.</p>';
+ $('stage').innerHTML='<div class="card"><div class="art creature"><img id="figure" alt=""></div><div><div class="info"><span class="tag">Light &amp; retreat</span><h2>'+esc(data.actors[key])+'</h2><div id="where"></div></div><div class="speech"><div class="notice" id="outcome" aria-live="polite"></div></div></div></div>'+
+ '<div class="trail" id="cells" aria-label="Movement across seven blocks"></div><div class="legend"><span>Player at left · Cell numbers show light</span><span id="position"></span></div>'+
+ '<div class="step"><input id="slide" type="range" aria-label="Encounter time" min="0"><span id="clock"></span></div>'+
+ '<div class="line"><div class="controls"><button id="replay" class="primary">▶ Replay</button><button id="warn">Warning call</button><button id="recoil">Recoil sound</button></div><b id="behavior"></b></div>'+tags(key,false);
+ $('figure').src=data.art[key];$('figure').alt=data.actors[key];
+ let run,pos;
+ function frame(i){
+  pos=i;
+  const f=run.frames[pos];
+  $('clock').textContent='Tick '+f.tick;
+  $('behavior').textContent=f.action==='Telegraph'?'Warning':f.action;
+  $('position').textContent=f.x+(f.x===1?' block away':' blocks away');
+  $('slide').value=pos;
+  $('cells').innerHTML=Array.from({length:7},(_,col)=>{
+   const block=!run.hasRefuge&&col>=(run.motion==='Glide'?3:2);
+   const level=col>=4&&run.hasRefuge?2:(i===0?0:run.light);
+   const bg=block?'':'style="background:hsl('+(level<5?'195 32% '+(22+level*2):'38 64% '+(35+level*2.7))+'%)"';
+   return '<div class="tile '+(block?'stone':'')+'" '+bg+'>'+(block?'':(f.x===col?'<img id="pawn" alt="">':col===0?'<b>You</b>':'')+'<small>'+level+'</small>')+'</div>';
+  }).join('');
+  $('pawn').src=data.art[key];
+ }
+ function choose(){
+  stop();
+  run=data.encounters.find(r=>r.id===key&&r.hasRefuge===$('shade').checked&&r.light===Number($('brightness').value));
+  $('where').textContent=run.habitat;
+  $('slide').max=run.frames.length-1;
+  const actions=run.frames.map(f=>f.action);
+  const outcome=actions.includes('Strike')?'The warning completes and the creature strikes. Bring the light up to 5 to interrupt it.':
+   actions.includes('Hesitate')?'The creature hesitates. The pending strike is canceled. At 6 it will try to get away.':
+   actions.includes('Retreat')?'The creature recoils, reaches shade and waits. Light causes no damage.':
+   'There is no escape route. The creature recoils and cowers in place. Light causes no damage.';
+  $('outcome').textContent=outcome;
+  frame(run.frames.length-1);
+ }
+ $('warn').onclick=()=>sound(data.calls[key]);
+ $('recoil').onclick=()=>sound(data.calls[key+'_recoil']);
+ $('slide').oninput=()=>{pause();frame(Number($('slide').value))};
+ $('replay').onclick=()=>{
+   if(interval){pause();return}
+   if(pos===run.frames.length-1)frame(0);
+   $('replay').textContent='Pause';
+   interval=setInterval(()=>{frame(pos+1);if(pos===run.frames.length-1)pause()},320);
+ };
+ slider('brightness',choose);
+ $('settings').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{
+   $('brightness').value=b.dataset.n;$('brightness').oninput();
+ });
+ $('shade').onchange=choose;
+ choose();
+}
+function bed(){
+ const p=data.plants.find(row=>row.id===key);
+ const count=p.lightAtDepth.length/2;
+ const water=['Freshwater','Brine'];
+ $('settings').innerHTML='<label class="label" for="water">Water</label><select id="water">'+choices(water.map(n=>[n,n]),p.water)+'</select>'+
+ '<div class="tools">'+meter('depth','Depth in blocks',p.minDepth,count-1)+meter('sun','Light',p.minLight,15)+'</div>'+
+ '<button id="ideal">Restore growing conditions</button><p class="hint">Change the water, depth or light. The bed uses '+esc(p.floor)+' and a clear surface. Each square is a result from the game.</p>';
+ $('stage').innerHTML='<div class="card"><div class="art plant"><img id="figure" alt=""></div><div><div class="info"><span class="tag">Water garden</span><h2>'+esc(data.species[key])+'</h2><div>'+esc(p.stock)+'</div></div><div class="speech"><div class="notice" id="result" aria-live="polite"></div></div></div></div>'+
+ '<div class="state">'+stats([['Bed material',p.floor+(p.alternate?' or '+p.alternate:'')],['Water',p.water],['Depth',p.minDepth+'–'+p.maxDepth],['Light',p.minLight+'–'+p.maxLight]])+'</div>'+
+ '<div class="matrix" id="checks" aria-label="Select a depth and light"></div>'+
+ '<div class="legend"><span>Top to bottom · Depth 0–'+(count-1)+'</span><span>Left to right · Light 0–15</span></div>'+
+ '<div class="grow"><h3>At harvest</h3><p>'+esc((p.tool==='Hand'?'Gather by hand':'Use a '+p.tool.toLowerCase())+' after '+p.stages+' stages. In this trial, compost was added at each stage and the bed was checked every '+p.interval+' seconds.')+'</p><p>'+esc('Collect '+p.yield+' × '+p.product+' and '+p.starts+' × '+p.stock+'. '+(p.floats?'Collect the pod at the surface. ':'')+(p.regrows?'The base stays in place and regrows.':'Replant from the returned stock.')+' Water remains in the bed.')+'</p></div>'+tags(key,false);
+ $('figure').src=data.art[key];$('figure').alt=data.species[key];
+ function change(){
+   const w=water.indexOf($('water').value),d=Number($('depth').value),l=Number($('sun').value);
+   $('depthValue').textContent=d;$('sunValue').textContent=l;
+   let cells='',allowed=false;
+   for(let row=0;row<count;row++)for(let col=0;col<16;col++){
+    const ok=!!(p.lightAtDepth[row+w*count]&(1<<col)),current=row===d&&col===l;
+    if(current)allowed=ok;
+    const name='Depth '+row+', light '+col+' · '+(ok?'Suitable':'Unsuitable');
+    cells+='<button title="'+name+'" aria-label="'+name+'" aria-pressed="'+current+'" tabindex="'+(current?0:-1)+'" data-d="'+row+'" data-l="'+col+'" class="'+(ok?'yes':'')+'"></button>';
+   }
+   $('checks').innerHTML=cells;
+   $('result').className='notice'+(allowed?'':' no');
+   const needs=[];
+   if(water[w]!==p.water)needs.push('Use '+p.water.toLowerCase()+'.');
+   if(d<p.minDepth||d>p.maxDepth)needs.push('Set the water depth to '+p.minDepth+'–'+p.maxDepth+' blocks.');
+   if(l<p.minLight||l>p.maxLight)needs.push('Aim for light '+p.minLight+'–'+p.maxLight+'.');
+   $('result').textContent=allowed?'Ready to plant. The green squares show all suitable conditions for this water.':needs.join(' ')||'Choose a green square to find a suitable planting spot.';
+ }
+ $('checks').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  $('depth').value=b.dataset.d;$('sun').value=b.dataset.l;change();
+ };
+ $('checks').onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+   e.preventDefault();
+   const input=$(e.key==='ArrowUp'||e.key==='ArrowDown'?'depth':'sun');
+   input.value=Number(input.value)+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1);
+   change();$('checks').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ };
+ $('ideal').onclick=()=>{$('water').value=p.water;$('depth').value=p.minDepth;$('sun').value=p.minLight;change()};
+ $('water').onchange=change;slider('sun',change);slider('depth',change);change();
+}
+$('subject').onchange=()=>location.hash=$('subject').value;
+for(const t of Object.keys(lists))$(t).onclick=()=>{if(mode!==t)location.hash=lists[t][0]};
+window.addEventListener('hashchange',()=>panel(location.hash.slice(1)));
+window.addEventListener('pagehide',stop);
+panel(location.hash.slice(1));
+</script>
+</body></html>

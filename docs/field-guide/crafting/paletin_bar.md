@@ -1,15 +1,21 @@
 # Paletin Bar
 
-[Field guide](../README.md) / [Crafting](README.md)
+[Field guide](../README.md) / [Recipes](README.md)
 
-**Current development build · registered recipe**
+**Clay Kiln**
 
 Refined metal for Bronze and mirror backing.
+
+<!-- Game registry -->
 
 ## Recipe
 
 | Station | Output | Time | Ingredients |
 |---|---|---|---|
-| Clay Kiln | Paletin Bar ×1 | 12 seconds | Raw Paletin ×2 |
+| Clay Kiln | Paletin Bar ×1 | 12 s | [Raw Paletin](../harvests/raw_paletin.md) ×2 |
 
-Keep the station fueled while the batch runs.
+See [Paletin Bar](../crafting-materials/paletin_bar.md) for field notes.
+
+## Used to make
+
+[Mirror Pane](../crafting/mirror_pane.md), [Bronze Bar](../crafting/bronze_bar.md).

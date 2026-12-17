@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 import shutil
 from pathlib import Path
 
@@ -47,7 +48,21 @@ def tool_recipe(key, category):
     }
 
 
+def generated_icon_recipes():
+    generator = "scripts/art/generate-art-assets.py"
+    recipes = {}
+    for key, _, _, shape in runpy.run_path(str(ROOT / generator))["ITEMS"]:
+        if shape in ("guard", "striker") or (shape.startswith("field:") and key != "pond_basket"):
+            recipes[key] = {
+                "source": "scripts/art/living_icons.py" if shape.startswith("field:") else generator,
+                "parameters": f"{generator}#ITEMS/{key}",
+                "recipe": "generated inventory icon",
+            }
+    return recipes
+
+
 def reconcile():
+    recipes = generated_icon_recipes()
     candidates = {p.name: p for p in (STAGE.parent / "candidates").rglob("*.png")}
     rows, copies = [], []
     for asset in build_catalog(ROOT)["assets"]:
@@ -63,6 +78,8 @@ def reconcile():
                 parameters=f"scripts/art/generate-art-assets.py#BLOCKS/{key}",
                 recipe="local environment tile",
             )
+        elif category == "icons" and key in recipes:
+            row.update(recipes[key])
         elif category == "icons" and asset["render_from_block"]:
             if (STAGE / "inventory_icon" / key).exists():
                 raise ValueError(f"Conflicting standalone approval for block render: {key}")

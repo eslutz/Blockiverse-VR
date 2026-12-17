@@ -1,8 +1,6 @@
 # Leafmoss
 
-[Field guide](../README.md) / [Wood and plant materials](README.md)
-
-**Current development build · source reference**
+[Field guide](../README.md) / [Wood and fiber](README.md)
 
 The shared canopy material and a harvestable plant resource.
 
@@ -19,3 +17,17 @@ Use a sickle. Check supporting trunks if harvesting a canopy.
 Bedrolls, sapling searches and foliage decoration.
 
 See also [Sapling](../crops/sapling.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Sickle (faster)
+
+Drops · [Leafmoss](../wood-and-plant-materials/leafmoss.md) ×1, [Meadow Seed](../planting-stock/meadow_seed.md) ×1 (20%), [Sapling](../crops/sapling.md) ×1 (8%)
+
+Recipe · [Leafmoss](../crafting/leafmoss.md) at Prep Board.
+
+## Used to make
+
+[Bedroll](../crafting/bedroll.md).

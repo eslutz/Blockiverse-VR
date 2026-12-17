@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Villagers](README.md)
 
-**Expansion proposal · wave B**
-
 A wetland worker with rolled trousers, a sieve and a reed satchel.
 
 ## Where to find it
@@ -17,3 +15,7 @@ Checks submerged beds from the bank and clears weeds with a prop rake.
 ## Field notes
 
 Points players toward aquatic planting sites through their routine.
+
+<!-- Game registry -->
+
+Tends the submerged beds from the bank.

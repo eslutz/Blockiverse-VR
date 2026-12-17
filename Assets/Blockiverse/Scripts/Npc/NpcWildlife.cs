@@ -8,40 +8,6 @@ namespace Blockiverse.Npc
 {
     public sealed partial class NpcSimulation
     {
-        void SpawnWildlife(NpcPlayer player)
-        {
-            if (WorldConstants.IsNight(phase)) return;
-            int count = 0, near = 0;
-            foreach (var a in actors)
-            {
-                if (!a.kind.Animal() || a.Tamed) continue;
-                count++;
-                if (Distance2(a.Feet, player.Feet) < 24 * 24) near++;
-            }
-            if (count >= 16 || near >= 6) return;
-            for (int i = 0; i < 14; i++)
-            {
-                int x = player.Feet.X - 23 + (int)(Roll(821, i) % 47);
-                int z = player.Feet.Z - 23 + (int)(Roll(822, i) % 47);
-                if (x < 1 || z < 1 || x >= world.Bounds.Width - 1 || z >= world.Bounds.Depth - 1) continue;
-                var p = new BlockPosition(x, sites.SurfaceY(x, z) + 1, z);
-                if (Distance2(player.Feet, p) > 28 * 28 || NearAny(p, 11) || sites.InSettlement(p) || !nav.Walkable(p)) continue;
-                var biome = (TerrainBiome)biomes.BiomeIndexAt(x, z);
-                bool bank = false;
-                for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++)
-                    if (world.GetBlock(Offset(p, dx, -1, dz)) == BlockRegistry.Freshwater) bank = true;
-                var kind = bank ? NpcKind.Sailbill : biome switch
-                {
-                    TerrainBiome.Drybrush or TerrainBiome.Dunes => NpcKind.Siftfoot,
-                    TerrainBiome.Tundra or TerrainBiome.Highlands => NpcKind.Chimehorn,
-                    TerrainBiome.Wetland => NpcKind.Sailbill,
-                    _ => NpcKind.Tuftback
-                };
-                if (Add(kind, p, 0) != null) break;
-            }
-        }
-
         void NewDay()
         {
             for (int i = actors.Count - 1; i >= 0; i--)
@@ -62,7 +28,16 @@ namespace Blockiverse.Npc
                 if (a.kind == NpcKind.Tuftback && profiles.TryGetValue(a.owner, out var p))
                     p.Mark(NpcQuest.Home);
             }
-            foreach (var p in profiles.Values) ProfileChanged?.Invoke(p.key);
+            foreach (var p in profiles.Values)
+            {
+                for (int i = 0; i < p.relationships.Length; i++)
+                {
+                    var kind = NpcCatalog.Residents[i];
+                    p.relationships[i].AdvanceDay(kind, day);
+                    Reconsider(p, kind);
+                }
+                ProfileChanged?.Invoke(p.key);
+            }
         }
 
         int CountPets(bool includePending)
@@ -92,6 +67,14 @@ namespace Blockiverse.Npc
             foreach (var other in actors)
             {
                 if (!other.kind.Hostile() || other.fleeing || Distance2(a.Feet, other.Feet) > 100) continue;
+                // A snail withdraws into its shell. It cannot outrun a predator
+                // with the same three-cell dash used by grazing animals.
+                if (a.kind == NpcKind.GloamSnail)
+                {
+                    a.action = NpcAction.Cower;
+                    a.nextMove = now + 36;
+                    return;
+                }
                 if (a.kind == NpcKind.Chimehorn)
                 {
                     a.facing = (byte)Facing(a.Feet, other.Feet);
@@ -104,6 +87,7 @@ namespace Blockiverse.Npc
             }
             // Nocturnal danger takes precedence over bedding down. In
             // particular a Chimehorn is a useful lookout after sundown.
+            if (Forage(a)) return;
             if (WorldConstants.IsNight(phase))
             {
                 a.action = NpcAction.Rest;
@@ -121,10 +105,49 @@ namespace Blockiverse.Npc
                 Move(a, a.Home, NpcAction.Walk, 12);
                 return;
             }
+            if (a.kind is NpcKind.Tuftback or NpcKind.Chimehorn or NpcKind.Sailbill)
+            {
+                BrowsePatch(a);
+                return;
+            }
             uint roll = Roll(851, a.id);
             if (roll % 4 == 0 && Move(a, Offset(a.Feet, (int)(roll % 7) - 3, 0, (int)(roll / 7 % 7) - 3), NpcAction.Walk, 12)) return;
             a.action = NpcAction.Graze;
             a.nextMove = now + 24 + a.id % 20;
+        }
+
+        // Choose a clump of forage, walk all the way to it, then stay for
+        // several bites. Attention and travel no longer alternate every cell.
+        void BrowsePatch(NpcActor a)
+        {
+            int pace = a.kind == NpcKind.Tuftback ? 20 : a.kind == NpcKind.Sailbill ? 16 : 12;
+            if (a.action == NpcAction.Walk && a.intent != default && a.intent != a.Feet &&
+                a.memoryUntil > now && !occupied.Contains(a.intent) && nav.Walkable(a.intent) &&
+                Move(a, a.intent, NpcAction.Walk, pace)) return;
+
+            uint roll = Roll(851, a.id);
+            if (a.action == NpcAction.Graze && (roll & 3) != 0)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    uint choice = Roll(856 + i, a.id);
+                    var goal = Offset(a.Feet, (int)(choice % 7) - 3, 0, (int)(choice / 7 % 7) - 3);
+                    if (Distance2(goal, a.Home) > (a.pasture ? 16 : 36) || Distance2(goal, a.Feet) < 4 ||
+                        occupied.Contains(goal) || NearAny(goal, 1) || !nav.Walkable(goal)) continue;
+                    bool crowded = false;
+                    foreach (var peer in actors)
+                        if (a != peer && peer.kind == a.kind && Distance2(peer.Feet, goal) < 4)
+                        { crowded = true; break; }
+                    if (crowded) continue;
+                    a.intent = goal;
+                    a.memoryUntil = now + 6 * pace;
+                    if (Move(a, goal, NpcAction.Walk, pace)) return;
+                    break;
+                }
+            }
+            a.intent = default;
+            a.action = NpcAction.Graze;
+            a.nextMove = now + 58 + roll % 63;
         }
 
         bool Minerals(BlockPosition p, out BlockPosition at)
@@ -153,6 +176,10 @@ namespace Blockiverse.Npc
                 if (!a.Tamed && CountPets(true) >= NpcCatalog.MaxPets) return NpcResult.No("All eight animal places are taken.");
                 var food = NpcCatalog.Food(a.kind);
                 if (!player.Bag.Remove(food, 1)) return NpcResult.No("Bring a " + ItemRegistry.Default.Get(food).Name + ".");
+                foreach (var watcher in actors)
+                    if (watcher.kind == NpcKind.Della && Distance2(watcher.Feet, a.Feet) <= 100 &&
+                        nav.Clear(Offset(watcher.Feet, 0, 1, 0), a.Feet))
+                        profile.Feelings(NpcKind.Della).Apply(NpcKind.Della, Deed.Care, day);
                 a.fedDay = day;
                 a.feeds = Math.Min(2, a.feeds + 1);
                 a.owner = player.Key;

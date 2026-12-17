@@ -243,11 +243,14 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         // Best-effort: controllers apply modifier classes by name, so their source counts as usage.
         static string ControllerSourceFor(string documentName)
         {
-            string[] matches = Directory.GetFiles(
-                "Assets/Blockiverse/Scripts/UI", documentName + "Controller.cs",
+            // Include only the controller's partials and its own layout helper. A selector
+            // in an unrelated screen must still be reported even if another controller uses it.
+            const string root = "Assets/Blockiverse/Scripts/UI";
+            var matches = Directory.EnumerateFiles(root, documentName + "Controller.*cs",
                 SearchOption.AllDirectories);
-
-            return matches.Length > 0 ? File.ReadAllText(matches[0]) : string.Empty;
+            if (documentName == "ComfortSettingsScreen")
+                matches = matches.Append(Path.Combine(root, "ToolkitScreens", "HudLayoutEditor.cs"));
+            return string.Join("\n", matches.Select(File.ReadAllText));
         }
     }
 }

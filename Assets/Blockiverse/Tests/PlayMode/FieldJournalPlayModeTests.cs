@@ -25,6 +25,77 @@ namespace Blockiverse.Tests.PlayMode
         static T Find<T>() where T : Object =>
             Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
+        sealed class HudPointer : IHudGrabSource
+        {
+            public Pose Aim;
+            public bool Held;
+
+            public bool TryGetHudPointer(out Pose aim, out bool gripping)
+            {
+                aim = Aim;
+                gripping = Held;
+                return true;
+            }
+        }
+
+        static IEnumerator CheckLayoutTools(string theme, ComfortSettingsScreenController options,
+            JournalClockController clock, HudLayout layout)
+        {
+            void Press(string name) =>
+                Dispatch(options.Root.Q<Button>(name), ClickEvent.GetPooled());
+            var head = clock.transform.parent;
+            var before = new Pose(clock.transform.localPosition, clock.transform.localRotation);
+            Press("bv-arrange");
+            yield return null;
+            yield return null;
+            Assert.That(options.Root.ClassListContains("hud-arranging"), Is.True);
+            Assert.That(options.Root.Q("bv-layout-save").layout.width, Is.GreaterThan(64f));
+            int count = 0;
+            foreach (var panel in Object.FindObjectsByType<UIDocument>(FindObjectsInactive.Include))
+            {
+                var handle = panel.rootVisualElement?.Q<Label>(className: "hud-grab");
+                if (handle == null) continue;
+                Assert.That(handle.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(handle.resolvedStyle.backgroundColor.a, Is.GreaterThan(.5f), handle.text);
+                Assert.That(handle.layout.width, Is.GreaterThan(60f), handle.text);
+                count++;
+            }
+            Assert.That(count, Is.EqualTo(HudLayout.PanelCount));
+            CaptureHud(theme + "-Arrange");
+            var editor = typeof(ComfortSettingsScreenController).GetField("layoutEditor",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(options);
+            var controller = new HudPointer
+            {
+                Aim = new Pose(head.position, Quaternion.LookRotation(clock.transform.position - head.position, head.up))
+            };
+            void UpdateGrip() => editor.GetType().GetMethod("Update").Invoke(editor, new object[] { controller });
+            UpdateGrip();
+            controller.Held = true;
+            UpdateGrip();
+            controller.Aim.position += head.right * .11f;
+            controller.Aim.rotation *= Quaternion.Euler(0, 0, 18f);
+            UpdateGrip();
+            Assert.That(Vector3.Distance(clock.transform.localPosition, before.position), Is.GreaterThan(.08f));
+            Assert.That(Quaternion.Angle(clock.transform.localRotation, before.rotation), Is.GreaterThan(15f));
+            controller.Held = false;
+            UpdateGrip();
+            var moved = clock.transform.localPosition;
+            Press("bv-layout-save");
+            yield return null;
+            Assert.That(layout[HudPanel.Clock], Is.Not.Null);
+            Assert.That(Vector3.Distance(clock.transform.localPosition, moved), Is.LessThan(.001f));
+            Assert.That(clock.Root.parent.Q(className: "hud-grab"), Is.Null);
+            Press("bv-arrange");
+            Press("bv-layout-reset");
+            Press("bv-layout-cancel");
+            Assert.That(Vector3.Distance(clock.transform.localPosition, moved), Is.LessThan(.001f));
+            Press("bv-arrange");
+            Press("bv-layout-reset");
+            Press("bv-layout-save");
+            Assert.That(layout[HudPanel.Clock], Is.Null);
+            Assert.That(Vector3.Distance(clock.transform.localPosition, before.position), Is.LessThan(.001f));
+        }
+
         static void AssertComfortChoices(VisualElement pageRoot)
         {
             Assert.That(pageRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), pageRoot.name);
@@ -419,6 +490,7 @@ namespace Blockiverse.Tests.PlayMode
                     }
                     foreach (var label in options.Root.Query<TextElement>().ToList())
                         Assert.That(label.text ?? string.Empty, Does.Not.StartWith("ui."), label.name);
+                    yield return CheckLayoutTools(theme, options, clock, comfort.HudLayout);
                 }
 
                 menu.EnterGameplay();

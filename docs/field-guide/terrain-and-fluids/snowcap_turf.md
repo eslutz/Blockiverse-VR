@@ -2,8 +2,6 @@
 
 [Field guide](../README.md) / [Terrain and fluids](README.md)
 
-**Current development build · source reference**
-
 Cold grass-covered earth.
 
 ## Where to find it
@@ -19,3 +17,11 @@ Use a spade.
 Cold-region landscaping. Separate from Snowpack above the ground.
 
 See also [Snowpack](../terrain-and-fluids/snowpack.md).
+
+<!-- Game registry -->
+
+## Harvest data
+
+Tool · Hand or Spade (faster)
+
+Drops · [Snowcap Turf](../terrain-and-fluids/snowcap_turf.md) ×1

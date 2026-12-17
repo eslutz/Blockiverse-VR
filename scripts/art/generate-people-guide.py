@@ -1,149 +1,165 @@
 """Typeset the printable field guide from the in-game data. Requires ReportLab."""
-from itertools import combinations
-from pathlib import Path
+
 import json
 import math
 import sys
+from itertools import combinations
+from pathlib import Path
 
-from reportlab import rl_config
-from reportlab.lib.colors import HexColor
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen.canvas import Canvas
+from field_print import (
+    BODY,
+    BOLD,
+    BRASS,
+    DIM,
+    GREEN,
+    INK,
+    PALE,
+    PAPER,
+    ROOT,
+    SERIF,
+    SOURCE,
+    TITLE,
+    H,
+    W,
+    block,
+    booklet,
+    box,
+    compass,
+    group,
+    line,
+    link,
+    page_turns,
+    text,
+    title_fit,
+)
 
-ROOT = Path(__file__).resolve().parents[2]
-UI = ROOT / "Assets/Blockiverse/UI"
-SOURCE = UI / "Resources/People"
 OUT = ROOT / "docs/living-settlements/People-of-Blockiverse.pdf"
 GUIDE = json.loads((SOURCE / "guide.json").read_text(encoding="utf-8"))
 PEOPLE = GUIDE["people"]
 BONDS = GUIDE["links"]
-PAPER, INK, GREEN, BRASS, DIM, PALE, RULE = (
-    "#fffaed", "#193637", "#124947", "#a25622", "#465e59", "#f2e9d3", "#d2bea0"
-)
-W, H = 612, 792
-BODY, BOLD, TITLE, SERIF = "Body", "Bold", "Title", "Slab"
-
-
-def text(s, x, y, size=11, font=BODY, color=INK, align="left"):
-    c.setFillColor(HexColor(color))
-    c.setFont(font, size)
-    draw = {"left": c.drawString, "middle": c.drawCentredString, "right": c.drawRightString}
-    draw[align](x, H - y, s)
-
-
-def block(s, x, y, w, size=11, leading=14, font=BODY, color=INK):
-    line = ""
-    for word in s.split():
-        new = (line + " " + word).strip()
-        if pdfmetrics.stringWidth(new, font, size) > w:
-            assert line, word
-            text(line, x, y, size, font, color)
-            line, y = word, y + leading
-        else:
-            line = new
-    if line:
-        text(line, x, y, size, font, color)
-    return y + leading
-
-
-def line(x, y, u, v, color=RULE, width=.8):
-    c.setStrokeColor(HexColor(color))
-    c.setLineWidth(width)
-    c.line(x, H-y, u, H-v)
-
-
-def box(x, y, w, h, color, radius=0):
-    c.setFillColor(HexColor(color))
-    c.roundRect(x, H-y-h, w, h, radius, fill=1, stroke=0)
-
-
-def compass(x, y, r, color):
-    c.setStrokeColor(HexColor(color))
-    c.setFillColor(HexColor(color))
-    c.setLineWidth(.8)
-    c.circle(x, H-y, r*.72, stroke=1, fill=0)
-    for i in range(8):
-        a = math.pi*i/4
-        u, v = math.sin(a), math.cos(a)
-        p = c.beginPath()
-        p.moveTo(x, H-y)
-        k = r * (.62 if i % 2 else 1)
-        p.lineTo(x+k*u, H-y+k*v)
-        p.lineTo(x+.19*r*v, H-y-.19*r*u)
-        p.close()
-        c.drawPath(p, fill=1, stroke=0)
 
 
 def portrait(i, x, y, w):
     src = str(SOURCE / (PEOPLE[i]["id"] + ".png"))
-    c.drawImage(src, x, H-y-1.5*w, width=w, height=1.5*w, mask="auto")
+    c.drawImage(src, x, H - y - 1.5 * w, width=w, height=1.5 * w, mask="auto")
 
 
-def link(key, x, y, w, h):
-    c.linkRect("", key, (x, H-y-h, x+w, H-y), relative=0, thickness=0)
-
-
-def start(key, label, page):
+def start(key, label, page, section="People"):
     c.bookmarkPage(key)
     c.addOutlineEntry(label, key)
     box(0, 0, W, H, PAPER)
     compass(45, 33, 12, BRASS)
     text("BLOCKIVERSE   /   SURVIVAL FIELD GUIDE", 65, 37, 10, BOLD, GREEN)
-    section = "PEOPLE" if page <= 8 else "SETTLEMENTS" if page == 9 else "WILDLIFE" if page == 10 else "AFTER DARK"
-    text(f"{section}      •      {page:02d}   /   12", 575, 37, 10, BOLD, BRASS, "right")
+    text(
+        f"{section.upper()}      •      {page:02d}   /   {TOTAL}",
+        575,
+        37,
+        10,
+        BOLD,
+        BRASS,
+        "right",
+    )
     line(36, 53, 576, 53)
     line(36, 746, 576, 746)
     text("Back to the cast", 36, 767, 10, BOLD, GREEN)
     link("cast", 32, 750, 105, 24)
-    text("Connections  +  shared story", 576, 767, 10, BOLD, GREEN, "right")
-    link("friends", 420, 750, 162, 24)
-    compass(306, 762, 9, BRASS)
+    text("Connections", 576, 767, 10, BOLD, GREEN, "right")
+    link("ties-0", 420, 750, 162, 24)
+    page_turns(page, TOTAL)
 
 
 def cover():
     c.bookmarkPage("cast")
     c.addOutlineEntry("Meet the cast", "cast")
     box(0, 0, W, H, GREEN)
-    box(16, 16, W-32, H-32, PAPER, 5)
-    compass(306, 50, 22, BRASS)
-    text("B L O C K I V E R S E     /     S U R V I V A L    F I E L D    G U I D E", 306, 94, 10, BOLD, BRASS, "middle")
-    text("People of Blockiverse", 306, 144, 46, TITLE, GREEN, "middle")
-    text("Six neighbors, seven stories and a few good reasons to stay out past dusk.", 306, 169, 13, SERIF, INK, "middle")
+    box(16, 16, W - 32, H - 32, PAPER, 5)
+    compass(306, 53, 21, BRASS)
+    text(
+        "B L O C K I V E R S E      /      S U R V I V A L    F I E L D    G U I D E",
+        306,
+        90,
+        10,
+        BOLD,
+        BRASS,
+        "middle",
+    )
+    text("People of Blockiverse", 306, 138, 43, TITLE, GREEN, "middle")
+    text(
+        "Campfires, old friends and the creatures that stir after dark",
+        306,
+        162,
+        14,
+        SERIF,
+        INK,
+        "middle",
+    )
+    cols = math.ceil(len(PEOPLE) / 2)
     for i, person in enumerate(PEOPLE):
-        x = 138 + (i % 3)*168
-        y = 192 + (i // 3)*246
+        x = 44 + (i % cols + 0.5) * 524 / cols
+        y = 185 + (i // cols) * 204
         color = "#" + person["color"]
-        box(x-71, y+8, 142, 164, PALE, 71)
-        portrait(i, x-60, y, 120)
-        line(x-68, y+177, x+68, y+177, color, 1.7)
-        text(person["name"], x, y+200, 18, TITLE, INK, "middle")
-        text(person["role"] + "   /   0" + str(i+2), x, y+218, 10.5, BOLD, color, "middle")
-        link(person["id"], x-76, y, 152, 225)
-    line(52, 679, 560, 679)
-    for i, (key, label) in enumerate([("friends", "Connections"), ("work", "Daily life"),
-                                       ("animals", "Animals"), ("night", "Night"), ("caves", "Caves")]):
-        x = 98 + 104*i
-        text(f"{i + 8:02d}   {label}", x, 706, 12, TITLE, GREEN, "middle")
-        link(key, x-48, 686, 96, 29)
-    text("Choose a portrait or chapter. The pages include quest details and rewards.", 306, 739, 10.5, BODY, DIM, "middle")
+        box(x - 43, y + 6, 86, 129, PALE, 39)
+        portrait(i, x - 46, y, 92)
+        line(x - 42, y + 138, x + 42, y + 138, color, 1.8)
+        title_fit(person["name"], x, y + 157, 98, 14.8, TITLE, INK, "middle")
+        title_fit(
+            person["role"] + f"  ·  {i + 2:02d}",
+            x,
+            y + 173,
+            94,
+            10,
+            BOLD,
+            color,
+            "middle",
+        )
+        link(person["id"], x - 49, y, 98, 178)
+    line(51, 586, 561, 586)
+    for i, (key, label) in enumerate(CHAPTERS):
+        x = 54 + i % 2 * 264
+        y = 616 + (i // 2) * 26
+        text(f"{PAGES[key]:02d}", x, y, 11, BOLD, BRASS)
+        text(label, x + 28, y, 14, TITLE, GREEN)
+        link(key, x - 3, y - 16, 246, 24)
+    text(
+        "Choose a portrait or chapter. The stories include quest details and rewards.",
+        306,
+        736,
+        11,
+        BODY,
+        DIM,
+        "middle",
+    )
     c.showPage()
 
 
 def profile(i, person):
-    start(person["id"], person["name"], i+2)
+    start(person["id"], person["name"], i + 2)
     color = "#" + person["color"]
     box(36, 72, 214, 328, PALE, 98)
     portrait(i, 36, 74, 214)
     line(36, 400, 250, 400, color, 2.5)
     x, w = 270, 306
-    text(person["role"].upper() + "    /    " + person["location"].upper(), x, 88, 10, BOLD, color)
-    text(person["name"], x-1, 129, 39, TITLE, INK)
-    text(f'{person["gender"]}     ·     {person["age"]} years     ·     {person["height"]} cm',
-         x, 150, 12, BOLD, DIM)
+    title_fit(
+        person["role"].upper() + "    /    " + person["location"].upper(),
+        x,
+        88,
+        w,
+        10,
+        BOLD,
+        color,
+    )
+    text(person["name"], x - 1, 129, 39, TITLE, INK)
+    text(
+        f"{person['gender']}     ·     {person['age']} years     ·     {person['height']} cm",
+        x,
+        150,
+        12,
+        BOLD,
+        DIM,
+    )
     y = block("“" + person["quote"] + "”", x, 180, w, 15, 18, SERIF, color)
-    y = block(person["bio"], x, y+9, w, 11.6, 14.5)
-    y = block(person["look"], x, y+6, w, 11, 13.5, BODY, DIM)
+    y = block(person["bio"], x, y + 9, w, 11.6, 14.5)
+    y = block(person["look"], x, y + 6, w, 11, 13.5, BODY, DIM)
     assert y <= 405, (person["name"], y)
     text("WHAT MATTERS", 36, 423, 9, BOLD, color)
     y = block(person["wish"], 36, 441, 217, 12, 14, TITLE)
@@ -154,9 +170,9 @@ def profile(i, person):
     line(36, 474, 576, 474)
     text("How you can help", 36, 501, 19, TITLE, color)
     y = block(person["service"], 36, 520, 242, 11, 13.3)
-    y = block(person["quest"], 36, y+11, 242, 14, 16, TITLE, GREEN)
-    y = block(person["objective"], 36, y+2, 242, 11, 13.3)
-    y = block("Reward  /  " + person["reward"], 36, y+3, 242, 11, 13, BOLD, color)
+    y = block(person["quest"], 36, y + 11, 242, 14, 16, TITLE, GREEN)
+    y = block(person["objective"], 36, y + 2, 242, 11, 13.3)
+    y = block("Reward  /  " + person["reward"], 36, y + 3, 242, 11, 13, BOLD, color)
     assert y <= 677, (person["id"], y)
     box(36, 679, 245, 55, PALE, 5)
     y = block(person["tip"], 47, 696, 223, 10.6, 12.5, BODY, INK)
@@ -164,126 +180,158 @@ def profile(i, person):
     line(297, 489, 297, 731)
     text("In good company", 313, 501, 19, TITLE, color)
     y = 522
-    for bond in BONDS:
+    for j, bond in enumerate(BONDS):
         if i not in (bond["a"], bond["b"]):
             continue
         friend = PEOPLE[bond["a"] + bond["b"] - i]
-        text(friend["name"].split()[0] + "   /   " + bond["title"], 313, y, 11, BOLD, GREEN)
-        link(friend["id"], 310, y-11, 262, 15)
-        y = block(bond["text"], 313, y+13, 263, 10.5, 12)
-        y += 8
-    assert y <= 751, (person["id"], y)
+        text(friend["name"].split()[0], 313, y, 11.2, BOLD, GREEN)
+        link(friend["id"], 310, y - 12, 55, 18)
+        title_fit(bond["title"], 374, y, 167, 11.6, SERIF, INK)
+        number = PAGES["bond-" + str(j)]
+        text(f"{number:02d}", 572, y, 10, BOLD, BRASS, "right")
+        link("bond-" + str(j), 370, y - 12, 207, 18)
+        y += 22
+    text(
+        "Choose a name for a profile or a title for the story.", 313, 724, 10, BODY, DIM
+    )
+    c.showPage()
+
+
+def friendships():
+    start("friends", "Friendship & promises", PAGES["friends"])
+    text("Getting to know someone", 36, 105, 33, TITLE, GREEN)
+    entry = next(r for r in NOTES if r["slug"] == "people/friendship")
+    sections = entry["body"].split("\n\n")
+    assert len(sections) == 12
+    line(306, 128, 306, 550)
+    for col, x in enumerate((36, 322)):
+        y = 143
+        for i in range(col * 6, col * 6 + 6, 2):
+            title_fit(sections[i], x, y, 254, 16, TITLE, BRASS)
+            y = block(sections[i + 1], x, y + 20, 253, 11.3, 14.1, BODY, INK)
+            y += 23
+        assert y - 23 < 562, y
+    box(36, 568, 540, 162, GREEN, 7)
+    for i, id in enumerate(("della_fen", "clara_vale")):
+        idx = next(j for j, p in enumerate(PEOPLE) if p["id"] == id)
+        portrait(idx, 43 + i * 79, 578, 100)
+        link(id, 43 + i * 79, 578, 79, 148)
+    text("A SHARED STORY    /    DELLA + CLARA", 238, 593, 9.5, BOLD, "#ffcc87")
+    title_fit(GUIDE["joint"]["title"], 238, 621, 314, 24, TITLE, PAPER)
+    end = block(GUIDE["joint"]["description"], 238, 644, 313, 11.8, 15, BODY, PAPER)
+    assert end <= 729
     c.showPage()
 
 
 def connections():
-    start("friends", "Connections and a shared story", 8)
-    text("Who knows whom?", 36, 100, 36, TITLE, GREEN)
-    text("Follow a name back to their page for the story behind the connection.", 36, 126, 12, BODY, DIM)
-    for i, bond in enumerate(BONDS):
-        y = 146 + i*25
-        if i % 2 == 0:
-            box(36, y, 540, 25, PALE, 2)
-        for j, key in enumerate(("a", "b")):
-            person = PEOPLE[bond[key]]
-            x = 48 + j*137
-            text(person["name"], x, y+17, 12, BOLD, INK)
-            link(person["id"], x-4, y, 118, 24)
-        text("+", 156, y+17, 12, TITLE, BRASS)
-        text(bond["title"], 348, y+17, 12, SERIF, GREEN)
-    line(36, 541, 576, 541)
-    box(36, 559, 540, 169, GREEN, 7)
-    portrait(3, 44, 570, 102)
-    portrait(4, 117, 570, 102)
-    text("A SHARED STORY    /    DELLA + CLARA", 238, 590, 10, BOLD, "#ffcc87")
-    text(GUIDE["joint"]["title"], 238, 621, 24, TITLE, PAPER)
-    y = block(GUIDE["joint"]["description"], 238, 645, 311, 11.8, 15, BODY, PAPER)
-    assert y <= 726
-    c.showPage()
+    for j, rows in enumerate(PAIRS):
+        key = f"ties-{j}"
+        start(key, f"Connections   /   {j + 1}", PAGES[key])
+        text("Who knows whom?", 36, 101, 34, TITLE, GREEN)
+        text("Select a name to return to that person’s story.", 37, 125, 12, BODY, DIM)
+        for k, (idx, bond) in enumerate(rows):
+            y = 144 + k * 65.6
+            c.bookmarkPage("bond-" + str(idx))
+            if k % 2 == 0:
+                box(36, y, 540, 65.6, PALE, 3)
+            for h, n in enumerate((bond["a"], bond["b"])):
+                person = PEOPLE[n]
+                x = 48 + 123 * h
+                text(person["name"], x, y + 17, 11.6, BOLD, INK)
+                link(person["id"], x - 2, y + 1, 105, 21)
+            text("+", 154, y + 17, 12, TITLE, BRASS)
+            title_fit(bond["title"], 563, y + 17, 263, 13.4, TITLE, GREEN, "right")
+            end = block(bond["text"], 48, y + 34, 513, 11, 13.2, BODY, DIM)
+            assert end <= y + 65.6, (idx, end - y)
+        c.showPage()
 
 
-def observation(key, title, page, intro, entries, note, tip):
-    start(key, title, page)
-    text(title, 36, 103, 35, TITLE, GREEN)
-    y = block(intro, 36, 128, 540, 12.2, 15, BODY, DIM)
-    assert y <= 159
-    height = 480 / len(entries)
-    for i, (asset, name, spot, description) in enumerate(entries):
-        y = 166 + height*i
+def observation(key, chapter, label, entries):
+    start(key, chapter, PAGES[key], label)
+    text(chapter, 36, 100, 34, TITLE, GREEN)
+    title_fit(LEADS[label], 36, 124, 536, 12.4, SERIF, DIM)
+    height = 588 / len(entries)
+    for i, r in enumerate(entries):
+        y = 145 + i * height
         line(36, y, 576, y)
-        w = min(169, height - 6)
-        c.drawImage(str(SOURCE.parent / "Bestiary" / (asset + ".png")), 110-w/2,
-                    H-y-height/2-w/2, width=w, height=w, mask="auto")
+        w = 149
+        c.drawImage(
+            str(SOURCE.parent / "Bestiary" / (r["actor"] + ".png")),
+            35,
+            H - y - height / 2 - w / 2,
+            width=w,
+            height=w,
+            mask="auto",
+        )
         x = 200
-        text(spot.upper(), x, y+height*.19, 9.5, BOLD, BRASS)
-        text(name, x, y+height*.19+23, 21, TITLE, GREEN)
-        end = block(description, x, y+height*.19+43, 375, 11.8, 14.5)
-        assert end <= y+height+3, (asset, end-y)
-    box(36, 654, 540, 78, GREEN, 5)
-    text(note, 52, 678, 16, TITLE, "#ffcc87")
-    end = block(tip, 52, 696, 500, 11.6, 13.4, BODY, PAPER)
-    assert end < 737
+        y += (height - 196) * 0.35
+        title_fit(r["subtitle"].upper(), x, y + 24, 376, 9.7, BOLD, BRASS)
+        text(r["title"], x, y + 49, 22, TITLE, GREEN)
+        parts = r["body"].split("\n\n")
+        # Keep the habitat, behavior and gameplay note. The shared light
+        # rule appears at the top of each night-creature spread.
+        desc = [
+            p
+            for p in parts
+            if p not in ("Where to find it", "Behavior and attributes", "Field notes")
+            and not p.startswith(("At light 0", "See also ", "Normal difficulty"))
+        ]
+        stats = next((p for p in parts if p.startswith("Normal difficulty")), "")
+        desc = desc[:4] if len(desc) > 4 else desc
+        bottom = block(" ".join(desc), x, y + 69, 374, 11.6, 14.4)
+        if stats:
+            text(stats, x, bottom + 5, 10.6, BOLD, BRASS)
+            bottom += 14
+        assert bottom < y + height - 2 - (height - 196) * 0.35, (
+            key,
+            r["actor"],
+            bottom - y,
+        )
     c.showPage()
 
 
-def field_notes():
-    observation("work", "A working day", 9,
-                "Watch the roads at first light. The people carrying baskets, tools and packs have work of their own. They won’t stop for a conversation or offer you a trade.", [
-        ("caretaker", "Caretakers", "Mossroot Village",
-         "A pale brim moving through the grain gives them away. Follow the baskets to the village gardens. You’ll often find Della tending the animals nearby. As evening fades, the caretakers head back to the houses."),
-        ("artisan", "Artisans", "Glassway Market",
-         "Look for the long leather aprons around the workbenches and trading stalls. If you need gear mended, find Bram. For glasswork, look for Clara’s illuminated pendant on the east side of the market."),
-        ("salvager", "Salvagers", "Kiln survey camp",
-         "The expedition packs belong to Iri’s crew. Look by the brick piers at the ruined kiln. When Kate asks you to check on them, place lights at the three gold diamonds and walk close to a crew member after dark.")
-    ], "Finding your way", "Open People & Wildlife and select Tasks. Choose an active story to see its destination. The middle coordinate tells you how high or low to look.")
-    observation("animals", "Tracks and calls", 10,
-                "Approach gently and point at a tuftback or sailbill to care for it. Offer food on two different days to make a friend. Wild siftfeet and chimehorns are best watched from a distance.", [
-        ("tuftback", "Tuftback", "Meadows and Pinewild",
-         "Bring grain to Della’s pair in Mossroot. A fed adult gives you three reed fibers a day. Trade two fibers with Della for another grain bundle."),
-        ("sailbill", "Sailbill", "Wetlands and freshwater banks",
-         "Look for a bright crest among the reeds. Feed a berry cluster. Collect one reed cutting a day from a fed adult."),
-        ("siftfoot", "Siftfoot", "Drybrush and dunes",
-         "The long ears stop twitching when it finds a seam. Watch where it faces as it scratches. Look within two blocks of the spot and up to four blocks below."),
-        ("chimehorn", "Chimehorn", "Highlands and tundra",
-         "When you hear ringing after dusk, check which way the antlers turn. A nearby creature is on the move. Bring out a light and look for cover.")
-    ], "Make room for a family", "Feed two adults of one species, set their homes close together and choose Pair. Leave one of the world’s eight animal places free. The young arrive at dawn and grow up in two days.")
-    observation("night", "The road after dark", 11,
-                "Hostile creatures emerge at night or in deep shadow. Their first move gives you time to react. Carry a lit glowwick or place a lamp where you can reach it.", [
-        ("veilpaw", "Veilpaw", "Meadows and Pinewild",
-         "Watch the ears. When they fold, a pounce is coming. Move away from the spot where you were standing or bring a light between you. A daylight road is a good place to catch your breath."),
-        ("reedcaller", "Reedcaller", "Wetlands and ruins",
-         "Its frill opens before it calls. Others nearby will investigate the place where it spotted you. Move away from the call, then light your way back to the path."),
-        ("dunewheel", "Dunewheel", "Drybrush and dunes",
-         "The shell tightens just before it rolls. Move sideways and let it pass. It can cover five blocks in a straight run, but a bright pool of light will stop it short.")
-    ], "Give them an exit", "Bright light makes these creatures recoil and run for shade. It never burns them. A trapped creature may crouch in place. In darkness, it needs two seconds to recover before it can hunt again.")
-    observation("caves", "Under the kiln", 12,
-                "Follow Iri’s directions to the stairwell east of the hearth. The lower rooms can stay dark at noon. Bring a second light and check the route back before you descend.", [
-        ("hollowbell", "Hollowbell", "Natural caves",
-         "Listen for a hollow note. This creature notices movement and mining. Stop and wait if it hasn’t found you yet. When the bell opens, move more than four blocks away or light the space around you."),
-        ("vaultback", "Vaultback", "Buried chambers",
-         "The mineral plates rise before it lunges. It guards a small patch of ground around its chamber. Move back up the stairs to escape its reach. Check the next landing for a clear way out before you go back.")
-    ], "Crossing water", "Submerging a glowwick puts it out. Lift it clear of the water to relight it. A lumen lamp keeps shining below the surface. An opaque wall can cut off either light, so brighten both sides of a turn.")
+NOTES = json.loads((SOURCE / "reference.json").read_text("utf-8"))["entries"]
+LEADS = {
+    "Villagers": "Follow the tools and the time of day to see what each neighbor is working on.",
+    "Land animals": "Slow down near the edge of a herd. The way an animal moves can tell you what’s nearby.",
+    "Water animals": "Look beneath the surface and along the bank. A change in salinity brings a different crowd.",
+    "Flying animals": "Watch the sky before a storm, and look for a second wave of wings around dusk.",
+    "Hostiles": "Light 0–4 allows hunting. At 5 attacks stop. At 6–15 creatures retreat or cower. Light never burns them.",
+}
+PAIRS = list(group(list(enumerate(BONDS)), 9))
+PAGES = {"friends": len(PEOPLE) + 2}
+CHAPTERS = [("friends", "Friendship & promises"), ("ties-0", "Connections")]
+for i, rows in enumerate(PAIRS):
+    page = PAGES["friends"] + i + 1
+    PAGES[f"ties-{i}"] = page
+    for j, _ in rows:
+        PAGES[f"bond-{j}"] = page
+OBS = []
+for label in LEADS:
+    items = [r for r in NOTES if r["category"] == label and r["actor"]]
+    CHAPTERS.append((label + "0", label))
+    for idx, rows in enumerate(group(items, 3)):
+        page += 1
+        key = label + str(idx)
+        PAGES[key] = page
+        OBS.append((key, label + f"   /   {idx + 1}", label, rows))
+TOTAL = page
 
 
 def render(path):
     global c
-    if len(PEOPLE) != 6 or sorted((b["a"], b["b"]) for b in BONDS) != list(combinations(range(6), 2)):
-        raise ValueError("The guide must contain all fifteen unique relationships.")
-    for name, font in [(BODY, "Barlow-Regular"), (BOLD, "Barlow-SemiBold"),
-                       (SERIF, "ZillaSlab-Regular"), (TITLE, "ZillaSlab-SemiBold")]:
-        pdfmetrics.registerFont(TTFont(name, str(UI / "Fonts" / (font + ".ttf"))))
-    path.parent.mkdir(exist_ok=True, parents=True)
-    # Binary Flate streams keep the six full-resolution portraits printable
-    # without the additional overhead of ASCII85 encoding.
-    rl_config.useA85 = 0
-    c = Canvas(str(path), pagesize=(W, H), pageCompression=1, invariant=1)
-    c.setTitle("People of Blockiverse")
-    c.setAuthor("Blockiverse VR")
+    if sorted((b["a"], b["b"]) for b in BONDS) != list(
+        combinations(range(len(PEOPLE)), 2)
+    ):
+        raise ValueError("The guide must contain one link per pair of residents.")
+    c = booklet(path, "People of Blockiverse")
     cover()
     for i, person in enumerate(PEOPLE):
         profile(i, person)
+    friendships()
     connections()
-    field_notes()
+    for entry in OBS:
+        observation(*entry)
     c.save()
     print(path)
 

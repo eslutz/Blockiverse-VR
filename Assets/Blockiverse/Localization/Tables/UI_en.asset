@@ -1755,6 +1755,66 @@ MonoBehaviour:
     m_Localized: People & Wildlife
     m_Metadata:
       m_Items: []
+  - m_Id: 41648307284295680
+    m_Localized: NPC Caption Bubbles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41648307338821632
+    m_Localized: NPC Dialogue Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41648307338821633
+    m_Localized: NPC Memories
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195136335872
+    m_Localized: Show pointer in Survival
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861824
+    m_Localized: Arrange HUD
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861825
+    m_Localized: Inventory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861826
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861827
+    m_Localized: Time and place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861828
+    m_Localized: Action hints
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861829
+    m_Localized: Point at a panel. Hold grip, move or tilt, then release.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861830
+    m_Localized: Notifications
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861831
+    m_Localized: Pinned recipe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861832
+    m_Localized: Reset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861833
+    m_Localized: Save layout
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41985195190861834
+    m_Localized: Vitals
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

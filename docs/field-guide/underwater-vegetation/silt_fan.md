@@ -1,8 +1,6 @@
 # Silt Fan
 
-[Field guide](../README.md) / [Underwater vegetation](README.md)
-
-**Expansion proposal · wave C**
+[Field guide](../README.md) / [Underwater plants](README.md)
 
 A wide, low plant with triangular leaves.
 
@@ -21,3 +19,25 @@ Compost the clippings, and watch for Siltback Terrapins browsing nearby.
 See [underwater planting and harvesting](README.md) for the shared cultivation rules.
 
 See also [Siltback Terrapin](../water-animals/siltback_terrapin.md).
+
+<!-- Game registry -->
+
+## Growing conditions
+
+Planting stock · [Silt Fan Sprig](../underwater-vegetation/silt_fan.md)
+
+Ground · River Silt
+
+Water · Still Freshwater, 1–4 blocks deep
+
+Light · 5–15
+
+Growth · 3 stages, checked every 60 seconds in suitable conditions
+
+Harvest · By hand
+
+Yield · [Silt Fan Clipping](../harvests/silt_fan_clipping.md) and one piece of planting stock. Leave the base in place for regrowth.
+
+Plant on the bottom. Water remains in the occupied cells.
+
+Recipe · [Silt Fan Sprig](../crafting/silt_fan.md) at Prep Board.
