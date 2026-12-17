@@ -151,8 +151,8 @@ namespace Blockiverse.Tests.EditMode
 
             var (feedback, _) = CreateFeedbackWithPersistence();
             Assert.That(feedback.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(0.625f));
-            Assert.That(feedback.MusicVolume, Is.EqualTo(0.5f));
-            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.6f));
+            Assert.That(feedback.MusicVolume, Is.EqualTo(0.2f));
+            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.3f));
             Assert.That(feedback.HapticIntensity, Is.EqualTo(1f));
         }
 
@@ -230,12 +230,34 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(reloaded.MusicVolume, Is.EqualTo(0.5f));
         }
 
+        [TestCase(.6f, .5f, .3f, .2f)]
+        [TestCase(.6f, .13f, .3f, .13f)]
+        [TestCase(.73f, .5f, .73f, .2f)]
+        [TestCase(0f, 0f, 0f, 0f)]
+        public void QuieterBackgroundDefaultsPreserveIndividualMixChoices(
+            float oldAmbience, float oldMusic, float ambience, float music)
+        {
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "AmbienceVolume", oldAmbience);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MusicVolume", oldMusic);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "NpcDialogueVolume", .89f);
+            var (mix, persistence) = CreateFeedbackWithPersistence();
+            Assert.That(mix.AmbienceVolume, Is.EqualTo(ambience));
+            Assert.That(mix.MusicVolume, Is.EqualTo(music));
+            Assert.That(mix.NpcDialogueVolume, Is.EqualTo(.89f));
+            mix.AmbienceVolume = .6f;
+            mix.MusicVolume = .5f;
+            Invoke(persistence, "SaveIfChanged");
+            var (restored, _) = CreateFeedbackWithPersistence();
+            Assert.That(restored.AmbienceVolume, Is.EqualTo(.6f));
+            Assert.That(restored.MusicVolume, Is.EqualTo(.5f));
+        }
+
         [TestCase(0f)]
         [TestCase(0.37f)]
         public void AmbienceSurvivesARestartWithoutChangingWeather(float savedVolume)
         {
             var (feedback, persistence) = CreateFeedbackWithPersistence();
-            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.6f));
+            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.3f));
             float weather = feedback.WeatherVolume;
             feedback.AmbienceVolume = savedVolume;
             Invoke(persistence, "SaveIfChanged");
@@ -318,6 +340,8 @@ namespace Blockiverse.Tests.EditMode
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "VignettePrefsVersion");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "ClassicBlockSounds");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "AmbienceVolume");
+            BlockiversePlayerStorage.DeleteKey(KeyPrefix + "AudioMixVersion");
+            BlockiversePlayerStorage.DeleteKey(KeyPrefix + "NpcDialogueVolume");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "SingleController");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "SingleControllerHand");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "DominantHand");

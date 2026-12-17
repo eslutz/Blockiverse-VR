@@ -414,7 +414,7 @@ requests. It cannot measure what a controller motor feels like.
 ### Environmental sound replacements
 
 The earlier desktop recordings document the previous mix. For a new pass, keep
-**Ambience** at its default of 60% and leave **Weather** and **Effects**
+**Ambience** at its default of 30% and leave **Weather** and **Effects**
 audible. Listen through a full 32-second night loop and a 28-second dry gust.
 Switch to snow and then shelter. Check for a brief crossfade and listen for
 any repeating whistle or click. Mute Weather to isolate the breeze outside snow.

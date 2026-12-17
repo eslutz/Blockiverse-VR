@@ -733,6 +733,7 @@ namespace Blockiverse.Editor
         {
             BlockiverseFeedbackSettings feedbackSettings = EnsureComponent<BlockiverseFeedbackSettings>(rig);
             feedbackSettings.AmbienceVolume = BlockiverseFeedbackSettings.DefaultAmbienceVolume;
+            feedbackSettings.MusicVolume = BlockiverseFeedbackSettings.DefaultMusicVolume;
 
             BlockiverseAudioCuePlayer audioCuePlayer = EnsureComponent<BlockiverseAudioCuePlayer>(rig);
             ConfigureGeneratedAudioClips(audioCuePlayer);

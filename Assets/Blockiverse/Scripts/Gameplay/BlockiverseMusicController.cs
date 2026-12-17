@@ -246,7 +246,7 @@ namespace Blockiverse.Gameplay
         float ResolveMusicVolume() =>
             feedbackSettings != null
                 ? feedbackSettings.ResolveVolume(BlockiverseAudioCategory.Music)
-                : 1.0f;
+                : BlockiverseFeedbackSettings.DefaultMusicVolume;
 
         float ResolveNormalizedTime() =>
             worldManager != null && worldManager.WorldTimeClock != null

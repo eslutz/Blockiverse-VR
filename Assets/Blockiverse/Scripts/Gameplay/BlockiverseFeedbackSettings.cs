@@ -20,12 +20,12 @@ namespace Blockiverse.Gameplay
         [SerializeField, Range(0f, 1f)] float effectsVolume = 1.0f;
         [SerializeField, Range(0f, 1f)] float uiVolume = 1.0f;
         [SerializeField, Range(0f, 1f)] float weatherVolume = 1.0f;
-        public const float DefaultAmbienceVolume = 0.6f;
+        public const float DefaultAmbienceVolume = 0.3f;
+        public const float DefaultMusicVolume = 0.2f;
         [SerializeField, Range(0f, 1f)] float creatureVolume = .8f;
         // Default mix for wildlife, cave air and wind (audio rules, section 4).
         [SerializeField, Range(0f, 1f)] float ambienceVolume = DefaultAmbienceVolume;
-        // Music defaults to a bed level under the world audio (§4 bus table: Music 50%).
-        [SerializeField, Range(0f, 1f)] float musicVolume = 0.5f;
+        [SerializeField, Range(0f, 1f)] float musicVolume = DefaultMusicVolume;
         [SerializeField] bool muteAll;
         [SerializeField, Range(0f, 1f)] float npcDialogueVolume = 1f;
         [SerializeField] bool npcCaptionBubbles = true;

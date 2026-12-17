@@ -19,6 +19,7 @@ namespace Blockiverse.VR
         const string KeyPrefix = "Blockiverse.Settings.";
         public const string DominantHandPrefsKey = KeyPrefix + "DominantHand";
         const int VignettePrefsVersion = 3;
+        const int AudioMixVersion = 1;
         const float PollIntervalSeconds = 5.0f;
 
         [SerializeField] BlockiverseComfortSettings comfortSettings;
@@ -150,10 +151,17 @@ namespace Blockiverse.VR
                 feedbackSettings.EffectsVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "EffectsVolume", feedbackSettings.EffectsVolume);
                 feedbackSettings.UiVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "UiVolume", feedbackSettings.UiVolume);
                 feedbackSettings.WeatherVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume);
-                feedbackSettings.AmbienceVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume);
+                // An unrelated setting change also saved the old untouched sliders. Update
+                // only those exact defaults. Future saves can explicitly choose them again.
+                bool earlierMix = BlockiversePlayerStorage.GetInt(KeyPrefix + "AudioMixVersion", 0) < AudioMixVersion;
+                float ambience = BlockiversePlayerStorage.GetFloat(KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume);
+                float music = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume);
+                feedbackSettings.AmbienceVolume = earlierMix && ambience == 0.6f
+                    ? BlockiverseFeedbackSettings.DefaultAmbienceVolume : ambience;
+                feedbackSettings.MusicVolume = earlierMix && music == 0.5f
+                    ? BlockiverseFeedbackSettings.DefaultMusicVolume : music;
                 feedbackSettings.CreatureVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume);
                 feedbackSettings.NpcDialogueVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "NpcDialogueVolume", feedbackSettings.NpcDialogueVolume);
-                feedbackSettings.MusicVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume);
                 feedbackSettings.MuteAll = BlockiversePlayerStorage.GetInt(KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0) != 0;
                 feedbackSettings.NpcCaptionBubbles = BlockiversePlayerStorage.GetInt(KeyPrefix + "NpcCaptionBubbles", feedbackSettings.NpcCaptionBubbles ? 1 : 0) != 0;
                 feedbackSettings.HapticsEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0) != 0;
@@ -284,6 +292,7 @@ namespace Blockiverse.VR
 
             if (feedbackSettings != null)
             {
+                target.Ints.Add((KeyPrefix + "AudioMixVersion", AudioMixVersion));
                 target.Floats.Add((KeyPrefix + "MasterVolume", feedbackSettings.MasterVolume));
                 target.Floats.Add((KeyPrefix + "EffectsVolume", feedbackSettings.EffectsVolume));
                 target.Floats.Add((KeyPrefix + "UiVolume", feedbackSettings.UiVolume));

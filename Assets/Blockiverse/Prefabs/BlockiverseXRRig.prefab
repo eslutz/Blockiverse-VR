@@ -4124,8 +4124,8 @@ MonoBehaviour:
   uiVolume: 1
   weatherVolume: 1
   creatureVolume: 0.8
-  ambienceVolume: 0.6
-  musicVolume: 0.5
+  ambienceVolume: 0.3
+  musicVolume: 0.2
   muteAll: 0
   npcDialogueVolume: 1
   npcCaptionBubbles: 1
