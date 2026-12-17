@@ -256,13 +256,16 @@ def query_data(query):
     context = query["context"]
     if (
         not isinstance(context, dict)
-        or context.keys() - {"lastReply", "interrupted"}
+        or context.keys() - {"lastReply", "interrupted", "heardMs"}
         != set(CONTEXT_FIELDS) | {"events", "memories", "remember"}
         or any(context[k] not in options for k, options in CONTEXT_FIELDS.items())
         or not isinstance(context["events"], list)
         or len(context["events"]) > len(EVENTS)
         or any(e not in EVENTS for e in context["events"])
         or type(context.get("interrupted", False)) is not bool
+        or type(context.get("heardMs", 0)) is not int
+        or not 0 <= context.get("heardMs", 0) <= 18000
+        or (context.get("heardMs") and not context.get("interrupted"))
         or (context.get("interrupted") and context.get("lastReply"))
         or type(context["remember"]) is not bool
         or not isinstance(context["memories"], list)

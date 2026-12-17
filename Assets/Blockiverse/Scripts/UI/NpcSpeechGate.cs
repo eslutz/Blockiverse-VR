@@ -18,6 +18,7 @@ namespace Blockiverse.UI
         public int Start { get; private set; }
         public int Length { get; private set; }
         public int Processed { get; private set; }
+        public bool Modulated => peak > quiet * 1.15f;
 
         public bool Feed(float[] samples)
         {

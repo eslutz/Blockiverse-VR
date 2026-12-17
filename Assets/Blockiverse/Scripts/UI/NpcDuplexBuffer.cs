@@ -16,7 +16,7 @@ namespace Blockiverse.UI
         int referenceCursor;
         int voiceFrames;
         public bool Speaking => gate.Speaking;
-        public bool Interrupt => Speaking && voiceFrames >= 7;
+        public bool Interrupt => Speaking && voiceFrames >= 5 && gate.Modulated;
 
         public void Playback(float[] audio, int rate)
         {

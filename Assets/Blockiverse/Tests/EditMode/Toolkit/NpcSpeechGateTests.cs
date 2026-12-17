@@ -48,13 +48,26 @@ namespace Blockiverse.Tests.EditMode
                     mic[j] = (short)((echo + wearer) * 32767);
                 }
                 Assert.That(buffer.Push(mic, true, false), Is.Null);
-                if (f < 36) Assert.That(buffer.Interrupt, Is.False);
-                if (f >= 36) Assert.That(buffer.Interrupt, Is.True);
+                if (f < 34) Assert.That(buffer.Interrupt, Is.False);
+                if (f >= 34) Assert.That(buffer.Interrupt, Is.True);
             }
             System.Array.Clear(mic, 0, size);
             for (int i = 0; i < 24; i++) Assert.That(buffer.Push(mic, false, false), Is.Null);
             Assert.That(buffer.Push(mic, false, false), Is.Not.Null);
             Assert.That(buffer.Speaking || buffer.Interrupt, Is.False);
+        }
+
+        [Test]
+        public void SteadyNoiseCannotCutOffAReply()
+        {
+            var b = new NpcDuplexBuffer();
+            var mic = new short[NpcDuplexBuffer.Samples];
+            for (int i = 0; i < mic.Length; i++) mic[i] = (short)(i % 2 == 0 ? 840 : -840);
+            for (int i = 0; i < 80; i++)
+            {
+                Assert.That(b.Push(mic, true, true), Is.Null);
+                Assert.That(b.Interrupt, Is.False);
+            }
         }
 
         [Test]

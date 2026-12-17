@@ -16,6 +16,7 @@ namespace Blockiverse.UI
     {
         public string site, mood, standing, quest, stage, agreement, commitment;
         public string lastReply = "";
+        public int heardMs;
         public bool remember, interrupted;
         public string[] events;
         public NpcMemory[] memories;

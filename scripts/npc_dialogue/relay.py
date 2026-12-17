@@ -101,9 +101,30 @@ class EchoDetected(Exception):
     """Uncharged loopback of a recent reply. Discard, then rearm locally."""
 
 
+def word_ends(line, cues):
+    # The local synthesizer marks spaces and punctuation with rest poses. Only
+    # retain offsets when they map one-to-one to the words the game approved.
+    if not cues:
+        return ()
+    spans = list(re.finditer(r"[1-8]+", cues))
+    words = list(re.finditer(r"\w+(?:['’]\w+)*", line))
+    if len(spans) != len(words):
+        return ()
+    return tuple((span.end() * 10, word.end()) for span, word in zip(spans, words))
+
+
+def heard_prefix(last, milliseconds):
+    if not milliseconds or len(last) < 5:
+        return ""
+    stop = max((offset for end, offset in last[4] if end <= milliseconds), default=0)
+    return last[1][:stop]
+
+
 def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False, review=None, history=None):
     started = time.monotonic()
     character, context, pcm = data
+    context = dict(context)
+    played = context.pop("heardMs", 0)
     mode = route(local_voice, local_input)
     if local_input:
         # An accidental noise, uncertain local recognition or invalid message must
@@ -122,9 +143,9 @@ def converse(identity, data, ledger, provider, local_voice=None, *, local_input=
                     echo[i:i + len(candidate)] == candidate for i in range(len(echo))
                 ):
                     raise EchoDetected()
-                # The wearer may have heard nothing. Drop the unacknowledged answer
-                # from later prompts too, even if it was completely synthesized.
-                history[-1] = (character, "", last[2], last[3])
+                # An answer still in flight, or without reliable timing, has no
+                # audible prefix. Never carry the unplayed suffix into a later turn.
+                history[-1] = (character, heard_prefix(last, played), last[2], last[3])
             elif last[1] != context.get("lastReply"):
                 history.clear()
             if history:
@@ -168,7 +189,7 @@ def converse(identity, data, ledger, provider, local_voice=None, *, local_input=
         # expressions or arbitrary animation instructions enter the channel.
         result["mouth"] = cues
     if history is not None:
-        history.append((character, result["line"], time.monotonic(), heard))
+        history.append((character, result["line"], time.monotonic(), heard, word_ends(result["line"], cues)))
         del history[:-3]
     if review:
         review(character, heard, result["line"], result["memoryKind"],

@@ -139,7 +139,7 @@ namespace Blockiverse.UI
         string voiceRoute, offlineReason;
         string previousReply;
         double resumeAfter, nextCheck;
-        int frameSamples, bufferCursor, checkedActor;
+        int frameSamples, bufferCursor, checkedActor, heardMs;
         float[] frame;
         NpcSpeechGate gate;
         bool microphoneOpen, interrupted;
@@ -223,6 +223,8 @@ namespace Blockiverse.UI
         void InterruptReply(double now)
         {
             // Cancel only this answer, never the microphone or the user's pre-roll.
+            heardMs = step == VoiceStep.Speaking && previousReply != null && talking != null
+                ? talking.PlayedMilliseconds(voiceActor) : 0;
             AbortTurn();
             StopSpeech();
             previousReply = null;
@@ -297,6 +299,7 @@ namespace Blockiverse.UI
             step = VoiceStep.Off;
             AbortTurn();
             interrupted = false;
+            heardMs = 0;
             StopCapture();
             invitation = null;
             voiceRoute = offlineReason = null;
@@ -784,6 +787,8 @@ namespace Blockiverse.UI
                 };
                 turn.context.lastReply = previousReply ?? string.Empty;
                 turn.context.interrupted = interrupted;
+                turn.context.heardMs = heardMs;
+                heardMs = 0;
                 interrupted = false;
                 byte[] payload = Encoding.UTF8.GetBytes(JsonUtility.ToJson(turn));
                 audio = null;

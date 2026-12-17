@@ -493,6 +493,36 @@ class TestPilot(unittest.TestCase):
                          [["I like lantern making.", ""]])
         self.assertEqual(history[0][1], "")
 
+    def test_interrupted_visit_only_retains_finished_words(self):
+        q = mic_query()
+        for bad in (-1, 18001, True, "300", .3):
+            q["context"].update(interrupted=True, heardMs=bad)
+            with self.assertRaises(ValueError):
+                chat.query_data(q)
+        q["context"].update(interrupted=False, heardMs=250)
+        with self.assertRaises(ValueError):
+            chat.query_data(q)
+        cues = "0" * 10 + ("555555555500000" * 6)
+        ends = relay.word_ends(LINE, cues)
+        last = ("nell_alder", LINE, time.monotonic(), "How?", ends)
+        self.assertEqual(relay.heard_prefix(last, 199), "")
+        self.assertEqual(relay.heard_prefix(last, 349), "Shall")
+        self.assertEqual(relay.heard_prefix(last, 350), "Shall we")
+        self.assertEqual(relay.word_ends(LINE, "555550555"), ())
+        q["context"].update(interrupted=True, heardMs=355)
+        identity = sha256(self.invite.encode()).hexdigest()
+        voice = Mock(return_value=(LINE, SPEECH))
+        voice.transcribe.return_value = "Actually I like lantern making."
+        self.app = relay.application(self.ledger, {identity}, self.remote, local_voice=voice, local_input=True)
+        history = [last]
+        self.assertEqual(self.send(q, **{"blockiverse.history": history,
+                                        "HTTP_X_BLOCKIVERSE_ROUTE": "local_audio"})[0], 200)
+        body = api.decode(self.remote.respond.call_args.args[0])
+        current = api.decode(body["input"])["observations"]
+        self.assertEqual(current["recent"], [["How?", "Shall we"]])
+        self.assertNotIn("heardMs", current)
+        self.assertEqual(history[0][1], "Shall we")
+
     def test_review_turn_history(self):
         identity = sha256(self.invite.encode()).hexdigest()
         voice = Mock(return_value=(LINE, SPEECH))
