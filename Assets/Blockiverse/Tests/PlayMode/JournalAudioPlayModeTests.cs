@@ -14,6 +14,44 @@ using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
+    public sealed class ConversationMixPlayModeTests
+    {
+        [UnityTest]
+        public IEnumerator TalkLeavesTheSlidersAloneAndRestoresTheCurrentMixOnExit()
+        {
+            var owner = new GameObject("Live conversation audio test");
+            try
+            {
+                var mix = owner.AddComponent<BlockiverseFeedbackSettings>();
+                mix.MasterVolume = .8f;
+                mix.MusicVolume = .85f;
+                mix.AmbienceVolume = .1f;
+                mix.SetLiveDialogue(true);
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.68f).Within(.001f));
+                yield return new WaitForSecondsRealtime(.18f);
+                mix.SetLiveDialogue(true);
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.EqualTo(.016f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.NpcDialogue), Is.EqualTo(.8f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(.8f).Within(.001f));
+                Assert.That(mix.MusicVolume, Is.EqualTo(.85f));
+                Assert.That(mix.AmbienceVolume, Is.EqualTo(.1f));
+                mix.AmbienceVolume = 0;
+                mix.MusicVolume = .5f;
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.Zero);
+                mix.SetLiveDialogue(false);
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
+                mix.MuteAll = true;
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.Zero);
+                yield return new WaitForSecondsRealtime(.72f);
+                mix.MuteAll = false;
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.4f).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.Zero);
+            }
+            finally { Object.Destroy(owner); }
+        }
+    }
+
     public sealed class JournalAudioPlayModeTests : BootScenePlayModeFixture
     {
         readonly List<string> clips = new();

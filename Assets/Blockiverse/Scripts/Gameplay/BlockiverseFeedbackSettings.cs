@@ -127,6 +127,28 @@ namespace Blockiverse.Gameplay
             set => classicBlockSounds = value;
         }
 
+        // A live visit temporarily makes room for the microphone. The fade follows
+        // the unscaled clock, even if the player leaves before it has finished.
+        bool liveDialogue;
+        float fadeFrom;
+        double fadeStarted;
+
+        float DialogueBlend(double now)
+        {
+            if (!liveDialogue && fadeFrom == 0f) return 0f;
+            float progress = Mathf.Clamp01((float)(now - fadeStarted) / (liveDialogue ? .12f : .65f));
+            return Mathf.SmoothStep(fadeFrom, liveDialogue ? 1f : 0f, progress);
+        }
+
+        public void SetLiveDialogue(bool active)
+        {
+            if (active == liveDialogue) return;
+            double now = Time.unscaledTimeAsDouble;
+            fadeFrom = DialogueBlend(now);
+            fadeStarted = now;
+            liveDialogue = active;
+        }
+
         public float ResolveVolume(BlockiverseAudioCategory category)
         {
             if (muteAll)
@@ -143,6 +165,13 @@ namespace Blockiverse.Gameplay
                 _ => effectsVolume
             };
 
+            if (category is BlockiverseAudioCategory.Music or BlockiverseAudioCategory.Ambience)
+            {
+                // At most one fifth of the default bed. Never raise a quiet or muted slider.
+                float normal = category == BlockiverseAudioCategory.Music ? DefaultMusicVolume : DefaultAmbienceVolume;
+                categoryVolume = Mathf.Lerp(categoryVolume, .2f * Mathf.Min(categoryVolume, normal),
+                    DialogueBlend(Time.unscaledTimeAsDouble));
+            }
             return Mathf.Clamp01(masterVolume * categoryVolume);
         }
 

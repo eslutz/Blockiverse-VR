@@ -28,7 +28,7 @@ On Quest 3, **Blockiverse Voice Pilot** is installed alongside the signed Alpha.
 APK digest and pinned HTTPS status through the Quest passed. On-device startup
 verified Meta entitlement and received the live policy response. A trigger press opens a
 small unpaused visit. The owner opts into Fast dialogue, generated voices and encrypted PC text review at enrollment.
-Talk uses Android echo control, interruption handling and a 500 ms end-of-turn pause.
+Talk uses Android echo control, a temporary music and ambience fade, interruption handling and a 500 ms end-of-turn pause.
 Tap the resident or walk away to leave. Each resident can retain eighteen personal
 notes and six recent topics. Keep manual edits and names protected. The PC can use
 the isolated CUDA 12 speech runtime. Keep CPU fallback for other PCs.
