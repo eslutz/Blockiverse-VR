@@ -16,7 +16,7 @@ Without enrollment, Talk uses authored dialogue and the memory settings stay hid
 
 1. Start seed **6401**, Small. At Wickkeeper Camp (86, 72) select Nell, then Talk. The panel disappears. Watch for her attention and a small nod as you speak. No jump or hold button is needed.
 2. Introduce yourself naturally, ask what she calls you and mention an interest. After her reply, revisit and ask about both. Review her notes separately from another resident.
-3. Interrupt a long reply with a different question. Her audio and lip movements should stop, including the old caption. She should address the interruption without assuming you heard the rest. Test twice with headset speakers and once with headphones. During a quiet reply, confirm she does not answer her own voice.
+3. Listen for the music and ambience to soften when Talk starts. Interrupt a long reply with a different question. Her audio and lip movements should stop, including the old caption. She should address the interruption without assuming you heard the rest. Test twice with headset speakers and once with headphones. During a quiet reply, confirm she does not answer her own voice. When you leave, check that both backgrounds return smoothly to the levels you selected, including mute.
 4. Pause briefly within a sentence, then pause for half a second at its end. Tap Nell again or walk away. Verify the mic indicator ends and world controls return. Try the same checks after removing the USB cable. Record any failures and check the PC allowance.
 
 The separate development app instructions do not apply to signed Alpha.

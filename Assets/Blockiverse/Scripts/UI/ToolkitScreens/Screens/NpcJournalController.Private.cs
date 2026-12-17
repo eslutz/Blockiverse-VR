@@ -144,6 +144,8 @@ namespace Blockiverse.UI
         NpcSpeechGate gate;
         bool microphoneOpen, interrupted;
         NpcDuplexBuffer duplex;
+        SceneBinding<BlockiverseFeedbackSettings> mixBinding;
+        BlockiverseFeedbackSettings conversationMix;
         double lastInput;
 #if UNITY_ANDROID && !UNITY_EDITOR
         AndroidJavaObject recorder;
@@ -294,6 +296,7 @@ namespace Blockiverse.UI
 
         partial void CancelStory()
         {
+            if (conversationMix != null) conversationMix.SetLiveDialogue(false);
             HideVisit(false);
             bool hadVoice = step != VoiceStep.Off;
             step = VoiceStep.Off;
@@ -461,6 +464,8 @@ namespace Blockiverse.UI
 
         void Ready()
         {
+            mixBinding.Resolve(this, ref conversationMix);
+            if (conversationMix != null) conversationMix.SetLiveDialogue(!trialComplete);
             pendingIntent = SpokenIntent.Neutral;
             step = trialComplete ? VoiceStep.Complete : VoiceStep.Ready;
             resumeAfter = Time.realtimeSinceStartupAsDouble + .10;
