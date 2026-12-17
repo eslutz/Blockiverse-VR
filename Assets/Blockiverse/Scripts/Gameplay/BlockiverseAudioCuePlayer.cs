@@ -861,9 +861,10 @@ namespace Blockiverse.Gameplay
 
         float ResolveVolume(BlockiverseAudioCue cue, float volumeScale)
         {
+            var category = GetCategory(cue);
             float categoryVolume = feedbackSettings != null
-                ? feedbackSettings.ResolveVolume(GetCategory(cue))
-                : 1.0f;
+                ? feedbackSettings.ResolveVolume(category)
+                : category == BlockiverseAudioCategory.Ambience ? BlockiverseFeedbackSettings.DefaultAmbienceVolume : 1f;
             return Mathf.Clamp01(volume * categoryVolume * Mathf.Clamp01(volumeScale));
         }
 

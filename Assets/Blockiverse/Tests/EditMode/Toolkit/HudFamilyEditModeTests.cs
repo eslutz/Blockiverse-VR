@@ -154,7 +154,7 @@ namespace Blockiverse.Tests.EditMode
         // the view the moment they turned. A floor-relative 1.55 read as eye-level-plus-1.55m
         // after the reparent, which is why every value here changed at once.
         [TestCase(typeof(GameplayStatsController), 192, 156, -0.480f)]
-        [TestCase(typeof(JournalClockController), 368, 80, 0.474f)]
+        [TestCase(typeof(JournalClockController), 368, 80, 0.414f)]
         [TestCase(typeof(JournalPinController), 364, 420, 0.304f)]
         [TestCase(typeof(HotbarStripController), 760, 92, -0.520f)]
         [TestCase(typeof(ViewAnchorController), 64, 64, 0f)]

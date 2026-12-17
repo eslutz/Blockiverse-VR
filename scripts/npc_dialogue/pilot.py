@@ -11,8 +11,9 @@ import sqlite3
 import ssl
 import subprocess
 import sys
+import threading
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from http.client import HTTPSConnection
 from pathlib import Path
@@ -29,6 +30,7 @@ PACKAGE = "dev.ericslutz.blockiversevr"
 APK = PROJECT / "Builds/LivingWorld/LivingWorld-usb-private.apk"
 SIDE_PACKAGE = PACKAGE + ".voicepilot"
 SIDE_APK = APK.with_name("LivingWorld-usb-side-private.apk")
+ALPHA_INVITE = f"/sdcard/Android/data/{PACKAGE}/files/.npc-alpha.json"
 MODES = ("local_audio", "turn", "local_voice")
 
 
@@ -78,6 +80,26 @@ def settings(folder):
     }
 
 
+_dlls = []
+
+
+def _enable_cuda(folder):
+    # Keep the pinned dependencies local to this process, not system PATH.
+    if os.name != "nt" or not (folder / "onnxruntime").is_dir():
+        return False
+    paths = sorted((folder / "nvidia").glob("*/bin"))
+    if not any((p / "cublas64_12.dll").is_file() for p in paths):
+        return False
+    _dlls.extend(os.add_dll_directory(str(p)) for p in paths)
+    os.environ["PATH"] = os.pathsep.join([*map(str, paths), os.environ.get("PATH", "")])
+    sys.path.insert(0, str(folder))
+    import onnxruntime as ort
+    ort.preload_dlls(directory="")
+    import ctranslate2
+    return (ctranslate2.get_cuda_device_count() > 0 and
+            "CUDAExecutionProvider" in ort.get_available_providers())
+
+
 def load_cast():
     root = PROJECT / ".tmp/voice-workshop"
     if not (root / "check/model.bin").is_file():
@@ -88,9 +110,19 @@ def load_cast():
         TOKENIZERS_PARALLELISM="false",
         OMP_NUM_THREADS="4",
         OPENBLAS_NUM_THREADS="1",
+        ONNX_PROVIDER="CPUExecutionProvider",  # Base tokenizer session, replaced by the split network.
     )
     from local_cast import LocalCast
 
+    if os.environ.get("BLOCKIVERSE_SPEECH_CPU") != "1":
+        try:
+            if _enable_cuda(home() / "gpu12"):
+                cast = LocalCast(root, gpu=True)
+                # The first real kernels, not library discovery, reveal an incompatible driver.
+                cast("nell_alder", "warm", "Good morning.", time.time() + 30)
+                return cast
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError):
+            print("GPU speech unavailable. Using local CPU speech.", flush=True)
     return LocalCast(root)
 
 
@@ -135,14 +167,83 @@ def alpha_verifier(ticket):
     return hashlib.sha256((ticket["invite"] + ":" + ticket["certificateSha256"]).encode("ascii")).hexdigest()
 
 
+def device_digest(ticket, serial):
+    # Never retain a headset serial or the bearer in the route marker.
+    return hmac.digest(ticket["invite"].encode("ascii"), serial.encode("ascii"), "sha256").hex()
+
+
+def route_binding(ticket, serial, payload):
+    return device_digest(ticket, serial) + " " + hashlib.sha256(payload).hexdigest()
+
+
+def restore_route(marker, ticket, port, checksum):
+    if not marker.is_file():
+        return
+    binding = marker.read_text("ascii")
+    if not re.fullmatch(r"[0-9a-f]{64} [0-9a-f]{64}", binding):
+        return
+    expected, digest = binding.split()
+    tool = adb_path(None)
+    serial = android(tool, "-d", "get-serialno", timeout=4)
+    if not re.fullmatch("[A-Za-z0-9_-]+", serial) or not hmac.compare_digest(
+        expected, device_digest(ticket, serial)
+    ):
+        return
+
+    def usb(*args):
+        return android(tool, "-s", serial, *args, timeout=4)
+
+    local = f"tcp:{port}"
+    if any(row.split()[-2:-1] == [local] for row in usb("reverse", "--list").splitlines()):
+        return  # Already restored or owned by another service. Never rebind.
+    if usb("shell", "am", "get-current-user") != "0":
+        return
+    if usb("shell", *checksum).split()[:1] != [digest]:
+        return
+    if marker.read_text("ascii") == binding:
+        usb("reverse", "--no-rebind", local, local)
+
+
+@contextmanager
+def maintain_route(marker, ticket, port, checksum):
+    # A Unity or Developer Hub restart can erase adb reverse during a visit.
+    # Watch only for the lifetime of the owner relay, outside the speech loop.
+    stopped = threading.Event()
+
+    def watch():
+        while not stopped.wait(8):
+            try:
+                restore_route(marker, ticket, port, checksum)
+            except (OSError, UnicodeError, subprocess.TimeoutExpired, PilotError):
+                pass  # Cable disconnected or owner disabled access.
+
+    thread = threading.Thread(target=watch, name="Quest USB route", daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        thread.join(timeout=1)
+
+
 def alpha_access(app, folder, invitation):
     ticket = alpha_ticket(invitation)
     expected = "Bearer " + ticket["invite"]
+
+    # Only the opted-in Alpha owner gets short-term context. Never replay review files.
+    history = []
 
     def authorize(env, start_response):
         auth = env.get("HTTP_AUTHORIZATION", "")
         if auth.isascii() and hmac.compare_digest(auth, expected):
             if (folder / "alpha.active").is_file():
+                if env.get("PATH_INFO") == "/v1/status":
+                    history.clear()
+                if env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
+                    env = dict(env, **{"blockiverse.history": history})
+                if (folder / "review.enabled").is_file() and env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
+                    from pilot_review import writer
+                    env = dict(env, **{"blockiverse.review": writer(folder)})
                 # Keep both clients on the same ledger identity and limits.
                 env = dict(env, HTTP_AUTHORIZATION="Bearer " + invitation["invite"])
         return app(env, start_response)
@@ -166,7 +267,8 @@ def run(folder, mode):
     app = relay.application(
         ledger, {identity}, remote, local_voice=cast, local_input=mode == "local_audio"
     )
-    with relay.listener(alpha_access(app, folder, invitation), settings(folder), PORT) as server:
+    with relay.listener(alpha_access(app, folder, invitation), settings(folder), PORT) as server, \
+         maintain_route(folder / "alpha.active", alpha_ticket(invitation), PORT, ("sha256sum", ALPHA_INVITE)):
         pid_path = folder / "relay.pid"
         stop_path = folder / "relay.stop"
         stop_path.unlink(missing_ok=True)
@@ -183,6 +285,7 @@ def run(folder, mode):
                     break
                 server.handle_request()
         finally:
+            remote.close()
             if pid_path.is_file() and pid_path.read_text("ascii").strip() == pid:
                 pid_path.unlink()
                 stop_path.unlink(missing_ok=True)
@@ -201,10 +304,7 @@ def start(folder, mode):
             )
         return state
     ledger, _ = load_ledger(folder)
-    if (
-        ledger.remaining_calls() < spending.CALLS[mode]
-        or ledger.balance() < spending.COST[mode]
-    ):
+    if ledger.balance() < spending.COST[mode]:
         raise PilotError("No complete live turn remains for this mode.")
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     process = subprocess.Popen(
@@ -260,10 +360,8 @@ def stop(folder):
 def status(folder):
     ledger, expiry = load_ledger(folder)
     invitation = config(folder)
-    calls, balance = ledger.remaining_calls(), ledger.balance()
-    print(
-        f"Remaining upstream calls {calls} of {spending.PILOT_CALLS}. Unreserved allowance USD {balance / 1e6:.3f}."
-    )
+    balance = ledger.balance()
+    print(f"Unreserved allowance USD {balance / 1e6:.3f}. Period ceiling USD {spending.CEILING / 1e6:.2f}.")
     print(f"Credit window closes {expiry:%Y-%m-%d %H:%M UTC}.")
     try:
         state = check_pc(folder, invitation)
@@ -271,10 +369,17 @@ def status(folder):
         print("The PC relay is stopped.")
         return
     mode = state["mode"]
-    turns = min(balance // spending.COST[mode], calls // spending.CALLS[mode])
-    print(
-        f"Pinned USB relay {state['state']}. Mode {mode}. At most {turns} live turn(s)."
-    )
+    print(f"PC relay {state['state']}. Mode {mode}. Daily safeguard {spending.MAX_DAILY} turns per invite.")
+    try:
+        mappings = android(adb_path(None), "-d", "reverse", "--list")
+    except (PilotError, OSError, subprocess.TimeoutExpired):
+        print("Quest USB link unverified. Attach one authorized headset and reconnect the pilot.")
+        return
+    port = f"tcp:{PORT}"
+    if not any(line.split()[-2:] == [port, port] for line in mappings.splitlines()):
+        print("Quest USB tunnel missing. For signed Alpha run pilot.ps1 Connect -Alpha.")
+        return
+    print("Quest USB tunnel mapped on port 8746.")
 
 
 def adb_path(explicit):
@@ -304,9 +409,9 @@ def adb_path(explicit):
     return Path(known)
 
 
-def android(tool, *args, data=None):
+def android(tool, *args, data=None, timeout=210):
     result = subprocess.run(
-        [str(tool), *args], input=data, capture_output=True, check=False, timeout=210
+        [str(tool), *args], input=data, capture_output=True, check=False, timeout=timeout
     )
     if result.returncode:
         raise PilotError(
@@ -378,7 +483,7 @@ def device(folder, args):
         details = adb("shell", "dumpsys", "package", package)
         if "DEBUGGABLE" in details or not re.search(r"versionName=\S+-alpha\.run[0-9]+", details):
             raise PilotError("Use the signed Blockiverse Alpha installation.")
-        target = f"/sdcard/Android/data/{PACKAGE}/files/.npc-alpha.json"
+        target = ALPHA_INVITE
         if args.action == "disconnect":
             adb("shell", "rm", "-f", target)
             print("Alpha access revoked. Other clients and saved worlds unchanged.")
@@ -397,6 +502,8 @@ def device(folder, args):
         try:
             if funded:
                 check_pc(folder, ticket)
+            if args.mode == "local_audio" and (folder / "review.enabled").is_file():
+                ticket["terms"] = "local-review-v1"
             payload = json.dumps(ticket, separators=(",", ":")).encode("ascii")
             adb("shell", "-T", f"umask 077 && cat > {target}.new && mv {target}.new {target}", data=payload)
             if adb("shell", "sha256sum", target).split()[0] != hashlib.sha256(payload).hexdigest():
@@ -405,6 +512,8 @@ def device(folder, args):
                 adb("reverse", "--no-rebind", port, port)
             if [port, port] not in [r.split()[-2:] for r in adb("reverse", "--list").splitlines()]:
                 raise PilotError("Could not verify Alpha relay mapping.")
+            if funded:
+                enabled.write_text(route_binding(ticket, serial, payload), encoding="ascii")
         except Exception:
             enabled.unlink(missing_ok=True)
             raise

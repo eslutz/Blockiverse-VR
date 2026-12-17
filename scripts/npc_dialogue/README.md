@@ -1,5 +1,20 @@
 # Resident speech and the supervised voice pilot
 
+## Turn taking and resident memory
+
+The game asks for Android microphone permission once per install. If denied, use Quest app permissions to enable it. During Talk the resident listens with a slight lean and nod, then glances aside while preparing an answer. Quest uses Android VOICE_COMMUNICATION capture, hardware echo cancellation where supported and a delayed PCM reference to suppress playback. Five sustained 20 ms frames of varying near speech can interrupt a pending turn or playback. A cancelled POST may still use its reservation. The PC keeps only finished words from the interrupted reply using the playback cursor, a 100 ms mixer margin and matched word boundaries. An answer still in flight or with uncertain timing contributes no words. If Android voice capture is unavailable, Unity microphone capture alternates between recording and playback. Leaving, loss of focus, a permission change or the silence timeout stops capture.
+
+The updated headset keeps 18 personal facts and six short topic summaries per resident in the encrypted vault. A clear turn can suggest one verified phrase. When no new personal fact takes priority it can summarize a discussion as a topic. Repeated notes refresh their position. Names and user edits are protected. The PC chooses at most eight notes for the model by relevance, recency and priority, retaining the latest two topics when available. Settings can edit or forget either type. Turning memory off stops persistence and retrieval, while short conversational context remains available within the active visit. Review files are never a source of memories.
+
+## Owner-only Alpha conversation review
+
+Opt in during USB enrollment before enabling review. The microphone runs between replies during Talk. The updated Talk panel stays hidden during connection, capture, processing and playback. The headset waits for 500 ms of quiet after speech before submitting, or ends at the 12-second clip limit. Select the speaker again or walk away to end in the updated client. Local recognition and generated voices use the PC. OpenAI processes speech text, game context and enabled notes with project sharing on, including possible model training and provider abuse logs for up to 30 days or longer for safety or legal reasons. Avoid sensitive information.
+
+Only after owner agreement, create an empty review.enabled in %LOCALAPPDATA%/BlockiverseVR/NpcVoicePilot and Connect -Alpha in local_audio mode. This enrolls that ticket for local-review-v1. Reconnect after removing the flag to revoke enrollment. Other routes still require consent. Alpha 43 still shows the old notice. Its no-transcripts wording is superseded for this owner test.
+
+Each successful live turn writes recognized words, approved response, resident ID, proposed note category and timings to review/*.dpapi encrypted for this Windows user. No audio. Run python scripts/npc_dialogue/pilot_review.py privately to read. Files older than seven days are purged on write or read. Delete the review files to clear earlier. These files never feed the model. Up to three recent pairs inform follow-ups in RAM for the same speaker with a matching last reply and at most two minutes between turns. Quest memory controls are separate.
+
+
 Ordinary play uses authored lines, caption bubbles and spatial recordings. The [cast](../../Assets/Blockiverse/UI/Resources/People/guide.json) supplies the permanent bonds, public facts, delivery notes and assigned provider voices. This development set has distinct locally generated performances for all ten adults. Neither Internet access nor an API key is required to hear them. The PC can synthesize new validated replies with that same cast. The OpenAI voice assignments are a separate casting test. Compare their delivery before using them outside the private pilot.
 
 ## Review the game recordings offline
@@ -107,7 +122,7 @@ python -B scripts/npc_dialogue/pilot_probe.py --checkout .tmp/N --tag PilotSpent
 python -B scripts/npc_dialogue/pilot_probe.py --checkout .tmp/N --tag PilotBadPinCheck --offline untrusted
 ```
 
-These cases never load the provider key or use the owner ledger. The rehearsal returns to Nell and checks the next request for the saved hobby. The cast run checks the full roster with a unique note on each page and verifies each actor's biography and connections. Both use actual local recognition, synthesis, independent transcript checking, UI input, TLS, resident audio and note writes. Only the generated proposal is replaced by a fixed test response. Exhausted and untrusted routes exercise recorded fallback. The separate one-use live Nell probe uses the shared ledger and requires the original four calls to be available. It makes up to three upstream requests and cannot run again after reservation. Never reset the counter to repeat it.
+These cases never load the provider key or use the owner ledger. The rehearsal returns to Nell and checks the next request for the saved hobby. The cast run checks the full roster with a unique note on each page and verifies each actor's biography and connections. Both use actual local recognition, synthesis, independent transcript checking, UI input, TLS, resident audio and note writes. Only the generated proposal is replaced by a fixed test response. Exhausted and untrusted routes exercise recorded fallback. The separate one-use live Nell probe uses the shared ledger and requires a previously unused ledger and a funded turn. It makes up to three upstream requests and cannot run again after reservation. Never reset the ledger to repeat it.
 
 ## Provisioning details for a separate supervised PC
 
@@ -134,13 +149,13 @@ These cases never load the provider key or use the owner ledger. The rehearsal r
 
 5. Only after verification, `spending.py --verified-credit-cents N --expires-utc UTC_TIMESTAMP --confirmed-project-alerts` initializes the ledger. No arguments reads the balance. `relay.py` serves port 8746. Without TLS configuration it listens only on `127.0.0.1` and requires a private HTTPS proxy with logging disabled. Allow only `POST /v1/talk` and optionally the text-only `POST /v1/story`. Never forward credentials or requests elsewhere. Start with Nell. Remove invite files and revoke their digests at the end of testing. Restart the service for allowlist changes.
 
-   For an organization with an active credit grant and no API payment method, use `--confirmed-credit-only` in place of the project alert confirmation. Choose a pilot allowance within the verified balance and a cutoff no later than the grant expiry. The local spend and call limits apply in both modes.
+   For an organization with an active credit grant and no API payment method, use `--confirmed-credit-only` in place of the project alert confirmation. Choose a pilot allowance within the verified balance and a cutoff no later than the grant expiry. The local budget and daily safeguards apply in both modes.
 
    For a USB-only Quest pilot, bind the TLS relay to `127.0.0.1` and forward port 8746 over ADB reverse. Provision the owner's configuration over USB with `endpoint` set to `https://127.0.0.1:8746/v1/talk` and `certificateSha256` set to the lowercase SHA-256 fingerprint of the relay's leaf certificate in DER format. This optional pin is accepted only for that IPv4 loopback host in the private build. A mismatched or expired certificate fails the request.
 
 ### Playback and timing
 
-Local synthesis maps the encoder’s duration outputs onto the final 24 kHz track after phrase splicing, pitch adjustment, trimming and padding. It sends one digit per 240 samples in the optional `mouth` field. The sequence includes rest, closed lips, lip against teeth, dental consonants, spread vowels, open vowels, rounded vowels, softer rounding and relaxed sounds. The PC adds it after transcript verification. A model response cannot supply it. Reject invalid lengths, codes and additional fields. The game computes smooth transitions once per clip and indexes poses using the playback sample. The cloud route without timings uses acoustic estimates. Bundled lines use the same mouth controls and smoothing. If a timing record is missing or has the wrong sample count, the player follows the level of that clip. No transcript, sound file or animation track is written by a player turn.
+Local synthesis maps the encoder’s duration outputs onto the final 24 kHz track after phrase splicing, pitch adjustment, trimming and padding. It sends one digit per 240 samples in the optional `mouth` field. The sequence includes rest, closed lips, lip against teeth, dental consonants, spread vowels, open vowels, rounded vowels, softer rounding and relaxed sounds. The PC adds it after transcript verification. A model response cannot supply it. Reject invalid lengths, codes and additional fields. The game computes smooth transitions once per clip and indexes poses using the playback sample. The cloud route without timings uses acoustic estimates. Bundled lines use the same mouth controls and smoothing. If a timing record is missing or has the wrong sample count, the player follows the level of that clip. No audio or animation track is saved. The owner review exception for text is described above.
 
 ### Optional matching voices on the PC
 
@@ -148,14 +163,24 @@ Leave `BLOCKIVERSE_LOCAL_CAST` unset for the planned OpenAI speech trial. Set it
 
 The `local_voice` path uses OpenAI recognition and dialogue. With `BLOCKIVERSE_LOCAL_INPUT=1` and the same cast installed, `local_audio` recognizes player audio on the PC and calls only the structured response endpoint. The approved text, synthetic PCM and independent check transcript stay in memory during local synthesis. No recordings or new models are written to the headset. A mismatch, timeout or missing model cannot trigger a paid synthesis retry. If this path is unavailable the game falls back to ordinary recorded dialogue.
 
+## Phase A acceleration
+
+The owner relay reuses a drained TLS connection and requests [Fast processing](https://developers.openai.com/api/docs/guides/fast-mode) for local_audio. It does not retry an uncertain POST. The shared ledger reserves twice the standard dialogue allowance using the [published rates](https://developers.openai.com/api/docs/pricing). If performance changes, compare recognition, model and verified local speech timings separately.
+
+For a Windows CUDA 12 machine with the existing cast and recognizer installed, use Python 3.12 and the following optional isolated packages. Keep ONNX Runtime on the last CUDA 12 line for compatibility with this CTranslate2 build. CUDA 13 builds require a separate compatibility check. Neither model nor GPU runtime ships in the APK. Set BLOCKIVERSE_SPEECH_CPU=1 before starting the relay to force CPU use.
+
+```powershell
+python -m pip install --only-binary=:all: --no-deps --target "$env:LOCALAPPDATA/BlockiverseVR/NpcVoicePilot/gpu12" -r scripts/npc_dialogue/gpu-windows.txt
+```
+
 ## Boundaries and cost accounting
 
-`BEGIN IMMEDIATE` reserves the whole bounded call sequence before contacting the provider. One turn using OpenAI speech reserves **three** calls. With the PC cast, online recognition and dialogue reserve **two** calls. Local recognition with PC voices reserves **one** call for dialogue. One recorded provider line or text story reserves **one**. Each approved four-call batch is shared across routes, restarts and credit periods. It is separate from the $25 credit-period ceiling. Only a new explicit owner authorization permits an operator to record a fresh batch locally. The approval ID is unique, and a stale balance fails the transaction. Each new batch starts at the cumulative usage count. Unspent requests do not accumulate. This preserves prior reservations, monetary limits and daily usage totals. No endpoint or reconnect raises the limit. Refusals, errors and timeouts receive no refunds or automatic retries. Each invite is limited to 20 requests per UTC day. A busy relay declines concurrent turns. Another question may follow playback immediately.
+`BEGIN IMMEDIATE` reserves the whole bounded call sequence before contacting the provider. One turn using OpenAI speech reserves **three** calls. With the PC cast, online recognition and dialogue reserve **two** calls. Local recognition with PC voices reserves **one** call for dialogue. One recorded provider line or text story reserves **one**. All routes share a **$5 cap per credit period**, including earlier reservations. There is no batch counter. No endpoint or reconnect raises the limit. Refusals, errors and timeouts receive no refunds or automatic retries. Each invite is limited to 20 requests per UTC day. A busy relay declines concurrent turns. Another question may follow playback immediately.
 
 | Component | Request bounds | Local reservation |
 | --- | --- | --- |
 | [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) | 12 seconds of mono 16 kHz PCM | $0.002 |
-| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 20 KiB request, 448 output tokens, no tools | $0.003 |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 20 KiB request, 448 output tokens, no tools | $0.003 standard or $0.006 Fast |
 | [GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini) | 2 KiB voice request, 512 output tokens, at most 18 seconds accepted | $0.013 |
 
 These are conservative application estimates. Recheck provider prices, eligibility and actual usage before authorizing live requests. Project alerts alone cannot enforce the local limit. A new credit period requires a fresh verified balance after the old period expires. Reconfirming an existing period cannot increase the allowance.

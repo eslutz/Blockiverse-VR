@@ -10,7 +10,7 @@ namespace Blockiverse.UI
     public sealed class NpcSpeechGate
     {
         public const int FramesPerSecond = 50;
-        const int PreRoll = 10, Tail = 8, Pause = 27;
+        const int PreRoll = 10, Tail = 8, Pause = 25;
         const int Limit = NpcTurn.Seconds * FramesPerSecond;
         float noise = .0012f, peak, quiet;
         int rise, active, last;
@@ -18,6 +18,7 @@ namespace Blockiverse.UI
         public int Start { get; private set; }
         public int Length { get; private set; }
         public int Processed { get; private set; }
+        public bool Modulated => peak > quiet * 1.15f;
 
         public bool Feed(float[] samples)
         {

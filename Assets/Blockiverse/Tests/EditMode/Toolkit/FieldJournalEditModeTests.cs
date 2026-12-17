@@ -48,7 +48,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         [TestCase(0.85f)]
         [TestCase(1f)]
         [TestCase(1.35f)]
-        public void PanelEdgesMatchAndTheMetersNeverTouchTheHotbar(float scale)
+        public void ClockIsInsetAndTheMetersNeverTouchTheHotbar(float scale)
         {
             var comfort = Create<BlockiverseComfortSettings>();
             comfort.UiScale = scale;
@@ -66,9 +66,11 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Rect meters = Bounds(Layout<GameplayStatsController>());
             Rect pin = Bounds(Layout<JournalPinController>());
             Rect belt = Bounds(Layout<HotbarStripController>());
-            Assert.That(meters.xMin, Is.EqualTo(clock.xMin).Within(0.0001f));
+            Assert.That(clock.xMin, Is.EqualTo(meters.xMin + clock.width * 0.5f).Within(0.0001f));
             Assert.That(-meters.xMin, Is.EqualTo(pin.xMax).Within(0.0001f));
-            Assert.That(pin.yMax, Is.EqualTo(clock.yMax).Within(0.0001f));
+            Assert.That(clock.yMax, Is.EqualTo(pin.yMax - 0.06f * scale).Within(0.0001f));
+            Assert.That(clock.xMax, Is.LessThan(-0.2f * scale));
+            Assert.That(clock.yMin, Is.GreaterThan(0.3f * scale));
             Assert.That(meters.xMax, Is.LessThan(belt.xMin - 0.01f));
             Assert.That(meters.yMin + 0.038f * scale, Is.EqualTo(belt.center.y).Within(0.0001f));
             Assert.That(belt.center.x, Is.EqualTo(0f).Within(0.0001f));

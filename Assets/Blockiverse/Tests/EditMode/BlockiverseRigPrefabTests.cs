@@ -1479,7 +1479,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(interactionHaptics, Is.Not.Null);
             Assert.That(inputRig, Is.Not.Null);
             Assert.That(audioCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
-            Assert.That(feedbackSettings.AmbienceVolume, Is.EqualTo(0.6f));
+            Assert.That(feedbackSettings.AmbienceVolume, Is.EqualTo(0.3f));
+            Assert.That(feedbackSettings.MusicVolume, Is.EqualTo(0.2f));
             Assert.That(vfxCuePlayer.FeedbackSettings, Is.SameAs(feedbackSettings));
             Assert.That(vfxCuePlayer.Pool, Is.SameAs(vfxPool));
             var weather = prefab.GetComponent<WeatherFeedbackController>();

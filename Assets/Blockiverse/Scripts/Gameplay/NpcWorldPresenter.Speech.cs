@@ -31,6 +31,24 @@ namespace Blockiverse.Gameplay
         public bool ReplyPlaying(int id) => speaker == id && dialogue != null && dialogue.clip != null &&
             (dialogue.isPlaying || elapsed < .12f);
 
+        // Leave a margin for the mixer queue. Only complete words can enter the next prompt.
+        public int PlayedMilliseconds(int actor)
+        {
+            if (!ReplyPlaying(actor) || !dialogue.isPlaying || dialogue.mute || dialogue.volume <= 0 ||
+                dialogue.clip.frequency <= 0) return 0;
+            return Mathf.Clamp((int)(1000L * dialogue.timeSamples / dialogue.clip.frequency) - 100, 0, 18000);
+        }
+
+        public float[] SpeechReference(int actor, out int rate)
+        {
+            rate = 0;
+            var clip = actor == speaker && dialogue != null ? dialogue.clip : null;
+            if (clip == null || clip.channels != 1 || clip.samples > 20 * clip.frequency) return null;
+            rate = clip.frequency;
+            var samples = new float[clip.samples];
+            return clip.GetData(samples, 0) ? samples : null;
+        }
+
         public static string RecordingPath(NpcKind kind, string words)
         {
             using var sha = SHA256.Create();

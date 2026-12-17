@@ -59,13 +59,13 @@ def samples(pcm):
     return data
 
 
-def recognizer(model_root):
+def recognizer(model_root, *, gpu=False):
     from faster_whisper import WhisperModel
 
     return WhisperModel(
         str(model_root),
-        device="cpu",
-        compute_type="int8",
+        device="cuda" if gpu else "cpu",
+        compute_type="float16" if gpu else "int8",
         cpu_threads=4,
         local_files_only=True,
     )
@@ -89,14 +89,15 @@ def listen(model, data):
 class LocalCast:
     """Resident identity comes from the validated roster, never a client voice ID."""
 
-    def __init__(self, root):
+    def __init__(self, root, *, gpu=False):
         if not root.is_absolute() or not (root / "check" / "model.bin").is_file():
             raise ValueError("Expected a local cast directory and offline recognizer.")
         self.roles = {key: bio["name"].split()[0] for key, bio in PEOPLE.items()}
         if set(self.roles.values()) != workshop.CAST.keys():
             raise ValueError("Cast assignments do not match the roster.")
-        self.voice = workshop.local_voice(root)
-        self.model = recognizer(root / "check")
+        self.voice = workshop.local_voice(root, gpu=gpu)
+        self.model = recognizer(root / "check", gpu=gpu)
+        self.gpu = gpu
         # Library debug output can include the text passed to the phonemizer.
         for name in ("kokoro_onnx", "faster_whisper"):
             logging.getLogger(name).setLevel(logging.CRITICAL + 1)

@@ -9,7 +9,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-CEILING = 25_000_000
+CEILING = 5_000_000
 # Charge the entire estimate, including on timeouts and refusals. No automatic
 # refunds. See README for the request limits and prices behind each ceiling.
 SPEECH = 13_000
@@ -20,16 +20,8 @@ COST = {
     "turn": SPEECH + DIALOGUE + TRANSCRIPTION,
     "story": DIALOGUE,
     "local_voice": DIALOGUE + TRANSCRIPTION,
-    "local_audio": DIALOGUE,
+    "local_audio": 2 * DIALOGUE,  # Fast processing. Reserve before any POST.
 }
-# A recording or story makes one upstream request. A full exchange uses
-# transcription, structured dialogue and one synthesis session. Reserve all
-# three even on failure. The PC cast performs the third stage locally.
-# With local_audio only the structured response leaves the PC as a request.
-# A supervised batch spans credit periods and every voice mode. Only a new
-# owner approval starts a batch. Unused calls do not carry over.
-PILOT_CALLS = 4
-CALLS = {"authored": 1, "story": 1, "turn": 3, "local_voice": 2, "local_audio": 1}
 MAX_DAILY = 20
 MAX_PERIOD_SECONDS = 32 * 86400
 MAX_TURN_SECONDS = 60
@@ -81,7 +73,7 @@ def open_period(path, project, expires, credit_cents, alerts_confirmed, *, now=N
         db.execute(
             "CREATE TABLE IF NOT EXISTS periods (expires INTEGER PRIMARY KEY, project TEXT NOT NULL,"
             " starts INTEGER NOT NULL, allowance INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0,"
-            " CHECK(used >= 0 AND used <= allowance AND allowance <= 25000000))"
+            " CHECK(used >= 0 AND used <= allowance AND allowance <= 5000000))"
         )
         db.execute(
             "CREATE TABLE IF NOT EXISTS usage (expires INTEGER, kind TEXT, n INTEGER, "
@@ -120,41 +112,12 @@ class Ledger:
         # Never create a new allowance if the configured database disappears.
         return sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True, timeout=1.5)
 
-    @staticmethod
-    def _spent_calls(db):
-        spent = 0
-        for kind, count in db.execute("SELECT kind,n FROM usage"):
-            if kind not in CALLS or type(count) is not int or count < 0:
-                raise Unfunded()
-            spent += CALLS[kind] * count
-        return spent
-
-    @classmethod
-    def _remaining_calls(cls, db):
-        spent = cls._spent_calls(db)
-        # Existing ledgers start at zero. Keep every usage row, billed amount
-        # and invite rate limit, even after a new four-call approval.
-        baseline = 0
-        if db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='pilot_batches'"
-        ).fetchone():
-            baseline = db.execute(
-                "SELECT coalesce(max(spent_before), 0) FROM pilot_batches"
-            ).fetchone()[0]
-        if type(baseline) is not int or not 0 <= baseline <= spent:
-            raise Unfunded()
-        return max(0, PILOT_CALLS - (spent - baseline))
-
     def unused_for_probe(self):
-        """The original live simulator probe may never spend a headset batch."""
+        """The live simulator probe may only use a previously unused ledger."""
         with closing(self.connect()) as db:
-            return (
-                self._spent_calls(db) == 0 and self._remaining_calls(db) == PILOT_CALLS
-            )
-
-    def remaining_calls(self):
-        with closing(self.connect()) as db:
-            return self._remaining_calls(db)
+            return not db.execute("SELECT 1 FROM usage LIMIT 1").fetchone() and not db.execute(
+                "SELECT 1 FROM periods WHERE used != 0 LIMIT 1"
+            ).fetchone()
 
     def availability(self, kind, invite_hash):
         """A non-reserving check before asking for the microphone.
@@ -165,7 +128,7 @@ class Ledger:
             r"[a-f0-9]{64}", invite_hash
         ):
             raise Unfunded()
-        if self.balance() < COST[kind] or self.remaining_calls() < CALLS[kind]:
+        if self.balance() < COST[kind]:
             return "spent"
         with closing(self.connect()) as db:
             last = db.execute(
@@ -199,8 +162,7 @@ class Ledger:
             if (
                 self.project != project
                 or not starts <= now < expires - MAX_TURN_SECONDS
-                or self._remaining_calls(db) < CALLS[kind]
-                or not 0 <= used < used + cost <= allowance <= CEILING
+                or not 0 <= used < used + cost <= min(allowance, CEILING)
             ):
                 raise Unfunded()
             if invite_hash is not None:
@@ -233,55 +195,11 @@ class Ledger:
     def balance(self):
         with closing(self.connect()) as db:
             row = db.execute(
-                "SELECT allowance-used FROM periods WHERE project=? AND starts<=? AND expires>? "
+                "SELECT max(0,min(allowance,?)-used) FROM periods WHERE project=? AND starts<=? AND expires>? "
                 "ORDER BY expires DESC LIMIT 1",
-                (self.project, int(self.clock()), int(self.clock()) + MAX_TURN_SECONDS),
+                (CEILING, self.project, int(self.clock()), int(self.clock()) + MAX_TURN_SECONDS),
             ).fetchone()
             return row[0] if row else 0
-
-
-def record_owner_approval(ledger, approval_id, *, expected_remaining):
-    """Local operator only, after explicit approval. Never called by the relay.
-
-    A retry with the same approval ID cannot renew calls a second time. Refuse
-    a stale balance so a concurrent reservation cannot be silently refunded.
-    """
-    if not re.fullmatch(r"[a-z0-9_-]{8,80}", approval_id):
-        raise ValueError("Supply a unique owner approval ID.")
-    with closing(ledger.connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        now = int(ledger.clock())
-        current = db.execute(
-            "SELECT expires FROM periods WHERE project=? AND starts<=? AND expires>? "
-            "AND used<allowance AND allowance<=? ORDER BY expires DESC LIMIT 1",
-            (ledger.project, now, now + MAX_TURN_SECONDS, CEILING),
-        ).fetchone()
-        if not current:
-            raise Unfunded()
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS pilot_batches (approval TEXT PRIMARY KEY,"
-            " approved_at INTEGER NOT NULL, expires INTEGER NOT NULL,"
-            " spent_before INTEGER NOT NULL UNIQUE CHECK(spent_before>0),"
-            " calls_added INTEGER NOT NULL CHECK(calls_added BETWEEN 1 AND 4))"
-        )
-        if db.execute(
-            "SELECT 1 FROM pilot_batches WHERE approval=?", (approval_id,)
-        ).fetchone():
-            return False
-        remaining = ledger._remaining_calls(db)
-        if remaining != expected_remaining or remaining >= PILOT_CALLS:
-            raise Unfunded()
-        db.execute(
-            "INSERT INTO pilot_batches VALUES (?,?,?,?,?)",
-            (
-                approval_id,
-                now,
-                current[0],
-                ledger._spent_calls(db),
-                PILOT_CALLS - remaining,
-            ),
-        )
-        return True
 
 
 def configured_ledger():
@@ -316,5 +234,3 @@ if __name__ == "__main__":
     print(
         f"Unreserved project budget in the active credit period: USD {ledger.balance() / 1_000_000:.6f}"
     )
-
-    print(f"Upstream calls left for supervised testing: {ledger.remaining_calls()}")

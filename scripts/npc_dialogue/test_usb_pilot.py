@@ -13,6 +13,47 @@ import provider
 
 
 class AlphaAccessTests(unittest.TestCase):
+    def test_lost_reverse_only_returns_for_exact_enrolled_owner_and_ticket(self):
+        ticket = dict(invite="bv_" + "x" * 48)
+        payload = b"test payload"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as root, patch.object(pilot, "adb_path", return_value="adb"), \
+                patch.object(pilot, "android") as adb:
+            marker = Path(root) / "alpha.active"
+            def restore():
+                pilot.restore_route(marker, ticket, 8746, ("sha256sum", pilot.ALPHA_INVITE))
+
+            restore()
+            marker.touch()
+            restore()
+            adb.assert_not_called()
+            marker.write_text(pilot.route_binding(ticket, "own-quest", payload))
+            self.assertNotIn("own-quest", marker.read_text())
+            for replies in (["different-quest"], ["own-quest", "UsbFfs tcp:8746 tcp:9111"],
+                            ["own-quest", "", "1"], ["own-quest", "", "0", "obsolete"]):
+                adb.reset_mock()
+                adb.side_effect = replies
+                restore()
+                self.assertNotIn("--no-rebind", str(adb.call_args_list))
+            adb.side_effect = ["own-quest", "UsbFfs tcp:8747 tcp:8747", "0", digest + "  file", ""]
+            restore()
+            adb.assert_called_with("adb", "-s", "own-quest", "reverse", "--no-rebind",
+                                   "tcp:8746", "tcp:8746", timeout=4)
+
+    def test_status_distinguishes_pc_from_missing_quest_tunnel(self):
+        from unittest.mock import Mock
+        with patch.object(pilot, "load_ledger", return_value=(Mock(balance=lambda: 4970000), pilot.datetime(2026, 12, 28))), \
+             patch.object(pilot, "config"), patch.object(pilot, "adb_path"), \
+             patch.object(pilot, "check_pc", return_value=dict(state="ready", mode="local_audio")), \
+             patch.object(pilot, "android") as adb, patch("builtins.print") as output:
+            adb.return_value = "UsbFfs tcp:8746 tcp:9999"
+            pilot.status(None)
+            self.assertIn("tunnel missing", output.call_args.args[0])
+            adb.return_value = "UsbFfs tcp:8746 tcp:8746"
+            pilot.status(None)
+            self.assertIn("tunnel mapped", output.call_args.args[0])
+
+
     def test_alpha_is_revocable_and_shares_the_owner_ledger(self):
         base = dict(invite="bv_" + "x" * 48, certificateSha256="a" * 64)
         ticket = pilot.alpha_ticket(base)
@@ -31,6 +72,38 @@ class AlphaAccessTests(unittest.TestCase):
             self.assertFalse(gate(dict(HTTP_AUTHORIZATION="Bearer bv_bad"), None))
             enabled.unlink()
             self.assertFalse(gate(client, None))
+
+
+    def test_review_is_not_a_source_of_context_and_requires_owner_route(self):
+        import pilot_review
+        base = dict(invite="bv_" + "x" * 48, certificateSha256="a" * 64)
+        ticket = pilot.alpha_ticket(base)
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root)
+            (folder / "alpha.active").touch()
+            gate = pilot.alpha_access(lambda env, _: env, folder, base)
+            env = dict(HTTP_AUTHORIZATION="Bearer " + ticket["invite"],
+                       HTTP_X_BLOCKIVERSE_ROUTE="local_audio", PATH_INFO="/v1/talk")
+            self.assertNotIn("blockiverse.review", gate(env, None))
+            marker = folder / "review.enabled"
+            marker.touch()
+            for changes in (dict(HTTP_X_BLOCKIVERSE_ROUTE="turn"),
+                            dict(HTTP_AUTHORIZATION="Bearer " + base["invite"])):
+                self.assertNotIn("blockiverse.review", gate(dict(env, **changes), None))
+            data = gate(env, None)
+            data["blockiverse.history"].append(("example",))
+            gate(dict(env, PATH_INFO="/v1/status"), None)
+            self.assertEqual(data["blockiverse.history"], [])
+            with patch.object(pilot_review, "protect", return_value=b"sealed"):
+                data["blockiverse.review"]("nell_alder", "test", "hello", "none", [1, 2, 3])
+                file, = list(pilot_review.recent(folder / "review"))
+                self.assertEqual(file.read_bytes(), b"sealed")
+                marker.unlink()
+                data["blockiverse.review"]("nell_alder", "again", "hello", "none", [1, 2, 3])
+                self.assertEqual(list(pilot_review.recent(file.parent)), [file])
+                with patch.object(pilot_review.time, "time", return_value=file.stat().st_mtime + 604801):
+                    self.assertEqual(list(pilot_review.recent(file.parent)), [])
+                self.assertFalse(file.exists())
 
 
 class RehearsalTests(unittest.TestCase):

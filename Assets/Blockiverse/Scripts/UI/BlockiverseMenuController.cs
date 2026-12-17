@@ -27,6 +27,15 @@ namespace Blockiverse.UI
         IBlockiverseInputRig inputRig;
         bool HasLiveInputRig => inputRig != null && (inputRig is not UnityEngine.Object owner || owner != null);
         internal IHudGrabSource HudGrabSource => HasLiveInputRig ? inputRig as IHudGrabSource : null;
+        internal bool PointsAtResident(int actor)
+        {
+            if (!HasLiveInputRig || !inputRig.TryGetActiveInteractionRayPose(out var origin, out var direction))
+                return false;
+            return Physics.Raycast(origin, direction, out var hit, Blockiverse.Npc.NpcCatalog.Reach,
+                       Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                   hit.collider.TryGetComponent<Blockiverse.Gameplay.NpcContactBody>(out var contact) &&
+                   contact.View.Id == actor;
+        }
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal bool CanUseSupportWrist => HasLiveInputRig && inputRig.CanUseSupportWrist;
         readonly BlockiverseRuntimeState.Publisher runtimeState = new();

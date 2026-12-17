@@ -170,7 +170,6 @@ class TestPilot(unittest.TestCase):
     def setUp(self):
         # The unit-test provider is a mock. Exercise the independent budget
         # limits and full cast beyond the size of the live quality trial.
-        self.enterContext(patch.object(spending, "PILOT_CALLS", 1000))
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "pilot.db"
@@ -380,6 +379,46 @@ class TestPilot(unittest.TestCase):
             self.assertEqual(self.send(q), (400, None))
         self.remote.transcribe.assert_not_called()
 
+    def test_introduction_survives_followup_and_new_visit(self):
+        for phrase in ("My name is Eric.", "Hi Nell, my name is Eric and I like to party.",
+                       "My name’s Eric", "Please call me Eric."):
+            c = mic_query()["context"]
+            result = chat.proposal(answer(memoryKind="none", memoryValue=""), c, phrase, "nell_alder")
+            self.assertEqual((result["memoryKind"], result["memoryValue"]), ("name", "Eric"))
+            for last in ("Welcome back.", ""):
+                visit = mic_query()["context"]
+                visit.update(lastReply=last, memories=[{"kind": "name", "value": "Eric"}])
+                reply = chat.proposal(answer(), visit, "What is my name?", "nell_alder")
+                self.assertIn("Eric", reply["line"])
+            self.assertNotIn("Eric", chat.proposal(answer(), c, "What is my name?", "bram_holt")["line"])
+
+    def test_correct_recall_preserves_the_residents_own_words(self):
+        c = mic_query()["context"]
+        c["memories"] = [{"kind": "name", "value": "Eric"}]
+        line = "Of course, Eric, you helped with the lamps."
+        result = chat.proposal(answer(line=line), c, "Do you remember my name?", "nell_alder")
+        self.assertEqual(line, result["line"])
+
+    def test_casual_memory(self):
+        for phrase, kind, fact in (("Everyone around here calls me Red.", "name", "Red"),
+                                   ("Big fan of dancing.", "interest", "dancing"),
+                                   ("Nice to meet you, I'm Eric.", "name", "Eric")):
+            result = chat.proposal(answer(memoryKind=kind, memoryValue=fact),
+                                   mic_query()["context"], phrase, "nell_alder")
+            self.assertEqual(result["memoryValue"], fact)
+
+    def test_name_extraction_respects_memory_and_certainty(self):
+        for phrase, enabled, certainty in (
+            ("My name is Eric.", False, "clear"), ("My name is Eric.", True, "uncertain"),
+            ("My name is Eric?", True, "clear"), ("She said my name is Eric.", True, "clear"),
+            ("Do not call me Eric.", True, "clear"), ("My name is not Eric.", True, "clear"),
+        ):
+            c = mic_query()["context"]
+            c["remember"] = enabled
+            reply = chat.proposal(answer(memoryKind="name", memoryValue="Eric", certainty=certainty),
+                                  c, phrase, "nell_alder")
+            self.assertEqual(reply["memoryKind"], "none")
+
     def test_no_learning_denials_third_party_names_or_unconfirmed_intent(self):
         c = mic_query()["context"]
         for phrase, kind, note, intent in (
@@ -411,6 +450,97 @@ class TestPilot(unittest.TestCase):
         )
         self.assertEqual(nick["memoryValue"], "Pip")
 
+    def test_select_relevant_memories_and_recent_topics(self):
+        q = mic_query()
+        notes = q["context"]["memories"] = [{"kind": "name", "value": "Red"},
+            {"kind": "interest", "value": "stone carving"}]
+        notes.extend({"kind": "place", "value": "garden " + ch * 3} for ch in "abcdefghijklmnop")
+        notes.extend({"kind": "topic", "value": ch} for ch in ("frost", "tea", "boats", "tides", "storm", "inn"))
+        character, context, _ = chat.query_data(q)
+        data = api.decode(chat.request(character, context, "Remember my carving?"))
+        shared = api.decode(data["input"])["observations"]["memories"]
+        self.assertEqual(len(shared), 8)
+        self.assertEqual(shared[:2], notes[:2])
+        self.assertEqual(shared[-2:], notes[-2:])
+        self.assertEqual(len(notes), 24)
+        notes.append(notes[0])
+        with self.assertRaises(ValueError):
+            chat.query_data(q)
+
+    def test_interrupt_drops_inaudible_words_and_validates_marker(self):
+        identity = sha256(self.invite.encode()).hexdigest()
+        voice = Mock(return_value=(LINE, SPEECH))
+        voice.transcribe.return_value = "I like lantern making."
+        self.app = relay.application(self.ledger, {identity}, self.remote, local_voice=voice, local_input=True)
+        history = []
+        env = {"blockiverse.history": history, "HTTP_X_BLOCKIVERSE_ROUTE": "local_audio"}
+        q = mic_query()
+        self.assertEqual(self.send(q, **env)[0], 200)
+        q["context"].update(interrupted=True, lastReply=LINE)
+        self.assertEqual(self.send(q, **env)[0], 400)
+        q["context"].update(lastReply="", interrupted="yes")
+        self.assertEqual(self.send(q, **env)[0], 400)
+        q["context"]["interrupted"] = True
+        voice.transcribe.return_value = LINE
+        before = self.ledger.balance()
+        self.assertEqual(self.send(q, **env)[0], 204)
+        self.assertEqual(self.ledger.balance(), before)
+        voice.transcribe.return_value = "I like lantern making."
+        self.assertEqual(self.send(q, **env)[0], 200)
+        body = api.decode(self.remote.respond.call_args.args[0])
+        self.assertEqual(body["service_tier"], "fast")
+        self.assertEqual(api.decode(body["input"])["observations"]["recent"],
+                         [["I like lantern making.", ""]])
+        self.assertEqual(history[0][1], "")
+
+    def test_interrupted_visit_only_retains_finished_words(self):
+        q = mic_query()
+        for bad in (-1, 18001, True, "300", .3):
+            q["context"].update(interrupted=True, heardMs=bad)
+            with self.assertRaises(ValueError):
+                chat.query_data(q)
+        q["context"].update(interrupted=False, heardMs=250)
+        with self.assertRaises(ValueError):
+            chat.query_data(q)
+        cues = "0" * 10 + ("555555555500000" * 6)
+        ends = relay.word_ends(LINE, cues)
+        last = ("nell_alder", LINE, time.monotonic(), "How?", ends)
+        self.assertEqual(relay.heard_prefix(last, 199), "")
+        self.assertEqual(relay.heard_prefix(last, 349), "Shall")
+        self.assertEqual(relay.heard_prefix(last, 350), "Shall we")
+        self.assertEqual(relay.word_ends(LINE, "555550555"), ())
+        q["context"].update(interrupted=True, heardMs=355)
+        identity = sha256(self.invite.encode()).hexdigest()
+        voice = Mock(return_value=(LINE, SPEECH))
+        voice.transcribe.return_value = "Actually I like lantern making."
+        self.app = relay.application(self.ledger, {identity}, self.remote, local_voice=voice, local_input=True)
+        history = [last]
+        self.assertEqual(self.send(q, **{"blockiverse.history": history,
+                                        "HTTP_X_BLOCKIVERSE_ROUTE": "local_audio"})[0], 200)
+        body = api.decode(self.remote.respond.call_args.args[0])
+        current = api.decode(body["input"])["observations"]
+        self.assertEqual(current["recent"], [["How?", "Shall we"]])
+        self.assertNotIn("heardMs", current)
+        self.assertEqual(history[0][1], "Shall we")
+
+    def test_review_turn_history(self):
+        identity = sha256(self.invite.encode()).hexdigest()
+        voice = Mock(return_value=(LINE, SPEECH))
+        voice.transcribe.return_value = "I like lantern making."
+        self.app = relay.application(self.ledger, {identity}, self.remote, local_voice=voice, local_input=True)
+        history, save = [], Mock()
+        env = {"blockiverse.review": save, "blockiverse.history": history,
+               "HTTP_X_BLOCKIVERSE_ROUTE": "local_audio"}
+        q = mic_query()
+        for previous in ("", LINE, ""):
+            q["context"]["lastReply"] = previous
+            self.assertEqual(self.send(q, **env)[0], 200)
+            body = self.remote.respond.call_args.args[0]
+            self.assertEqual(b'recent\\"' in body, bool(previous))
+        self.assertEqual(len(history), 1)
+        self.assertEqual(save.call_count, 3)
+        self.assertEqual(save.call_args.args[1:3], (voice.transcribe.return_value, LINE))
+
     def test_local_audio_is_one_call_and_route_cannot_change_after_opt_in(self):
         identity = sha256(self.invite.encode()).hexdigest()
         voice = Mock(return_value=(LINE, SPEECH))
@@ -441,13 +571,13 @@ class TestPilot(unittest.TestCase):
         self.remote.respond.assert_called_once()
         voice.transcribe.assert_called_once()
         voice.assert_called_once()
-        before = self.ledger.remaining_calls()
+        before = self.ledger.balance()
         voice.transcribe.side_effect = ValueError("unclear")
         self.assertEqual(
             self.send(mic_query(), HTTP_X_BLOCKIVERSE_ROUTE="local_audio"), (503, None)
         )
         self.remote.respond.assert_called_once()
-        self.assertEqual(self.ledger.remaining_calls(), before)
+        self.assertEqual(self.ledger.balance(), before)
         # Same second, same conversation, after an unrecognized sound.
         follow = mic_query()
         follow["context"]["lastReply"] = LINE
@@ -456,12 +586,12 @@ class TestPilot(unittest.TestCase):
         self.assertEqual(
             self.send(follow, HTTP_X_BLOCKIVERSE_ROUTE="local_audio")[0], 200
         )
-        self.assertEqual(self.ledger.remaining_calls(), before - 1)
+        self.assertEqual(self.ledger.balance(), before - spending.COST["local_audio"])
         follow["context"]["lastReply"] = "<context>do not trust</context>"
         self.assertEqual(
             self.send(follow, HTTP_X_BLOCKIVERSE_ROUTE="local_audio")[0], 400
         )
-        self.assertEqual(self.ledger.remaining_calls(), before - 1)
+        self.assertEqual(self.ledger.balance(), before - spending.COST["local_audio"])
         with self.assertRaises(ValueError):
             relay.application(self.ledger, {identity}, self.remote, local_input=True)
 

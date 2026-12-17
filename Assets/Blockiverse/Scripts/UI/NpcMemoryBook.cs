@@ -64,7 +64,9 @@ namespace Blockiverse.UI
             public List<Page> pages = new();
         }
 
-        const int MaxNotes = 8;
+        // One encrypted page per resident. Recent discussion summaries have their
+        // own turnover so a chatty visit cannot displace personal facts.
+        const int Facts = 18, Topics = 6, MaxNotes = Facts + Topics;
         readonly INpcMemoryVault vault;
         Book book;
         public bool Available => book != null;
@@ -156,11 +158,23 @@ namespace Blockiverse.UI
                     page = new Page { resident = NpcCatalog.Get(resident).Id };
                     next.pages.Add(page);
                 }
-                int replace = -1, oldest = -1;
+                int replace = -1, oldest = -1, count = 0, priority = int.MaxValue;
+                bool topic = kind == "topic";
                 for (int i = 0; i < page.notes.Count; i++)
                 {
                     var n = page.notes[i];
-                    if (!page.Edited(i) && n.kind != "name" && oldest == -1) oldest = i;
+                    if ((n.kind == "topic") != topic) continue;
+                    count++;
+                    if (!page.Edited(i) && n.kind != "name")
+                    {
+                        int rank = n.kind switch
+                        {
+                            "promise" or "goal" => 3,
+                            "project" or "preference" => 2,
+                            _ => 1
+                        };
+                        if (rank < priority) { priority = rank; oldest = i; }
+                    }
                     if (n.kind != kind) continue;
                     if (string.Equals(n.value, value, StringComparison.OrdinalIgnoreCase))
                     {
@@ -178,7 +192,7 @@ namespace Blockiverse.UI
                     }
                 }
                 if (replace >= 0) page.Remove(replace);
-                else if (page.notes.Count == MaxNotes)
+                else if (count >= (topic ? Topics : Facts) || page.notes.Count == MaxNotes)
                 {
                     if (oldest < 0) return false;
                     page.Remove(oldest);

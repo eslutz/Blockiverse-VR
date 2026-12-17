@@ -1,6 +1,6 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-16 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-17 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
 ## Living settlements (2026-12-16)
 
@@ -20,17 +20,19 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [voice workflow](scripts/npc_dialogue/README.md) bundles reviewed local synthetic
 performances. The dedicated OpenAI project key has model access. The local USB
-pilot uses a loopback HTTPS relay, pinned certificate, and a ten-cent ledger
-with owner-approved four-call batches. The original synthetic Nell probe spent
-three calls. The owner restored availability to four on December 16 for headset
-testing in `local_audio`. Preserve prior usage and check `pilot.ps1 Status` before use.
-On Quest 3, **Blockiverse Voice Pilot** is installed alongside Alpha 42. Use
+pilot uses a loopback HTTPS relay, pinned certificate, and a shared $5 cap
+per credit period. Preserve all prior reservations. There is no batch limit.
+Check `pilot.ps1 Status` before use. Run `pilot.ps1 Connect -Alpha` after reconnecting signed Alpha.
+On Quest 3, **Blockiverse Voice Pilot** is installed alongside the signed Alpha. Use
 `pilot.ps1 Connect -SideBySide` after reconnecting USB. The app-private invite,
 APK digest and pinned HTTPS status through the Quest passed. On-device startup
 verified Meta entitlement and received the live policy response. A trigger press opens a
-small unpaused visit. After Talk and consent, speech detection sends questions on a
-pause and resumes listening after playback. No jump binding or timed cooldown is
-needed. The [USB pilot](docs/testing/private-voice-pilot.md) keeps bios and permanent
+small unpaused visit. The owner opts into Fast dialogue, generated voices and encrypted PC text review at enrollment.
+Talk uses Android echo control, interruption handling and a 500 ms end-of-turn pause.
+Tap the resident or walk away to leave. Each resident can retain eighteen personal
+notes and six recent topics. Keep manual edits and names protected. The PC can use
+the isolated CUDA 12 speech runtime. Keep CPU fallback for other PCs.
+The [USB pilot](docs/testing/private-voice-pilot.md) keeps bios and permanent
 relationships separate from encrypted, editable notes. Use the [paired Quest check](docs/testing/paired-quest-walkthrough.md)
 for a wearer to judge repeated turns, arm flexion, collisions and comfort.
 Keep provider credentials on the PC. Signed Alpha uses a separate owner ticket with Connect -Alpha. Ordinary releases omit the microphone.
@@ -108,6 +110,7 @@ Comfort retains Trigger mining. See [mining rules](docs/rulesets/voxel_survival_
 - [ADR 0006](docs/adr/0006-quest-openxr-rendering-and-asset-policy.md) and the [environment rules](docs/rulesets/voxel_world_environment_effects.md) own lighting. A single directional light covers sun and moon. The Quest baseline uses Forward, one 1024 main shadow cascade and a limited additional light budget. Check URP build prefiltering against the player as well as the editor.
 - Vertex colour in the lit voxel path carries skylight, emitter occlusion and self-emission. Use the shadow map for a shadowed punctual light and the baked emitter term for an unshadowed one. Multiplying both makes shadows step along block boundaries. Gameplay growth reads the air light. Eric retained crystal values of 7 and 5 and the canopy diffuse floor of 0.25. Revisit farming tests if these change.
 - In the sky path the vertex stream carries literal sRGB. Convert it in the shader in a linear project. The skybox ground, distance fog, cloud rim and horizon skirt must agree. Clear through Overcast use the geometry deck. Precipitation and fog use the sky veil. Use materials that honor the particle colour stream. Keep atmospheric particles bounded and stop their local sources at menu, immersion and world teardown.
+- Ambience starts at 30% and music at 20%. A previously saved 60% ambience or 50% music default takes the quieter level independently. Subsequent slider choices persist.
 - [Audio manifest](docs/audio/audio-asset-manifest.md) owns provenance. Its generation scripts and offline finishing steps are under `scripts/audio`. Keep licensed masters in the external staging directory or set `BLOCKIVERSE_AUDIO_STAGING`. The Sonniss license forbids AI training. Preserve filenames and path-derived GUIDs. The original generator owns music, Classic blocks, bandage, snow and quench. Environmental renders use NumPy and first-pass masters. Keep dry wind and snow separate, with one stroke rotation across the waterline. Validate the committed files and the generator independently. CI runs the former. Check levels, loop continuity and low-frequency energy. A licensed raw recording is not a shippable game asset by itself.
 
 ## Validation, release and handoff · 2026-12-14

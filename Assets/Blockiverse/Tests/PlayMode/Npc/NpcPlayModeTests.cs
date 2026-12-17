@@ -687,6 +687,18 @@ namespace Blockiverse.Tests.PlayMode
                 var bones = rig.Skin.bones;
                 void Greet(string gesture) => rig.Converse(kind, rig.HeadPosition + Vector3.forward, 1,
                     .56f, NpcMood.Grateful, gesture, .6f, .02f);
+                void Listen(float age, bool hearing, bool waiting) => rig.Attend(kind, rig.HeadPosition + Vector3.forward,
+                    1, age, NpcMood.Grateful, hearing, waiting, .02f);
+                Listen(0, false, false);
+                var head = bones[(int)NpcRigArt.Joint.Head];
+                var rest = head.localRotation;
+                Listen(.77f, true, false);
+                Assert.That(Quaternion.Angle(rest, head.localRotation), Is.GreaterThan(3));
+                Listen(.45f, false, true);
+                Assert.That(Quaternion.Angle(rest, head.localRotation), Is.GreaterThan(6));
+                Assert.That(rig.Skin.GetBlendShapeWeight(4), Is.Zero);
+                Listen(2, false, true);
+                Assert.That(Quaternion.Angle(rest, head.localRotation), Is.LessThan(.2f));
                 Greet("nod");
                 var before = bones.Select(b => b.localRotation).ToArray();
                 Greet("wave");

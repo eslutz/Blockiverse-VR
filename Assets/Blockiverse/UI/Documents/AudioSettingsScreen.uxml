@@ -50,14 +50,14 @@
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.ambience_volume" />
                         </Bindings>
                     </engine:Label>
-                    <engine:Slider name="bv-audio-ambience-volume" low-value="0" high-value="1" value="0.6" show-input-field="false" class="hs-field" />
+                    <engine:Slider name="bv-audio-ambience-volume" low-value="0" high-value="1" value="0.3" show-input-field="false" class="hs-field" />
 
                     <engine:Label name="bv-audio-music-volume-label" text="Music Volume" picking-mode="Ignore" class="hs-secondary">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.audio_feedback.music_volume" />
                         </Bindings>
                     </engine:Label>
-                    <engine:Slider name="bv-audio-music-volume" low-value="0" high-value="1" value="0.5" show-input-field="false" class="hs-field" />
+                    <engine:Slider name="bv-audio-music-volume" low-value="0" high-value="1" value="0.2" show-input-field="false" class="hs-field" />
                 </engine:VisualElement>
                 <engine:VisualElement class="journal-column" picking-mode="Ignore">
                     <engine:Label name="bv-audio-creature-volume-label" text="Creature Volume" picking-mode="Ignore" class="hs-secondary">

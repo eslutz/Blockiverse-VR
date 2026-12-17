@@ -1,6 +1,6 @@
 # Paired Quest 3 walkthrough
 
-Use **Blockiverse Voice Pilot** on the connected Quest. Alpha can stay installed. Keep the PC awake and accept USB debugging on the headset. Follow the [pilot setup](private-voice-pilot.md) after reconnecting the cable. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
+Use **Blockiverse VR** from the Alpha channel on the connected Quest. For the separate development app only, add `-SideBySide` to Start. The walk remembers which app to inspect. Keep the PC awake and accept USB debugging on the headset. Follow the [pilot setup](private-voice-pilot.md) after reconnecting the cable. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
 
 ## Walking route for seed 6401
 
@@ -29,7 +29,7 @@ Run these commands from the repository root in PowerShell. The wearer should be 
 
 **Cast shows the headset display on this PC.** The mirror may show system menus or notifications. Stop before leaving the game. Omit **-Cast** to work entirely from individual frames. If the PC cannot start its casting client, the frame commands work independently.
 
-The human operator watches the mirror. A chat assistant can examine frames sampled during an active chat. It does not hear the wearer through this tool. Use chat or a companion at the PC to call out **mark** and briefly hold the view steady. For a transient issue, take a Quest screenshot immediately. If you are wearing the headset alone, take one screenshot per issue. The PC operator can run **Sync** before stopping to import just the new Voice Pilot screenshots in capture order. Add notes in chat, by dictation to chat, or using the commands below.
+The human operator watches the mirror. A chat assistant can examine frames sampled during an active chat. It does not hear the wearer through this tool. Use chat or a companion at the PC to call out **mark** and briefly hold the view steady. For a transient issue, take a Quest screenshot immediately. If you are wearing the headset alone, take one screenshot per issue. The PC operator can run **Sync** before stopping to import just the new screenshots from the selected game in capture order. Add notes in chat, by dictation to chat, or using the commands below.
 
 ~~~powershell
 .\scripts\unity\quest-walkthrough.ps1 Sync
@@ -53,7 +53,7 @@ Open **index.html** in the walk folder to see the numbered screenshots with thei
 | 04 · Glass | Walk past a window from straight on and at a slant. | Check that scenery remains visible behind the pane and its rim. |
 | 05 · Village | Visit the work areas, follow two villagers and return at another time of day. Walk toward a villager, then a large animal. | Count local workers separately from named residents. Check different looks, errands, handoffs, spacing and collision. Check both the normal Survival view and the optional pointer. |
 | 06 · Finds and sky | Inspect a resin knot, stones and the shore. Watch birds while standing still and then turn and walk. | Look for shaped resources, birds appearing in open view, hard turns or wing beats without gliding. |
-| 07 · Visit | Near Nell, point and use the trigger. Try Journal, then Talk. Use Talk offline unless intentionally testing live voice. | Check the full book only appears on request. Observe the character, captions, movement and jump state. For a live test follow the [two-turn route](private-voice-pilot.md#first-headset-conversation) and check remaining calls first. |
+| 07 · Visit | Near Nell, point and use the trigger. Try Journal, then Talk. Choose Talk only when ready to test the microphone. | Check the full book only appears on request. Observe the character, captions, movement and jump state. For a live test follow the [interruption route](private-voice-pilot.md#alpha-headset-check) and check the remaining budget first. |
 
 ## HUD and journal
 

@@ -92,13 +92,14 @@ PerformanceStatsOverlay        // development only; not player feedback
 
 ### Current Quest mix
 
-Master, Effects, UI and Weather start at full gain. Music starts at 50%.
+Master, Effects, UI and Weather start at full gain. Music starts at 20%.
 Creatures starts at 80%. The six spatial voices in `NpcSoundscape` play
 original, locally synthesized calls. Warning cues take priority over idle calls.
 The journal and attack poses remain readable with Creatures or Master muted.
 Weather controls rain, snow, thunder, underwater sound, waterfalls, the
 Emberflow beds and the hot pops. Ambience
-starts at 60% and independently controls wildlife, cave tone and fair-weather wind.
+starts at 30% and independently controls wildlife, cave tone and fair-weather wind.
+On first use of the quieter mix, a saved slider matching its old default (60% ambience or 50% music) takes the new level. Each other setting keeps its saved value. Players may select any level again.
 Effects handles spatial flames, quenching, player entry splashes, strokes and other gameplay cues.
 When both Music and Ambience are off a clear, dry scene without a local source is silent.
 
@@ -123,10 +124,10 @@ controls. Creature volume applies to wildlife and hostile encounters.
 | Master | Global output. | 100% | Master Volume |
 | UI | Buttons, inventory, crafting menu feedback. | 80% | UI Volume |
 | Gameplay | Block edits, tools, pickups, containers, footsteps. | 85% | Effects Volume |
-| Ambience | Wind, cave tone, biome loops, day/night ambience. | 60% | Ambience Volume |
+| Ambience | Wind, cave tone, biome loops, day/night ambience. | 30% | Ambience Volume |
 | Weather | Rain, thunder, snow wind, fog muffling layers. | 70% | Weather Volume |
 | Creatures | Nearby animal calls and encounter warnings. | 80% | Creature Volume |
-| Music | Future music bed. | 50% | Music Volume |
+| Music | Background music. | 20% | Music Volume |
 | Voice External | Metadata-only label for Quest party chat; not mixed by the game. | â€” | Managed by platform |
 
 ### Audio settings menu additions

@@ -108,7 +108,7 @@ namespace Blockiverse.UI
             }
 
             body.text = book.Enabled
-                ? "Only this resident uses these notes. At eight notes, the oldest unedited note makes room. " +
+                ? "Only this resident uses these notes. Up to 18 personal notes and six recent discussion topics. Older topics rotate separately. " +
                   "Nicknames stay until changed. Your edits stay until you edit or forget them. " +
                   "Turning memory off pauses saving and sharing for everyone."
                 : "New notes and sharing are off for all residents. You can still edit or forget previous notes.";
@@ -119,7 +119,7 @@ namespace Blockiverse.UI
             {
                 int n = i;
                 var item = entries[n];
-                Choice(memoryActions, item.kind + "   ·   " + item.value + (book.IsEdited(resident, n) ? "   (edited)" : ""),
+                Choice(memoryActions, (item.kind == "topic" ? "Discussed" : item.kind) + "   ·   " + item.value + (book.IsEdited(resident, n) ? "   (edited)" : ""),
                     () => noteIndex = n, n == noteIndex);
             }
             Choice(tabs, book.Enabled ? "Turn memory off" : "Turn memory on", () => FinishEdit(book.SetEnabled(!book.Enabled)));

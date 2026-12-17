@@ -13,6 +13,7 @@ from threading import Lock
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from conversation import (
+    ACCOUNTS,
     LINE,
     PEOPLE,
     UNSAFE_LINE,
@@ -96,8 +97,34 @@ def route(local_voice, local_input):
     return "turn" if local_voice is None else "local_voice"
 
 
-def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False):
+class EchoDetected(Exception):
+    """Uncharged loopback of a recent reply. Discard, then rearm locally."""
+
+
+def word_ends(line, cues):
+    # The local synthesizer marks spaces and punctuation with rest poses. Only
+    # retain offsets when they map one-to-one to the words the game approved.
+    if not cues:
+        return ()
+    spans = list(re.finditer(r"[1-8]+", cues))
+    words = list(re.finditer(r"\w+(?:['’]\w+)*", line))
+    if len(spans) != len(words):
+        return ()
+    return tuple((span.end() * 10, word.end()) for span, word in zip(spans, words))
+
+
+def heard_prefix(last, milliseconds):
+    if not milliseconds or len(last) < 5:
+        return ""
+    stop = max((offset for end, offset in last[4] if end <= milliseconds), default=0)
+    return last[1][:stop]
+
+
+def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False, review=None, history=None):
+    started = time.monotonic()
     character, context, pcm = data
+    context = dict(context)
+    played = context.pop("heardMs", 0)
     mode = route(local_voice, local_input)
     if local_input:
         # An accidental noise, uncertain local recognition or invalid message must
@@ -105,16 +132,39 @@ def converse(identity, data, ledger, provider, local_voice=None, *, local_input=
         if ledger.availability(mode, identity) != "ready":
             raise Unfunded()
         heard = local_voice.transcribe(pcm, time.time() + 10)
-        body = request(character, context, heard)
+        if history:
+            last = history[-1]
+            if last[0] != character or started - last[2] > 120:
+                history.clear()
+            elif context.get("interrupted"):
+                echo = re.findall(r"\w+", last[1].casefold())
+                candidate = re.findall(r"\w+", heard.casefold())
+                if len(candidate) >= 3 and any(
+                    echo[i:i + len(candidate)] == candidate for i in range(len(echo))
+                ):
+                    raise EchoDetected()
+                # An answer still in flight, or without reliable timing, has no
+                # audible prefix. Never carry the unplayed suffix into a later turn.
+                history[-1] = (character, heard_prefix(last, played), last[2], last[3])
+            elif last[1] != context.get("lastReply"):
+                history.clear()
+            if history:
+                context = dict(context, recent=[[h[3], h[1]] for h in history])
+        body = request(character, context, heard, fast=True)
         deadline = ledger.reserve(mode, identity)
     else:
         deadline = ledger.reserve(mode, identity)
         heard = provider.transcribe(pcm, deadline)
         body = request(character, context, heard)
+    recognized = time.monotonic()
     result = proposal(provider.respond(body, deadline), context, heard, character)
+    generated = time.monotonic()
     # A known relationship uses a pre-reviewed clip on the headset. Only
     # two IDs cross the wire. There is no generated dialogue or state change.
     if "about" in result:
+        if review:
+            review(character, heard, ACCOUNTS[character][result["about"]][0], "none",
+                   [round(1000 * (recognized - started)), round(1000 * (generated - recognized)), 0])
         return result
     # The operator selects the voice path at startup. The headset cannot
     # switch it. Never retry an unverified local reading via a paid service.
@@ -138,6 +188,12 @@ def converse(identity, data, ledger, provider, local_voice=None, *, local_input=
         # Only the local renderer may contribute timing. No model-selected
         # expressions or arbitrary animation instructions enter the channel.
         result["mouth"] = cues
+    if history is not None:
+        history.append((character, result["line"], time.monotonic(), heard, word_ends(result["line"], cues)))
+        del history[:-3]
+    if review:
+        review(character, heard, result["line"], result["memoryKind"],
+               [round(1000 * t) for t in (recognized - started, generated - recognized, time.monotonic() - generated)])
     return {
         **result,
         "character": character,
@@ -239,12 +295,16 @@ def application(ledger, invites, provider, *, local_voice=None, local_input=Fals
                         provider,
                         local_voice,
                         local_input=local_input,
+                        review=env.get("blockiverse.review"),
+                        history=env.get("blockiverse.history"),
                     )
                     return finish("200 OK", reply, ledger.availability(mode, identity))
                 deadline = ledger.reserve("story", identity)
                 return finish("200 OK", plain_reply(provider.respond(body, deadline)))
             finally:
                 in_turn.release()
+        except EchoDetected:
+            return finish("204 No Content")
         except Unfunded:
             return finish("429 Too Many Requests")
         except Exception:  # noqa: BLE001 - untrusted transport exceptions can contain private content.
@@ -322,7 +382,7 @@ def main():
     try:
         ledger = configured_ledger()
         allow = set(os.environ["BLOCKIVERSE_STORY_INVITE_HASHES"].split(","))
-        if not ledger.balance() or not ledger.remaining_calls():
+        if not ledger.balance():
             raise Unfunded()
         local_voice = None
         if "BLOCKIVERSE_LOCAL_CAST" in os.environ:
