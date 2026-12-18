@@ -100,7 +100,7 @@ Weather controls rain, snow, thunder, underwater sound, waterfalls, the
 Emberflow beds and the hot pops. Ambience
 starts at 30% and independently controls wildlife, cave tone and fair-weather wind.
 On first use of the quieter mix, a saved slider matching its old default (60% ambience or 50% music) takes the new level. Each other setting keeps its saved value. Players may select any level again.
-During a live microphone conversation, fade Music and Ambience over 120 ms to one fifth of their respective selected levels, capped at 4% music and 6% ambience before master volume. This reduces speaker leakage into the mic. Leave dialogue and gameplay sounds at their selected levels. When the visit ends, restore the current settings over 650 ms. These fades never write to the sliders or saved settings.
+During a live microphone conversation, fade Music and Ambience over 120 ms to one fifth of their respective selected levels, capped at 4% music and 6% ambience before master volume. Reduce continuous rain, snow, waterfall, torch and campfire loops to 12% of their current levels over the same interval. This keeps speaker leakage from masking a pause in speech. Dialogue, thunder, submersion, lava and other gameplay cues keep their normal levels. When the visit ends, restore the current settings over 650 ms. These fades never write to the sliders or saved settings.
 Effects handles spatial flames, quenching, player entry splashes, strokes and other gameplay cues.
 When both Music and Ambience are off a clear, dry scene without a local source is silent.
 

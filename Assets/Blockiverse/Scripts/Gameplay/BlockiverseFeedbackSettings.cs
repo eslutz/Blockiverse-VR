@@ -149,6 +149,11 @@ namespace Blockiverse.Gameplay
             liveDialogue = active;
         }
 
+        // These background loops share the Weather and Effects sliders with
+        // gameplay cues. Apply their fade at the loop source, never to the bus.
+        internal float BackgroundLoopScale =>
+            Mathf.Lerp(1f, .12f, DialogueBlend(Time.unscaledTimeAsDouble));
+
         public float ResolveVolume(BlockiverseAudioCategory category)
         {
             if (muteAll)

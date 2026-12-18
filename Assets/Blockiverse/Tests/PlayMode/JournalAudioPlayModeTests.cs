@@ -17,6 +17,55 @@ namespace Blockiverse.Tests.PlayMode
     public sealed class ConversationMixPlayModeTests
     {
         [UnityTest]
+        public IEnumerator TalkSoftensBackgroundLoopsWithoutMaskingWarningsOrChangingSliders()
+        {
+            var owner = new GameObject("Outdoor conversation audio test");
+            var clip = AudioClip.Create("Outdoor cue", 8000, 1, 8000, false);
+            try
+            {
+                var mix = owner.AddComponent<BlockiverseFeedbackSettings>();
+                var player = owner.AddComponent<BlockiverseAudioCuePlayer>();
+                player.ConfigureFeedbackSettings(mix);
+                mix.WeatherVolume = .75f;
+                mix.EffectsVolume = .5f;
+                AudioSource Start(BlockiverseAudioCue cue)
+                {
+                    player.ConfigureClip(cue, clip);
+                    Assert.That(player.StartLoop(cue), Is.True);
+                    return owner.transform.Find($"{cue} Loop Audio Source").GetComponent<AudioSource>();
+                }
+                var rain = Start(BlockiverseAudioCue.RainHeavyLoop);
+                var fire = Start(BlockiverseAudioCue.CampfireLoop);
+                var water = Start(BlockiverseAudioCue.SubmergedLoop);
+                float fullRain = rain.volume, fullFire = fire.volume;
+                Assert.That(fullRain, Is.GreaterThan(0));
+                Assert.That(fullFire, Is.GreaterThan(0));
+                mix.SetLiveDialogue(true);
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(rain.volume, Is.EqualTo(fullRain * .12f).Within(.001f));
+                Assert.That(fire.volume, Is.EqualTo(fullFire * .12f).Within(.001f));
+                Assert.That(Start(BlockiverseAudioCue.WaterfallLoop).volume, Is.EqualTo(rain.volume).Within(.001f));
+                Assert.That(water.volume, Is.EqualTo(fullRain).Within(.001f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(.75f));
+                Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Effects), Is.EqualTo(.5f));
+                mix.WeatherVolume = 0f;
+                mix.EffectsVolume = .25f;
+                yield return null;
+                Assert.That(rain.mute, Is.True);
+                Assert.That(fire.volume, Is.EqualTo(fullFire * .06f).Within(.001f));
+                mix.SetLiveDialogue(false);
+                yield return new WaitForSecondsRealtime(.72f);
+                Assert.That(rain.mute, Is.True);
+                Assert.That(fire.volume, Is.EqualTo(fullFire * .5f).Within(.001f));
+            }
+            finally
+            {
+                Object.Destroy(owner);
+                Object.Destroy(clip);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TalkLeavesTheSlidersAloneAndRestoresTheCurrentMixOnExit()
         {
             var owner = new GameObject("Live conversation audio test");
