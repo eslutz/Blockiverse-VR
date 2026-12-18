@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -142,6 +142,23 @@ namespace Blockiverse.UI
                 return true;
             }
             catch (Exception) { book = null; Revision++; return false; }
+        }
+
+        // A proposal is scoped to a single captured turn and vault revision.
+        // The caller owns the live identity and consent, never the provider.
+        // This contract and the entire book are excluded from ordinary players.
+        public bool ApplyProposal(NpcDialogueTurn turn, NpcDialogueTurn.Identity current,
+            NpcDialogueTurn.Identity origin, string kind, string value, bool volunteered, bool heard)
+        {
+            if (turn == null) return false;
+            if (!heard || !volunteered || !Enabled || current.Revision != Revision ||
+                !NpcMemory.Valid(kind, value))
+            {
+                turn.Cancel();
+                return false;
+            }
+            var proposal = new NpcDialogueTurn.Proposal(origin, null, NpcDialogueTurn.Gesture.Still);
+            return turn.TryConsume(current, proposal, true, true, false) && Remember(current.Speaker, kind, value);
         }
 
         // Apply one validated, explicitly volunteered fact after playback

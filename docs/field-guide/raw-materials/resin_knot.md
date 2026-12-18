@@ -26,4 +26,4 @@ Drops · [Resin Knot](../raw-materials/resin_knot.md) ×1–2
 
 ## Used to make
 
-[Campfire](../crafting/campfire.md), [Pantry Jar](../crafting/pantry_jar.md), [Mend Bench](../crafting/mend_bench.md), [Water Flask](../crafting/water_flask.md), [Field Bandage](../crafting/field_bandage.md).
+[Campfire](../crafting/campfire.md), [Pantry Jar](../crafting/pantry_jar.md), [Mend Bench](../crafting/mend_bench.md), [Trap Hatch](../crafting/trap_hatch.md), [Water Flask](../crafting/water_flask.md), [Field Bandage](../crafting/field_bandage.md).

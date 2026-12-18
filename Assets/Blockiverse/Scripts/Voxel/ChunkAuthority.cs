@@ -310,7 +310,11 @@ namespace Blockiverse.Voxel
                     $"Block already matches requested value at {request.Position}");
             }
 
-            return BlockMutationResult.Accept(new BlockChange(request.Position, previousBlock, request.NewBlock), chunk);
+            var change = new BlockChange(request.Position, previousBlock, request.NewBlock);
+            if (!Furniture.ValidFootprint(world, change))
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch, chunk,
+                    "The second cell is occupied, outside the world or no longer matches the fixture.");
+            return BlockMutationResult.Accept(change, chunk);
         }
 
         public BlockMutationResult TryCommit(BlockMutationRequest request)

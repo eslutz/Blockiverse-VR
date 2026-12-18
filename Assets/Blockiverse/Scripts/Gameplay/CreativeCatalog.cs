@@ -163,6 +163,13 @@ namespace Blockiverse.Gameplay
                 new(BlockRegistry.PantryJar,        CreativeCatalogCategory.Storage),
                 new(BlockRegistry.DeepLocker,       CreativeCatalogCategory.Storage),
                 new(BlockRegistry.Bedroll,          CreativeCatalogCategory.Storage),
+                new(BlockRegistry.Doorleaf, CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.TrapHatch, CreativeCatalogCategory.Crafted),
+                new(BlockRegistry.WoodenBed, CreativeCatalogCategory.Storage),
+                new(BlockRegistry.Stool, CreativeCatalogCategory.Storage),
+                new(BlockRegistry.Bench, CreativeCatalogCategory.Storage),
+                new(BlockRegistry.Table, CreativeCatalogCategory.Storage),
+                new(BlockRegistry.Shelf, CreativeCatalogCategory.Storage),
 
                 // Stations
                 new(BlockRegistry.BuildTable,       CreativeCatalogCategory.Stations),

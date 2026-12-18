@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Blockiverse.Gameplay;
 using Blockiverse.Npc;
 using Blockiverse.Persistence;
 using Blockiverse.Survival;
@@ -28,6 +29,8 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(128, -1762919493)] // A starter tree grew directly in the road.
         [TestCase(128, 613287549)]   // A road previously walled off the kiln.
         [TestCase(128, 1804345571)]  // Two roads meet at different heights.
+        [TestCase(128, -209527254)] // A workshop rain hood projected into the uphill path.
+        [TestCase(192, -844396252)]
         [TestCase(192, 6401)]
         [TestCase(192, 671)]
         [TestCase(256, 12)]
@@ -250,6 +253,16 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Request(At(owen.Feet), owen.id, NpcRequest.RestAtInn).Accepted, Is.False);
             Assert.That(sim.Profile(key).stayingAtInn, Is.False);
             world.SetBlock(clearance, BlockRegistry.Air);
+            sim.PlayerUsing = position => position == bed;
+            var occupied = sim.Request(At(owen.Feet), owen.id, NpcRequest.RestAtInn);
+            Assert.That(occupied.Accepted, Is.False);
+            Assert.That(occupied.Line, Does.Contain("room is taken"));
+            Assert.That(sim.Profile(key).stayingAtInn, Is.False);
+            var path = NpcWorldPresenter.RecordingPath(NpcKind.Owen, occupied.Line.Split('\n')[0]);
+            var mood = NpcMood.Calm;
+            string gesture = "";
+            Assert.That(NpcWorldPresenter.TryDirection(path, ref mood, ref gesture), Is.True, occupied.Line);
+            sim.PlayerUsing = null;
             Assert.That(Ask(NpcKind.Owen, NpcRequest.RestAtInn).InventoryChanged, Is.False);
             var booking = sim.Save();
             Assert.That(booking.IsValid(world.Bounds), Is.True);

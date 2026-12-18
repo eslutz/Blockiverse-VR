@@ -1,6 +1,6 @@
 # Paired Quest 3 walkthrough
 
-Use **Blockiverse VR** from the Alpha channel on the connected Quest. For the separate development app only, add `-SideBySide` to Start. The walk remembers which app to inspect. Keep the PC awake and accept USB debugging on the headset. Follow the [pilot setup](private-voice-pilot.md) after reconnecting the cable. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
+Use **Blockiverse VR** from the Alpha channel on the connected Quest. For the separate development app only, add `-SideBySide` to Start. The walk remembers which app to inspect. Keep the PC awake and accept USB debugging on the headset. Use the [legacy pilot setup](private-voice-pilot.md) only for its separate development app. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
 
 ## Walking route for seed 6401
 
@@ -53,7 +53,7 @@ Open **index.html** in the walk folder to see the numbered screenshots with thei
 | 04 · Glass | Walk past a window from straight on and at a slant. | Check that scenery remains visible behind the pane and its rim. |
 | 05 · Village | Visit the work areas, follow two villagers and return at another time of day. Walk toward a villager, then a large animal. | Count local workers separately from named residents. Check different looks, errands, handoffs, spacing and collision. Check both the normal Survival view and the optional pointer. |
 | 06 · Finds and sky | Inspect a resin knot, stones and the shore. Watch birds while standing still and then turn and walk. | Look for shaped resources, birds appearing in open view, hard turns or wing beats without gliding. |
-| 07 · Visit | Near Nell, point and use the trigger. Try Journal, then Talk. Choose Talk only when ready to test the microphone. | Check the full book only appears on request. Observe the character, captions, movement and jump state. For a live test follow the [interruption route](private-voice-pilot.md#alpha-headset-check) and check the remaining budget first. |
+| 07 · Visit | Near Nell, point and use the trigger. Try Talk, Ask, Your past, Tell me more and Journal. | Confirm local speech and captions, no microphone request and no progression from questions. Observe movement and jump state. Leave while a reply is playing. |
 
 ## HUD and journal
 

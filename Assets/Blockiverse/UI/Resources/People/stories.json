@@ -1,0 +1,2327 @@
+{
+  "version": 1,
+  "facts": [
+    {
+      "id": "light.retreat",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / Light and encounters",
+      "unlock": "met",
+      "text": "Bright light makes hostile creatures retreat without burning them."
+    },
+    {
+      "id": "nell_alder.work",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "met",
+      "text": "I build Glowwicks here at the lodge. See that rack? A tool out of place means cold fingers hunting for it after dark."
+    },
+    {
+      "id": "nell_alder.history",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "met",
+      "text": "I used to count the lights in Bram’s windows on my way home. Some nights I still catch myself counting."
+    },
+    {
+      "id": "nell_alder.followup",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "history",
+      "text": "Why walk the path backward? You know where the lodge is. The poor soul coming up from the landing doesn’t."
+    },
+    {
+      "id": "nell_alder.limits",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "met",
+      "text": "How Clara gets that light inside a piece of glass? You’ll have to ask her. I can barely keep my fingerprints off it."
+    },
+    {
+      "id": "nell_alder.task",
+      "scope": "discovery",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / personal quest",
+      "unlock": "active",
+      "text": "Three bends, three lights. Come back when the sun’s down and we’ll see how it looks from here."
+    },
+    {
+      "id": "nell_alder.aftermath",
+      "scope": "discovery",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / personal quest",
+      "unlock": "completed",
+      "text": "I walked our path from the far end last night. Didn’t have to stop and feel for the edge once."
+    },
+    {
+      "id": "nell_alder.welcome",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "friendly",
+      "text": "There you are. I was just about to make another round. Walk a little way with me?"
+    },
+    {
+      "id": "nell_alder.rain",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "rain",
+      "text": "Step under the eaves. A dry wick does more good than two wet ones."
+    },
+    {
+      "id": "nell_alder.night",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "night",
+      "text": "Look back at the last lamp for me. Still there? Good. Now we can take the next bend."
+    },
+    {
+      "id": "nell_alder.winter",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "snow",
+      "text": "Snow makes the whole path look level. Mind the edges, especially down by the water."
+    },
+    {
+      "id": "nell_alder.repair",
+      "scope": "resident",
+      "resident": "nell_alder",
+      "truth": "perspective",
+      "source": "Wickkeeper Lodge / resident account",
+      "unlock": "grievance",
+      "text": "Give me a little room today. We can talk about putting things right when we’re both ready."
+    },
+    {
+      "id": "bram_holt.work",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "Bring a tool to my Mend Bench before the handle works loose. I’d rather fit a pin than carve you another grip."
+    },
+    {
+      "id": "bram_holt.history",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "The kiln went cold the winter I lost my wife. I kept the shop open for the apprentices. Or so I told myself."
+    },
+    {
+      "id": "bram_holt.followup",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "history",
+      "text": "Those youngsters made an awful racket. First morning they had off, I couldn’t stand the quiet."
+    },
+    {
+      "id": "bram_holt.limits",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "Where the old stairs lead? Ask Iri. A sound brick tells me nothing about the room below it."
+    },
+    {
+      "id": "bram_holt.task",
+      "scope": "discovery",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / personal quest",
+      "unlock": "active",
+      "text": "Four fired bricks at the ruined hearth. Clear the space between the piers before you set the first one."
+    },
+    {
+      "id": "bram_holt.aftermath",
+      "scope": "discovery",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / personal quest",
+      "unlock": "completed",
+      "text": "I heard the hearth draw again. Stood there a good while, pretending to check the joints."
+    },
+    {
+      "id": "bram_holt.welcome",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "friendly",
+      "text": "Come in. You know where I keep the spare stool by now."
+    },
+    {
+      "id": "bram_holt.rain",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "rain",
+      "text": "Wet wood swells. I’ll check the fit again when the handle dries."
+    },
+    {
+      "id": "bram_holt.night",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "night",
+      "text": "That window light’s for Nell. Leave it be till she’s finished her rounds."
+    },
+    {
+      "id": "bram_holt.winter",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "snow",
+      "text": "Warm your fingers before you try the latch. Cold hands drop good tools."
+    },
+    {
+      "id": "bram_holt.repair",
+      "scope": "resident",
+      "resident": "bram_holt",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "grievance",
+      "text": "I’d like an apology first. Then we can see what’s worth mending."
+    },
+    {
+      "id": "iri_calder.work",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "met",
+      "text": "I mark a stair twice. Once where it starts, and once where I actually come out. You’d be amazed how often they disagree."
+    },
+    {
+      "id": "iri_calder.history",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "met",
+      "text": "My first map was the space under a loose floorboard at home. There was a whole sealed stair down there."
+    },
+    {
+      "id": "iri_calder.followup",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "history",
+      "text": "I’m still looking for a line between the old settlements. Until I walk it myself, it stays in pencil."
+    },
+    {
+      "id": "iri_calder.limits",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "met",
+      "text": "I couldn’t date that brick for you. Bram could tell you what went into the fire by looking at a corner."
+    },
+    {
+      "id": "iri_calder.task",
+      "scope": "discovery",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / personal quest",
+      "unlock": "active",
+      "text": "Start in the kiln yard. The stair is east of the hearth. We need a reading from the chamber itself."
+    },
+    {
+      "id": "iri_calder.aftermath",
+      "scope": "discovery",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / personal quest",
+      "unlock": "completed",
+      "text": "Now there’s a point on my map below the yard that somebody else has stood on. That matters."
+    },
+    {
+      "id": "iri_calder.welcome",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "friendly",
+      "text": "Good, you’re back. Tell me which stretch of the road you’d draw differently."
+    },
+    {
+      "id": "iri_calder.rain",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "rain",
+      "text": "Hold that corner down for me. One drop and the cellar ends up in the middle of the river."
+    },
+    {
+      "id": "iri_calder.night",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "night",
+      "text": "I can sketch by lamplight. Measuring a drop is a job for daylight."
+    },
+    {
+      "id": "iri_calder.winter",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "snow",
+      "text": "Tracks in snow are a splendid map until the next gust of wind."
+    },
+    {
+      "id": "iri_calder.repair",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "perspective",
+      "source": "Kiln Survey Camp / resident account",
+      "unlock": "grievance",
+      "text": "I’d rather we cleared up what happened before we set out again."
+    },
+    {
+      "id": "della_fen.work",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "met",
+      "text": "I look for a gap in the flock before I count heads. Every tuftback has a place it likes best."
+    },
+    {
+      "id": "della_fen.history",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "met",
+      "text": "I learned to wait in gardens that people had walked away from. The first green shoot always took the longest."
+    },
+    {
+      "id": "della_fen.followup",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "history",
+      "text": "In one garden the path had disappeared under the grass. I found it again by watching where the tuftbacks walked."
+    },
+    {
+      "id": "della_fen.limits",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "met",
+      "text": "For the way that glass holds the light, ask Clara. I know which leaves look prettiest through it."
+    },
+    {
+      "id": "della_fen.task",
+      "scope": "discovery",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / personal quest",
+      "unlock": "active",
+      "text": "Let each tuftback get to know you. Feed the pair close to home, then give them a quiet night."
+    },
+    {
+      "id": "della_fen.aftermath",
+      "scope": "discovery",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / personal quest",
+      "unlock": "completed",
+      "text": "Did you see the little one find its place in the flock? There’s a different shape to the whole patch of grass now."
+    },
+    {
+      "id": "della_fen.welcome",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "friendly",
+      "text": "You can stay a minute. They’ve stopped lifting their heads every time you come near."
+    },
+    {
+      "id": "della_fen.rain",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "rain",
+      "text": "The herd can wait under cover. The garden’s getting a good drink without my help."
+    },
+    {
+      "id": "della_fen.night",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "night",
+      "text": "Clara walks over from Glassway in the evening. I can pick out her step before I see the lamp."
+    },
+    {
+      "id": "della_fen.winter",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "snow",
+      "text": "Look for the little dents in the snow. That’s where the flock bedded down."
+    },
+    {
+      "id": "della_fen.repair",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "perspective",
+      "source": "Mossroot Village / resident account",
+      "unlock": "grievance",
+      "text": "I need some quiet. When you come back, I’d like to hear what you’d do differently."
+    },
+    {
+      "id": "clara_vale.work",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "The kiln does the hot work. Then I set the glass on the cooling shelf. Rush that part and you’ll hear a tiny tick."
+    },
+    {
+      "id": "clara_vale.history",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "I inherited the beacon shop and this pendant. I’ve matched the color a dozen times. The light inside still eludes me."
+    },
+    {
+      "id": "clara_vale.followup",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "history",
+      "text": "My favorite piece? A little lamp I made for my first walk with Della. Looked like a second moon among the leaves."
+    },
+    {
+      "id": "clara_vale.limits",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "met",
+      "text": "Which tuftback left that track? Ask Della. I’d have to see the whole animal, and even then I’d ask Della."
+    },
+    {
+      "id": "clara_vale.task",
+      "scope": "discovery",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / personal quest",
+      "unlock": "active",
+      "text": "Take a shard to the yard first. When you come back I’ll need two shards and one lumen crystal for the lens."
+    },
+    {
+      "id": "clara_vale.aftermath",
+      "scope": "discovery",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / personal quest",
+      "unlock": "completed",
+      "text": "The light through that lens is lovely. I’m keeping a little mystery for tomorrow, though. I still can’t copy the pendant."
+    },
+    {
+      "id": "clara_vale.welcome",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "friendly",
+      "text": "There you are. Come stand on this side. I want you to see what the light does from here."
+    },
+    {
+      "id": "clara_vale.rain",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "rain",
+      "text": "Look at the window. A whole row of little lenses, and I didn’t have to fire a single one."
+    },
+    {
+      "id": "clara_vale.night",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "night",
+      "text": "Now you can see the color the glass throws onto the wall. Daylight washes it right out."
+    },
+    {
+      "id": "clara_vale.winter",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "snow",
+      "text": "Snow behind a pane shows every little bubble. Terrible for my pride. Very good for my work."
+    },
+    {
+      "id": "clara_vale.repair",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "perspective",
+      "source": "Glassway Market / resident account",
+      "unlock": "grievance",
+      "text": "I’m still hurt. Let’s talk about what happened before we go back to the bench."
+    },
+    {
+      "id": "kate_rowan.work",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "met",
+      "text": "I count heads when we leave, at every bend, and when we get home. You can complain on the way back."
+    },
+    {
+      "id": "kate_rowan.history",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "met",
+      "text": "A passage came down on us once. I got the party out and counted one short. I still hear that last number."
+    },
+    {
+      "id": "kate_rowan.followup",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "history",
+      "text": "Iri will tell you it was his map that got us out. I’ll give him half the credit. On a good day."
+    },
+    {
+      "id": "kate_rowan.limits",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "met",
+      "text": "How to dress a cracked guard? Take it to Bram. My test involves hitting it, and you might like to keep it."
+    },
+    {
+      "id": "kate_rowan.task",
+      "scope": "discovery",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / personal quest",
+      "unlock": "active",
+      "text": "Light the three marks in the ruins. Look for the crew after dark and get close enough to see who’s there."
+    },
+    {
+      "id": "kate_rowan.aftermath",
+      "scope": "discovery",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / personal quest",
+      "unlock": "completed",
+      "text": "I counted the crew again after your report. Habit. It felt good to get the same number twice."
+    },
+    {
+      "id": "kate_rowan.welcome",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "friendly",
+      "text": "Good to see you on your feet. Pick a pace you can keep all the way home."
+    },
+    {
+      "id": "kate_rowan.rain",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "rain",
+      "text": "Rain covers footsteps. If you lose sight of the one ahead, call out."
+    },
+    {
+      "id": "kate_rowan.night",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "night",
+      "text": "Stay where the light reaches. And if I start walking too fast, tell me."
+    },
+    {
+      "id": "kate_rowan.winter",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "snow",
+      "text": "New snow hides a bad step. Put your foot where you can see the ground."
+    },
+    {
+      "id": "kate_rowan.repair",
+      "scope": "resident",
+      "resident": "kate_rowan",
+      "truth": "perspective",
+      "source": "Settlement roads / resident account",
+      "unlock": "grievance",
+      "text": "You can start by saying what you mean. I’ll listen. Then it’s my turn."
+    },
+    {
+      "id": "mara_finch.work",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "I keep one chair empty at the busiest table. Funny how often someone walks in just when I need it."
+    },
+    {
+      "id": "mara_finch.history",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "I used to count wagons at the west gate. After the flood I spent three nights finding owners for their bags."
+    },
+    {
+      "id": "mara_finch.followup",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "history",
+      "text": "Owen offered me a job before I’d handed back the last bag. I suspect he wanted someone who could find his keys."
+    },
+    {
+      "id": "mara_finch.limits",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "Who left before sunrise? That’s their story to tell you. I can tell you what they had for breakfast."
+    },
+    {
+      "id": "mara_finch.task",
+      "scope": "discovery",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / personal quest",
+      "unlock": "active",
+      "text": "Look beside the market road for the trader’s pack. I’ll know it when you bring it in."
+    },
+    {
+      "id": "mara_finch.aftermath",
+      "scope": "discovery",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / personal quest",
+      "unlock": "completed",
+      "text": "One less bag underfoot. You’d think a thing that small couldn’t trip an entire room."
+    },
+    {
+      "id": "mara_finch.welcome",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "friendly",
+      "text": "I know that step. I’d have put out another cup if you’d given me a moment’s warning."
+    },
+    {
+      "id": "mara_finch.rain",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "rain",
+      "text": "Come in before you bring the whole river with you. Wet things by the door, please."
+    },
+    {
+      "id": "mara_finch.night",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "night",
+      "text": "Listen to that table. Every story gets a mile longer after dark."
+    },
+    {
+      "id": "mara_finch.winter",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "snow",
+      "text": "Snow on every coat and nobody agrees how deep it is. I’m waiting for the boots to tell me."
+    },
+    {
+      "id": "mara_finch.repair",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "grievance",
+      "text": "I’m happy to hear an apology. Let’s keep the rest of the room out of it."
+    },
+    {
+      "id": "owen_brook.work",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "I check the upstairs windows from the road. Easy to think an inn looks welcoming when you’re standing by the fire."
+    },
+    {
+      "id": "owen_brook.history",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "I spent a winter making a shelter out of an empty counting house. I’d slept in worse places on the pack trail."
+    },
+    {
+      "id": "owen_brook.followup",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "history",
+      "text": "That smooth brass key is from my first home. No door for it here. I keep it on the ring all the same."
+    },
+    {
+      "id": "owen_brook.limits",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "met",
+      "text": "Which crossing’s good today? Ask Ben. I can tell you where to dry your boots if you pick the wrong one."
+    },
+    {
+      "id": "owen_brook.task",
+      "scope": "discovery",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / personal quest",
+      "unlock": "active",
+      "text": "There are three windows to light. Come in after dark and we’ll see how the inn looks from outside."
+    },
+    {
+      "id": "owen_brook.aftermath",
+      "scope": "discovery",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / personal quest",
+      "unlock": "completed",
+      "text": "I can find the inn from the bend now. Thank you. Come see me about a bed when you need one."
+    },
+    {
+      "id": "owen_brook.welcome",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "friendly",
+      "text": "Welcome back. Take a minute by the fire before you tell me how far you’ve been."
+    },
+    {
+      "id": "owen_brook.rain",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "rain",
+      "text": "The rain sounds better from this side of the roof. Come in."
+    },
+    {
+      "id": "owen_brook.night",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "night",
+      "text": "Keep your voice down by the stairs. Some of our guests had a very long walk."
+    },
+    {
+      "id": "owen_brook.winter",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "snow",
+      "text": "Stamp the snow off here. The floor upstairs takes half a morning to dry."
+    },
+    {
+      "id": "owen_brook.repair",
+      "scope": "resident",
+      "resident": "owen_brook",
+      "truth": "perspective",
+      "source": "Copper Kettle Inn / resident account",
+      "unlock": "grievance",
+      "text": "You’re still welcome at the inn. We’ll have to take a little time over the rest."
+    },
+    {
+      "id": "tess_marsh.work",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "met",
+      "text": "I keep two of every rare cutting. One for the nursery, one for the day something gets into the nursery."
+    },
+    {
+      "id": "tess_marsh.history",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "met",
+      "text": "One dry summer I had a whole nursery left in a single bucket. Just one cutting, still green at the tip."
+    },
+    {
+      "id": "tess_marsh.followup",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "history",
+      "text": "I planted it on its own and waited. The hardest part was leaving that first new shoot alone."
+    },
+    {
+      "id": "tess_marsh.limits",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "met",
+      "text": "Where the current will take a boat? Ask Ben. I pay closer attention to what stays put."
+    },
+    {
+      "id": "tess_marsh.task",
+      "scope": "discovery",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / personal quest",
+      "unlock": "active",
+      "text": "Plant Brook Ribbon in the silt under fresh water. Wait for your own bed to fill in before you trim it."
+    },
+    {
+      "id": "tess_marsh.aftermath",
+      "scope": "discovery",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / personal quest",
+      "unlock": "completed",
+      "text": "That clipping came from a bed you started. Next time, look for the little shoots beside the cut."
+    },
+    {
+      "id": "tess_marsh.welcome",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "friendly",
+      "text": "You’re back. Have a look at the waterline. It’s a better diary than mine."
+    },
+    {
+      "id": "tess_marsh.rain",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "rain",
+      "text": "Rain makes the shallows hard to read. Give the silt time to settle."
+    },
+    {
+      "id": "tess_marsh.night",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "night",
+      "text": "After dark I leave the nursery alone. Too easy to tread on a new shoot."
+    },
+    {
+      "id": "tess_marsh.winter",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "snow",
+      "text": "Snow along the bank makes a good place to lose a bucket. I speak from experience."
+    },
+    {
+      "id": "tess_marsh.repair",
+      "scope": "resident",
+      "resident": "tess_marsh",
+      "truth": "perspective",
+      "source": "Mossroot landing / resident account",
+      "unlock": "grievance",
+      "text": "I’d rather hear what you’ll do differently than have you bring me another cutting."
+    },
+    {
+      "id": "ben_tanner.work",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "met",
+      "text": "I walk a crossing twice. A fine landing on the way out can be an awful climb on the way back."
+    },
+    {
+      "id": "ben_tanner.history",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "met",
+      "text": "Spring floods taught me my trade. Every time I thought I’d finished a landing, the river had another idea."
+    },
+    {
+      "id": "ben_tanner.followup",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "history",
+      "text": "My first pontoon came out crooked. Makes a perfectly good bench, provided you sit on the high end."
+    },
+    {
+      "id": "ben_tanner.limits",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "met",
+      "text": "What’ll grow under that bridge? Tess could tell you. I’m better with the things that float past."
+    },
+    {
+      "id": "ben_tanner.task",
+      "scope": "discovery",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / personal quest",
+      "unlock": "active",
+      "text": "Mark the dry way out with a stout pole. Three lights along the bank will lead you back to it."
+    },
+    {
+      "id": "ben_tanner.aftermath",
+      "scope": "discovery",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / personal quest",
+      "unlock": "completed",
+      "text": "I tried your route from the water. Saw the pole before I reached the bank. That’s what I wanted."
+    },
+    {
+      "id": "ben_tanner.welcome",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "friendly",
+      "text": "There you are. How did the crossing look from the other side?"
+    },
+    {
+      "id": "ben_tanner.rain",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "rain",
+      "text": "Hear that water under the planks? Give it a listen before you step off."
+    },
+    {
+      "id": "ben_tanner.night",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "night",
+      "text": "At night I count the lights on the bank. Reflections move. The ones you want stay still."
+    },
+    {
+      "id": "ben_tanner.winter",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "snow",
+      "text": "Snow makes the edge of a landing look a foot wider. It isn’t."
+    },
+    {
+      "id": "ben_tanner.repair",
+      "scope": "resident",
+      "resident": "ben_tanner",
+      "truth": "perspective",
+      "source": "Glassway docks / resident account",
+      "unlock": "grievance",
+      "text": "I’ll hear you out. Just give me a little time before we start again."
+    },
+    {
+      "id": "wickkeeper_camp",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / World and purpose",
+      "unlock": "met",
+      "text": "Wickkeeper Camp is the first lit stop beyond the landing. Nell tends its path."
+    },
+    {
+      "id": "mossroot_village",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / World and purpose",
+      "unlock": "met",
+      "text": "Mossroot’s gardens and pasture shelter the tuftback herd."
+    },
+    {
+      "id": "glassway_market",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / World and purpose",
+      "unlock": "met",
+      "text": "Glassway has a repair bench, glass workshop and market stalls."
+    },
+    {
+      "id": "kiln_survey_camp",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / World and purpose",
+      "unlock": "met",
+      "text": "A survey crew is studying the old kiln yard where the hearth went cold."
+    },
+    {
+      "id": "copper_kettle",
+      "scope": "common",
+      "resident": "",
+      "truth": "canon",
+      "source": "Living settlements / World and purpose",
+      "unlock": "met",
+      "text": "Mara and Owen welcome travelers at the Copper Kettle Inn. A light in the window helps people find shelter after dark."
+    },
+    {
+      "id": "clara_vale.partner",
+      "scope": "resident",
+      "resident": "clara_vale",
+      "truth": "canon",
+      "source": "People / Connections",
+      "unlock": "partners",
+      "text": "Clara and Della are permanent life partners. They remember their first walk together by lamplight."
+    },
+    {
+      "id": "della_fen.partner",
+      "scope": "resident",
+      "resident": "della_fen",
+      "truth": "canon",
+      "source": "People / Connections",
+      "unlock": "partners",
+      "text": "Clara and Della are permanent life partners. They remember their first walk together by lamplight."
+    },
+    {
+      "id": "iri_calder.rumor",
+      "scope": "resident",
+      "resident": "iri_calder",
+      "truth": "rumor",
+      "source": "New rumor for review / old settlements",
+      "unlock": "met",
+      "text": "There is a rumor of a passage to Glassway. No route has been verified."
+    },
+    {
+      "id": "mara_finch.rumor",
+      "scope": "resident",
+      "resident": "mara_finch",
+      "truth": "rumor",
+      "source": "New rumor for review / old settlements",
+      "unlock": "met",
+      "text": "There is a rumor of a passage to Glassway. No route has been verified."
+    }
+  ],
+  "lines": [
+    {
+      "id": "nell_alder.light",
+      "resident": "nell_alder",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "A Veilpaw will back away from a good light. Give it room to do that, and keep your wick dry."
+    },
+    {
+      "id": "nell_alder.work",
+      "resident": "nell_alder",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "nell_alder.work",
+      "tone": "warm",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "I build Glowwicks here at the lodge. See that rack? A tool out of place means cold fingers hunting for it after dark."
+    },
+    {
+      "id": "nell_alder.history",
+      "resident": "nell_alder",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "nell_alder.history",
+      "tone": "thoughtful",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "I used to count the lights in Bram’s windows on my way home. Some nights I still catch myself counting."
+    },
+    {
+      "id": "nell_alder.followup",
+      "resident": "nell_alder",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "nell_alder.followup",
+      "tone": "amused",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Why walk the path backward? You know where the lodge is. The poor soul coming up from the landing doesn’t."
+    },
+    {
+      "id": "nell_alder.limits",
+      "resident": "nell_alder",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "nell_alder.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "How Clara gets that light inside a piece of glass? You’ll have to ask her. I can barely keep my fingerprints off it."
+    },
+    {
+      "id": "nell_alder.task",
+      "resident": "nell_alder",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "nell_alder.task",
+      "tone": "firm",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Three bends, three lights. Come back when the sun’s down and we’ll see how it looks from here."
+    },
+    {
+      "id": "nell_alder.aftermath",
+      "resident": "nell_alder",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "nell_alder.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "I walked our path from the far end last night. Didn’t have to stop and feel for the edge once."
+    },
+    {
+      "id": "nell_alder.welcome",
+      "resident": "nell_alder",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "nell_alder.welcome",
+      "tone": "warm",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "There you are. I was just about to make another round. Walk a little way with me?"
+    },
+    {
+      "id": "nell_alder.rain",
+      "resident": "nell_alder",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "nell_alder.rain",
+      "tone": "concerned",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Step under the eaves. A dry wick does more good than two wet ones."
+    },
+    {
+      "id": "nell_alder.night",
+      "resident": "nell_alder",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "nell_alder.night",
+      "tone": "warm",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Look back at the last lamp for me. Still there? Good. Now we can take the next bend."
+    },
+    {
+      "id": "nell_alder.winter",
+      "resident": "nell_alder",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "nell_alder.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Snow makes the whole path look level. Mind the edges, especially down by the water."
+    },
+    {
+      "id": "nell_alder.repair",
+      "resident": "nell_alder",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "nell_alder.repair",
+      "tone": "hurt",
+      "pronunciation": "Glowwick sounds like glow-wick. Give Bram one short syllable.",
+      "text": "Give me a little room today. We can talk about putting things right when we’re both ready."
+    },
+    {
+      "id": "bram_holt.light",
+      "resident": "bram_holt",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "A light can turn a creature aside. Saves wear on your guard. Saves wear on you, too."
+    },
+    {
+      "id": "bram_holt.work",
+      "resident": "bram_holt",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "bram_holt.work",
+      "tone": "warm",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Bring a tool to my Mend Bench before the handle works loose. I’d rather fit a pin than carve you another grip."
+    },
+    {
+      "id": "bram_holt.history",
+      "resident": "bram_holt",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "bram_holt.history",
+      "tone": "thoughtful",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "The kiln went cold the winter I lost my wife. I kept the shop open for the apprentices. Or so I told myself."
+    },
+    {
+      "id": "bram_holt.followup",
+      "resident": "bram_holt",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "bram_holt.followup",
+      "tone": "thoughtful",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Those youngsters made an awful racket. First morning they had off, I couldn’t stand the quiet."
+    },
+    {
+      "id": "bram_holt.limits",
+      "resident": "bram_holt",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "bram_holt.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Where the old stairs lead? Ask Iri. A sound brick tells me nothing about the room below it."
+    },
+    {
+      "id": "bram_holt.task",
+      "resident": "bram_holt",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "bram_holt.task",
+      "tone": "firm",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Four fired bricks at the ruined hearth. Clear the space between the piers before you set the first one."
+    },
+    {
+      "id": "bram_holt.aftermath",
+      "resident": "bram_holt",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "bram_holt.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "I heard the hearth draw again. Stood there a good while, pretending to check the joints."
+    },
+    {
+      "id": "bram_holt.welcome",
+      "resident": "bram_holt",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "bram_holt.welcome",
+      "tone": "warm",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Come in. You know where I keep the spare stool by now."
+    },
+    {
+      "id": "bram_holt.rain",
+      "resident": "bram_holt",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "bram_holt.rain",
+      "tone": "concerned",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Wet wood swells. I’ll check the fit again when the handle dries."
+    },
+    {
+      "id": "bram_holt.night",
+      "resident": "bram_holt",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "bram_holt.night",
+      "tone": "warm",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "That window light’s for Nell. Leave it be till she’s finished her rounds."
+    },
+    {
+      "id": "bram_holt.winter",
+      "resident": "bram_holt",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "bram_holt.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "Warm your fingers before you try the latch. Cold hands drop good tools."
+    },
+    {
+      "id": "bram_holt.repair",
+      "resident": "bram_holt",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "bram_holt.repair",
+      "tone": "hurt",
+      "pronunciation": "Glassway sounds like glass-way. Pronounce Mend Bench as two words.",
+      "text": "I’d like an apology first. Then we can see what’s worth mending."
+    },
+    {
+      "id": "iri_calder.light",
+      "resident": "iri_calder",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "A lamp changes which way a creature will run. I draw the escape route before I set one down."
+    },
+    {
+      "id": "iri_calder.work",
+      "resident": "iri_calder",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "iri_calder.work",
+      "tone": "warm",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "I mark a stair twice. Once where it starts, and once where I actually come out. You’d be amazed how often they disagree."
+    },
+    {
+      "id": "iri_calder.history",
+      "resident": "iri_calder",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "iri_calder.history",
+      "tone": "thoughtful",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "My first map was the space under a loose floorboard at home. There was a whole sealed stair down there."
+    },
+    {
+      "id": "iri_calder.followup",
+      "resident": "iri_calder",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "iri_calder.followup",
+      "tone": "amused",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "I’m still looking for a line between the old settlements. Until I walk it myself, it stays in pencil."
+    },
+    {
+      "id": "iri_calder.limits",
+      "resident": "iri_calder",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "iri_calder.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "I couldn’t date that brick for you. Bram could tell you what went into the fire by looking at a corner."
+    },
+    {
+      "id": "iri_calder.task",
+      "resident": "iri_calder",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "iri_calder.task",
+      "tone": "firm",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "Start in the kiln yard. The stair is east of the hearth. We need a reading from the chamber itself."
+    },
+    {
+      "id": "iri_calder.aftermath",
+      "resident": "iri_calder",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "iri_calder.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "Now there’s a point on my map below the yard that somebody else has stood on. That matters."
+    },
+    {
+      "id": "iri_calder.welcome",
+      "resident": "iri_calder",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "iri_calder.welcome",
+      "tone": "warm",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "Good, you’re back. Tell me which stretch of the road you’d draw differently."
+    },
+    {
+      "id": "iri_calder.rain",
+      "resident": "iri_calder",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "iri_calder.rain",
+      "tone": "concerned",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "Hold that corner down for me. One drop and the cellar ends up in the middle of the river."
+    },
+    {
+      "id": "iri_calder.night",
+      "resident": "iri_calder",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "iri_calder.night",
+      "tone": "warm",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "I can sketch by lamplight. Measuring a drop is a job for daylight."
+    },
+    {
+      "id": "iri_calder.winter",
+      "resident": "iri_calder",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "iri_calder.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "Tracks in snow are a splendid map until the next gust of wind."
+    },
+    {
+      "id": "iri_calder.repair",
+      "resident": "iri_calder",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "iri_calder.repair",
+      "tone": "hurt",
+      "pronunciation": "Iri is EE-ree. Keep the final n in kiln.",
+      "text": "I’d rather we cleared up what happened before we set out again."
+    },
+    {
+      "id": "della_fen.light",
+      "resident": "della_fen",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "Light gives a frightened animal a way to see you. Give it a way to leave, too. Even the dark ones will back off."
+    },
+    {
+      "id": "della_fen.work",
+      "resident": "della_fen",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "della_fen.work",
+      "tone": "warm",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "I look for a gap in the flock before I count heads. Every tuftback has a place it likes best."
+    },
+    {
+      "id": "della_fen.history",
+      "resident": "della_fen",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "della_fen.history",
+      "tone": "thoughtful",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "I learned to wait in gardens that people had walked away from. The first green shoot always took the longest."
+    },
+    {
+      "id": "della_fen.followup",
+      "resident": "della_fen",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "della_fen.followup",
+      "tone": "thoughtful",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "In one garden the path had disappeared under the grass. I found it again by watching where the tuftbacks walked."
+    },
+    {
+      "id": "della_fen.limits",
+      "resident": "della_fen",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "della_fen.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "For the way that glass holds the light, ask Clara. I know which leaves look prettiest through it."
+    },
+    {
+      "id": "della_fen.task",
+      "resident": "della_fen",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "della_fen.task",
+      "tone": "firm",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "Let each tuftback get to know you. Feed the pair close to home, then give them a quiet night."
+    },
+    {
+      "id": "della_fen.aftermath",
+      "resident": "della_fen",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "della_fen.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "Did you see the little one find its place in the flock? There’s a different shape to the whole patch of grass now."
+    },
+    {
+      "id": "della_fen.welcome",
+      "resident": "della_fen",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "della_fen.welcome",
+      "tone": "warm",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "You can stay a minute. They’ve stopped lifting their heads every time you come near."
+    },
+    {
+      "id": "della_fen.rain",
+      "resident": "della_fen",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "della_fen.rain",
+      "tone": "concerned",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "The herd can wait under cover. The garden’s getting a good drink without my help."
+    },
+    {
+      "id": "della_fen.night",
+      "resident": "della_fen",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "della_fen.night",
+      "tone": "warm",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "Clara walks over from Glassway in the evening. I can pick out her step before I see the lamp."
+    },
+    {
+      "id": "della_fen.winter",
+      "resident": "della_fen",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "della_fen.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "Look for the little dents in the snow. That’s where the flock bedded down."
+    },
+    {
+      "id": "della_fen.repair",
+      "resident": "della_fen",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "della_fen.repair",
+      "tone": "hurt",
+      "pronunciation": "Tuftback is tuft-back. Mossroot is moss-root.",
+      "text": "I need some quiet. When you come back, I’d like to hear what you’d do differently."
+    },
+    {
+      "id": "clara_vale.light",
+      "resident": "clara_vale",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Even a little light can make a hunter turn back. The trick is getting it round the corner before you go."
+    },
+    {
+      "id": "clara_vale.work",
+      "resident": "clara_vale",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "clara_vale.work",
+      "tone": "warm",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "The kiln does the hot work. Then I set the glass on the cooling shelf. Rush that part and you’ll hear a tiny tick."
+    },
+    {
+      "id": "clara_vale.history",
+      "resident": "clara_vale",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "clara_vale.history",
+      "tone": "thoughtful",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "I inherited the beacon shop and this pendant. I’ve matched the color a dozen times. The light inside still eludes me."
+    },
+    {
+      "id": "clara_vale.followup",
+      "resident": "clara_vale",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "clara_vale.followup",
+      "tone": "thoughtful",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "My favorite piece? A little lamp I made for my first walk with Della. Looked like a second moon among the leaves."
+    },
+    {
+      "id": "clara_vale.limits",
+      "resident": "clara_vale",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "clara_vale.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Which tuftback left that track? Ask Della. I’d have to see the whole animal, and even then I’d ask Della."
+    },
+    {
+      "id": "clara_vale.task",
+      "resident": "clara_vale",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "clara_vale.task",
+      "tone": "firm",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Take a shard to the yard first. When you come back I’ll need two shards and one lumen crystal for the lens."
+    },
+    {
+      "id": "clara_vale.aftermath",
+      "resident": "clara_vale",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "clara_vale.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "The light through that lens is lovely. I’m keeping a little mystery for tomorrow, though. I still can’t copy the pendant."
+    },
+    {
+      "id": "clara_vale.welcome",
+      "resident": "clara_vale",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "clara_vale.welcome",
+      "tone": "warm",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "There you are. Come stand on this side. I want you to see what the light does from here."
+    },
+    {
+      "id": "clara_vale.rain",
+      "resident": "clara_vale",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "clara_vale.rain",
+      "tone": "concerned",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Look at the window. A whole row of little lenses, and I didn’t have to fire a single one."
+    },
+    {
+      "id": "clara_vale.night",
+      "resident": "clara_vale",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "clara_vale.night",
+      "tone": "warm",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Now you can see the color the glass throws onto the wall. Daylight washes it right out."
+    },
+    {
+      "id": "clara_vale.winter",
+      "resident": "clara_vale",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "clara_vale.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "Snow behind a pane shows every little bubble. Terrible for my pride. Very good for my work."
+    },
+    {
+      "id": "clara_vale.repair",
+      "resident": "clara_vale",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "clara_vale.repair",
+      "tone": "hurt",
+      "pronunciation": "Clearpane is clear-pane. Lumen is LOO-men.",
+      "text": "I’m still hurt. Let’s talk about what happened before we go back to the bench."
+    },
+    {
+      "id": "kate_rowan.light",
+      "resident": "kate_rowan",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Light first. Give the thing a path back into the dark and it’ll usually take it. Keep your guard handy."
+    },
+    {
+      "id": "kate_rowan.work",
+      "resident": "kate_rowan",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "kate_rowan.work",
+      "tone": "warm",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "I count heads when we leave, at every bend, and when we get home. You can complain on the way back."
+    },
+    {
+      "id": "kate_rowan.history",
+      "resident": "kate_rowan",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "kate_rowan.history",
+      "tone": "thoughtful",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "A passage came down on us once. I got the party out and counted one short. I still hear that last number."
+    },
+    {
+      "id": "kate_rowan.followup",
+      "resident": "kate_rowan",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "kate_rowan.followup",
+      "tone": "amused",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Iri will tell you it was his map that got us out. I’ll give him half the credit. On a good day."
+    },
+    {
+      "id": "kate_rowan.limits",
+      "resident": "kate_rowan",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "kate_rowan.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "How to dress a cracked guard? Take it to Bram. My test involves hitting it, and you might like to keep it."
+    },
+    {
+      "id": "kate_rowan.task",
+      "resident": "kate_rowan",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "kate_rowan.task",
+      "tone": "firm",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Light the three marks in the ruins. Look for the crew after dark and get close enough to see who’s there."
+    },
+    {
+      "id": "kate_rowan.aftermath",
+      "resident": "kate_rowan",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "kate_rowan.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "I counted the crew again after your report. Habit. It felt good to get the same number twice."
+    },
+    {
+      "id": "kate_rowan.welcome",
+      "resident": "kate_rowan",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "kate_rowan.welcome",
+      "tone": "warm",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Good to see you on your feet. Pick a pace you can keep all the way home."
+    },
+    {
+      "id": "kate_rowan.rain",
+      "resident": "kate_rowan",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "kate_rowan.rain",
+      "tone": "concerned",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Rain covers footsteps. If you lose sight of the one ahead, call out."
+    },
+    {
+      "id": "kate_rowan.night",
+      "resident": "kate_rowan",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "kate_rowan.night",
+      "tone": "warm",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "Stay where the light reaches. And if I start walking too fast, tell me."
+    },
+    {
+      "id": "kate_rowan.winter",
+      "resident": "kate_rowan",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "kate_rowan.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "New snow hides a bad step. Put your foot where you can see the ground."
+    },
+    {
+      "id": "kate_rowan.repair",
+      "resident": "kate_rowan",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "kate_rowan.repair",
+      "tone": "hurt",
+      "pronunciation": "Salvager starts with SAL. Give the last word of a warning room.",
+      "text": "You can start by saying what you mean. I’ll listen. Then it’s my turn."
+    },
+    {
+      "id": "mara_finch.light",
+      "resident": "mara_finch",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "A lamp turns away a hunter and brings in a traveler. Rather tidy arrangement for an inn."
+    },
+    {
+      "id": "mara_finch.work",
+      "resident": "mara_finch",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "mara_finch.work",
+      "tone": "warm",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "I keep one chair empty at the busiest table. Funny how often someone walks in just when I need it."
+    },
+    {
+      "id": "mara_finch.history",
+      "resident": "mara_finch",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "mara_finch.history",
+      "tone": "thoughtful",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "I used to count wagons at the west gate. After the flood I spent three nights finding owners for their bags."
+    },
+    {
+      "id": "mara_finch.followup",
+      "resident": "mara_finch",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "mara_finch.followup",
+      "tone": "amused",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Owen offered me a job before I’d handed back the last bag. I suspect he wanted someone who could find his keys."
+    },
+    {
+      "id": "mara_finch.limits",
+      "resident": "mara_finch",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "mara_finch.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Who left before sunrise? That’s their story to tell you. I can tell you what they had for breakfast."
+    },
+    {
+      "id": "mara_finch.task",
+      "resident": "mara_finch",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "mara_finch.task",
+      "tone": "firm",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Look beside the market road for the trader’s pack. I’ll know it when you bring it in."
+    },
+    {
+      "id": "mara_finch.aftermath",
+      "resident": "mara_finch",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "mara_finch.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "One less bag underfoot. You’d think a thing that small couldn’t trip an entire room."
+    },
+    {
+      "id": "mara_finch.welcome",
+      "resident": "mara_finch",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "mara_finch.welcome",
+      "tone": "warm",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "I know that step. I’d have put out another cup if you’d given me a moment’s warning."
+    },
+    {
+      "id": "mara_finch.rain",
+      "resident": "mara_finch",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "mara_finch.rain",
+      "tone": "concerned",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Come in before you bring the whole river with you. Wet things by the door, please."
+    },
+    {
+      "id": "mara_finch.night",
+      "resident": "mara_finch",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "mara_finch.night",
+      "tone": "warm",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Listen to that table. Every story gets a mile longer after dark."
+    },
+    {
+      "id": "mara_finch.winter",
+      "resident": "mara_finch",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "mara_finch.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "Snow on every coat and nobody agrees how deep it is. I’m waiting for the boots to tell me."
+    },
+    {
+      "id": "mara_finch.repair",
+      "resident": "mara_finch",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "mara_finch.repair",
+      "tone": "hurt",
+      "pronunciation": "Copper Kettle has a light beat on each first syllable. Keep Owen two syllables.",
+      "text": "I’m happy to hear an apology. Let’s keep the rest of the room out of it."
+    },
+    {
+      "id": "owen_brook.light",
+      "resident": "owen_brook",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "Light in a window will send a prowler back and bring a tired soul to the door. Worth the trouble."
+    },
+    {
+      "id": "owen_brook.work",
+      "resident": "owen_brook",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "owen_brook.work",
+      "tone": "warm",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "I check the upstairs windows from the road. Easy to think an inn looks welcoming when you’re standing by the fire."
+    },
+    {
+      "id": "owen_brook.history",
+      "resident": "owen_brook",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "owen_brook.history",
+      "tone": "thoughtful",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "I spent a winter making a shelter out of an empty counting house. I’d slept in worse places on the pack trail."
+    },
+    {
+      "id": "owen_brook.followup",
+      "resident": "owen_brook",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "owen_brook.followup",
+      "tone": "thoughtful",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "That smooth brass key is from my first home. No door for it here. I keep it on the ring all the same."
+    },
+    {
+      "id": "owen_brook.limits",
+      "resident": "owen_brook",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "owen_brook.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "Which crossing’s good today? Ask Ben. I can tell you where to dry your boots if you pick the wrong one."
+    },
+    {
+      "id": "owen_brook.task",
+      "resident": "owen_brook",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "owen_brook.task",
+      "tone": "firm",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "There are three windows to light. Come in after dark and we’ll see how the inn looks from outside."
+    },
+    {
+      "id": "owen_brook.aftermath",
+      "resident": "owen_brook",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "owen_brook.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "I can find the inn from the bend now. Thank you. Come see me about a bed when you need one."
+    },
+    {
+      "id": "owen_brook.welcome",
+      "resident": "owen_brook",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "owen_brook.welcome",
+      "tone": "warm",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "Welcome back. Take a minute by the fire before you tell me how far you’ve been."
+    },
+    {
+      "id": "owen_brook.rain",
+      "resident": "owen_brook",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "owen_brook.rain",
+      "tone": "concerned",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "The rain sounds better from this side of the roof. Come in."
+    },
+    {
+      "id": "owen_brook.night",
+      "resident": "owen_brook",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "owen_brook.night",
+      "tone": "warm",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "Keep your voice down by the stairs. Some of our guests had a very long walk."
+    },
+    {
+      "id": "owen_brook.winter",
+      "resident": "owen_brook",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "owen_brook.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "Stamp the snow off here. The floor upstairs takes half a morning to dry."
+    },
+    {
+      "id": "owen_brook.repair",
+      "resident": "owen_brook",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "owen_brook.repair",
+      "tone": "hurt",
+      "pronunciation": "Owen is OH-en. Keep the two words in pack train distinct.",
+      "text": "You’re still welcome at the inn. We’ll have to take a little time over the rest."
+    },
+    {
+      "id": "tess_marsh.light",
+      "resident": "tess_marsh",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "Light makes the hunters give ground. Just keep an ordinary wick out of the water."
+    },
+    {
+      "id": "tess_marsh.work",
+      "resident": "tess_marsh",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "tess_marsh.work",
+      "tone": "warm",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "I keep two of every rare cutting. One for the nursery, one for the day something gets into the nursery."
+    },
+    {
+      "id": "tess_marsh.history",
+      "resident": "tess_marsh",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "tess_marsh.history",
+      "tone": "thoughtful",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "One dry summer I had a whole nursery left in a single bucket. Just one cutting, still green at the tip."
+    },
+    {
+      "id": "tess_marsh.followup",
+      "resident": "tess_marsh",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "tess_marsh.followup",
+      "tone": "thoughtful",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "I planted it on its own and waited. The hardest part was leaving that first new shoot alone."
+    },
+    {
+      "id": "tess_marsh.limits",
+      "resident": "tess_marsh",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "tess_marsh.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "Where the current will take a boat? Ask Ben. I pay closer attention to what stays put."
+    },
+    {
+      "id": "tess_marsh.task",
+      "resident": "tess_marsh",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "tess_marsh.task",
+      "tone": "firm",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "Plant Brook Ribbon in the silt under fresh water. Wait for your own bed to fill in before you trim it."
+    },
+    {
+      "id": "tess_marsh.aftermath",
+      "resident": "tess_marsh",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "tess_marsh.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "That clipping came from a bed you started. Next time, look for the little shoots beside the cut."
+    },
+    {
+      "id": "tess_marsh.welcome",
+      "resident": "tess_marsh",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "tess_marsh.welcome",
+      "tone": "warm",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "You’re back. Have a look at the waterline. It’s a better diary than mine."
+    },
+    {
+      "id": "tess_marsh.rain",
+      "resident": "tess_marsh",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "tess_marsh.rain",
+      "tone": "concerned",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "Rain makes the shallows hard to read. Give the silt time to settle."
+    },
+    {
+      "id": "tess_marsh.night",
+      "resident": "tess_marsh",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "tess_marsh.night",
+      "tone": "warm",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "After dark I leave the nursery alone. Too easy to tread on a new shoot."
+    },
+    {
+      "id": "tess_marsh.winter",
+      "resident": "tess_marsh",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "tess_marsh.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "Snow along the bank makes a good place to lose a bucket. I speak from experience."
+    },
+    {
+      "id": "tess_marsh.repair",
+      "resident": "tess_marsh",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "tess_marsh.repair",
+      "tone": "hurt",
+      "pronunciation": "Brook Ribbon as two words. Say sluice like loose with an s in front.",
+      "text": "I’d rather hear what you’ll do differently than have you bring me another cutting."
+    },
+    {
+      "id": "ben_tanner.light",
+      "resident": "ben_tanner",
+      "scene": "light",
+      "unlock": "met",
+      "fact": "light.retreat",
+      "tone": "concerned",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "Shine a light on the bank and a hunter will turn away. Make sure you can see the way up, too."
+    },
+    {
+      "id": "ben_tanner.work",
+      "resident": "ben_tanner",
+      "scene": "work",
+      "unlock": "met",
+      "fact": "ben_tanner.work",
+      "tone": "warm",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "I walk a crossing twice. A fine landing on the way out can be an awful climb on the way back."
+    },
+    {
+      "id": "ben_tanner.history",
+      "resident": "ben_tanner",
+      "scene": "history",
+      "unlock": "met",
+      "fact": "ben_tanner.history",
+      "tone": "thoughtful",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "Spring floods taught me my trade. Every time I thought I’d finished a landing, the river had another idea."
+    },
+    {
+      "id": "ben_tanner.followup",
+      "resident": "ben_tanner",
+      "scene": "followup",
+      "unlock": "history",
+      "fact": "ben_tanner.followup",
+      "tone": "amused",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "My first pontoon came out crooked. Makes a perfectly good bench, provided you sit on the high end."
+    },
+    {
+      "id": "ben_tanner.limits",
+      "resident": "ben_tanner",
+      "scene": "limits",
+      "unlock": "met",
+      "fact": "ben_tanner.limits",
+      "tone": "thoughtful",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "What’ll grow under that bridge? Tess could tell you. I’m better with the things that float past."
+    },
+    {
+      "id": "ben_tanner.task",
+      "resident": "ben_tanner",
+      "scene": "task",
+      "unlock": "active",
+      "fact": "ben_tanner.task",
+      "tone": "firm",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "Mark the dry way out with a stout pole. Three lights along the bank will lead you back to it."
+    },
+    {
+      "id": "ben_tanner.aftermath",
+      "resident": "ben_tanner",
+      "scene": "aftermath",
+      "unlock": "completed",
+      "fact": "ben_tanner.aftermath",
+      "tone": "delighted",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "I tried your route from the water. Saw the pole before I reached the bank. That’s what I wanted."
+    },
+    {
+      "id": "ben_tanner.welcome",
+      "resident": "ben_tanner",
+      "scene": "welcome",
+      "unlock": "friendly",
+      "fact": "ben_tanner.welcome",
+      "tone": "warm",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "There you are. How did the crossing look from the other side?"
+    },
+    {
+      "id": "ben_tanner.rain",
+      "resident": "ben_tanner",
+      "scene": "rain",
+      "unlock": "rain",
+      "fact": "ben_tanner.rain",
+      "tone": "concerned",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "Hear that water under the planks? Give it a listen before you step off."
+    },
+    {
+      "id": "ben_tanner.night",
+      "resident": "ben_tanner",
+      "scene": "night",
+      "unlock": "night",
+      "fact": "ben_tanner.night",
+      "tone": "warm",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "At night I count the lights on the bank. Reflections move. The ones you want stay still."
+    },
+    {
+      "id": "ben_tanner.winter",
+      "resident": "ben_tanner",
+      "scene": "winter",
+      "unlock": "snow",
+      "fact": "ben_tanner.winter",
+      "tone": "thoughtful",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "Snow makes the edge of a landing look a foot wider. It isn’t."
+    },
+    {
+      "id": "ben_tanner.repair",
+      "resident": "ben_tanner",
+      "scene": "repair",
+      "unlock": "grievance",
+      "fact": "ben_tanner.repair",
+      "tone": "hurt",
+      "pronunciation": "Stout Pole as two words. Stress the second syllable in pontoon.",
+      "text": "I’ll hear you out. Just give me a little time before we start again."
+    },
+    {
+      "id": "clara_vale.partner",
+      "resident": "clara_vale",
+      "scene": "partner",
+      "unlock": "partners",
+      "fact": "clara_vale.partner",
+      "tone": "warm",
+      "pronunciation": "Clara and Della as in their existing connection recordings.",
+      "text": "Della knows the garden in the dark. I brought a lamp on our first walk anyway. I wanted to see her face."
+    },
+    {
+      "id": "della_fen.partner",
+      "resident": "della_fen",
+      "scene": "partner",
+      "unlock": "partners",
+      "fact": "della_fen.partner",
+      "tone": "warm",
+      "pronunciation": "Clara and Della as in their existing connection recordings.",
+      "text": "Clara brought a lamp on our first walk. She kept turning it to catch the leaves. I kept watching her."
+    },
+    {
+      "id": "iri_calder.rumor",
+      "resident": "iri_calder",
+      "scene": "rumor",
+      "unlock": "met",
+      "fact": "iri_calder.rumor",
+      "tone": "amused",
+      "pronunciation": "Glassway sounds like glass-way. Make the uncertainty clear.",
+      "text": "A tunnel all the way to Glassway? It’s a good story. Until I can walk it from end to end, it stays off my map."
+    },
+    {
+      "id": "mara_finch.rumor",
+      "resident": "mara_finch",
+      "scene": "rumor",
+      "unlock": "met",
+      "fact": "mara_finch.rumor",
+      "tone": "amused",
+      "pronunciation": "Glassway sounds like glass-way. Make the uncertainty clear.",
+      "text": "Someone at the inn swears the old stairs run all the way to Glassway. Mind you, that’s a tale, not directions."
+    }
+  ]
+}

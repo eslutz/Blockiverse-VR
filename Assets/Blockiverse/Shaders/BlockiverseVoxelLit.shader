@@ -398,6 +398,8 @@ Shader "Blockiverse/Voxel Lit"
                 //       map (URP punctual attenuation is otherwise pure inverse-square with no
                 //       occlusion at all); see PunctualOcclusion for which lights it applies to;
                 //   B = the block's own emissive level, so a torch stays visible in the dark.
+                //   A = attenuation from the brightest visible placed light. Each primitive
+                //       has a constant tint and value. Texture alpha still controls opacity.
                 half bakedSky = max(input.color.r, half(_BakedLightFloor));
                 half emitterReach = input.color.g;
                 half selfEmission = input.color.b;
@@ -463,6 +465,18 @@ Shader "Blockiverse/Voxel Lit"
                     additional += input.vertexLighting * emitterReach;
                 #endif
 
+                // The light list can drop a source at either the per-object or scene limit.
+                // Fade to a stable, depth-tested pool before most slot changes. A small indirect
+                // floor also keeps crowded workshops readable at arm's length. Combine with
+                // max before tone mapping so a lamp never adds its own contribution twice.
+                float3 eyeDelta = GetWorldSpaceViewDir(input.positionWS);
+                half distant = smoothstep(64.0, 484.0, dot(eyeDelta, eyeDelta));
+                half pool = min(input.color.a, 1.0h - input.color.a) * (1.0h / .48h);
+                half3 tint = input.color.a < .5h ? half3(.53h, .83h, 1.0h) : half3(1.0h, .47h, .13h);
+                // Preserve mobile hand lights where there is no fixed light to fade to.
+                additional = max(additional * (1.0h - distant * saturate(pool * 80.0h)),
+                    tint * pool * lerp(.35h, 1.55h, distant));
+
                 // URP's punctual attenuation is rcp(distanceSqr) with no near clamp, and an emitter
                 // sits only ~0.5-0.9 m from the faces of its own block, so raw attenuation reaches
                 // 1.2-4.0. The URP asset has HDR off, so without this every surface within about a
@@ -478,7 +492,10 @@ Shader "Blockiverse/Voxel Lit"
 
                 // An emitter block lights its own faces. Without this a lone glowwick in a sealed
                 // cave would render black inside the pool of light it casts.
-                lighting += selfEmission * half(_SelfEmissionStrength);
+                // Keep the luminous core legible as it shrinks to a few pixels. A wet
+                // wick has zero emission. Weather and distance fog still apply below.
+                half core = smoothstep(.20h, .32h, selfEmission);
+                lighting += selfEmission * half(_SelfEmissionStrength) * (1.0h + 3.0h * distant * core);
 
                 #if defined(_BLOCKIVERSE_GLASS)
                     // Hand-set panes. A bevel and a pair of broken highlights

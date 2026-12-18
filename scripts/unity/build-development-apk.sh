@@ -14,14 +14,8 @@ if [ "${2:-}" = --private-dialogue-side-by-side ]; then
     *-side-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.BuildSideBySide ;;
     *) echo 'Use a separate output ending in -side-private.apk for a parallel pilot.' >&2; exit 64 ;;
   esac
-elif [ "${2:-}" = --private-dialogue ]; then
-  # Require a distinct explicit output. The ordinary build must stay microphone-free.
-  case "${1:-}" in
-    *-private.apk) build_method=Blockiverse.Editor.NpcPilotBuild.Build ;;
-    *) echo 'Use a separate output ending in -private.apk for the dialogue pilot.' >&2; exit 64 ;;
-  esac
 elif [ "$#" -gt 1 ]; then
-  echo 'Usage: build-development-apk.sh [output.apk] [--private-dialogue|--private-dialogue-side-by-side]' >&2
+  echo 'Usage: build-development-apk.sh [output.apk] [--private-dialogue-side-by-side]' >&2
   exit 64
 fi
 if [ "$#" -gt 2 ]; then exit 64; fi

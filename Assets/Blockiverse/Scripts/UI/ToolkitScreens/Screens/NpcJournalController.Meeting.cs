@@ -20,6 +20,9 @@ namespace Blockiverse.UI
             if (inPerson) return;
             focus = id;
             inPerson = true;
+            asking = false;
+            visitIdentity = System.Guid.NewGuid();
+            lastStory = null;
             topic = Topic.Main;
             connections = false;
             visitPlacement = GetComponent<WorldSpaceUiPlacementController>();
@@ -55,9 +58,12 @@ namespace Blockiverse.UI
         {
             if (!inPerson) return;
             inPerson = positioned = false;
+            pendingQuestion?.Cancel();
+            visitIdentity = System.Guid.Empty;
             Root?.RemoveFromClassList("npc-meeting");
             Root?.RemoveFromClassList("npc-reading");
             Root?.RemoveFromClassList("npc-listening");
+            Root?.RemoveFromClassList("npc-asking");
             if (visitCollider != null) visitCollider.size = fullSize;
             if (visitPlacement != null) visitPlacement.SetReadingDistance(true);
         }
@@ -86,6 +92,12 @@ namespace Blockiverse.UI
             meetingTitle.text = person.name + "   ·   " + person.role;
             meetingText.text = "";
             Root.RemoveFromClassList("npc-listening");
+            Root.EnableInClassList("npc-asking", asking);
+            if (asking)
+            {
+                DrawQuestions(kind, near);
+                return;
+            }
             bool drawn = false;
             VoiceOptions(ref drawn);
             if (drawn) return;
@@ -93,6 +105,14 @@ namespace Blockiverse.UI
             if (talking == null && !string.IsNullOrEmpty(line))
                 meetingText.text = line.Split('\n')[0];
             Choice(meetingActions, "Talk", () => StartVoice(focus), true);
+            if (TopicsAvailable(kind))
+                Choice(meetingActions, "Ask", () =>
+                {
+                    StopSpeech();
+                    asking = true;
+                    storyPage = 0;
+                    line = null;
+                });
             Choice(meetingActions, "Journal", OpenBook);
             Choice(meetingActions, "Leave", Leave);
         }

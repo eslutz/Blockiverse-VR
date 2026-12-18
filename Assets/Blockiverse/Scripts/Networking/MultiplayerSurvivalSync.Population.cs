@@ -22,6 +22,7 @@ namespace Blockiverse.Networking
         readonly HashSet<ulong> wetWicks = new();
         VoxelWorld populationWorld;
         NpcSimulation population;
+        NpcDutyGraph dutyGraph;
         long populationTick = -1;
         NpcProfile journal;
 
@@ -45,6 +46,8 @@ namespace Blockiverse.Networking
 
         public void RestorePopulation(NpcSave saved)
         {
+            StopWalkHints();
+            ResetRest();
             visibleNpcs.Clear();
             ResetGardens();
             previousHead.Clear();
@@ -58,14 +61,33 @@ namespace Blockiverse.Networking
             population = new NpcSimulation(populationWorld, worldManager.Registry, worldManager.Sites,
                 worldManager.Settings.SpawnPosition, worldManager, saved);
             SurveyPoint = population.Cellar;
+            population.PlayerUsing = PlayerUsing;
+            if (!dutyGraph) dutyGraph = NpcDutyGraph.CreateForHost();
+            if (dutyGraph) population.ChooseDuty = dutyGraph.Evaluate;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
             population.Drop += OnHostEncounterDrop;
             population.RestoreKiln = RestoreKiln;
+            population.OpenEntrance = OpenSettlementEntrance;
+            population.StationInUse = PlayerStationInUse;
+            StartWalkHints();
+        }
+
+        bool PlayerStationInUse(BlockPosition position)
+        {
+            if (localStation.Model != null && localStation.Position == position) return true;
+            foreach (var visit in stationObservers.Values)
+                if (visit.Position == position) return true;
+            if (!stationModels.TryGetValue(position, out var station)) return false;
+            if (station.IsActive || !station.Output.IsEmpty || !station.Fuel.IsEmpty) return true;
+            for (int i = 0; i < station.InputSlotCount; i++)
+                if (!station.GetInput(i).IsEmpty) return true;
+            return false;
         }
 
         void ClearPopulationSession()
         {
+            ResetRest();
             populationKeys.Clear();
             populationClients.Clear();
             ResetGardens();
@@ -82,6 +104,7 @@ namespace Blockiverse.Networking
 
         void ForgetPopulationClient(ulong clientId)
         {
+            ForgetRest(clientId);
             if (populationKeys.Remove(clientId, out var key)) populationClients.Remove(key);
             previousHead.Remove(clientId);
             wetWicks.Remove(clientId);
@@ -234,7 +257,7 @@ namespace Blockiverse.Networking
             return true;
         }
 
-#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
         public int ConversationDay => population?.Day ?? -1;
         public bool ConversationStorm => population?.Storm == true;
 
@@ -308,6 +331,12 @@ namespace Blockiverse.Networking
             GroundItems.TrySpawn(stack, position.X + .5f, position.Y + .2f, position.Z + .5f,
                 ResolveWorldTick(), client.ToString(System.Globalization.CultureInfo.InvariantCulture), out _);
         }
+
+        bool OpenSettlementEntrance(BlockPosition at) =>
+            !IsActiveClientOnly() && ResolveChunkAuthoritySync() != null &&
+            chunkAuthoritySync.TrySubmitMutation(new BlockMutationRequest(ResolveLocalClientId(), at,
+                BlockRegistry.DoorleafOpen, BlockRegistry.Doorleaf), out _, out _,
+                BlockMutationSubmissionKind.SurvivalCommand).Accepted;
 
         bool RestoreKiln(NpcPlayer player, BlockPosition at) =>
             populationClients.TryGetValue(player.Key, out ulong client) && ResolveChunkAuthoritySync() != null &&

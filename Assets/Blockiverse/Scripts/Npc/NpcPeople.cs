@@ -9,7 +9,13 @@ namespace Blockiverse.Npc
     {
         static bool GardenHours(float time) => time >= .44f && time < .61f;
         static bool RestHours(float time) => time >= .62f || time < WorldConstants.DayStartNormalizedTime;
-        static int PatrolStop(float time) => ((int)(time * 48) + 2) % 4;
+        // Allow time for the whole crossing. Begin the trip to the lodge
+        // before dawn so Kate can meet Nell on the morning rounds.
+        static int PatrolStop(float time) => time switch
+        {
+            < .12f => 0, < .23f => 1, < .40f => 2, < .52f => 1,
+            < .65f => 0, < .76f => 1, < .87f => 2, < .95f => 1, _ => 0
+        };
 
         // Beyond the replicated area the field journal can suggest a destination
         // without needing actor positions from the other side of the world.
@@ -45,9 +51,27 @@ namespace Blockiverse.Npc
 
         void Routine(NpcActor a, bool near)
         {
+            if (reservations.TryGetValue(a.intent, out int holder) && holder == a.id &&
+                (now >= a.nextMove || a.activityPlayer != null || a.id == listener && now < attentiveUntil))
+                reservations.Remove(a.intent);
+            if (a.furniture != 0)
+            {
+                var p = RestPlace.At(a.Feet, a.furniture & 15);
+                if (now >= a.nextMove || a.activityPlayer != null || a.id == listener && now < attentiveUntil ||
+                    !Available(p, a.action == NpcAction.Sleep) ||
+                    a.furniture >= 16 && (!world.Bounds.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
+                        !Furniture.IsSurface(world.GetBlock(RestPlace.At(a.Feet, a.furniture >> 4)))))
+                {
+                    a.furniture = 0;
+                    a.nextMove = now;
+                    a.action = NpcAction.Idle;
+                }
+                else return;
+            }
             if (a.id == listener && now < attentiveUntil && Distance2(a.Feet, attention) <= 16)
             {
                 a.action = NpcAction.Talk;
+                RecordDuty(a, "conversation", attention);
                 a.facing = (byte)Facing(a.Feet, attention, a.facing);
                 return;
             }
@@ -61,14 +85,14 @@ namespace Blockiverse.Npc
             if (a.kind == NpcKind.Owen) rest = phase < .1f;
             int turn = ((int)(phase * 48) + a.id) % 4;
             BlockPosition destination = a.Home;
-            NpcAction atWork = NpcAction.Work;
+            NpcAction atWork = NpcAction.Watch;
             switch (a.kind)
             {
                 case NpcKind.Nell:
-                    if (!rest) destination = Offset(camp, turn < 2 ? -1 : 1, 0, turn == 0 ? -1 : 1);
+                    if (!rest) destination = Offset(camp, turn < 2 ? -1 : 1, 0, turn == 0 ? -1 : 2);
                     break;
                 case NpcKind.Bram:
-                    if (!rest && turn == 2) destination = Offset(market, -7, 0, -1);
+                    if (!rest && turn == 2) destination = Offset(market, -8, 0, 0);
                     break;
                 case NpcKind.Iri:
                     destination = rest ? Offset(market, 0, 0, -10) : Offset(yard, turn - 2, 0, 1);
@@ -87,7 +111,7 @@ namespace Blockiverse.Npc
                     atWork = NpcAction.Guard;
                     break;
                 case NpcKind.Mara:
-                    destination = Offset(inn, rest ? 1 : turn < 2 ? -1 : 1, 0, rest ? 6 : 2 + turn % 2);
+                    destination = Offset(inn, rest ? 1 : turn < 2 ? -1 : 1, 0, rest ? 6 : 3 + turn % 2);
                     break;
                 case NpcKind.Owen:
                     destination = Storm ? Offset(inn, -1, 0, 6) :
@@ -107,12 +131,21 @@ namespace Blockiverse.Npc
             if (a.kind != NpcKind.Kate)
             {
                 foreach (var other in actors)
-                    if (other.kind.Hostile() && !other.fleeing && Distance2(other.Feet, a.Feet) < 64)
+                    if (other.kind.Hostile() && !other.fleeing && Distance2(other.Feet, a.Feet) < 64 &&
+                        nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(other.Feet, 0, 1, 0)))
                     {
                         destination = NearestSafe(a.Feet);
                         atWork = NpcAction.Warn;
+                        RecordDuty(a, "threat", destination);
                         break;
                     }
+            }
+            if (atWork != NpcAction.Warn)
+            {
+                if (!rest && a.kind == NpcKind.Nell && GreetKate(a)) return;
+                var request = new DutyRequest(this, a, rest, evening, destination);
+                if (ChooseDuty?.Invoke(request) ?? request.Resolve()) return;
+                RecordDuty(a, Storm ? "weather_shelter" : rest ? "evening" : "routine", destination);
             }
             if (a.kind.Worker())
             {
@@ -215,6 +248,7 @@ namespace Blockiverse.Npc
                     if (!hostile.kind.Hostile() || hostile.fleeing || Distance2(a.Feet, hostile.Feet) > 16 ||
                         !nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(hostile.Feet, 0, 1, 0))) continue;
                     // Create breathing space without finishing an encounter for a player.
+                    if (!a.workbench.Equipped()) return false;
                     hostile.hp = Math.Max(1, hostile.hp - 4);
                     hostile.warningEnd = 0;
                     hostile.restUntil = now + 32;

@@ -589,6 +589,75 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void AFireSixtyFourMetresAwayKeepsItsCoreAndPoolWithoutARuntimeSlot()
+        {
+            var world = new VoxelWorld(new WorldBounds(80, 8, 8), 8, 110);
+            var registry = BlockRegistry.CreateDefault();
+            var fire = new BlockPosition(64, 1, 4);
+            for (int i = 0; i < GlowwickLightManager.MaxRuntimePointLights; i++)
+                world.SetBlock(new BlockPosition(i, 1, 0), BlockRegistry.Emberflow);
+            world.SetBlock(fire, BlockRegistry.Campfire);
+            world.SetBlock(new BlockPosition(65, 0, 4), BlockRegistry.Graystone);
+            var host = new GameObject("Distant light");
+            try
+            {
+                var manager = host.AddComponent<GlowwickLightManager>();
+                manager.Configure(world, registry, host.AddComponent<Camera>());
+                Assert.That(manager.ActiveLightCount, Is.EqualTo(GlowwickLightManager.MaxRuntimePointLights));
+                Assert.That(manager.TryGetLight(fire, out _), Is.False);
+                var mesh = ChunkMeshBuilder.Build(world, registry, new ChunkCoordinate(8, 0, 0), out _, out var passable,
+                    emitters: new VoxelEmitterIndex(world, registry));
+                bool core = false, pool = false;
+                for (int i = 0; i < passable.Vertices.Count; i++)
+                    core |= passable.Vertices[i].y >= 1.5f && passable.Colors[i].b >= .6f;
+                for (int i = 0; i < mesh.Vertices.Count; i++)
+                {
+                    Vector3 v = mesh.Vertices[i];
+                    Color c = mesh.Colors[i];
+                    pool |= v.y == 1f && v.x >= 65f && c.g == 1f && c.a > .5f && c.a < .95f;
+                }
+                Assert.That(core, Is.True);
+                Assert.That(pool, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void BakedPoolFollowsVisibleSourcesAndDisappearsWhenTheWickIsFlooded()
+        {
+            var registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(16, 8, 8), 8, 108);
+            var wick = new BlockPosition(6, 1, 2);
+            var lamp = new BlockPosition(9, 1, 2);
+            world.SetBlock(wick, BlockRegistry.Glowwick);
+            var index = new VoxelEmitterIndex(world, registry);
+            world.BlockChanged += change => index.ApplyChange(change);
+            var sources = new List<BlockPosition>();
+            float Sample(int x)
+            {
+                sources.Clear();
+                index.CollectInRange(default, new BlockPosition(15, 7, 7), sources);
+                VoxelLightSampler.SampleEmitterReach(world, registry, new BlockPosition(x, 1, 2),
+                    new BlockPosition(0, 1, 0), sources, out float pool);
+                return pool;
+            }
+            Assert.That(Sample(8), Is.GreaterThan(0f));
+            Assert.That(Sample(7), Is.GreaterThan(Sample(8)));
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            Assert.That(Sample(8), Is.LessThan(0f), "A stronger, cool lamp wins regardless of chunk.");
+            world.SetBlock(lamp, BlockRegistry.Air);
+            world.SetBlock(new BlockPosition(7, 1, 2), BlockRegistry.Graystone);
+            Assert.That(Sample(8), Is.Zero, "A wall blocks the light pool.");
+            world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Freshwater);
+            Assert.That(Sample(5), Is.Zero);
+            world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Air);
+            Assert.That(Sample(5), Is.GreaterThan(0f));
+        }
+
+        [Test]
         public void EmitterReachIsBlockedByASolidWall()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();

@@ -21,12 +21,13 @@ namespace Blockiverse.Gameplay
             if (motion == NpcMotion.Fly)
                 return next.Action == NpcAction.Rest ? 0 : Mathf.Max(.42f, (1 - height) * .5f);
             if (motion == NpcMotion.Glide) return 1 - height * .5f;
-            if (motion is NpcMotion.FreshBank or NpcMotion.BrineBank)
+            if (motion is NpcMotion.FreshBank or NpcMotion.BrineBank or NpcMotion.Shorebird)
             {
                 // An amphibian uses one rig on the bank and in the pond.
                 ashore = world != null && world.Bounds.Contains(next.Feet) &&
                     !FluidBlocks.IsFluid(world.GetBlock(next.Feet));
                 if (ashore) return 0;
+                if (motion == NpcMotion.Shorebird) return .62f;
             }
             if (next.Kind == NpcKind.SaltfanShrimp) return .24f;
             if (next.Kind == NpcKind.Saltclaw) return .108f;

@@ -17,6 +17,27 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RegionEditsRejectSplitFixturesBeforeAnyCellOrHistoryChanges()
+        {
+            var lower = new BlockPosition(1, 1, 1);
+            var upper = new BlockPosition(1, 2, 1);
+            Assert.That(service.Fill(world, lower, lower, BlockRegistry.Doorleaf), Is.EqualTo(WorldEditResult.IncompleteFixture));
+            Assert.That(world.GetBlock(lower), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(service.UndoCount, Is.Zero);
+            Assert.That(service.Fill(world, lower, upper, BlockRegistry.Doorleaf), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(upper), Is.EqualTo(BlockRegistry.DoorleafUpper));
+            Assert.That(service.Delete(world, upper, upper), Is.EqualTo(WorldEditResult.IncompleteFixture));
+            Assert.That(service.Copy(world, lower, lower), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(service.Paste(world, new BlockPosition(2, 1, 1)), Is.EqualTo(WorldEditResult.IncompleteFixture));
+            Assert.That(service.UndoCount, Is.EqualTo(1));
+            Assert.That(service.Delete(world, lower, upper), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(upper), Is.EqualTo(BlockRegistry.DoorleafUpper));
+            Assert.That(service.Redo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlock(upper), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [Test]
         public void FillSetsAllBlocksInRegion()
         {
             var min = new BlockPosition(0, 0, 0);

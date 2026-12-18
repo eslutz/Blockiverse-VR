@@ -23,14 +23,12 @@ import relay
 import spending
 
 PROJECT = Path(__file__).resolve().parents[2]
-ALPHA_VERIFIER = "c6555c001a1c80752e751312dba0c1661c6ebf7a683d04a6526655d7c3e1a017"
 PORT = 8746
 ADDRESS = "127.0.0.1"
 PACKAGE = "dev.ericslutz.blockiversevr"
-APK = PROJECT / "Builds/LivingWorld/LivingWorld-usb-private.apk"
 SIDE_PACKAGE = PACKAGE + ".voicepilot"
-SIDE_APK = APK.with_name("LivingWorld-usb-side-private.apk")
-ALPHA_INVITE = f"/sdcard/Android/data/{PACKAGE}/files/.npc-alpha.json"
+SIDE_APK = PROJECT / "Builds/LivingWorld/LivingWorld-usb-side-private.apk"
+SIDE_INVITE = "no_backup/story-invite.json"
 MODES = ("local_audio", "turn", "local_voice")
 
 
@@ -155,18 +153,6 @@ def check_pc(folder, invitation):
         return state
 
 
-def alpha_ticket(invitation):
-    # Independent, revocable USB capability. The private development bearer
-    # and provider credentials never go to the Alpha package.
-    digest = hmac.digest(invitation["invite"].encode("ascii"),
-                         b"blockiverse/alpha/owner/v1", "sha256")
-    return dict(invitation, invite="bv_" + digest.hex())
-
-
-def alpha_verifier(ticket):
-    return hashlib.sha256((ticket["invite"] + ":" + ticket["certificateSha256"]).encode("ascii")).hexdigest()
-
-
 def device_digest(ticket, serial):
     # Never retain a headset serial or the bearer in the route marker.
     return hmac.digest(ticket["invite"].encode("ascii"), serial.encode("ascii"), "sha256").hex()
@@ -226,30 +212,6 @@ def maintain_route(marker, ticket, port, checksum):
         thread.join(timeout=1)
 
 
-def alpha_access(app, folder, invitation):
-    ticket = alpha_ticket(invitation)
-    expected = "Bearer " + ticket["invite"]
-
-    # Only the opted-in Alpha owner gets short-term context. Never replay review files.
-    history = []
-
-    def authorize(env, start_response):
-        auth = env.get("HTTP_AUTHORIZATION", "")
-        if auth.isascii() and hmac.compare_digest(auth, expected):
-            if (folder / "alpha.active").is_file():
-                if env.get("PATH_INFO") == "/v1/status":
-                    history.clear()
-                if env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
-                    env = dict(env, **{"blockiverse.history": history})
-                if (folder / "review.enabled").is_file() and env.get("HTTP_X_BLOCKIVERSE_ROUTE") == "local_audio":
-                    from pilot_review import writer
-                    env = dict(env, **{"blockiverse.review": writer(folder)})
-                # Keep both clients on the same ledger identity and limits.
-                env = dict(env, HTTP_AUTHORIZATION="Bearer " + invitation["invite"])
-        return app(env, start_response)
-    return authorize
-
-
 def run(folder, mode):
     ledger, expires = load_ledger(folder)
     invitation = config(folder)
@@ -267,8 +229,11 @@ def run(folder, mode):
     app = relay.application(
         ledger, {identity}, remote, local_voice=cast, local_input=mode == "local_audio"
     )
-    with relay.listener(alpha_access(app, folder, invitation), settings(folder), PORT) as server, \
-         maintain_route(folder / "alpha.active", alpha_ticket(invitation), PORT, ("sha256sum", ALPHA_INVITE)):
+    # Never read old Alpha tickets, history or activation files. The only
+    # eligible route is the separately provisioned private Android package.
+    checksum = ("run-as", SIDE_PACKAGE, "sha256sum", SIDE_INVITE)
+    with relay.listener(app, settings(folder), PORT) as server, \
+         maintain_route(folder / "side.active", invitation, PORT, checksum):
         pid_path = folder / "relay.pid"
         stop_path = folder / "relay.stop"
         stop_path.unlink(missing_ok=True)
@@ -377,7 +342,7 @@ def status(folder):
         return
     port = f"tcp:{PORT}"
     if not any(line.split()[-2:] == [port, port] for line in mappings.splitlines()):
-        print("Quest USB tunnel missing. For signed Alpha run pilot.ps1 Connect -Alpha.")
+        print("Quest USB tunnel missing. For the Voice Pilot run pilot.ps1 Connect -SideBySide.")
         return
     print("Quest USB tunnel mapped on port 8746.")
 
@@ -445,8 +410,9 @@ def verify_apk(apk):
 
 
 def device(folder, args):
-    parallel = args.side_by_side
-    package, apk = (SIDE_PACKAGE, SIDE_APK) if parallel else (PACKAGE, APK)
+    if getattr(args, "alpha", False) or not args.side_by_side:
+        raise PilotError("The ordinary game is offline. Only -SideBySide supports private dialogue.")
+    package, apk = SIDE_PACKAGE, SIDE_APK
     tool = adb_path(args.adb)
     connected = [
         row.split() for row in android(tool, "devices").splitlines()[1:] if row.strip()
@@ -473,58 +439,13 @@ def device(folder, args):
         raise PilotError("The headset port is already assigned to another service.")
     installed = adb("shell", "pm", "list", "packages", package).splitlines()
     present = "package:" + package in installed
-    if getattr(args, "alpha", False):
-        # Only the attached Quest owner profile, never shared Downloads.
-        enabled = folder / "alpha.active"
-        if args.action == "disconnect":
-            enabled.unlink(missing_ok=True)
-        if not present or adb("shell", "am", "get-current-user") != "0":
-            raise PilotError("Select the invited Quest owner profile with Alpha installed.")
-        details = adb("shell", "dumpsys", "package", package)
-        if "DEBUGGABLE" in details or not re.search(r"versionName=\S+-alpha\.run[0-9]+", details):
-            raise PilotError("Use the signed Blockiverse Alpha installation.")
-        target = ALPHA_INVITE
-        if args.action == "disconnect":
-            adb("shell", "rm", "-f", target)
-            print("Alpha access revoked. Other clients and saved worlds unchanged.")
-            return
-        ticket = alpha_ticket(config(folder))
-        if alpha_verifier(ticket) != ALPHA_VERIFIER:
-            raise PilotError("The local invitation does not match this Alpha build.")
-        ledger, _ = load_ledger(folder)
-        funded = ledger.availability(args.mode, hashlib.sha256(
-            config(folder)["invite"].encode("ascii")).hexdigest()) == "ready"
-        if funded:
-            start(folder, args.mode)
-            enabled.touch()
-        else:
-            enabled.unlink(missing_ok=True)
-        try:
-            if funded:
-                check_pc(folder, ticket)
-            if args.mode == "local_audio" and (folder / "review.enabled").is_file():
-                ticket["terms"] = "local-review-v1"
-            payload = json.dumps(ticket, separators=(",", ":")).encode("ascii")
-            adb("shell", "-T", f"umask 077 && cat > {target}.new && mv {target}.new {target}", data=payload)
-            if adb("shell", "sha256sum", target).split()[0] != hashlib.sha256(payload).hexdigest():
-                raise PilotError("Alpha ticket verification failed.")
-            if [port, port] not in bindings:
-                adb("reverse", "--no-rebind", port, port)
-            if [port, port] not in [r.split()[-2:] for r in adb("reverse", "--list").splitlines()]:
-                raise PilotError("Could not verify Alpha relay mapping.")
-            if funded:
-                enabled.write_text(route_binding(ticket, serial, payload), encoding="ascii")
-        except Exception:
-            enabled.unlink(missing_ok=True)
-            raise
-        if funded:
-            print("Alpha owner ticket, PC authorization and USB route verified.")
-        else:
-            print("Alpha owner ticket verified. No allowance. Connect again after approval.")
-        return
+    if adb("shell", "am", "get-current-user") != "0":
+        raise PilotError("Select the invited Quest owner profile.")
 
-    path = "no_backup/story-invite.json"
+    path = SIDE_INVITE
+    marker = folder / "side.active"
     if args.action == "disconnect":
+        marker.unlink(missing_ok=True)
         if [port, port] in bindings:
             adb("reverse", "--remove", port)
         if present and "DEBUGGABLE" in adb("shell", "dumpsys", "package", package):
@@ -532,13 +453,14 @@ def device(folder, args):
         print("USB pilot disconnected. No saved worlds or memories removed.")
         return
 
+    digest = verify_apk(apk)
+    verify_parallel_package(tool, apk)
     invitation = config(folder)
     state = start(folder, args.mode)
     if state["state"] == "spent":
         raise PilotError(
             "The live pilot has no turns available. Recorded conversations remain available."
         )
-    digest = verify_apk(apk)
     if present and "DEBUGGABLE" not in adb("shell", "dumpsys", "package", package):
         raise PilotError(
             "A non-development build is installed. Left it intact. Use -SideBySide for a separate pilot."
@@ -557,8 +479,6 @@ def device(folder, args):
             raise PilotError(
                 "Run connect --install to install the verified development APK."
             )
-        if parallel:
-            verify_parallel_package(tool, apk)
         if "Success" not in adb("install", "-r", str(apk)):
             raise PilotError(
                 "No compatible upgrade was possible. Left the existing app in place."
@@ -581,10 +501,8 @@ def device(folder, args):
         r.split()[-2:] for r in adb("reverse", "--list").splitlines()
     ]:
         raise PilotError("The USB tunnel could not be verified.")
-    print(
-        "Verified the installed private build, app-only invite and USB reverse. "
-        + ("Open Blockiverse Voice Pilot." if parallel else "Open Blockiverse.")
-    )
+    marker.write_text(route_binding(invitation, serial, payload), encoding="ascii")
+    print("Verified private build, app-only invite and USB reverse. Open Blockiverse Voice Pilot.")
 
 
 def main():
@@ -595,11 +513,10 @@ def main():
     parser.add_argument("--mode", choices=MODES, default="local_audio")
     parser.add_argument("--install", action="store_true")
     parser.add_argument("--side-by-side", action="store_true")
-    parser.add_argument("--alpha", action="store_true")
     parser.add_argument("--adb", type=Path)
     args = parser.parse_args()
-    if args.alpha and (args.action not in ("connect", "disconnect") or args.install or args.side_by_side):
-        parser.error("Use --alpha with connect or disconnect only. Install via Meta Alpha.")
+    if args.action in ("connect", "disconnect") and not args.side_by_side:
+        parser.error("The ordinary game is offline. Use --side-by-side for the private pilot.")
     if args.side_by_side and args.action not in ("connect", "disconnect"):
         parser.error("Use --side-by-side only with connect or disconnect.")
     if args.install and args.action != "connect":

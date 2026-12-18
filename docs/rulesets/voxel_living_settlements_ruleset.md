@@ -24,7 +24,83 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 
 Gold diamonds disappear individually as players place glowwicks, lumen lamps, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
 
+### Daily life, furniture and carried objects
+
+Fresh Survival worlds furnish ten occupied buildings. The seed and site coordinates choose a starting design and order, with three floor plans for each building type. Mossroot uses all three workshop layouts. In Glassway the buildings across the square have different dining arrangements.
+
+| Building | Footprint | Rooms and circulation |
+| --- | --- | --- |
+| West and central cottages | 5×5 or 6×5 | One room with a bed and a dining pair. The wide version uses the eastern overhang. |
+| Bakery, nursery, repair and glass workshops | 7×7 | Double doors, a two-wide aisle, a work wall, a dining area and a bed. |
+| Garden house and joinery | 7×7 | A workshop downstairs and a bedroom and desk on the upper floor. |
+| Wickkeeper lodge | 9×7 | Two beds and shared dining around a hearth. Entrances on four sides preserve the trail crossing. |
+| Copper Kettle Inn | 11×7 | A tavern with a serving counter, kitchen, three seats and Owen’s reserved bedroll. Two upstairs sleeping areas share a landing. A cellar holds shelves, a crate and supplies. The two public paths through the market pass through the inn at X offsets ±4. |
+
+[Building exteriors](../../Assets/Blockiverse/Scripts/WorldGen/SettlementBuilding.Architecture.cs) vary the roof, window placement, panels, sills and beams. The inn retains the marked windows for Owen’s quest. Market awnings and sleeping porches get separate seed rolls. Upper floors and the cellar are spaced four blocks apart. The stairwell has three open blocks above each step, and the inn stacks the cellar flight under the upper flight. A new design never rebuilds saved furniture or a demolished wall.
+
+Doors start open. Site generation records public thresholds separately from block edits. Only residents and workers can plan to reopen a closed doorway at those coordinates. They request a normal paired door edit from the host when they reach it. A missing panel, blocked opening or rejected edit stops the step. The host saves furniture and door changes as ordinary edits so reloading or joining never resets a room.
+
+#### Adding a building
+
+The seed picks a site and its elevation. [SettlementBuilding](../../Assets/Blockiverse/Scripts/WorldGen/SettlementBuilding.cs) defines relative lots and room contents for every seed. Use the same C# catalog for Quest and the headless server. The room rows run from low Z to high Z, with X increasing to the right.
+
+1. For a new cottage or workshop, use `Cottage` or add a `Shop` entry to `All`. Supply its site, center, wall material, workbench, storage and optional fixture beside the door. The house faces the central street. Keep the roof overhang and outside approach clear of roads and neighboring lots. Use the inn or lodge as examples for a different footprint with its own shell.
+2. Use `#` for a wall, `+` for a public door, `.` for an aisle, `P` above `f` for a bed, and `T` beside `s` or `b` for dining. See `Fixture` for storage and job symbols. Use a unique symbol for each job destination and reference it through `plan.Post(symbol)` in [SettlementFurnishings](../../Assets/Blockiverse/Scripts/WorldGen/SettlementFurnishings.cs). The same symbol then places the block and directs the worker.
+3. Keep entrances, work fixtures and the inn bedroll in the same cells across variants. Keep the regeneration shell compatible with saved terrain. Apply each new exterior and room in the fresh-world pass before placing the outdoor furnishings. The catalog checks all layouts and reserves the widest lot. It rejects incomplete or disconnected rooms, overlapping lots and lots outside the graded site.
+4. Add independent room and workstation expectations in `SettlementInteriorTests`. Check at least one compact world. The test walks the resulting blocks and checks the floor, walls, roof, doors, furniture and access on both sides of every entrance.
+
+The host runs one [Unity Behavior](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-behavior) graph on resident decision ticks. The graph first requests a break, then a shift. When both decline, the regular route or encounter takes over. Conversation, visits, an escort or a nearby threat can interrupt work. The engine-free fallback makes the same requests. Rebuild the asset with **Blockiverse → Rebuild resident duties**. The editor builder targets Behavior 1.0.17's serialized module format. Keep the graph parity test with any package upgrade.
+
+Residents finish the journey home before choosing a bed. Most sleep from phase 0.62 until morning. Mara and Owen work late, the lamptender closes after dusk and Kate keeps watch. Short breaks at 0.35–0.39 and 0.414–0.44 let people sit at a table. A worker may approach a bench, stool, bedroll or wooden bed near their route regardless of who built it. The approach must be walkable, the whole fixture clear and neither player nor resident already using it. Reserve the guest bedroll for the inn guest. Removing furniture cancels the claim. An inaccessible choice is retried after another route has had a chance.
+
+The adjacent standing cell stays available to the occupant. A single byte records the relative seat or pillow and optional table or shelf. If there is no surface, a clear standing cell can hold the prop. The importer separates each original hand object using the ranges from `python scripts/art/living/grips.py`. Rebuild that index when changing a character's topology. The pooled character returns the same object to the wrist on standing. Personal effects cannot become inventory loot.
+
+At night a player can use a free bed. Each client has one claim. Living, fully joined Survival players count, including a playing host and idle players. Loading players, the dedicated server process and those awaiting respawn do not count. A disconnect releases the claim. Once everyone is sleeping the host advances up to 96 ordinary world ticks at a time, waits for the other peers to replay the range and confirms the clock and weather at the end. Standing, taking damage, losing a bed, flooding or another active player joining stops further advances until the conditions hold again. Only check-in with Owen changes the inn respawn preference.
+
+### Workshops and supplies
+
+The [furnishing pass](../../Assets/Blockiverse/Scripts/WorldGen/SettlementFurnishings.cs) adds equipment and sleeping porches to fresh Survival worlds as tracked edits. Saves and late joiners replay those edits. Removing a station leaves a vacancy. Replacing it at the same post reopens the job. A resident has to reach a free side of the station before starting work.
+
+Each person carries [a private kit and materials](../../Assets/Blockiverse/Scripts/Npc/NpcTrades.cs) for their trade. The host starts producers with two batches of supplies from the recipe book. At dawn it dispatches finished stock and tops up the materials once. Public offers and quest rewards keep their existing prices and quantities. Staff never withdraw materials from player bags, station slots or public storage. The host saves the kit, material counts, wear, delivery day, completed batches, handoff status and active glass firing with the actor.
+
+| Resident or trade | Work and equipment |
+| --- | --- |
+| Nell and the Lamptender | Nell assembles Glowwicks at the camp Build Table with the Tool Rack in place. The Lamptender checks the lamp post at opening and dusk with spare wicks. |
+| Bram | A Flint Mallet, Tool Rack and Mend Bench support repairs to a worn crew pick. For a personal repair, meet Bram beside a Mend Bench, select worn equipment and bring one matching material. He restores a quarter of maximum durability, capped at full. |
+| Clara | Glass Tongs, Clay Kiln and a cooling shelf. Each pane takes two eight-second firings of two Pale Sand into two Glass Shards, followed by a ten-second firing of four shards and one Shellgrit. The kiln charges one Embercoal per firing. A player using the kiln takes priority. Clara resumes her reserved load after an interruption. |
+| Iri and the Archivist | Draw Route Boards at the survey worktables. Iri carries a survey map, pencil, lamp and flares. The Archivist keeps a journal and pencil by lamplight. |
+| Della and the Caretaker | Make Garden Compost and Garden Kits on separate Prep Boards. Their kits include sickles, baskets, a tiller, seed and water. The Caretaker brings grain to the Baker. |
+| Kate | Patrols and interrupts attacks with a Bronze Striker and Guard. Carries a Field Bandage and Glowwick. |
+| Mara and Owen | Mara prepares Berry Cordials at the inn Prep Board. Owen bakes Flatbread at the hearth. Both need the pantry in place. |
+| Tess and the Pondkeeper | Tess turns Brook Ribbon Reeds into cuttings and fiber. The Pondkeeper builds Pond Baskets next to the landing. |
+| Ben and the Netmender | Ben brings a map, mallet and pole to the dock Build Table to make Route Boards. The Netmender makes Net Floats at the dock Prep Board with a frame and needle. |
+| Artisan and Porter | The Porter picks up planks at the freight crate and hands them to the Artisan, who builds Tool Racks. |
+| Baker | Uses two Grain Bundles per Flatbread at the village Campfire beside the Prep Board. |
+| Mason and Salvager | The Mason cuts blocks at the yard Build Table. The Salvager sorts Graystone into rubble and brings an Inkroot Stem to the Archivist. |
+
+The three midday transfers require the pair to meet within speaking range and sight. Each transfer occurs at most once per day. The staff-only IDs `glass_tongs`, `survey_map`, `field_journal`, `graphite_pencil`, `net_frame` and `net_needle` identify reusable equipment. Clara's tongs and Bram's mallet appear during physical work. Clara lifts a pane when the final firing finishes.
+
 ### Conversations
+
+**Talk** uses the resident's authored interaction in ordinary builds. **Ask**
+shows questions after an introduction. A resident who is hostile or taking space
+can decline. Recheck the speaker, range, sight and current journal when the
+player selects a question. A follow-up belongs to this visit and the preceding
+answer. Leaving closes the turn. Questions never issue a gameplay command.
+
+[Resident stories](../../Assets/Blockiverse/UI/Resources/People/stories.json)
+distinguish shared facts, individual perspectives and rumors. The
+[knowledge query](../../Assets/Blockiverse/Scripts/Npc/NpcKnowledge.cs) exposes
+up to 24 eligible facts. Honor introductions, quest stage, time, weather and
+standing. A personal account belongs to its speaker. Never feed a complete
+biography or locked connection to a dialogue service. Bind each proposed reply
+to this app, player, visit, actor, speaker, turn and revision. Ignore an
+uncertain interpretation and require confirmation for adverse intent.
+Only the existing host rules can change standing, inventory or progress.
+
+Use the [shared benchmark](../testing/resident-benchmark.md) for comparisons.
+All ten residents need recorded, reviewed and packaged lines for Alpha.
+An ordinary player has no live dialogue, learned notes or microphone.
 
 Clara, Kate and Della change their hair at dawn. The host selects one of four styles from the saved world day and sends it in the existing appearance byte. Joining, reloading and changing viewing distance preserve the current style. Journal portraits remain fixed.
 
@@ -60,7 +136,16 @@ Use the [offline recording and review tools](../../scripts/npc_dialogue/README.m
 
 ### Private conversation pilot
 
-Only invited [private and Alpha pilots](../testing/private-voice-pilot.md) use a microphone. Inform the tester of the route, generated voices, sharing, text review and retention during opt-in. Verify the nearby speaker, line of sight, current Meta entitlement and adult age in solo Survival. Request OS permission once. During Talk, keep the resident in view without progress panels. Listen for a 500 ms pause or twelve-second cap. Use platform echo cancellation and the playback reference for interruptions. Cancel stale replies and withhold unheard speech from context. Use turn-by-turn capture when continuous input is unavailable. Stop on leaving, extended inactivity, revocation, loss of focus, range or eligibility.
+The [legacy private pilot](../testing/private-voice-pilot.md) runs separately.
+Inform the tester of the route, generated voices, sharing, text review and
+retention during opt-in. Verify the nearby speaker, line of sight, current Meta
+entitlement and adult age in solo Survival. Request OS permission after consent.
+During Talk, keep the resident in view without progress panels. Listen for a
+500 ms pause or twelve-second cap. Use platform echo cancellation and the
+playback reference for interruptions. Cancel stale replies and withhold unheard
+speech from context. Use turn-by-turn capture when continuous input is unavailable.
+Stop on leaving, extended inactivity, revocation, loss of focus, range or
+eligibility. The following legacy routes and budget apply to this pilot only.
 
 The operator chooses PC recognition and local cast, cloud recognition and local cast, or cloud recognition and cloud speech. All routes use validated structured dialogue and an atomic reservation against the same PC ledger. All routes share a $5 ceiling per credit period and a daily safeguard of 20 turns per invitation. A headset cannot select a different processing route or supply the biography, voice, provider credentials or budget. Keep microphone data, relay credentials and memory notes out of multiplayer state.
 
@@ -75,9 +160,9 @@ The game checks the returned transcript, allowed emotions, gestures, memories an
 | ID | Where it appears | What the player can learn or collect |
 | --- | --- | --- |
 | `tuftback` | Grassland and woodland, Mossroot | Offer a grain bundle. A fed adult yields three reed fibers once per day. |
-| `sailbill` | Freshwater margins and wetlands | Offer a berry cluster. A fed adult yields one reed cutting per day. |
+| `sailbill` | Freshwater margins and wetlands | Paddles across connected open freshwater to escape danger and heads home at night. Offer a berry cluster. A fed adult yields one reed cutting per day. |
 | `siftfoot` | Dunes and drybrush | Its digging pose points toward a mineral block up to two cells away on each horizontal axis and four cells below. It never modifies the seam. |
-| `chimehorn` | Highlands and tundra | Turns toward a hostile creature within ten blocks and rings, including at night. Ignores a fleeing creature. |
+| `chimehorn` | Highlands and tundra | Turns toward a visible hostile within ten blocks, rings once and watches until the danger passes, including at night. Ignores fleeing creatures. |
 | `mossback_hare` | Morning forest edges | Look for berries where it stops to feed. |
 | `ironcrest_ibex` | Highlands scree | Its route can suggest a safe descent. Check your footing. |
 | `brambleback` | Pinewild and Drybrush at dawn | Look for clay where it digs. |
@@ -96,7 +181,7 @@ The game checks the returned transcript, allowed emotions, gestures, memories an
 | `lantern_swift` | Towers and settlement lamps at dusk | Warm throats catch the light before the flock roosts. |
 | `snowkite` | Cold bluffs | A descending kite can signal shelter before heavy snow. |
 
-Wildlife attempts cycle between swimming, flying and foraging. Allow up to 20 untamed animals and 12 within 32 blocks of the chosen player, including at most six ground animals, six swimmers and three fliers nearby. Leave two places and pending births free. Check connected volume and salinity before introducing a school. Only amphibious species can cross banks. Nearby individuals steer with their flock and avoid obstacles. Before allocating the next group, release roaming animals more than 42 blocks from every player. This also applies to flyways and ponds inside settlements. Preserve Della’s two pasture Tuftbacks, animals in care and their young. The first feed reserves an animal for one carer. The second feed on a different day establishes ownership. A partial bond lapses after more than three days without food. Follow, stay and home are individual orders.
+Wildlife attempts cycle between swimming, flying and foraging. Budget 12 untamed animals and six within 42 blocks of the chosen player, including up to three ground animals, three swimmers and two fliers nearby. Leave two places and pending births free. Check connected volume and salinity before introducing a school. Only amphibious species and Sailbills can cross banks. Nearby individuals steer with their flock and avoid obstacles. Before allocating the next group, release roaming animals more than 42 blocks from every player. This also applies to flyways and ponds inside settlements. Preserve Della’s two pasture Tuftbacks, animals in care and their young. The first feed reserves an animal for one carer. The second feed on a different day establishes ownership. A partial bond lapses after more than three days without food. Follow, stay and home are individual orders.
 
 Pairing requires two fed adults of the same kind and owner within eight blocks of each other. Both must be near home, with homes within eight blocks. Keep three days between pairings. Each pending birth reserves one of the eight shared pet places. Deliver the young at home at dawn and mature them after two days.
 
@@ -105,6 +190,19 @@ Pairing requires two fed adults of the same kind and owner within eight blocks o
 Ten cultivars include both saplings. The 18 underwater plants occupy fluid cells while preserving their water and salinity. Substrate, depth, lighting, planting and propagation rules come from the garden registry. The [Field Guide](../field-guide/README.md) lists each plant and its clipping, all mining and processing paths and every recipe including tools and stations. Regenerate it from the same registries used for game decisions.
 
 A compact island can lack a meadow, wetland or high ground. Each pond has a short gravel strand with flint and pebbles. Look for berry bushes and resin on the freshwater bank, shells at the brine pool and packed snow at the alpine pool. These occupy the bank outside the teaching beds. When the vein pass places fewer than 64 Rosycopper blocks, a seam follows the gravel four or five blocks below the bank surface, within the configured depth band. A tuning profile that disables copper stays disabled. This preserves the Flint Pickaxe requirement and the kiln and forge sequence. A Brushbean and a Copperroot at the Prep Board provide Raw Morsel independently of Owen’s offer.
+
+## Optional camp and inn navigation trial
+
+The host can try Unity AI Navigation for short resident and worker walks. In Play mode,
+open the MultiplayerSurvivalSync component menu and select **NPCs → Toggle camp and inn navigation trial**.
+Development player harnesses can call `EnableNavigationTrial(true)`. Leave the trial disabled by
+default while comparing route quality and frame time on Quest. Dedicated servers retain voxel routing.
+
+The camp and inn each get one flat 15 × 15 patch from the walkable voxel floor. The host
+allows two path queries per NPC update. Each proposed move must be a single free cardinal
+step toward the goal and pass the live voxel, clearance, occupancy and reservation checks.
+Editing the floor, foot space or head space retires that patch until the next trial. The
+existing voxel search handles all other moves. No surface is saved or sent to joining players.
 
 ## Light and encounters
 
@@ -123,10 +221,10 @@ Spawning checks natural sites, cave samples and night surface positions. Reject 
 | `veilpaw` | 18 | 6 | Stalks on open ground. A short pounce is aimed at a remembered spot. Move away or raise a light. |
 | `reedcaller` | 18 | 6 | At wetlands and ruins, a frill opens to alert existing hunters within 14 blocks. The call creates no additional mobs. |
 | `dunewheel` | 28 | 10 | On dry terrain, lines up a straight five-cell roll. Stepping aside, a wall or a light interrupts the run. |
-| `hollowbell` | 24 | 8 | Responds to movement or mining in caves. Stand still outside its immediate reach or leave the four-block pulse. |
+| `hollowbell` | 24 | 8 | Listens at its cave post and investigates where a hidden miner struck. Stand still outside its immediate reach or leave the four-block pulse. |
 | `vaultback` | 50 | 16 | Guards an underground chamber. The player can withdraw beyond nine blocks of its home. |
 | `shadehorn` | 26 | 9 | Highlands passes. Ground scraping warns of a lunge. Move aside. |
-| `rootlurker` | 22 | 7 | Pinewild and dark ruins. A raised head warns of a sweep. Back away. |
+| `rootlurker` | 22 | 7 | Guards within five blocks of its hiding place in Pinewild and dark ruins. A raised head warns of a sweep. Back away. |
 | `slate_rattler` | 20 | 7 | Dark Slate caves. Listen for rising clicks. A lit bend stops its rush. |
 | `siltmaw` | 30 | 10 | Shaded freshwater shallows. Step clear of the ripples and light the bank. |
 | `rime_prowler` | 30 | 11 | Tundra dens. Its crouch warns of a pounce. Place a light in the snow. |
@@ -149,13 +247,20 @@ Each striker costs two matching materials and one fiber cord. A guard costs four
 
 - `Blockiverse.Npc` is engine-free. Solo, LAN host and headless Linux all advance the same state through `MultiplayerSurvivalSync`. Use four world ticks between decisions, nominally five updates per second. Process urgent threats first, throttle distant routines and never relocate a working person into a player's view for schedule catch-up.
 - `NpcNavigation` searches the current walkable voxel surface. Four-way movement can climb or descend one block with head clearance. A* uses Manhattan distance and elevation cost. Light escape uses a bounded Dijkstra search with exposure penalties. Check both cells at a ray corner. Replan from the actual next cell as the world changes.
-- The host caps the entire population at 64. Protocol 8 uses one sequenced datagram per recipient for actors within 48 blocks. The fixed fields take 37 bytes, including the recipient’s room key, each resident takes five bytes and each nearby actor takes 16. The ten-resident header is 87 bytes and the largest sample is 1,111 bytes. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. The host sends the recipient their own bounded social fields, 64-bit discoveries, 16-bit quest masks and relative ownership. Romantic details and editable notes stay out of the wire format. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
+- The host caps the entire population at 64. Protocol 9 uses one sequenced datagram per recipient for actors within 48 blocks. The fixed fields take 37 bytes, including the recipient’s room key, each resident takes five bytes and each nearby actor takes 17 including one furniture byte. The ten-resident header is 87 bytes and the largest sample is 1,175 bytes. Each actor packs the host’s 0–15 light sample and facing into one byte. This lets every viewer see carried lights affect creatures through the same occlusion checks used by the simulation. The next complete sample repairs a lost sample. The host sends the recipient their own bounded social fields, 64-bit discoveries, 16-bit quest masks and relative ownership. Romantic details and editable notes stay out of the wire format. Reliable requests and replies use sender, seed, sequence and rate checks. No client provides a reward, damage amount or actor position.
 - Save the population marker and an independent copy of actor state and up to 128 personal records in the existing world snapshot. Persist homes, care, timers, trust and story progress. Never replay an unfinished attack on load. Reject missing markers and invalid active snapshots. Do not migrate earlier worlds.
 - `NpcWorldPresenter` pools rigs and caches original meshes by kind, appearance and detail level. Use close models through eight blocks, medium through 20 and distant through 42. Pose the last two at roughly 24 and 10 Hz. One shared ground-contact mesh serves close and medium actors. Spatial effects and NPC speech have separate volume controls. The server has no dependency on the presentation assembly.
 - All ten residents, ten worker roles, 21 animals and twelve hostile creatures use [textured models](../../scripts/art/living/README.md). Each appearance has one skinned renderer with three detail levels. Workers have six looks per role. Bram has a continuous grey beard. Kate wears two studs on each lobe, a silver bar through the right upper ear and two rings on the left. Her woven serpent tattoo runs from the shoulder guard under the cuff, across the right hand and onto the index finger.
 - Clara's half-up waves lie over her left shoulder. The raised gold edge of the green dress frames the glass pendant. Embroidered bands run from the brooches over both shoulders to the back of the bodice, framing the gathered linen sleeves. The Tuftback lowers its leaf ruff to graze. The Veilpaw folds its ears before a pounce and recoils when a light interrupts it. The host controls encounter timing and health.
 
 ## Why these algorithms
+
+[Unity Learn’s AI course](https://learn.unity.com/course/artificial-intelligence-for-beginners)
+separates selecting an action from finding a route. We use that split so a
+resident can keep a work goal while the next step changes after a block edit.
+The dialogue flow follows the separation of authored lines, choices and
+presentation described by [Game Dev Beginner](https://gamedevbeginner.com/dialogue-systems-in-unity/).
+Unity Behavior and the existing journal cover those jobs without another NPC plugin.
 
 The [Red Blob Games pathfinding guide](https://www.redblobgames.com/pathfinding/a-star/introduction.html) explains the difference between searching for a known destination and comparing paths by their costs. This maps well to a known workplace versus an unknown refuge. The utility of keeping intent, movement and presentation separate is illustrated by [Craig Reynolds’ steering paper](https://www.red3d.com/cwr/steer/gdc99/). Here the voxel solver handles locomotion, and the client animates the result.
 

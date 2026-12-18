@@ -397,6 +397,7 @@ namespace Blockiverse.Networking
 
         public void TickEnvironmentResync(float deltaSeconds)
         {
+            if (worldManager != null && worldManager.WorldTimeClock != null && worldManager.WorldTimeClock.Sleeping) return;
             RefreshAuthorityBoundary();
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
             if (networkManager == null ||
@@ -1647,7 +1648,7 @@ namespace Blockiverse.Networking
             }
         }
 
-        void BroadcastEnvironmentSnapshot()
+        internal void BroadcastEnvironmentSnapshot()
         {
             using ProfilerMarker.AutoScope scope = BroadcastEnvironmentSnapshotMarker.Auto();
 
@@ -1724,14 +1725,18 @@ namespace Blockiverse.Networking
             BlockId block,
             bool trackChange = true,
             bool rebuildRenderer = true,
-            int blockState = BlockState.Default)
+            int blockState = BlockState.Default,
+            BlockChange? liveEdit = null)
         {
             VoxelWorld world = ResolveWorld();
 
             if (!world.Bounds.Contains(position))
                 return;
 
-            world.SetBlock(position, block, trackChange);
+            if (liveEdit.HasValue)
+                world.ApplyPlayerEdit(liveEdit.Value, trackChange);
+            else
+                world.SetBlock(position, block, trackChange);
 
             // After SetBlock, which clears state for the position it writes. Mirroring the host's
             // state is what keeps the lockstep world simulation running from identical inputs on
@@ -1751,7 +1756,7 @@ namespace Blockiverse.Networking
             {
                 ApplyAuthoritativeBlock(
                     delta.Change.Position, delta.Change.NewBlock, trackChange: false,
-                    blockState: delta.NewBlockState);
+                    blockState: delta.NewBlockState, liveEdit: delta.Change);
                 LastAppliedChunkDeltaSequence = delta.SequenceId;
                 AppliedChunkDeltaCount++;
                 return ChunkDeltaApplyState.Applied;

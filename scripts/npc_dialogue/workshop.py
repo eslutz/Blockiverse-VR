@@ -366,9 +366,9 @@ def local_voice(directory, *, gpu=False):
 RECORDINGS = preview.ROOT / ".tmp/character-pilot/ensemble"
 
 
-def script():
+def script(*, original_only=False):
     short = {s["file"]: s["key"] for s in preview.samples()}
-    for r in author.dialogue():
+    for r in author.stock() if original_only else author.dialogue():
         yield {
             "key": short.get(r.file, r.file[:-4]),
             "kind": r.actor["name"].split()[0],
@@ -490,7 +490,7 @@ def main():
         help="Locally voice the full Unity script in the ignored review folder.",
     )
     args = parser.parse_args()
-    samples = list(script()) if args.script else list(preview.samples())
+    samples = list(script(original_only=True)) if args.script else list(preview.samples())
     if set(args.only or []) - {take["key"] for take in samples}:
         parser.error("Unknown take.")
     engine = local_voice(args.model_dir)

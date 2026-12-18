@@ -965,6 +965,11 @@ namespace Blockiverse.Tests.EditMode
             var namespaceManager = new XmlNamespaceManager(manifest.NameTable);
             namespaceManager.AddNamespace("android", "http://schemas.android.com/apk/res/android");
 
+            var vibration = manifest.SelectSingleNode(
+                "/manifest/uses-permission[@android:name='android.permission.VIBRATE']", namespaceManager) as XmlElement;
+            Assert.That(vibration?.GetAttribute("node", "http://schemas.android.com/tools"), Is.EqualTo("remove"),
+                "App UI must not add Android phone vibration to a Quest build.");
+
             XmlNode internetPermission = manifest.SelectSingleNode(
                 "/manifest/uses-permission[@android:name='android.permission.INTERNET']",
                 namespaceManager);

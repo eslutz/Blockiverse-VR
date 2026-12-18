@@ -645,6 +645,7 @@ namespace Blockiverse.Gameplay
 
         void OnVitalsDied(HealthChangeResult result)
         {
+            if (survivalSync != null) survivalSync.SetAwaitingRespawn(true);
             SubmitDeathDropIfNeeded();
             LocalPlayerDied?.Invoke();
         }
@@ -655,6 +656,7 @@ namespace Blockiverse.Gameplay
                 return;
 
             LocalPlayerDamaged?.Invoke(result);
+            if (survivalSync != null) survivalSync.LeaveFurniture();
 
             int lowHealthThreshold = result.MaxHealth / 4;
             if (result.PreviousHealth > lowHealthThreshold && result.CurrentHealth <= lowHealthThreshold)
@@ -682,6 +684,7 @@ namespace Blockiverse.Gameplay
         {
             ResetContactState();
             Vitals.RespawnAt(spawn);
+            if (survivalSync != null) survivalSync.SetAwaitingRespawn(false);
             SurvivalVitals.ResetToFull();
             BlockiverseRigPlacement.PositionAtSpawn(spawn, ResolveRigTransform());
         }
@@ -744,7 +747,7 @@ namespace Blockiverse.Gameplay
                 {
                     // The room is a private choice. Never offer the public inn as a
                     // shortcut before check-in or override another player's bedroll.
-                    if (survivalSync?.Journal?.stayingAtInn != true) continue;
+                    if (survivalSync == null || survivalSync.Journal?.stayingAtInn != true) continue;
                     spawnPosition = candidate;
                     return true;
                 }

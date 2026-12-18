@@ -216,9 +216,19 @@ namespace Blockiverse.Tests.EditMode
                 preview.lights[0].transform.rotation = Quaternion.Euler(36, -28, 0);
                 preview.lights[1].intensity = 0.4f;
                 preview.ambientColor = Color.gray;
-                preview.BeginPreview(new Rect(0, 0, 1200, 720), GUIStyle.none);
-                preview.Render(allowScriptableRenderPipeline: true);
-                SavePreview((RenderTexture)preview.EndPreview(), output, ids);
+                RenderTexture DrawPage()
+                {
+                    preview.BeginPreview(new Rect(0, 0, 1200, 720), GUIStyle.none);
+                    preview.Render(allowScriptableRenderPipeline: true);
+                    return (RenderTexture)preview.EndPreview();
+                }
+
+                // A cold editor can draw some atlas meshes as black silhouettes on the
+                // first URP preview pass, even with synchronous shader compilation.
+                // Prime the exact materials and lights, then check every tile in the
+                // next frame without changing the scene or selecting a passing image.
+                DrawPage();
+                SavePreview(DrawPage(), output, ids);
             }
             finally
             {

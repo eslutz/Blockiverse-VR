@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "Assets/Blockiverse/Scripts/Npc"
 OUTPUT = ROOT / "Assets/Blockiverse/Audio/Resources/Speech"
 CUES = ROOT / "Assets/Blockiverse/UI/Resources/People/performances.txt"
+STORIES = CUES.with_name("stories.json")
+APPROVALS = Path(__file__).with_name("recording_approvals.json")
 WORK = ROOT / ".tmp/blockiverse-dialogue/auditions"
 ROLES = {p["name"].split()[0]: p["id"] for p in PEOPLE.values()}
 PAIR = ("Della", "Clara")
@@ -84,7 +86,8 @@ def source(section):
     return (SCRIPTS / f"Npc{section}.cs").read_text(encoding="utf-8-sig")
 
 
-def dialogue():
+def stock():
+    """Original Unity dialogue, separate from externally supplied story takes."""
     # All names and quest ownership come from the same definitions the game
     # uses. Never infer the cast from numeric enum offsets.
     quest_cast = {
@@ -155,6 +158,20 @@ def dialogue():
                 )
             readings[key.file] = key
     return list(readings.values())
+
+
+def story_reading(line):
+    return Reading(line["resident"], line["text"], line["scene"], line["tone"])
+
+
+def dialogue():
+    # All story takes are imported together. Development previews never enter
+    # the recorded index. recordings.py compares this set with the entire script.
+    readings = stock()
+    if APPROVALS.exists():
+        for line in json.loads(STORIES.read_bytes())["lines"]:
+            readings.append(story_reading(line))
+    return readings
 
 
 def performance(part, scene, words, speakers):
@@ -482,7 +499,8 @@ def main():
         "--count", type=int, default=1, help="Maximum new attempts, default one."
     )
     args = parser.parse_args()
-    readings = dialogue()
+    # Never send externally directed lines through the audition pipeline.
+    readings = stock() if args.produce or args.import_reviewed else dialogue()
     entries = review_list(readings)
     signature = digest(entries)
     print("Script SHA256", signature)
@@ -491,7 +509,7 @@ def main():
         f"One pass reserves at most USD {len(entries) * COST['authored'] / 1_000_000:.3f}."
     )
     if args.sync:
-        CUES.write_bytes(cues(readings).encode())
+        CUES.write_bytes(cues(dialogue()).encode())
     if args.review:
         WORK.mkdir(parents=True, exist_ok=True)
         (WORK / "script.json").write_text(

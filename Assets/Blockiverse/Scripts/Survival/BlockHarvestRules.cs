@@ -113,6 +113,18 @@ namespace Blockiverse.Survival
             rules.RegisterForBlock(BlockRegistry.PantryJar,          HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.DeepLocker,         HarvestToolKind.Mallet);
             rules.RegisterForBlock(BlockRegistry.Bedroll,            HarvestToolKind.Hand);
+            rules.RegisterForBlock(BlockRegistry.Doorleaf, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.TrapHatch, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.WoodenBed, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Stool, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Bench, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Table, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.Shelf, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.WoodenBedFoot, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.DoorleafUpper, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.DoorleafOpen, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.DoorleafUpperOpen, HarvestToolKind.Mallet);
+            rules.RegisterForBlock(BlockRegistry.TrapHatchOpen, HarvestToolKind.Mallet);
 
             // ── Additional canonical terrain ─────────────────────────────────
             rules.RegisterForBlock(

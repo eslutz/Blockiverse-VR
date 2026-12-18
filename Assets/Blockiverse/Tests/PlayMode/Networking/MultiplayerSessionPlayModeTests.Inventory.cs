@@ -13,6 +13,52 @@ namespace Blockiverse.Tests.Networking.PlayMode
     public sealed partial class MultiplayerSessionPlayModeTests
     {
         [UnityTest]
+        public IEnumerator GuestDoorEditIsSingleUseAndReplicatesBothPanels()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var hostWorld = CreateSurvivalWorldManager("Door host");
+            var guestWorld = CreateSurvivalWorldManager("Door guest");
+            var bottom = new BlockPosition(2, 4, 2);
+            var top = new BlockPosition(2, 5, 2);
+            var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, hostWorld), hostWorld);
+            var client = ConfigureSurvivalSync(guest, ConfigureChunkSync(guest, guestWorld), guestWorld);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                client.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
+                guest.GetComponent<MultiplayerChunkAuthoritySync>().HasHostGenerationSnapshotForSession,
+                "Door client did not receive the initial snapshot.");
+            yield return WaitForTrackedGuest(host, guest);
+            var inventory = server.GetInventory(guest.LocalClientId);
+            inventory.SetSlot(0, new ItemStack(ItemId.Doorleaf, 1));
+            client.TrySubmitPlace(bottom, out bool sent, 0);
+            Assert.That(sent, Is.True);
+            yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                guestWorld.World.GetBlock(top) == BlockRegistry.DoorleafUpper, "The second panel never arrived.");
+            Assert.That(inventory.GetSlot(0).IsEmpty, Is.True);
+            Assert.That(hostWorld.World.GetBlock(bottom), Is.EqualTo(BlockRegistry.Doorleaf));
+
+            client.TrySubmitUse(bottom, default, out bool first);
+            client.TrySubmitUse(bottom, default, out bool second);
+            Assert.That(first && second, Is.True);
+            yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                guestWorld.World.GetBlock(bottom) == BlockRegistry.DoorleafOpen &&
+                guestWorld.World.GetBlock(top) == BlockRegistry.DoorleafUpperOpen,
+                "Two simultaneous opens should produce one complete open door.");
+            Assert.That(hostWorld.World.GetBlock(top), Is.EqualTo(BlockRegistry.DoorleafUpperOpen));
+            Assert.That(client.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.MutationRejected));
+            client.TrySubmitUse(bottom, default, out _);
+            yield return WaitFor(() => client.PendingCommandRequestCount == 0 &&
+                guestWorld.World.GetBlock(top) == BlockRegistry.DoorleafUpper &&
+                hostWorld.World.GetBlock(bottom) == BlockRegistry.Doorleaf, "Closing did not update both panels.");
+        }
+
+        [UnityTest]
         public IEnumerator GuestHandcraftPreservesOnlyLiveRequestsAcrossNavigationAndReconnect()
         {
             yield return LoadMultiplayerTestScene();

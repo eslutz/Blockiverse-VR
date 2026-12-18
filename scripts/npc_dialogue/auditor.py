@@ -116,7 +116,7 @@ def main():
         help="Reviewed discrepancy digests as relative WAV path to SHA256.",
     )
     args = parser.parse_args()
-    takes = list(workshop.script())
+    takes = list(workshop.script(original_only=True))
     if args.check:
         print("New checks", check(takes, args.model_dir))
     if args.import_checked:

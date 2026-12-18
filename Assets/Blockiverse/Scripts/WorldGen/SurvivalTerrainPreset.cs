@@ -151,7 +151,10 @@ namespace Blockiverse.WorldGen
             }
 
             if (newWorld)
+            {
                 SpawnVegetation.Populate(world, settings.SpawnPosition, surfaceHeights, biomeMap, SpawnSurface, Sites);
+                SettlementFurnishings.Place(world, Sites);
+            }
 
             return world;
         }

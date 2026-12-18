@@ -82,6 +82,10 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        // Woodwork reuses the existing per-pack plank, log, stone and bedding tiles.
+        static string TileSource(BlockDefinition block) =>
+            Furniture.IsWoodwork(block.Id) ? (Furniture.IsBed(block.Id) ? "bedroll" : "work_plank") : block.CanonicalId;
+
         [Test]
         public void AuthoredBlockSourceTilesUseProductionResolution()
         {
@@ -89,7 +93,7 @@ namespace Blockiverse.Tests.EditMode
 
             foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0))
             {
-                string path = $"Assets/Blockiverse/Art/Textures/Blocks/Source/{block.CanonicalId}.png";
+                string path = $"Assets/Blockiverse/Art/Textures/Blocks/Source/{TileSource(block)}.png";
                 Texture2D sourceTile = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
 
                 Assert.That(sourceTile, Is.Not.Null, $"Missing block source tile: {path}");
@@ -106,7 +110,7 @@ namespace Blockiverse.Tests.EditMode
             foreach (BlockDefinition block in BlockRegistry.CreateDefault().All.Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0))
                 Assert.That(
                     generatorSource,
-                    Does.Contain($"\"{block.CanonicalId}\""),
+                    Does.Contain($"\"{TileSource(block)}\""),
                     $"Art generator must produce {block.CanonicalId}; committed source tiles are not enough.");
         }
 
@@ -147,7 +151,7 @@ namespace Blockiverse.Tests.EditMode
                 if (inset || leaves)
                     Assert.That(definition.IsSolid, Is.True, definition.CanonicalId);
 
-                Assert.That(definition.OccludesFaces, Is.EqualTo(definition.IsSolid && !leaves && !inset),
+                Assert.That(definition.OccludesFaces, Is.EqualTo(definition.IsSolid && !leaves && !inset && !Furniture.IsDoor(definition.Id)),
                     $"{definition.CanonicalId} has unexpected face occlusion.");
                 Assert.That(definition.BlocksLight, Is.EqualTo(definition.IsSolid && !inset),
                     $"{definition.CanonicalId} has unexpected light occlusion.");
@@ -227,7 +231,7 @@ namespace Blockiverse.Tests.EditMode
             expectedPaths.AddRange(ExpectedBlockAtlasPaths());
             expectedPaths.AddRange(BlockRegistry.CreateDefault().All
                 .Where(block => block.Id != BlockRegistry.Air && BlockRegistry.SnowDepth(block.Id) == 0)
-                .Select(block => $"Assets/Blockiverse/Art/Textures/Blocks/Source/{block.CanonicalId}.png"));
+                .Select(block => $"Assets/Blockiverse/Art/Textures/Blocks/Source/{TileSource(block)}.png"));
             expectedPaths.AddRange(ItemRegistry.CreateDefault().All
                 .Where(item => !item.Id.IsNone)
                 .Select(item => $"Assets/Blockiverse/Art/Textures/Items/{item.Id.Value}.png"));

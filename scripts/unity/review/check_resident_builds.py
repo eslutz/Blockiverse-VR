@@ -1,4 +1,4 @@
-"""Check the two local Quest builds against the current audio resource tree.
+"""Verify an ordinary Quest APK and, optionally, a separate private development APK.
 
 Run after the Unity build gate has verified the manifest, permissions and signing.
 Supply only your own builds and the same editor's WebExtract executable.
@@ -8,15 +8,28 @@ import argparse
 import mmap
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parents[3] / "Assets/Blockiverse"
 PAYLOAD = "assets/bin/Data/data.unity3d"
 METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 VAULT = b"dev.blockiverse.pilot.ResidentVault"
+PRIVATE_SCRIPTS = (b"NpcMemoryBook", b"NpcStoryInvite", b"NpcSpeechGate", b"NpcDuplexBuffer")
+PRIVATE_DATA = (
+    b"dev.blockiverse.pilot.", b"dev/blockiverse/pilot/", b"story-invite.json",
+    b".npc-alpha.json", b"127.0.0.1:874", b"api.openai.com", b"OpenAI sharing",
+    b"BEGIN PRIVATE KEY", b"sk-proj-",
+)
+PRIVATE_CODE = PRIVATE_DATA + PRIVATE_SCRIPTS
+PRIVATE_FILE = re.compile(
+    r"(?i)(?:^|/)(?:\.env(?:\..*)?|story-invite\.json|\.npc-alpha\.json|"
+    r"[^/]+\.(?:pem|key|sqlite3?|gguf|onnx|pt))$"
+)
 SPEECH = re.compile(rb"speech/[a-z0-9_]+/[a-z0-9_]+")
 CUE = re.compile(rb"fieldsounds/[a-z0-9_]+")
 
@@ -37,15 +50,33 @@ def audio_keys(resources):
 
 
 def check_index(index, expected):
-    index = index.lower()
-    for name, pattern, keys in zip(
-        ("speech", "field sounds"), (SPEECH, CUE), expected, strict=True
-    ):
-        actual = set(pattern.findall(index))
+    # Unity 6 globalgamemanagers entries are a length-prefixed string, padded
+    # to four bytes, then a file ID and a 64-bit object ID. Matching only path
+    # substrings would accept renamed clips and duplicate or null references.
+    paths, references = set(), set()
+    for hit in re.finditer(rb"(?:speech|fieldsounds|people)/", index, re.IGNORECASE):
+        start = hit.start()
+        if start < 4 or start % 4:
+            raise ValueError("Misaligned Unity resource key.")
+        size = int.from_bytes(index[start - 4:start], "little")
+        end = start + size
+        ref = end + (-size % 4)
+        if size <= len(hit[0]) or ref + 12 > len(index) or any(index[end:ref]):
+            raise ValueError("Malformed Unity resource entry.")
+        key = index[start:end].lower()
+        pointer = struct.unpack_from("<iq", index, ref)
+        if key in paths or pointer in references or not pointer[1]:
+            raise ValueError("Duplicate or missing Unity resource reference.")
+        paths.add(key)
+        references.add(pointer)
+
+    for name, keys in zip((b"speech", b"fieldsounds"), expected, strict=True):
+        actual = {key for key in paths if key.startswith(name + b"/")}
         if actual != keys:
             raise ValueError(
-                f"Incorrect {name} paths. Missing {len(keys - actual)}, stale {len(actual - keys)}."
+                f"Incorrect {name.decode()} paths. Missing {len(keys - actual)}, stale {len(actual - keys)}."
             )
+    return paths
 
 
 def check_code(archive, private):
@@ -58,38 +89,84 @@ def check_code(archive, private):
         raise ValueError(
             "Expected unique entries, one Unity data bundle and IL2CPP metadata."
         )
-    if any(
-        name.lower().endswith((".pem", ".key", ".sqlite", ".env")) for name in entries
-    ):
-        raise ValueError(
-            "Unexpected key, database or configuration file. Keep this build private."
-        )
+    if any(PRIVATE_FILE.search(name) for name in entries):
+        raise ValueError("Unexpected enrollment, credential, model or ledger in APK.")
     metadata = archive.read(METADATA)
     if b"NpcRelationshipState" not in metadata:
         raise ValueError("Resident relationship code missing.")
-    dex_marker = VAULT.replace(b".", b"/")
-    has_vault = any(
-        dex_marker in archive.read(name) for name in entries if name.endswith(".dex")
-    )
-    if has_vault != private or any(
-        (key in metadata) != private for key in (VAULT, b"NpcMemoryBook")
+    dex = [archive.read(name) for name in entries if name.lower().endswith(".dex")]
+    if not private:
+        if any(marker in code for code in (metadata, *dex) for marker in PRIVATE_CODE):
+            raise ValueError("Mismatched ordinary APK containing private dialogue code.")
+        return
+
+    if not any(VAULT.replace(b".", b"/") in code for code in dex) or not all(
+        key in metadata for key in (VAULT, b"NpcMemoryBook")
     ):
         raise ValueError("Mismatched private memory or Android vault code.")
 
 
-def check_motion(root, index, bank):
-    if b"people/speech_timing" not in index.lower() or not bank.startswith(b"BVM1"):
+def check_ordinary_resources(root):
+    # Unity can serialize TextAssets and configuration outside IL2CPP metadata.
+    # Scan the unpacked assets, never print any matched values.
+    for path in root.rglob("*"):
+        if path.suffix.lower() != ".assets" and path.name != "globalgamemanagers":
+            continue
+        if not path.resolve().is_relative_to(root):
+            raise ValueError("Unexpected link in the unpacked player.")
+        if not path.is_file() or not path.stat().st_size:
+            continue
+        # Unity retains MonoScript names in globalgamemanagers.assets even after
+        # preprocessing removes the class. Verify compiled types in IL2CPP above.
+        markers = PRIVATE_DATA if path.name == "globalgamemanagers.assets" else PRIVATE_CODE
+        with (
+            path.open("rb") as source,
+            mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data,
+        ):
+            if any(data.find(marker) >= 0 for marker in markers):
+                raise ValueError("Unexpected private dialogue data in ordinary Unity resources.")
+
+
+def check_cast_assets(root, paths, speech, people):
+    # The cue sheet is the set of currently active recordings. Development
+    # can preview pending stories. The separate release gate requires every
+    # story take and verifies the timing bank against its approved WAV.
+    cues = (people / "performances.txt").read_bytes()
+    active = [b"speech/" + row.split(b" ", 1)[0] for row in cues.splitlines()]
+    if set(active) != speech or len(active) != len(speech):
+        raise ValueError("The active speech keys and performance index disagree.")
+    bank = (people / "speech_timing.bytes").read_bytes()
+    if not bank.startswith(b"BVM1"):
         raise ValueError("Missing speech timing resource.")
+    pending = {
+        b"performances": cues,
+        b"speech_timing": bank,
+        b"stories": (people / "stories.json").read_bytes(),
+    }
+    for name, content in pending.items():
+        if b"people/" + name not in paths or not content:
+            raise ValueError(f"Missing People/{name.decode()} resource.")
+
+    # Match a TextAsset's complete, length-prefixed name and content. Checkouts
+    # can have different line endings. Binary timing must match byte for byte.
     for path in root.rglob("*.assets"):
-        if not path.resolve().is_relative_to(root) or path.stat().st_size < len(bank):
+        if not path.resolve().is_relative_to(root) or not path.is_file() or not path.stat().st_size:
             continue
         with (
-            path.open("rb") as f,
-            mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data,
+            path.open("rb") as source,
+            mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as data,
         ):
-            if data.find(bank) >= 0:
-                return
-    raise ValueError("The APK does not contain the reviewed timing tracks.")
+            for name, content in list(pending.items()):
+                tag = struct.pack("<I", len(name)) + name + bytes(-len(name) % 4)
+                versions = [content]
+                if name != b"speech_timing":
+                    lf = content.replace(b"\r\n", b"\n")
+                    versions = [lf, lf.replace(b"\n", b"\r\n")]
+                if any(data.find(tag + struct.pack("<I", len(blob)) + blob) >= 0 for blob in versions):
+                    del pending[name]
+        if not pending:
+            return
+    raise ValueError("Missing or stale packaged People/" + next(iter(pending)).decode())
 
 
 def check_apk(path, private, web_extract, expected):
@@ -113,10 +190,16 @@ def check_apk(path, private, web_extract, expected):
         if len(indices) != 1 or not indices[0].resolve().is_relative_to(root):
             raise ValueError("Missing or ambiguous Unity resource index.")
         index = indices[0].read_bytes()
-        check_index(index, expected)
-        check_motion(
-            root, index, (GAME / "UI/Resources/People/speech_timing.bytes").read_bytes()
-        )
+        paths = check_index(index, expected)
+        if not private:
+            check_ordinary_resources(root)
+        check_cast_assets(root, paths, expected[0], GAME / "UI/Resources/People")
+    # check_index has just established exact set equality with the packaged clips.
+    counts = Counter(key.split(b"/")[1].decode("ascii") for key in expected[0])
+    print(
+        f"{path.name} packaged speech by resident: "
+        + ", ".join(f"{key}={counts[key]}" for key in sorted(counts))
+    )
     print(
         f"{path.name} passed with {len(expected[0])} timed speech clips and {len(expected[1])} field sounds."
     )
@@ -131,13 +214,14 @@ def main():
         help="Unity Editor Data/Tools/WebExtract",
     )
     parser.add_argument("--ordinary", type=Path, required=True)
-    parser.add_argument("--private", type=Path, required=True)
+    parser.add_argument("--private", type=Path, help="Optional separate development pilot")
     args = parser.parse_args()
     try:
         tool = args.web_extract.resolve(strict=True)
         keys = audio_keys(GAME / "Audio/Resources")
         check_apk(args.ordinary, False, tool, keys)
-        check_apk(args.private, True, tool, keys)
+        if args.private:
+            check_apk(args.private, True, tool, keys)
     except (
         ValueError,
         OSError,

@@ -59,6 +59,8 @@ namespace Blockiverse.Gameplay
             stridePhase = strideWeight = bow = bank = 0;
             StepContact = posingTravel = false;
             ashore = false;
+            ClearGrips();
+            ReleaseImplements();
             Skin.sharedMesh = null;
             Skin.sharedMaterial = null;
             rig = null;
@@ -78,6 +80,7 @@ namespace Blockiverse.Gameplay
                 joints[i].localPosition = rig.Pivots[i] - rig.Pivots[(int)NpcRigArt.Parent[i]];
             }
             Skin.sharedMesh = rig.Mesh;
+            BindGrips();
             facialControls = rig.Mesh.blendShapeCount == FaceControls;
             // Unity can retain weights when a pooled renderer changes mesh.
             // Always start a near face at rest, including a return from LOD1.
@@ -100,6 +103,9 @@ namespace Blockiverse.Gameplay
         {
             properties.SetFloat(Exposure, Mathf.Clamp01(level));
             Skin.SetPropertyBlock(properties);
+            foreach (var grip in grips)
+                if (grip != null && grip.renderer != null) grip.renderer.SetPropertyBlock(properties);
+            if (workshopRenderer != null) workshopRenderer.SetPropertyBlock(properties);
         }
 
         public void UpdateView(NpcView next, float time, VoxelWorld world = null)
@@ -114,11 +120,14 @@ namespace Blockiverse.Gameplay
                 unfoldUntil = !first && flying && view.Action == NpcAction.Rest ? time + WingUnfoldSeconds : time;
             }
             float height = next.Feet.Y + HabitatHeight(next, world);
-            if (first || view.Feet != next.Feet || height != to.y)
+            var target = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
+            look = Quaternion.Euler(0, next.Facing * 45, 0);
+            ResolveFurniture(next, world, ref target, ref look);
+            if (first || target != to)
             {
                 takingOff = unfoldUntil > time && view.Action == NpcAction.Rest;
                 from = Root.position;
-                to = new Vector3(next.Feet.X + .5f, height, next.Feet.Z + .5f);
+                to = target;
                 movedAt = time;
                 approach = Root.forward;
                 moveTime = next.Action switch
@@ -141,7 +150,6 @@ namespace Blockiverse.Gameplay
                     };
                 if (first || (to - from).sqrMagnitude > 36) Root.position = from = to;
             }
-            look = Quaternion.Euler(0, next.Facing * 45, 0);
             if (first)
             {
                 Root.rotation = look;
@@ -150,6 +158,7 @@ namespace Blockiverse.Gameplay
             Root.localScale = Vector3.one * (next.Young ? .62f : 1);
             initialized = true;
             view = next;
+            UpdateImplements(next);
         }
 
         public void Animate(float time, float delta)
@@ -211,6 +220,8 @@ namespace Blockiverse.Gameplay
             Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + view.Id * 1.73f,
                 unfolding ? unfoldUntil - time : time - actedAt, moving || pads && strideWeight > 0);
             posingTravel = false;
+            AnimateGrips(delta);
+            AnimateImplements(time - actedAt);
         }
 
         void Rotate(Joint j, float x = 0, float y = 0, float z = 0) =>

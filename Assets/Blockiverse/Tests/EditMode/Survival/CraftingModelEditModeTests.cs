@@ -12,7 +12,7 @@ namespace Blockiverse.Tests.Survival.EditMode
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(itemRegistry);
 
-            Assert.That(recipeBook.All.Count, Is.EqualTo(134));
+            Assert.That(recipeBook.All.Count, Is.EqualTo(141));
 
             // §9.1 basics are handcraft (no station).
             AssertRecipe(recipeBook, ItemId.WorkPlank, CraftingStation.None, new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.BranchwoodLog, 1));
@@ -32,6 +32,20 @@ namespace Blockiverse.Tests.Survival.EditMode
                 new ItemStack(ItemId.CutstoneBlock, 4), new ItemStack(ItemId.IronrootBar, 2), new ItemStack(ItemId.FiberCord, 2));
             AssertRecipe(recipeBook, ItemId.Bedroll, CraftingStation.BuildTable, new ItemStack(ItemId.Bedroll, 1),
                 new ItemStack(ItemId.Leafmoss, 6), new ItemStack(ItemId.ReedFiber, 8), new ItemStack(ItemId.FiberCord, 4));
+            AssertRecipe(recipeBook, ItemId.Doorleaf, CraftingStation.BuildTable, new ItemStack(ItemId.Doorleaf, 1),
+                new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.FiberCord, 1));
+            AssertRecipe(recipeBook, ItemId.TrapHatch, CraftingStation.BuildTable, new ItemStack(ItemId.TrapHatch, 2),
+                new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.ResinKnot, 1));
+            AssertRecipe(recipeBook, ItemId.WoodenBed, CraftingStation.BuildTable, new ItemStack(ItemId.WoodenBed, 1),
+                new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.Bedroll, 1));
+            AssertRecipe(recipeBook, ItemId.Stool, CraftingStation.BuildTable, new ItemStack(ItemId.Stool, 1),
+                new ItemStack(ItemId.WorkPlank, 3));
+            AssertRecipe(recipeBook, ItemId.Bench, CraftingStation.BuildTable, new ItemStack(ItemId.Bench, 1),
+                new ItemStack(ItemId.WorkPlank, 5));
+            AssertRecipe(recipeBook, ItemId.Table, CraftingStation.BuildTable, new ItemStack(ItemId.Table, 1),
+                new ItemStack(ItemId.WorkPlank, 6));
+            AssertRecipe(recipeBook, ItemId.Shelf, CraftingStation.BuildTable, new ItemStack(ItemId.Shelf, 1),
+                new ItemStack(ItemId.WorkPlank, 4));
             AssertRecipe(recipeBook, ItemId.FiredBrickBlock, CraftingStation.BuildTable, new ItemStack(ItemId.FiredBrickBlock, 4), new ItemStack(ItemId.FiredBrick, 8));
             AssertRecipe(recipeBook, ItemId.EmbercoalBlock, CraftingStation.BuildTable, new ItemStack(ItemId.EmbercoalBlock, 1), new ItemStack(ItemId.Embercoal, 9));
 

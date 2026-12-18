@@ -22,6 +22,24 @@
 | Tess Marsh, 41 | Mossroot landing | Collect cuttings and bring back a clipping from your own garden. |
 | Ben Tanner, 31 | The landing and Glassway dock | Mark a dry exit and light the way along the water. |
 
+## Make a room
+
+You can try the furniture before crafting anything. Start a new Survival world with any seed, including a random one. Look for a door folded against the doorway at Wickkeeper Camp, Mossroot Village or Glassway Market. Villagers can reopen a closed settlement entrance when they need to pass. They leave doors elsewhere alone.
+
+On seed `6401` at 192 × 128 × 192, enter the lodge at (86, 65, 70). In Glassway, find Bram’s workshop at (149, 65, 47), the Copper Kettle Inn at (159, 65, 47) and Clara’s glass workshop at (169, 65, 31). Coordinates are in X, Y, Z order.
+
+At the inn, the tavern and kitchen are on the ground floor. Look for the stairs along the east side. From (162, 65, 48) climb toward the back for the bedrooms. From (162, 65, 52) descend toward the entrance for the cellar. Use a jump to climb each full block. Owen’s reserved bedroll stays by the downstairs back window. The two beds upstairs are available to anyone.
+
+Try compact worlds with seeds `6401`, `2` and `4` to compare the rooflines and dining areas. The small cottages have one room. Workshops have double doors with room to pass the person at the workbench. The garden house in Mossroot and the joinery in Glassway have upstairs living quarters.
+
+At the Build Table, make a [Doorleaf](../field-guide/crafting/doorleaf.md) for a two-block doorway or a [Trap Hatch](../field-guide/crafting/trap_hatch.md) for a floor opening. A [Wooden Bed](../field-guide/crafting/wooden_bed.md) takes four Work Planks and a Bedroll. Place the pillow first and leave the next cell along +Z clear for the foot. Keep the space above both halves clear.
+
+Set a [Stool](../field-guide/crafting/stool.md) or [Bench](../field-guide/crafting/bench.md) beside a [Table](../field-guide/crafting/table.md). Leave room for someone to walk up. Villagers use player-built rooms and can set their belongings on a table or [Shelf](../field-guide/crafting/shelf.md) while they rest.
+
+Select a slot without a placeable block. Use a door or hatch to open or close it, or a seat to sit. Use again to stand. Use a free bedroll or wooden bed at night to sleep. In co-op the counter shows how many travelers are in bed. When everyone is asleep, the world advances to dawn. You can wake early. The inn reservation still comes from Owen.
+
+Watch Clara work at a Clay Kiln and Bram at his Mend Bench. They bring their own supplies. Breaking a station can stop the job. To ask Bram to mend your gear, meet him by a reachable bench with the worn item equipped and the matching repair material in your bag.
+
 ## Returning for a visit
 
 Once you’ve met two people, open **People → Connections** beside one of them. Choose **Ask about** to hear a story. Visit the other resident to hear how they remember it. If someone refuses to talk, try making amends through **Disagreements** first.
@@ -30,7 +48,14 @@ Open **Friendship** to bring a gift, make a promise or ask for a story. Keep the
 
 Friendship gives you every quest and reward. Solo players with a current adult and ownership result from Meta can also explore **Feelings**. An outing has a meeting spot, shown by a flower. Close the journal so everyone can get there. Reopen the host’s page at the meeting spot to take part.
 
-**Settings → Audio** lets you adjust NPC Dialogue Volume and NPC Caption Bubbles. The development recordings use synthetic voices and play offline. Captions start on.
+After an introduction, choose **Ask** while standing near a resident. Try
+**Your past** followed by **Tell me more**. Use **More topics** to ask about
+work, a shared task or the weather. A resident may refer you to someone else.
+Questions never spend items or turn in a task. **Back** returns to your visit.
+
+**Settings → Audio** lets you adjust NPC Dialogue Volume and NPC Caption Bubbles.
+Recordings play offline. Captions start on. During development, questions
+awaiting recordings show the written reply in the visit panel.
 
 ## Travel with light
 

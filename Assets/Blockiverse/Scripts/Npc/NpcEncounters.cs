@@ -234,14 +234,30 @@ namespace Blockiverse.Npc
             }
             if (a.restUntil > now)
             {
-                if (a.action != NpcAction.Strike || now >= a.restUntil - 24) a.action = NpcAction.Recover;
+                if (a.action != NpcAction.Strike || now >= a.restUntil - 24)
+                {
+                    if (a.action is NpcAction.Strike or NpcAction.Recover && now >= a.nextMove)
+                        SeekCoverAfterStrike(a);
+                    a.action = NpcAction.Recover;
+                }
                 return;
             }
             if (a.warningEnd > 0)
             {
-                if (!found || !Vulnerable(a, player) || LightAt(player.Feet) > NpcCatalog.Dark)
+                if (!found || !Vulnerable(a, player) || LightAt(player.Feet) > NpcCatalog.Dark ||
+                    !CanSeeTarget(a, player))
                 {
                     a.warningEnd = 0;
+                    a.target = null;
+                    if (!found || !Vulnerable(a, player) || a.kind is NpcKind.Vaultback or NpcKind.Rootlurker)
+                        a.memoryUntil = 0;
+                    // Give a withdrawing traveller time to clear the edge.
+                    // Stepping back over it cannot restart the same wind-up.
+                    if (found && OutsideTerritory(a, player.Feet))
+                    {
+                        a.guardResumeTick = now + WorldConstants.TicksPerSecond;
+                        a.facing = (byte)Facing(a.Feet, a.Home, a.facing);
+                    }
                     a.action = NpcAction.Hesitate;
                 }
                 else if (now >= a.warningEnd) ResolveAttack(a, player);
@@ -250,8 +266,14 @@ namespace Blockiverse.Npc
             if (!ChooseTarget(a, out player))
             {
                 a.target = null;
-                if (a.memoryUntil > now && Distance2(a.Feet, a.lastSeen) > 1) Move(a, a.lastSeen, NpcAction.Stalk, 8);
-                else if (Distance2(a.Feet, a.Home) > 9 && LightAt(a.Home) <= NpcCatalog.Dark)
+                if (a.kind == NpcKind.Hollowbell) Listen(a);
+                bool guard = a.kind is NpcKind.Vaultback or NpcKind.Rootlurker;
+                if (!guard && a.memoryUntil > now && Distance2(a.Feet, a.lastSeen) > 1)
+                {
+                    if (now >= a.nextMove && !Move(a, a.lastSeen, NpcAction.Stalk, 8)) a.action = NpcAction.Watch;
+                }
+                else if (Distance2(a.Feet, a.Home) > (guard || a.kind == NpcKind.Hollowbell ? 0 : 9) &&
+                    LightAt(a.Home) <= NpcCatalog.Dark && !occupied.Contains(a.Home))
                     Move(a, a.Home, NpcAction.Walk, 12);
                 else a.action = NpcAction.Watch;
                 return;
@@ -268,7 +290,8 @@ namespace Blockiverse.Npc
                 a.restUntil = now + 12;
                 foreach (var other in actors)
                 {
-                    if (other == a || !other.kind.Hostile() || other.fleeing || other.kind == NpcKind.Vaultback ||
+                    if (other == a || !other.kind.Hostile() || other.fleeing || other.target != null ||
+                        other.kind is NpcKind.Vaultback or NpcKind.Rootlurker ||
                         Distance2(other.Feet, a.Feet) > 14 * 14) continue;
                     other.memoryUntil = now + 80;
                     other.lastSeen = player.Feet;
@@ -304,6 +327,48 @@ namespace Blockiverse.Npc
             else a.action = NpcAction.Watch;
         }
 
+        // The caller can move, but the sound stays where the pick hit. A hidden miner
+        // gives Hollowbell a place to investigate, never an attack through a wall.
+        void Listen(NpcActor a)
+        {
+            int nearest = 16 * 16 + 1;
+            for (int i = 0; i < players.Count; i++)
+            {
+                var p = players[i];
+                if (!Vulnerable(a, p) || !noiseExpiry.TryGetValue(p.Key, out var expiry) || now > expiry ||
+                    !noise.TryGetValue(p.Key, out var at) || sites.InSettlement(at)) continue;
+                int d = Distance2(a.Feet, at);
+                if (d >= nearest || LightAt(at) > NpcCatalog.Dark) continue;
+                nearest = d;
+                a.lastSeen = at;
+                a.memoryUntil = expiry;
+            }
+        }
+
+        void SeekCoverAfterStrike(NpcActor a)
+        {
+            bool dive = a.kind == NpcKind.RiftSkimmer;
+            if (!dive && a.kind is not (NpcKind.Siltmaw or NpcKind.Saltclaw)) return;
+            var water = a.kind == NpcKind.Saltclaw ? BlockRegistry.Brine : BlockRegistry.Freshwater;
+            int bestScore = int.MinValue;
+            var best = a.Feet;
+            for (int i = 0; i < 6; i++)
+            {
+                if (!nav.Neighbor(a.Feet, i, a.kind.Motion(), out var q) || occupied.Contains(q) ||
+                    sites.InSettlement(q) || LightAt(q) > NpcCatalog.Dark || (!dive && world.GetBlock(q) != water))
+                    continue;
+                int score = Distance2(q, a.intent) - Distance2(q, a.Home) + (dive ? 4 : -4) * (q.Y - a.y);
+                if (score <= bestScore) continue;
+                bestScore = score;
+                best = q;
+            }
+            if (best != a.Feet) StepTo(a, best, NpcAction.Recover, 10);
+        }
+
+        bool CanSeeTarget(NpcActor a, NpcPlayer p) =>
+            nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(p.Feet, 0, 1, 0)) &&
+            (a.y != p.Feet.Y || nav.Clear(a.Feet, p.Feet));
+
         bool TryDistantRefuge(NpcActor a)
         {
             // Sample nearby openings when a local search runs up against a wall.
@@ -327,10 +392,18 @@ namespace Blockiverse.Npc
 
         // Acquisition and the full warning use the same territory and sanctuary
         // checks. A Vaultback must release anyone who has left its chamber.
+        static bool OutsideTerritory(NpcActor actor, BlockPosition point) => actor.kind switch
+        {
+            NpcKind.Vaultback => Distance2(point, actor.Home) > 9 * 9,
+            NpcKind.Rootlurker => Distance2(point, actor.Home) > 5 * 5,
+            _ => false
+        };
+
         bool Vulnerable(NpcActor actor, NpcPlayer player) =>
             profiles.TryGetValue(player.Key, out var p) && p.safeUntil <= now &&
             Distance2(player.Feet, spawn) >= 9 * 9 && !sites.InSettlement(player.Feet) &&
-            (actor.kind != NpcKind.Vaultback || Distance2(player.Feet, actor.Home) <= 9 * 9);
+            !OutsideTerritory(actor, player.Feet) &&
+            (actor.kind is not (NpcKind.Vaultback or NpcKind.Rootlurker) || now >= actor.guardResumeTick);
 
         bool ChooseTarget(NpcActor a, out NpcPlayer best)
         {
@@ -342,11 +415,11 @@ namespace Blockiverse.Npc
                 int d = Distance2(p.Feet, a.Feet);
                 if (d >= distance || !Vulnerable(a, p)) continue;
                 if (a.kind == NpcKind.Hollowbell && !p.Moving && d > 4 &&
-                    (!noiseExpiry.TryGetValue(p.Key, out var expires) || expires < now || Distance2(noise[p.Key], a.Feet) > 16 * 16)) continue;
+                    (!noiseExpiry.TryGetValue(p.Key, out var expires) || expires < now ||
+                    Distance2(noise[p.Key], a.Feet) > 16 * 16 || Distance2(noise[p.Key], p.Feet) > 9)) continue;
                 // After recovering in cover, do not reacquire a player standing
                 // in a pool of light. Another player in darkness is still fair game.
-                if (LightAt(p.Feet) >= NpcCatalog.Repel ||
-                    !nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(p.Feet, 0, 1, 0))) continue;
+                if (LightAt(p.Feet) >= NpcCatalog.Repel || !CanSeeTarget(a, p)) continue;
                 int engaged = 0;
                 foreach (var other in actors)
                     if (other != a && other.kind.Hostile() && other.target == p.Key) engaged++;
@@ -402,7 +475,8 @@ namespace Blockiverse.Npc
             for (int i = 0; i < AttackRange(a.kind); i++)
             {
                 if (!nav.Neighbor(a.Feet, direction, a.kind.Motion(), out var next) ||
-                    LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next)) break;
+                    LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next) ||
+                    (a.kind == NpcKind.Dunewheel && next.Y != a.y)) break;
                 if (next == p.Feet) return true;
                 if (occupied.Contains(next)) break;
                 StepTo(a, next, NpcAction.Strike, 8);
@@ -427,6 +501,15 @@ namespace Blockiverse.Npc
                 if (q == end) break;
                 previous = q;
             }
+            // Keep an exit for the recovery climb. A roof placed during the dive
+            // can close the last route back into the cavern.
+            bool exit = false;
+            for (int i = 0; i < 5; i++)
+                if (nav.Neighbor(previous, i, NpcMotion.Glide, out var cell) &&
+                    cell != end && (cell == from || !occupied.Contains(cell)) &&
+                    LightAt(cell) <= NpcCatalog.Dark && !sites.InSettlement(cell))
+                { exit = true; break; }
+            if (!exit) return false;
             if (previous != from) StepTo(a, previous, NpcAction.Strike, 10);
             return Distance2(a.intent, p.Feet) == 0;
         }
@@ -448,6 +531,18 @@ namespace Blockiverse.Npc
             }
             else if (a.kind == NpcKind.RiftSkimmer)
                 hit = Glide(a, p);
+            else if (a.kind == NpcKind.Veilpaw)
+            {
+                // Commit to the warned cell. A dodge never redirects the pounce.
+                hit = p.Feet == a.intent && Distance2(a.Feet, a.intent) <= 4;
+                if (Distance2(a.Feet, a.intent) == 4 && a.y == a.intent.Y)
+                {
+                    int dx = Math.Sign(a.intent.X - a.x), dz = Math.Sign(a.intent.Z - a.z);
+                    if (!nav.Step(a.Feet, dx, dz, out var next) || occupied.Contains(next) ||
+                        LightAt(next) > NpcCatalog.Dark || sites.InSettlement(next)) return;
+                    StepTo(a, next, NpcAction.Strike, 8);
+                }
+            }
             else
             {
                 hit = a.kind == NpcKind.Hollowbell ? Distance2(p.Feet, a.Feet) <= 16 :

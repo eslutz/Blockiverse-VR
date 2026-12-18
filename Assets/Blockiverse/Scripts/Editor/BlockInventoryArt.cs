@@ -26,7 +26,29 @@ namespace Blockiverse.Editor
 
         public static void Verify() => Process(true);
 
-        static void Process(bool verify)
+        public static void RebuildFurniture()
+        {
+            Process(false, furnitureOnly: true);
+            foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
+            {
+                if (!Furniture.IsWoodwork(item.BlockId.Value)) continue;
+                string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = 16;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.filterMode = FilterMode.Point;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.maxTextureSize = Size;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            BlockiverseProjectBootstrapper.Run();
+        }
+
+        static void Process(bool verify, bool furnitureOnly = false)
         {
             var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
@@ -36,6 +58,7 @@ namespace Blockiverse.Editor
                 Color32[] texels = atlas.GetPixels32();
                 foreach (var item in ItemRegistry.Default.All.Where(UsesBlockGeometry))
                 {
+                    if (furnitureOnly && !Furniture.IsWoodwork(item.BlockId.Value)) continue;
                     byte[] png = Render(item.BlockId.Value, texels, atlas.width, atlas.height);
                     string path = $"Assets/Blockiverse/Art/Textures/Items/{item.CanonicalId}.png";
                     if (verify && !png.SequenceEqual(File.ReadAllBytes(path)))
@@ -50,8 +73,9 @@ namespace Blockiverse.Editor
         static byte[] Render(BlockId id, Color32[] texels, int width, int height)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
-            world.SetBlock(new BlockPosition(1, 1, 1), id, false);
-            var solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage);
+            world.ApplyPlayerEdit(new BlockChange(new BlockPosition(1, 1, 1), BlockRegistry.Air, id), false);
+            var solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
+                combineFixtureVisuals: true);
             var mesh = solid.Vertices.Count > 0 ? solid : foliage;
             var projected = mesh.Vertices.Select(p =>
                 new Vector3(Vector3.Dot(p, Right), Vector3.Dot(p, Up), Vector3.Dot(p, Eye))).ToArray();

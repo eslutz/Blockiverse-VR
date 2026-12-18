@@ -99,6 +99,18 @@ namespace Blockiverse.Survival
             registry.Register(new ItemDefinition(ItemId.PantryJar, "Pantry Jar", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.PantryJar));
             registry.Register(new ItemDefinition(ItemId.DeepLocker, "Deep Locker", ItemKind.Placeable, StorageContainerStackSize, BlockRegistry.DeepLocker));
             registry.Register(new ItemDefinition(ItemId.Bedroll, "Bedroll", ItemKind.Placeable, BlockStackSize, BlockRegistry.Bedroll));
+            registry.Register(new ItemDefinition(ItemId.Doorleaf, "Doorleaf", ItemKind.Placeable, BlockStackSize, BlockRegistry.Doorleaf));
+            registry.Register(new ItemDefinition(ItemId.TrapHatch, "Trap Hatch", ItemKind.Placeable, BlockStackSize, BlockRegistry.TrapHatch));
+            registry.Register(new ItemDefinition(ItemId.WoodenBed, "Wooden Bed", ItemKind.Placeable, BlockStackSize, BlockRegistry.WoodenBed));
+            registry.Register(new ItemDefinition(ItemId.Stool, "Stool", ItemKind.Placeable, BlockStackSize, BlockRegistry.Stool));
+            registry.Register(new ItemDefinition(ItemId.Bench, "Bench", ItemKind.Placeable, BlockStackSize, BlockRegistry.Bench));
+            registry.Register(new ItemDefinition(ItemId.Table, "Table", ItemKind.Placeable, BlockStackSize, BlockRegistry.Table));
+            registry.Register(new ItemDefinition(ItemId.Shelf, "Shelf", ItemKind.Placeable, BlockStackSize, BlockRegistry.Shelf));
+            registry.RegisterDropAlias(BlockRegistry.WoodenBedFoot, ItemId.WoodenBed);
+            registry.RegisterDropAlias(BlockRegistry.DoorleafUpper, ItemId.Doorleaf);
+            registry.RegisterDropAlias(BlockRegistry.DoorleafOpen, ItemId.Doorleaf);
+            registry.RegisterDropAlias(BlockRegistry.DoorleafUpperOpen, ItemId.Doorleaf);
+            registry.RegisterDropAlias(BlockRegistry.TrapHatchOpen, ItemId.TrapHatch);
             registry.Register(new ItemDefinition(ItemId.Campfire, "Campfire", ItemKind.Placeable, StationStackSize, BlockRegistry.Campfire));
             registry.Register(new ItemDefinition(ItemId.ClayKiln, "Clay Kiln", ItemKind.Placeable, StationStackSize, BlockRegistry.ClayKiln));
             registry.Register(new ItemDefinition(ItemId.BellowsForge, "Bellows Forge", ItemKind.Placeable, StationStackSize, BlockRegistry.BellowsForge));

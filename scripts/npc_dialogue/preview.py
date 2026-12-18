@@ -13,7 +13,7 @@ import wave
 from pathlib import Path
 
 import screening
-from author import OUTPUT, ROOT, dialogue
+from author import OUTPUT, ROOT, stock
 
 WORK = ROOT / ".tmp/character-pilot/cast"
 REVIEW = ROOT / "TestResults/Unity/CharacterPilot"
@@ -162,7 +162,7 @@ TAKES = (
 
 
 def samples():
-    readings = dialogue()
+    readings = stock()
     for key, actor, start, title, note in TAKES:
         (r,) = (
             line

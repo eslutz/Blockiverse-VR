@@ -28,6 +28,7 @@ jobs:
       - name: Check shell script syntax
         run: |
           for script in scripts/unity/*.sh; do bash -n "$script"; done
+          bash -n scripts/unity/review/web_extract_container.sh
           bash -n scripts/server/install.sh
           bash -n scripts/server/smoke-installer.sh
           # The admin helper is /bin/sh on purpose -- it runs on a minimal server where bash may
@@ -112,10 +113,20 @@ jobs:
           python3 scripts/unity/review/test_urp_resources.py
           python3 scripts/unity/review/test_player_boundary.py
 
+      - name: Require approved recordings for every resident
+        run: |
+          python3 -B -m unittest discover -s scripts/unity/review -p test_resident_builds.py
+          python3 -B -m unittest discover -s scripts/npc_dialogue -p test_recordings.py
+          python3 -B -m unittest discover -s scripts/npc_dialogue -p test_scorecard.py
+          python3 -B scripts/npc_dialogue/scorecard.py --versions
+          python3 -B scripts/npc_dialogue/recordings.py --release
+
   unity-validation:
     name: Unity validation
     needs: repository-checks
     runs-on: ubuntu-latest
+    env:
+      UNITY_ANDROID_IMAGE: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -174,7 +185,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           cliVersion: v0.1.80
-          customImage: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
+          customImage: ${{ env.UNITY_ANDROID_IMAGE }}
           unityVersion: 6000.7.0f1
           targetPlatform: Android
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
@@ -183,6 +194,14 @@ jobs:
             -blockiverseBuildOutput ${{ steps.settings.outputs.output_path }}
             -blockiverseBuildVersionName ${{ steps.settings.outputs.version_name }}
             -blockiverseBuildVersionCode ${{ steps.settings.outputs.version_code }}
+
+      - name: Verify packaged recordings and exclude private dialogue
+        env:
+          APK: ${{ steps.settings.outputs.output_path }}
+        run: |
+          install -m 700 scripts/unity/review/web_extract_container.sh "$RUNNER_TEMP/WebExtract"
+          python3 -B scripts/unity/review/check_resident_builds.py --ordinary "$APK" \
+            --web-extract "$RUNNER_TEMP/WebExtract"
 
       - name: Upload CI APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

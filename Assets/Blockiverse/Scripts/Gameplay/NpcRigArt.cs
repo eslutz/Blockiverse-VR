@@ -22,6 +22,7 @@ namespace Blockiverse.Gameplay
         };
 
         public readonly Mesh Mesh;
+        public readonly Mesh LeftGrip, RightGrip;
         public readonly Vector3[] Pivots;
         public readonly Material Surface;
 
@@ -33,6 +34,12 @@ namespace Blockiverse.Gameplay
             if (!source || !source.surface || source.levels == null || source.levels.Length != 3)
                 throw new System.InvalidOperationException($"Missing field model {id} style {style}.");
             Mesh = source.levels[Mathf.Clamp(lod, 0, 2)];
+            if (source.grips?.Length == 6)
+            {
+                int first = Mathf.Clamp(lod, 0, 2) * 2;
+                LeftGrip = source.grips[first];
+                RightGrip = source.grips[first + 1];
+            }
             if (!Mesh || Mesh.bindposeCount != (int)Joint.Count)
                 throw new System.InvalidOperationException($"Invalid rig for {id} style {style}, LOD {lod}.");
             Surface = source.surface;

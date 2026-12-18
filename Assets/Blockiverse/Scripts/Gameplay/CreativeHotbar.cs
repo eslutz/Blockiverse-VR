@@ -112,6 +112,8 @@ namespace Blockiverse.Gameplay
         // in the selectable list.
         public bool SelectBlock(BlockId blockId)
         {
+            if (blockId == BlockRegistry.WoodenBedFoot) blockId = BlockRegistry.WoodenBed;
+            if (Furniture.IsDoor(blockId)) blockId = Furniture.IsHatch(blockId) ? BlockRegistry.TrapHatch : BlockRegistry.Doorleaf;
             for (int i = 0; i < blockIds.Count; i++)
             {
                 if (blockIds[i] == blockId)

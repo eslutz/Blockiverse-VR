@@ -4205,6 +4205,7 @@ MonoBehaviour:
   - anchor_cress_clipping
   - bedroll
   - bellows_forge
+  - bench
   - berry_cluster
   - berry_cordial
   - berry_mash
@@ -4274,6 +4275,7 @@ MonoBehaviour:
   - deepsteel_spade
   - deepsteel_striker
   - deepsteel_tiller
+  - doorleaf
   - dried_brine_lace
   - dried_kelp
   - dried_salt_buttons
@@ -4391,6 +4393,7 @@ MonoBehaviour:
   - scarlet_brinebrush
   - scarlet_brinebrush_branch
   - scarlet_dye
+  - shelf
   - shellgrit
   - shingle_gravel
   - silt_fan
@@ -4412,16 +4415,19 @@ MonoBehaviour:
   - starforged_tiller
   - staropal_shard
   - stone_rubble
+  - stool
   - storage_crate
   - stout_pole
   - sunmetal_bar
   - surface_pebbles
+  - table
   - tassel_trim
   - thornbrush
   - tide_kelp
   - tide_kelp_blade
   - tool_rack
   - trail_ration
+  - trap_hatch
   - violet_ink
   - warm_granite
   - water_flask
@@ -4429,12 +4435,14 @@ MonoBehaviour:
   - white_limestone
   - windglass
   - windglass_inlay
+  - wooden_bed
   - work_plank
   sprites:
   - {fileID: 21300000, guid: 0481b3110481b3110481b3110481b311, type: 3}
   - {fileID: 21300000, guid: 8dffbf7c8dffbf7c8dffbf7c8dffbf7c, type: 3}
   - {fileID: 21300000, guid: d5d6e747d5d6e747d5d6e747d5d6e747, type: 3}
   - {fileID: 21300000, guid: d4b8ee48d4b8ee48d4b8ee48d4b8ee48, type: 3}
+  - {fileID: 21300000, guid: 0df8bbbb91c769b4a87f60b969a63f69, type: 3}
   - {fileID: 21300000, guid: b5ecac1cb5ecac1cb5ecac1cb5ecac1c, type: 3}
   - {fileID: 21300000, guid: 0e8cd41f0e8cd41f0e8cd41f0e8cd41f, type: 3}
   - {fileID: 21300000, guid: c74a5ad9c74a5ad9c74a5ad9c74a5ad9, type: 3}
@@ -4504,6 +4512,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 7d9e775f4c094793a7b3ec8c4b638491, type: 3}
   - {fileID: 21300000, guid: 8cd43e938cd43e938cd43e938cd43e93, type: 3}
   - {fileID: 21300000, guid: 317a5b3a348a42069bfb2b4705d2e244, type: 3}
+  - {fileID: 21300000, guid: c158d2977e72dad4f9fcb3378805be10, type: 3}
   - {fileID: 21300000, guid: e8be2db9e8be2db9e8be2db9e8be2db9, type: 3}
   - {fileID: 21300000, guid: 4edb62964edb62964edb62964edb6296, type: 3}
   - {fileID: 21300000, guid: 36857ad536857ad536857ad536857ad5, type: 3}
@@ -4621,6 +4630,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: e52d2eeae52d2eeae52d2eeae52d2eea, type: 3}
   - {fileID: 21300000, guid: 8f9908958f9908958f9908958f990895, type: 3}
   - {fileID: 21300000, guid: 6ba666c06ba666c06ba666c06ba666c0, type: 3}
+  - {fileID: 21300000, guid: d593502593abc9d41a17a296b6e3bd5e, type: 3}
   - {fileID: 21300000, guid: d1567d14d1567d14d1567d14d1567d14, type: 3}
   - {fileID: 21300000, guid: b46e2924b46e2924b46e2924b46e2924, type: 3}
   - {fileID: 21300000, guid: 3dab198e3dab198e3dab198e3dab198e, type: 3}
@@ -4642,16 +4652,19 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 8dfad39758054d8eacb8d14e5eb71aca, type: 3}
   - {fileID: 21300000, guid: 1403709f1403709f1403709f1403709f, type: 3}
   - {fileID: 21300000, guid: 0a68630884ed49ec8d8aa16a7aa6ef6e, type: 3}
+  - {fileID: 21300000, guid: 02e67f9e56f5d104b9d55fe1a94893dc, type: 3}
   - {fileID: 21300000, guid: 7eb468fb7eb468fb7eb468fb7eb468fb, type: 3}
   - {fileID: 21300000, guid: eb4f7be7b6424a61820c3c740cc4d0de, type: 3}
   - {fileID: 21300000, guid: a957908e13184430b715e97574a22b13, type: 3}
   - {fileID: 21300000, guid: 58b26a5f58b26a5f58b26a5f58b26a5f, type: 3}
+  - {fileID: 21300000, guid: f2083f1e2b7cf3e43bd9589382f944ee, type: 3}
   - {fileID: 21300000, guid: 4a7f65164a7f65164a7f65164a7f6516, type: 3}
   - {fileID: 21300000, guid: a0a78721a0a78721a0a78721a0a78721, type: 3}
   - {fileID: 21300000, guid: 4d3cbf424d3cbf424d3cbf424d3cbf42, type: 3}
   - {fileID: 21300000, guid: e731cd63e731cd63e731cd63e731cd63, type: 3}
   - {fileID: 21300000, guid: a52816749abe4064bdedeb30fd013bae, type: 3}
   - {fileID: 21300000, guid: e6f839fce6f839fce6f839fce6f839fc, type: 3}
+  - {fileID: 21300000, guid: 7ccdf9f5e3b0a2246907d428a9530675, type: 3}
   - {fileID: 21300000, guid: 7d005f607d005f607d005f607d005f60, type: 3}
   - {fileID: 21300000, guid: 42e1ab1e42e1ab1e42e1ab1e42e1ab1e, type: 3}
   - {fileID: 21300000, guid: 06c6eec2eb634d6383ced7fa56da8b9a, type: 3}
@@ -4659,6 +4672,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 08d2240c08d2240c08d2240c08d2240c, type: 3}
   - {fileID: 21300000, guid: 23d8656823d8656823d8656823d86568, type: 3}
   - {fileID: 21300000, guid: cd6dafdecd6dafdecd6dafdecd6dafde, type: 3}
+  - {fileID: 21300000, guid: 7e51e256376e3524981ebe24dc5f680a, type: 3}
   - {fileID: 21300000, guid: e1f6c15ee1f6c15ee1f6c15ee1f6c15e, type: 3}
   atlasMaterial: {fileID: 2100000, guid: 4d5cd674d4ec742bfa27f01c9b1f16fe, type: 2}
   silhouettes:

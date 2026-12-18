@@ -36,6 +36,12 @@ namespace Blockiverse.Tests.EditMode
                     @"ResolveNetworkManagerOrNull\(\)\s*\?\?",
                 }),
             (
+                "Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Rest.cs",
+                new[]
+                {
+                    @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)",
+                }),
+            (
                 "Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.cs",
                 new[]
                 {

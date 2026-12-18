@@ -34,9 +34,10 @@ namespace Blockiverse.Npc
             var motion = a.kind.Motion();
             bool flying = motion == NpcMotion.Fly;
             bool startled = Visitor(a.Feet, 4, true, out var visitor);
-            bool land = flying && (Storm || a.kind == K.Reedwing && Wet ||
-                a.kind == K.Windcrest && !Morning || a.kind == K.LanternSwift && !Dusk ||
-                a.kind == K.Snowkite && WorldConstants.IsNight(phase));
+            if (!startled) startled = StartledByNoise(a, out visitor);
+            bool land = flying && (Storm || a.kind == K.Reedwing && (Wet || WorldConstants.IsNight(phase)) ||
+                a.kind == K.Windcrest && (!Morning || Wet) || a.kind == K.LanternSwift && !Dusk ||
+                a.kind == K.QuartzwingMoth && !Dusk || a.kind == K.Snowkite && WorldConstants.IsNight(phase));
             bool bask = a.kind == K.SiltbackTerrapin && WorldConstants.IsDay(phase) && !Wet && !startled;
             int period = a.kind switch
             {
@@ -46,7 +47,7 @@ namespace Blockiverse.Npc
                 K.LanternSwift or K.GlassMinnow => 6,
                 _ => 8
             };
-            bool perch = SolidBelow(a.Feet) || a.kind == K.Reedwing && At(world, Up(a.Feet, -1)) == B.Freshwater;
+            bool perch = SolidBelow(a.Feet) || a.kind == K.Reedwing && ReedPerch(a.Feet);
             if ((land && perch || bask && nav.Walkable(a.Feet)) && !startled)
             {
                 a.action = NpcAction.Rest;
@@ -107,16 +108,23 @@ namespace Blockiverse.Npc
                     if (land)
                     {
                         score += SolidBelow(q) ? 40 : -16 * dy;
-                        if (a.kind == K.Reedwing && At(world, Up(q, -1)) == B.Freshwater) score += 42;
+                        if (a.kind == K.Reedwing && ReedPerch(q)) score += 50;
+                        if (a.kind == K.Snowkite && RoofNear(q)) score += 9;
+                        if (a.kind == K.QuartzwingMoth) score -= LightAt(q) * 2;
                     }
                     else
                     {
                         // Tangent to the home circle, with vertical correction.
                         score += Math.Clamp((a.x - a.homeX) * dz - (a.z - a.homeZ) * dx, -4, 4);
                         score -= Math.Abs(q.Y - a.homeY) * 4;
-                        if (a.kind == K.Reedwing && At(world, Up(q, -1)) != B.Freshwater) score -= 22;
-                        if (a.kind == K.QuartzwingMoth) score -= Math.Abs(LightAt(q) - 9) * 2;
-                        if (a.kind == K.LanternSwift && q.Y < a.homeY - 2) continue;
+                        if (a.kind == K.Reedwing)
+                            score += At(world, Up(q, -1)) != B.Freshwater ? -22 : HasBed(Up(q, -2)) ? 9 : 0;
+                        if (a.kind == K.QuartzwingMoth) score -= Math.Abs(LightAt(q) - 6) * 3;
+                        if (a.kind == K.LanternSwift)
+                        {
+                            if (q.Y < a.homeY - 2) continue;
+                            score += Math.Min(10, LightAt(q)) * 2;
+                        }
                     }
                 }
                 else
@@ -127,9 +135,12 @@ namespace Blockiverse.Npc
                         K.SiltbackTerrapin when nav.Walkable(q) => bask ? 32 : -30,
                         K.SiltbackTerrapin => HasCover(floor, GardenKind.SiltFan) ? 12 : 2 * dy,
                         K.GlassMinnow when startled || LightAt(q) < 6 => -13 * dy,
-                        K.Duskfin => -LightAt(q) * 3,
-                        K.SaltfanShrimp => -(startled ? 12 : 3) * radius,
-                        K.Ribbonfin => HasCover(floor, GardenKind.BrookRibbon) ? 9 : 1,
+                        K.GlassMinnow => At(world, floor) == B.PaleSand ? 8 : 0,
+                        K.Duskfin => -LightAt(q) * 3 - (LightAt(a.Feet) > 7 ? 10 * dy : 0),
+                        K.SaltfanShrimp => (At(world, floor) == B.ShellgritBed ? 12 : 0) -
+                            (startled ? 12 : 3) * radius,
+                        K.Ribbonfin when startled => -14 * dy,
+                        K.Ribbonfin => (HasCover(floor, GardenKind.BrookRibbon) ? 9 : 1) + Math.Min(9, LightAt(q)),
                         K.KelpbackRay => HasCover(Up(q, -2), GardenKind.TideKelp) ? 7 : -Math.Abs(q.Y - a.homeY),
                         _ => 0
                     };
@@ -158,6 +169,10 @@ namespace Blockiverse.Npc
 
         bool SolidBelow(BlockPosition p) =>
             B.Default.TryGet(At(world, Up(p, -1)), out var b) && b.HasGroundCollider;
+
+        bool ReedPerch(BlockPosition p) =>
+            At(world, p) == B.Reedgrass || At(world, p) == B.SaltReed ||
+            At(world, Up(p, -1)) == B.Freshwater && HasBed(Up(p, -2));
 
         bool Forage(NpcActor a)
         {
@@ -188,6 +203,27 @@ namespace Blockiverse.Npc
                     a.action = Wet ? NpcAction.Graze : NpcAction.Rest;
                     a.nextMove = now + 44;
                 }
+                return true;
+            }
+            if (kind == K.Frostpad)
+            {
+                // Only the trailing member closes a gap. Both would otherwise trade
+                // places or spend every decision following one another.
+                foreach (var mate in actors)
+                    if (mate.kind == K.Frostpad && mate.id < a.id && Distance2(mate.Home, a.Home) <= 4 &&
+                        Distance2(mate.Feet, a.Feet) > 9 && Move(a, mate.Feet, NpcAction.Follow, 10)) return true;
+            }
+            bool denTime = kind switch
+            {
+                K.IroncrestIbex or K.Frostpad => WorldConstants.IsNight(phase),
+                K.MossbackHare or K.Brambleback => !Morning,
+                _ => false
+            };
+            if (denTime)
+            {
+                if (a.Feet != a.Home && !occupied.Contains(a.Home) && Move(a, a.Home, NpcAction.Walk, 14)) return true;
+                a.action = NpcAction.Rest;
+                a.nextMove = now + 32;
                 return true;
             }
             if (kind == K.IroncrestIbex)
@@ -224,8 +260,12 @@ namespace Blockiverse.Npc
                     K.Frostpad => block == B.FrostFern || block == B.SnowLichen,
                     _ => nav.Walkable(near) && (shelter ? LightAt(near) < 8 : nav.Shore(near, B.Freshwater))
                 };
-                if (!interesting) continue;
-                if (r > 1 && Move(a, near, NpcAction.Guide, 12)) return true;
+                if (!interesting || !nav.Clear(a.Feet, near)) continue;
+                if (r > 1)
+                {
+                    if (Move(a, near, NpcAction.Guide, 12)) return true;
+                    continue;
+                }
                 a.action = shelter ? NpcAction.Rest : kind == K.Brambleback ? NpcAction.Dig : NpcAction.Graze;
                 a.nextMove = now + 36;
                 a.facing = (byte)Facing(a.Feet, near, a.facing);

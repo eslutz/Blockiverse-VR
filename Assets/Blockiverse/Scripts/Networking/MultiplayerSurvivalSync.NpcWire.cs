@@ -13,7 +13,7 @@ namespace Blockiverse.Networking
         const string RequestMessage = "Blockiverse.Population.Request";
         const string ReplyMessage = "Blockiverse.Population.Reply";
         const string DamageMessage = "Blockiverse.Population.Damage";
-        const int ViewBytes = 16;
+        const int ViewBytes = 17;
         // Fixed fields plus five bytes of private social context per resident.
         static int HeaderBytes => 12 + 6 + 8 + 6 + 4 + 5 * NpcCatalog.PeopleCount + 1;
         readonly Dictionary<ulong, uint> npcSequences = new();
@@ -26,6 +26,8 @@ namespace Blockiverse.Networking
 
         void RegisterPopulationMessages(CustomMessagingManager messages)
         {
+            messages.RegisterNamedMessageHandler(RestRequest, ReceiveRestRequest);
+            messages.RegisterNamedMessageHandler(RestUpdate, ReceiveRestUpdate);
             messages.RegisterNamedMessageHandler(GardensMessage, ReceiveGardens);
             messages.RegisterNamedMessageHandler(ActorsMessage, ReceiveNpcSnapshot);
             messages.RegisterNamedMessageHandler(RequestMessage, ReceiveNpcRequest);
@@ -35,6 +37,8 @@ namespace Blockiverse.Networking
 
         void UnregisterPopulationMessages(CustomMessagingManager messages)
         {
+            messages.UnregisterNamedMessageHandler(RestRequest);
+            messages.UnregisterNamedMessageHandler(RestUpdate);
             messages.UnregisterNamedMessageHandler(GardensMessage);
             messages.UnregisterNamedMessageHandler(ActorsMessage);
             messages.UnregisterNamedMessageHandler(RequestMessage);
@@ -44,7 +48,7 @@ namespace Blockiverse.Networking
 
         bool ReadyForNpcs => HasHostInventorySnapshotForSession &&
             (chunkAuthoritySync == null || chunkAuthoritySync.HasHostGenerationSnapshotForSession) &&
-            worldManager?.GameMode == WorldGameMode.Survival && worldManager.World != null;
+            worldManager != null && worldManager.GameMode == WorldGameMode.Survival && worldManager.World != null;
 
         void SendNpcSnapshot(ulong client, NpcPlayer player)
         {
@@ -94,6 +98,7 @@ namespace Blockiverse.Networking
                 w.WriteByteSafe(a.Variant);
                 w.WriteByteSafe((byte)a.Hp);
                 w.WriteByteSafe(a.Flags);
+                w.WriteByteSafe(a.Furniture);
             }
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(ActorsMessage, client, w, NetworkDelivery.UnreliableSequenced);
         }
@@ -184,10 +189,13 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte variant);
                 r.ReadByteSafe(out byte hp);
                 r.ReadByteSafe(out byte flags);
+                r.ReadByteSafe(out byte furniture);
                 var feet = new BlockPosition(x, y, z);
                 if (id <= 0 || !npcIds.Add(id) || !world.Bounds.Contains(feet) || kind >= NpcCatalog.SpeciesCount ||
-                    action > (int)NpcAction.Celebrate || facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health || flags > 63) return;
-                npcBuffer.Add(new NpcView(id, (NpcKind)kind, feet, (NpcAction)action, facing, variant, hp, flags, light));
+                    action > (int)NpcAction.Sleep || !RestPlace.Valid(furniture, (NpcKind)kind) ||
+                    facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health ||
+                    !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags)) return;
+                npcBuffer.Add(new NpcView(id, (NpcKind)kind, feet, (NpcAction)action, facing, variant, hp, flags, light, furniture));
             }
             lastNpcSnapshot = tick;
             SurveyPoint = survey;

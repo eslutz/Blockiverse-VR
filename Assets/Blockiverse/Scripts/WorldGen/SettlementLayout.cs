@@ -102,6 +102,13 @@ namespace Blockiverse.WorldGen
                 sites.Add(name, feet, radius);
                 var stamp = new Stamp(world, feet);
                 stamp.Ground(sites, radius, name == WorldSites.Market);
+                foreach (var plan in SettlementBuilding.All)
+                {
+                    if (plan.Site != name) continue;
+                    plan.Register(sites, feet, radius);
+                    if (plan.IsHouse) stamp.House(plan);
+                    if (plan.Kind == SettlementBuilding.Structure.Inn) stamp.Inn();
+                }
                 if (name == WorldSites.Kiln)
                 {
                     // A broken chimney, abandoned hearth, and survey cellar. Leave a gap
@@ -129,9 +136,7 @@ namespace Blockiverse.WorldGen
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        stamp.House(side * 6, -6, B.WorkPlank, B.PrepBoard);
-                        if (side < 0) stamp.House(side * 6, 6, B.WhiteLimestone, B.Air);
-                        else stamp.Landing();
+                        if (side > 0) stamp.Landing();
                         stamp.Post(2 * side, -2 * side);
                         for (int x = 4; x <= 8; x++)
                         {
@@ -145,9 +150,6 @@ namespace Blockiverse.WorldGen
                 {
                     for (int column = -1; column <= 1; column++)
                     {
-                        if (column == 0) stamp.Inn();
-                        else stamp.House(column * 10, 10, B.FiredBrickBlock, column == -1 ? B.MendBench : B.BuildTable);
-                        stamp.House(column * 10, -10, B.WhiteLimestone, column == 1 ? B.ClayKiln : B.PrepBoard);
                         stamp.Post(column * 10 - 2, -5);
                         stamp.Post(column * 10 + 2, 5);
                     }
@@ -471,9 +473,11 @@ namespace Blockiverse.WorldGen
                 }
             }
 
-            public void House(int x, int z, BlockId wall, BlockId station)
+            public void House(SettlementBuilding plan)
             {
-                int door = z > 0 ? -2 : 2;
+                int x = plan.HouseX, z = plan.HouseZ;
+                int door = plan.HouseDoorOffset;
+                BlockId wall = plan.Wall;
                 for (int i = -2; i <= 2; i++)
                 for (int j = -2; j <= 2; j++)
                 {
@@ -496,7 +500,7 @@ namespace Blockiverse.WorldGen
                         for (int h = 0; h < rise; h++) Put(x + i, 3 + h, z + j, wall);
                 }
                 Put(x, 3, z, B.LumenLamp);
-                Put(x - 1, 0, z, station);
+                Put(x - 1, 0, z, plan.OriginalStation);
                 Put(x + 1, 0, z - door / 2, B.WorkPlank);
             }
         }

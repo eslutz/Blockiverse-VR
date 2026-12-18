@@ -4,7 +4,7 @@ using Blockiverse.WorldGen;
 
 namespace Blockiverse.Npc
 {
-    // Protocol 8 and fresh development saves. IDs on the wire index the catalog.
+    // Protocol 9 and fresh development saves. IDs on the wire index the catalog.
     public enum NpcFamily : byte { Resident, Worker, Land, Water, Air, Enemy }
 
     public enum NpcKind : byte
@@ -20,7 +20,7 @@ namespace Blockiverse.Npc
     public enum NpcAction : byte
     {
         Idle, Walk, Talk, Work, Rest, Graze, Follow, Dig, Warn, Watch, Stalk,
-        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate
+        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate, Sit, Sleep
     }
 
     public enum NpcRequest : byte
@@ -170,7 +170,7 @@ namespace Blockiverse.Npc
             NpcKind.KelpbackRay => NpcMotion.Ray,
             NpcKind.SaltfanShrimp => NpcMotion.Brine,
             NpcKind.RiftSkimmer => NpcMotion.Glide,
-            NpcKind.Sailbill => NpcMotion.Walk,
+            NpcKind.Sailbill => NpcMotion.Shorebird,
             _ => Get(kind).Family switch
             {
                 NpcFamily.Water => NpcMotion.Fresh,

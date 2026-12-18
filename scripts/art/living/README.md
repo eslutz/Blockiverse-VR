@@ -8,6 +8,7 @@ The Python scripts define the control points, painted surfaces, joint weights an
 
 ```sh
 python -B scripts/art/living/bake.py all
+python -B scripts/art/living/grips.py
 python -B scripts/art/living/bake.py kate_rowan --mesh-only
 python -B -m unittest discover -s scripts/art/living -v
 ```

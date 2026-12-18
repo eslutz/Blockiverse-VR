@@ -198,8 +198,9 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a.id != id || a.kind.Worker()) continue;
-                if (Distance2(a.Feet, player.Feet) > NpcCatalog.Reach * NpcCatalog.Reach ||
-                    !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.Feet, 0, 1, 0))) break;
+                var target = a.InteractionCell;
+                if (Distance2(target, player.Feet) > NpcCatalog.Reach * NpcCatalog.Reach ||
+                    !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(target, 0, 1, 0))) break;
                 p.seen |= 1UL << (int)a.kind;
                 if (request == NpcRequest.Strike)
                 {
@@ -210,6 +211,7 @@ namespace Blockiverse.Npc
                     Talk(a, player, p, request) : NpcResult.No("Keep your distance.");
                 if (result.Accepted)
                 {
+                    if (a.action is not (NpcAction.Sit or NpcAction.Sleep)) a.furniture = 0;
                     if (a.kind.Named())
                     {
                         var feelings = p.Feelings(a.kind);
@@ -256,6 +258,8 @@ namespace Blockiverse.Npc
                 if (!p.Done(NpcQuest.Windows)) return NpcResult.No("Help me light the inn first.");
                 if (!sites.TryInnBed(out var bed) || !WorldSites.UsableBed(world, bed))
                     return NpcResult.No("Check the bed by the back window. It needs a bedroll and room to stand.");
+                if (ReservedInnBed(bed, p.key) || ResidentUsing(bed) || PlayerUsing?.Invoke(bed) == true)
+                    return NpcResult.No(NpcLines.Unavailable(a.kind) + "\nThe room is taken. Try again when the bed is free.");
                 p.stayingAtInn = true;
                 return NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.\nRespawn at Bedroll now favors the inn. Check out with Owen to change back.");
             }
@@ -267,6 +271,8 @@ namespace Blockiverse.Npc
             }
             if (request == NpcRequest.Mend && a.kind == NpcKind.Bram)
             {
+                if (!a.workbench.Equipped() || !ReachableMendBench(a.Feet))
+                    return NpcResult.No(NpcLines.Unavailable(a.kind) + "\nMeet Bram at a Mend Bench with room to stand beside it.");
                 var repair = MendBenchRepair.TryRepair(ItemRegistry.Default, player.Bag, player.EquippedSlot, CraftingStation.MendBench);
                 if (repair.Succeeded) state.Apply(a.kind, Deed.Craft, day);
                 return repair.Succeeded ? NpcResult.Yes("Good as a new morning.", true) :

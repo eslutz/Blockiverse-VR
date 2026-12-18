@@ -89,6 +89,13 @@ namespace Blockiverse.Survival
         public static readonly ItemId PantryJar            = new("pantry_jar");
         public static readonly ItemId DeepLocker           = new("deep_locker");
         public static readonly ItemId Bedroll              = new("bedroll");
+        public static readonly ItemId Doorleaf             = new("doorleaf");
+        public static readonly ItemId TrapHatch            = new("trap_hatch");
+        public static readonly ItemId WoodenBed            = new("wooden_bed");
+        public static readonly ItemId Stool                = new("stool");
+        public static readonly ItemId Bench                = new("bench");
+        public static readonly ItemId Table                = new("table");
+        public static readonly ItemId Shelf                = new("shelf");
         public static readonly ItemId Campfire             = new("campfire");
         public static readonly ItemId ClayKiln             = new("clay_kiln");
         public static readonly ItemId BellowsForge         = new("bellows_forge");

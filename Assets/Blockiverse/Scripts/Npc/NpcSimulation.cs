@@ -15,7 +15,7 @@ namespace Blockiverse.Npc
         readonly VoxelWorld world;
         readonly WorldSites sites;
         readonly BlockPosition spawn;
-        readonly NpcNavigation nav;
+        readonly NpcNavigation nav, residentNav;
         readonly SurvivalBiomeResolver biomes;
         readonly INpcEnvironment environment;
         readonly List<NpcActor> actors = new(NpcCatalog.MaxActors);
@@ -43,6 +43,12 @@ namespace Blockiverse.Npc
         public event Action<string> ProfileChanged;
         public event Action<NpcPlayer, ItemStack, BlockPosition> Drop;
         public Func<NpcPlayer, BlockPosition, bool> RestoreKiln { get; set; }
+        public Func<BlockPosition, bool> OpenEntrance { get; set; }
+
+        bool CanOpenEntrance(BlockPosition p) =>
+            OpenEntrance != null && sites.IsPublicEntrance(p) &&
+            world.GetBlock(p) == BlockRegistry.Doorleaf &&
+            world.GetBlock(Offset(p, 0, 1, 0)) == BlockRegistry.DoorleafUpper;
 
         public NpcSimulation(VoxelWorld world, BlockRegistry blocks, WorldSites sites, BlockPosition spawn,
             INpcEnvironment environment, NpcSave save = null)
@@ -52,6 +58,7 @@ namespace Blockiverse.Npc
             this.environment = environment ?? throw new ArgumentNullException(nameof(environment));
             this.spawn = spawn;
             nav = new NpcNavigation(world, blocks ?? throw new ArgumentNullException(nameof(blocks)));
+            residentNav = new NpcNavigation(world, blocks) { CanOpenEntrance = CanOpenEntrance };
             biomes = new SurvivalBiomeResolver(world.Seed, world.Bounds.Height);
             lightProbe = LightAt;
             camp = Site(WorldSites.Shelter, spawn);
@@ -74,7 +81,21 @@ namespace Blockiverse.Npc
             foreach (var saved in save.actors)
             {
                 var a = saved.Copy();
-                a.action = NpcAction.Idle;
+                if (a.kind.Named() || a.kind.Worker())
+                    a.workbench = new NpcWorkshop(a.kind, day, a.workshop);
+                if (a.furniture == 0 || a.action is not (NpcAction.Sleep or NpcAction.Sit) ||
+                    !RestPlace.Usable(world, RestPlace.At(a.Feet, a.furniture & 15), a.action == NpcAction.Sleep) ||
+                    ResidentUsing(RestPlace.At(a.Feet, a.furniture & 15)))
+                {
+                    a.furniture = 0;
+                    a.action = NpcAction.Idle;
+                }
+                if (a.furniture >= 16)
+                {
+                    var surface = RestPlace.At(a.Feet, a.furniture >> 4);
+                    if (!world.Bounds.Contains(surface) || !Furniture.IsSurface(world.GetBlock(surface)) || ResidentUsing(surface))
+                        a.furniture &= 15;
+                }
                 a.target = null;
                 a.warningEnd = a.nextMove = a.nextDecision = 0;
                 a.darkSince = -1;
@@ -171,7 +192,12 @@ namespace Blockiverse.Npc
                 Populate();
                 populated = true;
             }
-            if (dawn) { day++; NewDay(); }
+            if (dawn)
+            {
+                day++;
+                NewDay();
+                foreach (var person in actors) person.workbench?.NewDay(day);
+            }
             GrowBeds();
             CheckVisit();
             if (players.Count == 0) return true;
@@ -229,7 +255,7 @@ namespace Blockiverse.Npc
                 // their destination. Sleeping and working actors stay coarse.
                 bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null);
                 a.nextDecision = now + (near || travelling ? Period : 40 + a.id % 20);
-                if (a.kind.Motion() != NpcMotion.Walk)
+                if (a.kind.Motion() is not (NpcMotion.Walk or NpcMotion.Shorebird))
                 {
                     // Never jump a sealed wall or move a stranded fish to another pond.
                     if (!nav.Passable(a.Feet, a.kind.Motion()))
@@ -240,7 +266,7 @@ namespace Blockiverse.Npc
                     else if (near) Steer(a);
                     continue;
                 }
-                if (!nav.Walkable(a.Feet) && !Relocate(a, a.Feet, 3)) continue;
+                if (!nav.Passable(a.Feet, a.kind.Motion()) && !Relocate(a, a.Feet, 3)) continue;
                 if (a.kind.Animal()) Tend(a, near);
                 else Routine(a, near);
             }
@@ -251,7 +277,7 @@ namespace Blockiverse.Npc
         {
             if (actors.Count >= NpcCatalog.MaxActors) return null;
             BlockPosition feet = near;
-            if (kind.Motion() == NpcMotion.Walk)
+            if (kind.Motion() == NpcMotion.Walk || kind == NpcKind.Sailbill && radius > 0)
             {
                 if (!nav.FindFloor(near, radius, out feet, occupied)) return null;
             }
@@ -262,6 +288,7 @@ namespace Blockiverse.Npc
                 variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % kind.AppearanceCount())
             };
             if (kind.Worker()) a.variant = LocalAppearance(a, a.variant);
+            if (kind.Named() || kind.Worker()) a.workbench = new NpcWorkshop(kind, day, default);
             if (kind.Animal() || kind.Hostile()) a.facing = InitialHeading(kind, feet);
             actors.Add(a);
             occupied.Add(feet);
@@ -299,7 +326,7 @@ namespace Blockiverse.Npc
             WildGardens();
             if (!sites.TryFind(WorldSites.Shelter, out _)) return;
             Add(NpcKind.Nell, camp);
-            Add(NpcKind.Bram, Offset(market, -10, 0, 9));
+            Add(NpcKind.Bram, Offset(market, -10, 0, 10));
             Add(NpcKind.Iri, Offset(yard, -2, 0, 1));
             Add(NpcKind.Della, Offset(village, 4, 0, 0));
             Add(NpcKind.Clara, Offset(market, 10, 0, -9));
@@ -310,7 +337,7 @@ namespace Blockiverse.Npc
             Add(NpcKind.Ben, dock);
             // One post per trade. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
-            Add(NpcKind.Lamptender, Offset(camp, 2, 0, -2));
+            Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));
             Add(NpcKind.Caretaker, Offset(village, 6, 0, 0));
             Add(NpcKind.Baker, Offset(village, -6, 0, -6));
             Add(NpcKind.Pondkeeper, Offset(landing, -2, 0, 0));
@@ -358,6 +385,7 @@ namespace Blockiverse.Npc
         bool Relocate(NpcActor a, BlockPosition at, int radius)
         {
             if (!nav.FindFloor(at, radius, out var p, occupied)) return false;
+            a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
             a.stuck = 0;
@@ -398,7 +426,9 @@ namespace Blockiverse.Npc
             // the light on the creature itself is never throttled.
             bool waiting = escape && a.action == NpcAction.Cower && a.stuck > 0;
             int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
-            if (!nav.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
+            var walk = a.kind.Named() || a.kind.Worker() ? residentNav : nav;
+            if ((escape || action != NpcAction.Walk || !TryWalkHint(a, goal, out var next)) &&
+                !walk.Next(a.Feet, goal, out next, occupied, escape ? lightProbe : null, budget,
                 escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;
@@ -417,6 +447,17 @@ namespace Blockiverse.Npc
 
         void StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration)
         {
+            // Search never mutates the world. Open both panels through the
+            // host only at the threshold and verify the live result before entry.
+            if ((a.kind.Named() || a.kind.Worker()) && world.GetBlock(next) == BlockRegistry.Doorleaf &&
+                (Distance2(a.Feet, next) != 1 || !CanOpenEntrance(next) ||
+                 !OpenEntrance(next) || !nav.Walkable(next)))
+            {
+                a.action = NpcAction.Watch;
+                a.nextMove = now + duration;
+                return;
+            }
+            a.furniture = 0;
             occupied.Remove(a.Feet);
             occupied.Add(next);
             a.facing = (byte)Facing(a.Feet, next, a.facing);

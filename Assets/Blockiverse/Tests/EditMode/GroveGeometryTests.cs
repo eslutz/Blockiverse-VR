@@ -128,7 +128,17 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(mesh, Is.SameAs(foliage));
                 }
                 if (block.Id == BlockRegistry.Campfire)
-                    Assert.That(height, Is.EqualTo(.375f));
+                {
+                    Assert.That(height, Is.EqualTo(6f / 16), "Players stand on the logs, never on the flames.");
+                    Assert.That(foliage.Vertices.Max(p => p.y) - origin.Y, Is.EqualTo(10f / 16),
+                        "The passable flame must remain visible above the logs when particles are culled.");
+                    Assert.That(foliage.Normals.Count, Is.EqualTo(foliage.Vertices.Count));
+                    int count = solid.Vertices.Count + foliage.Vertices.Count;
+                    // The OBJ exporter and inventory renderer need the entire fixture in one mesh.
+                    mesh = ChunkMeshBuilder.Build(world, registry, default, out _, out _, combineFixtureVisuals: true);
+                    Assert.That(mesh.Vertices.Count, Is.EqualTo(count));
+                    Assert.That(mesh.Vertices.Max(p => p.y) - origin.Y, Is.EqualTo(10f / 16));
+                }
                 if (block.Id == BlockRegistry.Glowwick)
                     Assert.That(height, Is.EqualTo(.75f));
                 if (block.Id == BlockRegistry.Snowpack || block.Id == BlockRegistry.SnowBlock)

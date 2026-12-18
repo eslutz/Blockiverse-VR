@@ -140,6 +140,15 @@ namespace Blockiverse.Npc
         public NpcKind kind;
         public NpcAction action;
         public byte facing, variant;
+        // Low nibble is the seat or pillow, high nibble is the prop surface.
+        // Both are adjacent to the standing cell. Zero means no claim.
+        public byte furniture;
+        public NpcWorkshopState workshop;
+        [NonSerialized] internal NpcWorkshop workbench;
+        [NonSerialized] internal byte workVisual;
+        [NonSerialized] internal BlockPosition failedPlace;
+        [NonSerialized] internal long retryPlace;
+        [NonSerialized] internal bool arrivedHome;
         public string owner;
         public bool following, fleeing, young, stay, pasture;
         public int fedDay = -1, gatheredDay = -1, birthDay = -1, pairedDay = -10, dueDay = -1;
@@ -147,6 +156,7 @@ namespace Blockiverse.Npc
         public long restUntil, endTrip;
         // A pending hit or target is never replayed after a save/reconnect.
         [NonSerialized] public long nextMove, nextDecision, warningEnd, darkSince = -1, memoryUntil, nextCall, lastMoved;
+        [NonSerialized] public long guardResumeTick;
         [NonSerialized] public string target, activityPlayer;
         [NonSerialized] public long activityUntil;
         [NonSerialized] public NpcRequest activity;
@@ -166,19 +176,26 @@ namespace Blockiverse.Npc
             set { homeX = value.X; homeY = value.Y; homeZ = value.Z; }
         }
         public bool Tamed => kind.Domestic() && feeds >= 2 && !string.IsNullOrEmpty(owner);
+        public BlockPosition InteractionCell => RestPlace.At(Feet, furniture & 15);
 
         public NpcActor Copy()
         {
             var actor = (NpcActor)MemberwiseClone();
+            actor.workshop = workbench == null ? workshop.Copy() : workbench.Save();
+            actor.workbench = null;
+            actor.workVisual = 0;
             // In-memory snapshots must have the same boundaries as JSON. In
             // particular, loading never resumes a telegraphed hit or an old target.
             actor.target = actor.activityPlayer = null;
             actor.activityUntil = 0;
             actor.activity = default;
             actor.nextMove = actor.nextDecision = actor.warningEnd = actor.memoryUntil = 0;
-            actor.nextCall = actor.lastMoved = actor.stuck = 0;
+            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.stuck = 0;
             actor.darkSince = -1;
             actor.intent = actor.lastSeen = default;
+            actor.failedPlace = default;
+            actor.retryPlace = 0;
+            actor.arrivedHome = false;
             actor.retreat = default;
             actor.commute = null;
             return actor;
@@ -231,7 +248,9 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a == null || a.id < 1 || a.id >= nextId || !ids.Add(a.id) ||
-                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Celebrate ||
+                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Sleep ||
+                    !RestPlace.Valid(a.furniture, a.kind) ||
+                    !a.workshop.Valid(a.kind, day) ||
                     !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
                     a.restUntil < 0 || a.endTrip < 0 || a.fedDay < -1 || a.fedDay > day || a.gatheredDay < -1 ||
                     a.gatheredDay > day || a.birthDay < -1 || a.birthDay > day || a.pairedDay > day ||
@@ -264,23 +283,30 @@ namespace Blockiverse.Npc
         public readonly NpcKind Kind;
         public readonly NpcAction Action;
         public readonly BlockPosition Feet;
-        public readonly byte Facing, Variant, Flags, Light;
+        public readonly byte Facing, Variant, Flags, Light, Furniture;
         public bool Mine => (Flags & 1) != 0;
         public bool Tamed => (Flags & 2) != 0;
         public bool Young => (Flags & 4) != 0;
         public bool Following => (Flags & 8) != 0;
         public bool Fed => (Flags & 16) != 0;
         public bool Ready => (Flags & 32) != 0;
+        public bool AtWorkshop => (Flags & 64) != 0;
+        public BlockPosition InteractionCell => RestPlace.At(Feet, Furniture & 15);
+        public bool FinishedBatch => (Flags & 128) != 0;
+
+        public static bool ValidWorkFlags(NpcKind kind, NpcAction action, byte flags) =>
+            flags < 64 || action == NpcAction.Work && (kind is NpcKind.Clara or NpcKind.Bram) && (flags & 64) != 0;
 
         // The host derives the look from the saved world day. No random roll on load or join.
         public NpcView(NpcActor a, string key, int day, byte light) : this(a.id, a.kind, a.Feet, a.action, a.facing,
             a.kind.ChangesHair() ? (byte)(day % a.kind.AppearanceCount()) : a.variant, a.hp,
             (byte)((!string.IsNullOrEmpty(key) && a.owner == key ? 1 : 0) | (a.Tamed ? 2 : 0) |
             (a.young ? 4 : 0) | (a.following ? 8 : 0) | (a.fedDay == day ? 16 : 0) |
-            (a.Tamed && !a.young && a.fedDay == day && a.gatheredDay != day ? 32 : 0)), light) { }
+            (a.Tamed && !a.young && a.fedDay == day && a.gatheredDay != day ? 32 : 0) |
+            (a.action == NpcAction.Work && a.activityPlayer == null ? a.workVisual : 0)), light, a.furniture) { }
 
         public NpcView(int id, NpcKind kind, BlockPosition feet, NpcAction action, byte facing, byte variant, int hp, byte flags,
-            byte light = 15)
+            byte light = 15, byte furniture = 0)
         {
             Id = id;
             Kind = kind;
@@ -291,6 +317,7 @@ namespace Blockiverse.Npc
             Hp = hp;
             Flags = flags;
             Light = light;
+            Furniture = furniture;
         }
     }
 

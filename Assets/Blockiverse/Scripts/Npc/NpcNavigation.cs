@@ -4,7 +4,7 @@ using Blockiverse.Voxel;
 
 namespace Blockiverse.Npc
 {
-    public enum NpcMotion { Walk, Fly, Fresh, Brine, FreshBank, BrineBank, Ray, Glide }
+    public enum NpcMotion { Walk, Fly, Fresh, Brine, FreshBank, BrineBank, Ray, Glide, Shorebird }
 
     // One scratch space per host. No baked navigation mesh in a mineable world.
     public sealed partial class NpcNavigation
@@ -14,6 +14,9 @@ namespace Blockiverse.Npc
         static readonly int[] Dz = { 1, 0, -1, 0 };
         readonly VoxelWorld world;
         readonly BlockRegistry registry;
+        // Only resident path searches can plan through a public entrance.
+        // Visibility, ordinary walkability and animal searches stay physical.
+        internal Func<BlockPosition, bool> CanOpenEntrance;
         readonly Dictionary<BlockPosition, int> visited;
         readonly Node[] nodes;
         readonly int[] heap;
@@ -146,6 +149,8 @@ namespace Blockiverse.Npc
             next = Offset(from, dx, 0, dz);
             if (Math.Abs(dx) + Math.Abs(dz) != 1) return false;
             if (Walkable(next)) return true;
+            if (CanOpenEntrance != null && CanOpenEntrance(next) &&
+                registry.Get(world.GetBlock(Offset(next, 0, -1, 0))).HasGroundCollider) return true;
             if (Open(Offset(from, 0, 2, 0)) && Walkable(Offset(next, 0, 1, 0)))
             {
                 next = Offset(next, 0, 1, 0);

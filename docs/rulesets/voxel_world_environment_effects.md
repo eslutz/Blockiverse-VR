@@ -314,14 +314,19 @@ Minimums:
 
 The 0–15 sky/block light model above is the simulation's light level — what crop growth reads
 (`SampleAirLight`, an axis-probe max of sky and emissive, unchanged by anything below) and what
-this section otherwise governs. Separately, the voxel renderer bakes a **per-face RGB occlusion
-channel** purely for how shadows look, and the two must not be confused: nothing in §5.1–5.4 depends
-on it, and it never feeds back into gameplay light levels.
+this section otherwise governs. The renderer bakes per-face RGBA data independently of the
+simulation. Changes to that data never feed back into gameplay light levels.
 
-Each face bakes three channels: **R** sky exposure (floor 0 — sealed rooms are black, tunnels fade
-to 0 by 12 blocks; `_BakedLightFloor` is the one tuning knob if true black proves unplayable on
-device), **G** emitter reach (a voxel line-of-sight ray from the face to each candidate emitter in
-range), **B** self-emission. The shader gates the sun/moon/ambient terms by R.
+**R** carries sky exposure. Sealed rooms are black and tunnels fade to zero by 12 blocks.
+`_BakedLightFloor` controls the minimum value. **G** carries binary emitter reach from voxel
+line-of-sight tests. **B** carries self-emission. **A** carries the strength and warm or cool
+tint of the strongest visible placed source. The shader gates the sun, moon and ambient by R.
+
+Nearby surfaces retain a small indirect light pool even if URP drops the source from a chunk's
+light list. The pool takes over from the realtime lighting between 8 and 22 metres. Use a
+component-wise maximum before tone mapping to prevent double illumination. Campfires have a
+depth-tested flame core in the chunk mesh. Bright cores gain contrast with distance before
+weather fog applies. Neither the pool nor the core uses a realtime light slot.
 
 **Each punctual light (glowwick, campfire, lumen lamp, etc.) gets exactly one occlusion term, never
 two:**

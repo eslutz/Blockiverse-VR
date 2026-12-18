@@ -2,6 +2,35 @@
 
 Use a fresh Survival world. [Player route](../living-settlements/README.md) · [Mechanics and limits](../rulesets/voxel_living_settlements_ruleset.md) · [Printable guide](../living-settlements/People-of-Blockiverse.pdf)
 
+## Offline acceptance
+
+Start with the [resident workday](resident-workday.md) and the
+[conversation scenarios](resident-benchmark.md). Run `NpcKnowledgeTests`,
+`NpcDialogueTests` and the Boot walk in `NpcPlayModeTests`. With the relay
+unavailable, meet Nell, start her task, select **Ask → Your past → Tell me more**
+and return via **Back → Journal**. Check that the selected answer changes and
+that the reward still needs an explicit turn-in. Repeat after leaving range,
+during rain, at night and after the quest. Check both partners' introductions
+before asking about their first walk.
+
+Follow the [cast instructions](../../scripts/npc_dialogue/README.md) and
+[ordinary package checks](private-voice-pilot.md#offline-alpha). Reject an
+incomplete recording report even if all existing clips and timings pass.
+Development captions let reviewers exercise questions while takes are pending.
+Keep the signed package receipt separate from distribution and wearer results.
+
+## Workshop, night and furniture checks
+
+Compare compact seeds `6401`, `2` and `4` for three roof profiles and furniture arrangements at the lodge, inn and repair workshop. Repeat the first seed after the others and compare all the blocks. Verify that neighboring houses differ, Owen’s three lantern markers face glass, and Bram can sit at a table and find a pillow in each workshop. Check the rain hoods from the street, then walk through the lodge in both directions. Look for contrasting ridge directions above the two Glassway stalls.
+
+Run `SettlementInteriorTests` for all three sizes of seed 6401, two compact regression worlds, both integer seed limits and six reproducible random worlds. Inspect the generated floors, perimeter walls, roofs, workstations, tables and inn bedroll. Walk from each threshold to each seat and pillow. Trace both directions on every staircase and check all three blocks of jump clearance. Verify that a second traveler can pass a worker at the bench and reach the far side of the room. Check the storage crate in the inn cellar and both upstairs beds. The replay check removes a seat and closes the workshop before regenerating the seed. Bram must reopen both panels at the threshold without replacing the seat. A separate check follows him from the street to the dining seat and then to bed.
+
+Use a fresh Survival world with seed 6401. Watch Clara from the eastern stall. Check the two sand firings, pane firing and shelf. Interrupt the kiln by using it, reload between firings and remove the shelf. Check Bram's mallet and repair at a bench, then repeat with the bench missing. Watch the stock, durability and player bag throughout. Inspect the lamp, journal, pencil and basket when a person sits, sleeps, stands or loses a table. Check near and distant poses after pooling.
+
+Run EditMode filters `ResidentDutyTests;WorkshopTests;SettlementWalkHintsTests;FurnitureTests;LightingCycleEditModeTests;CommuteTests`. Run PlayMode filters `PlayerSeatUseRequiresClearanceAndReleasesOnRemoval;SoloSleepStopsWhenInterruptedAndReachesTheFirstDawnTick;SleepWaitsForLateGuestAndWakingPlayerAndReplaysEveryTick;GuestDoorEditIsSingleUseAndReplicatesBothPanels;LightingCyclePlayModeTests`. Repeat on a dedicated host, disconnect a sleeper and compare weather, crops, water and station progress at dawn. Interrupt one bed with water, a hit and an early wake. Rejoin during the wait.
+
+In clear night air view a campfire and lamps from 64 m with over 24 closer emitters. Approach and retreat with a held wick, check both eyes, cover the source and extinguish it. Check that the surface glow persists when the point light changes owner. Compare with a storm. Record 72 Hz frame stability and p95 extra host CPU on the NPC tick with 64 actors. Target 0.5 ms or less. Keep the optional native navigation trial off by default pending those measurements.
+
 ## Repeatable checks
 
 Run the repository’s Unity preflight in [CLAUDE.md](../../CLAUDE.md) first. Use the pinned Unity editor, a working graphics device and a desktop OpenXR simulator. For local Windows runs, set `XR_RUNTIME_JSON` to the installed Meta XR Simulator runtime manifest in the test process. Do not change system-wide OpenXR settings. Select an isolated workspace and a separate player profile for each participant.
@@ -119,6 +148,18 @@ The camera records 1280 × 720 at 30 fps. Each shot writes interleaved stereo fl
 | nell_alder.png | `7d85fb4833ce8e3bf565ef1f72804be7465c88265e84aee95266766e1621c72d` |
 | owen_brook.png | `45055b54101d329e0ba4c42c6dc0acaa1a66074dc30a6f9d18377a4e6f4d991f` |
 | tess_marsh.png | `64ba6b450c559bc979d3b3289006ab57fb152cb9ae33348107cab7f1ed7460b6` |
+
+## Local findings on 2026-12-18
+
+Unity 6000.7.0f1 passed 2,485 EditMode and 347 PlayMode tests with graphics and the Meta XR Simulator. All ten test assemblies were discovered. The three-player sleep check covered a late arrival, an early wake and equal tick counts and weather at dawn. The workshop checks covered all 20 resident and worker roles, an interrupted glass firing across a save, a missing repair station and finite supplies. The held inventory preview now initializes the renderer before sampling pixels. The campfire flame remains visible above the collision surface of the logs.
+
+The first development APK caught an Android phone vibration permission from Unity Behavior’s App UI dependency. The bootstrapper now excludes it. All 2,486 EditMode tests passed with the extra permission case. An isolated build with the pinned Meta package files and local editor integrations excluded produced an ARM64 development APK. Its v2 signature, four-byte alignment and all 21 URP resources passed verification. The final permissions were `INTERNET` and `ACCESS_NETWORK_STATE`. These checks do not measure on-device performance.
+
+The offline checks passed 95 dialogue tests, including an ephemeral HTTPS loopback with a fake provider, and 32 art tests. The generated Field Guide matched 349 entries and 141 recipes. The contextual comparison ran only in preview. No credits were used.
+
+For Linux, use a fresh build output directory. Meta’s build hook tries to copy `RuntimeActionBindings.json` without overwriting a previous copy. Check the reported error count even if the editor exits successfully.
+
+The dedicated server keeps Unity Behavior and excludes App UI’s desktop runtime, preloaded settings and GTK library. With networking disabled, the new player mounted read-only in a local container started, saved a fresh world, stopped, reloaded the world and stopped cleanly. Check the startup logs for missing scripts, mismatched settings and native library errors on both runs. A successful save alone missed those issues during development.
 
 ## Local findings on 2026-12-16
 

@@ -1055,11 +1055,15 @@ namespace Blockiverse.Tests.EditMode
                 "Every renderable block must map to a positive-area atlas tile.");
 
             // Flow cells intentionally render with their family's source tile (flowing water
-            // reads as water). Deposits intentionally share the snowpack surface. Every other
-            // renderable block must own a distinct tile.
+            // reads as water). Deposits share snowpack, composite furniture uses
+            // pack-specific wood and bedding. Other blocks still own distinct tiles.
             BlockDefinition[] nonFlowBlocks = renderableBlocks
-                .Where(block => !FluidBlocks.IsFlow(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0)
+                .Where(block => !FluidBlocks.IsFlow(block.Id) && BlockRegistry.SnowDepth(block.Id) == 0 &&
+                    !Furniture.IsWoodwork(block.Id))
                 .ToArray();
+            foreach (var piece in renderableBlocks.Where(block => Furniture.IsWoodwork(block.Id)))
+                Assert.That(BlockVisualAtlas.GetTileRect(piece.Id), Is.EqualTo(BlockVisualAtlas.GetTileRect(
+                    Furniture.IsBed(piece.Id) ? BlockRegistry.Bedroll : BlockRegistry.WorkPlank)), piece.Name);
             Rect[] nonFlowRects = nonFlowBlocks
                 .Select(block => BlockVisualAtlas.GetTileRect(block.Id))
                 .ToArray();
@@ -1080,7 +1084,7 @@ namespace Blockiverse.Tests.EditMode
         public void VisualAtlasRejectsRenderableBlocksWithoutTileMapping()
         {
             BlockRegistry registry = BlockRegistry.CreateDefault();
-            registry.Register(new BlockDefinition(new BlockId(99), "test_missing_tile", "Missing Tile", BlockCategory.Crafted, isSolid: true, isRenderable: true));
+            registry.Register(new BlockDefinition(new BlockId(999), "test_missing_tile", "Missing Tile", BlockCategory.Crafted, isSolid: true, isRenderable: true));
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() =>
                 BlockVisualAtlas.ValidateRenderableBlockCoverage(registry));

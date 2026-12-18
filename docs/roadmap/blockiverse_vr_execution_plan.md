@@ -2235,11 +2235,36 @@ Quest readability and comfort validation passes.
 
 ## Living settlements and the remaining survival expansion
 
-The [first population pass](../rulesets/voxel_living_settlements_ruleset.md) covers
-settlements, companion animals, light-sensitive encounters, field gear, private
-journals and shared host simulation. This is an implementation milestone. The
-physical Quest performance and comfort checks remain release gates. Broader
-difficulty settings, status effects, biomes and dungeons remain future work.
+The [living settlements milestone](../rulesets/voxel_living_settlements_ruleset.md)
+covers daily work for ten residents and ten trades, shared furniture, group sleep,
+animal routines and light-sensitive encounters. The host runs Unity Behavior for
+residents and validates actions against the live world. Gameplay works offline.
+Start with [Nell's workday](../testing/resident-workday.md) and use the same
+[three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
+
+1. **Offline Alpha.** Ship protocol 9 for both clients and servers. Keep authored
+   interactions available offline. Require all ten residents' new recordings,
+   timing, approvals and packaged keys before release. Both Quest workflows
+   check this. Eric reviews the change before a merge can trigger distribution.
+2. **Freeze the source.** After the signed Alpha passes package checks, use its
+   workflow receipt to identify the exact source commit and content digests.
+   Start two independent pilot branches from that commit. Track channel status,
+   automated checks and Eric's separate wearer sessions independently.
+3. **OpenAI pilot.** Compare the local cast with text replies against native
+   Realtime in one owner-only package with a shared spending limit.
+4. **Local pilot.** Compare PersonaPlex and a modular local stack. Only the
+   existing Meta eligibility check may go online before entry. Keep speech,
+   memory and models local. Block external traffic for the whole visit and end
+   the visit if renewed eligibility is needed.
+
+The proposed app suffixes are `.openaipilot` (USB 8749) and
+`.personaplexpilot` (8748). Confirm each is free before provisioning.
+Leave older Voice and Realtime installations, profiles and tunnels alone.
+
+Before release, [check the workshops, distant lights and sleep on Quest](../testing/living-settlements.md#workshop-night-and-furniture-checks)
+and measure the optional Unity AI Navigation trial against voxel routing. Keep
+the trial off by default until it matches route reliability and fits the frame budget.
+Broader difficulty settings, status effects, biomes and dungeons remain future work.
 
 ### Deliverable
 

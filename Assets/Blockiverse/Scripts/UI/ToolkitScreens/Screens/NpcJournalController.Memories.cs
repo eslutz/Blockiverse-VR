@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
 using Blockiverse.Npc;
 using UnityEngine;
 using UnityEngine.UIElements;

@@ -44,6 +44,27 @@ namespace Blockiverse.Networking
         bool configured;
 
         public event Action<int> Ticked;
+        internal bool Sleeping { get; set; }
+
+        // Sleep advances the same absolute ticks as ordinary play. Jumping
+        // the clock would bypass weather draws, crops, station heat and fluids.
+        public int AdvanceSleep(int budget, long limit = long.MaxValue, Func<bool> stillSleeping = null)
+        {
+            EnsureConfigured();
+            int elapsed = 0;
+            // For a peer the authoritative endpoint also resolves fractional
+            // frame offsets which straddle dawn by a single tick.
+            while (elapsed < budget && totalElapsedTicks < limit &&
+                   (limit != long.MaxValue || !IsDay(normalizedTime) && !BlockiverseRuntimeState.IsGamePaused &&
+                    timeScale > 0 && (stillSleeping == null || stillSleeping())))
+            {
+                totalElapsedTicks++;
+                normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
+                elapsed++;
+                Ticked?.Invoke(1);
+            }
+            return elapsed;
+        }
 
         public float DayLengthSeconds => dayLengthSeconds;
         public float NormalizedTime => normalizedTime;
@@ -82,6 +103,7 @@ namespace Blockiverse.Networking
         // A creative time jump or a frozen cycle is local to the world being edited.
         public void ResetForWorld(long ticks)
         {
+            Sleeping = false;
             EnsureConfigured();
             startNormalizedOffset = initialPhase;
             timeScale = initialScale;
@@ -143,7 +165,7 @@ namespace Blockiverse.Networking
 
         void Update()
         {
-            AdvanceRuntime(Time.deltaTime);
+            if (!Sleeping) AdvanceRuntime(Time.deltaTime);
         }
 
         static float Normalize(float value)

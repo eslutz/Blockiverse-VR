@@ -1,5 +1,6 @@
 """Negative controls for the paired Quest recording and pilot checks."""
 
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -7,6 +8,14 @@ from io import BytesIO
 from pathlib import Path
 
 import check_resident_builds as check
+
+
+def key(name):
+    return struct.pack("<I", len(name)) + name + bytes(-len(name) % 4)
+
+
+def entry(name, object_id):
+    return key(name) + struct.pack("<iq", 4, object_id)
 
 
 class ResidentBuildTests(unittest.TestCase):
@@ -18,8 +27,12 @@ class ResidentBuildTests(unittest.TestCase):
                 path.parent.mkdir(parents=True)
                 path.touch()
             keys = check.audio_keys(root)
-        blob = b"\0Speech/nell_alder/abc123\0FieldSounds/tuftback\0"
-        check.check_index(blob, keys)
+        def index(old=b"", new=b""):
+            return entry(b"Speech/nell_alder/abc123".replace(old, new), 1) + entry(
+                b"FieldSounds/tuftback".replace(old, new), 2
+            )
+
+        check.check_index(index(), keys)
         for old, new in (
             (b"abc123", b"bc1234"),
             (b"tuftback", b"veilpaw"),
@@ -29,19 +42,91 @@ class ResidentBuildTests(unittest.TestCase):
                 self.subTest(key=old),
                 self.assertRaisesRegex(ValueError, "Missing 1, stale 1"),
             ):
-                check.check_index(blob.replace(old, new), keys)
+                check.check_index(index(old, new), keys)
 
-    def test_a_stale_or_missing_mouth_track_bank_fails(self):
+    def test_clip_must_be_a_complete_unique_unity_key_with_a_valid_reference(self):
+        clip = b"speech/nell_alder/abc123"
+        field = b"fieldsounds/tuftback"
+        expected = [{clip}, {field}]
+        # The binary IDs 65 and 97 alias each other if case folding changes pointer bytes.
+        check.check_index(entry(clip, 65) + entry(field, 97), expected)
+        for bad in (
+            entry(b"other" + clip, 1), entry(clip + b"-v2", 1), entry(clip + b"/extra", 1),
+            entry(clip, 1) + entry(clip, 3), entry(clip, 0), entry(clip, 2),
+            entry(clip, 1)[:-1], b"\xff" * 4 + entry(clip, 1)[4:],
+        ):
+            with self.subTest(key=bad), self.assertRaises(ValueError):
+                check.check_index(entry(field, 2) + bad, expected)
+
+    def test_all_active_cues_stories_and_motion_must_match_packed_text_assets(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            key = b"People/speech_timing"
-            bank = b"BVM1current"
-            (root / "resources.assets").write_bytes(b"prefix" + bank + b"suffix")
-            check.check_motion(root, key, bank)
-            with self.assertRaisesRegex(ValueError, "reviewed timing"):
-                check.check_motion(root, key, b"BVM1older")
-            with self.assertRaisesRegex(ValueError, "Missing speech"):
-                check.check_motion(root, b"other", bank)
+            root = Path(folder).resolve()
+            files = {
+                "performances.txt": b"nell_alder/abc123 Grateful nod\r\n",
+                "stories.json": b'{"version":1}\n',
+                "speech_timing.bytes": b"BVM1current\r\n",
+            }
+            speech = {b"speech/nell_alder/abc123"}
+            paths, objects = set(), {}
+            for filename, content in files.items():
+                (root / filename).write_bytes(content)
+                name = Path(filename).stem.encode()
+                path = b"people/" + name
+                paths.add(path)
+                if filename == "performances.txt":
+                    content = content.replace(b"\r\n", b"\n")
+                objects[path] = key(name) + struct.pack("<I", len(content)) + content
+
+            assets = root / "resources.assets"
+            packed = b"".join(objects.values())
+            assets.write_bytes(packed)
+            check.check_cast_assets(root, paths, speech, root)
+            with self.assertRaisesRegex(ValueError, "active speech"):
+                check.check_cast_assets(root, paths, {b"speech/nell_alder/changed"}, root)
+            for path, obj in objects.items():
+                with self.subTest(key=path), self.assertRaisesRegex(ValueError, "Missing People"):
+                    check.check_cast_assets(root, paths - {path}, speech, root)
+                assets.write_bytes(packed.replace(obj, obj[:-1] + b"X"))
+                with self.subTest(stale=path), self.assertRaisesRegex(ValueError, "stale packaged"):
+                    check.check_cast_assets(root, paths, speech, root)
+                assets.write_bytes(packed)
+
+    def test_private_data_in_unpacked_resources_is_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / "resources.assets").write_bytes(b"ordinary")
+            (root / "globalgamemanagers.assets").write_bytes(b"NpcStoryInvite")
+            check.check_ordinary_resources(root)
+            for name in ("sharedassets0.assets", "globalgamemanagers.assets"):
+                path = root / name
+                path.write_bytes(b"prefab\x00https://127.0.0.1:8746/v1/talk")
+                with self.subTest(name=name), self.assertRaisesRegex(ValueError, "private dialogue data"):
+                    check.check_ordinary_resources(root)
+                path.unlink()
+
+    def test_ordinary_rejects_isolated_invite_relay_and_microphone_residue(self):
+        for name, payload in (
+            ("classes2.dex", b"Ldev/blockiverse/pilot/PilotMicrophone;"),
+            (check.METADATA, b"NpcStoryInvite"),
+            (check.METADATA, b"https://127.0.0.1:8746/v1/talk"),
+            (check.METADATA, b"https://api.openai.com"),
+            (check.METADATA, b"NpcDuplexBuffer"),
+            ("assets/story-invite.json", b"{}"),
+            ("assets/.env.npc-voice.local", b"fixture"),
+            ("assets/pilot.sqlite3", b"fixture"),
+            ("assets/weights.onnx", b"fixture"),
+        ):
+            with self.subTest(entry=name, payload=payload), zipfile.ZipFile(BytesIO(), "w") as apk:
+                apk.writestr(check.PAYLOAD, b"")
+                apk.writestr("classes.dex", b"normal")
+                metadata = b"NpcRelationshipState"
+                if name == check.METADATA:
+                    metadata += payload
+                else:
+                    apk.writestr(name, payload)
+                apk.writestr(check.METADATA, metadata)
+                with self.assertRaises(ValueError):
+                    check.check_code(apk, private=False)
 
     def test_private_code_is_complete_or_absent(self):
         for mask in range(8):

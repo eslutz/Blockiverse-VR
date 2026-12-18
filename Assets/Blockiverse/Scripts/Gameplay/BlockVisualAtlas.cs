@@ -176,6 +176,20 @@ namespace Blockiverse.Gameplay
             { BlockRegistry.Brine.Value,              0x4A },
             { BlockRegistry.Emberflow.Value,          0x4B },
             { BlockRegistry.Bedroll.Value,            0x4C },
+            // Composite fixtures use wood and bedding tiles from the active pack.
+            // The catalog square uses the predominant material of each fixture.
+            { BlockRegistry.Doorleaf.Value, 0x1D },
+            { BlockRegistry.TrapHatch.Value, 0x1D },
+            { BlockRegistry.WoodenBed.Value, 0x4C },
+            { BlockRegistry.Stool.Value, 0x1D },
+            { BlockRegistry.Bench.Value, 0x1D },
+            { BlockRegistry.Table.Value, 0x1D },
+            { BlockRegistry.Shelf.Value, 0x1D },
+            { BlockRegistry.WoodenBedFoot.Value, 0x4C },
+            { BlockRegistry.DoorleafUpper.Value, 0x1D },
+            { BlockRegistry.DoorleafOpen.Value, 0x1D },
+            { BlockRegistry.DoorleafUpperOpen.Value, 0x1D },
+            { BlockRegistry.TrapHatchOpen.Value, 0x1D },
             { BlockRegistry.MirrorPane.Value,         0x4D },
             // Vegetation additions. Indices mirror the BLOCKS list in generate-art-assets.py; the
             // two lists are hand-maintained mirrors of each other, so they drift silently.

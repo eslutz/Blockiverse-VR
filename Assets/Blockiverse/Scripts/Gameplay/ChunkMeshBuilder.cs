@@ -163,7 +163,8 @@ namespace Blockiverse.Gameplay
             out ChunkMeshData fluidMesh,
             out ChunkMeshData foliageMesh,
             VoxelSkyLightMap skyLight = null,
-            VoxelEmitterIndex emitters = null)
+            VoxelEmitterIndex emitters = null,
+            bool combineFixtureVisuals = false)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -253,11 +254,24 @@ namespace Blockiverse.Gameplay
                             if (VoxelEmitterIndex.WickUnderFluid(world, position, definition.Id))
                                 selfEmission = 0f;
                             float sky = VoxelLightSampler.SampleSkyExposure(world, registry, position, skyLight: skyLight);
+                            float fixturePool = 0f;
                             float reach = selfEmission > 0f ? 0f : emitters == null ? 1f :
-                                VoxelLightSampler.SampleOmnidirectionalEmitterReach(world, registry, position, nearbyEmitters);
-                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach);
+                                VoxelLightSampler.SampleEmitterReach(world, registry, position, default, nearbyEmitters, out fixturePool);
+                            var fixture = new FixtureMesh(vertices, triangles, uvs, colors, position, sky, reach, fixturePool);
                             faceCount += fixture.Draw(definition.Id, selfEmission,
                                 LightSupport(world, registry, position, definition.Id));
+                            if (definition.Id == BlockRegistry.Campfire && selfEmission > 0f)
+                            {
+                                // Only the logs support players. Keep the always-visible flame in the
+                                // depth-tested passable mesh, with no ray or teleport target. Held
+                                // models and inventory art use a single render mesh without physics.
+                                if (combineFixtureVisuals)
+                                    faceCount += fixture.DrawFlame(selfEmission);
+                                else
+                                    foliageFaceCount += new FixtureMesh(foliageVertices, foliageTriangles,
+                                        foliageUvs, foliageColors, position, sky, reach, fixturePool)
+                                        .DrawFlame(selfEmission, foliageNormals);
+                            }
                             continue;
                         }
 
@@ -274,11 +288,12 @@ namespace Blockiverse.Gameplay
                             // SampleEmitterReach reject every emitter at or below the plant before
                             // line-of-sight is even tested, so a torch on the ground beside a bush
                             // would leave it unlit.
+                            float foliagePool = 0f;
                             float ownReach = emitters == null
                                 ? 1.0f
-                                : VoxelLightSampler.SampleOmnidirectionalEmitterReach(
-                                    world, registry, position, nearbyEmitters);
-                            Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission);
+                                : VoxelLightSampler.SampleEmitterReach(
+                                    world, registry, position, default, nearbyEmitters, out foliagePool);
+                            Color foliageColor = VoxelLightSampler.ToVertexColor(ownSky, ownReach, selfEmission, foliagePool);
 
                             if (snow != 0)
                             {
@@ -349,13 +364,14 @@ namespace Blockiverse.Gameplay
                                 ? depthFade * VoxelLightSampler.SampleSkyExposure(
                                     world, registry, lightCell, skyLight: skyLight)
                                 : depthFade;
+                            float pool = 0f;
                             float emitterReach = emitters == null
                                 ? 1.0f
                                 : foundLitCell
                                     ? depthFade * VoxelLightSampler.SampleEmitterReach(
-                                        world, registry, lightCell, NeighborOffsets[face], nearbyEmitters)
+                                        world, registry, lightCell, NeighborOffsets[face], nearbyEmitters, out pool)
                                     : 0.0f;
-                            Color vertexColor = VoxelLightSampler.ToVertexColor(skyExposure, emitterReach, selfEmission);
+                            Color vertexColor = VoxelLightSampler.ToVertexColor(skyExposure, emitterReach, selfEmission, depthFade * pool);
 
                             if (isFluid)
                             {

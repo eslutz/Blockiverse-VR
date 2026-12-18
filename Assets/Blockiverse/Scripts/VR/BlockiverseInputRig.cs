@@ -170,7 +170,8 @@ namespace Blockiverse.VR
             ResolveModifierActive(PlaceModifierToggleEnabled, placeModifierHeld, placeModifierToggled);
         public UnityEvent BlockEditingTogglePressed => blockEditingTogglePressed;
         public bool SprintActive => ResolveModifierActive(SprintToggleEnabled, sprintHeld, sprintToggled);
-        public bool CrouchActive => ResolveModifierActive(CrouchToggleEnabled, crouchHeld, crouchToggled);
+        internal bool Sitting { get; set; }
+        public bool CrouchActive => Sitting || ResolveModifierActive(CrouchToggleEnabled, crouchHeld, crouchToggled);
 
         /// <summary>
         /// The crouch button as a raw hold, ignoring the crouch-toggle comfort setting.
@@ -757,6 +758,8 @@ namespace Blockiverse.VR
                 ? playerBodyManipulator.CrouchCapsuleHeightMeters
                 : BlockiversePlayerBodyManipulator.DefaultCrouchCapsuleHeight;
             float targetDrop = crouching ? Mathf.Max(0.0f, standingHeight - crouchHeight) : 0.0f;
+            if (Sitting && origin.Camera != null)
+                targetDrop = Mathf.Clamp(origin.CameraInOriginSpaceHeight + appliedCrouchCameraDrop - .82f, 0, 1.4f);
 
             if (Mathf.Approximately(targetDrop, appliedCrouchCameraDrop))
                 return;

@@ -21,8 +21,10 @@ namespace Blockiverse.Npc
         WalkRoute planning;
         const int RouteNodes = 4096;
         int routeBudget;
+        internal bool RouteBusy => planning != null || routeBudget == 0;
 
-        internal NpcNavigation ForCommuters() => new(world, registry, RouteNodes);
+        internal NpcNavigation ForCommuters() =>
+            new(world, registry, RouteNodes) { CanOpenEntrance = this.CanOpenEntrance };
 
         internal void BeginRoadTick(long tick, HashSet<BlockPosition> occupied)
         {
@@ -113,9 +115,14 @@ namespace Blockiverse.Npc
 
         bool Commute(NpcActor actor, BlockPosition destination)
         {
+            if (TryWalkHint(actor, destination, out var hint))
+            {
+                StepTo(actor, hint, NpcAction.Walk, 10);
+                return true;
+            }
             if (roads == null)
             {
-                roads = nav.ForCommuters();
+                roads = residentNav.ForCommuters();
                 roads.BeginRoadTick(now, occupied);
             }
             if (!roads.Route(actor, destination, now, occupied, out var step)) return false;

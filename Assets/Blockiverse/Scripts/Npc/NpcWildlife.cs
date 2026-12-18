@@ -66,7 +66,8 @@ namespace Blockiverse.Npc
             }
             foreach (var other in actors)
             {
-                if (!other.kind.Hostile() || other.fleeing || Distance2(a.Feet, other.Feet) > 100) continue;
+                if (!other.kind.Hostile() || other.fleeing || Distance2(a.Feet, other.Feet) > 100 ||
+                    !nav.Clear(a.Feet, other.Feet)) continue;
                 // A snail withdraws into its shell. It cannot outrun a predator
                 // with the same three-cell dash used by grazing animals.
                 if (a.kind == NpcKind.GloamSnail)
@@ -78,11 +79,28 @@ namespace Blockiverse.Npc
                 if (a.kind == NpcKind.Chimehorn)
                 {
                     a.facing = (byte)Facing(a.Feet, other.Feet);
-                    a.action = NpcAction.Warn;
-                    a.nextMove = now + 40;
+                    // Ring once per sighting. Stay turned toward a lingering threat
+                    // without repeating the audio cue every time the AI wakes.
+                    a.action = a.action is NpcAction.Warn or NpcAction.Watch ? NpcAction.Watch : NpcAction.Warn;
+                    a.nextMove = now + (a.action == NpcAction.Warn ? 24 : 12);
                     return;
                 }
+                if (a.kind == NpcKind.Sailbill && PaddleAway(a, other.Feet)) return;
                 Move(a, Offset(a.Feet, 3 * Math.Sign(a.x - other.x), 0, 3 * Math.Sign(a.z - other.z)), NpcAction.Retreat, 8);
+                return;
+            }
+            if (StartledByNoise(a, out var sound))
+            {
+                a.facing = (byte)Facing(a.Feet, sound, a.facing);
+                if (a.kind == NpcKind.GloamSnail) a.action = NpcAction.Cower;
+                else if (a.kind == NpcKind.Chimehorn) a.action = NpcAction.Watch;
+                else
+                {
+                    var away = Offset(a.Feet, 3 * Math.Sign(a.x - sound.X), 0, 3 * Math.Sign(a.z - sound.Z));
+                    if (Move(a, away, NpcAction.Retreat, 12)) return;
+                    a.action = NpcAction.Watch;
+                }
+                a.nextMove = now + 24;
                 return;
             }
             // Nocturnal danger takes precedence over bedding down. In
@@ -90,6 +108,8 @@ namespace Blockiverse.Npc
             if (Forage(a)) return;
             if (WorldConstants.IsNight(phase))
             {
+                if (a.kind == NpcKind.Sailbill && !a.following && a.Feet != a.Home &&
+                    Move(a, a.Home, NpcAction.Walk, 16)) return;
                 a.action = NpcAction.Rest;
                 return;
             }
@@ -116,13 +136,52 @@ namespace Blockiverse.Npc
             a.nextMove = now + 24 + a.id % 20;
         }
 
+        // React to the impact, not the miner's later position. Repeated
+        // strikes leave a quiet interval for feeding, and pets keep orders.
+        bool StartledByNoise(NpcActor a, out BlockPosition sound)
+        {
+            sound = default;
+            if (a.Tamed || a.nextCall > now || noise.Count == 0) return false;
+            int best = 37;
+            for (int i = 0; i < players.Count; i++)
+            {
+                string key = players[i].Key;
+                if (!noiseExpiry.TryGetValue(key, out long until) || until < now) continue;
+                var strike = noise[key];
+                int d = Distance2(a.Feet, strike);
+                if (d >= best || d > 9 && !nav.Clear(a.Feet, strike)) continue;
+                best = d;
+                sound = strike;
+            }
+            if (best > 36) return false;
+            a.nextCall = now + 100;
+            return true;
+        }
+
+        bool PaddleAway(NpcActor bird, BlockPosition threat)
+        {
+            var best = bird.Feet;
+            int distance = Distance2(best, threat);
+            for (int direction = 0; direction < 4; direction++)
+            {
+                if (!nav.Neighbor(bird.Feet, direction, NpcMotion.Shorebird, out var q) ||
+                    occupied.Contains(q) || world.GetBlock(q) != BlockRegistry.Freshwater ||
+                    Distance2(q, threat) <= distance) continue;
+                best = q;
+                distance = Distance2(q, threat);
+            }
+            if (best == bird.Feet) return false;
+            StepTo(bird, best, NpcAction.Retreat, 8);
+            return true;
+        }
+
         // Choose a clump of forage, walk all the way to it, then stay for
         // several bites. Attention and travel no longer alternate every cell.
         void BrowsePatch(NpcActor a)
         {
             int pace = a.kind == NpcKind.Tuftback ? 20 : a.kind == NpcKind.Sailbill ? 16 : 12;
             if (a.action == NpcAction.Walk && a.intent != default && a.intent != a.Feet &&
-                a.memoryUntil > now && !occupied.Contains(a.intent) && nav.Walkable(a.intent) &&
+                a.memoryUntil > now && !occupied.Contains(a.intent) && nav.Passable(a.intent, a.kind.Motion()) &&
                 Move(a, a.intent, NpcAction.Walk, pace)) return;
 
             uint roll = Roll(851, a.id);
@@ -133,7 +192,11 @@ namespace Blockiverse.Npc
                     uint choice = Roll(856 + i, a.id);
                     var goal = Offset(a.Feet, (int)(choice % 7) - 3, 0, (int)(choice / 7 % 7) - 3);
                     if (Distance2(goal, a.Home) > (a.pasture ? 16 : 36) || Distance2(goal, a.Feet) < 4 ||
-                        occupied.Contains(goal) || NearAny(goal, 1) || !nav.Walkable(goal)) continue;
+                        occupied.Contains(goal) || NearAny(goal, 1) || !nav.Passable(goal, a.kind.Motion())) continue;
+                    if (a.kind == NpcKind.Sailbill && world.GetBlock(goal) != BlockRegistry.Freshwater &&
+                        !nav.Shore(goal, BlockRegistry.Freshwater)) continue;
+                    if (a.kind == NpcKind.Tuftback && world.GetBlock(Offset(goal, 0, -1, 0)) != BlockRegistry.MeadowTurf)
+                        continue;
                     bool crowded = false;
                     foreach (var peer in actors)
                         if (a != peer && peer.kind == a.kind && Distance2(peer.Feet, goal) < 4)

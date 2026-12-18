@@ -27,6 +27,10 @@ namespace Blockiverse.Voxel
     public sealed class VoxelWorld
     {
         readonly BlockId[] blocks;
+        // Sparse and derived. No scan of the world when a resident changes shifts.
+        readonly HashSet<BlockPosition> restPlaces = new();
+        public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
+        static bool RestPlace(BlockId id) => Furniture.IsSeat(id) || id == BlockRegistry.Bedroll || id == BlockRegistry.WoodenBed;
         readonly Dictionary<BlockPosition, BlockChange> changedBlocks = new();
 
         // Per-block state (save schema v1). SPARSE on purpose: the overwhelming majority of blocks
@@ -101,15 +105,40 @@ namespace Blockiverse.Voxel
 
         public void SetBlock(BlockPosition position, BlockId block, bool trackChange)
         {
+            if (WriteCell(position, block, trackChange, out var change))
+                BlockChanged?.Invoke(change);
+        }
+
+        // The authority preflights both cells. Apply an ordered edit as one operation so
+        // even the first mesh, light or navigation callback sees the entire fixture.
+        // Do not use this for snapshot loading or world generation (already per cell).
+        public void ApplyPlayerEdit(BlockChange edit, bool trackChange)
+        {
+            bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
+            if (!paired)
+                paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            if (paired) EnsureInBounds(other);
+            bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange, out var change);
+            BlockChange companion = default;
+            bool secondary = paired && WriteCell(other, next, trackChange, out companion);
+            if (primary) BlockChanged?.Invoke(change);
+            if (secondary) BlockChanged?.Invoke(companion);
+        }
+
+        bool WriteCell(BlockPosition position, BlockId block, bool trackChange, out BlockChange change)
+        {
             EnsureInBounds(position);
 
             int index = ToIndex(position);
             BlockId previous = blocks[index];
 
+            change = new BlockChange(position, previous, block);
             if (previous == block)
-                return;
+                return false;
 
             blocks[index] = block;
+            if (RestPlace(previous)) restPlaces.Remove(position);
+            if (RestPlace(block)) restPlaces.Add(position);
 
             // The block here changed, so any state the OLD block carried is stale. Without this a
             // player-placed (persistent) leaf that is broken and replaced would hand its exemption
@@ -117,12 +146,9 @@ namespace Blockiverse.Voxel
             // nobody set on it.
             blockStates.Remove(position);
 
-            var change = new BlockChange(position, previous, block);
-
             if (trackChange)
                 RecordChangedBlock(change);
-
-            BlockChanged?.Invoke(change);
+            return true;
         }
 
         public ChunkCoordinate GetChunkCoordinate(BlockPosition position)
@@ -276,8 +302,9 @@ namespace Blockiverse.Voxel
                 throw new ArgumentNullException(nameof(world));
 
             BlockId previous = world.GetBlock(Position);
-            world.SetBlock(Position, NewBlock);
-            appliedChange = new BlockChange(Position, previous, NewBlock);
+            var change = new BlockChange(Position, previous, NewBlock);
+            world.ApplyPlayerEdit(change, trackChange: true);
+            appliedChange = change;
             return appliedChange.Value;
         }
 
@@ -288,7 +315,7 @@ namespace Blockiverse.Voxel
             if (!appliedChange.HasValue)
                 throw new InvalidOperationException("Cannot undo a block command before it has executed.");
 
-            world.SetBlock(Position, appliedChange.Value.PreviousBlock);
+            world.ApplyPlayerEdit(new BlockChange(Position, NewBlock, appliedChange.Value.PreviousBlock), trackChange: true);
         }
     }
 }

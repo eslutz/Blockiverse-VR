@@ -12,6 +12,7 @@ namespace Blockiverse.Gameplay
     //                       outside a wall, or above the ground, lighting the far side)
     //   B = self-emission  (the block's own emissive level / 15, so a torch stays visible in
     //                       the dark it creates)
+    //   A = light pool on nearby surfaces even without a realtime light slot.
     // SampleAirLight keeps its original max(sky, emissive) contract on the 0–15 gameplay scale;
     // crop growth reads it and tests pin it.
     public static class VoxelLightSampler
@@ -173,94 +174,70 @@ namespace Blockiverse.Gameplay
             return Mathf.Lerp(CaveMinimumLight, CaveEntranceLight, openness);
         }
 
-        // 1 if any emitter in `emitters` is within its range of the face, in front of it, and has
-        // an unobstructed straight line to it; otherwise 0. `airPosition` is the air cell the face
-        // looks into and `faceNormal` points from the solid block into that cell.
-        public static float SampleEmitterReach(
-            VoxelWorld world,
-            BlockRegistry registry,
-            BlockPosition airPosition,
-            BlockPosition faceNormal,
-            IReadOnlyList<BlockPosition> emitters)
+        // Both paths share one visibility test. A default normal samples at the cell centre
+        // with no backface rejection for cross-quad plants and fixtures.
+        public static float SampleEmitterReach(VoxelWorld world, BlockRegistry registry,
+            BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters) =>
+            SampleEmitterReach(world, registry, airPosition, faceNormal, emitters, out _);
+
+        public static float SampleOmnidirectionalEmitterReach(VoxelWorld world, BlockRegistry registry,
+            BlockPosition cell, IReadOnlyList<BlockPosition> emitters) =>
+            SampleEmitterReach(world, registry, cell, default, emitters, out _);
+
+        // Keep the binary reach for URP. The signed pool is the strongest visible contribution,
+        // positive for firelight, negative for cool lamps and luminous minerals. Taking the max
+        // avoids overexposure around a lake of Emberflow or a dense row of lamps.
+        public static float SampleEmitterReach(VoxelWorld world, BlockRegistry registry,
+            BlockPosition airPosition, BlockPosition faceNormal, IReadOnlyList<BlockPosition> emitters,
+            out float pool)
         {
             using (s_SampleEmitterReachMarker.Auto())
             {
+                pool = 0f;
                 if (world == null || registry == null || emitters == null || emitters.Count == 0)
-                    return 0.0f;
+                    return 0f;
 
                 BlockDefinition[] defs = registry.CachedDefinitions;
                 var normal = new Vector3(faceNormal.X, faceNormal.Y, faceNormal.Z);
-                // The face plane sits between the solid block and airPosition; its centre is the
-                // air cell's centre pulled back half a block against the normal.
-                Vector3 facePoint = new Vector3(airPosition.X + 0.5f, airPosition.Y + 0.5f, airPosition.Z + 0.5f)
-                                    - normal * (0.5f - FaceRayEpsilon);
-
+                Vector3 sample = new Vector3(airPosition.X + .5f, airPosition.Y + .5f, airPosition.Z + .5f)
+                                 - normal * (.5f - FaceRayEpsilon);
+                bool directional = faceNormal != default;
+                float reach = 0f;
+                float best = 0f;
+                float cutoff = MaxEmitterReachDistance * MaxEmitterReachDistance;
                 for (int i = 0; i < emitters.Count; i++)
                 {
                     BlockPosition emitter = emitters[i];
-                    BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(emitter));
-                    if (definition.EmissiveLight <= 0)
+                    Vector3 point = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
+                    Vector3 delta = point - sample;
+                    float d2 = delta.sqrMagnitude;
+                    if (d2 > cutoff || (directional && Vector3.Dot(delta, normal) <= 0f))
                         continue;
 
-                    Vector3 lightPoint = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
-                    Vector3 toLight = lightPoint - facePoint;
-
-                    // Behind the face: the realtime light's N·L is zero there anyway.
-                    if (Vector3.Dot(toLight, normal) <= 0.0f)
+                    BlockId id = world.GetBlock(emitter);
+                    float level = GetDefinition(registry, defs, id).EmissiveLight;
+                    if (level <= 0f || d2 > (level + 1f) * (level + 1f))
                         continue;
 
-                    float reach = definition.EmissiveLight + 1.0f;
-                    if (toLight.sqrMagnitude > reach * reach)
+                    float attenuation = Mathf.Max(0f, 1f - d2 / (level * level));
+                    float strength = level / MaxEmissiveLevel * attenuation * attenuation / (1f + .28f * d2);
+                    bool cool = id == BlockRegistry.LumenLamp || id == BlockRegistry.LumenQuartzCluster ||
+                        id == BlockRegistry.StaropalGeode;
+                    // Equal brightness uses warm first, independent of index insertion order.
+                    if (reach != 0f && (strength < best || (strength == best && (cool || pool >= 0f))))
+                        continue;
+                    if (!HasLineOfSight(world, registry, defs, sample, point, emitter))
                         continue;
 
-                    if (HasLineOfSight(world, registry, defs, facePoint, lightPoint, emitter))
-                        return 1.0f;
+                    reach = 1f;
+                    best = strength;
+                    pool = cool ? -best : best;
+                    // Even a level 15 source cannot beat this beyond this distance. Skip
+                    // world/registry reads and further DDA walks for weaker candidates.
+                    if (best > 0f)
+                        cutoff = Mathf.Min(cutoff, (1f / best - 1f) / .28f);
                 }
-
-                return 0.0f;
-            }
-        }
-
-        // Emitter reach for geometry that has no face direction — cross-quad foliage, which is two
-        // intersecting planes occupying a whole cell rather than a face on its boundary.
-        //
-        // The directional overload above rejects any emitter behind the face plane before testing
-        // line of sight. Feeding it a plant's own cell with an arbitrary normal therefore discards
-        // every emitter at or below the plant: a torch set on the ground beside a bush would leave
-        // it black. Here the cell centre is the sample point and there is no rejection half-space,
-        // so reach depends only on distance and occlusion.
-        public static float SampleOmnidirectionalEmitterReach(
-            VoxelWorld world,
-            BlockRegistry registry,
-            BlockPosition cell,
-            IReadOnlyList<BlockPosition> emitters)
-        {
-            using (s_SampleEmitterReachMarker.Auto())
-            {
-                if (world == null || registry == null || emitters == null || emitters.Count == 0)
-                    return 0.0f;
-
-                BlockDefinition[] defs = registry.CachedDefinitions;
-                var samplePoint = new Vector3(cell.X + 0.5f, cell.Y + 0.5f, cell.Z + 0.5f);
-
-                for (int i = 0; i < emitters.Count; i++)
-                {
-                    BlockPosition emitter = emitters[i];
-                    BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(emitter));
-                    if (definition.EmissiveLight <= 0)
-                        continue;
-
-                    Vector3 lightPoint = new Vector3(emitter.X, emitter.Y, emitter.Z) + EmitterLightOffset;
-
-                    float reach = definition.EmissiveLight + 1.0f;
-                    if ((lightPoint - samplePoint).sqrMagnitude > reach * reach)
-                        continue;
-
-                    if (HasLineOfSight(world, registry, defs, samplePoint, lightPoint, emitter))
-                        return 1.0f;
-                }
-
-                return 0.0f;
+                return reach;
             }
         }
 
@@ -333,13 +310,15 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
-        public static Color ToVertexColor(float skyExposure, float emitterReach, float selfEmission)
+        public static Color ToVertexColor(float skyExposure, float emitterReach, float selfEmission, float pool = 0f)
         {
             return new Color(
                 Mathf.Clamp01(skyExposure),
                 Mathf.Clamp01(emitterReach),
                 Mathf.Clamp01(selfEmission),
-                1.0f);
+                // Both endpoints decode to darkness, preserving ordinary opaque meshes
+                // (alpha one). Leave room between the two tints after byte quantisation.
+                pool < 0f ? -.48f * pool : 1f - .48f * pool);
         }
 
         static bool HasSkyAccess(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs, BlockPosition airPosition, VoxelSkyLightMap skyLight)
