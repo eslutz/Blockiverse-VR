@@ -227,7 +227,16 @@ namespace Blockiverse.Gameplay
                     voice.Filter.cutoffFrequency = voice.CurrentCutoff;
             }
 
-            SetLevel(voice.Source, ResolveVolume(cue, voice.Level));
+            float level = ResolveVolume(cue, voice.Level);
+            // Persistent sound leaking from the speakers can mask the pause
+            // between turns. Ambience already fades in ResolveVolume. Keep
+            // submersion, lava, thunder and other warnings at normal gain.
+            if (feedbackSettings != null && cue is
+                (BlockiverseAudioCue.RainLightLoop or BlockiverseAudioCue.RainHeavyLoop or
+                 BlockiverseAudioCue.SnowWindLoop or BlockiverseAudioCue.WaterfallLoop or
+                 BlockiverseAudioCue.TorchLoop or BlockiverseAudioCue.CampfireLoop))
+                level *= feedbackSettings.BackgroundLoopScale;
+            SetLevel(voice.Source, level);
         }
 
         static void SetLevel(AudioSource source, float level)
