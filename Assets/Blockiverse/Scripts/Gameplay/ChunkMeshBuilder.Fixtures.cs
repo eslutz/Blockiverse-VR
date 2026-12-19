@@ -17,6 +17,16 @@ namespace Blockiverse.Gameplay
         // to another small fixture, a thin snow cap or an open patch of water.
         internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
         {
+            if (light == BlockRegistry.Bench)
+            {
+                foreach (var direction in NeighborOffsets)
+                {
+                    var neighbor = cell + direction;
+                    if (direction.Y == 0 && world.Bounds.Contains(neighbor) &&
+                        world.GetBlock(neighbor) == BlockRegistry.Table) return direction;
+                }
+                return default;
+            }
             // Both panels take their alignment from the same pair of jambs.
             if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
             {
@@ -104,8 +114,8 @@ namespace Blockiverse.Gameplay
                 int first = positions.Count;
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
-                if (support != default && !Furniture.IsDoor(id)) Mount(id, support, dark);
-                if (Furniture.IsWoodwork(id)) DrawWoodwork(id, support.Z != 0);
+                if (support != default && !Furniture.IsWoodwork(id)) Mount(id, support, dark);
+                if (Furniture.IsWoodwork(id)) DrawWoodwork(id, support);
                 else if (SurfaceFind(id)) DrawFind(id);
                 else if (Furnishing(id)) DrawFurniture(id);
                 else if (id == BlockRegistry.Campfire)

@@ -13,6 +13,21 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class SettlementInteriorTests : INpcEnvironment
     {
+        [TestCase(1, 0)]
+        [TestCase(-1, 0)]
+        [TestCase(0, 1)]
+        [TestCase(0, -1)]
+        public void BenchBackStaysOppositeTheTable(int x, int z)
+        {
+            var room = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 6401);
+            room.SetBlock(new BlockPosition(3, 1, 3), B.Bench);
+            room.SetBlock(new BlockPosition(3 + x, 1, 3 + z), B.Table);
+            var mesh = Blockiverse.Gameplay.ChunkMeshBuilder.Build(room, B.Default, default);
+            var back = mesh.Vertices.Where(v => v.y > 1.8f).ToArray();
+            Assert.That(back, Is.Not.Empty);
+            Assert.That(back.All(v => (v.x - 3.5f) * x + (v.z - 3.5f) * z < 0), Is.True);
+        }
+
         public int LightAt(BlockPosition p) => 15;
 
         [TestCase(128, 6401)]

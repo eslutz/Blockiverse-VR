@@ -71,9 +71,9 @@ namespace Blockiverse.UI
 
         internal void PlaceConversation(bool consent)
         {
-            distanceMeters = 1.09f;
-            verticalOffsetMeters = consent ? -.32f : -.47f;
-            pitchDegrees = consent ? 16f : 23f;
+            distanceMeters = consent ? .96f : .86f;
+            verticalOffsetMeters = consent ? -.41f : -.48f;
+            pitchDegrees = consent ? 23f : 29f;
             Recenter();
         }
 

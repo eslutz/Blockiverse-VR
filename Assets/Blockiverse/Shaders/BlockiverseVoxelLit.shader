@@ -475,7 +475,7 @@ Shader "Blockiverse/Voxel Lit"
                 half3 tint = input.color.a < .5h ? half3(.53h, .83h, 1.0h) : half3(1.0h, .47h, .13h);
                 // Preserve mobile hand lights where there is no fixed light to fade to.
                 additional = max(additional * (1.0h - distant * saturate(pool * 80.0h)),
-                    tint * pool * lerp(.35h, 1.55h, distant));
+                    tint * pool * lerp(.85h, 1.55h, distant));
 
                 // URP's punctual attenuation is rcp(distanceSqr) with no near clamp, and an emitter
                 // sits only ~0.5-0.9 m from the faces of its own block, so raw attenuation reaches

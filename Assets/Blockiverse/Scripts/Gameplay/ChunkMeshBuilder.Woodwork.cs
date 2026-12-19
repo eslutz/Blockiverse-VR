@@ -9,12 +9,25 @@ namespace Blockiverse.Gameplay
         {
             // All coordinates in sixteenths. The mesh is also the physical collider,
             // so an open panel keeps a hittable edge without blocking the doorway.
-            void DrawWoodwork(BlockId id, bool alongZ)
+            void DrawWoodwork(BlockId id, BlockPosition support)
             {
                 if (Furniture.IsDoor(id))
                 {
-                    DrawPanel(id, alongZ);
+                    DrawPanel(id, support.Z != 0);
                     return;
+                }
+
+                // Default front is -Z. Rotate every plank, including the collider.
+                var fixture = this;
+                void Box(BlockId tile, float x, float y, float z, float w, float h, float d)
+                {
+                    if (id == B.Bench && support.X > 0)
+                        fixture.Box(tile, 16 - z - d, y, x, d, h, w);
+                    else if (id == B.Bench && support.X < 0)
+                        fixture.Box(tile, z, y, 16 - x - w, d, h, w);
+                    else if (id == B.Bench && support.Z > 0)
+                        fixture.Box(tile, 16 - x - w, y, 16 - z - d, w, h, d);
+                    else fixture.Box(tile, x, y, z, w, h, d);
                 }
 
                 var oak = B.BranchwoodLog;

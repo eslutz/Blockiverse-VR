@@ -219,23 +219,32 @@ namespace Blockiverse.Gameplay
                     if (level <= 0f || d2 > (level + 1f) * (level + 1f))
                         continue;
 
+                    const float falloff = .10f;
                     float attenuation = Mathf.Max(0f, 1f - d2 / (level * level));
-                    float strength = level / MaxEmissiveLevel * attenuation * attenuation / (1f + .28f * d2);
+                    float strength = level / MaxEmissiveLevel * attenuation * attenuation / (1f + falloff * d2);
                     bool cool = id == BlockRegistry.LumenLamp || id == BlockRegistry.LumenQuartzCluster ||
                         id == BlockRegistry.StaropalGeode;
                     // Equal brightness uses warm first, independent of index insertion order.
-                    if (reach != 0f && (strength < best || (strength == best && (cool || pool >= 0f))))
-                        continue;
-                    if (!HasLineOfSight(world, registry, defs, sample, point, emitter))
-                        continue;
-
-                    reach = 1f;
+                    if (reach != 0f && strength < best) continue;
+                    if (HasLineOfSight(world, registry, defs, sample, point, emitter))
+                        reach = 1f;
+                    else
+                    {
+                        // A lip can shade the face while the adjacent air is lit.
+                        // Allow a weak indirect pool without unlocking realtime lights.
+                        if (!directional || d2 > 36f || strength * .3f <= best ||
+                            !IsLightPassable(world, registry, defs, airPosition)) continue;
+                        var center = sample + normal * (.5f - FaceRayEpsilon);
+                        if (!HasLineOfSight(world, registry, defs, center, point, emitter)) continue;
+                        strength *= .3f;
+                    }
+                    if (strength < best || (strength == best && (cool || pool >= 0f))) continue;
                     best = strength;
                     pool = cool ? -best : best;
                     // Even a level 15 source cannot beat this beyond this distance. Skip
                     // world/registry reads and further DDA walks for weaker candidates.
-                    if (best > 0f)
-                        cutoff = Mathf.Min(cutoff, (1f / best - 1f) / .28f);
+                    if (reach != 0f && best > 0f)
+                        cutoff = Mathf.Min(cutoff, (1f / best - 1f) / falloff);
                 }
                 return reach;
             }

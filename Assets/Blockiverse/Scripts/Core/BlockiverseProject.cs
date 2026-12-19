@@ -32,6 +32,7 @@ namespace Blockiverse.Core
         public const string SkyMaterialPath = "Assets/Blockiverse/Materials/BlockiverseSky.mat";
         public const string InteractionLayerName = "BlockiverseInteractable";
         public const int InteractionLayerIndex = 10;
+        public const int ConversationLayerIndex = 5; // Unity's built-in UI layer
         public const int InteractionLayerMask = 1 << InteractionLayerIndex;
         public const string CompositionUiLayerName = "BlockiverseCompositionUI";
         public const int CompositionUiLayerIndex = 11;

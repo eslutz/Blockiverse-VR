@@ -26,6 +26,8 @@ Gold diamonds disappear individually as players place glowwicks, lumen lamps, ca
 
 ### Daily life, furniture and carried objects
 
+Benches face adjacent tables. New sleeping porches have planks beneath the beds and a window behind each pillow. Keep the foot of each bed accessible. Sleeping residents rest their arms beside them with eyes closed. Seated residents bend their elbows toward their laps.
+
 Fresh Survival worlds furnish ten occupied buildings. The seed and site coordinates choose a starting design and order, with three floor plans for each building type. Mossroot uses all three workshop layouts. In Glassway the buildings across the square have different dining arrangements.
 
 | Building | Footprint | Rooms and circulation |
@@ -81,6 +83,8 @@ Each person carries [a private kit and materials](../../Assets/Blockiverse/Scrip
 The three midday transfers require the pair to meet within speaking range and sight. Each transfer occurs at most once per day. The staff-only IDs `glass_tongs`, `survey_map`, `field_journal`, `graphite_pencil`, `net_frame` and `net_needle` identify reusable equipment. Clara's tongs and Bram's mallet appear during physical work. Clara lifts a pane when the final firing finishes.
 
 ### Conversations
+
+Place the choice panel low and close to the player so the speaker's face remains visible. During an in-person visit, the interaction rays target the UI layer so a resident stepping in front of the panel cannot intercept selections. Restore world targeting when the visit ends.
 
 **Talk** uses the resident's authored interaction in ordinary builds. **Ask**
 shows questions after an introduction. A resident who is hostile or taking space

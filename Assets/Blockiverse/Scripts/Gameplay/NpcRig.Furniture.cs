@@ -71,7 +71,9 @@ namespace Blockiverse.Gameplay
             {
                 bool roll = world.GetBlock(p) == BlockRegistry.Bedroll;
                 point.y += roll ? .29f : .73f;
-                point.z += NpcCatalog.Get(actor.Kind).Height * .5f + (roll ? 0 : .5f);
+                float height = NpcCatalog.Get(actor.Kind).Height * (actor.Young ? .62f : 1);
+                // Anchor the head at the pillow, including for shorter residents.
+                point.z += roll ? height * .5f : height - .36f;
                 rotation = Quaternion.Euler(-90, 0, 0);
             }
             int side = actor.Furniture >> 4;

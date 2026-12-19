@@ -464,9 +464,10 @@ XR controls. Light is the default. The player's saved Comfort choice sets the
 screens and modals to use the same colours without duplicating the style sheets.
 
 The clock, health panel and single recipe pin use noninteractive HUD placements.
-At unit scale the clock and health start 0.588 m left of centre. The tilted recipe
-paper pivots at its top right, 0.588 m right of centre. Those offsets scale with the
-existing UI preference. The ten interactive hotbar positions are unchanged.
+After the Alpha 48 review, the default clock centre is 0.378 m left and
+0.374 m above eye level. The vitals panel sits 40 mm higher to align its bottom rows with the belt, with a 22 mm gap
+between the panel bounds at unit scale. These offsets scale with the existing
+UI preference. The pin and ten interactive hotbar positions are unchanged.
 `JournalSlotNames` handles transient pointer and focus labels independently from slot
 selection. `IWorldStorageFrontend` binds the active placed inventory or station before
 the router opens its screen. Hiding a view releases its visit and clears focus text.
