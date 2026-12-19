@@ -109,7 +109,7 @@ def bake(takes, directory):
     return out.getvalue()
 
 
-def verify(takes, data):
+def verify(takes, data, *, prefix=False):
     source = BytesIO(data)
     if source.read(4) != MAGIC:
         raise ValueError("Unrecognized track bank.")
@@ -122,21 +122,24 @@ def verify(takes, data):
             or source.read(32) != hashlib.sha256(wav).digest()
         ):
             raise ValueError("Track or recording has changed. Rebuild " + name)
-        n = struct.unpack("<I", source.read(4))[0]
+        n = int.from_bytes(source.read(4), "little")
         if n < 12000 or n > 18 * 24000 or n * 2 + 44 != len(wav):
             raise ValueError(name)
         count = math.ceil(n / STEP)
         poses = source.read(count)
         if len(poses) != count or max(poses) >> 4 > 8 or not any(c >> 4 for c in poses):
             raise ValueError("Invalid movement in " + name)
-    if source.read(1):
+    if not prefix and source.read(1):
         raise ValueError("Unexpected extra tracks.")
+    return source.tell()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bake", action="store_true")
     args = parser.parse_args()
+    if args.bake and author.APPROVALS.exists():
+        parser.error("The bank includes externally reviewed takes. Use recordings.py instead.")
     takes = list(workshop.script())
     data = bake(takes, MODEL / "timings") if args.bake else ASSET.read_bytes()
     verify(takes, data)

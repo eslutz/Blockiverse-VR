@@ -7,7 +7,6 @@ param(
     [string] $Mode = 'local_audio',
     [switch] $Install,
     [switch] $SideBySide,
-    [switch] $Alpha,
     [ValidateSet('rehearsal','cast','spent','untrusted')]
     [string] $Case = 'rehearsal',
     [string] $Checkout = '.tmp\N'
@@ -17,6 +16,9 @@ $ErrorActionPreference = 'Stop'
 $python = Join-Path $HOME '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     $python = (Get-Command python.exe -CommandType Application -ErrorAction Stop).Source
+}
+if (-not $SideBySide -and $Action -in 'Connect','Disconnect') {
+    throw 'The ordinary game is offline. Only -SideBySide supports private dialogue.'
 }
 if ($SideBySide -and $Action -notin 'Connect','Disconnect') {
     throw 'Use -SideBySide only for Connect and Disconnect.'
@@ -59,7 +61,6 @@ if ($Action -eq 'Rehearse') {
 
 $arguments = @('-X', 'utf8', '-B', (Join-Path $PSScriptRoot 'pilot.py'), $Action.ToLowerInvariant(), '--mode', $Mode.ToLowerInvariant())
 if ($Install) { $arguments += '--install' }
-if ($Alpha) { $arguments += '--alpha' }
 if ($SideBySide) { $arguments += '--side-by-side' }
 & $python @arguments
 if ($LASTEXITCODE -ne 0) { throw 'The private pilot command could not complete. See the message above.' }

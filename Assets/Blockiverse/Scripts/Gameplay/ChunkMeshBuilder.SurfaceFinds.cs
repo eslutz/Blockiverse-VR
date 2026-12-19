@@ -12,7 +12,7 @@ namespace Blockiverse.Gameplay
 
         static bool Furnishing(BlockId id) =>
             id == B.Bedroll || id == B.ToolRack || id == B.PrepBoard || id == B.BuildTable ||
-            id == B.MendBench || id == B.BellowsForge;
+            id == B.MendBench || id == B.BellowsForge || Furniture.IsWoodwork(id);
 
         readonly partial struct FixtureMesh
         {

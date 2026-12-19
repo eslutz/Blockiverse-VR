@@ -13,6 +13,7 @@ namespace Blockiverse.Gameplay
         NothingToUndo,
         NothingToRedo,
         NothingToReplace,
+        IncompleteFixture,
     }
 
     public sealed class WorldEditService
@@ -52,9 +53,14 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.VolumeLimitExceeded;
 
             var changes = new List<BlockChange>(volume);
-            ApplyToRegion(world, min, max, block, changes);
-            PushUndo(changes);
-            return WorldEditResult.Success;
+            for (int y = min.Y; y <= max.Y; y++)
+            for (int z = min.Z; z <= max.Z; z++)
+            for (int x = min.X; x <= max.X; x++)
+            {
+                var pos = new BlockPosition(x, y, z);
+                changes.Add(new BlockChange(pos, world.GetBlock(pos), Tile(block, min, pos)));
+            }
+            return ApplyRegion(world, changes);
         }
 
         public WorldEditResult Replace(VoxelWorld world, BlockPosition min, BlockPosition max, BlockId target, BlockId replacement)
@@ -81,16 +87,13 @@ namespace Blockiverse.Gameplay
                 if (current != target)
                     continue;
 
-                BlockId previous = current;
-                world.SetBlock(pos, replacement);
-                changes.Add(new BlockChange(pos, previous, replacement));
+                changes.Add(new BlockChange(pos, current, Tile(replacement, min, pos)));
             }
 
             if (changes.Count == 0)
                 return WorldEditResult.NothingToReplace;
 
-            PushUndo(changes);
-            return WorldEditResult.Success;
+            return ApplyRegion(world, changes);
         }
 
         public WorldEditResult Delete(VoxelWorld world, BlockPosition min, BlockPosition max)
@@ -150,15 +153,13 @@ namespace Blockiverse.Gameplay
                 var pos = new BlockPosition(origin.X + x, origin.Y + y, origin.Z + z);
                 BlockId previous = world.GetBlock(pos);
                 if (newBlock == previous) continue;
-                world.SetBlock(pos, newBlock);
                 changes.Add(new BlockChange(pos, previous, newBlock));
             }
 
             if (changes.Count == 0)
                 return WorldEditResult.Success;
 
-            PushUndo(changes);
-            return WorldEditResult.Success;
+            return ApplyRegion(world, changes);
         }
 
         public WorldEditResult Undo(VoxelWorld world)
@@ -169,6 +170,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToUndo;
 
             BlockChange[] changes = undoHistory[undoHistory.Count - 1];
+            if (!PreservesPairs(world, changes, undo: true)) return WorldEditResult.IncompleteFixture;
             undoHistory.RemoveAt(undoHistory.Count - 1);
 
             for (int i = changes.Length - 1; i >= 0; i--)
@@ -186,6 +188,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToRedo;
 
             BlockChange[] changes = redoHistory[redoHistory.Count - 1];
+            if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
             redoHistory.RemoveAt(redoHistory.Count - 1);
 
             for (int i = 0; i < changes.Length; i++)
@@ -206,17 +209,48 @@ namespace Blockiverse.Gameplay
             redoHistory.Clear();
         }
 
-        static void ApplyToRegion(VoxelWorld world, BlockPosition min, BlockPosition max, BlockId block, List<BlockChange> changes)
+        // In offline Creative the region editor writes raw cells. Plan the entire
+        // selection first so a partial copy, overwrite or undo cannot split a fixture.
+        static BlockId Tile(BlockId block, BlockPosition min, BlockPosition cell)
         {
-            for (int y = min.Y; y <= max.Y; y++)
-            for (int z = min.Z; z <= max.Z; z++)
-            for (int x = min.X; x <= max.X; x++)
+            if (block == BlockRegistry.Doorleaf && ((cell.Y - min.Y) & 1) != 0) return BlockRegistry.DoorleafUpper;
+            if (block == BlockRegistry.WoodenBed && ((cell.Z - min.Z) & 1) != 0) return BlockRegistry.WoodenBedFoot;
+            return block;
+        }
+
+        WorldEditResult ApplyRegion(VoxelWorld world, List<BlockChange> changes)
+        {
+            if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
+            foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
+            PushUndo(changes);
+            return WorldEditResult.Success;
+        }
+
+        static bool PreservesPairs(VoxelWorld world, IReadOnlyList<BlockChange> changes, bool undo)
+        {
+            Dictionary<BlockPosition, BlockId> pieces = null;
+            for (int i = 0; i < changes.Count; i++)
             {
-                var pos = new BlockPosition(x, y, z);
-                BlockId previous = world.GetBlock(pos);
-                world.SetBlock(pos, block);
-                changes.Add(new BlockChange(pos, previous, block));
+                var edit = changes[i];
+                var next = undo ? edit.PreviousBlock : edit.NewBlock;
+                if (Furniture.TryPartner(edit.Position, next, out _, out _) ||
+                    Furniture.TryPartner(edit.Position, world.GetBlock(edit.Position), out _, out _))
+                    (pieces ??= new())[edit.Position] = next;
             }
+            if (pieces == null) return true;
+            foreach (var edit in pieces)
+            {
+                var pos = edit.Key;
+                BlockId previous = world.GetBlock(pos);
+                if (previous == edit.Value) continue;
+                if (Furniture.TryPartner(pos, previous, out var oldCell, out var oldHalf) &&
+                    world.Bounds.Contains(oldCell) && After(oldCell) == oldHalf) return false;
+                if (Furniture.TryPartner(pos, edit.Value, out var cell, out var half) &&
+                    (!world.Bounds.Contains(cell) || After(cell) != half)) return false;
+            }
+            return true;
+
+            BlockId After(BlockPosition p) => pieces.TryGetValue(p, out var next) ? next : world.GetBlock(p);
         }
 
         static int ComputeVolume(BlockPosition min, BlockPosition max)

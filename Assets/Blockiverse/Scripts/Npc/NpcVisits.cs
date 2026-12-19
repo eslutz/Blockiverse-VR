@@ -86,7 +86,7 @@ namespace Blockiverse.Npc
             var destination = MeetAt(actor, activity);
             if (!nav.FindFloor(destination, 3, out var at)) return WaitForVisit(actor);
             var visit = new NpcVisit(actor.kind, activity, members, at, now + 4 * 60 * WorldConstants.TicksPerSecond);
-            nav.StartMeeting(at);
+            residentNav.StartMeeting(at);
             profile.visit = visit;
             visitor = player.Key;
             foreach (var guest in actors)
@@ -159,7 +159,7 @@ namespace Blockiverse.Npc
         void CheckVisit()
         {
             if (visitor == null) return;
-            nav.MeetingBudget();
+            residentNav.MeetingBudget();
             var p = profiles[visitor];
             if (players.Count == 1 && players[0].Key == visitor && players[0].Adult && VisitValid(p)) return;
             CancelVisit(p);
@@ -215,12 +215,12 @@ namespace Blockiverse.Npc
                     actor.action != NpcAction.Retreat;
                 if (!(actor.kind.Named() || actor.kind.Worker() || grazing) || actor.following ||
                     actor.activityPlayer != null && !seated || actor.lastMoved == now ||
-                    actor.action is NpcAction.Warn or NpcAction.Recover ||
+                    actor.action is NpcAction.Warn or NpcAction.Recover || actor.furniture != 0 ||
                     (actor.action == NpcAction.Talk && actor.restUntil > now)) return false;
                 if (grazing && actor.kind.Motion() != NpcMotion.Walk)
                 {
                     var motion = actor.kind.Motion();
-                    if (motion is not (NpcMotion.Fly or NpcMotion.FreshBank or NpcMotion.BrineBank)) return false;
+                    if (motion is not (NpcMotion.Fly or NpcMotion.FreshBank or NpcMotion.BrineBank or NpcMotion.Shorebird)) return false;
                     // A roosting bird can lift off. Shore species step only
                     // into their connected water or onto another valid bank.
                     for (int i = 0; i < 6; i++)
@@ -277,7 +277,7 @@ namespace Blockiverse.Npc
                 if (!AtTable(member.Feet, visit))
                 {
                     int pace = member.kind == NpcKind.Kate ? 5 : 7;
-                    bool open = nav.TowardMeeting(member.Feet, occupied, out var step, out var blocked);
+                    bool open = residentNav.TowardMeeting(member.Feet, occupied, out var step, out var blocked);
                     if (!open && blocked != member.Feet && MakeRoom(member.Feet, blocked, visit, 0))
                     {
                         step = blocked;

@@ -139,7 +139,8 @@ namespace Blockiverse.Gameplay
         // replaceable plant cell. Solid faces still select the neighbouring cell.
         public BlockPosition ResolvePlacementPosition(BlockPosition targetPosition, Vector3 faceNormal)
         {
-            if (TryGetBlock(targetPosition, out BlockId block) && registry.Get(block)?.IsPassable == true)
+            if (TryGetBlock(targetPosition, out BlockId block) && registry.Get(block)?.IsPassable == true &&
+                !Furniture.IsOpen(block))
                 return targetPosition;
 
             return ComputePlacementPosition(targetPosition, faceNormal);
@@ -147,6 +148,14 @@ namespace Blockiverse.Gameplay
 
         public bool TryPlaceBlock(BlockPosition targetPosition, Vector3 faceNormal)
         {
+            if (TryGetBlock(targetPosition, out var target) && Furniture.IsDoor(target))
+            {
+                if (Furniture.IsOpen(target) && playerOccupancyPredicate != null &&
+                    (playerOccupancyPredicate(targetPosition) ||
+                    Furniture.TryPartner(targetPosition, target, out var partner, out _) && playerOccupancyPredicate(partner)))
+                    return false;
+                return TryMutate(targetPosition, Furniture.Toggle(target), pushUndo: true);
+            }
             return TryPlaceAt(ResolvePlacementPosition(targetPosition, faceNormal));
         }
 
@@ -160,7 +169,7 @@ namespace Blockiverse.Gameplay
             if (!blockEditingEnabled)
                 return RejectBlockEditingDisabled(position);
 
-            if (hotbar == null || !CanPlaceBlock(position))
+            if (hotbar == null || !CanPlaceBlock(position, hotbar.SelectedBlockId))
                 return false;
 
             BlockId selectedBlock = hotbar.SelectedBlockId;
@@ -171,7 +180,9 @@ namespace Blockiverse.Gameplay
             return TryMutate(position, selectedBlock, pushUndo: true);
         }
 
-        public bool CanPlaceBlock(BlockPosition position)
+        public bool CanPlaceBlock(BlockPosition position) => CanPlaceBlock(position, hotbar?.SelectedBlockId ?? BlockRegistry.Air);
+
+        bool CanPlaceBlock(BlockPosition position, BlockId block)
         {
             EnsureConfigured();
 
@@ -190,6 +201,11 @@ namespace Blockiverse.Gameplay
                 return false;
 
             if (playerOccupancyPredicate != null && playerOccupancyPredicate(position))
+                return false;
+
+            if (Furniture.TryPartner(position, block, out var partner, out _) &&
+                (!world.Bounds.Contains(partner) || world.GetBlock(partner) != BlockRegistry.Air ||
+                 playerOccupancyPredicate != null && playerOccupancyPredicate(partner)))
                 return false;
 
             return true;
@@ -353,8 +369,13 @@ namespace Blockiverse.Gameplay
             }
 
             BlockPosition placement = ResolvePlacementPosition(targetPosition, faceNormal);
+            if (!equipped.HasValue && TryGetBlock(targetPosition, out var target) && Furniture.IsDoor(target))
+            {
+                UpdatePreviewAtTarget(targetPosition);
+                return;
+            }
             BlockId id = equipped ?? hotbar?.SelectedBlockId ?? BlockRegistry.Air;
-            bool valid = CanPlaceBlock(placement);
+            bool valid = CanPlaceBlock(placement, id);
             BlockPosition support = valid ? ChunkMeshBuilder.LightSupport(world, registry, placement, id) : default;
             placementPreview.ShowAt(placement, valid, id, support);
         }

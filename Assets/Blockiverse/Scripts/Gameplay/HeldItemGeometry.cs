@@ -64,12 +64,13 @@ namespace Blockiverse.Gameplay
         internal static Mesh BuildBlock(BlockId id, out bool cutout, bool wetWick = false)
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), 4, 1);
-            world.SetBlock(new BlockPosition(1, 1, 1), id, false);
+            world.ApplyPlayerEdit(new BlockChange(new BlockPosition(1, 1, 1), BlockRegistry.Air, id), false);
             // Reuse the placed torch's unlit vertex colors and charred wrapping.
             // Water is emitted in a separate mesh, which we discard below.
             if (wetWick && id == BlockRegistry.Glowwick)
                 world.SetBlock(new BlockPosition(1, 2, 1), BlockRegistry.Freshwater, false);
-            ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage);
+            ChunkMeshData solid = ChunkMeshBuilder.Build(world, BlockRegistry.Default, default, out _, out var foliage,
+                combineFixtureVisuals: true);
             ChunkMeshData data = solid.Vertices.Count != 0 ? solid : foliage;
             cutout = data == foliage || data.CutoutTriangleCount != 0;
             if (data.Vertices.Count == 0)

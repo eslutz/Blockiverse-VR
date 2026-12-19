@@ -42,6 +42,12 @@ namespace Blockiverse.WorldGen
         }
 
         readonly List<Site> landmarks = new();
+        // The seed determines which entrances belong to public buildings.
+        // Rebuilding this index never writes doors over a player's edits.
+        readonly HashSet<BlockPosition> entrances = new();
+        internal void AddEntrance(BlockPosition threshold) => entrances.Add(threshold);
+        public bool IsPublicEntrance(BlockPosition threshold) => entrances.Contains(threshold);
+
         readonly List<BlockPosition> pools = new();
         public IReadOnlyList<BlockPosition> Pools => pools;
         internal void RecordPool(BlockPosition surface) => pools.Add(surface);
@@ -72,16 +78,7 @@ namespace Blockiverse.WorldGen
 
         public int SurfaceY(int x, int z) => heights[x + z * width];
 
-        public bool TryInnBed(out BlockPosition bed)
-        {
-            if (TryFind(Market, out var market))
-            {
-                bed = new BlockPosition(market.X + InnBedX, market.Y, market.Z + InnBedZ);
-                return true;
-            }
-            bed = default;
-            return false;
-        }
+        public bool TryInnBed(out BlockPosition bed) => SettlementBuilding.GuestBed.Locate(this, out bed);
 
         // Use the same clearance test when renting the room and when respawning.
         public static bool UsableBed(VoxelWorld world, BlockPosition bed)

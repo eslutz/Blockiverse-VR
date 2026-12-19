@@ -20,9 +20,18 @@ namespace Blockiverse.VR
             {
                 var actor = views[i];
                 float h = NpcCatalog.Get(actor.Kind).Height * (actor.Young ? .62f : 1);
-                var center = new Vector3(actor.Feet.X + .5f, actor.Feet.Y + h / 2, actor.Feet.Z + .5f);
+                var p = actor.InteractionCell;
+                if (actor.Action == NpcAction.Sit) h -= .35f;
+                var center = new Vector3(p.X + .5f, p.Y + h / 2, p.Z + .5f);
                 float width = actor.Kind.Named() ? .66f : .94f;
-                if (!new Bounds(center, new Vector3(width, h, width)).IntersectRay(ray, out float distance) ||
+                var extent = new Vector3(width, h, width);
+                if (actor.Action == NpcAction.Sleep)
+                {
+                    center.y = p.Y + .6f;
+                    center.z += .25f;
+                    extent = new Vector3(width, .85f, h);
+                }
+                if (!new Bounds(center, extent).IntersectRay(ray, out float distance) ||
                     distance >= limit) continue;
                 limit = distance;
                 found = actor;

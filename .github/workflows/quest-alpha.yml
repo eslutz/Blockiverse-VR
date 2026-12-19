@@ -36,6 +36,8 @@ jobs:
     name: Build and upload Alpha APK
     if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
+    env:
+      UNITY_ANDROID_IMAGE: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
     environment:
       name: meta-alpha
     outputs:
@@ -60,6 +62,9 @@ jobs:
             echo "::error::The selected revision must be an ancestor of the protected main commit that started this run."
             exit 1
           fi
+
+      - name: Require approved recordings before signing
+        run: python3 -B scripts/npc_dialogue/recordings.py --release
 
       # Pull requests can read caches on the base branch. Keep generated Gradle
       # files and all signing intermediates outside the cache.
@@ -160,7 +165,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           cliVersion: v0.1.80
-          customImage: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
+          customImage: ${{ env.UNITY_ANDROID_IMAGE }}
           unityVersion: 6000.7.0f1
           targetPlatform: Android
           buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildReleaseAndroid
@@ -174,6 +179,14 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         run: rm -f -- .ci-secrets/blockiverse-release.keystore .ci-secrets/release-signing.env
+
+      - name: Verify packaged recordings and exclude private dialogue
+        env:
+          APK: ${{ steps.settings.outputs.output_path }}
+        run: |
+          install -m 700 scripts/unity/review/web_extract_container.sh "$RUNNER_TEMP/WebExtract"
+          python3 -B scripts/unity/review/check_resident_builds.py --ordinary "$APK" \
+            --web-extract "$RUNNER_TEMP/WebExtract"
 
       - name: Verify APK and write release notes
         env:
@@ -195,7 +208,7 @@ jobs:
             echo "- Source commit: ${SOURCE_SHA}"
             echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             echo
-            echo "This is a release-signed Quest APK uploaded directly to Meta ALPHA."
+            echo "Release-signed Quest candidate for Meta ALPHA. Track distribution in the upload step."
           } > release-notes.md
 
       - name: Install Meta platform utility
@@ -211,6 +224,45 @@ jobs:
           printf '%s  %s\n' "$OVR_PLATFORM_UTIL_LINUX_SHA256" "$RUNNER_TEMP/ovr-platform-util" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/ovr-platform-util"
           "$RUNNER_TEMP/ovr-platform-util" version
+
+      # Keep project validators outside the step that receives the Meta secret.
+      - name: Recheck recording approvals and identify the signed candidate
+        env:
+          ARTIFACT_DIR: ${{ steps.settings.outputs.artifact_dir }}
+          SOURCE_SHA: ${{ steps.settings.outputs.source_sha }}
+          VERSION_CODE: ${{ steps.settings.outputs.version_code }}
+          VERSION_NAME: ${{ steps.settings.outputs.version_name }}
+        run: |
+          python3 -B scripts/npc_dialogue/recordings.py --release
+          (cd "$ARTIFACT_DIR" && sha256sum --check checksums.txt)
+          protocol="$(sed -nE 's/^[[:space:]]*public const int ApprovalPayloadProtocolVersion = ([0-9]+);[[:space:]]*$/\1/p' Assets/Blockiverse/Scripts/Networking/BlockiverseNetworkSession.cs)"
+          if [[ "$protocol" != 9 ]]; then
+            echo "::error::Group 1 requires the protocol 9 approval handshake."
+            exit 1
+          fi
+          receipt="$ARTIFACT_DIR/package-validation.md"
+          {
+            echo "## Signed Alpha package checks passed"
+            echo
+            echo "- Source commit: $SOURCE_SHA"
+            echo "- Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+            echo "- Android version: $VERSION_NAME ($VERSION_CODE)"
+            echo "- Approval protocol: $protocol"
+            python3 -B scripts/npc_dialogue/scorecard.py --versions
+            echo
+            echo "SHA-256 digests for the checked APK and source files"
+            echo
+            echo "~~~text"
+            cat "$ARTIFACT_DIR/checksums.txt"
+            sha256sum scripts/npc_dialogue/recording_manifest.json \
+              scripts/npc_dialogue/recording_approvals.json \
+              Assets/Blockiverse/UI/Resources/People/stories.json \
+              scripts/npc_dialogue/benchmark.json
+            echo "~~~"
+            echo
+            echo "The package checks are complete. Wearer tests and Meta upload status are tracked separately."
+          } > "$receipt"
+          cat "$receipt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK to Meta ALPHA
         id: upload

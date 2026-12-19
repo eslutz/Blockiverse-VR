@@ -234,9 +234,7 @@ namespace Blockiverse.UI
 
         bool CanViewNpcMemories()
         {
-#if BLOCKIVERSE_ALPHA_DIALOGUE
-            return !InMultiplayerGameplay && NpcStoryInvite.ReadAlpha() != null;
-#elif DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             return !InMultiplayerGameplay;
 #else
             return false;
@@ -396,12 +394,16 @@ namespace Blockiverse.UI
         }
 
         internal int FocusedNpcId { get; private set; }
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
         internal bool ViewingNpcMemories { get; private set; }
+#endif
 
         void OnNpcFocused(int id)
         {
             if (!isActiveAndEnabled || !CanOpenScreensHub()) return;
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             ViewingNpcMemories = false;
+#endif
             FocusedNpcId = id;
             // A direct encounter owns only interaction, not simulation time.
             router.PushScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: id == 0));
@@ -711,7 +713,7 @@ namespace Blockiverse.UI
                 case MenuActions.SettingsOpenComfort:
                     router.PushScreen(new ScreenRoute(MenuActions.ComfortSettingsScreen, pauseGame: true));
                     break;
-#if (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
                 case MenuActions.SettingsMemories:
                     if (!CanViewNpcMemories()) break;
                     FocusedNpcId = 0;

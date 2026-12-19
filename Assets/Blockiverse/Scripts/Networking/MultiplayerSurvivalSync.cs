@@ -42,7 +42,8 @@ namespace Blockiverse.Networking
         ContainerWithdraw,
         ContainerClose,
         StationClose,
-        MiningSwing
+        MiningSwing,
+        ToggleDoor
     }
 
     public enum SurvivalCommandFailureReason
@@ -930,6 +931,7 @@ namespace Blockiverse.Networking
         void OnEnable()
         {
             ResolveReferences();
+            StartWalkHints();
             SubscribeNetworkCallbacks();
             RefreshStationClockSubscription();
             RefreshLocalInventoryReference();
@@ -937,6 +939,9 @@ namespace Blockiverse.Networking
 
         void OnDisable()
         {
+            if (LocalResting) LeaveFurniture();
+            ResetRest();
+            StopWalkHints();
             UnsubscribeNetworkCallbacks();
             UnsubscribeStationClock();
         }
@@ -946,6 +951,7 @@ namespace Blockiverse.Networking
             RefreshStationClockSubscription();
             RefreshGroundItems();
             RefreshPopulation();
+            UpdateRest();
             RefreshContainerObservers();
             RefreshStationObservers();
             RefreshCrouchStateReplication();
@@ -1039,6 +1045,12 @@ namespace Blockiverse.Networking
 
         void OnDestroy()
         {
+            if (dutyGraph)
+            {
+                dutyGraph.End();
+                if (Application.isPlaying) Destroy(dutyGraph);
+                else DestroyImmediate(dutyGraph);
+            }
             var assigned = worldManager;
             if (assigned != null)
                 assigned.ReleaseLootRecipient(this);
@@ -1211,8 +1223,14 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
         {
             VoxelWorld targetWorld = ResolveWorldOrNull();
+            if (LocalResting || !EquippedItemPlacesBlock && targetWorld != null && targetWorld.Bounds.Contains(targetBlock) &&
+                (Furniture.IsBed(targetWorld.GetBlock(targetBlock)) || Furniture.IsSeat(targetWorld.GetBlock(targetBlock))))
+                return SubmitRest(targetBlock, out requestSentToHost);
             if (GardenTarget(targetWorld, targetBlock, EquippedItem, out var bed))
                 return TrySubmitPlantSeed(bed, out requestSentToHost, SelectedHotbarSlotIndex);
+            if (targetWorld != null && targetWorld.Bounds.Contains(targetBlock) &&
+                Furniture.IsDoor(targetWorld.GetBlock(targetBlock)) && !EquippedItemPlacesBlock)
+                return SubmitDoor(targetBlock, targetWorld.GetBlock(targetBlock), out requestSentToHost);
             if (UseOpensStorageOrStation(targetBlock))
             {
                 // A second grip click before a reply must not replace the visit the
@@ -1892,6 +1910,9 @@ namespace Blockiverse.Networking
             }
 
             BlockId block = def.BlockId.Value;
+            if (Furniture.TryPartner(position, block, out var second, out _) &&
+                TryRejectPlacementOverlappingPlayer(clientId, requestId, second, requesterCrouching, sendResponse, out overlapFailure))
+                return overlapFailure;
             BlockMutationResult mutation = ResolveChunkAuthoritySync().TrySubmitMutation(
                 new BlockMutationRequest(clientId, position, block, existing),
                 out _,
@@ -2947,6 +2968,13 @@ namespace Blockiverse.Networking
                     if (SwingContact.TryRead(ref reader, out var hit))
                         ProcessSwing(senderClientId, requestId, hit, true);
                     break;
+                case SurvivalCommandKind.ToggleDoor:
+                {
+                    var target = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
+                    reader.ReadValueSafe(out int expectedOpen);
+                    ProcessDoor(senderClientId, requestId, target, expectedOpen, sendResponse: true);
+                    break;
+                }
                 case SurvivalCommandKind.HarvestResource:
                 {
                     BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
@@ -3057,7 +3085,7 @@ namespace Blockiverse.Networking
             SurvivalCommandKind.RepairTool or SurvivalCommandKind.UseConsumable or
                 SurvivalCommandKind.DropItem => sizeof(int),
             SurvivalCommandKind.PlaceBlock => sizeof(int) * 4 + sizeof(bool),
-            SurvivalCommandKind.HarvestResource or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil or
+            SurvivalCommandKind.ToggleDoor or SurvivalCommandKind.HarvestResource or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil or
                 SurvivalCommandKind.PlantSeed or SurvivalCommandKind.FillBucket or SurvivalCommandKind.PourBucket => sizeof(int) * 4,
             SurvivalCommandKind.DeathDropInventory => sizeof(int) * 3,
             SurvivalCommandKind.StationClose or SurvivalCommandKind.StationOpen or

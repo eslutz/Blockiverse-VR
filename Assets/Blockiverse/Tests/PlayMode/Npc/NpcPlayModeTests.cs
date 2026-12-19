@@ -377,6 +377,32 @@ namespace Blockiverse.Tests.PlayMode
                 sync.InspectNpc(nell.Id);
                 yield return null;
                 yield return null;
+                Click(journal.Root, "Ask");
+                yield return null;
+                yield return null;
+                Click(journal.Root, "Your past");
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.ClassListContains("npc-asking"), Is.True);
+                Assert.That(journal.Root.ClassListContains("npc-reading"), Is.True);
+                var questions = journal.Root.Q("bv-visit-actions").Query<Button>().ToList();
+                Assert.That(questions.Count, Is.InRange(4, 6));
+                foreach (var option in questions)
+                {
+                    Assert.That(option.worldBound.width, Is.GreaterThan(0), option.text);
+                    Assert.That(questions.Any(other => other != option && option.worldBound.Overlaps(other.worldBound)),
+                        Is.False, option.text);
+                }
+                FieldJournalPlayModeTests.CapturePanel("NPC-10-Follow-up", journal);
+                Click(journal.Root, "Tell me more");
+                yield return null;
+                yield return null;
+                Assert.That(sync.Journal.Done(NpcQuest.Sundown), Is.False);
+                Assert.That(menu.Router.IsGamePaused, Is.False);
+                Click(journal.Root.Q("bv-visit-actions"), "Back");
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.ClassListContains("npc-asking"), Is.False);
                 Click(journal.Root, "Journal");
                 yield return null;
                 Click(journal.Root, "Story");

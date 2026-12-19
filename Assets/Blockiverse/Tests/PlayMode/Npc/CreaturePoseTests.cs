@@ -57,7 +57,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 if (!kind.Animal() && !kind.Hostile()) continue;
                 var motion = kind.Motion();
-                bool bank = motion is NpcMotion.FreshBank or NpcMotion.BrineBank;
+                bool bank = motion is NpcMotion.FreshBank or NpcMotion.BrineBank or NpcMotion.Shorebird;
                 bool swimmer = bank || motion is NpcMotion.Fresh or NpcMotion.Brine or NpcMotion.Ray;
                 var water = motion is NpcMotion.Brine or NpcMotion.BrineBank or NpcMotion.Ray
                     ? BlockRegistry.Brine : BlockRegistry.Freshwater;

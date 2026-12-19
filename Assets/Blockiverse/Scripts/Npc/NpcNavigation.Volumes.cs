@@ -31,6 +31,8 @@ namespace Blockiverse.Npc
         {
             if (motion == NpcMotion.Walk) return Walkable(cell);
             if (!world.Bounds.Contains(cell)) return false;
+            if (motion == NpcMotion.Shorebird)
+                return Walkable(cell) || Liquid(cell, B.Freshwater) && Open(Offset(cell, 0, 1, 0));
             if (motion == NpcMotion.Fly) return Open(cell);
             if (motion == NpcMotion.Glide)
                 return Open(cell) && Open(Offset(cell, 0, 1, 0)) && (Open(Offset(cell, 1, 0, 0)) &&
@@ -50,6 +52,25 @@ namespace Blockiverse.Npc
             if ((uint)direction >= 6) return false;
             if (motion == NpcMotion.Walk)
                 return direction < 4 && Step(p, Dx[direction], Dz[direction], out at);
+            if (motion == NpcMotion.Shorebird)
+            {
+                // Paddling is confined to the connected surface. The feet can cross a
+                // single bank but cannot dive below a roof, swim a flow or climb water.
+                if (direction >= 4) return false;
+                int dx = Dx[direction], dz = Dz[direction];
+                var side = Offset(p, dx, 0, dz);
+                if (Liquid(side, B.Freshwater))
+                {
+                    at = side;
+                    return Passable(side, motion);
+                }
+                if (Open(side) && Liquid(Offset(side, 0, -1, 0), B.Freshwater))
+                {
+                    at = Offset(side, 0, -1, 0);
+                    return true;
+                }
+                return Step(p, dx, dz, out at);
+            }
             at = direction >= 4 ? Offset(p, 0, direction == 4 ? 1 : -1, 0) : Offset(p, Dx[direction], 0, Dz[direction]);
             if (Passable(at, motion)) return true;
             if (direction >= 4 || motion is not (NpcMotion.FreshBank or NpcMotion.BrineBank)) return false;

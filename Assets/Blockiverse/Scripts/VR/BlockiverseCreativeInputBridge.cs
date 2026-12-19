@@ -116,6 +116,7 @@ namespace Blockiverse.VR
 
         void OnDisable()
         {
+            if (inputRig != null) inputRig.Sitting = false;
             RestoreInteractionRayVisuals();
             HarvestTarget = null;
             if (interactionController != null)
@@ -127,6 +128,7 @@ namespace Blockiverse.VR
 
         void Update()
         {
+            UpdateSeat();
             RefreshActiveInteractionRay();
             ApplyInteractionRayVisualState();
 
@@ -636,8 +638,47 @@ namespace Blockiverse.VR
                 miningRequiredSeconds);
         }
 
+        BlockPosition? occupiedSeat;
+
+        void UpdateSeat()
+        {
+            if (inputRig == null) return;
+            var seat = survivalSync != null ? survivalSync.LocalSeat : null;
+            inputRig.Sitting = seat.HasValue;
+            if (!seat.HasValue) { occupiedSeat = null; return; }
+            var origin = inputRig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            if (origin == null || origin.Camera == null) return;
+            var p = seat.Value;
+            var eye = origin.Camera.transform.position;
+            var center = new Vector3(p.X + .5f, p.Y + .5f, p.Z + .5f);
+            if (occupiedSeat == seat)
+            {
+                // A physical step or locomotion off the seat also stands up.
+                if (Vector3.ProjectOnPlane(eye - center, Vector3.up).sqrMagnitude > .64f)
+                    survivalSync.LeaveFurniture();
+                return;
+            }
+            // Move the XR origin once. Never animate the tracked head, change
+            // viewing direction, or drag a player back after they step away.
+            var controller = inputRig.CharacterController;
+            bool enabled = controller != null && controller.enabled;
+            if (enabled) controller.enabled = false;
+            try
+            {
+                center.y += origin.CameraInOriginSpaceHeight;
+                if (origin.MoveCameraToWorldLocation(center)) occupiedSeat = seat;
+                else survivalSync.LeaveFurniture();
+            }
+            finally { if (enabled) controller.enabled = true; }
+        }
+
         void TryPlaceTarget()
         {
+            if (survivalSync != null && survivalSync.LocalResting)
+            {
+                survivalSync.LeaveFurniture();
+                return;
+            }
             long id = FindPickup(directOnly: false);
             if (id != 0)
             {

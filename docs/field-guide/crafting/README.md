@@ -4,7 +4,7 @@
 
 Choose an output to see its ingredients, quantities, station and any additional products. The station pages below are grouped by where you work.
 
-134 recipes. The ingredient links open the relevant field notes or recipe.
+141 recipes. The ingredient links open the relevant field notes or recipe.
 
 ## Bellows Forge
 
@@ -57,9 +57,11 @@ Choose an output to see its ingredients, quantities, station and any additional 
 
 - [Bedroll](bedroll.md)
 - [Bellows Forge](bellows_forge.md)
+- [Bench](bench.md)
 - [Clay Kiln](clay_kiln.md)
 - [Cutstone Block](cutstone_block.md)
 - [Deep Locker](deep_locker.md)
+- [Doorleaf](doorleaf.md)
 - [Embercoal Block](embercoal_block.md)
 - [Empty Bucket](empty_bucket.md)
 - [Fired Brick Block](fired_brick_block.md)
@@ -89,11 +91,16 @@ Choose an output to see its ingredients, quantities, station and any additional 
 - [Reedwood Striker](reedwood_striker.md)
 - [Reedwood Tiller](reedwood_tiller.md)
 - [Route Board](route_board.md)
+- [Shelf](shelf.md)
 - [Spark Flare](spark_flare.md)
+- [Stool](stool.md)
 - [Storage Crate](storage_crate.md)
+- [Table](table.md)
 - [Tool Rack](tool_rack.md)
+- [Trap Hatch](trap_hatch.md)
 - [Waterproof Stake Lamp](waterproof_stake_lamp.md)
 - [Windglass Inlay](windglass_inlay.md)
+- [Wooden Bed](wooden_bed.md)
 
 ## Campfire
 

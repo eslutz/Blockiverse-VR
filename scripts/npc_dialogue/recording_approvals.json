@@ -1,0 +1,873 @@
+{
+  "manifest_sha256": "1bb052786b42af4a5d569650f289d0ce797721befad68c701ae7b59914fe9382",
+  "takes": [
+    {
+      "id": "nell_alder.light",
+      "text": "A Veilpaw will back away from a good light. Give it room to do that, and keep your wick dry.",
+      "wav_sha256": "ca87a7405b0d2d89d4c5821a8f1c423380f8ba4e67de19366ca69a3835883424",
+      "timing_sha256": "f27587e27aa33ccd7ac53960762f48f853c43e8638d5eb5bd176b5fbc554d72c",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.work",
+      "text": "I build Glowwicks here at the lodge. See that rack? A tool out of place means cold fingers hunting for it after dark.",
+      "wav_sha256": "3bdf1328664c7379153ab6ae2b9dd23c469e9264a8acd6df3375136448f9e508",
+      "timing_sha256": "db3b886b8286e0f081aaab997bfc7dd7259739d11c7160e30c2abd24e10412c2",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.history",
+      "text": "I used to count the lights in Bram’s windows on my way home. Some nights I still catch myself counting.",
+      "wav_sha256": "c55497e44415204904df5f52259fa29faf34195c55fa3ef29574679108832c83",
+      "timing_sha256": "f609903f72d0bf2924cc1a4a50700885e30f1840eb7a5cc14b242f4f20df31a2",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.followup",
+      "text": "Why walk the path backward? You know where the lodge is. The poor soul coming up from the landing doesn’t.",
+      "wav_sha256": "56f385393532e26b9601114130397bb831ccc6cb2badfc4b073b8288ccc61fa6",
+      "timing_sha256": "418f52f8a1bd6899962508887bf1ffec211f60852e5352f37314fc5905d52bb7",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.limits",
+      "text": "How Clara gets that light inside a piece of glass? You’ll have to ask her. I can barely keep my fingerprints off it.",
+      "wav_sha256": "3a8a7eef84903b018c40add8242699bab6ee61de8f4599bb28a3d2378e5ab5d2",
+      "timing_sha256": "a97278c459fc8e89610b000c78325e5849ff2546c945b6557a3467d52f74b9f8",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.task",
+      "text": "Three bends, three lights. Come back when the sun’s down and we’ll see how it looks from here.",
+      "wav_sha256": "99a212c793834a10b8ce3652518e55242c41ed30541ffb1bced343bed3320a6d",
+      "timing_sha256": "eb84af194f7f28fe7d71b469d9d134b7387f28ca7ddf06f66e2dea75cc49e505",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.aftermath",
+      "text": "I walked our path from the far end last night. Didn’t have to stop and feel for the edge once.",
+      "wav_sha256": "c1670189420ca57028b7cb7b5bb076eaaf09551dc2d5a21440ed3e261cc0ff09",
+      "timing_sha256": "7c055819c2bc01c3be5f615d2b665dea4c52ff4f8547f8feefa9a06fe2a2d092",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.welcome",
+      "text": "There you are. I was just about to make another round. Walk a little way with me?",
+      "wav_sha256": "677ef227d33aee901d8bb6c4f4e1f31fd93df4e5efaefabd7aef72c2a8beaebb",
+      "timing_sha256": "b0c3509c3012425f25a0b2e943fe9c3c8ed50a774950274ced294b46f3d1ed1c",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.rain",
+      "text": "Step under the eaves. A dry wick does more good than two wet ones.",
+      "wav_sha256": "75c25302555d7099d6c994ce8f260f5425fa6651f4a300f2350bc4c79bf24269",
+      "timing_sha256": "6a19d23af113b0fe634c00c98ecf3e3cd4be1b541b4f102523627e5d8ba0072e",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.night",
+      "text": "Look back at the last lamp for me. Still there? Good. Now we can take the next bend.",
+      "wav_sha256": "682a9c393860ee52a443151fdb3580bee57a6f97ae596fe6f25aa7c3f9416bb4",
+      "timing_sha256": "58af1ec74c3e8dfa41af15e3919a9a252111845c487ef93b6dede8d1656c72ba",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.winter",
+      "text": "Snow makes the whole path look level. Mind the edges, especially down by the water.",
+      "wav_sha256": "87476263b58acbe112316b77aff6484621a6a487b360c3116a514a29ed517f58",
+      "timing_sha256": "44667ccd16d47c931376c58f4787d76e3f33e22b351b0c346cbe766706dc6150",
+      "approved": true
+    },
+    {
+      "id": "nell_alder.repair",
+      "text": "Give me a little room today. We can talk about putting things right when we’re both ready.",
+      "wav_sha256": "8e7e25c65d393ba24cf332be2a213371e165e3a0bb78d5c599b9fb80384eec1c",
+      "timing_sha256": "5399750bbd9b83c21a94665075752488b84d02e3a780fb6cb259910f2514bf7d",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.light",
+      "text": "A light can turn a creature aside. Saves wear on your guard. Saves wear on you, too.",
+      "wav_sha256": "9e07597eeeca18a2a63dd8f8d58ce3849b7dd0e4a953c0f5d8000bfc1ca6ae25",
+      "timing_sha256": "94fe5f758606eb645f60c8837e656840875bde39c373ce6b47d530f2bd5abe04",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.work",
+      "text": "Bring a tool to my Mend Bench before the handle works loose. I’d rather fit a pin than carve you another grip.",
+      "wav_sha256": "912575eb7064f410b8b821e40ec56c21e1734a90633853bf745d4ec3d43f15a5",
+      "timing_sha256": "d5973173e29c5663fb79c26375ee3b71747b561f1e3ab04a860daf789964c303",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.history",
+      "text": "The kiln went cold the winter I lost my wife. I kept the shop open for the apprentices. Or so I told myself.",
+      "wav_sha256": "81757c3bf032028c28bd63c3a2353994af9696acf4022537fd41f63cf66c1ba5",
+      "timing_sha256": "e0ac039f2965536f6a01b7a6d4e31605aedf523c82d3f6ee38426484480848b1",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.followup",
+      "text": "Those youngsters made an awful racket. First morning they had off, I couldn’t stand the quiet.",
+      "wav_sha256": "c166c57e6612b34f8d690cdbbf0b321faecf55afbf6f8f395c9a2ba352e7002e",
+      "timing_sha256": "341ca1e11007ef31cce9452573b2baea0cbcb120d9216dc5fbd126623adbda09",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.limits",
+      "text": "Where the old stairs lead? Ask Iri. A sound brick tells me nothing about the room below it.",
+      "wav_sha256": "42b71fb2c85dd6e053827bfe13bee2f43d2c4d3b3ef879fed55ab6cf9ad911f5",
+      "timing_sha256": "c0031a05602fd9df16d22f08e2c5cb80e37ab5588b4e491637e5d866a99944a0",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.task",
+      "text": "Four fired bricks at the ruined hearth. Clear the space between the piers before you set the first one.",
+      "wav_sha256": "1c41810c7938df0139d7fffc17ec19ead218e981360f7083480a4d7a630e2f10",
+      "timing_sha256": "511157be2966955ea1ce3b3b6f5356739c06bf7020965724f84511619eb5baed",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.aftermath",
+      "text": "I heard the hearth draw again. Stood there a good while, pretending to check the joints.",
+      "wav_sha256": "82ba32272cfb474b0f6dc0934d47e7d1f8c4cdd9abfb062d324792a16ffea6e4",
+      "timing_sha256": "e1a2fb4bfbaf0fbff5c3a841c0d8d91858a181888ad0f16abb3e451214721935",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.welcome",
+      "text": "Come in. You know where I keep the spare stool by now.",
+      "wav_sha256": "56ebae6ff673f40d5c94ab71b0c8968bd0870f5b0383008f0458966d2f3cdfd3",
+      "timing_sha256": "c910d469da1e1227be84585c9596ac7df223ec509b452e1ffa74cd2d27e61b32",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.rain",
+      "text": "Wet wood swells. I’ll check the fit again when the handle dries.",
+      "wav_sha256": "bd9387978979c6fa8bdbbf9cd11ef1286b1bf914d9442121a906b0ff7f967b20",
+      "timing_sha256": "1f0bfb21b2fa648987872314fc6ea06362b77b548b88ca24b7b22600038f13ff",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.night",
+      "text": "That window light’s for Nell. Leave it be till she’s finished her rounds.",
+      "wav_sha256": "464f89487e5d3219786e040199606322826f228a1adda1119ac607218999e0dd",
+      "timing_sha256": "0a69e0bb2d5ba4b261d3e0ee2d18e0736ad9cb241ddaa058c269e9e4de1a2158",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.winter",
+      "text": "Warm your fingers before you try the latch. Cold hands drop good tools.",
+      "wav_sha256": "23b38d80038f0db46cf9ac9bbf5cdff0fac2a318de08a502e523f502f92cbcb8",
+      "timing_sha256": "88b6616f8c57069eebda610dfbae51703d2197a7a111a53b4a35223044a36447",
+      "approved": true
+    },
+    {
+      "id": "bram_holt.repair",
+      "text": "I’d like an apology first. Then we can see what’s worth mending.",
+      "wav_sha256": "0d9b5eee7e2ebdef5e799dd5809e56b772c62036af4ef87cd7f2bc723a8b681e",
+      "timing_sha256": "bf86ed10af95de9dfde9260f765cccaaa6b9a10e5277b605dcff6d92aeb2053a",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.light",
+      "text": "A lamp changes which way a creature will run. I draw the escape route before I set one down.",
+      "wav_sha256": "f229ac9d8988bfb4d95f9dc37a922a3280aae965f3b946f35b2e21e1eeebccf0",
+      "timing_sha256": "659d10a8b39376fa30e59d6a969a8a44b93bcedd92e8cde0d9549da2da195d2d",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.work",
+      "text": "I mark a stair twice. Once where it starts, and once where I actually come out. You’d be amazed how often they disagree.",
+      "wav_sha256": "aed65ecec52e9bcbb808817f138adfb02e32de85023fd560e9daf864bd1c85cb",
+      "timing_sha256": "471f1a2a500ed68d2f5ab90562c13d1865028c6fa4f1e4acf17b3de29a193fe6",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.history",
+      "text": "My first map was the space under a loose floorboard at home. There was a whole sealed stair down there.",
+      "wav_sha256": "ee675cd0ab35e9f4d76a87e9205e9f46418d474e8524c87861f029e20184bb59",
+      "timing_sha256": "a6ace5159dd8ae9302b29492191195e3e143d1d1531967f4b80efd72a24f1f16",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.followup",
+      "text": "I’m still looking for a line between the old settlements. Until I walk it myself, it stays in pencil.",
+      "wav_sha256": "43d697cb628281d2c90ace339e99a9e165f26d0d65aa2b6ff9b2daa63719ad84",
+      "timing_sha256": "44bb88110c34bea99e4c7c2f6ee073d3f39e56b598c72201878c8754f5e5a4eb",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.limits",
+      "text": "I couldn’t date that brick for you. Bram could tell you what went into the fire by looking at a corner.",
+      "wav_sha256": "d2dbb19f24b4bdb360a153d8ab78bd9eb227af599a003186209bd41cb0177223",
+      "timing_sha256": "fd87159c8e6e77f8985fc47419cc77fceaf815272cbb19686a29fa9fe983ac4f",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.task",
+      "text": "Start in the kiln yard. The stair is east of the hearth. We need a reading from the chamber itself.",
+      "wav_sha256": "80ff0d83ad7a63da453b3986e45f97c3663a3ea1096b131bccd423b8eab69996",
+      "timing_sha256": "4aa0a4a00cda2805d52f067a101b158256a22f003a9bb8adfa46890af6e43cd6",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.aftermath",
+      "text": "Now there’s a point on my map below the yard that somebody else has stood on. That matters.",
+      "wav_sha256": "b3a5f73f908d31cd11eed1a6e9031ddd3649969628555dc0827f87b98be00366",
+      "timing_sha256": "2df5ccdb6bb569659b8ed79727168eed20e11d088457e1c9e9a8fac5f6c7d0ae",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.welcome",
+      "text": "Good, you’re back. Tell me which stretch of the road you’d draw differently.",
+      "wav_sha256": "8f2bc4de1022f1985d5e80fd60a4ae78ed0f5f044c05209244666df07e32dc0e",
+      "timing_sha256": "d595fc6b1be61ee7b1311280a3230420b2e02a60161dfe10078d00bb3214917c",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.rain",
+      "text": "Hold that corner down for me. One drop and the cellar ends up in the middle of the river.",
+      "wav_sha256": "fe27624426fce3570e6dfadb24c9ebc3f50c8f6dcdb5954d333444bf31f12193",
+      "timing_sha256": "9168f8fbfb802633b0c61f6e95c478a8b295030487532fa38f9829c3cea5bb47",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.night",
+      "text": "I can sketch by lamplight. Measuring a drop is a job for daylight.",
+      "wav_sha256": "b18b92db301379d47d441ff6c67ba9efcf73061574987be326f0051950110a12",
+      "timing_sha256": "3418a293358b61f9bab360e5fa3226c9071da51bcb6f9d2d3ad7f9071b456677",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.winter",
+      "text": "Tracks in snow are a splendid map until the next gust of wind.",
+      "wav_sha256": "1807a9d6fed0aff3e20d1b1a3b81a1f1278f36d46a2eeba8a776316a67bc7a7c",
+      "timing_sha256": "685d726d616226a579c62b16af60ff7092b540d66c5ff12dc16a58a29d3f0a05",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.repair",
+      "text": "I’d rather we cleared up what happened before we set out again.",
+      "wav_sha256": "b948825f7d265cd13b0cadb8617754515119d973322f699b78bdb022f5605205",
+      "timing_sha256": "6d7500dda62a826620294bead2fb0b98b65dbfb2b3bda4a644e38e571210c4ed",
+      "approved": true
+    },
+    {
+      "id": "della_fen.light",
+      "text": "Light gives a frightened animal a way to see you. Give it a way to leave, too. Even the dark ones will back off.",
+      "wav_sha256": "86f1bb9938d77e2040bd90614b52eb82891f0075a86e46da7f26e1bb87b20285",
+      "timing_sha256": "d939847178b68cfee649280ffbdec8f754fd15292626d8bc70bc7996799d2a38",
+      "approved": true
+    },
+    {
+      "id": "della_fen.work",
+      "text": "I look for a gap in the flock before I count heads. Every tuftback has a place it likes best.",
+      "wav_sha256": "7dc98983ef72c4362aba6bb8b4ba3ddf9964244b363a8d8892dcc4f6e0d2e58e",
+      "timing_sha256": "a2b4b726ca06863ae5c2514fb3a14a923dc013e8b4929cc9e27088a3ffd28776",
+      "approved": true
+    },
+    {
+      "id": "della_fen.history",
+      "text": "I learned to wait in gardens that people had walked away from. The first green shoot always took the longest.",
+      "wav_sha256": "8739bb751bd3f5f3f0efdd0d74b32523b6d50990c421a9b93a757894d77bfaff",
+      "timing_sha256": "1f47b6bec194493b4f4407b43285402f31d087808a91864da8a85e4906b2636a",
+      "approved": true
+    },
+    {
+      "id": "della_fen.followup",
+      "text": "In one garden the path had disappeared under the grass. I found it again by watching where the tuftbacks walked.",
+      "wav_sha256": "469864190179ceaf301c2e5bd4e7b8d9d88e0c760ca7f782ab1220b8de94bb7f",
+      "timing_sha256": "4b62c3996bd0f0373945fc47daea90ab4049346a537c9ac1832fb383580c080f",
+      "approved": true
+    },
+    {
+      "id": "della_fen.limits",
+      "text": "For the way that glass holds the light, ask Clara. I know which leaves look prettiest through it.",
+      "wav_sha256": "351dd8fb74508088ffaecbd0dbcbd4ba90fceef3f654a1815071155629c44b49",
+      "timing_sha256": "a858c18aa37b6215b9398305a0956fdff62c467b7fb49337e4ff4b46f816c1e4",
+      "approved": true
+    },
+    {
+      "id": "della_fen.task",
+      "text": "Let each tuftback get to know you. Feed the pair close to home, then give them a quiet night.",
+      "wav_sha256": "1676f25960d0fd739621d57f12b571992515c791918b2bfe7e4cb761fde074b6",
+      "timing_sha256": "f3ebf7347d323f1a718a2c33b54db08d7c6fff17090b2dc5808b9b197ac71f1c",
+      "approved": true
+    },
+    {
+      "id": "della_fen.aftermath",
+      "text": "Did you see the little one find its place in the flock? There’s a different shape to the whole patch of grass now.",
+      "wav_sha256": "a03941b8ba2edd123e57d7ae351a5fc8a0b310062ba88b5a969017a90193bdbd",
+      "timing_sha256": "4bf19b1e71584f9a7aaaf6d16ff702cf129a0e61d405ce5f5087b5735120cede",
+      "approved": true
+    },
+    {
+      "id": "della_fen.welcome",
+      "text": "You can stay a minute. They’ve stopped lifting their heads every time you come near.",
+      "wav_sha256": "dc243d940ee11558e3f4e2947cd91b358249ffbe8d81d618198dc061fc4c4511",
+      "timing_sha256": "d46584009222e29ef59001bbebc1e25c8d90add2c2279a483e262bf152b5ddc9",
+      "approved": true
+    },
+    {
+      "id": "della_fen.rain",
+      "text": "The herd can wait under cover. The garden’s getting a good drink without my help.",
+      "wav_sha256": "49b6533fb87d8a8c1f983cbecf55e010abc7f9d327e1ab9d5a74cb9717b8eb37",
+      "timing_sha256": "ffcfa2b8399f87e6a1e37b54d9737ed55c52790a7e6862d4501a3bb11b8ad142",
+      "approved": true
+    },
+    {
+      "id": "della_fen.night",
+      "text": "Clara walks over from Glassway in the evening. I can pick out her step before I see the lamp.",
+      "wav_sha256": "2080d3468791505302b8b676afbb512b1c30239f42d7512f4680ee8a3c4b58ca",
+      "timing_sha256": "cd85b0c58162f35262c82d32fdb188377fa30418debfee03f7c68dd8cd4cb3b1",
+      "approved": true
+    },
+    {
+      "id": "della_fen.winter",
+      "text": "Look for the little dents in the snow. That’s where the flock bedded down.",
+      "wav_sha256": "c544ad871d498d2de9cc7fc18a676d4423032c8bd3e9870228a1c21c2aefbd83",
+      "timing_sha256": "041e64d316a56913c2f3482f018c20e460adc9211c29cf6ec2a91232cd0d7602",
+      "approved": true
+    },
+    {
+      "id": "della_fen.repair",
+      "text": "I need some quiet. When you come back, I’d like to hear what you’d do differently.",
+      "wav_sha256": "1f7f82c6080d3c81e10b2936c007c90bba811757bb73901af02a6c58e6f0e934",
+      "timing_sha256": "07b93f704309fd5a745099568c49b00f8ab4dab07b714dc8427c51885050e0ff",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.light",
+      "text": "Even a little light can make a hunter turn back. The trick is getting it round the corner before you go.",
+      "wav_sha256": "52ba40274d5c151c7e99a8f69f469082dd235cec67ca66f5376a08c6394e52b8",
+      "timing_sha256": "580bae777236fe428775e1c312d2faba93593e7d6a2d70459d5cfccb870020ac",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.work",
+      "text": "The kiln does the hot work. Then I set the glass on the cooling shelf. Rush that part and you’ll hear a tiny tick.",
+      "wav_sha256": "fb193368214fd962813c4c1b5de9879060b7e726bfb0379ee211d6c3cbb1768b",
+      "timing_sha256": "03c1fb26cd0e23f5957b25f92ccb3b238ffe54a882f4ad2a1071c0f34eca4496",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.history",
+      "text": "I inherited the beacon shop and this pendant. I’ve matched the color a dozen times. The light inside still eludes me.",
+      "wav_sha256": "2f6c96e60a341f71da4a21391187f872742ba58a560858ff5087b5c2fd5f80e4",
+      "timing_sha256": "d5f8ec3d04a4c95a949e533d7dc676d4f038b23d0e62a0454cd88fa10e27b459",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.followup",
+      "text": "My favorite piece? A little lamp I made for my first walk with Della. Looked like a second moon among the leaves.",
+      "wav_sha256": "a1e4ce17156d143a5355cd8b63d571a1d2532fe1c4e53cfc03bffea7e0fbb378",
+      "timing_sha256": "8386d424bd1cc5ce4e4af2046fc2180d846bd06350572462fba9d18f2ffdaf6e",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.limits",
+      "text": "Which tuftback left that track? Ask Della. I’d have to see the whole animal, and even then I’d ask Della.",
+      "wav_sha256": "af812b57f4826b76af539edca8dcde58c206955c2154f39c794875fb2018d42d",
+      "timing_sha256": "9b3d1db8875c8b0ac05fbbe55919fafb459b72c389a164a270dc2c9ab6866668",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.task",
+      "text": "Take a shard to the yard first. When you come back I’ll need two shards and one lumen crystal for the lens.",
+      "wav_sha256": "bc05d8784f7dee2a3a7306dc226399ea643657a2536ec436197e8b22e7fe5be2",
+      "timing_sha256": "f1307e11e0f26a39f2dbb8aeaf6fe105ee6bff45b9812b9ba42da7d44bd1607b",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.aftermath",
+      "text": "The light through that lens is lovely. I’m keeping a little mystery for tomorrow, though. I still can’t copy the pendant.",
+      "wav_sha256": "8178f85b2ed7bdd936419756ee55a3f9666f71601c8f805aeccd405a4d374853",
+      "timing_sha256": "3d2772b9342dd0a042323ce7819aa4903523deeaf9159f46207fa3247c4f281f",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.welcome",
+      "text": "There you are. Come stand on this side. I want you to see what the light does from here.",
+      "wav_sha256": "d1f4c6a09da8f06186060ea9c3e7a2d19705c44359ef865f3c168703b1cc45b1",
+      "timing_sha256": "c6b238040e2607a8c36e0e3838a6af9efdeef8a41ffefcc26aa70592a0723285",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.rain",
+      "text": "Look at the window. A whole row of little lenses, and I didn’t have to fire a single one.",
+      "wav_sha256": "545e53e3d57a6c5025fc2366162973a2b810f684aee2d67aa3825e060d55baea",
+      "timing_sha256": "7e5ed3605814a0f62dcf2a50a99c78cb68672df5a6f954bb13e08924673fc293",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.night",
+      "text": "Now you can see the color the glass throws onto the wall. Daylight washes it right out.",
+      "wav_sha256": "3785c346d5fe02b0efe0ac7e04360c420323dfd020ae27620e3be1c963135f9c",
+      "timing_sha256": "ccbb4a129a7692dd984efb4f21580b82c80e629d2665d9f46abd8dabe6e635ff",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.winter",
+      "text": "Snow behind a pane shows every little bubble. Terrible for my pride. Very good for my work.",
+      "wav_sha256": "1af49089b68fcedf4ed662fc7a40faa63e1d012633173119e6dd258af276256d",
+      "timing_sha256": "aece095fcc10f23b282ceda5471d3ae90fc8c11f25bda18773aa5d0d1994ca07",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.repair",
+      "text": "I’m still hurt. Let’s talk about what happened before we go back to the bench.",
+      "wav_sha256": "e9460b13f9214abdebb3cac3e9c4418660fbafd91d81c5c0df3d6fcc1a8a2c4b",
+      "timing_sha256": "3bc48578ca5f72c3b3f048c382695ae642bb7f35455ebcf27302eab5977ae353",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.light",
+      "text": "Light first. Give the thing a path back into the dark and it’ll usually take it. Keep your guard handy.",
+      "wav_sha256": "3c232d47a087722059e6be2785c02bb863f7d2175acb21c6fd49a08d0cf21e82",
+      "timing_sha256": "fc819bd29fd3ed700fe1b898b5956744b06beecfc53b12eb2df4761e9447ed97",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.work",
+      "text": "I count heads when we leave, at every bend, and when we get home. You can complain on the way back.",
+      "wav_sha256": "ebf66c8f7fd7fb4b2978af500fecab5679d927f4ff3a01c24dfedda82cbc586a",
+      "timing_sha256": "a06cae583bcfcfd51fb9760da3c7a0e59f8886e4d470581c60c5c69c18796376",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.history",
+      "text": "A passage came down on us once. I got the party out and counted one short. I still hear that last number.",
+      "wav_sha256": "b3f49623665ecceec96ce801fd89d33814cf4785fb5a6f2a8721e0100722d767",
+      "timing_sha256": "5b330d5eb1f9bfc925e53534d29d088f0fa28cac72d762aaf99318a5a8f3d5a3",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.followup",
+      "text": "Iri will tell you it was his map that got us out. I’ll give him half the credit. On a good day.",
+      "wav_sha256": "26e7abb432db3e2e7a2cac414da5cc9f8a307be67b494dc4c716b1cf0df38727",
+      "timing_sha256": "d215d0cbb544e6311bbba0203200e486255ea6437fb5edf8ca59c511b956a952",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.limits",
+      "text": "How to dress a cracked guard? Take it to Bram. My test involves hitting it, and you might like to keep it.",
+      "wav_sha256": "5147dac72f9e81c3b8d1a9cefab959f6261f04c3789b125621a56f7ee3e66410",
+      "timing_sha256": "5ee5a541e3edf7626787c549ef794fbe3481bed43a705f5a1b3b484c5aeb3407",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.task",
+      "text": "Light the three marks in the ruins. Look for the crew after dark and get close enough to see who’s there.",
+      "wav_sha256": "dac4068810d31bc4d2b26006c269bb255eb2389bdecbb121aff8abcf73872e38",
+      "timing_sha256": "7155519a193fda8b85440ab5dfe02c5c7b5d68957582afae3bdccb0664431fb1",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.aftermath",
+      "text": "I counted the crew again after your report. Habit. It felt good to get the same number twice.",
+      "wav_sha256": "6877dd72c603be5b660953686c9150768cac689bce4fb72ad925bcfba9ce7f35",
+      "timing_sha256": "ecd7a0e1a1a6de88b5fe04e1483f43895b2d90c68f44213edd0103874975db1e",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.welcome",
+      "text": "Good to see you on your feet. Pick a pace you can keep all the way home.",
+      "wav_sha256": "8a94f29547c70a774530abc33f33d09278c88c4c60d863d8707ceba9074fa394",
+      "timing_sha256": "1b829c26250d695bad538d2d78fcda96abaeae85c60d50039480b141be7e0933",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.rain",
+      "text": "Rain covers footsteps. If you lose sight of the one ahead, call out.",
+      "wav_sha256": "1a66b51d56594d69519b17492ab512be11793f9879788c6111436e91605bdada",
+      "timing_sha256": "1fdfd9d0028b17a256026ac638ab3c40c9cc95781184ea4d6a48d106c6615b99",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.night",
+      "text": "Stay where the light reaches. And if I start walking too fast, tell me.",
+      "wav_sha256": "89d5616dc23362ef6ea0fec51819b85174e300af854c99cc2912a4e3e7db6589",
+      "timing_sha256": "18ae55dfb8441ab5f55637a7b77295342dca87e360a9bf0e2f25052c999405a5",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.winter",
+      "text": "New snow hides a bad step. Put your foot where you can see the ground.",
+      "wav_sha256": "b864bad9a6e11d23ae683cd09397c7fb263f27ff0d0dc88912f10bddfbab67d6",
+      "timing_sha256": "5fad86f605b7e4e17c6c5f41af92b32a6ba1fc13b4c94bc337f95b3a1f664a9b",
+      "approved": true
+    },
+    {
+      "id": "kate_rowan.repair",
+      "text": "You can start by saying what you mean. I’ll listen. Then it’s my turn.",
+      "wav_sha256": "9b0c9857a4fe1fe6908bce14ba7d2e6bd79e818562ac2a9d09633bdcd063cd9f",
+      "timing_sha256": "a76edd582a973d37e295bde557e2fedc1842efbc96134e5dd037b242ed0fb3d8",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.light",
+      "text": "A lamp turns away a hunter and brings in a traveler. Rather tidy arrangement for an inn.",
+      "wav_sha256": "47b69a3485f3c66473eef05e8a900b348d0e5ccb1522fb69015a3279248340d9",
+      "timing_sha256": "f89ec026127d5460ae28bdf580bf82f470d35e1ee8bef82f0e250e9aced10edc",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.work",
+      "text": "I keep one chair empty at the busiest table. Funny how often someone walks in just when I need it.",
+      "wav_sha256": "d034ee5a307ed894ee3277f7e79592fa6d3279c560abbf2664d23084e7853567",
+      "timing_sha256": "89e68cc58e63fe0075de05be539d3541d94003e72a10b996208d5769550b2e35",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.history",
+      "text": "I used to count wagons at the west gate. After the flood I spent three nights finding owners for their bags.",
+      "wav_sha256": "f30d1ccd7c48373270c2064460d6540fb69ec625f2738e78f9342eaf0ab8961f",
+      "timing_sha256": "796364203d223e4e1b36ead8d97d58e2c6974970b2b91f60e8dc26ad677a5048",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.followup",
+      "text": "Owen offered me a job before I’d handed back the last bag. I suspect he wanted someone who could find his keys.",
+      "wav_sha256": "31be2b2f9195c173a1d69c27de5c1695610338e4e73049bc4d1c40b0d35cc803",
+      "timing_sha256": "e0964ce4113985cd9f2cf0cf2ae8999598b8e1354a16a6a4cd1dc5d3f8461dd4",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.limits",
+      "text": "Who left before sunrise? That’s their story to tell you. I can tell you what they had for breakfast.",
+      "wav_sha256": "e111bfedda3696cdcfa44274b095955dbe8d6698b14161683bed7002cb7e013f",
+      "timing_sha256": "72bc5af56ab7b89f881ff04cf661fe71f9333765532f0cb32478ce52c96838fd",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.task",
+      "text": "Look beside the market road for the trader’s pack. I’ll know it when you bring it in.",
+      "wav_sha256": "f3ec70dffe2ba681fc2125f1628c1227322c3bc121f149186d91dc51865b5aff",
+      "timing_sha256": "9e5b97efbd5c9d36946fd3de5b7b13e83ff965fb5859d5586ca40f400cfb5912",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.aftermath",
+      "text": "One less bag underfoot. You’d think a thing that small couldn’t trip an entire room.",
+      "wav_sha256": "133c70d51eb21dbdfe32744e74d5b3a5dd22a0e3b99df64126bc448c9a0fa092",
+      "timing_sha256": "35060e466212ca3ef546842bfe883079cd542d4480a5cc864bda9b051e03bcd9",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.welcome",
+      "text": "I know that step. I’d have put out another cup if you’d given me a moment’s warning.",
+      "wav_sha256": "45c0f13ea401f4a05bfd591c5f466eb0169f225818188c4dffbc02f110a58716",
+      "timing_sha256": "44e1f731208569818812bc8596d821cd5525723b351495ab43b0978f2c63250a",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.rain",
+      "text": "Come in before you bring the whole river with you. Wet things by the door, please.",
+      "wav_sha256": "fbcf7fb95e2468aecb422b8a79885f94e744773b984e83c91b693c11d2388649",
+      "timing_sha256": "cfe6eaabc5f68225436e66f8329076516de91dc69ffd1cdfcc7193d98dfabed1",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.night",
+      "text": "Listen to that table. Every story gets a mile longer after dark.",
+      "wav_sha256": "c26c80e3bbabdc8e9f75a4d1fcfea2cf74b6ff8854a878d97a6a5a2b1a9d9a8a",
+      "timing_sha256": "797adab34494014688ef237a2d468ae01e4897e8896cd90611eb82c5cda9ff3d",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.winter",
+      "text": "Snow on every coat and nobody agrees how deep it is. I’m waiting for the boots to tell me.",
+      "wav_sha256": "e705d248fb7870e056d3739868a4cbb0e07e8d8b22dd9dac431ed117b4b57d97",
+      "timing_sha256": "f8b80ae9e7323d6a2f18ad63d3dd7d0fd3a0a1f7f56026a347f5c61f3ba0db91",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.repair",
+      "text": "I’m happy to hear an apology. Let’s keep the rest of the room out of it.",
+      "wav_sha256": "d01383dce736b0893067a793b6972f4429cbdf55f34e35e1190797c2c0d054dd",
+      "timing_sha256": "75d379ef8d486a1cb9d9ae4099d05178f2f3d4b0b3aee15bb7027684d7fadd6d",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.light",
+      "text": "Light in a window will send a prowler back and bring a tired soul to the door. Worth the trouble.",
+      "wav_sha256": "bd672e3a8962ee694dfb0ffcd5fad355ba5a28d393809f4100bb17b9284ac239",
+      "timing_sha256": "3c94f6a4c96e3f94c1bd0f190ec58fe5cbc12f275dd52957c4d17c999398b356",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.work",
+      "text": "I check the upstairs windows from the road. Easy to think an inn looks welcoming when you’re standing by the fire.",
+      "wav_sha256": "97504dad380feb9cd3a243e7797ed0683617aa7ca465517c5ae640013e303ab6",
+      "timing_sha256": "c0ec5e6971db2daf279ecfe50b59a0d70396b189069477f4d31a33fe4b64328d",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.history",
+      "text": "I spent a winter making a shelter out of an empty counting house. I’d slept in worse places on the pack trail.",
+      "wav_sha256": "b654f0313641055b15507398b78df1dacc35c04c40ef7307cdbbff10e0aef8da",
+      "timing_sha256": "9cd8ed8f054afb2d937b363af91a13b60954f41ff344fe84e466fbac5637f65f",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.followup",
+      "text": "That smooth brass key is from my first home. No door for it here. I keep it on the ring all the same.",
+      "wav_sha256": "7342615a018207ff9196b9b795eede8fc8c12a2ff4e5e9dcd9367bf43bff6360",
+      "timing_sha256": "ba156c66a0e2df3e12217a20b01239288bb87751403c47d10ffcb17dff462a8f",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.limits",
+      "text": "Which crossing’s good today? Ask Ben. I can tell you where to dry your boots if you pick the wrong one.",
+      "wav_sha256": "612fc56e2806ac0dc167b8d38496b256063e16d7f965ac980bbd619e7c9b1a7f",
+      "timing_sha256": "9da8475c8296637166838c1733f65459fe68437eb8f44822701a101c7d18e3f0",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.task",
+      "text": "There are three windows to light. Come in after dark and we’ll see how the inn looks from outside.",
+      "wav_sha256": "fda7015a835f6bfbbcb9550ad01ee3ee1d4e97cd65d86350616d73cb964396d6",
+      "timing_sha256": "d78800ac4f0cec48ffcedfb4d7815c9e3d9e88b4f0b8946b6c4aaef8c5055335",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.aftermath",
+      "text": "I can find the inn from the bend now. Thank you. Come see me about a bed when you need one.",
+      "wav_sha256": "775ae8b2ff9733236d4c956af4dd922224ce6e102dc5cf241c93a0eb311b638d",
+      "timing_sha256": "5293151d97a053d0daea0ca0329fcd202f8357f0032d3539a8137d09c19b72b1",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.welcome",
+      "text": "Welcome back. Take a minute by the fire before you tell me how far you’ve been.",
+      "wav_sha256": "bd6f8b4f92b1487f42bd895d3dc194b9705455c18c1236ddc74d9b0504e549f7",
+      "timing_sha256": "f19445289fcaf3e15362aeef5114898dff2c2c4fe0a7a65bfa413beb2a4029fa",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.rain",
+      "text": "The rain sounds better from this side of the roof. Come in.",
+      "wav_sha256": "7772f143844025655caa539cc6e9913f7085a82222ca953757deb772c4a3cad2",
+      "timing_sha256": "9ec4a04ecb14c98b88c315a9dd5a959638ccbf2d81f956f121ad38e4ecaa04f1",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.night",
+      "text": "Keep your voice down by the stairs. Some of our guests had a very long walk.",
+      "wav_sha256": "33588666bc2ff9eb98fc0625e9a0b347513c7bf30e7efc0e7670ee1dde76c0da",
+      "timing_sha256": "d31309e2c49b08708ee4763755eacb4e971c8d1c5891b1276c39b53d7e7ebe27",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.winter",
+      "text": "Stamp the snow off here. The floor upstairs takes half a morning to dry.",
+      "wav_sha256": "72bd3366ad975914662e1a3f8f6ecfa3ae81297926c2453006a7d4908c5dca4f",
+      "timing_sha256": "35e52e2f81d9e348a1f8701e8111491a5a0a23f858da1f5557c1eb6da6317f36",
+      "approved": true
+    },
+    {
+      "id": "owen_brook.repair",
+      "text": "You’re still welcome at the inn. We’ll have to take a little time over the rest.",
+      "wav_sha256": "d0c7c4af1a6a072329ae05ffc17596eb9e16d4003f70ff252eb2dccc4da84089",
+      "timing_sha256": "9b560e90df25186470a42eb848894e232a44b5b89e5f73bd66259b8c9c555f78",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.light",
+      "text": "Light makes the hunters give ground. Just keep an ordinary wick out of the water.",
+      "wav_sha256": "d3dc6368147abedb00e3c460414950ae7d2206b42d4661487c62d46bf8794452",
+      "timing_sha256": "b5d90efe3a5cf9005b3f1164bb31286bfc7398c98754514b9f71c81cf496ced4",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.work",
+      "text": "I keep two of every rare cutting. One for the nursery, one for the day something gets into the nursery.",
+      "wav_sha256": "168cb8691037671bf8067e4870df6f23c12b4eeb5234e69471ff6ad75b69d8bd",
+      "timing_sha256": "3a70c07a326072eb96e667e91056da73809678278781f62860329d3f3b698373",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.history",
+      "text": "One dry summer I had a whole nursery left in a single bucket. Just one cutting, still green at the tip.",
+      "wav_sha256": "acfe6259a50f359e6655b4f7be81fd0de7adf654a8ffadfe456003cb6aaf2182",
+      "timing_sha256": "aa87592aeb86978027affcc2700f0d4d59a1d970f1531a95d8028c3893586fb1",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.followup",
+      "text": "I planted it on its own and waited. The hardest part was leaving that first new shoot alone.",
+      "wav_sha256": "90e901a30eb79b61f216002d08c65dc230564a1bbb05b151b09d85101c91f6b7",
+      "timing_sha256": "d48b8525b1740295a17926e8b20ea702cce6668eaafc45fffd7b9e0f736f4eed",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.limits",
+      "text": "Where the current will take a boat? Ask Ben. I pay closer attention to what stays put.",
+      "wav_sha256": "770335a9f415143eb101044b89bcc0c3447f513092fd3b06b2f8c1234ceb3ad2",
+      "timing_sha256": "fff9d70dc6bb40afe1e3c5d019320f8f8194da88bc69f62aa221c8b7fc04a001",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.task",
+      "text": "Plant Brook Ribbon in the silt under fresh water. Wait for your own bed to fill in before you trim it.",
+      "wav_sha256": "c695f34ecf2910fed1b8653c60bd85af8a935fb21a7c49e06ce18391203433d6",
+      "timing_sha256": "cee3759dbf237aaba682b467c2ef0c43034e39b2f45e94f1d2358e861c763096",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.aftermath",
+      "text": "That clipping came from a bed you started. Next time, look for the little shoots beside the cut.",
+      "wav_sha256": "547194d6e9f917757a45533d4d2224df4958b807bd7256a6fe82b8dd828493f0",
+      "timing_sha256": "afea25b98991cc73d5a786869b15ce12ff2202061652ccce24a4e34603de5019",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.welcome",
+      "text": "You’re back. Have a look at the waterline. It’s a better diary than mine.",
+      "wav_sha256": "3e2b7f250a9c834b0b7163a98b2ecdd28564a0678e0f021ae5cb0f2bc3c71c69",
+      "timing_sha256": "461812a0784926be6347cceebc246686bbe898297a583313335ce9534aefa1b8",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.rain",
+      "text": "Rain makes the shallows hard to read. Give the silt time to settle.",
+      "wav_sha256": "493b710aac7243c6e3a03a294846e38f32c8eef09cf9be2e6aa9b21db12da85f",
+      "timing_sha256": "01f51cb0482de128ab1a18145756e8ee6fdf95222fd84f821e53b3d21c2e8cb4",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.night",
+      "text": "After dark I leave the nursery alone. Too easy to tread on a new shoot.",
+      "wav_sha256": "5f532fc13b8a4b78ca5cfef63e4f7432037e13519ae0c3e2545645f4ea768626",
+      "timing_sha256": "6c24c70378525144a211518ece6fdc0425ec2eb71c8e19bd29b64365420f9b36",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.winter",
+      "text": "Snow along the bank makes a good place to lose a bucket. I speak from experience.",
+      "wav_sha256": "97e093c07915ae5a0fdf9c2cf32f780ec26f6a0b5c7fc2c06ce74dfe31956711",
+      "timing_sha256": "926010e296847b009759d28f23184a40471859321bd1aa1d120d087befc1060f",
+      "approved": true
+    },
+    {
+      "id": "tess_marsh.repair",
+      "text": "I’d rather hear what you’ll do differently than have you bring me another cutting.",
+      "wav_sha256": "bcf39233f1e932c9efa2c54a8efa753fed1a36580d33a84c713f74fbea4d40fd",
+      "timing_sha256": "be6ca7b2dcca28a5de44076847863efaf95c65019dfd588161bb13122b9a3541",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.light",
+      "text": "Shine a light on the bank and a hunter will turn away. Make sure you can see the way up, too.",
+      "wav_sha256": "77144f703223c12fa16689385f4242ed618cb442fb58e7efbfb19ee83741d7b5",
+      "timing_sha256": "2e41a64d4fb22eba23ab2a09e81f734fc1b362a9183640b848af25255e96c950",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.work",
+      "text": "I walk a crossing twice. A fine landing on the way out can be an awful climb on the way back.",
+      "wav_sha256": "5e9bd5812bf24c857eb7b0b0727b628230c606aa38442e088fa240ae3b29273c",
+      "timing_sha256": "b283727fadc4827afa76af032f60833bac502e7655f19359affd5d258c1516cd",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.history",
+      "text": "Spring floods taught me my trade. Every time I thought I’d finished a landing, the river had another idea.",
+      "wav_sha256": "3d0622c6d59c8cdcf07c9b7e9e27c89f0e0cece2bc963d95a27c7f786919e79d",
+      "timing_sha256": "ed581bd1040f38b12bcdb6dc9d9d60c2415fb2b241d6546e2a8dfbf31d1b35f0",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.followup",
+      "text": "My first pontoon came out crooked. Makes a perfectly good bench, provided you sit on the high end.",
+      "wav_sha256": "89d4f4e3dba437da765969bfce2026bbff98cede2d06dc4524472fd22f1a7149",
+      "timing_sha256": "5227fef0daaf157e1ca858b2db129664c39a06c85bf2cc33dcaedf5695a1bc8d",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.limits",
+      "text": "What’ll grow under that bridge? Tess could tell you. I’m better with the things that float past.",
+      "wav_sha256": "b7e04058c10c41b5a51ac8466c95350841d04b9b5d87bdadb39380c466a2d7db",
+      "timing_sha256": "aeb3453352e6270513f35c418f9495de30bef88ec7e00974e9a4c1b4b86527e3",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.task",
+      "text": "Mark the dry way out with a stout pole. Three lights along the bank will lead you back to it.",
+      "wav_sha256": "7b52c96f7eeee55aa031a07262d094cfbfb7692fca143d021fb6efd2f743dccf",
+      "timing_sha256": "9a8895922f4036297d437706f5654fbc9766694ff00e39a752a33b22d6923847",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.aftermath",
+      "text": "I tried your route from the water. Saw the pole before I reached the bank. That’s what I wanted.",
+      "wav_sha256": "d1fcc48e33200ec010dd639000a82ec39108bbc3bfd606a514d82f72ee7d5226",
+      "timing_sha256": "453330df903b51be1efddd04479a765ce11049c86625933173d91836c133bb2e",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.welcome",
+      "text": "There you are. How did the crossing look from the other side?",
+      "wav_sha256": "4a3015ed67477cd2a44380548267296fd55455134679540d0cc97d4db336ec25",
+      "timing_sha256": "805f154607f6f446d0ba1ecbea6f54713ad8ec682d1bf66a4ad3377de1280be4",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.rain",
+      "text": "Hear that water under the planks? Give it a listen before you step off.",
+      "wav_sha256": "a608eee693ad1c544ca7cd4ad96d2a440ce780a91e06f4e9970e0d094dbe724f",
+      "timing_sha256": "32442acd69d0f7219fb6705a6ab4bf5e0eb9e48033b6bd7a7f410677cd511bed",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.night",
+      "text": "At night I count the lights on the bank. Reflections move. The ones you want stay still.",
+      "wav_sha256": "a217962521dec880caa78362ba5b4e4d1b9d69852884f51a68cc062073c947f5",
+      "timing_sha256": "c84bf2b9a1bd87b10cd6bddfa9bd66f670d27d9baea5c8a1e0a345fc4f7dc02c",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.winter",
+      "text": "Snow makes the edge of a landing look a foot wider. It isn’t.",
+      "wav_sha256": "039a9051fac4532903073383eadea661edd4852be5ba406d869da2b1f2882f11",
+      "timing_sha256": "fb49660d0451831a8a96e6105f62a55a61196de59260c30ceafa934831ed3f7a",
+      "approved": true
+    },
+    {
+      "id": "ben_tanner.repair",
+      "text": "I’ll hear you out. Just give me a little time before we start again.",
+      "wav_sha256": "e425912c65ba9ab71be937118e4e373940120eb2058c5980461fa529549d31bc",
+      "timing_sha256": "c11c5b4e5b2d2e810fbc0d7320b1ced76df556388336a0aac2e19b6f4edc061d",
+      "approved": true
+    },
+    {
+      "id": "clara_vale.partner",
+      "text": "Della knows the garden in the dark. I brought a lamp on our first walk anyway. I wanted to see her face.",
+      "wav_sha256": "3a537ac36ea7daf7d1afb8e249a1d66128be5d6d61625187b813d8735f8ba4f4",
+      "timing_sha256": "4c9b17979e34ebfeb7b01aab54d5a34f3b494042418b9d61e19de13df915ea5b",
+      "approved": true
+    },
+    {
+      "id": "della_fen.partner",
+      "text": "Clara brought a lamp on our first walk. She kept turning it to catch the leaves. I kept watching her.",
+      "wav_sha256": "e2e04b5e1b9c0477194f573fc36d99a6fde37c6891d102bc11561e0d5dbc067b",
+      "timing_sha256": "e536be80db8bb66600420344ac386ef7e7e2396e695c4e224f0e49bfbf66e227",
+      "approved": true
+    },
+    {
+      "id": "iri_calder.rumor",
+      "text": "A tunnel all the way to Glassway? It’s a good story. Until I can walk it from end to end, it stays off my map.",
+      "wav_sha256": "5e044252b018bf6d52e1f0554e6bbddeb1a68fa99d24ac29ab18a29f3dc5a189",
+      "timing_sha256": "0a682638d45d080bce3ea1b8d84a4c897821988c6efddab3d0fbf6c8b25772ba",
+      "approved": true
+    },
+    {
+      "id": "mara_finch.rumor",
+      "text": "Someone at the inn swears the old stairs run all the way to Glassway. Mind you, that’s a tale, not directions.",
+      "wav_sha256": "72df53166ec7aefc280e89eddf8338dad875e8adbeda08cec7fe1b744bf26b0b",
+      "timing_sha256": "30c30e6cce97df1a5caebc99b930e0881d4ffc630a98ddd532b0b88f1478c8f3",
+      "approved": true
+    }
+  ]
+}

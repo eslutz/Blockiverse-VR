@@ -13,6 +13,8 @@
     "com.meta.xr.sdk.core": "file:com.meta.xr.sdk.core",
     "com.meta.xr.sdk.platform": "210.0.0",
     "com.unity.addressables": "5.0.0",
+    "com.unity.ai.navigation": "2.0.17",
+    "com.unity.behavior": "1.0.17",
     "com.unity.inputsystem": "6.7.0",
     "com.unity.localization": "2.0.0",
     "com.unity.multiplayer.center": "3.0.0",

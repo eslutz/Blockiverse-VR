@@ -7,8 +7,8 @@ using UnityEngine.XR.OpenXR;
 
 namespace Blockiverse.Editor
 {
-    // OpenXRBuildProcessor (order 0) preloads its settings even without an active loader.
-    // Their Quest-only script types cannot deserialize in a dedicated Linux player.
+    // OpenXRBuildProcessor and AppUIBuildSetup (both order 0) preload client
+    // settings whose script types cannot deserialize in a dedicated Linux player.
     internal sealed class BlockiverseServerPreloadedAssets : IPreprocessBuildWithReport
     {
         public int callbackOrder => 100;
@@ -20,7 +20,9 @@ namespace Blockiverse.Editor
                 return;
 
             var assets = new List<Object>(PlayerSettings.GetPreloadedAssets());
-            if (assets.RemoveAll(asset => asset is OpenXRSettings) > 0)
+            // Keep this editor assembly independent of the transitive App UI package.
+            if (assets.RemoveAll(asset => asset is OpenXRSettings ||
+                    asset != null && asset.GetType().FullName == "Unity.AppUI.Core.AppUISettings") > 0)
                 PlayerSettings.SetPreloadedAssets(assets.ToArray());
         }
     }

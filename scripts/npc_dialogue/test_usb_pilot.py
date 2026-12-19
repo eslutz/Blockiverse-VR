@@ -12,16 +12,16 @@ import pilot_probe
 import provider
 
 
-class AlphaAccessTests(unittest.TestCase):
+class PrivateAccessTests(unittest.TestCase):
     def test_lost_reverse_only_returns_for_exact_enrolled_owner_and_ticket(self):
         ticket = dict(invite="bv_" + "x" * 48)
         payload = b"test payload"
         digest = hashlib.sha256(payload).hexdigest()
         with tempfile.TemporaryDirectory() as root, patch.object(pilot, "adb_path", return_value="adb"), \
                 patch.object(pilot, "android") as adb:
-            marker = Path(root) / "alpha.active"
+            marker = Path(root) / "side.active"
             def restore():
-                pilot.restore_route(marker, ticket, 8746, ("sha256sum", pilot.ALPHA_INVITE))
+                pilot.restore_route(marker, ticket, 8746, ("run-as", pilot.SIDE_PACKAGE, "sha256sum", pilot.SIDE_INVITE))
 
             restore()
             marker.touch()
@@ -54,52 +54,31 @@ class AlphaAccessTests(unittest.TestCase):
             self.assertIn("tunnel mapped", output.call_args.args[0])
 
 
-    def test_alpha_is_revocable_and_shares_the_owner_ledger(self):
-        base = dict(invite="bv_" + "x" * 48, certificateSha256="a" * 64)
-        ticket = pilot.alpha_ticket(base)
-        self.assertNotEqual(base["invite"], ticket["invite"])
-        with tempfile.TemporaryDirectory() as root:
-            enabled = Path(root) / "alpha.active"
-            gate = pilot.alpha_access(
-                lambda env, _: env.get("HTTP_AUTHORIZATION") == "Bearer " + base["invite"],
-                Path(root), base,
-            )
-            client = dict(HTTP_AUTHORIZATION="Bearer " + ticket["invite"])
-            self.assertFalse(gate(client, None))
-            enabled.touch()
-            self.assertTrue(gate(client, None))
-            self.assertFalse(gate({}, None))
-            self.assertFalse(gate(dict(HTTP_AUTHORIZATION="Bearer bv_bad"), None))
-            enabled.unlink()
-            self.assertFalse(gate(client, None))
+    def test_alpha_command_is_rejected_before_starting_the_relay_or_touching_a_device(self):
+        for flags in (["--alpha"], [], ["--alpha", "--side-by-side"]):
+            for action in ("connect", "disconnect"):
+                with self.subTest(flags=flags, action=action), \
+                        patch("sys.argv", ["pilot.py", action, *flags]), \
+                        patch("sys.stderr"), patch.object(pilot, "home") as home, \
+                        patch.object(pilot, "device") as device:
+                    with self.assertRaises(SystemExit):
+                        pilot.main()
+                    home.assert_not_called()
+                    device.assert_not_called()
 
-
-    def test_review_is_not_a_source_of_context_and_requires_owner_route(self):
+    def test_legacy_review_still_obeys_opt_in_and_retention(self):
         import pilot_review
-        base = dict(invite="bv_" + "x" * 48, certificateSha256="a" * 64)
-        ticket = pilot.alpha_ticket(base)
         with tempfile.TemporaryDirectory() as root:
             folder = Path(root)
-            (folder / "alpha.active").touch()
-            gate = pilot.alpha_access(lambda env, _: env, folder, base)
-            env = dict(HTTP_AUTHORIZATION="Bearer " + ticket["invite"],
-                       HTTP_X_BLOCKIVERSE_ROUTE="local_audio", PATH_INFO="/v1/talk")
-            self.assertNotIn("blockiverse.review", gate(env, None))
             marker = folder / "review.enabled"
             marker.touch()
-            for changes in (dict(HTTP_X_BLOCKIVERSE_ROUTE="turn"),
-                            dict(HTTP_AUTHORIZATION="Bearer " + base["invite"])):
-                self.assertNotIn("blockiverse.review", gate(dict(env, **changes), None))
-            data = gate(env, None)
-            data["blockiverse.history"].append(("example",))
-            gate(dict(env, PATH_INFO="/v1/status"), None)
-            self.assertEqual(data["blockiverse.history"], [])
+            writer = pilot_review.writer(folder)
             with patch.object(pilot_review, "protect", return_value=b"sealed"):
-                data["blockiverse.review"]("nell_alder", "test", "hello", "none", [1, 2, 3])
+                writer("nell_alder", "test", "hello", "none", [1, 2, 3])
                 file, = list(pilot_review.recent(folder / "review"))
                 self.assertEqual(file.read_bytes(), b"sealed")
                 marker.unlink()
-                data["blockiverse.review"]("nell_alder", "again", "hello", "none", [1, 2, 3])
+                writer("nell_alder", "again", "hello", "none", [1, 2, 3])
                 self.assertEqual(list(pilot_review.recent(file.parent)), [file])
                 with patch.object(pilot_review.time, "time", return_value=file.stat().st_mtime + 604801):
                     self.assertEqual(list(pilot_review.recent(file.parent)), [])
@@ -148,11 +127,11 @@ class RehearsalTests(unittest.TestCase):
 class UsbTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.package = self.declared = pilot.PACKAGE
+        self.package = self.declared = pilot.SIDE_PACKAGE
         self.opts = SimpleNamespace(
-            side_by_side=False,
+            side_by_side=True,
             action="connect",
-            adb=Path("fixture-adb"),
+            adb=self.folder / "platform-tools/adb.exe",
             install=False,
             mode="local_audio",
         )
@@ -162,7 +141,10 @@ class UsbTests(unittest.TestCase):
         self.apk.with_suffix(".apk.sha256").write_text(
             self.digest + "  fixture.apk\n", encoding="ascii"
         )
-        self.enterContext(patch.object(pilot, "APK", self.apk))
+        self.enterContext(patch.object(pilot, "SIDE_APK", self.apk))
+        aapt = self.folder / "build-tools/36/aapt.exe"
+        aapt.parent.mkdir(parents=True)
+        aapt.touch()
         self.invite = {
             "endpoint": "https://127.0.0.1:8746/v1/talk",
             "invite": "bv_" + "N" * 43,
@@ -197,6 +179,8 @@ class UsbTests(unittest.TestCase):
         self.assertEqual(args[:2], ("-s", self.serial))
         cmd = args[2:]
         self.commands.append(cmd)
+        if cmd == ("shell", "am", "get-current-user"):
+            return "0"
         if cmd == ("shell", "getprop", "ro.product.model"):
             return self.model
         if cmd == ("reverse", "--list"):
@@ -242,29 +226,35 @@ class UsbTests(unittest.TestCase):
         self.fail("Unexpected device command.")
 
     def test_parallel_install_verifies_manifest_and_avoids_alpha(self):
-        self.opts.side_by_side = self.opts.install = True
-        self.package = pilot.SIDE_PACKAGE
-        self.opts.adb = self.folder / "platform-tools/adb.exe"
-        aapt = self.folder / "build-tools/36/aapt.exe"
-        aapt.parent.mkdir(parents=True)
-        aapt.touch()
-        with patch.object(pilot, "SIDE_APK", self.apk):
-            with self.assertRaisesRegex(pilot.PilotError, "separate"):
+        self.opts.install = True
+        self.declared = pilot.PACKAGE
+        with self.assertRaisesRegex(pilot.PilotError, "separate"):
+            pilot.device(self.folder, self.opts)
+        self.start.assert_not_called()
+        self.assertFalse(any(cmd[0] == "install" for cmd in self.commands))
+        self.assertIsNone(self.written)
+        self.declared = pilot.SIDE_PACKAGE
+        pilot.device(self.folder, self.opts)
+        self.assertEqual(self.installed, self.digest)
+        self.assertEqual(provider.decode(self.written), self.invite)
+        self.assertTrue((self.folder / "side.active").is_file())
+        self.opts.install = False
+        pilot.device(self.folder, self.opts)
+        self.assertEqual(sum(cmd[0] == "install" for cmd in self.commands), 1)
+        self.opts.action = "disconnect"
+        pilot.device(self.folder, self.opts)
+        self.assertIsNone(self.written)
+        self.assertFalse(self.bindings)
+        self.assertFalse((self.folder / "side.active").exists())
+        self.assertFalse(any(pilot.PACKAGE in cmd for cmd in self.commands))
+
+    def test_legacy_and_implicit_ordinary_targets_cannot_be_provisioned(self):
+        for side, alpha in ((False, False), (True, True), (False, True)):
+            self.opts.side_by_side, self.opts.alpha = side, alpha
+            with self.assertRaisesRegex(pilot.PilotError, "offline"):
                 pilot.device(self.folder, self.opts)
-            self.assertFalse(any(cmd[0] == "install" for cmd in self.commands))
-            self.assertIsNone(self.written)
-            self.declared = pilot.SIDE_PACKAGE
-            pilot.device(self.folder, self.opts)
-            self.assertEqual(self.installed, self.digest)
-            self.assertEqual(provider.decode(self.written), self.invite)
-            self.opts.install = False
-            pilot.device(self.folder, self.opts)
-            self.assertEqual(sum(cmd[0] == "install" for cmd in self.commands), 1)
-            self.opts.action = "disconnect"
-            pilot.device(self.folder, self.opts)
-            self.assertIsNone(self.written)
-            self.assertFalse(self.bindings)
-            self.assertFalse(any(pilot.PACKAGE in cmd for cmd in self.commands))
+        self.assertEqual(self.commands, [])
+        self.start.assert_not_called()
 
     def test_install_without_downgrade_reconnect_and_disconnect(self):
         self.opts.install = True

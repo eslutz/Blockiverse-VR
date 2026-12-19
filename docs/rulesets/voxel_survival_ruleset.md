@@ -746,12 +746,27 @@ Kiln consumes fuel normally. Forge consumes fuel at `2×` speed.
 | `prep_board ×1` | Build Table | `work_plank ×4`, `flint_shard ×1` | Food and bandage station |
 | `mend_bench ×1` | Build Table | `work_plank ×10`, `stone_rubble ×6`, `resin_blob ×2` | Repairs tools |
 | `rope_ladder ×6` | Build Table | `stout_pole ×2`, `fiber_cord ×4` | Climbing |
-| `doorleaf ×1` | Build Table | `work_plank ×6`, `fiber_cord ×1` | Door block |
-| `trap_hatch ×2` | Build Table | `work_plank ×6`, `resin_blob ×1` | Horizontal door |
-| `bedroll ×1` | Build Table | `leafmoss ×6`, `reed_fiber ×8`, `fiber_cord ×4` | Sets respawn point |
+| `doorleaf ×1` | Build Table | `work_plank ×6`, `fiber_cord ×1` | Two-block-high hinged door |
+| `trap_hatch ×2` | Build Table | `work_plank ×6`, `resin_knot ×1` | Horizontal door |
+| `bedroll ×1` | Build Table | `leafmoss ×6`, `reed_fiber ×8`, `fiber_cord ×4` | Sleep and respawn |
+| `wooden_bed ×1` | Build Table | `work_plank ×4`, `bedroll ×1` | Raised bed with a two-block footprint |
+| `stool ×1` | Build Table | `work_plank ×3` | One seat |
+| `bench ×1` | Build Table | `work_plank ×5` | One seat with a backrest |
+| `table ×1` | Build Table | `work_plank ×6` | Work or dining surface |
+| `shelf ×1` | Build Table | `work_plank ×4` | Surface for a resident’s things |
 | `wayflag ×3` | Build Table | `reed_fiber ×2`, `fiber_cord ×1`, `stout_pole ×1` | Map marker |
 | `cutstone_block ×4` | Build Table | `stone_rubble ×8` | Building block |
 | `fired_brick_block ×4` | Build Table | `fired_brick ×8` | Strong building block |
+
+Place a Doorleaf at the bottom of a two-cell opening. Both panels follow the jambs
+beside the lower cell. Place a Wooden Bed at its pillow. The foot occupies the
+next cell along +Z. The second cell must be empty. Removing either half removes
+both cells and yields one item. Use a mallet for faster dismantling.
+
+In Survival, use either panel or a Trap Hatch with an empty hand or a tool to
+open or close it. A held placeable item lets you build beside it instead.
+Open panels fold to the side, allowing movement and light through. Occupied
+doorways cannot close on a player. Creative uses its place action to toggle panels.
 
 ### 9.3 Kiln Recipes
 

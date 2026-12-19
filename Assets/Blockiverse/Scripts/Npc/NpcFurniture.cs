@@ -1,0 +1,142 @@
+using System;
+using Blockiverse.Voxel;
+using static Blockiverse.Npc.NpcNavigation;
+using B = Blockiverse.Voxel.BlockRegistry;
+
+namespace Blockiverse.Npc
+{
+    public static class RestPlace
+    {
+        public static bool Valid(byte state, NpcKind kind) => state == 0 ||
+            (kind.Named() || kind.Worker()) && (state & 15) is >= 1 and <= 4 && (state >> 4) <= 12;
+
+        public static BlockPosition At(BlockPosition feet, int side) => side switch
+        {
+            1 => Offset(feet, 0, 0, 1), 2 => Offset(feet, 1, 0, 0),
+            3 => Offset(feet, 0, 0, -1), 4 => Offset(feet, -1, 0, 0),
+            5 => Offset(feet, 1, 0, 1), 6 => Offset(feet, 1, 0, -1),
+            7 => Offset(feet, -1, 0, -1), 8 => Offset(feet, -1, 0, 1),
+            // A table can be directly beyond the chair, two cells from the approach.
+            9 => Offset(feet, 0, 0, 2), 10 => Offset(feet, 2, 0, 0),
+            11 => Offset(feet, 0, 0, -2), 12 => Offset(feet, -2, 0, 0),
+            _ => feet
+        };
+
+        public static bool Usable(VoxelWorld world, BlockPosition p, bool sleep)
+        {
+            if (!world.Bounds.Contains(p) || !Vacant(p)) return false;
+            var b = world.GetBlock(p);
+            if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
+            var end = Offset(p, 0, 0, 1);
+            return b == B.Bedroll || b == B.WoodenBed && Vacant(end) && world.GetBlock(end) == B.WoodenBedFoot;
+
+            bool Vacant(BlockPosition cell)
+            {
+                var top = Offset(cell, 0, 1, 0);
+                return world.Bounds.Contains(top) && world.GetBlock(top) == B.Air;
+            }
+        }
+    }
+
+    public sealed partial class NpcSimulation
+    {
+        public Func<BlockPosition, bool> PlayerUsing { get; set; }
+
+        public bool ResidentUsing(BlockPosition place)
+        {
+            foreach (var a in actors)
+                if (a.furniture != 0 && (RestPlace.At(a.Feet, a.furniture & 15) == place ||
+                    a.furniture >= 16 && RestPlace.At(a.Feet, a.furniture >> 4) == place)) return true;
+            return false;
+        }
+
+        public bool ReservedInnBed(BlockPosition p, string visitorKey = null)
+        {
+            if (sites.TryInnBed(out var guest) && p == guest)
+                foreach (var profile in profiles.Values)
+                    if (profile.stayingAtInn && profile.key != visitorKey) return true;
+            return false;
+        }
+
+        bool Available(BlockPosition p, bool bed) => PlayerUsing?.Invoke(p) != true &&
+            RestPlace.Usable(world, p, bed) && (!bed || !ReservedInnBed(p));
+
+        // Choose a free side, then physically walk there. Never claim a seat
+        // across a wall. Every route step is checked against the live world.
+        bool TakeBreak(NpcActor a, bool rest, BlockPosition destination)
+        {
+            if (a.kind == NpcKind.Kate) rest = false;
+            if (a.kind == NpcKind.Lamptender) rest = phase >= .69f && phase < .96f;
+            // Finish the trip home before settling down. Otherwise the closest
+            // bunk at the end of a visit can keep a resident in another town.
+            if (!rest) a.arrivedHome = false;
+            else if (a.kind.Named() && !a.arrivedHome)
+            {
+                if (Distance2(a.Feet, destination) > 16 && a.stuck < 4) return false;
+                a.arrivedHome = true;
+            }
+            bool meal = phase >= .35f && phase < .39f || phase >= .414f && phase < .44f;
+            if (!rest && !meal) return false;
+            if (a.kind.Worker() || !rest) destination = a.Home;
+            int best = int.MaxValue;
+            var approach = default(BlockPosition);
+            var choice = default(BlockPosition);
+            int side = 0;
+            var places = world.RestPlaces();
+            while (places.MoveNext())
+            {
+                var p = places.Current;
+                int distance = Distance2(p, destination);
+                if (distance > 24 * 24 && Distance2(p, a.Feet) > 24 * 24) continue;
+                if (p == a.failedPlace && now < a.retryPlace || !Available(p, rest) || ResidentUsing(p)) continue;
+                for (int i = 1; i <= 4; i++)
+                {
+                    var stand = RestPlace.At(p, i);
+                    if (!nav.Walkable(stand) || stand != a.Feet && occupied.Contains(stand) ||
+                        reservations.TryGetValue(stand, out int owner) && owner != a.id) continue;
+                    int score = distance * 16 + Math.Min(256, Distance2(a.Feet, stand));
+                    if (score >= best) continue;
+                    best = score;
+                    approach = stand;
+                    choice = p;
+                    side = (i + 1) % 4 + 1;
+                }
+            }
+            if (side == 0) return false;
+            if (approach != a.Feet)
+            {
+                if (Commute(a, approach)) return true;
+                if (roads.RouteBusy)
+                {
+                    a.action = NpcAction.Watch;
+                    return true;
+                }
+                a.failedPlace = choice;
+                a.retryPlace = now + 160;
+                return false;
+            }
+
+            a.action = rest ? NpcAction.Sleep : NpcAction.Sit;
+            a.facing = (byte)Facing(choice, approach);
+            int surface = 0;
+            int nearest = int.MaxValue;
+            for (int i = 1; i <= 12; i++)
+            {
+                var spot = RestPlace.At(approach, i);
+                int reach = Distance2(choice, spot);
+                if (reach > 2 || reach >= nearest) continue;
+                var above = Offset(spot, 0, 1, 0);
+                if (!world.Bounds.Contains(above) || world.GetBlock(above) != B.Air ||
+                    !Furniture.IsSurface(world.GetBlock(spot)) || ResidentUsing(spot) ||
+                    !nav.Clear(Offset(choice, 0, 1, 0), above)) continue;
+                nearest = reach;
+                surface = i;
+                if (!rest) a.facing = (byte)Facing(choice, spot);
+            }
+            a.furniture = (byte)(side | surface << 4);
+            RecordDuty(a, rest ? "sleep" : "meal", choice);
+            a.nextMove = now + 16;
+            return true;
+        }
+    }
+}

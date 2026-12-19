@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
 using System;
 using System.Collections;
 using System.IO;
@@ -19,40 +19,9 @@ namespace Blockiverse.UI
     [Serializable]
     public sealed class NpcStoryInvite
     {
-        public string terms;
         public string endpoint;
         public string invite;
         public string certificateSha256;
-        // Public verifier only. The per-profile capability stays out of the player build.
-        const string AlphaVerifier = "c6555c001a1c80752e751312dba0c1661c6ebf7a683d04a6526655d7c3e1a017";
-
-        public bool MatchesAlpha(string verifier)
-        {
-            if (!Valid || endpoint != "https://127.0.0.1:8746/v1/talk" || string.IsNullOrEmpty(certificateSha256))
-                return false;
-            using var sha = SHA256.Create();
-            string digest = BitConverter.ToString(sha.ComputeHash(Encoding.ASCII.GetBytes(
-                invite + ":" + certificateSha256))).Replace("-", "").ToLowerInvariant();
-            return digest == verifier;
-        }
-
-        public static NpcStoryInvite ReadAlpha()
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR && BLOCKIVERSE_ALPHA_DIALOGUE
-            if (Application.identifier != "dev.ericslutz.blockiversevr" ||
-                !BlockiverseMetaSocialPolicy.IsEntitledAdult) return null;
-            try
-            {
-                var file = new FileInfo(Path.Combine(Application.persistentDataPath, ".npc-alpha.json"));
-                if (!file.Exists || file.Length > 1024) return null;
-                var config = JsonUtility.FromJson<NpcStoryInvite>(File.ReadAllText(file.FullName));
-                return config?.MatchesAlpha(AlphaVerifier) == true ? config : null;
-            }
-            catch (Exception) { return null; }
-#else
-            return null;
-#endif
-        }
 
         public string TalkEndpoint => new Uri(new Uri(endpoint), "/v1/talk").AbsoluteUri;
         public string StatusEndpoint => new Uri(new Uri(endpoint), "/v1/status").AbsoluteUri;
@@ -182,9 +151,6 @@ namespace Blockiverse.UI
 #if UNITY_EDITOR
             if (testClip != null) return testInvite;
 #endif
-#if BLOCKIVERSE_ALPHA_DIALOGUE
-            return NpcStoryInvite.ReadAlpha();
-#else
 #if BLOCKIVERSE_PRIVATE_DIALOGUE
             if (!Debug.isDebugBuild) return null;
             try
@@ -201,12 +167,12 @@ namespace Blockiverse.UI
                 var file = new FileInfo(Path.Combine(folder, "story-invite.json"));
                 if (!file.Exists || file.Length > 1024) return null;
                 var config = JsonUtility.FromJson<NpcStoryInvite>(File.ReadAllText(file.FullName));
-                if (config?.Valid == true) return config;
+                if (config?.Valid == true && config.endpoint == "https://127.0.0.1:8746/v1/talk" &&
+                    !string.IsNullOrEmpty(config.certificateSha256)) return config;
             }
             catch (Exception) { /* Unprovisioned or unavailable. Stay offline. */ }
 #endif
             return null;
-#endif
         }
 
         bool CanContinue => step != VoiceStep.Off && IsVisible && inPerson && AcceptsInput && voiceActor > 0 && LiveAdult() &&
@@ -390,10 +356,6 @@ namespace Blockiverse.UI
             {
                 voiceRoute = status.mode;
                 step = VoiceStep.Consent;
-#if BLOCKIVERSE_ALPHA_DIALOGUE
-                if (voiceRoute == "local_audio" && invitation.terms == "local-review-v1")
-                    RequestMicrophone();
-#endif
             }
             else
             {
@@ -534,13 +496,6 @@ namespace Blockiverse.UI
             {
                 checkedActor = focus;
                 nextCheck = now + .35;
-#if BLOCKIVERSE_ALPHA_DIALOGUE
-                if (ReadInvitation() == null)
-                {
-                    if (step != VoiceStep.Off) CancelStory();
-                    return;
-                }
-#endif
                 if (!sync.KeepResidentListening(focus, (NpcKind)index) && step != VoiceStep.Off)
                 {
                     CancelStory();

@@ -1,8 +1,14 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-17 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-18 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
-## Living settlements (2026-12-16)
+## Living settlements (2026-12-18)
+
+Owen wears the selected A frames, rounded black acetate with gold hinge pins up close. Bake the glasses with his head at all three detail levels and refresh his entry in FieldGrips.json whenever vertex counts change.
+
+The full cast is selected. Keep Nell, Iri and Ben. Bram 6 is selected for future takes, with `Part("am_fenrir", "am_onyx", 0.48, 1.09, 0.97, 0.17)` and an amused delivery for his cocky audition. Owen L is selected with `Part("am_santa", "am_adam", 0.33, 1.18, 1, 0.13)`, amused delivery in the sample, light New Jersey inflection and no artificial gravel. Use the revised Della, Clara, Kate, Mara and Tess and worker reactions 2 and 3. Owen's mesh and three work sounds per job need in-game review.
+
+Eric approved the recordings. Unity now has 124 story takes, 613 replacement performances, 256 preserved originals and the matching 993-line timing bank. Worker looks 2 and 3 use the new reactions. The 82 field sounds include three work variations per trade with no consecutive repeats.
 
 Use fresh worlds for this feature. No old-save migration or extra terrain revision.
 Survival records sites while generating terrain. The host runs [population logic](Assets/Blockiverse/Scripts/Npc/)
@@ -10,7 +16,7 @@ and sends private journal progress. Darkness enables encounters. Bright light fo
 Clara and Della are partners. Kate is a warrior with no rank. See the [guide](docs/living-settlements/README.md)
 and [validation notes](docs/testing/living-settlements.md). Physical Quest checks remain open.
 
-Protocol 8 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
+Protocol 9 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
 social state. Use catalog families, profile indices and personal story ownership.
 Ten residents have 45 permanent bonds. Each perspective uses a reviewed local
 recording shared by Connections and the optional relay. Romance requires current entitled adult solo
@@ -18,24 +24,28 @@ play. An invitation expires on reload. Only completed milestones are persisted.
 [Generate the Field Guide](scripts/field_guide.py) from the Unity registry snapshot.
 Keep the in-game data, both printable guides and the review site in step.
 
-The [voice workflow](scripts/npc_dialogue/README.md) bundles reviewed local synthetic
-performances. The dedicated OpenAI project key has model access. The local USB
-pilot uses a loopback HTTPS relay, pinned certificate, and a shared $5 cap
-per credit period. Preserve all prior reservations. There is no batch limit.
-Check `pilot.ps1 Status` before use. Run `pilot.ps1 Connect -Alpha` after reconnecting signed Alpha.
-On Quest 3, **Blockiverse Voice Pilot** is installed alongside the signed Alpha. Use
-`pilot.ps1 Connect -SideBySide` after reconnecting USB. The app-private invite,
-APK digest and pinned HTTPS status through the Quest passed. On-device startup
-verified Meta entitlement and received the live policy response. A trigger press opens a
-small unpaused visit. The owner opts into Fast dialogue, generated voices and encrypted PC text review at enrollment.
-Talk uses Android echo control, a temporary music and ambience fade, interruption handling and a 500 ms end-of-turn pause.
-Tap the resident or walk away to leave. Each resident can retain eighteen personal
-notes and six recent topics. Keep manual edits and names protected. The PC can use
-the isolated CUDA 12 speech runtime. Keep CPU fallback for other PCs.
-The [USB pilot](docs/testing/private-voice-pilot.md) keeps bios and permanent
-relationships separate from encrypted, editable notes. Use the [paired Quest check](docs/testing/paired-quest-walkthrough.md)
-for a wearer to judge repeated turns, arm flexion, collisions and comfort.
-Keep provider credentials on the PC. Signed Alpha uses a separate owner ticket with Connect -Alpha. Ordinary releases omit the microphone.
+The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
+Use a fresh Small Survival seed 6401. Clients and servers need matching versions
+and protocol 9. Use host voxel routing. The optional navigation trial stays off.
+
+Ordinary Alpha uses authored Talk and Ask. No microphone, learned notes or
+enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks
+reviewed audio, matching timings and package verification for all ten residents.
+Preserve the separate [legacy pilot](docs/testing/private-voice-pilot.md),
+its encrypted data, invitations and spending ledger.
+
+Only the exact source SHA from a verified signed Group 1 Alpha can start the
+two independent [pilot comparisons](docs/testing/resident-benchmark.md).
+Keep wearer checks separate until Eric initiates them. The local pilot may
+only contact Meta for the eligibility check before entry. Require zero
+external traffic during visits and process conversation and memory locally.
+
+Local Group 1 validation passed 2,529 EditMode and 347 PlayMode tests, the
+13,951-world survey and the three-size wildlife survey. The Linux container
+saved and restarted offline. The development APK passed the cast, guide,
+signature, alignment and rendering checks. The recording gate passed for
+all ten residents after import. Use the protected Alpha workflow receipt
+to identify the signed revision and the separate Meta upload result.
 
 Small settlements use two or three workers with reserved shifts and distinct looks.
 Wild spawns respect nearby groups and observer direction. Physical actor bodies

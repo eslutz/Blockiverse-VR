@@ -38,7 +38,9 @@ namespace Blockiverse.Tests.EditMode
                 }
                 if (kind.Worker())
                 {
-                    Use(kind, NpcAction.Work);
+                    int before = files.Count;
+                    for (int i = 0; i < NpcSoundscape.WorkTakes; i++) Use(kind, NpcAction.Work, i);
+                    Assert.That(files.Count - before, Is.EqualTo(3), kind.ToString());
                     for (int i = 0; i < kind.AppearanceCount(); i++) Use(kind, NpcAction.Warn, i);
                 }
                 else if (kind.Hostile())
@@ -198,6 +200,49 @@ namespace Blockiverse.Tests.EditMode
                 saved = json;
             }
             public void Reset() => saved = "";
+        }
+
+        [Test]
+        public void ADelayedProposalNeverRestoresForgottenOrCorrectedInformation()
+        {
+            var vault = new Vault();
+            var book = new NpcMemoryBook(vault);
+            Guid visit = Guid.NewGuid();
+            NpcDialogueTurn.Identity Now(int n) =>
+                new("synthetic", "demo", visit, 1, NpcKind.Nell, n, book.Revision);
+            bool Offer(NpcDialogueTurn turn, NpcDialogueTurn.Identity origin, string goal, bool heard = true) =>
+                book.ApplyProposal(turn, Now((int)origin.Turn), origin, "goal", goal, true, heard);
+            var first = Now(1);
+            var pending = new NpcDialogueTurn(first);
+            Assert.That(Offer(pending, first, "stone bridge"), Is.True);
+            Assert.That(Offer(pending, first, "stone bridge"), Is.False);
+            var stale = Now(2);
+            var delayed = new NpcDialogueTurn(stale);
+            var correction = Now(3);
+            Assert.That(Offer(new NpcDialogueTurn(correction), correction, "lantern path"), Is.True);
+            Assert.That(Offer(delayed, stale, "stone bridge"), Is.False);
+            book = new NpcMemoryBook(vault);
+            visit = Guid.NewGuid();
+            Assert.That(book.Share(NpcKind.Nell).Single().value, Is.EqualTo("lantern path"));
+            Assert.That(book.Share(NpcKind.Clara), Is.Empty);
+            var other = new NpcMemoryBook(new Vault());
+            var foreign = new NpcDialogueTurn.Identity("other-app", "demo", visit, 1,
+                NpcKind.Nell, 4, other.Revision);
+            Assert.That(other.ApplyProposal(new NpcDialogueTurn(foreign), foreign, Now(4),
+                "goal", "lantern path", true, true), Is.False);
+            Assert.That(other.Review(NpcKind.Nell), Is.Empty);
+            Assert.That(book.Share(NpcKind.Nell).Single().value, Is.EqualTo("lantern path"));
+            var old = Now(4);
+            var late = new NpcDialogueTurn(old);
+            Assert.That(book.Forget(NpcKind.Nell, 0), Is.True);
+            Assert.That(Offer(late, old, "lantern path"), Is.False);
+            var interrupted = Now(5);
+            var canceled = new NpcDialogueTurn(interrupted);
+            Assert.That(Offer(canceled, interrupted, "lake", false), Is.False);
+            Assert.That(Offer(canceled, interrupted, "lake"), Is.False);
+            Assert.That(book.SetEnabled(false), Is.True);
+            Assert.That(Offer(new NpcDialogueTurn(Now(6)), Now(6), "lake"), Is.False);
+            Assert.That(new NpcMemoryBook(vault).Review(NpcKind.Nell), Is.Empty);
         }
 
         [Test]

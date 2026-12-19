@@ -48,12 +48,28 @@ namespace Blockiverse.Gameplay
             Rotate(Joint.RightFoot, Mathf.Max(0, lift) * 9);
             Rotate(Joint.LeftAnkle, -step * 9);
             Rotate(Joint.RightAnkle, step * 9);
+            if (action == NpcAction.Sit) PoseSeated(Mathf.SmoothStep(0, 1, age * 3.6f));
+            else joints[(int)Joint.Root].localPosition = Vector3.zero;
             Rotate(Joint.LeftArm, -14 * step - 14 * talking - 9 * work, -6 * talking, -1 - 15 * talking - 52 * cheer);
             Rotate(Joint.LeftHand, -4 - 34 * talking - 23 * work - 7 * breath * talking - 52 * cheer);
             Rotate(Joint.LeftWrist, 2 * sway + 12 * talking, -45 * talking);
             Rotate(Joint.RightArm, 6 * step - 3 * talking - 5 * work, -8 * work, .58f * breath + 2 * talking + 15 * cheer);
             Rotate(Joint.RightHand, -1.13f * breath - 8 * talking - 13 * work - 16 * cheer, -2 * sway);
             Rotate(Joint.RightWrist, .49f * breath + 6 * talking + 11 * work + 16 * cheer, 2 * breath);
+        }
+
+        void PoseSeated(float ease)
+        {
+            // Hip down to the plank, thighs forward, calves vertical.
+            float bend = 87 * ease;
+            float hips = rig.Pivots[(int)Joint.LeftLeg].y;
+            joints[(int)Joint.Root].localPosition = Vector3.up * ((.57f - hips) * ease);
+            Rotate(Joint.LeftLeg, -bend, -6 * ease);
+            Rotate(Joint.RightLeg, -bend, 6 * ease);
+            Rotate(Joint.LeftFoot, bend);
+            Rotate(Joint.RightFoot, bend);
+            Rotate(Joint.LeftAnkle);
+            Rotate(Joint.RightAnkle);
         }
 
         void Quadruped(bool cat, NpcAction action, float time, float age, bool walking, float breath)

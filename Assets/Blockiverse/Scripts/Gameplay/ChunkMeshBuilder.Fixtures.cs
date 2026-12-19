@@ -17,6 +17,14 @@ namespace Blockiverse.Gameplay
         // to another small fixture, a thin snow cap or an open patch of water.
         internal static BlockPosition LightSupport(VoxelWorld world, BlockRegistry registry, BlockPosition cell, BlockId light)
         {
+            // Both panels take their alignment from the same pair of jambs.
+            if (Furniture.IsDoor(light) && !Furniture.IsHatch(light))
+            {
+                cell = Furniture.Anchor(cell, light);
+                int x = (Solid(new BlockPosition(-1, 0, 0)) ? 1 : 0) + (Solid(new BlockPosition(1, 0, 0)) ? 1 : 0);
+                int z = (Solid(new BlockPosition(0, 0, -1)) ? 1 : 0) + (Solid(new BlockPosition(0, 0, 1)) ? 1 : 0);
+                return z > x ? new BlockPosition(0, 0, 1) : default;
+            }
             if (light != BlockRegistry.Glowwick && light != BlockRegistry.LumenLamp) return default;
             bool Solid(BlockPosition offset)
             {
@@ -56,6 +64,8 @@ namespace Blockiverse.Gameplay
                 colors.Clear();
                 var fixture = new FixtureMesh(vertices, triangles, uvs, colors, default, 1f, 0f);
                 fixture.Draw(id, 0f, support);
+                if (Furniture.TryPartner(default, id, out var offset, out var partner))
+                    new FixtureMesh(vertices, triangles, uvs, colors, offset, 1f, 0f).Draw(partner, 0f, support);
                 for (int i = 0; i < vertices.Count; i++)
                     vertices[i] -= Vector3.one * .5f;
                 Mesh.Clear();
@@ -79,14 +89,14 @@ namespace Blockiverse.Gameplay
             readonly Color light;
 
             public FixtureMesh(List<Vector3> positions, List<int> indices, List<Vector2> texCoords,
-                List<Color> colors, BlockPosition cell, float sky, float reach)
+                List<Color> colors, BlockPosition cell, float sky, float reach, float pool = 0f)
             {
                 this.positions = positions;
                 this.indices = indices;
                 this.texCoords = texCoords;
                 this.colors = colors;
                 origin = new Vector3(cell.X, cell.Y, cell.Z);
-                light = VoxelLightSampler.ToVertexColor(sky, reach, 0);
+                light = VoxelLightSampler.ToVertexColor(sky, reach, 0, pool);
             }
 
             public int Draw(BlockId id, float emission, BlockPosition support)
@@ -94,8 +104,9 @@ namespace Blockiverse.Gameplay
                 int first = positions.Count;
                 var oak = BlockRegistry.BranchwoodLog;
                 var dark = BlockRegistry.CharredLog;
-                if (support != default) Mount(id, support, dark);
-                if (SurfaceFind(id)) DrawFind(id);
+                if (support != default && !Furniture.IsDoor(id)) Mount(id, support, dark);
+                if (Furniture.IsWoodwork(id)) DrawWoodwork(id, support.Z != 0);
+                else if (SurfaceFind(id)) DrawFind(id);
                 else if (Furnishing(id)) DrawFurniture(id);
                 else if (id == BlockRegistry.Campfire)
                 {
@@ -175,6 +186,27 @@ namespace Blockiverse.Gameplay
                     }
                 }
                 return (positions.Count - first) / 4;
+            }
+
+            // A persistent core below the particle tips survives VFX culling.
+            public int DrawFlame(float emission, List<Vector3> normals = null)
+            {
+                int first = positions.Count;
+                var fire = BlockRegistry.SparkFlare;
+                Box(fire, 5, 2, 5, 6, 4, 6, emission);
+                Box(fire, 6, 6, 6.5f, 3, 2, 3, emission);
+                Box(fire, 7, 8, 7, 2, 2, 2, emission * .8f);
+                Box(fire, 9, 6, 5.5f, 1.5f, 1.5f, 2, emission * .8f);
+                int faces = (positions.Count - first) / 4;
+                // Passable geometry supplies explicit normals in Box face order.
+                if (normals != null)
+                    for (int i = 0; i < faces; i++)
+                    {
+                        var side = NeighborOffsets[i % 6];
+                        var normal = new Vector3(side.X, side.Y, side.Z);
+                        for (int k = 0; k < 4; k++) normals.Add(normal);
+                    }
+                return faces;
             }
 
             void Mount(BlockId id, BlockPosition support, BlockId metal)

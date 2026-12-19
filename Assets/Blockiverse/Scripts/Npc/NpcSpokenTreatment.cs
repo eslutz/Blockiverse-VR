@@ -18,15 +18,16 @@ namespace Blockiverse.Npc
                 (int)kind >= NpcCatalog.SpeciesCount || !kind.Named()) return false;
             foreach (var actor in actors)
                 if (actor.id == id && actor.kind == kind)
-                    return Distance2(actor.Feet, player.Feet) <= NpcCatalog.Reach * NpcCatalog.Reach &&
-                        nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(actor.Feet, 0, 1, 0));
+                    return Distance2(actor.InteractionCell, player.Feet) <= NpcCatalog.Reach * NpcCatalog.Reach &&
+                        nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(actor.InteractionCell, 0, 1, 0));
             return false;
         }
 
         public bool ApplySpokenTreatment(NpcPlayer player, int id, NpcKind kind, SpokenIntent intent,
             bool clear, bool confirmed)
         {
-            if (!clear || !CanSpeak(player, id, kind)) return false;
+            if (intent == SpokenIntent.Neutral || !NpcDialogueTurn.Allows(intent, clear, confirmed) ||
+                !CanSpeak(player, id, kind)) return false;
             var state = profiles[player.Key].Feelings(kind);
             state.AdvanceDay(kind, day);
             Deed action;

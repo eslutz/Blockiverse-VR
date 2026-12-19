@@ -1,19 +1,73 @@
 # Resident speech and the supervised voice pilot
 
+## Record all new stories for Alpha
+
+Use [recording_manifest.json](recording_manifest.json) as the complete recording
+script for all ten residents. Every line needs an approved performance.
+The Group 1 import includes 124 approved story lines, 613 replacement
+performances and 256 unchanged originals. The cast uses 993 timing tracks.
+The historical workshop presets predate the approved recast. Keep the
+imported audio and matching bank together. Do not regenerate the original
+cast or worker reactions from the historical presets.
+
+1. From the repository root, use Python 3.11 or later with Git LFS materialized.
+   After a reviewed [story script](../../Assets/Blockiverse/UI/Resources/People/stories.json)
+   edit, run `python -B scripts/npc_dialogue/recordings.py --manifest scripts/npc_dialogue/recording_manifest.json`.
+   Review and track that entire manifest. Each row includes its stable line ID,
+   resident, exact subtitle, scene, unlock, direction, pronunciation and a
+   reference from the existing cast. Find reference files under
+   `Assets/Blockiverse/Audio/Resources/Speech`. Keep original subtitles and
+   recordings intact. Export the matching spreadsheet with
+   `python -B scripts/npc_dialogue/recordings.py --csv <path.csv>`.
+2. Stage new takes **outside the repository** in a separate folder. Use the
+   manifest's relative `file` path for each take. Save mono 24 kHz PCM16 WAV
+   with a 44-byte header, 0.7–18 seconds exclusive, peak 1351–31129 in absolute
+   sample units and 50 ms below 165 at each end. Keep the recording and
+   pronunciation faithful to the exact displayed words.
+3. **WAVs alone are enough for delivery.** Run
+   `python -B scripts/npc_dialogue/recordings.py --draft-timing <folder>`
+   on any batch to estimate missing shapes from the recording's energy and
+   frequency changes. This local step needs no model and never generates audio.
+   It leaves existing cues untouched. If you replace a WAV, set the previous
+   cues aside first. These estimates need timing review, especially lip closures.
+   Check and adjust against each take or supply reviewed cues directly.
+   The sidecar uses the same filename with
+   `.poses` replacing `.wav`, plain ASCII with one digit for each 240 samples
+   (10 ms, round the last group up). Begin and end at rest. Use 0 for rest,
+   1 for closed lips, 2 for teeth on lip, 3 for dental, 4 for spread, 5 for open,
+   6 for rounded, 7 for softly rounded and 8 for mid. The importer computes jaw
+   levels from the supplied WAV and keeps the original BVM1 tracks unchanged.
+4. Run `python -B scripts/npc_dialogue/recordings.py --review <folder>`.
+   This prepares a new `review.json` in the staging folder with **no approvals**.
+   Listen to each take for voice identity, intelligibility, levels and subtitle
+   match. Check lip movement and obtain Eric's approval before changing that
+   row's `approved` from `false` to `true`. Keep the script and audio hashes
+   untouched. Any change to the script, audio or timing requires a new review.
+5. Once the full cast passes, run
+   `python -B scripts/npc_dialogue/recordings.py --import-reviewed <folder>`.
+   Include the approved WAVs, Unity metadata, performance index, timing bank and
+   `scripts/npc_dialogue/recording_approvals.json` in the review. If a caption
+   changes after import, explicitly review and retire the orphaned WAV and its
+   metadata. The tool will block on unexpected recordings.
+6. Run `python -B scripts/npc_dialogue/recordings.py` to check drafts and
+   print progress by resident. Use `--release` before the release-triggering
+   merge and again before upload. Missing approval blocks Alpha even outside
+   the benchmark scenes. Confirm the packaged per-resident counts against the
+   source totals using the [APK check](#verify-the-packaged-cast) and verify
+   spatial playback in Unity.
+
+The historical pilot and original cast workflows below are separate from the
+offline Alpha recording handoff.
+
 ## Turn taking and resident memory
 
-The game asks for Android microphone permission once per install. If denied, use Quest app permissions to enable it. During Talk the resident listens with a slight lean and nod, then glances aside while preparing an answer. Quest uses Android VOICE_COMMUNICATION capture, hardware echo cancellation where supported and a delayed PCM reference to suppress playback. Five sustained 20 ms frames of varying near speech can interrupt a pending turn or playback. A cancelled POST may still use its reservation. The PC keeps only finished words from the interrupted reply using the playback cursor, a 100 ms mixer margin and matched word boundaries. An answer still in flight or with uncertain timing contributes no words. If Android voice capture is unavailable, Unity microphone capture alternates between recording and playback. Leaving, loss of focus, a permission change or the silence timeout stops capture.
+The separate private app asks for Android microphone permission once per install. If denied, use Quest app permissions to enable it. During Talk the resident listens with a slight lean and nod, then glances aside while preparing an answer. Quest uses Android VOICE_COMMUNICATION capture, hardware echo cancellation where supported and a delayed PCM reference to suppress playback. Five sustained 20 ms frames of varying near speech can interrupt a pending turn or playback. A cancelled POST may still use its reservation. The PC keeps only finished words from the interrupted reply using the playback cursor, a 100 ms mixer margin and matched word boundaries. An answer still in flight or with uncertain timing contributes no words. If Android voice capture is unavailable, Unity microphone capture alternates between recording and playback. Leaving, loss of focus, a permission change or the silence timeout stops capture.
 
 The updated headset keeps 18 personal facts and six short topic summaries per resident in the encrypted vault. A clear turn can suggest one verified phrase. When no new personal fact takes priority it can summarize a discussion as a topic. Repeated notes refresh their position. Names and user edits are protected. The PC chooses at most eight notes for the model by relevance, recency and priority, retaining the latest two topics when available. Settings can edit or forget either type. Turning memory off stops persistence and retrieval, while short conversational context remains available within the active visit. Review files are never a source of memories.
 
-## Owner-only Alpha conversation review
+## Historical Alpha conversation review
 
-Opt in during USB enrollment before enabling review. The microphone runs between replies during Talk. The updated Talk panel stays hidden during connection, capture, processing and playback. The headset waits for 500 ms of quiet after speech before submitting, or ends at the 12-second clip limit. Select the speaker again or walk away to end in the updated client. Local recognition and generated voices use the PC. OpenAI processes speech text, game context and enabled notes with project sharing on, including possible model training and provider abuse logs for up to 30 days or longer for safety or legal reasons. Avoid sensitive information.
-
-Only after owner agreement, create an empty review.enabled in %LOCALAPPDATA%/BlockiverseVR/NpcVoicePilot and Connect -Alpha in local_audio mode. This enrolls that ticket for local-review-v1. Reconnect after removing the flag to revoke enrollment. Other routes still require consent. Alpha 43 still shows the old notice. Its no-transcripts wording is superseded for this owner test.
-
-Each successful live turn writes recognized words, approved response, resident ID, proposed note category and timings to review/*.dpapi encrypted for this Windows user. No audio. Run python scripts/npc_dialogue/pilot_review.py privately to read. Files older than seven days are purged on write or read. Delete the review files to clear earlier. These files never feed the model. Up to three recent pairs inform follow-ups in RAM for the same speaker with a matching last reply and at most two minutes between turns. Quest memory controls are separate.
-
+Alpha 46 allowed owner enrollment for live dialogue. This branch ignores the old enrollment, including active markers. The relay no longer accepts or issues derived Alpha tickets. Existing encrypted text reviews stay private on the owner PC. The historical review tool prunes records older than seven days on access. Never use real reviews for fixtures or prompts.
 
 Ordinary play uses authored lines, caption bubbles and spatial recordings. The [cast](../../Assets/Blockiverse/UI/Resources/People/guide.json) supplies the permanent bonds, public facts, delivery notes and assigned provider voices. This development set has distinct locally generated performances for all ten adults. Neither Internet access nor an API key is required to hear them. The PC can synthesize new validated replies with that same cast. The OpenAI voice assignments are a separate casting test. Compare their delivery before using them outside the private pilot.
 
@@ -65,6 +119,12 @@ Run the same Unity capture in a second pass for the paired accounts. Each prepar
 
 ## Record and verify changes locally
 
+This historical workflow covers the original C# lines and cast connections.
+Use [the recording handoff](#record-all-new-stories-for-alpha) for the new
+resident stories. The synthesis commands skip externally supplied lines, and
+`align_cast.py --bake` refuses to overwrite a bank containing approved external
+performances. Verification without `--bake` covers the entire installed cast.
+
 1. Edit the authored C# dialogue, including character-specific branches, then run `python scripts/npc_dialogue/author.py --sync --review`. Review the offline script in `.tmp/blockiverse-dialogue/auditions/script.json` and changes to `performances.txt`. Each WAV path uses the speaker ID and the first 24 hex characters of the SHA-256 of the exact UTF-8 caption.
 2. For the local recording workshop use an isolated environment with `kokoro-onnx==0.6.1`, `onnxruntime==1.32.0`, `onnx==1.23.2` and NumPy. Use the [Kokoro 1.0 float ONNX and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0). Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` in `.tmp/voice-workshop/`. The workshop checks the file digests. See the [base model card](https://huggingface.co/hexgrad/Kokoro-82M) for provenance. Never include model weights, caches or Python runtimes in Unity.
 3. `workshop.py` alone renders the twenty sample lines to the ignored cast directory. `workshop.py --script` renders each scripted speaker and caption under `.tmp/character-pilot/ensemble/`. Each role has a two-style blend, register and cadence. Direction changes pitch, pauses and vocal effort. Only changed takes are rerendered. Run scripts here with `python scripts/npc_dialogue/<script>`.
@@ -81,21 +141,23 @@ Run `python -B scripts/npc_dialogue/align_cast.py` without flags to check the pa
 
 ## Field and worker sounds
 
-Only named residents have scripted lines. Six brief worker reactions follow their six appearances. Run `workshop.py --workers` with the same local models to audition those. `python scripts/audio/field_sounds.py --with-workers` previews them with the 56 original work, wildlife, warning and retreat sounds in `.tmp/field-sounds/`. Listen to each `Listen*.wav` and check cues in isolation, then rerun with `--import-reviewed` to import only the identical previews. Omit `--with-workers` to work on the field sounds independently. The game uses six spatial emitters, with two reserved for warnings. Work sounds use Effects, worker reactions use NPC Dialogue Volume and wildlife and enemy calls use Creatures.
+Only named residents have scripted lines. Six brief worker reactions follow their six appearances. Run `workshop.py --workers` with the same local models to audition those. `python scripts/audio/field_sounds.py --with-workers` previews them with the 76 original work, wildlife, warning and retreat sounds in `.tmp/field-sounds/`. Listen to each `Listen*.wav` and check cues in isolation, then rerun with `--import-reviewed` to import only the identical previews. Omit `--with-workers` to work on the field sounds independently. The game uses six spatial emitters, with two reserved for warnings. Work sounds use Effects, worker reactions use NPC Dialogue Volume and wildlife and enemy calls use Creatures.
+
+Each trade has three work takes. The base filename is the original gesture. The two alternatives use suffixes `_1` and `_2`. The soundscape excludes the last take per trade, even across different workers.
 
 ## Verify the packaged cast
 
-After the ordinary and private development builds pass Unity's signature and permission checks, compare both APKs with the matching checkout. Use the same editor's WebExtract tool with your local packages.
+After Unity checks signature, package identity and permissions, run this for each ordinary APK, including the signed Alpha, with the matching source and editor's WebExtract tool. A separate private build is optional.
 
 ```sh
-python scripts/unity/review/check_resident_builds.py --web-extract /path/to/Editor/Data/Tools/WebExtract --ordinary Builds/LivingWorld/LivingWorld-development.apk --private Builds/LivingWorld/LivingWorld-usb-private.apk
+python scripts/unity/review/check_resident_builds.py --web-extract /path/to/Editor/Data/Tools/WebExtract --ordinary Builds/LivingWorld/LivingWorld-development.apk
 ```
 
-Every speech and field audio resource path must match. The APK must contain the same binary mouth timing data as the workstation. The checker also looks for shared relationship code in both builds and the private memory and Android vault code only in the private build. This checks the resource index. Listen to the clips separately to check the performances and test spatial playback on a headset.
+To also check an existing side-by-side pilot, append `--private Builds/LivingWorld/LivingWorld-usb-side-private.apk`. Every speech and field audio resource path must match. The APK must contain the same binary mouth timing data as the workstation. The checker also looks for shared relationship code in both builds and the private memory and Android vault code only in the private build. This checks the resource index. Listen to the clips separately to check the performances and test spatial playback on a headset.
 
 ## Owner USB pilot
 
-When the headset already has a signed Alpha, build the separate **Blockiverse Voice Pilot** in a closed, isolated Unity checkout. Leave the ordinary app and its saves in place.
+For explicitly approved legacy pilot work, build only the separate **Blockiverse Voice Pilot** in a closed, isolated Unity checkout. Leave the ordinary app and its saves in place.
 
 ```sh
 bash scripts/unity/build-development-apk.sh Builds/LivingWorld/LivingWorld-usb-side-private.apk --private-dialogue-side-by-side
@@ -105,7 +167,7 @@ Verify the developer signature and ARM64 manifest, the `dev.ericslutz.blockivers
 
 Use `hzdb device list` and `hzdb app list` for device and package checks. The provisioning helper uses the bundled Android tools directly for the exact USB serial, binary stdin to `run-as`, APK digest comparison, and a reverse mapping that refuses to replace a different binding. The invite never appears in command arguments.
 
-Use the [headset quick start](../../docs/testing/private-voice-pilot.md) with [pilot.ps1](pilot.ps1). Run `Status` for the ledger and local availability. `Connect -Install` starts or reuses the pinned PC service, verifies a single USB Quest and the development APK digest, updates a compatible development package, checks the installed bytes, provisions the app-private invitation through `run-as` stdin, then verifies the ADB reverse mapping. `Connect` alone never installs. `Disconnect` removes that mapping and invite. `Stop` ends the owner service. The PC must have its private files under `%LOCALAPPDATA%/BlockiverseVR/NpcVoicePilot`, the dedicated project key, and the checked cast in `.tmp/voice-workshop`. The helper never creates or replenishes an allowance. No gateway or LAN exposure is needed.
+Use the [headset quick start](../../docs/testing/private-voice-pilot.md) with [pilot.ps1](pilot.ps1). Run `Status` for the ledger and local availability. `Connect -SideBySide -Install` starts or reuses the pinned PC service, verifies a single USB Quest and the development APK digest, updates a compatible development package, checks the installed bytes, provisions the app-private invitation through `run-as` stdin, then verifies the ADB reverse mapping. `Connect -SideBySide` never installs. `Disconnect -SideBySide` removes that mapping and invite. `Stop` ends the owner service. The PC must have its private files under `%LOCALAPPDATA%/BlockiverseVR/NpcVoicePilot`, the dedicated project key, and the checked cast in `.tmp/voice-workshop`. The helper never creates or replenishes an allowance. No gateway or LAN exposure is needed.
 
 The authenticated `POST /v1/status` with body `{}` checks the selected mode and remaining eligibility before microphone consent. The application sends no player data in this request. The relay rejects a mismatch between the mode the user saw and the `X-Blockiverse-Route` header on a voice turn. `X-Blockiverse-Next` reports whether another question can be attempted. Status is advisory. A transaction reserves usage before any provider request. The local speech recognizer can reject an empty question before a reservation. With project data sharing enabled, eligible inputs and outputs may be used for [model improvement](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai). Keep the in-game disclosure accurate for the configured project.
 
@@ -129,14 +191,10 @@ These cases never load the provider key or use the owner ledger. The rehearsal r
 **Live voice testing is separate from credential setup.** The relay has offline tests using fake responses. It requires a dedicated provider project and a funded pilot ledger before it serves conversations. Do not use an ordinary developer key.
 
 1. Before any live testing, verify the dedicated project, remaining eligible promotional balance and exact UTC expiration, current rates, project alerts and approved spending controls. The development PC can read the Git-ignored `.env.npc-voice.local` at the checkout root. Keep other credentials, invitations, TLS material and the ledger outside the checkout. Keep secrets out of Assets, logs and builds. Use one persistent ledger on one PC for both production and testing. Losing or cloning it invalidates the allowance.
-2. Run `bash scripts/unity/build-development-apk.sh Builds/Android/Blockiverse-private.apk --private-dialogue` for a supervised development APK. This calls `Blockiverse.Editor.NpcPilotBuild.Build`. Never set `BLOCKIVERSE_PRIVATE_DIALOGUE` globally. The private build includes microphone permission and an Android Keystore-backed AES-GCM vault in no-backup storage. Ordinary APKs remove the microphone request and vault. An invited, currently entitled adult in solo play can select **Talk** near the resident, review the processing disclosure and opt in before microphone permission. **Talk offline** is always available. During a visit choose **Talk** and speak when **Listening** appears. A pause sends the question. Capture ends at twelve seconds at most. The microphone stays off during processing and reply playback. The next listening turn starts automatically if another question is available. Choose **Leave** to stop.
-3. Give each invited tester a distinct random `bv_` token followed by 32 random bytes encoded as unpadded base64url. Keep only lowercase SHA-256 digests in the PC allowlist. Privately provision `story-invite.json` in the Android app's internal no-backup directory. Do not put it beside world saves or in shared external storage. The file must fit in 1 KiB. For example, with intentionally unusable placeholders,
+2. Build the [separate USB pilot](#owner-usb-pilot). Never set `BLOCKIVERSE_PRIVATE_DIALOGUE` globally. Require adult entitlement, solo play, proximity and explicit consent before requesting microphone access. Ordinary APKs exclude the private build’s microphone capability and Android Keystore-backed vault.
+3. On the owner PC, use a distinct random `bv_` token followed by 32 random bytes encoded as unpadded base64url. Retain only the token digest in the relay allowlist. The private invite uses the loopback endpoint and mandatory certificate pin below. Provision through the helper into the pilot’s no-backup directory only.
 
-```json
-{"endpoint":"https://example.invalid:8746/v1/talk","invite":"bv_REPLACE_WITH_INDIVIDUAL_INVITE"}
-```
-
-4. Configure the following in a dedicated PC process outside the repository. Only the live synthesis adapter needs the package in `requirements.txt`. The listener supports a supervised single-user test. Use a hostname under `.local` or `.home.arpa` or a private address with a matching certificate trusted by the headset. Never disable certificate checks.
+4. Configure the following in a dedicated PC process outside the repository. Only the live synthesis adapter needs the package in `requirements.txt`. The listener supports a supervised single-user test. Use loopback HTTPS and a pinned certificate for the USB route. Never disable certificate checks.
 
 | Variable | Value |
 | --- | --- |
@@ -151,7 +209,7 @@ These cases never load the provider key or use the owner ledger. The rehearsal r
 
    For an organization with an active credit grant and no API payment method, use `--confirmed-credit-only` in place of the project alert confirmation. Choose a pilot allowance within the verified balance and a cutoff no later than the grant expiry. The local budget and daily safeguards apply in both modes.
 
-   For a USB-only Quest pilot, bind the TLS relay to `127.0.0.1` and forward port 8746 over ADB reverse. Provision the owner's configuration over USB with `endpoint` set to `https://127.0.0.1:8746/v1/talk` and `certificateSha256` set to the lowercase SHA-256 fingerprint of the relay's leaf certificate in DER format. This optional pin is accepted only for that IPv4 loopback host in the private build. A mismatched or expired certificate fails the request.
+   For a USB-only Quest pilot, bind the TLS relay to `127.0.0.1` and forward port 8746 over ADB reverse. Provision the owner's configuration over USB with `endpoint` set to `https://127.0.0.1:8746/v1/talk` and `certificateSha256` set to the lowercase SHA-256 fingerprint of the relay's leaf certificate in DER format. The private build requires this pin and the exact IPv4 loopback endpoint. A mismatched or expired certificate fails the request.
 
 ### Playback and timing
 

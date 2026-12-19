@@ -1,5 +1,5 @@
 {
-  "registry": "ebd9d9932077ca2a822bb31ab95d02427d108b33f53480de7589d62f2e1fa7af",
+  "registry": "17f77acebb917321f91c5dbc8a9439751bb018739f3e2bdfe494a540fb99fd0c",
   "entries": [
     {
       "slug": "people/nell_alder",
@@ -802,7 +802,7 @@
       "title": "Fiber Cord",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "Twisted Reed Fiber.\n\nWhere to find it\n\nHandcraft from Reed Fiber.\n\nHow to make it\n\nProcessed fiber. Grow Reedgrass for a renewable source.\n\nUses and field notes\n\nBindings, tools and supplies.\n\nRecipe · Fiber Cord at Handcraft.\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
+      "body": "Twisted Reed Fiber.\n\nWhere to find it\n\nHandcraft from Reed Fiber.\n\nHow to make it\n\nProcessed fiber. Grow Reedgrass for a renewable source.\n\nUses and field notes\n\nBindings, tools and supplies.\n\nRecipe · Fiber Cord at Handcraft.\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
       "icon": "fiber_cord",
       "actor": "",
       "related": [
@@ -814,6 +814,7 @@
         "crafting/tool_rack",
         "crafting/deep_locker",
         "crafting/bedroll",
+        "crafting/doorleaf",
         "crafting/bellows_forge",
         "crafting/reedwood_sickle",
         "crafting/reedwood_knife",
@@ -1577,13 +1578,14 @@
       "title": "Resin Knot",
       "category": "Raw materials",
       "subtitle": "Raw materials",
-      "body": "Sticky resin collected from amber-colored knots.\n\nWhere to find it\n\nLook by Pinewild and Meadow trees or along the soft banks of freshwater ponds.\n\nHow to collect or grow it\n\nGather by hand for one knot. A knife can recover a second.\n\nUses and field notes\n\nCampfire and Field Bandage recipes.\n\nHarvest data\n\nTool · Hand or Knife (faster)\n\nDrops · Resin Knot ×1–2\n\nUsed to make\n\nCampfire, Pantry Jar, Mend Bench, Water Flask, Field Bandage.",
+      "body": "Sticky resin collected from amber-colored knots.\n\nWhere to find it\n\nLook by Pinewild and Meadow trees or along the soft banks of freshwater ponds.\n\nHow to collect or grow it\n\nGather by hand for one knot. A knife can recover a second.\n\nUses and field notes\n\nCampfire and Field Bandage recipes.\n\nHarvest data\n\nTool · Hand or Knife (faster)\n\nDrops · Resin Knot ×1–2\n\nUsed to make\n\nCampfire, Pantry Jar, Mend Bench, Trap Hatch, Water Flask, Field Bandage.",
       "icon": "resin_knot",
       "actor": "",
       "related": [
         "crafting/campfire",
         "crafting/pantry_jar",
         "crafting/mend_bench",
+        "crafting/trap_hatch",
         "crafting/water_flask",
         "crafting/field_bandage"
       ],
@@ -2322,7 +2324,7 @@
       "title": "Work Plank",
       "category": "Crafting materials",
       "subtitle": "Crafting materials",
-      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Basic sawn timber.\n\nWhere to find it\n\nHandcraft with Branchwood Log.\n\nHow to make it\n\nProcess timber by hand. Grow trees to renew the raw supply.\n\nUses and field notes\n\nEarly workstations and building.\n\nHarvest data\n\nTool · Hand or Axe (faster)\n\nDrops · Work Plank ×1\n\nRecipe · Work Plank at Handcraft.\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2333,6 +2335,13 @@
         "crafting/tool_rack",
         "crafting/prep_board",
         "crafting/mend_bench",
+        "crafting/doorleaf",
+        "crafting/trap_hatch",
+        "crafting/wooden_bed",
+        "crafting/stool",
+        "crafting/bench",
+        "crafting/table",
+        "crafting/shelf",
         "crafting/bellows_forge",
         "crafting/reedwood_pickaxe",
         "crafting/reedwood_spade",
@@ -2353,7 +2362,7 @@
       "title": "Work Plank",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
+      "body": "Sawn wood for tools and construction.\n\nMakes Work Plank ×6  ·  Instant\n\nIngredients\nBranchwood Log ×1\n\nUsed to make\n\nStout Pole, Build Table, Storage Crate, Tool Rack, Prep Board, Mend Bench, Doorleaf, Trap Hatch, Wooden Bed, Stool, Bench, Table, Shelf, Bellows Forge, Reedwood Pickaxe, Reedwood Spade, Reedwood Axe, Reedwood Sickle, Reedwood Mallet, Reedwood Knife, Reedwood Tiller, Reedwood Striker, Reedwood Guard, Planting Peg, Route Board.",
       "icon": "work_plank",
       "actor": "",
       "related": [
@@ -2365,6 +2374,13 @@
         "crafting/tool_rack",
         "crafting/prep_board",
         "crafting/mend_bench",
+        "crafting/doorleaf",
+        "crafting/trap_hatch",
+        "crafting/wooden_bed",
+        "crafting/stool",
+        "crafting/bench",
+        "crafting/table",
+        "crafting/shelf",
         "crafting/bellows_forge",
         "crafting/reedwood_pickaxe",
         "crafting/reedwood_spade",
@@ -2454,7 +2470,7 @@
       "title": "Fiber Cord",
       "category": "Recipes",
       "subtitle": "Handcraft",
-      "body": "Twisted plant fiber for binding and gear.\n\nMakes Fiber Cord ×2  ·  Instant\n\nIngredients\nReed Fiber ×3\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
+      "body": "Twisted plant fiber for binding and gear.\n\nMakes Fiber Cord ×2  ·  Instant\n\nIngredients\nReed Fiber ×3\n\nUsed to make\n\nGlowwick, Flint Knife, Build Table, Reed Basket, Tool Rack, Deep Locker, Bedroll, Doorleaf, Bellows Forge, Reedwood Sickle, Reedwood Knife, Flint Pickaxe, Flint Spade, Flint Axe, Flint Sickle, Flint Tiller, Rosycopper Sickle, Rosycopper Knife, Bronze Sickle, Bronze Knife, Ironroot Sickle, Ironroot Knife, Deepsteel Sickle, Deepsteel Knife, Reedwood Striker, Reedwood Guard, Bronze Striker, Bronze Guard, Deepsteel Striker, Deepsteel Guard, Waterproof Stake Lamp, Planting Peg, Route Board, Pond Basket, Net Float, Tassel Trim, Candle Trim.",
       "icon": "fiber_cord",
       "actor": "",
       "related": [
@@ -2467,6 +2483,7 @@
         "crafting/tool_rack",
         "crafting/deep_locker",
         "crafting/bedroll",
+        "crafting/doorleaf",
         "crafting/bellows_forge",
         "crafting/reedwood_sickle",
         "crafting/reedwood_knife",
@@ -2755,13 +2772,108 @@
       "title": "Bedroll",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Sets a respawn point.\n\nMakes Bedroll ×1  ·  Instant\n\nIngredients\nLeafmoss ×6\nReed Fiber ×8\nFiber Cord ×4",
+      "body": "Set one down to sleep at night or use as a respawn point.\n\nMakes Bedroll ×1  ·  Instant\n\nIngredients\nLeafmoss ×6\nReed Fiber ×8\nFiber Cord ×4\n\nUsed to make\n\nWooden Bed.",
       "icon": "bedroll",
       "actor": "",
       "related": [
         "wood-and-plant-materials/leafmoss",
         "raw-materials/reed_fiber",
+        "crafting-materials/fiber_cord",
+        "crafting/wooden_bed"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/doorleaf",
+      "title": "Doorleaf",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Leave the cell above clear. Use either half with an empty hand to open or close the door.\n\nMakes Doorleaf ×1  ·  Instant\n\nIngredients\nWork Plank ×6\nFiber Cord ×1",
+      "icon": "doorleaf",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank",
         "crafting-materials/fiber_cord"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/trap_hatch",
+      "title": "Trap Hatch",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Cover a shaft with a folding hatch. Use an empty hand to open or close it.\n\nMakes Trap Hatch ×2  ·  Instant\n\nIngredients\nWork Plank ×6\nResin Knot ×1",
+      "icon": "trap_hatch",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank",
+        "raw-materials/resin_knot"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/wooden_bed",
+      "title": "Wooden Bed",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Place the pillow first. Leave the next cell along +Z clear for the foot of the bed.\n\nMakes Wooden Bed ×1  ·  Instant\n\nIngredients\nWork Plank ×4\nBedroll ×1",
+      "icon": "wooden_bed",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank",
+        "crafting/bedroll"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/stool",
+      "title": "Stool",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Set a stool by a table. You and the villagers can use any free seat.\n\nMakes Stool ×1  ·  Instant\n\nIngredients\nWork Plank ×3",
+      "icon": "stool",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/bench",
+      "title": "Bench",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "A seat with a backrest for one person. Villagers can sit here too.\n\nMakes Bench ×1  ·  Instant\n\nIngredients\nWork Plank ×5",
+      "icon": "bench",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/table",
+      "title": "Table",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "Set out a work or dining table with a stool or bench beside it.\n\nMakes Table ×1  ·  Instant\n\nIngredients\nWork Plank ×6",
+      "icon": "table",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank"
+      ],
+      "keywords": ""
+    },
+    {
+      "slug": "crafting/shelf",
+      "title": "Shelf",
+      "category": "Recipes",
+      "subtitle": "Build Table",
+      "body": "A place where villagers can put down their belongings.\n\nMakes Shelf ×1  ·  Instant\n\nIngredients\nWork Plank ×4",
+      "icon": "shelf",
+      "actor": "",
+      "related": [
+        "crafting-materials/work_plank"
       ],
       "keywords": ""
     },
@@ -5019,7 +5131,7 @@
       "title": "Shared experiences",
       "category": "People",
       "subtitle": "Friendship and trust",
-      "body": "A good first visit\n\nFind a resident in People and ask what they need. Tasks keeps your place. Once you’ve met two people, stand near one and choose Ask about in Connections. Visit the other to hear both sides of the story.\n\nBuilding trust\n\nKeep a promise, remember a favorite item or finish a personal task. Della notices how you care for animals. Bram values careful work. Kate appreciates nerve and reliability. Repeating the same greeting or handing over a pile of identical gifts will not make someone a close friend.\n\nWhen a friendship changes\n\nOne resident may be wary while another is happy to see you. A friend may tell you something private, offer help or improve a trade. Insults and broken promises can close off favors. Listen, apologize and make amends. If you offer space, wait until morning before visiting for another chat. You can still deliver supplies. An apology and a Reed Fiber for the baskets can help repair a broken promise. You can still finish your essential tasks.\n\nTime together\n\nFriendship gives you the full story and its rewards. In eligible adult solo play, two people can also express interest, date and agree on a partnership. Anyone can decline or end a relationship. If other people are involved, talk about what each of you wants. A group only forms after everyone agrees. If the invitation changes, ask everyone again.\n\nMeeting a friend\n\nIn Feelings, choose Special outing or a group activity. Follow the flower marker and close the journal so the others can travel. When everyone is there, open the host’s page and choose the activity. A meal uses one Flatbread at the table. You can cancel without losing it.\n\nThe garden walk\n\nClara and Della are life partners. Finish their individual stories and light the garden path for their evening walk. They make decisions together. The relationships between residents stay the same whatever you decide.",
+      "body": "A good first visit\n\nFind a resident in People and ask what they need. Tasks keeps your place. Once you’ve met two people, stand near one and choose Ask about in Connections. Visit the other to hear both sides of the story.\n\nDuring a visit, choose Ask and try Your past. If you want to hear the\nrest, choose Tell me more before changing the subject. Come back after\nfinishing a task to hear what changed. A neighbor who needs space may wait\nuntil another day to answer.\n\nBuilding trust\n\nKeep a promise, remember a favorite item or finish a personal task. Della notices how you care for animals. Bram values careful work. Kate appreciates nerve and reliability. Repeating the same greeting or handing over a pile of identical gifts will not make someone a close friend.\n\nWhen a friendship changes\n\nOne resident may be wary while another is happy to see you. A friend may tell you something private, offer help or improve a trade. Insults and broken promises can close off favors. Listen, apologize and make amends. If you offer space, wait until morning before visiting for another chat. You can still deliver supplies. An apology and a Reed Fiber for the baskets can help repair a broken promise. You can still finish your essential tasks.\n\nTime together\n\nFriendship gives you the full story and its rewards. In eligible adult solo play, two people can also express interest, date and agree on a partnership. Anyone can decline or end a relationship. If other people are involved, talk about what each of you wants. A group only forms after everyone agrees. If the invitation changes, ask everyone again.\n\nMeeting a friend\n\nIn Feelings, choose Special outing or a group activity. Follow the flower marker and close the journal so the others can travel. When everyone is there, open the host’s page and choose the activity. A meal uses one Flatbread at the table. You can cancel without losing it.\n\nThe garden walk\n\nClara and Della are life partners. Finish their individual stories and light the garden path for their evening walk. They make decisions together. The relationships between residents stay the same whatever you decide.",
       "icon": "",
       "actor": "",
       "related": [],

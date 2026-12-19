@@ -1,0 +1,383 @@
+using System.Collections.Generic;
+using System.Linq;
+using Blockiverse.Npc;
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
+using NUnit.Framework;
+using static Blockiverse.Npc.NpcNavigation;
+using B = Blockiverse.Voxel.BlockRegistry;
+using S = Blockiverse.WorldGen.SettlementFurnishings;
+
+namespace Blockiverse.Tests.EditMode
+{
+    public sealed class SettlementInteriorTests : INpcEnvironment
+    {
+        public int LightAt(BlockPosition p) => 15;
+
+        [TestCase(128, 6401)]
+        [TestCase(192, 6401)]
+        [TestCase(256, 6401)]
+        [TestCase(128, 8675309)]
+        [TestCase(128, -1140249302)]
+        [TestCase(128, int.MinValue)]
+        [TestCase(256, int.MaxValue)]
+        [TestCaseSource(nameof(RandomLots))]
+        public void EveryHomeHasAnEntranceAndReachableIndoorFurniture(int size, int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(size, 128, size, 16, seed);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            var sites = preset.Sites;
+            var nav = new NpcNavigation(world, B.Default);
+            Assert.That(sites.TryFind(WorldSites.Village, out var village));
+            Assert.That(sites.TryFind(WorldSites.Market, out var market));
+            Assert.That(sites.TryFind(WorldSites.Shelter, out var camp));
+            foreach (var post in new[] {
+                S.WickTable, S.WickRack, S.CampLamp, S.Gardens, S.Nursery, S.Mill, S.Oven,
+                S.Landing, S.Fishery, S.Workshop, S.Repairs, S.Joinery, S.Furnace, S.CoolingShelf,
+                S.Kitchen, S.Pantry, S.Hearth, S.Checkpoint, S.Freight, S.LoadingTable, S.DockTable, S.Nets
+            })
+            {
+                Assert.That(post.Locate(sites, out var at));
+                Assert.That(world.GetBlock(at), Is.EqualTo(post.Block), $"Missing {post.Site} fixture at {at}");
+            }
+            House(village, -6, -6);
+            House(village, 6, -6);
+            House(village, -6, 6);
+            House(market, -10, 10);
+            House(market, 10, 10);
+            House(market, -10, -10);
+            House(market, 0, -10);
+            House(market, 10, -10);
+            Room(market, -4, 4, 9, 13, 8);
+            Room(camp, -3, 3, -1, 3, -2);
+            Assert.That(sites.TryInnBed(out var guest) && WorldSites.UsableBed(world, guest));
+            Assert.That(sites.TryFind(WorldSites.Inn, out var inn));
+            for (int i = 0; i < NpcSimulation.LightPathCount; i++)
+            {
+                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(village, NpcQuest.Lanterns, i)),
+                    Is.False, $"House lighting counted for garden lantern {i}");
+                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(camp, NpcQuest.Sundown, i)),
+                    Is.False, $"Lodge lighting counted for camp marker {i}");
+                var sill = NpcSimulation.Marker(inn, NpcQuest.Windows, i);
+                Assert.That(nav.Walkable(sill), Is.True, $"Lantern position at {sill}");
+                Assert.That(world.GetBlock(Offset(sill, 0, 1, i == 2 ? -1 : 1)), Is.EqualTo(B.ClearpaneGlass));
+            }
+
+            // Compare the dining position relative to the street, ignoring
+            // materials and whether the entrance faces north or south.
+            int Dining(BlockPosition site, int x, int z)
+            {
+                var center = Offset(site, x, 0, z);
+                var table = WorkshopFixture(world, center, id => id == B.Table);
+                int distance = (table.Z - center.Z) * System.Math.Sign(z);
+                if (site == market && z < 0 && x <= 0)
+                    return table.X == center.X + 1 ? 0 : distance > 0 ? 1 : 2;
+                var seat = WorkshopFixture(world, center, Furniture.IsSeat);
+                return seat.X == table.X ? 2 : table.X < center.X ? 0 : 1;
+            }
+            Assert.That(new[] { Dining(village, -6, -6), Dining(village, 6, -6), Dining(village, -6, 6) },
+                Is.Unique, "Mossroot homes should have three different dining layouts.");
+            Assert.That(new[] { Dining(market, -10, -10), Dining(market, 0, -10), Dining(market, 10, -10) },
+                Is.Unique, "The row facing the inn should have three different dining layouts.");
+            Assert.That(Dining(market, -10, 10), Is.Not.EqualTo(Dining(market, 10, 10)));
+            foreach (int side in new[] { -10, 10 })
+                Assert.That(Dining(market, side, 10), Is.Not.EqualTo(Dining(market, side, -10)));
+
+            void House(BlockPosition site, int x, int z)
+            {
+                var center = Offset(site, x, 0, z);
+                if (site != market || z > 0 || x > 0)
+                {
+                    Room(center, -2, 2, z < 0 ? -3 : -1, z < 0 ? 1 : 3, z < 0 ? 2 : -2);
+                    return;
+                }
+                bool extended = world.GetBlock(Offset(center, 3, -1, 0)) == B.WorkPlank;
+                Room(center, -1, extended ? 2 : 1, -1, 1, z < 0 ? 2 : -2);
+            }
+
+            void Room(BlockPosition center, int left, int right, int back, int front, int doorZ)
+            {
+                var door = Offset(center, 0, 0, doorZ);
+                bool upstairs = center == market || center == Offset(village, -6, 0, 6) ||
+                    center == Offset(market, 10, 0, 10);
+                Assert.That(sites.IsPublicEntrance(door));
+                Assert.That(world.GetBlock(door), Is.EqualTo(B.DoorleafOpen), door.ToString());
+                Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpperOpen));
+                Assert.That(nav.Walkable(door));
+                HashSet<BlockPosition> Walk(BlockPosition? blocked)
+                {
+                    var reached = new HashSet<BlockPosition> { door };
+                    var wave = new Queue<BlockPosition>();
+                    wave.Enqueue(door);
+                    while (wave.Count > 0)
+                    {
+                        var p = wave.Dequeue();
+                        for (int i = 1; i <= 4; i++)
+                        {
+                            var q = RestPlace.At(p, i);
+                            int x = q.X - center.X, z = q.Z - center.Z;
+                            if (x < left || x > right || z < back || z > front || q == blocked) continue;
+                            if (!nav.Walkable(q))
+                            {
+                                if (!upstairs || !nav.Step(p, q.X - p.X, q.Z - p.Z, out q) ||
+                                    !nav.Step(q, p.X - q.X, p.Z - q.Z, out var reverse) || reverse != p) continue;
+                            }
+                            if (q == blocked) continue;
+                            if (reached.Add(q)) wave.Enqueue(q);
+                        }
+                    }
+                    return reached;
+                }
+                var reached = Walk(null);
+                bool shared = right - left >= 4;
+                if (shared)
+                {
+                    var worker = center == market ? Offset(center, -1, 0, 12) : center;
+                    Assert.That(reached.Contains(worker), Is.True, $"Worker at {worker}");
+                    var passing = Walk(worker);
+                    Assert.That(passing.Any(p => p.Z - center.Z == (doorZ < back ? front : back)), Is.True,
+                        $"No route past worker at {worker}");
+                    Assert.That(passing.Count(p => p.Y == center.Y), Is.GreaterThanOrEqualTo(17), $"Shared floor near {door}");
+                    for (int i = 1; i <= 3; i++)
+                    for (int x = 0; x < 2; x++)
+                    {
+                        int lane = center == camp ? x - 1 : x;
+                        var p = Offset(door, lane, 0, doorZ < back ? i : -i);
+                        Assert.That(reached.Contains(p), Is.True, $"Two-person aisle at {p}");
+                    }
+                }
+                int doors = 0;
+                // Inspect the actual structure independently of the plan's symbol checks.
+                for (int x = left - 1; x <= right + 1; x++)
+                for (int z = back - 1; z <= front + 1; z++)
+                {
+                    var p = Offset(center, x, 0, z);
+                    if (center != market || x != 3 || z < back || z > front)
+                        Assert.That(world.GetBlock(Offset(p, 0, -1, 0)), Is.EqualTo(B.WorkPlank), $"Floor at {p}");
+                    int roof = upstairs ? 7 : 3;
+                    Assert.That(Enumerable.Range(roof, 3).Any(y => world.Bounds.Contains(Offset(p, 0, y, 0)) &&
+                        (world.GetBlock(Offset(p, 0, y, 0)) == B.DarkSlate ||
+                        world.GetBlock(Offset(p, 0, y, 0)) == B.WorkPlank)), Is.True, $"Roof at {p}");
+                    if (x >= left && x <= right && z >= back && z <= front) continue;
+                    if (sites.IsPublicEntrance(p))
+                    {
+                        doors++;
+                        Assert.That(world.GetBlock(p), Is.EqualTo(B.DoorleafOpen));
+                        Assert.That(world.GetBlock(Offset(p, 0, 1, 0)), Is.EqualTo(B.DoorleafUpperOpen));
+                        int dx = x < left ? -1 : x > right ? 1 : 0;
+                        int dz = z < back ? -1 : z > front ? 1 : 0;
+                        Assert.That(reached.Contains(Offset(p, -dx, 0, -dz)), Is.True, $"Inside {p}");
+                        Assert.That(nav.Step(p, dx, dz, out var step) &&
+                            nav.Step(step, -dx, -dz, out var backStep) && backStep == p, Is.True, $"Outside {p}");
+                        continue;
+                    }
+                    for (int h = 0; h < 2; h++)
+                        Assert.That(B.Default.Get(world.GetBlock(Offset(p, 0, h, 0))).HasGroundCollider, Is.True, $"Wall at {p}");
+                }
+                Assert.That(doors, Is.EqualTo(center == market || center == camp ? 6 : shared ? 2 : 1));
+                if (upstairs)
+                {
+                    int stair = center == market ? 3 : 2;
+                    for (int flight = center == market ? -4 : 0; flight <= 0; flight += 4)
+                    for (int step = 0; step <= 4; step++)
+                    {
+                        var feet = Offset(center, stair, flight + step, back + step);
+                        Assert.That(reached.Contains(feet), Is.True, $"Stair landing {feet}");
+                        Assert.That(world.GetBlock(Offset(feet, 0, 2, 0)), Is.EqualTo(B.Air), $"Headroom {feet}");
+                    }
+                    if (center == market)
+                        Assert.That(reached.Contains(Offset(center, -3, -4, 9)), Is.True, "Cellar storage");
+                }
+                int beds = 0, seats = 0;
+                for (int level = 0; level <= (upstairs ? 4 : 0); level += 4)
+                for (int x = left; x <= right; x++)
+                for (int z = back; z <= front; z++)
+                {
+                    var p = Offset(center, x, level, z);
+                    var id = world.GetBlock(p);
+                    bool bed = id == B.WoodenBed;
+                    if (!bed && !Furniture.IsSeat(id)) continue;
+                    Assert.That(RestPlace.Usable(world, p, bed), Is.True, $"Clearance at {p}");
+                    Assert.That(reached.Any(q => q != door && Distance2(q, p) == 1), Is.True, $"Approach to {p}");
+                    if (bed) beds++;
+                    else
+                    {
+                        Assert.That(Enumerable.Range(1, 4).Any(i => world.GetBlock(RestPlace.At(p, i)) == B.Table),
+                            Is.True, $"Table at {p}");
+                        seats++;
+                    }
+                }
+                Assert.That(beds, Is.EqualTo(center == camp || center == market ? 2 : 1), door.ToString());
+                Assert.That(seats, Is.EqualTo(center == market ? 4 : center == camp || upstairs ? 2 : 1), door.ToString());
+            }
+        }
+
+        // Keep failures reproducible and show the exact seed in the test runner.
+        static IEnumerable<TestCaseData> RandomLots()
+        {
+            var random = new System.Random(6401);
+            foreach (int size in new[] { 128, 192, 256 })
+            {
+                yield return new TestCaseData(size, random.Next());
+                yield return new TestCaseData(size, -random.Next());
+            }
+        }
+
+        static BlockPosition WorkshopFixture(VoxelWorld world, BlockPosition center, System.Func<BlockId, bool> match) =>
+            (from x in Enumerable.Range(-2, 5)
+             from z in Enumerable.Range(world.GetBlock(Offset(center, 0, 0, 2)) == B.DoorleafOpen ? -3 : -1, 5)
+             let p = Offset(center, x, 0, z)
+             where match(world.GetBlock(p))
+             select p).Single();
+
+        [Test]
+        public void SeedChangesInteriorAndRoofButRepeatsAfterOtherWorlds()
+        {
+            var rooms = new HashSet<string>[] { new(), new(), new() };
+            var roofs = new HashSet<string>[] { new(), new(), new() };
+            BlockId[] first = null;
+            foreach (var seed in new[] { 6401, 2, 4, 6401 })
+            {
+                var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);
+                var preset = new SurvivalTerrainPreset(B.Default, settings);
+                var world = preset.GenerateNewWorld();
+                Assert.That(preset.Sites.TryFind(WorldSites.Shelter, out var camp));
+                Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+                var snapshot = new List<BlockId>();
+                Inspect(0, Offset(camp, -4, 0, -2), 9, 7);
+                Inspect(1, Offset(market, -5, 0, 8), 11, 7);
+                Inspect(2, Offset(market, -13, 0, 8), 7, 7);
+                if (first == null) first = snapshot.ToArray();
+                else if (seed == 6401) Assert.That(snapshot, Is.EqualTo(first));
+
+                void Inspect(int index, BlockPosition corner, int width, int depth)
+                {
+                    var interior = new List<(int x, int z, int id)>();
+                    var roof = new List<int>();
+                    for (int x = 0; x < width; x++)
+                    for (int z = 0; z < depth; z++)
+                    {
+                        var p = Offset(corner, x, 0, z);
+                        var block = world.GetBlock(p);
+                        if (Furniture.IsSeat(block) || block == B.Table || block == B.WoodenBed)
+                            interior.Add((x, z, block.Value));
+                        roof.Add(Enumerable.Range(3, 7).Last(y => world.Bounds.Contains(Offset(p, 0, y, 0)) &&
+                            world.GetBlock(Offset(p, 0, y, 0)) != B.Air));
+                        for (int y = -5; y <= 9 && world.Bounds.Contains(Offset(p, 0, y, 0)); y++)
+                            snapshot.Add(world.GetBlock(Offset(p, 0, y, 0)));
+                    }
+                    rooms[index].Add(string.Join(",", interior));
+                    roofs[index].Add(string.Join(",", roof));
+                }
+            }
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                Assert.That(rooms[i].Count, Is.EqualTo(3), $"Furniture layout {i}");
+                Assert.That(roofs[i].Count, Is.EqualTo(3), $"Roof shape {i}");
+            }
+        }
+
+        [TestCase(6401)]
+        [TestCase(2)]
+        [TestCase(4)]
+        public void ResidentSitsAndSleepsInTheGeneratedWorkshop(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+            var center = Offset(market, -10, 0, 10);
+            var bram = new NpcActor { id = 1, kind = NpcKind.Bram, Home = center,
+                Feet = Offset(center, 0, 0, -3), hp = NpcCatalog.Get(NpcKind.Bram).Health };
+            var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
+                new NpcSave { actors = new[] { bram }, nextId = 2, populated = true, nextSpawn = 90000 });
+            var visitor = new[] { new NpcPlayer("observer", Offset(center, 1, 0, -3), new Inventory()) };
+            for (int t = 0; t < 160; t += NpcSimulation.Period) sim.Advance(t, .36f, visitor);
+            Assert.That(sim.Actors[0].action, Is.EqualTo(NpcAction.Sit));
+            var seat = WorkshopFixture(world, center, Furniture.IsSeat);
+            Assert.That(sim.ResidentUsing(seat));
+            Assert.That(sim.ResidentUsing(WorkshopFixture(world, center, id => id == B.Table)));
+            for (int t = 160; t < 320; t += NpcSimulation.Period) sim.Advance(t, .8f, visitor);
+            Assert.That(sim.Actors[0].action, Is.EqualTo(NpcAction.Sleep));
+            Assert.That(sim.ResidentUsing(WorkshopFixture(world, center, id => id == B.WoodenBed)));
+            Assert.That(sim.ResidentUsing(seat), Is.False);
+        }
+
+        [TestCase(6401)]
+        [TestCase(2)]
+        [TestCase(4)]
+        public void DellaClimbsToTheOnlyAvailablePillowAndReturnsToWork(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Village, out var village));
+            var home = Offset(village, -6, 0, 6);
+            var della = new NpcActor { id = 1, kind = NpcKind.Della, Home = home, Feet = home,
+                hp = NpcCatalog.Get(NpcKind.Della).Health };
+            var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
+                new NpcSave { actors = new[] { della }, nextId = 2, populated = true, nextSpawn = 90000 });
+            var visitor = new[] { new NpcPlayer("observer", Offset(home, -3, 0, -4), new Inventory()) };
+            var pillow = Offset(home, -2, 4, -1);
+            sim.PlayerUsing = p => p != pillow;
+            var heights = new HashSet<int>();
+            for (int tick = 0; tick < 400; tick += NpcSimulation.Period)
+            {
+                sim.Advance(tick, .8f, visitor);
+                heights.Add(sim.Actors[0].Feet.Y - home.Y);
+            }
+            Assert.That(heights, Is.SupersetOf(new[] { 1, 2, 3, 4 }));
+            Assert.That(sim.ResidentUsing(pillow));
+            Assert.That(sim.Actors[0].action, Is.EqualTo(NpcAction.Sleep));
+            sim.PlayerUsing = null;
+            for (int tick = 400; tick < 800; tick += NpcSimulation.Period)
+                sim.Advance(tick, .15f, visitor);
+            Assert.That(sim.Actors[0].Feet.Y, Is.EqualTo(home.Y));
+        }
+
+        [Test]
+        public void ClosedWorkshopReopensForBramThroughAuthorityAndReplaysChanges()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var preset = new SurvivalTerrainPreset(B.Default, settings);
+            var world = preset.GenerateNewWorld();
+            Assert.That(preset.Sites.TryFind(WorldSites.Market, out var market));
+            var center = Offset(market, -10, 0, 10);
+            var door = Offset(center, 0, 0, -2);
+            var outside = Offset(door, 0, 0, -1);
+            var seat = WorkshopFixture(world, center, Furniture.IsSeat);
+            var host = BlockMutationAuthority.CreateHost(world, B.Default);
+            bool Edit(BlockPosition p, BlockId from, BlockId to) =>
+                host.TryCommit(new BlockMutationRequest(0, p, to, from)).Accepted;
+            Assert.That(Edit(door, B.DoorleafOpen, B.Doorleaf));
+            Assert.That(Edit(seat, world.GetBlock(seat), B.Air));
+            Assert.That(new NpcNavigation(world, B.Default).Walkable(door), Is.False);
+            var edits = world.GetChangedBlocks().ToArray();
+            world = preset.Generate(TerrainRevision.SpacedVegetation);
+            foreach (var edit in edits) world.SetBlock(edit.Position, edit.NewBlock);
+            Assert.That(world.GetBlock(seat), Is.EqualTo(B.Air));
+            Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpper));
+            host = BlockMutationAuthority.CreateHost(world, B.Default);
+            var bram = new NpcActor { id = 1, kind = NpcKind.Bram, Home = center, Feet = outside,
+                hp = NpcCatalog.Get(NpcKind.Bram).Health };
+            var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
+                new NpcSave { actors = new[] { bram }, nextId = 2, populated = true, nextSpawn = 90000 });
+            int calls = 0;
+            sim.OpenEntrance = p =>
+            {
+                Assert.That(p, Is.EqualTo(door));
+                Assert.That(sim.Actors[0].Feet, Is.EqualTo(outside));
+                calls++;
+                return Edit(p, B.Doorleaf, B.DoorleafOpen);
+            };
+            var visitor = new[] { new NpcPlayer("observer", Offset(outside, 1, 0, 0), new Inventory()) };
+            for (int t = 0; t < 160 && sim.Actors[0].Feet != center; t += NpcSimulation.Period)
+                sim.Advance(t, .12f, visitor);
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(sim.Actors[0].Feet, Is.EqualTo(center));
+            Assert.That(world.GetBlock(Offset(door, 0, 1, 0)), Is.EqualTo(B.DoorleafUpperOpen));
+        }
+    }
+}

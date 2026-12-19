@@ -355,6 +355,18 @@ namespace Blockiverse.Voxel
         public static readonly BlockId SnowCover = new(96);
         public static readonly BlockId SnowDrift = new(97);
         public static readonly BlockId PondBasket = new(98);
+        public static readonly BlockId Doorleaf = new(99);
+        public static readonly BlockId TrapHatch = new(100);
+        public static readonly BlockId WoodenBed = new(101);
+        public static readonly BlockId Stool = new(102);
+        public static readonly BlockId Bench = new(103);
+        public static readonly BlockId Table = new(104);
+        public static readonly BlockId Shelf = new(105);
+        public static readonly BlockId WoodenBedFoot = new(106);
+        public static readonly BlockId DoorleafUpper = new(107);
+        public static readonly BlockId DoorleafOpen = new(108);
+        public static readonly BlockId DoorleafUpperOpen = new(109);
+        public static readonly BlockId TrapHatchOpen = new(110);
 
         public static int SnowDepth(BlockId block) =>
             block == SnowDust ? 1 : block == SnowCover ? 2 : block == SnowDrift ? 3 : 0;
@@ -391,6 +403,30 @@ namespace Blockiverse.Voxel
             registry.Register(new BlockDefinition(PantryJar,           "pantry_jar",         "Pantry Jar",           BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Soft, occludesFaces: false, blocksLight: false));
             registry.Register(new BlockDefinition(DeepLocker,          "deep_locker",        "Deep Locker",          BlockCategory.Crafted,  isSolid: true,  isRenderable: true,  hardnessClass: BlockHardnessClass.Hard, harvestTierMin: 5));
             registry.Register(new BlockDefinition(Bedroll,             "bedroll",            "Bedroll",              BlockCategory.Crafted,  isSolid: false, isRenderable: true,  hardnessClass: BlockHardnessClass.Soft));
+            registry.Register(new BlockDefinition(Doorleaf, "doorleaf", "Doorleaf", BlockCategory.Crafted,
+                isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(TrapHatch, "trap_hatch", "Trap Hatch", BlockCategory.Crafted,
+                isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(WoodenBed, "wooden_bed", "Wooden Bed", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(Stool, "stool", "Stool", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(Bench, "bench", "Bench", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(Table, "table", "Table", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(Shelf, "shelf", "Shelf", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(WoodenBedFoot, "wooden_bed_foot", "Wooden Bed", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(DoorleafUpper, "doorleaf_upper", "Doorleaf", BlockCategory.Crafted,
+                isSolid: true, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, occludesFaces: false));
+            registry.Register(new BlockDefinition(DoorleafOpen, "doorleaf_open", "Open Doorleaf", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, isPassable: true, occludesFaces: false));
+            registry.Register(new BlockDefinition(DoorleafUpperOpen, "doorleaf_upper_open", "Open Doorleaf", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, isPassable: true, occludesFaces: false));
+            registry.Register(new BlockDefinition(TrapHatchOpen, "trap_hatch_open", "Open Trap Hatch", BlockCategory.Crafted,
+                isSolid: false, isRenderable: true, hardnessClass: BlockHardnessClass.Medium, isPassable: true, occludesFaces: false));
 
             // â”€â”€ Additional canonical terrain (atlas tiles generated) â”€â”€â”€â”€â”€â”€â”€â”€â”€
             registry.Register(new BlockDefinition(Worldroot,    "worldroot",     "Worldroot",     BlockCategory.Terrain, isSolid: true, isRenderable: true,  hardnessClass: BlockHardnessClass.VeryHard, harvestTierMin: int.MaxValue, hardness: float.PositiveInfinity));

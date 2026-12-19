@@ -27,7 +27,7 @@ namespace Blockiverse.Npc
                 count++;
                 if (Distance2(a.Feet, player.Feet) >= 42 * 42) continue;
                 near++;
-                if (a.kind.Motion() == NpcMotion.Walk) ground++;
+                if (a.kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird) ground++;
                 else if (a.kind.Motion() == NpcMotion.Fly) sky++;
                 else water++;
             }
@@ -78,9 +78,22 @@ namespace Blockiverse.Npc
                 if (Distance2(a.Home, at) < spacing * spacing || Distance2(a.Feet, at) < spacing * spacing)
                     return false;
             }
-            if (motion != NpcMotion.Walk && nav.Volume(at, motion, Math.Max(5, size * 3)) < Math.Max(5, size * 3)) return false;
-            if (Add(kind, at, 0) == null) return false;
+            if (motion is not (NpcMotion.Walk or NpcMotion.Shorebird) &&
+                nav.Volume(at, motion, Math.Max(5, size * 3)) < Math.Max(5, size * 3)) return false;
             int turn = (int)(Roll(1820, at.X) % 4);
+            // Frostpads arrive together. Find the second footprint before creating the first.
+            if (kind == K.Frostpad)
+            {
+                if (size < 2 || actors.Count + 2 > NpcCatalog.MaxActors) return false;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (!nav.Neighbor(at, (i + turn) % 4, motion, out var mate) ||
+                        !UnseenSpawn(mate, player, distance)) continue;
+                    return Add(kind, at, 0) != null && Add(kind, mate, 0) != null;
+                }
+                return false;
+            }
+            if (Add(kind, at, 0) == null) return false;
             for (int i = 0; i < 4 && size > 1; i++)
             {
                 if (!nav.Neighbor(at, (i + turn) % 4, motion, out var other) ||
@@ -155,6 +168,16 @@ namespace Blockiverse.Npc
                     if (site.Underground || Distance2(site.Feet, player.Feet) > 38 * 38) continue;
                     if (GroupAt(K.LanternSwift, Offset(site.Feet, 2, 6, 0), player, Math.Min(2, room))) return true;
                 }
+                // Sample a few cave entrances without scanning the whole world.
+                int count = sites.CaveFloors.Count;
+                int start = (int)(Roll(1860, player.Feet.X) % Math.Max(1, count));
+                for (int i = 0; i < Math.Min(count, 12); i++)
+                {
+                    var mouth = Up(sites.CaveFloors[(start + i) % count]);
+                    if (!world.Bounds.Contains(mouth) || Distance2(player.Feet, mouth) > 32 * 32 ||
+                        LightAt(mouth) is < 2 or > 8) continue;
+                    if (GroupAt(K.QuartzwingMoth, mouth, player, 1)) return true;
+                }
             }
             foreach (var pool in sites.Pools)
             {
@@ -171,8 +194,8 @@ namespace Blockiverse.Npc
                 var perch = new BlockPosition(x, sites.SurfaceY(x, z) + 5, z);
                 if (!world.Bounds.Contains(perch) || sites.InSettlement(perch, 2)) continue;
                 var biome = Biome(perch);
-                if (biome is TerrainBiome.Highlands or TerrainBiome.Tundra &&
-                    GroupAt(biome == TerrainBiome.Highlands && Morning ? K.Windcrest : K.Snowkite, perch, player, 1)) return true;
+                if (biome == TerrainBiome.Highlands && Morning && !Wet && GroupAt(K.Windcrest, perch, player, 1)) return true;
+                if (biome == TerrainBiome.Tundra && GroupAt(K.Snowkite, perch, player, 1)) return true;
             }
             return false;
         }

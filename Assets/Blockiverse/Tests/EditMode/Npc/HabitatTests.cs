@@ -68,6 +68,84 @@ namespace Blockiverse.Tests.EditMode
 
         void Tick(int t, float time = .72f) => sim.Advance(t, time, new[] { player });
 
+        [TestCase(NpcKind.Tuftback)]
+        [TestCase(NpcKind.Windcrest)]
+        [TestCase(NpcKind.Ribbonfin)]
+        public void ARealImpactStartlesNearbyWildlifeOnceAndThenTheySettle(NpcKind kind)
+        {
+            Load(kind, 8);
+            var hit = Offset(origin, 2, 0, 0);
+            sim.Heard(player.Key, hit);
+            Tick(0, .1f);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Retreat));
+            Assert.That(nav.Passable(creature.Feet, kind.Motion()), Is.True);
+            Assert.That(Distance2(creature.Feet, hit), Is.GreaterThan(Distance2(origin, hit)));
+            sim.Heard(player.Key, hit);
+            Tick(24, .1f);
+            Assert.That(creature.action, Is.Not.EqualTo(NpcAction.Retreat));
+        }
+
+        [TestCase(NpcKind.Rootlurker, 5)]
+        [TestCase(NpcKind.Vaultback, 9)]
+        public void BackingOutOfGuardTerritoryCancelsTheWarningAndGivesTimeToLeave(NpcKind kind, int range)
+        {
+            Load(kind);
+            creature.Home = Offset(origin, 1 - range, 0, 0);
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            player = new NpcPlayer(player.Key, Offset(origin, 2, 0, 0), player.Bag);
+            Tick(4);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Hesitate));
+            Assert.That(creature.warningEnd, Is.Zero);
+            Assert.That(creature.facing, Is.EqualTo(Facing(origin, creature.Home)));
+            player = new NpcPlayer(player.Key, Offset(origin, 1, 0, 0), player.Bag);
+            Tick(8);
+            Assert.That(creature.target, Is.Null);
+            Assert.That(creature.warningEnd, Is.Zero);
+            Assert.That(total, Is.Zero);
+            Tick(24);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            Assert.That(creature.warningEnd, Is.GreaterThan(24));
+        }
+
+        sealed class WalkHint : INpcWalkHints
+        {
+            public BlockPosition candidate;
+            public int requests;
+            public bool TryStep(long tick, BlockPosition from, BlockPosition goal, out BlockPosition step)
+            {
+                requests++;
+                step = candidate;
+                return true;
+            }
+        }
+
+        [TestCase("clear")]
+        [TestCase("wall")]
+        [TestCase("player")]
+        [TestCase("jump")]
+        public void AResidentRechecksEachProposedStepAndFallsBackOnConflicts(string condition)
+        {
+            Load(NpcKind.Nell, 4);
+            var save = sim.Save();
+            sim = new NpcSimulation(world, B.Default, sites, origin, sun, save);
+            var west = Offset(origin, -1, 0, 0);
+            var north = Offset(origin, 0, 0, 1);
+            if (condition == "player") player = new NpcPlayer(player.Key, west, player.Bag);
+            if (condition == "wall")
+            {
+                world.SetBlock(west, B.Graystone);
+                world.SetBlock(Offset(west, 0, 1, 0), B.Graystone);
+            }
+            var hint = new WalkHint { candidate = condition == "jump" ? Offset(west, 0, 0, 1) : west };
+            sim.WalkHints = hint;
+            Tick(0, .25f);
+            var nell = sim.Actors.Single();
+            Assert.That(hint.requests, Is.EqualTo(1));
+            if (condition == "jump") Assert.That(Distance2(nell.Feet, origin), Is.EqualTo(1));
+            else Assert.That(nell.Feet, Is.EqualTo(condition == "clear" ? west : north));
+        }
+
         [TestCaseSource(nameof(Enemies))]
         public void EveryHostileWarnsBeforeDamageAndCancelsWithLight(NpcKind kind)
         {
@@ -145,6 +223,119 @@ namespace Blockiverse.Tests.EditMode
             }
             Assert.That(total, Is.Zero);
             Assert.That(sim.Save().IsValid(world.Bounds), Is.True);
+        }
+
+        [Test]
+        public void AChimehornRingsOncePerSightingAndCannotSeeThroughAWall()
+        {
+            Load(NpcKind.Chimehorn, 6);
+            var save = sim.Save();
+            var enemy = Offset(origin, -4, 0, 0);
+            save.actors = new[]
+            {
+                save.actors[0], new NpcActor
+                {
+                    id = save.nextId++, kind = NpcKind.Veilpaw, Feet = enemy, Home = enemy,
+                    hp = NpcCatalog.Get(NpcKind.Veilpaw).Health, restUntil = 200
+                }
+            };
+            sim = new NpcSimulation(world, B.Default, sites, new BlockPosition(2, 2, 2), sun, save);
+            var horn = sim.Actors.Single(a => a.kind == NpcKind.Chimehorn);
+            var wall = Offset(origin, -2, 0, 0);
+            world.SetBlock(wall, B.Graystone);
+            Tick(0);
+            Assert.That(horn.action, Is.EqualTo(NpcAction.Rest));
+            world.SetBlock(wall, B.Air);
+            Tick(4);
+            Assert.That(horn.action, Is.EqualTo(NpcAction.Warn));
+            Tick(28);
+            Assert.That(horn.action, Is.EqualTo(NpcAction.Watch));
+            world.SetBlock(wall, B.Graystone);
+            Tick(40);
+            Assert.That(horn.action, Is.EqualTo(NpcAction.Rest));
+        }
+
+        [Test]
+        public void SailbillEscapesOntoTheSurfaceAndGoesBackToTheNestAtNight()
+        {
+            Load(NpcKind.Sailbill, 6);
+            var save = sim.Save();
+            var enemy = Offset(origin, -4, 0, 0);
+            save.actors = new[]
+            {
+                save.actors[0], new NpcActor
+                {
+                    id = save.nextId++, kind = NpcKind.Veilpaw, Feet = enemy, Home = enemy,
+                    hp = NpcCatalog.Get(NpcKind.Veilpaw).Health, restUntil = 200
+                }
+            };
+            sim = new NpcSimulation(world, B.Default, sites, new BlockPosition(2, 2, 2), sun, save);
+            var bird = sim.Actors.Single(a => a.kind == NpcKind.Sailbill);
+            var water = Offset(origin, 1, 0, 0);
+            world.SetBlock(water, B.Freshwater);
+            Tick(0, .1f);
+            Assert.That(bird.Feet, Is.EqualTo(water));
+            Assert.That(bird.action, Is.EqualTo(NpcAction.Retreat));
+            world.SetBlock(Offset(origin, -2, 0, 0), B.Graystone);
+            Tick(12);
+            Assert.That(bird.Feet, Is.EqualTo(origin));
+            Tick(32);
+            Assert.That(bird.action, Is.EqualTo(NpcAction.Rest));
+            world.SetBlock(Offset(water, 0, 1, 0), B.Graystone);
+            Assert.That(nav.Neighbor(origin, 1, bird.kind.Motion(), out _), Is.False);
+            world.SetBlock(Offset(water, 0, 1, 0), B.Air);
+            world.SetBlock(water, B.Brine);
+            Assert.That(nav.Neighbor(origin, 1, bird.kind.Motion(), out _), Is.False);
+        }
+
+        [TestCase(NpcKind.Veilpaw)]
+        [TestCase(NpcKind.Dunewheel)]
+        [TestCase(NpcKind.Shadehorn)]
+        [TestCase(NpcKind.SlateRattler)]
+        [TestCase(NpcKind.RimeProwler)]
+        public void LosingSightCancelsTheWindupEvenIfThePathReopens(NpcKind kind)
+        {
+            Load(kind, 2);
+            Tick(0);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            var wall = Offset(origin, 1, 0, 0);
+            world.SetBlock(wall, B.Graystone);
+            Tick(4);
+            Assert.That(creature.warningEnd, Is.Zero);
+            Assert.That(creature.target, Is.Null);
+            world.SetBlock(wall, B.Air);
+            Tick(20);
+            Assert.That(creature.action, Is.EqualTo(NpcAction.Telegraph));
+            Assert.That(creature.warningEnd, Is.GreaterThan(20));
+            Assert.That(total, Is.Zero);
+        }
+
+        [Test]
+        public void VeilpawPouncesAtTheWarnedCellAndCannotRedirectToASidestep()
+        {
+            Load(NpcKind.Veilpaw, 2);
+            Tick(0);
+            player = new NpcPlayer(player.Key, Offset(origin, 1, 0, 1), player.Bag);
+            Tick(16);
+            Assert.That(creature.Feet, Is.EqualTo(Offset(origin, 1, 0, 0)));
+            Assert.That(total, Is.Zero);
+        }
+
+        [Test]
+        public void HollowbellInvestigatesTheSoundInsteadOfFollowingAHiddenPlayer()
+        {
+            Load(NpcKind.Hollowbell, 8);
+            world.SetBlock(Offset(origin, 5, 1, 0), B.Graystone);
+            Tick(0);
+            var noise = Offset(origin, 0, 0, 4);
+            sim.Heard(player.Key, noise);
+            Tick(4);
+            Assert.That(creature.target, Is.Null);
+            Assert.That(creature.lastSeen, Is.EqualTo(noise));
+            Assert.That(creature.Feet, Is.EqualTo(Offset(origin, 0, 0, 1)));
+            Tick(48);
+            Assert.That(creature.Feet, Is.EqualTo(origin));
+            Assert.That(total, Is.Zero);
         }
 
         [Test]

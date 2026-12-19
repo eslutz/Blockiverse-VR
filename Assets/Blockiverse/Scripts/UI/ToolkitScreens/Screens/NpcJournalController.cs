@@ -196,6 +196,7 @@ namespace Blockiverse.UI
         protected override void OnShown()
         {
             Unbind();
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (MenuController != null && MenuController.ViewingNpcMemories)
             {
                 page = Page.Memories;
@@ -205,12 +206,13 @@ namespace Blockiverse.UI
                 Draw();
                 return;
             }
+#endif
             sync = FindNetworkComponent<MultiplayerSurvivalSync>();
             world = FindWorldComponent<CreativeWorldManager>();
             if (sync != null)
             {
                 sync.NpcFeedback += Feedback;
-                sync.JournalChanged += Invalidate;
+                sync.JournalChanged += JournalUpdated;
                 sync.LocalInventoryChanged += Invalidate;
                 wasAdultSolo = LiveAdult();
             }
@@ -263,10 +265,17 @@ namespace Blockiverse.UI
             if (sync != null)
             {
                 sync.NpcFeedback -= Feedback;
-                sync.JournalChanged -= Invalidate;
+                sync.JournalChanged -= JournalUpdated;
                 sync.LocalInventoryChanged -= Invalidate;
             }
             sync = null;
+        }
+
+        void JournalUpdated()
+        {
+            journalRevision++;
+            pendingQuestion?.Cancel();
+            Invalidate();
         }
 
         void Invalidate() => dirty = true;
@@ -394,6 +403,7 @@ namespace Blockiverse.UI
             }
             portrait.sprite = null;
             portrait.tintColor = Color.white;
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (page == Page.Memories)
             {
                 reply.style.display = DisplayStyle.Flex;
@@ -401,6 +411,7 @@ namespace Blockiverse.UI
                 DrawMemories();
                 return;
             }
+#endif
             Choice(tabs, "People", () => Select(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
             Choice(tabs, "Wildlife", () => Select(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
             Choice(tabs, "Tasks", () => Select(Page.Tasks, 0), page == Page.Tasks);

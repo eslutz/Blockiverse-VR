@@ -27,8 +27,12 @@ def build(m, style):
     outfit.equip(fit)
     mantles.dress(fit)
     trades.uniform(fit)
+    m.grips = {}
     for s in (-1, 1):
         prop, wrist = sleeves.arm(fit, s)
+        first = len(m.parts)
         if not trades.implements(fit, wrist, prop):
             fieldwork.carry(fit, wrist, prop)
+        if len(m.parts) != first:
+            m.grips[s] = (first, len(m.parts))
     kettle.stature(m)

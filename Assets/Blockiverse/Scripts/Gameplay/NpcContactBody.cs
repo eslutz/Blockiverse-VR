@@ -28,12 +28,13 @@ namespace Blockiverse.Gameplay
 
         public void Bind(NpcView next)
         {
-            bool resize = View.Id == 0 || View.Kind != next.Kind;
+            bool resize = View.Id == 0 || View.Kind != next.Kind || (View.Action == NpcAction.Sit) != (next.Action == NpcAction.Sit);
             View = next;
             if (!resize) return;
             // Parent scaling already accounts for juveniles. Exclude tails,
             // wing tips and held equipment from the solid volume.
             float height = NpcCatalog.Get(next.Kind).Height;
+            if (next.Action == NpcAction.Sit) height -= .35f;
             bool human = next.Kind.Named() || next.Kind.Worker();
             bool longBody = !human && next.Kind.Motion() == NpcMotion.Walk && height >= .68f;
             shape.direction = longBody ? 2 : 1;

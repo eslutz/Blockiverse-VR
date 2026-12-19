@@ -35,7 +35,7 @@ namespace Blockiverse.Npc
             public readonly NpcAction Action;
             public readonly K? Colleague;
 
-            public Duty(BlockPosition station, BlockPosition focus, NpcAction action = NpcAction.Work, K? colleague = null)
+            public Duty(BlockPosition station, BlockPosition focus, NpcAction action = NpcAction.Watch, K? colleague = null)
             {
                 Station = station;
                 Focus = focus;
@@ -93,8 +93,8 @@ namespace Blockiverse.Npc
                     return opening || closing || Wet ? new Duty(V(-6, -6), V(-7, -6)) :
                         phase < .3f ? new Duty(V(-6, -3), V(-6, 0)) : new Duty(V(-5, 0), V(-5, -1));
                 case K.Lamptender:
-                    return opening || closing || Wet ? new Duty(C(2, -2), C(3, -2)) :
-                        side > 0 ? new Duty(C(1, 2), C(2, 2)) : new Duty(C(-2, 0), C(-2, -1));
+                    return opening || closing || Wet ? new Duty(C(3, -3), C(3, -2)) :
+                        side > 0 ? new Duty(C(1, 2), C(2, 3)) : new Duty(C(-2, 0), C(-2, -1));
                 case K.Artisan:
                     return opening || closing ? new Duty(M(10, 10), M(9, 10)) :
                         new Duty(M(7 + side, 0), M(7, 1));
@@ -124,9 +124,6 @@ namespace Blockiverse.Npc
         void WorkShift(NpcActor a, bool near, bool fleeing, BlockPosition refuge)
         {
             var task = fleeing ? new Duty(refuge, a.Feet, NpcAction.Warn) : Assignment(a);
-            if (reservations.TryGetValue(a.intent, out int holder) && holder == a.id)
-                reservations.Remove(a.intent);
-
             // Only a small, reachable work area counts. If the player has
             // blocked it, wait or try a clear neighbour instead of miming work.
             var goal = task.Station;
@@ -176,6 +173,7 @@ namespace Blockiverse.Npc
                 if (other.kind != task.Colleague || Distance2(other.Feet, a.Feet) > 9 ||
                     Distance2(other.Feet, task.Focus) > 2 || !nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(other.Feet, 0, 1, 0))) continue;
                 a.facing = (byte)Facing(a.Feet, other.Feet);
+                DeliverSupplies(a, other);
                 // The listener pauses and looks at the speaker. Alternate
                 // every three seconds, with the same clock on both sides.
                 bool speak = (now / 60 & 1) == 0;

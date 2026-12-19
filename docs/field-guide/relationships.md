@@ -6,6 +6,11 @@
 
 Find a resident in People and ask what they need. Tasks keeps your place. Once you’ve met two people, stand near one and choose Ask about in Connections. Visit the other to hear both sides of the story.
 
+During a visit, choose **Ask** and try **Your past**. If you want to hear the
+rest, choose **Tell me more** before changing the subject. Come back after
+finishing a task to hear what changed. A neighbor who needs space may wait
+until another day to answer.
+
 ## Building trust
 
 Keep a promise, remember a favorite item or finish a personal task. Della notices how you care for animals. Bram values careful work. Kate appreciates nerve and reliability. Repeating the same greeting or handing over a pile of identical gifts will not make someone a close friend.

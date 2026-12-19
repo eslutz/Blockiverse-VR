@@ -2,42 +2,34 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using Blockiverse.Core;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 
 namespace Blockiverse.Editor
 {
-    // Scope microphone access and optional parallel installation to a single
-    // development build. Leave the source manifest and release identity intact.
+    // Only the separate, explicitly requested development APK may include a pilot.
     public static class NpcPilotBuild
     {
         internal static bool Active { get; private set; }
-        internal const string AlphaSymbol = "BLOCKIVERSE_ALPHA_DIALOGUE";
-        internal static bool Alpha { get; private set; }
-        internal static bool IncludesVoice => Active || Alpha;
-
-        internal static void SignedAlpha(bool alpha, Action build)
-        {
-            if (IncludesVoice) throw new BuildFailedException("Nested voice build.");
-            Alpha = alpha;
-            try { build(); }
-            finally { Alpha = false; }
-        }
         internal const string Symbol = "BLOCKIVERSE_PRIVATE_DIALOGUE";
+        internal const string Package = BlockiverseProject.AndroidApplicationIdentifier + ".voicepilot";
 
-        internal static bool SideBySide { get; private set; }
-
-        public static void Build() => Run(false);
-        public static void BuildSideBySide() => Run(true);
-
-        static void Run(bool sideBySide)
+        public static void BuildSideBySide()
         {
             if (Active) throw new BuildFailedException("Nested private build.");
             Active = true;
-            SideBySide = sideBySide;
             try { BlockiverseBuildSmoke.BuildDevelopmentAndroid(); }
-            finally { SideBySide = Active = false; }
+            finally { Active = false; }
+        }
+
+        public static void VerifyBuildPolicy(string package, bool development, bool pilot, string globalDefines)
+        {
+            if (globalDefines.Split(';').Any(symbol => symbol.Trim() is Symbol or "BLOCKIVERSE_ALPHA_DIALOGUE"))
+                throw new BuildFailedException("Remove global dialogue defines. Only the separate development build can enable voice.");
+            if (pilot && !development || package != (pilot ? Package : BlockiverseProject.AndroidApplicationIdentifier))
+                throw new BuildFailedException("The dialogue pilot requires its own development package.");
         }
 
         public static void PrepareManifest(string file, bool pilot)
@@ -80,11 +72,9 @@ namespace Blockiverse.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.Android) return;
-            if (NpcPilotBuild.Active && (report.summary.options & BuildOptions.Development) == 0)
-                throw new BuildFailedException("The dialogue pilot requires a development APK.");
-            if (PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android).Split(';')
-                .Any(symbol => symbol == NpcPilotBuild.Symbol || symbol == NpcPilotBuild.AlphaSymbol))
-                throw new BuildFailedException("Use NpcPilotBuild.Build for a private pilot. Remove its global define.");
+            NpcPilotBuild.VerifyBuildPolicy(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android),
+                (report.summary.options & BuildOptions.Development) != 0, NpcPilotBuild.Active,
+                PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android));
         }
 
         public void OnPostGenerateGradleAndroidProject(string path)
@@ -92,11 +82,11 @@ namespace Blockiverse.Editor
             var module = new DirectoryInfo(path);
             if (module.Name != "unityLibrary") throw new BuildFailedException("Missing Unity Android library.");
             string main = Path.Combine(module.FullName, "src", "main");
-            NpcPilotBuild.PrepareManifest(Path.Combine(main, "AndroidManifest.xml"), NpcPilotBuild.IncludesVoice);
+            NpcPilotBuild.PrepareManifest(Path.Combine(main, "AndroidManifest.xml"), NpcPilotBuild.Active);
             foreach (string file in new[] { "ResidentVault.java", "PilotMicrophone.java" })
             {
                 string source = Path.Combine(main, "java", "dev", "blockiverse", "pilot", file);
-                if (NpcPilotBuild.IncludesVoice)
+                if (NpcPilotBuild.Active)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(source));
                     File.Copy(Path.Combine("scripts", "npc_dialogue", "android", file), source, true);

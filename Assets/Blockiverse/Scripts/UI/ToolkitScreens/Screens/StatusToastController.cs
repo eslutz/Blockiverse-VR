@@ -240,8 +240,13 @@ namespace Blockiverse.UI
 
             subscribedSync = FindNetworkComponent<MultiplayerSurvivalSync>();
             if (subscribedSync != null)
+            {
                 subscribedSync.CommandFeedback += OnCommandFeedback;
+                subscribedSync.RestFeedback += ShowRest;
+            }
         }
+
+        void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
 
         void UnsubscribeSync()
         {
@@ -249,6 +254,7 @@ namespace Blockiverse.UI
                 return;
 
             subscribedSync.CommandFeedback -= OnCommandFeedback;
+            subscribedSync.RestFeedback -= ShowRest;
             subscribedSync = null;
         }
     }

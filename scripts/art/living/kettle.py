@@ -2,7 +2,7 @@
 
 import numpy as np
 import visage
-from studio import BONES, HAIR, SATIN, angles, bell, fade, mix, pi, rgb, vec
+from studio import BONES, HAIR, METAL, SATIN, angles, bell, fade, mix, pi, rgb, vec
 from wardrobe import MARA, OWEN
 
 
@@ -11,7 +11,7 @@ def head_size(m):
     if m.name not in (MARA, OWEN):
         return
     anchor = np.array([0, 145.1, -0.4])
-    scale = (1.045, 1.04, 1.04) if m.name == MARA else (1.217, 1.128, 1.154)
+    scale = (1.045, 1.04, 1.04) if m.name == MARA else (1.302, 1.128, 1.19)
     for p, *_ in m.parts:
         p[:] = anchor + (p - anchor) * scale
     for name in ("Head", "Eyes", "Jaw"):
@@ -23,7 +23,7 @@ def stature(m):
     """Shorten the stride from hip to ankle. Keep all shoes and props rigid."""
     if m.name not in (MARA, OWEN):
         return
-    rise = 4.1 if m.name == MARA else 9.1
+    rise = 4.1 if m.name == MARA else 13.6
 
     def fit(p):
         y = p[:, 1]
@@ -52,10 +52,53 @@ def cheeks(p, original):
     p[:, 1] += low * (0.89 * (1 - np.cos(a)) - 0.37)
     # A broad, round nose and full cheeks above the moustache.
     tip = bell(y, 151.35, 1.14) * bell(x, 0, 1.91) * fade(z, 5, 8)
-    p[:, 0] += 0.21 * x * tip
-    p[:, 2] += (0.43 - 1.04 * bell(x, 0, 0.99)) * tip
-    p[:, 0] += 0.89 * bell(y, 150.65, 3.08) * np.sin(a)
+    p[:, 0] += 0.29 * x * tip
+    p[:, 2] += (0.77 - 1.04 * bell(x, 0, 0.99)) * tip
+    p[:, 0] += 1.14 * bell(y, 150.65, 3.08) * np.sin(a)
     p[:, 2] += 0.27 * bell(y, 151.2, 1.83) * bell(abs(x), 5.83, 1.64) * fade(z, 1, 5)
+
+
+def spectacles(m):
+    """Owen's black acetate frames, fitted before the shared head scaling."""
+    m.group("frames")
+    m.bone = "Head"
+    color, radius, cy, thick = "17161a", 3.53, 155.32, 0.31
+    t = np.linspace(0, 2 * pi, m.select(41, 25, 17))
+
+    def rounded(v):
+        return np.sign(v) * abs(v) ** 0.63
+
+    for side in (-1, 1):
+        def point(x, y, side=side):
+            return (side * (4.02 + x), cy + y + 0.10 * x, 10.37 - 0.34 * x - 0.075 * y)
+
+        # Round the corners and weight the top rim, leaving the eyes unobstructed.
+        rim = [
+            point(radius * rounded(np.cos(a)) * (1 + 0.045 * np.sin(a)), 2.62 * rounded(np.sin(a)))
+            for a in t
+        ]
+        m.strand(rim, thick, color, m.select(7, 5, 3), mat=SATIN, profile=1 + 0.23 * np.sin(t))
+        start = point(radius, 0.5)
+        m.strand(
+            [
+                start,
+                (side * 8.84, 156, 7.4),
+                (side * 9.74, 155.35, 3.22),
+                (side * 9.51, 154.85, -0.62),
+                (side * 9.35, 153.6, -1.53),
+            ],
+            thick * 0.88, color, m.select(6, 4, 3), m.select(10, 6, 4), mat=SATIN,
+        )
+        if m.detail:
+            m.oval(
+                (start[0], start[1], start[2] + thick),
+                (0.2, 0.108, 0.088), 8, 5, color="e7b965", mat=METAL,
+            )
+    inner = 4.02 - radius
+    m.strand(
+        [(-inner, cy + 0.21, 11.47), (0, cy + 0.49, 11.85), (inner, cy + 0.21, 11.47)],
+        thick * 0.96, color, m.select(6, 4, 3), m.select(8, 4, 2), mat=SATIN,
+    )
 
 
 def moustache(m):

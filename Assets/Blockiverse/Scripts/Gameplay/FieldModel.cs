@@ -7,6 +7,7 @@ namespace Blockiverse.Gameplay
     public sealed class FieldModel : ScriptableObject
     {
         public Mesh[] levels;
+        public Mesh[] grips;
         public Material surface;
     }
 }

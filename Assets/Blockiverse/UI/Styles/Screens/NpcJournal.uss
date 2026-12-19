@@ -111,9 +111,16 @@
 }
 #bv-visit-actions { justify-content: center; flex-shrink: 0; }
 #bv-visit-actions .hs-button {
-    min-width: 176px;
+    min-width: 140px;
     min-height: 62px;
     margin: 6px;
     padding: 4px 16px;
     font-size: 26px;
+}
+.npc-asking #bv-visit-actions { flex-wrap: wrap; }
+.npc-asking #bv-visit-actions .hs-button {
+    width: 226px;
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 24px;
 }

@@ -28,6 +28,7 @@ namespace Blockiverse.Gameplay
             joints[(int)Joint.Root].localPosition = offset;
             Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase, reach, 0, true);
             Plant(Joint.RightLeg, Joint.RightFoot, Joint.RightAnkle, 0, offset, phase + Mathf.PI, reach, 0, true);
+            if (action == NpcAction.Sit) PoseSeated(ease);
 
             float pitch = .72f * breath + 4 * rest + 2.8f * task - 3 * warn - 2 * cheer;
             float yaw = step * 4.2f + 2 * gaze;

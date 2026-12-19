@@ -1,0 +1,188 @@
+using System;
+using Blockiverse.Voxel;
+using B = Blockiverse.Voxel.BlockRegistry;
+
+namespace Blockiverse.WorldGen
+{
+    partial class SettlementBuilding
+    {
+        // Each storey is four blocks high. The inn has two stacked
+        // stair flights. A traveler can reach the cellar from the far
+        // end of the same staircase, without crossing a sleeping space.
+        void BuildLevels(VoxelWorld world, BlockPosition origin, int variant)
+        {
+            bool inn = Kind == Structure.Inn;
+            int half = Width / 2, stair = inn ? 3 : 2;
+            var front = origin + new BlockPosition(X + half, 0, Z);
+            void Put(int x, int y, int z, BlockId id) =>
+                world.SetBlock(front + new BlockPosition(x, y, z), id);
+
+            for (int x = -half; x <= half; x++)
+            for (int z = 0; z < Depth; z++)
+            {
+                bool edge = Math.Abs(x) == half || z == 0 || z == Depth - 1;
+                bool post = Math.Abs(x) == half && (z == 0 || z == Depth - 1);
+                if (inn)
+                {
+                    Put(x, -5, z, B.CutstoneBlock);
+                    for (int y = -4; y < -1; y++)
+                        Put(x, y, z, edge ? B.CutstoneBlock : B.Air);
+                }
+
+                Put(x, 3, z, edge ? B.SmoothBranchwood : B.WorkPlank);
+                for (int y = 4; y <= 6; y++)
+                {
+                    bool window = y == 5 && (Math.Abs(x) == half ? z == 2 || z == 4 : Math.Abs(x) == half - 1);
+                    Put(x, y, z, !edge ? B.Air : post ? B.BranchwoodLog : window ? B.ClearpaneGlass :
+                        y == 6 ? B.SmoothBranchwood : variant == 1 ? B.WorkPlank : B.WhiteLimestone);
+                }
+
+                int ridge = variant == 0 ? Math.Abs(x) : variant == 1 ? Math.Abs(z - 3) :
+                    Math.Max(Math.Abs(x), Math.Abs(z - 3));
+                int roof = Math.Min(world.Bounds.Height - front.Y - 1, 7 + Math.Max(0, 2 - ridge / 2));
+                for (int y = 7; y < roof; y++) Put(x, y, z, edge ? B.WorkPlank : B.Air);
+                Put(x, roof, z, B.DarkSlate);
+            }
+
+            // The central partition has a two-cell opening into the landing.
+            for (int z = 1; z <= 5; z++)
+            for (int y = 4; y <= 6; y++)
+                if (z <= 2 || z == 5 || y == 6)
+                    Put(0, y, z, z == 2 && y == 6 ? B.LumenLamp : B.WorkPlank);
+            Put(-half + 1, 4, 1, B.WoodenBed);
+            Put(-half + 1, 4, 2, B.WoodenBedFoot);
+            Put(-half + 1, 4, 5, B.Table);
+            Put(-half + 2, 4, 5, B.Stool);
+            // The front lintel is inside the garden lantern quest radius.
+            Put(0, 2, Depth - 1, B.LumenLamp);
+            if (inn)
+            {
+                Put(1, 4, 1, B.WoodenBed);
+                Put(1, 4, 2, B.WoodenBedFoot);
+                Put(-2, 4, 1, B.Shelf);
+                // A serving counter faces the central aisle downstairs.
+                Put(-3, 1, 4, B.PantryJar);
+                Put(-4, -4, 1, B.StorageCrate);
+                Put(-4, -4, 2, B.Shelf);
+                Put(-4, -4, 3, B.Shelf);
+                Put(-3, -4, 5, B.ReedBasket);
+                Put(-2, -4, 5, B.PantryJar);
+                Put(0, -2, 0, B.LumenLamp);
+                Put(0, -2, 6, B.LumenLamp);
+            }
+
+            for (int step = 0; step <= 4; step++)
+            {
+                int z = step + 1;
+                // Reserve the stairwell through both floor slabs. Keep
+                // three air blocks above each step for the player's jump.
+                for (int y = inn ? -4 : 0; y <= 6; y++) Put(stair, y, z, B.Air);
+                Put(stair, step - 1, z, B.WorkPlank);
+                if (inn) Put(stair, step - 5, z, B.CutstoneBlock);
+                else for (int y = 0; y < step - 1; y++) Put(stair, y, z, B.WorkPlank);
+            }
+        }
+
+        // Only fresh worlds get the new shell as tracked edits. Old saves
+        // still regenerate the original terrain and replay their own edits.
+        void BuildShell(VoxelWorld world, BlockPosition origin, int variant, string[] plan)
+        {
+            int width = plan[0].Length;
+            bool house = Kind == Structure.House, lodge = Kind == Structure.Lodge;
+            int eaves = house ? 1 : 0;
+            // The original workshop roof projects one cell past the front.
+            // Keep the overhang and close the new sides under its ridge.
+            bool facesPositiveZ = Workshop && HouseDoorOffset > 0;
+            int first = Workshop && !facesPositiveZ ? -1 : -eaves;
+            int last = facesPositiveZ ? Depth : Depth - 1 + eaves;
+            int top = Kind == Structure.Inn ? 4 : 3;
+            var corner = origin + new BlockPosition(X, 0, Z);
+            uint detail = DeterministicHash.Hash(world.Seed, corner.X, corner.Y, corner.Z, 7634);
+            var trim = (detail & 1) == 0 ? B.SmoothBranchwood : B.BranchwoodLog;
+            var sill = (detail & 2) == 0 ? B.CutstoneBlock : B.FiredBrickBlock;
+            var panel = ((detail >> 2) % 3) switch
+            {
+                0 => Wall,
+                1 => B.WhiteLimestone,
+                _ => B.WorkPlank
+            };
+
+            // The existing compact house roof spans seven cells in both
+            // axes. Replace it in that same envelope even on wider lots.
+            int east = house ? 5 : width - 1;
+            for (int z = first; z <= last; z++)
+            for (int x = -eaves; x <= east; x++)
+            {
+                int dx = Math.Abs(x - (house ? 2 : width / 2));
+                int dz = Math.Abs(2 * z - (Depth - 1)) / 2;
+                int rise = variant switch
+                {
+                    0 => lodge ? 0 : Math.Max(0, (4 - dx) / 2),
+                    1 => Math.Max(0, (4 - dz) / 2),
+                    _ => Math.Max(0, 3 - Math.Max(dx, dz))
+                };
+                int roof = Math.Min(5, top + rise);
+                bool inside = x >= 0 && x < width && z >= 0 && z < Depth;
+                bool end = z == 0 || z == Depth - 1;
+                bool side = x == 0 || x == width - 1;
+                bool wall = inside && (end || side);
+                bool door = wall && plan[z][x] == '+';
+                var p = corner + new BlockPosition(x, 0, z);
+                void Put(int y, BlockId block) => world.SetBlock(p + new BlockPosition(0, y, 0), block);
+
+                // Remove the original gable and close the new one right
+                // up to its roof. Keep the lamps on the center beams.
+                for (int y = top; y <= 5; y++)
+                {
+                    if (y == roof) Put(y, lodge && variant == 0 ? B.WorkPlank : B.DarkSlate);
+                    else if (wall && y < roof) Put(y, panel);
+                    else if (y == 3 && house && dx == 0 && dz == 0) Put(y, B.LumenLamp);
+                    else Put(y, B.Air);
+                }
+                if (!inside) continue;
+                Put(-1, B.WorkPlank);
+                if (!wall)
+                {
+                    // Clear old walls under the eave and obsolete awning posts.
+                    Put(2, lodge && x == 4 && z == 5 ? B.LumenLamp : B.Air);
+                    if (Kind == Structure.Inn) Put(3, dx == 0 && dz == 0 ? B.LumenLamp : B.Air);
+                    continue;
+                }
+
+                bool post = side && end;
+                // Owen's light markers refer to the two front sills and the
+                // rear guest window. Keep this glazing in every inn design.
+                bool window = !post && (side ? dz == 0 || variant == 1 :
+                    Kind == Structure.Inn ? dx == 2 :
+                    dx == 1 + (int)((detail >> 4) & 1) || variant == 2 && dx == 0);
+                for (int y = 0; y < top; y++)
+                {
+                    if (door && y < 2) continue;
+                    // A tall traveler may ascend one block onto the rear trail.
+                    if (door && lodge && (z == Depth - 1 || side) && y == 2) Put(y, B.Air);
+                    else if (lodge && x == 7 && z == 0 && y == 2) Put(y, B.LumenLamp);
+                    else if (post) Put(y, y == 0 && variant != 0 ? sill : trim);
+                    else if ((y == 1 && window) || (y == 3 && door)) Put(y, B.ClearpaneGlass);
+                    else if (y == 2 && (door || variant == 2)) Put(y, trim);
+                    else Put(y, y == 0 && variant == 1 ? sill : panel);
+                }
+            }
+
+            // Project a timber rain hood over the entry without a post in
+            // the street. The wider lodge can cover its whole dining side.
+            if (!house && variant != 0)
+            {
+                int span = variant == 1 ? 1 : width / 2 - 1;
+                int center = width / 2;
+                for (int i = -span; i <= span; i++)
+                {
+                    // A rear overhang can block a rising trail outside the graded square.
+                    var beam = corner + new BlockPosition(center + i, 3, facesPositiveZ ? Depth : -1);
+                    world.SetBlock(beam, Math.Abs(i) == span ? trim : B.WorkPlank);
+                    if (Math.Abs(i) == span && !(lodge && i == 3))
+                        world.SetBlock(beam + new BlockPosition(0, -1, facesPositiveZ ? -1 : 1), trim);
+                }
+            }
+        }
+    }
+}

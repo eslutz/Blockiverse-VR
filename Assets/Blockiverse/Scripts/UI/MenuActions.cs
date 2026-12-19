@@ -93,7 +93,9 @@ namespace Blockiverse.UI
         // ── Settings actions ──────────────────────────────────────────────────
         public const string SettingsOpenComfort = "settings.open_comfort";
         public const string SettingsOpenAudio = "settings.open_audio";
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
         public const string SettingsMemories = "settings.npc_memories";
+#endif
         public const string SettingsOpenControls = "settings.open_controls";
         public const string SettingsOpenTextures = "settings.open_textures";
 
@@ -245,7 +247,7 @@ namespace Blockiverse.UI
                     : Localized(SettingsToggleDebugOverlay, DebugOverlayOffKey, "Debug Overlay: Off"),
                 Localized(SettingsClose, BlockiverseLocalization.Keys.SettingsClose, "Close"),
             };
-#if (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (includeMemories)
                 actions.Insert(actions.Count - 2, Localized(SettingsMemories, "ui.settings.npc_memories", "NPC Memories"));
 #endif

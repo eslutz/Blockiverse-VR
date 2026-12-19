@@ -109,7 +109,7 @@ namespace Blockiverse.Voxel
             {
                 // SetBlock clears state at the position it writes, so the state must be restored
                 // after it, never before.
-                world.SetBlock(delta.Change.Position, delta.Change.NewBlock, trackChange);
+                world.ApplyPlayerEdit(delta.Change, trackChange);
                 if (delta.NewBlockState != BlockState.Default)
                     world.SetBlockState(delta.Change.Position, delta.NewBlockState);
             }

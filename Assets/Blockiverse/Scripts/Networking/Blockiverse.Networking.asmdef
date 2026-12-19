@@ -3,6 +3,8 @@
   "rootNamespace": "Blockiverse.Networking",
   "references": [
     "Unity.Collections",
+    "Unity.AI.Navigation",
+    "Unity.Behavior",
     "Unity.Netcode.Runtime",
     "Unity.Networking.Transport",
     "Blockiverse.Core",

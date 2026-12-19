@@ -7,7 +7,6 @@ Only reads the local model. Never emits files in Unity's Assets directory.
 import argparse
 import hashlib
 import json
-import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -133,9 +132,15 @@ def delivery(take, text):
     cue = first_beat(take)
     timing = BEATS.get(take["tone"])
     if timing and not cue:
-        split = re.match(r"^(.+?[.?!…]) (.+)$", text)
-        if split and min(map(len, split.groups())) >= 5:
-            return (split[1], timing[1]), timing[0]
+        # Only the first boundary can cue a reaction, even if either part
+        # is too short. Never rescan the remaining dialogue for a match.
+        line = text.removesuffix("\n")
+        if "\n" not in line:
+            for end in range(2, len(line)):
+                if line[end] == " " and line[end - 1] in ".?!…":
+                    if end >= 5 and len(line) - end - 1 >= 5:
+                        return (line[:end], timing[1]), timing[0]
+                    break
     return cue, -0.07
 
 
@@ -366,9 +371,9 @@ def local_voice(directory, *, gpu=False):
 RECORDINGS = preview.ROOT / ".tmp/character-pilot/ensemble"
 
 
-def script():
+def script(*, original_only=False):
     short = {s["file"]: s["key"] for s in preview.samples()}
-    for r in author.dialogue():
+    for r in author.stock() if original_only else author.dialogue():
         yield {
             "key": short.get(r.file, r.file[:-4]),
             "kind": r.actor["name"].split()[0],
@@ -490,7 +495,7 @@ def main():
         help="Locally voice the full Unity script in the ignored review folder.",
     )
     args = parser.parse_args()
-    samples = list(script()) if args.script else list(preview.samples())
+    samples = list(script(original_only=True)) if args.script else list(preview.samples())
     if set(args.only or []) - {take["key"] for take in samples}:
         parser.error("Unknown take.")
     engine = local_voice(args.model_dir)

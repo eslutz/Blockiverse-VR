@@ -32,7 +32,7 @@ namespace Blockiverse.Voxel
                 return false;
 
             BlockDefinition definition = registry.Get(existing);
-            return definition != null && definition.IsPassable;
+            return definition != null && definition.IsPassable && !Furniture.IsOpen(existing);
         }
 
         // Registry-free overload, kept for call sites that have no registry to hand. It cannot see

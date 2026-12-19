@@ -1,29 +1,16 @@
 # Private voice pilot
 
-## Invited tester on signed Alpha
+## Offline Alpha
 
-The standard Alpha release version (for example `0.1.0-alpha.run43.1.123abcd`) includes optional microphone support. The ordinary release and development builds omit it. An installed Alpha update retains the app files of the same Quest profile. Do not promote a pilot-enabled binary to a wider channel. Build a new ordinary release instead.
+The ordinary application, including the next signed Alpha, uses authored resident dialogue. **Talk** plays a local interaction. A version label cannot enable live dialogue, invitations, learned notes or microphone access. Alpha 46 used a different enrollment path. Earlier tickets and data stay in place and are ignored. The current helper rejects the retired Alpha option and same-package connections before contacting a headset.
 
-Use the owner's development PC and the authorized Quest owner profile. Install Blockiverse VR from the Meta Alpha channel, then connect the headset by USB. Run `.\scripts\npc_dialogue\pilot.ps1 Connect -Alpha` from the repository. Repeat after restarting the PC. This command verifies the Alpha access ticket, the PC service and the USB mapping. An exhausted ledger allows enrollment only. Approving further calls is a separate decision.
+Verify the offline APK with the [packaged cast check](../../scripts/npc_dialogue/README.md#verify-the-packaged-cast). Compare a clean export against an ordinary export built after the private development app. Both must use `dev.ericslutz.blockiversevr`, pass the Android signature, identity and network-only permission checks, and exclude pilot code, tickets, relay URLs, microphone declarations and the Android vault. The development player and the signed package both need independent evidence.
 
-The running PC relay checks the USB route every eight seconds. If Unity, Developer Hub or a cable reconnect clears it, the relay restores a missing mapping only for the enrolled headset with the same owner profile and verified ticket. It leaves occupied ports alone. No background service remains after stopping the relay. If the link is still missing, check USB debugging and run `Connect -Alpha` again.
+With isolated test data and the PC relay and network unavailable, open a new Small Survival world at seed **6401**. Meet Nell at Wickkeeper Camp. Check the local voice, captions, a trade and a quest. Open settings and verify there is no NPC Memories action or microphone request. Repeat using a synthetic prior invitation in the isolated profile. Do not copy personal tickets or saves. Record simulator, device and wearer checks separately.
 
-The invitation is a bearer capability provisioned to the owner's Android app-specific files, separate from the development invite. Protect the headset, USB debugging and files. Do not copy or share the ticket. The player checks the SHA-256 commitment to the ticket and pinned local certificate. The relay checks activation and shares one spending ledger across both apps. To revoke, run `.\scripts\npc_dialogue\pilot.ps1 Disconnect -Alpha` while connected. Replacing the PC invitation requires a new verifier and build. This is profile enrollment, independent of Alpha channel membership. The signing key and OpenAI credentials remain off the headset.
+## Legacy side-by-side pilot
 
-Without enrollment, Talk uses authored dialogue and the memory settings stay hidden. The owner accepts the local route, OpenAI sharing, PC review and retention terms during enrollment. See [review setup](../../scripts/npc_dialogue/README.md#owner-only-alpha-conversation-review). In solo Survival with verified adult entitlement, choose **Talk** near Nell. Allow Android microphone permission once. Grant it in Quest app settings if previously denied.
-
-### Alpha headset check
-
-1. Start seed **6401**, Small. At Wickkeeper Camp (86, 72) select Nell, then Talk. The panel disappears. Watch for her attention and a small nod as you speak. No jump or hold button is needed.
-2. Introduce yourself naturally, ask what she calls you and mention an interest. After her reply, revisit and ask about both. Review her notes separately from another resident.
-3. Listen for the music and ambience to soften when Talk starts. Interrupt a long reply with a different question. Her audio and lip movements should stop, including the old caption. She should address the interruption without assuming you heard the rest. Test twice with headset speakers and once with headphones. During a quiet reply, confirm she does not answer her own voice. When you leave, check that both backgrounds return smoothly to the levels you selected, including mute.
-4. Pause briefly within a sentence, then pause for half a second at its end. Tap Nell again or walk away. Verify the mic indicator ends and world controls return. Try the same checks after removing the USB cable. Record any failures and check the PC allowance.
-
-The separate development app instructions do not apply to signed Alpha.
-
-
-
-This is the owner test for the ten named residents in Blockiverse VR. It runs in a development APK with the matching Windows PC online and a USB data cable attached. The ordinary build has recorded dialogue and no microphone access.
+The remaining instructions apply only to the separate development app `dev.ericslutz.blockiversevr.voicepilot` on USB 8746. Keep previous installations and mappings intact. A headset operation, human test or paid experiment needs separate approval. Neither of the planned comparison pilots uses this package.
 
 ## Rehearse without a headset or a paid call
 
@@ -49,16 +36,14 @@ The first command checks an automatic follow-up with Nell and a second visit. On
 3. Keep the PC awake and the cable attached. Open **Blockiverse Voice Pilot** from **Library → Unknown Sources** on the Quest. Some library views show its package name, `dev.ericslutz.blockiversevr.voicepilot`. Start a fresh, solo **Survival** world. The simulator route uses seed **6401** with the default size. Meet Nell Alder at Wickkeeper Camp. Stay within three blocks with an unobstructed view. Point at her and press the trigger. Choose **Talk** on the small panel. The world keeps running. The initial recorded greeting uses no quota. **Journal** is a separate reading and trade view.
 4. On a route without prior enrollment, read the disclosure before granting permission. Speak naturally. A half-second pause or twelve-second clip limit submits a turn. Tap the resident again or walk away to stop. Twenty-five seconds of inactivity also stops capture. A submitted request can still consume its reservation.
 5. For a first test, try *Please remember that I like gardening. What do you do here?* Wait for the positional reply, then check **Settings → NPC Memories → Nell Alder**. A clear volunteered fact can become a note. Check another resident to confirm it stayed with Nell. Use **Status** to check the available budget.
-6. After a cable reconnect or headset restart, run `.\scripts\npc_dialogue\pilot.ps1 Connect -SideBySide` without `-Install`. To finish, run **Disconnect** while still connected, then **Stop**. Disconnect removes the USB mapping and development invite. It leaves the app, world and memory vault intact.
+6. After a cable reconnect or headset restart, run `.\scripts\npc_dialogue\pilot.ps1 Connect -SideBySide` without `-Install`. To finish, run **Disconnect -SideBySide** while still connected, then **Stop**. Disconnect removes the USB mapping and development invite. It leaves the app, world and memory vault intact.
 
    ```powershell
    .\scripts\npc_dialogue\pilot.ps1 Disconnect -SideBySide
    .\scripts\npc_dialogue\pilot.ps1 Stop
    ```
 
-Use `-SideBySide` when you have a signed Alpha or store installation. This keeps each app’s saves, settings, permissions and encrypted notes separate. The pilot still requires live Meta entitlement and an adult account. A successful install or USB check alone cannot establish eligibility. If the pilot has no live access, check the account and app configuration and leave Alpha installed.
-
-For an existing same-ID development installation, omit `-SideBySide` from both commands and open **Blockiverse**. The installer refuses non-development replacements, signature conflicts and downgrades. It never uninstalls an app or clears its data.
+Always pass `-SideBySide` for Connect and Disconnect. The helper only provisions the separate, debuggable Voice Pilot on the owner profile. If USB drops, the relay may restore a missing loopback mapping only for the enrolled device with the same private invitation. The pilot still requires current Meta entitlement and an adult account.
 
 For a shared view and numbered issue notes, follow the [paired Quest walkthrough](paired-quest-walkthrough.md). Launching a cast is independent of mic consent.
 
@@ -74,7 +59,7 @@ The status check sends only the relay credential and an empty request to the PC.
 | `local_voice` | Also the microphone audio for recognition | Same PC cast | 2 |
 | `turn` | Also the microphone audio and approved text for speech | OpenAI Realtime voice assigned to the resident | 3 |
 
-The project has **model improvement sharing enabled**. OpenAI may train on eligible shared data. [OpenAI sharing settings](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai) and [API data controls](https://developers.openai.com/api/docs/guides/your-data/) describe that choice and retention. Standard abuse monitoring logs may be kept up to 30 days, longer where required. The game stores no microphone recordings or transcripts. For the enrolled owner, encrypted text review on the PC keeps both sides of successful turns and timings. Records over seven days old are pruned on the next write or read. This is separate from the editable notes. Forgetting a note on the headset cannot undo processing already performed by a provider. Avoid personal details.
+The project has **model improvement sharing enabled**. OpenAI may train on eligible shared data. [OpenAI sharing settings](https://help.openai.com/en/articles/10306912-sharing-feedback-evaluation-and-fine-tuning-data-and-api-inputs-and-outputs-with-openai) and [API data controls](https://developers.openai.com/api/docs/guides/your-data/) describe that choice and retention. Standard abuse monitoring logs may be kept up to 30 days, longer where required. The game stores no microphone recordings or transcripts. Encrypted text reviews from the historical Alpha experiment are private to the owner. The separate development route never uses those records as context. Records over seven days old are pruned on the next write or read. This is separate from the editable notes. Forgetting a note on the headset cannot undo processing already performed by a provider. Avoid personal details.
 
 ## Identity, memories and play
 
@@ -97,7 +82,7 @@ A failed request can consume a reservation. Reservations set conservative limits
 | --- | --- |
 | USB unauthorized | Reconnect with a data cable, unlock the headset and accept its debugging prompt. Connect only the test Quest. |
 | Only the normal greeting | Confirm the USB development APK is installed and provisioned. Verify solo Survival, adult entitlement, range and sight. Select **Talk** after the greeting. Unknown age, no entitlement or multiplayer leaves ordinary conversations available. |
-| PC unavailable | Reconnect the cable, run **Status**, then **Connect -Alpha** for Alpha or **Connect -SideBySide** for Voice Pilot. An expired certificate or a changed fingerprint needs trusted reprovisioning. Never disable certificate checks. |
+| PC unavailable | Reconnect the cable, run **Status**, then **Connect -SideBySide** for Voice Pilot. An expired certificate or a changed fingerprint needs trusted reprovisioning. Never disable certificate checks. |
 | No live turns remaining | The trial counter and current credit window are separate. Calls are reserved before processing. Failures and restarts do not return calls. No automatic retry or paid fallback occurs. |
 | A recorded line instead of a generated reply | Check mic permission, speak clearly, stay within three blocks and check the USB connection and remaining allowance. Choose Talk and wait for the panel to disappear. A mismatch or failed response cannot update memories. |
 

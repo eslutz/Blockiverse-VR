@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using Blockiverse.Core;
 using Blockiverse.Survival;
@@ -119,6 +120,40 @@ namespace Blockiverse.Editor
             if (missing.Count > 0)
                 throw new BuildFailedException("APK missing equipped tools: " + string.Join(", ", missing.OrderBy(id => id)));
             VerifyLauncher(zip, resources);
+        }
+
+        // A cached Gradle export can contain pilot classes even when the final
+        // manifest has no microphone declaration. Inspect the actual compiled code.
+        public static void VerifyResidentPackage(string apk, string badging, bool privatePilot)
+        {
+            string package = privatePilot ? NpcPilotBuild.Package : BlockiverseProject.AndroidApplicationIdentifier;
+            if (!badging.StartsWith($"package: name='{package}' ", StringComparison.Ordinal))
+                throw new BuildFailedException($"Expected Android package {package}.");
+
+            const string metadata = "assets/bin/Data/Managed/Metadata/global-metadata.dat";
+            using var zip = ZipFile.OpenRead(apk);
+            if (zip.Entries.Count(entry => entry.FullName == metadata) != 1)
+                throw new BuildFailedException("Expected one IL2CPP metadata file.");
+
+            foreach (var entry in zip.Entries)
+            {
+                if (Regex.IsMatch(entry.FullName, @"(?i)(^|/)(\.env(\..*)?|story-invite\.json|\.npc-alpha\.json|[^/]+\.(pem|key|sqlite3?|gguf|onnx|pt))$"))
+                    throw new BuildFailedException("Unexpected enrollment, credential, model or ledger in APK.");
+                bool managed = entry.FullName == metadata;
+                if (!managed && !entry.Name.EndsWith(".dex", StringComparison.OrdinalIgnoreCase)) continue;
+                using var file = entry.Open();
+                using var reader = new StreamReader(file, Encoding.ASCII, detectEncodingFromByteOrderMarks: false);
+                string code = reader.ReadToEnd();
+                if (managed && !code.Contains("NpcRelationshipState"))
+                    throw new BuildFailedException("Resident simulation missing from APK metadata.");
+                if (!privatePilot && new[] {
+                    "NpcStoryInvite", "NpcMemoryBook", "NpcSpeechGate", "NpcDuplexBuffer",
+                    "dev.blockiverse.pilot.", "dev/blockiverse/pilot/", "story-invite.json",
+                    ".npc-alpha.json", "127.0.0.1:874", "api.openai.com", "OpenAI sharing",
+                    "BEGIN PRIVATE KEY", "sk-proj-"
+                }.Any(code.Contains))
+                    throw new BuildFailedException("Ordinary APK contains private resident code or configuration.");
+            }
         }
 
         // Release packaging can shorten res/mipmap-*/app_icon.* to res/XY.*.
@@ -253,6 +288,7 @@ namespace Blockiverse.Editor
             string fullPath = Path.GetFullPath(apk);
             string aapt2 = Path.Combine(buildTools, Environment.OSVersion.Platform == PlatformID.Win32NT ? "aapt2.exe" : "aapt2");
             VerifyContents(apk, ValidateWithSdk(aapt2, $"dump resources \"{fullPath}\""));
+            VerifyResidentPackage(apk, ValidateWithSdk(aapt, $"dump badging \"{fullPath}\""), privatePilot);
             VerifyPermissions(ValidateWithSdk(aapt, $"dump permissions \"{fullPath}\""), privatePilot);
             VerifyPromptPolicy(ValidateWithSdk(aapt, $"dump xmltree \"{fullPath}\" AndroidManifest.xml"), privatePilot);
             string output = ValidateWithSdk(java, $"-jar \"{signer}\" verify --verbose \"{fullPath}\"");

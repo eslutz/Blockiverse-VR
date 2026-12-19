@@ -78,9 +78,9 @@ namespace Blockiverse.Editor
             using var playerSettings = PreservePlayerBuildSettings(BuildTarget.Android);
             ConfigureAndroidVersion(allowLocalDevelopmentDefaults: true, requireExplicitVersion: false);
             // Give a USB tester a separate sandbox without replacing their signed Alpha.
-            if (NpcPilotBuild.SideBySide)
+            if (NpcPilotBuild.Active)
             {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BlockiverseProject.AndroidApplicationIdentifier + ".voicepilot");
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, NpcPilotBuild.Package);
                 PlayerSettings.productName = "Blockiverse Voice Pilot";
             }
 
@@ -114,14 +114,8 @@ namespace Blockiverse.Editor
             }
         }
 
-        public static void BuildReleaseAndroid() =>
-            NpcPilotBuild.SignedAlpha(IsAlphaVersion(GetArgumentValue(BuildVersionNameArgument)), BuildSignedAndroid);
-
-        public static bool IsAlphaVersion(string version) =>
-            !string.IsNullOrEmpty(version) && System.Text.RegularExpressions.Regex.IsMatch(version,
-                @"\A[0-9]+\.[0-9]+\.[0-9]+-alpha\.run[0-9]+\.[0-9]+\.[0-9a-f]{7,40}\z");
-
-        static void BuildSignedAndroid()
+        // The release version labels the artifact. It never enables a private dialogue route.
+        public static void BuildReleaseAndroid()
         {
             string outputPath = GetArgumentValue(BuildOutputArgument) ?? DefaultReleaseBuildOutputPath;
             string outputDirectory = Path.GetDirectoryName(outputPath);
@@ -140,8 +134,7 @@ namespace Blockiverse.Editor
                 locationPathName = outputPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.None,
-                extraScriptingDefines = NpcPilotBuild.Alpha ? new[] { NpcPilotBuild.AlphaSymbol } : Array.Empty<string>()
+                options = BuildOptions.None
             };
 
             BuildAddressablesContentOrThrow();
@@ -156,7 +149,7 @@ namespace Blockiverse.Editor
                     throw new InvalidOperationException(
                         $"Android release build failed with {summary.result}. Errors: {summary.totalErrors}");
                 }
-                AndroidApkValidation.Verify(outputPath, NpcPilotBuild.Alpha);
+                AndroidApkValidation.Verify(outputPath);
                 ReportBuildResults(summary);
             }
         }
@@ -206,6 +199,9 @@ namespace Blockiverse.Editor
                     target = BuildTarget.StandaloneLinux64,
                     targetGroup = BuildTargetGroup.Standalone,
                     subtarget = (int)StandaloneBuildSubtarget.Server,
+                    // Behavior's graph editor depends on App UI. The headless
+                    // player only needs the graph runtime, which has no GTK dependency.
+                    extraScriptingDefines = new[] { "APP_UI_EDITOR_ONLY" },
                     options = BuildOptions.None
                 };
 
@@ -220,7 +216,7 @@ namespace Blockiverse.Editor
                             $"Linux dedicated server build failed with {summary.result}. Errors: {summary.totalErrors}");
                     }
 
-                    StripServerAvatarData(outputPath);
+                    StripServerClientData(outputPath);
                     ReportBuildResults(summary);
                 }
             }
@@ -236,10 +232,19 @@ namespace Blockiverse.Editor
         // synchronizes poses and inventory IDs without creating any client avatar entities.
         // Remove only the known generated copies in the successful player output. The source
         // StreamingAssets, client Addressables and server EntityScenes stay untouched.
-        static void StripServerAvatarData(string outputPath)
+        static void StripServerClientData(string outputPath)
         {
-            string streaming = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)),
-                Path.GetFileNameWithoutExtension(outputPath) + "_Data", "StreamingAssets");
+            string data = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)),
+                Path.GetFileNameWithoutExtension(outputPath) + "_Data");
+            // The App UI native preload has no assembly define constraint.
+            // Remove only the desktop library staged in this server output.
+            if (File.Exists(Path.Combine(data, "Managed", "Unity.AppUI.dll")))
+                throw new BuildFailedException("The headless server must not initialize Unity App UI.");
+            string desktopUi = Path.Combine(data, "Plugins", "x86_64", "libAppUINativePlugin.so");
+            if (File.Exists(desktopUi))
+                File.Delete(desktopUi);
+
+            string streaming = Path.Combine(data, "StreamingAssets");
             foreach (string path in new[]
             {
                 "SampleAssets/PresetAvatars_Rift.zip",

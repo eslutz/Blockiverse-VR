@@ -78,6 +78,20 @@ namespace Blockiverse.Survival
                 new ItemStack(ItemId.RosycopperBar, 3)));
             book.Register(new CraftingRecipe(new ItemStack(ItemId.Bedroll, 1), CraftingStation.BuildTable,
                 new ItemStack(ItemId.Leafmoss, 6), new ItemStack(ItemId.ReedFiber, 8), new ItemStack(ItemId.FiberCord, 4)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Doorleaf, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.FiberCord, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.TrapHatch, 2), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 6), new ItemStack(ItemId.ResinKnot, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.WoodenBed, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 4), new ItemStack(ItemId.Bedroll, 1)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Stool, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 3)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Bench, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 5)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Table, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 6)));
+            book.Register(new CraftingRecipe(new ItemStack(ItemId.Shelf, 1), CraftingStation.BuildTable,
+                new ItemStack(ItemId.WorkPlank, 4)));
 
             // ── §9.3 Clay Kiln recipes (timed) ───────────────────────────────
             book.Register(new CraftingRecipe(new ItemStack(ItemId.FiredBrick, 1), CraftingStation.ClayKiln, Seconds(8),

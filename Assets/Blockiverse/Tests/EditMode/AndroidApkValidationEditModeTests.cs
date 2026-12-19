@@ -12,32 +12,64 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class AndroidApkValidationEditModeTests
     {
-        [TestCase("0.1.0-alpha.run43.1.123abcd", true)]
-        [TestCase("0.1.0-beta.run43.1.123abcd", false)]
-        [TestCase("0.1.0", false)]
-        [TestCase(null, false)]
-        public void OnlySignedAlphaVersionEnablesInvitations(string version, bool expected) =>
-            Assert.AreEqual(expected, BlockiverseBuildSmoke.IsAlphaVersion(version));
-
         [Test]
-        public void AlphaInvitationBindsTheBearerAndCertificateToTheUsbRoute()
+        public void PilotRequiresDedicatedDevelopmentIdentityAndNeverGlobalDefines()
         {
-            var ticket = new Blockiverse.UI.NpcStoryInvite
+            const string ordinary = BlockiverseProject.AndroidApplicationIdentifier;
+            const string pilot = ordinary + ".voicepilot";
+            NpcPilotBuild.VerifyBuildPolicy(ordinary, false, false, "");
+            NpcPilotBuild.VerifyBuildPolicy(ordinary, true, false, "ANOTHER_DEFINE");
+            NpcPilotBuild.VerifyBuildPolicy(pilot, true, true, "");
+            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(pilot, false, true, ""));
+            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(pilot, true, false, ""));
+            Assert.Throws<BuildFailedException>(() => NpcPilotBuild.VerifyBuildPolicy(ordinary, true, true, ""));
+            foreach (var flag in new[] { "BLOCKIVERSE_ALPHA_DIALOGUE", "BLOCKIVERSE_PRIVATE_DIALOGUE" })
+                Assert.Throws<BuildFailedException>(() =>
+                    NpcPilotBuild.VerifyBuildPolicy(ordinary, false, false, "GAME; " + flag + ";XR"));
+        }
+
+        [TestCase("clean", true)]
+        [TestCase("package", false)]
+        [TestCase("missing", false)]
+        [TestCase("vault", false)]
+        [TestCase("invitation", false)]
+        [TestCase("microphone", false)]
+        [TestCase("relay", false)]
+        [TestCase("provider", false)]
+        [TestCase("key", false)]
+        public void SignedAlphaRejectsPilotResidueEvenWithOrdinaryPermissions(string mutation, bool valid)
+        {
+            string path = Path.GetTempFileName();
+            try
             {
-                invite = "bv_" + new string('a', 64),
-                certificateSha256 = new string('c', 64),
-                endpoint = "https://127.0.0.1:8746/v1/talk"
-            };
-            const string verifier = "b1082ee75fa5ed39d19444675403f68dca7268dbe2ffe8b9631e68488339b450";
-            Assert.IsTrue(ticket.MatchesAlpha(verifier));
-            ticket.endpoint = "https://127.0.0.1:8747/v1/talk";
-            Assert.IsFalse(ticket.MatchesAlpha(verifier));
-            ticket.endpoint = "https://127.0.0.1:8746/v1/talk";
-            ticket.invite = "bv_" + new string('b', 64);
-            Assert.IsFalse(ticket.MatchesAlpha(verifier));
-            ticket.invite = "bv_" + new string('a', 64);
-            ticket.certificateSha256 = new string('d', 64);
-            Assert.IsFalse(ticket.MatchesAlpha(verifier));
+                using (var stream = File.Create(path))
+                using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+                {
+                    void Add(string name, string text)
+                    {
+                        using var file = new StreamWriter(zip.CreateEntry(name).Open());
+                        file.Write(text);
+                    }
+                    if (mutation != "missing")
+                        Add("assets/bin/Data/Managed/Metadata/global-metadata.dat", "NpcRelationshipState\0" +
+                            (mutation switch
+                            {
+                                "vault" => "NpcMemoryBook",
+                                "invitation" => "NpcStoryInvite",
+                                "relay" => "https://127.0.0.1:8746/v1/talk",
+                                "provider" => "api.openai.com",
+                                _ => ""
+                            }));
+                    Add("classes.dex", "normal");
+                    if (mutation == "microphone") Add("classes2.dex", "Ldev/blockiverse/pilot/PilotMicrophone;");
+                    if (mutation == "key") Add("assets/.env.npc-voice.local", "test-only");
+                }
+                string id = BlockiverseProject.AndroidApplicationIdentifier + (mutation == "package" ? ".voicepilot" : "");
+                string badging = $"package: name='{id}' versionName='0.1.0-alpha.run43.1.123abcd'";
+                if (valid) AndroidApkValidation.VerifyResidentPackage(path, badging, false);
+                else Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyResidentPackage(path, badging, false));
+            }
+            finally { File.Delete(path); }
         }
 
         [Test]
@@ -110,6 +142,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase("FOREGROUND_SERVICE_MEDIA_PROJECTION")]
         [TestCase("BLUETOOTH")]
         [TestCase("CAMERA")]
+        [TestCase("VIBRATE")]
         public void OnlyNetworkPermissionsArePartOfTheQuestGame(string extra)
         {
             const string network = "uses-permission: name='android.permission.INTERNET'\n" +

@@ -171,8 +171,23 @@ namespace Blockiverse.Tests.EditMode
                                 offer.Cost, ItemId.ReedFiber, ItemId.BerryCluster, ItemId.GrainBundle })
                                 bag.Add(new ItemStack(item, 4));
                         }
+                        // Exercise a missing bench, an invalid repair, then a real repair.
+                        if (action == R.Mend)
+                        {
+                            world.SetBlock(Offset(center, 2, 0, 0), i == 0 ? B.Air : B.MendBench);
+                            if (i == 2)
+                            {
+                                bag.SetSlot(0, new ItemStack(ItemId.FlintSickle, 1).WithDurability(1));
+                                bag.SetSlot(1, new ItemStack(ItemId.FlintyShingle, 1));
+                            }
+                        }
                         p.relationships[kind.ProfileIndex()] = state;
                         var result = sim.Request(Visitor(), 1, action);
+                        if (action == R.Mend && level == 0)
+                        {
+                            if (i == 0) Assert.That(result.Line, Does.Contain("Mend Bench"));
+                            Assert.That(result.Accepted, Is.EqualTo(i == 2), result.Line);
+                        }
                         string words = result.Line.Split('\n')[0].Trim();
                         var path = NpcWorldPresenter.RecordingPath(kind, words);
                         if (!heard.Add(path)) continue;

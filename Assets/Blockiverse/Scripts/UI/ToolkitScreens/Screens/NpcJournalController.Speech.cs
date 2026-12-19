@@ -70,7 +70,7 @@ namespace Blockiverse.UI
             if (presenter.PlayLine(result.Actor, kind, result.Line, mood, gesture)) talking = presenter;
         }
 
-#if UNITY_EDITOR || ((DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE) || BLOCKIVERSE_ALPHA_DIALOGUE)
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
         bool SpeakGenerated(int actor, NpcKind kind, NpcTurnReply answer)
         {
             StopSpeech();
