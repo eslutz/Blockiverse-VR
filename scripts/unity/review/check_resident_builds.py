@@ -2,6 +2,8 @@
 
 Run after the Unity build gate has verified the manifest, permissions and signing.
 Supply only your own builds and the same editor's WebExtract executable.
+Compressed development players use WebExtract. The normal release player
+stores serialized assets directly in the APK, sometimes split into parts.
 """
 
 import argparse
@@ -16,7 +18,9 @@ from collections import Counter
 from pathlib import Path
 
 GAME = Path(__file__).resolve().parents[3] / "Assets/Blockiverse"
-PAYLOAD = "assets/bin/Data/data.unity3d"
+DATA = "assets/bin/Data/"
+PAYLOAD = DATA + "data.unity3d"
+INDEX = "globalgamemanagers"
 METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 VAULT = b"dev.blockiverse.pilot.ResidentVault"
 PRIVATE_SCRIPTS = (b"NpcMemoryBook", b"NpcStoryInvite", b"NpcSpeechGate", b"NpcDuplexBuffer")
@@ -81,14 +85,13 @@ def check_index(index, expected):
 
 def check_code(archive, private):
     entries = archive.namelist()
-    if (
-        len(entries) != len(set(entries))
-        or entries.count(PAYLOAD) != 1
-        or entries.count(METADATA) != 1
-    ):
-        raise ValueError(
-            "Expected unique entries, one Unity data bundle and IL2CPP metadata."
-        )
+    if len(entries) != len(set(entries)):
+        raise ValueError("Duplicate APK entries.")
+    if METADATA not in entries:
+        raise ValueError("Missing IL2CPP metadata.")
+    loose = DATA + INDEX in entries or DATA + INDEX + ".split0" in entries
+    if (PAYLOAD in entries) == loose:
+        raise ValueError("Expected exactly one Unity bundle or loose resource index.")
     if any(PRIVATE_FILE.search(name) for name in entries):
         raise ValueError("Unexpected enrollment, credential, model or ledger in APK.")
     metadata = archive.read(METADATA)
@@ -104,6 +107,72 @@ def check_code(archive, private):
         key in metadata for key in (VAULT, b"NpcMemoryBook")
     ):
         raise ValueError("Mismatched private memory or Android vault code.")
+
+
+def loose_assets(archive):
+    """Group Unity's loose serialized files without using APK names as output paths."""
+    groups = {}
+    for item in archive.infolist():
+        if not item.filename.startswith(DATA):
+            continue
+        leaf = item.filename[len(DATA):]
+        if "/" in leaf or "\\" in leaf:
+            continue
+        name, split, suffix = leaf.partition(".split")
+        # Unity writes individual Resources assets under 32-digit GUIDs.
+        # Streaming media (.resource, .resS) isn't serialized object data.
+        if name != INDEX and not name.endswith(".assets") and not re.fullmatch("[a-fA-F0-9]{32}", name):
+            continue
+        if not item.file_size:
+            raise ValueError("Empty Unity asset or split part.")
+        if split and not re.fullmatch("0|[1-9][0-9]{0,8}", suffix):
+            raise ValueError("Malformed Unity split part number.")
+        parts = groups.setdefault(name, {})
+        number = int(suffix) if split else None
+        if number in parts:
+            raise ValueError("Duplicate Unity asset part.")
+        parts[number] = item
+    return groups
+
+
+def extract_player(archive, root, web_extract):
+    groups = loose_assets(archive)
+    if PAYLOAD in archive.namelist():
+        if groups:
+            raise ValueError("Mixed bundled and loose Unity assets.")
+        bundle = root / "data.unity3d"
+        with archive.open(PAYLOAD) as source, bundle.open("xb") as target:
+            shutil.copyfileobj(source, target)
+        subprocess.run(
+            [str(web_extract), str(bundle)],
+            cwd=root,
+            timeout=120,
+            check=True,
+            capture_output=True,
+        )
+        return
+    if INDEX not in groups:
+        raise ValueError("Missing loose Unity resource index.")
+    for i, (name, parts) in enumerate(groups.items()):
+        if None in parts:
+            if len(parts) != 1:
+                raise ValueError("Mixed whole and split Unity asset.")
+            ordered = [parts[None]]
+        else:
+            if set(parts) != set(range(len(parts))):
+                raise ValueError("Missing Unity split part.")
+            ordered = [parts[n] for n in range(len(parts))]
+        # Only these two files have special roles in the checks below.
+        # Stage every other object as an asset for both privacy and cast checks.
+        output = f"object-{i}.assets"
+        if name == INDEX:
+            output = INDEX
+        elif name == "globalgamemanagers.assets":
+            output = "globalgamemanagers.assets"
+        with (root / output).open("xb") as target:
+            for part in ordered:
+                with archive.open(part) as source:
+                    shutil.copyfileobj(source, target)
 
 
 def check_ordinary_resources(root):
@@ -176,16 +245,7 @@ def check_apk(path, private, web_extract, expected):
     ):
         check_code(archive, private)
         root = Path(folder).resolve()
-        bundle = root / "data.unity3d"
-        with archive.open(PAYLOAD) as source, bundle.open("xb") as target:
-            shutil.copyfileobj(source, target)
-        subprocess.run(
-            [str(web_extract), str(bundle)],
-            cwd=root,
-            timeout=120,
-            check=True,
-            capture_output=True,
-        )
+        extract_player(archive, root, web_extract)
         indices = list(root.rglob("globalgamemanagers"))
         if len(indices) != 1 or not indices[0].resolve().is_relative_to(root):
             raise ValueError("Missing or ambiguous Unity resource index.")
