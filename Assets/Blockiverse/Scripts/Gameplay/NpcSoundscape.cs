@@ -19,6 +19,20 @@ namespace Blockiverse.Gameplay
             public float gain;
         }
 
+        public const int WorkTakes = 3;
+        readonly System.Random workRandom = new();
+        readonly int[] lastWork = new int[NpcCatalog.SpeciesCount];
+
+        int NextWorkTake(int kind)
+        {
+            // Store one-based indices so zero marks the first visit.
+            int previous = lastWork[kind];
+            int take = previous == 0 ? workRandom.Next(WorkTakes) :
+                (previous + workRandom.Next(WorkTakes - 1)) % WorkTakes;
+            lastWork[kind] = take + 1;
+            return take;
+        }
+
         readonly Emitter[] voices = new Emitter[6];
         readonly Dictionary<(NpcKind, Cue, int), AudioClip> clips = new();
         readonly float[] nextCall = new float[NpcCatalog.SpeciesCount];
@@ -56,6 +70,8 @@ namespace Blockiverse.Gameplay
             var cue = Select(kind, action);
             if (cue == Cue.None) return null;
             if (cue == Cue.Startle) return prefix + "startle_" + (appearance % kind.AppearanceCount());
+            if (cue == Cue.Work && appearance > 0 && appearance < WorkTakes)
+                return prefix + NpcCatalog.Get(kind).Id + "_" + appearance;
             string suffix = cue == Cue.Recoil ? "_recoil" :
                 kind == NpcKind.Chimehorn && cue == Cue.Warning ? "_warn" : "";
             return prefix + NpcCatalog.Get(kind).Id + suffix;
@@ -106,7 +122,8 @@ namespace Blockiverse.Gameplay
                 slot = view.Id & 1;
             }
 
-            int look = cue == Cue.Startle ? view.Variant % view.Kind.AppearanceCount() : 0;
+            int look = cue == Cue.Work ? NextWorkTake(kind) :
+                cue == Cue.Startle ? view.Variant % view.Kind.AppearanceCount() : 0;
             var key = (view.Kind, cue, look);
             if (!clips.TryGetValue(key, out var clip))
             {

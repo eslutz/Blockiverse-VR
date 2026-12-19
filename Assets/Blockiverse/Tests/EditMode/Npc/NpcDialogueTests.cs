@@ -38,7 +38,9 @@ namespace Blockiverse.Tests.EditMode
                 }
                 if (kind.Worker())
                 {
-                    Use(kind, NpcAction.Work);
+                    int before = files.Count;
+                    for (int i = 0; i < NpcSoundscape.WorkTakes; i++) Use(kind, NpcAction.Work, i);
+                    Assert.That(files.Count - before, Is.EqualTo(3), kind.ToString());
                     for (int i = 0; i < kind.AppearanceCount(); i++) Use(kind, NpcAction.Warn, i);
                 }
                 else if (kind.Hostile())

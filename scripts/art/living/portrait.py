@@ -550,5 +550,6 @@ def build(m, style, male):
 
         kettle.cheeks(m.parts[start][0], source)
         kettle.moustache(m)
+        kettle.spectacles(m)
     if name in (NELL, BRAM, IRI):
         spectacles(m, name)

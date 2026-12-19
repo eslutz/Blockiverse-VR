@@ -4,6 +4,12 @@ Updated 2026-12-18 UTC. Date material updates. Keep durable decisions here and d
 
 ## Living settlements (2026-12-18)
 
+Owen wears the selected A frames, rounded black acetate with gold hinge pins up close. Bake the glasses with his head at all three detail levels and refresh his entry in FieldGrips.json whenever vertex counts change.
+
+The full cast is selected. Keep Nell, Iri and Ben. Bram 6 is selected for future takes, with `Part("am_fenrir", "am_onyx", 0.48, 1.09, 0.97, 0.17)` and an amused delivery for his cocky audition. Owen L is selected with `Part("am_santa", "am_adam", 0.33, 1.18, 1, 0.13)`, amused delivery in the sample, light New Jersey inflection and no artificial gravel. Use the revised Della, Clara, Kate, Mara and Tess and worker reactions 2 and 3. Owen's mesh and three work sounds per job need in-game review.
+
+Eric approved the recordings. Unity now has 124 story takes, 613 replacement performances, 256 preserved originals and the matching 993-line timing bank. Worker looks 2 and 3 use the new reactions. The 82 field sounds include three work variations per trade with no consecutive repeats.
+
 Use fresh worlds for this feature. No old-save migration or extra terrain revision.
 Survival records sites while generating terrain. The host runs [population logic](Assets/Blockiverse/Scripts/Npc/)
 and sends private journal progress. Darkness enables encounters. Bright light forces retreat without damage.
@@ -23,10 +29,8 @@ Use a fresh Small Survival seed 6401. Clients and servers need matching versions
 and protocol 9. Use host voxel routing. The optional navigation trial stays off.
 
 Ordinary Alpha uses authored Talk and Ask. No microphone, learned notes or
-enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks 869
-existing clips and 124 additional lines for all ten residents. Development
-captions are temporary. Eric arranges the recordings. All new lines need
-reviewed audio, matching timings and package verification before merging.
+enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks
+reviewed audio, matching timings and package verification for all ten residents.
 Preserve the separate [legacy pilot](docs/testing/private-voice-pilot.md),
 its encrypted data, invitations and spending ledger.
 
@@ -39,8 +43,9 @@ external traffic during visits and process conversation and memory locally.
 Local Group 1 validation passed 2,529 EditMode and 347 PlayMode tests, the
 13,951-world survey and the three-size wildlife survey. The Linux container
 saved and restarted offline. The development APK passed the cast, guide,
-signature, alignment and rendering checks. The recording gate correctly
-blocks release with 124 new lines still pending. No signed candidate yet.
+signature, alignment and rendering checks. The recording gate passed for
+all ten residents after import. Use the protected Alpha workflow receipt
+to identify the signed revision and the separate Meta upload result.
 
 Small settlements use two or three workers with reserved shifts and distinct looks.
 Wild spawns respect nearby groups and observer direction. Physical actor bodies

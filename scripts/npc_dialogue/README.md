@@ -3,9 +3,12 @@
 ## Record all new stories for Alpha
 
 Use [recording_manifest.json](recording_manifest.json) as the complete recording
-script for all ten residents. Every line needs an approved performance. Eric
-arranges the recordings. The existing workshop does not voice these lines.
-Development previews may show drafts while production is pending.
+script for all ten residents. Every line needs an approved performance.
+The Group 1 import includes 124 approved story lines, 613 replacement
+performances and 256 unchanged originals. The cast uses 993 timing tracks.
+The historical workshop presets predate the approved recast. Keep the
+imported audio and matching bank together. Do not regenerate the original
+cast or worker reactions from the historical presets.
 
 1. From the repository root, use Python 3.11 or later with Git LFS materialized.
    After a reviewed [story script](../../Assets/Blockiverse/UI/Resources/People/stories.json)
@@ -138,7 +141,9 @@ Run `python -B scripts/npc_dialogue/align_cast.py` without flags to check the pa
 
 ## Field and worker sounds
 
-Only named residents have scripted lines. Six brief worker reactions follow their six appearances. Run `workshop.py --workers` with the same local models to audition those. `python scripts/audio/field_sounds.py --with-workers` previews them with the 56 original work, wildlife, warning and retreat sounds in `.tmp/field-sounds/`. Listen to each `Listen*.wav` and check cues in isolation, then rerun with `--import-reviewed` to import only the identical previews. Omit `--with-workers` to work on the field sounds independently. The game uses six spatial emitters, with two reserved for warnings. Work sounds use Effects, worker reactions use NPC Dialogue Volume and wildlife and enemy calls use Creatures.
+Only named residents have scripted lines. Six brief worker reactions follow their six appearances. Run `workshop.py --workers` with the same local models to audition those. `python scripts/audio/field_sounds.py --with-workers` previews them with the 76 original work, wildlife, warning and retreat sounds in `.tmp/field-sounds/`. Listen to each `Listen*.wav` and check cues in isolation, then rerun with `--import-reviewed` to import only the identical previews. Omit `--with-workers` to work on the field sounds independently. The game uses six spatial emitters, with two reserved for warnings. Work sounds use Effects, worker reactions use NPC Dialogue Volume and wildlife and enemy calls use Creatures.
+
+Each trade has three work takes. The base filename is the original gesture. The two alternatives use suffixes `_1` and `_2`. The soundscape excludes the last take per trade, even across different workers.
 
 ## Verify the packaged cast
 

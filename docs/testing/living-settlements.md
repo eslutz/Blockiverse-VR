@@ -16,7 +16,10 @@ before asking about their first walk.
 Follow the [cast instructions](../../scripts/npc_dialogue/README.md) and
 [ordinary package checks](private-voice-pilot.md#offline-alpha). Reject an
 incomplete recording report even if all existing clips and timings pass.
-Development captions let reviewers exercise questions while takes are pending.
+Expect 993 timed speech clips and 82 field sounds for this release. Listen
+for the same voice across older lines and new stories. Observe several
+work cycles per trade and check that consecutive gestures vary. Check
+Owen's glasses at each detail level and his candle when changing poses.
 Keep the signed package receipt separate from distribution and wearer results.
 
 ## Workshop, night and furniture checks

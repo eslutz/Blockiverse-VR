@@ -192,6 +192,67 @@ class Sound:
         return np.rint(32767 * clip).astype("<i2").tobytes()
 
 
+def alternate(k, s, second):
+    """Two other gestures per trade, with distinct timing and materials."""
+    if k == "caretaker":
+        s.rustle(.01, .39, 900, 6200, .38, .35)
+        if second:
+            s.bubbles(.32, .31, 1240, 7)
+        else:
+            s.rustle(.42, .25, 750, 4800)
+    elif k == "artisan":
+        for t in ([.01, .32] if second else [.01]):
+            s.tap(t, 410)
+            s.bell(t, .69, 735 if second else 982)
+    elif k == "salvager":
+        s.tap(.01, 470)
+        s.scrape(.12, .48 if second else .22, 670, rate=32)
+        if not second:
+            s.bell(.35, .28, 1620, .19)
+    elif k == "lamptender":
+        s.rustle(.01, .56, 310, 2400, .42, .07)
+        if second:
+            s.bell(.44, .35, 1410, .17)
+        else:
+            s.tap(.02, 1180)
+            s.tap(.13, 1040)
+    elif k == "porter":
+        s.scrape(.01, .33 if second else .51, 215, rate=23)
+        s.tap(.34 if second else .53, 134, .84, .31)
+        if second:
+            s.tap(.48, 181, .36, .39)
+    elif k == "baker":
+        for t in ([.01, .38] if second else [.01]):
+            s.tap(t, 98, .58, .13)
+            s.rustle(t, .24, 85, 940, .74, .045)
+        if not second:
+            s.rustle(.19, .39, 1350, 6500, .19, .36)
+    elif k == "pondkeeper":
+        s.bubbles(.01, .78 if second else .31, 485, 16 if second else 8)
+        if not second:
+            s.bubbles(.44, .22, 810, 4)
+    elif k == "netmender":
+        s.scrape(.01, .36, 2030, .27, 93)
+        if second:
+            s.scrape(.41, .19, 1650, .23, 76)
+        else:
+            s.tap(.39, 815, .23, .45)
+    elif k == "mason":
+        for t in ([.01, .34] if second else [.01]):
+            s.tap(t, 255, .76)
+            s.scrape(t + .03, .16, 1270, .36, 115)
+        if not second:
+            s.rustle(.16, .33, 530, 3800, .23)
+    elif k == "archivist":
+        s.rustle(.01, .39, 940, 7600, .32, .53)
+        if second:
+            s.rustle(.31, .27, 430, 4500, .24, .41)
+        else:
+            s.tap(.35, 245, .24, .23)
+    else:
+        raise ValueError(k)
+
+
 def villagers(k, s):
     if k == "caretaker":
         s.rustle(0.01, 0.43, 1440, 7000, 0.31, 0.33, 67)
@@ -499,6 +560,11 @@ def cues():
         sound = Sound(key)
         if family == "Worker":
             villagers(key, sound)
+            for i in (1, 2):
+                name = f"{key}_{i}"
+                other = Sound(name)
+                alternate(key, other, i == 2)
+                yield name, other.render()
         elif family == "Enemy":
             danger(key, sound)
         else:
