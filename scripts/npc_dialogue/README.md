@@ -147,6 +147,12 @@ Each trade has three work takes. The base filename is the original gesture. The 
 
 ## Verify the packaged cast
 
+Unity writes two APK layouts. For a compressed development player the
+checker runs WebExtract on `data.unity3d`. For a release player it reads
+the loose `globalgamemanagers` index, rejoins numbered asset parts and
+checks serialized resources stored under their Unity GUIDs. Both paths
+require the same cast, timing, story content and private dialogue checks.
+
 After Unity checks signature, package identity and permissions, run this for each ordinary APK, including the signed Alpha, with the matching source and editor's WebExtract tool. A separate private build is optional.
 
 ```sh

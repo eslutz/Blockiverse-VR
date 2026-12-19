@@ -40,6 +40,10 @@ Keep wearer checks separate until Eric initiates them. The local pilot may
 only contact Meta for the eligibility check before entry. Require zero
 external traffic during visits and process conversation and memory locally.
 
+Alpha run 47 stopped before upload because the first cast verifier only
+recognized bundled development data. Keep both Unity layouts in the
+package tests, including loose GUID assets and numbered release parts.
+
 Local Group 1 validation passed 2,529 EditMode and 347 PlayMode tests, the
 13,951-world survey and the three-size wildlife survey. The Linux container
 saved and restarted offline. The development APK passed the cast, guide,
