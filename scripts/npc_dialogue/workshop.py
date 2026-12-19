@@ -7,7 +7,6 @@ Only reads the local model. Never emits files in Unity's Assets directory.
 import argparse
 import hashlib
 import json
-import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -133,9 +132,15 @@ def delivery(take, text):
     cue = first_beat(take)
     timing = BEATS.get(take["tone"])
     if timing and not cue:
-        split = re.match(r"^(.+?[.?!…]) (.+)$", text)
-        if split and min(map(len, split.groups())) >= 5:
-            return (split[1], timing[1]), timing[0]
+        # Only the first boundary can cue a reaction, even if either part
+        # is too short. Never rescan the remaining dialogue for a match.
+        line = text.removesuffix("\n")
+        if "\n" not in line:
+            for end in range(2, len(line)):
+                if line[end] == " " and line[end - 1] in ".?!…":
+                    if end >= 5 and len(line) - end - 1 >= 5:
+                        return (line[:end], timing[1]), timing[0]
+                    break
     return cue, -0.07
 
 

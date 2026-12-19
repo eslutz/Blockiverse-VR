@@ -185,6 +185,21 @@ class WorkshopTests(TestCase):
         take.update(key="sample", tone="warm")
         self.assertIsNone(workshop.delivery(take, "I heard. What now?")[0])
 
+    def test_delivery_uses_only_the_first_sentence_boundary(self):
+        take = {"key": "sample", "kind": "Clara", "tone": "hurt"}
+        for mark in ".?!…":
+            first = "Wait" + mark
+            self.assertEqual(
+                workshop.delivery(take, first + " Hello! Again.")[0], (first, 0.44)
+            )
+        for words in (
+            "Too! Longer sentence. Another.",
+            "Ready? Wait",
+            "Ready?\nAnother line.",
+            "Ready? " * 10000 + "End.\nNext.",
+        ):
+            self.assertIsNone(workshop.delivery(take, words)[0])
+
     def test_unity_recordings_cover_every_line_once(self):
         recordings = {r.file for r in author.dialogue()}
         root = author.OUTPUT
