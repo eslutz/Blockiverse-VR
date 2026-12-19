@@ -37,6 +37,49 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ConversationRayIgnoresSpeakerAndRestoresWorldHits()
+        {
+            var pointer = new GameObject("Visit ray");
+            var rigObject = new GameObject("Visit input");
+            rigObject.SetActive(false);
+            try
+            {
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(pointer);
+                typeof(BlockiverseInputRig).GetField("rightInteractionRay", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(rig, ray);
+                pointer.transform.position = new Vector3(11, 145, 10);
+                BoxCollider Target(int layer, float distance)
+                {
+                    var target = new GameObject("Target") { layer = layer };
+                    target.transform.SetParent(pointer.transform, false);
+                    target.transform.localPosition = Vector3.forward * distance;
+                    var collider = target.AddComponent<BoxCollider>();
+                    collider.size = new Vector3(1, 1, .02f);
+                    return collider;
+                }
+                var speaker = Target(BlockiverseProject.InteractionLayerIndex, .6f);
+                var buttons = Target(BlockiverseProject.ConversationLayerIndex, .86f);
+                Physics.SyncTransforms();
+                rig.InConversation = true;
+                yield return null;
+                yield return null;
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(buttons));
+                rig.InConversation = false;
+                yield return null;
+                yield return null;
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out hit), Is.True);
+                Assert.That(hit.collider, Is.SameAs(speaker));
+            }
+            finally
+            {
+                Object.Destroy(pointer);
+                Object.Destroy(rigObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NativeWorldSpaceDocumentOwnsTheRayBeforeGameplay()
         {
             var pointer = new GameObject("Journal ray");

@@ -233,6 +233,23 @@ namespace Blockiverse.Gameplay
         {
             ResetExpression();
             PoseFieldModel(kind, action, time, age, walking);
+            if (kind.Animal() || kind.Hostile()) return;
+            if (action == NpcAction.Sleep || action == NpcAction.Sit)
+            {
+                bool asleep = action == NpcAction.Sleep;
+                // Override work and greeting gestures after both resident pose paths.
+                Rotate(Joint.LeftArm, asleep ? 0 : -19, 0, -6);
+                Rotate(Joint.RightArm, asleep ? 0 : -21, 0, 6);
+                Rotate(Joint.LeftHand, asleep ? -5 : -57, 0, 8);
+                Rotate(Joint.RightHand, asleep ? -7 : -54, 0, -8);
+                Rotate(Joint.LeftWrist);
+                Rotate(Joint.RightWrist);
+                if (asleep)
+                {
+                    Rotate(Joint.Head, 4, 12);
+                    joints[(int)Joint.Eyes].localScale = new Vector3(1, .04f, 1);
+                }
+            }
         }
     }
 }

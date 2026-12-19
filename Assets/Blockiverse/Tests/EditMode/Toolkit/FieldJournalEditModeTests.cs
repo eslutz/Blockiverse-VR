@@ -66,10 +66,10 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Rect meters = Bounds(Layout<GameplayStatsController>());
             Rect pin = Bounds(Layout<JournalPinController>());
             Rect belt = Bounds(Layout<HotbarStripController>());
-            Assert.That(clock.xMin, Is.EqualTo(meters.xMin + clock.width * 0.5f).Within(0.0001f));
-            Assert.That(-meters.xMin, Is.EqualTo(pin.xMax).Within(0.0001f));
-            Assert.That(clock.yMax, Is.EqualTo(pin.yMax - 0.06f * scale).Within(0.0001f));
-            Assert.That(clock.xMax, Is.LessThan(-0.2f * scale));
+            Assert.That(clock.xMin, Is.EqualTo(-.562f * scale).Within(0.0001f));
+            Assert.That(pin.xMax, Is.EqualTo(.774f * scale).Within(0.0001f));
+            Assert.That(clock.yMax, Is.EqualTo(pin.yMax - 0.10f * scale).Within(0.0001f));
+            Assert.That(clock.xMax, Is.LessThan(Bounds(Layout<StatusToastController>()).xMin - .01f * scale));
             Assert.That(clock.yMin, Is.GreaterThan(0.3f * scale));
             Assert.That(meters.xMax, Is.LessThan(belt.xMin - 0.01f));
             Assert.That(meters.yMin + 0.038f * scale, Is.EqualTo(belt.center.y).Within(0.0001f));

@@ -499,11 +499,12 @@ namespace Blockiverse.Tests.PlayMode
                     comfort.UiScale = next;
                     yield return null;
                     yield return null;
-                    float left = OuterEdge(stats, -1);
-                    float clockWidth = OuterEdge(clock, 1) - OuterEdge(clock, -1);
-                    Assert.That(OuterEdge(clock, -1), Is.EqualTo(left + clockWidth * .5f).Within(0.0002f));
-                    Assert.That(OuterEdge(pin, 1), Is.EqualTo(-left).Within(0.0002f));
-                    Assert.That(OuterEdge(stats, 1), Is.LessThan(OuterEdge(hud, -1)));
+                    Assert.That(clock.transform.localPosition.x, Is.EqualTo(-.378f * next).Within(.0002f));
+                    Assert.That(clock.transform.localPosition.y, Is.EqualTo(.374f * next).Within(.0002f));
+                    Assert.That(OuterEdge(pin, 1), Is.EqualTo(.774f * next).Within(.0002f));
+                    Assert.That(stats.transform.localPosition.y, Is.EqualTo(hud.transform.localPosition.y + .04f * next).Within(.0002f));
+                    float gap = OuterEdge(hud, -1) - OuterEdge(stats, 1);
+                    Assert.That(gap / next, Is.InRange(.01f, .03f));
                     float right = float.NaN;
                     foreach (ItemId output in new[] { ItemId.WorkPlank, ItemId.Glowwick, ItemId.BellowsForge })
                     {
@@ -1621,7 +1622,7 @@ namespace Blockiverse.Tests.PlayMode
         static void CaptureHud(string name)
         {
             Transform head = Camera.main.transform;
-            Capture(name, head.position, head.rotation, new Vector2(1.8f, 1.14f));
+            Capture(name, head.position, head.rotation, new Vector2(2.3f, 1.64f));
         }
 
         static void Capture(string name, Vector3 position, Quaternion rotation, Vector2 frame)

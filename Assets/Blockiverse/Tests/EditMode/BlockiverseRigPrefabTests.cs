@@ -161,6 +161,24 @@ namespace Blockiverse.Tests.EditMode
         const string ControllerRayOriginName = "Ray Origin";
 
         [Test]
+        public void ShortPointerPreservesInteractionReach()
+        {
+            var hand = new GameObject("Pointer test");
+            hand.SetActive(false);
+            try
+            {
+                var ray = hand.AddComponent<XRRayInteractor>();
+                var visual = hand.AddComponent<XRInteractorLineVisual>();
+                ray.maxRaycastDistance = 5f;
+                BlockiverseRayDefaults.StylePointer(ray);
+                Assert.That(visual.overrideInteractorLineLength, Is.True);
+                Assert.That(visual.lineLength, Is.EqualTo(.18f));
+                Assert.That(ray.maxRaycastDistance, Is.EqualTo(5f));
+            }
+            finally { Object.DestroyImmediate(hand); }
+        }
+
+        [Test]
         public void InteractionRaysAreOnMainCameraLayerPath()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);

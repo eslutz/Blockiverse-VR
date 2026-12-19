@@ -99,6 +99,34 @@ namespace Blockiverse.VR
                 null);
         }
 
+        public const float PointerLength = .18f;
+
+        public static void StylePointer(XRRayInteractor ray)
+        {
+            if (!ray.TryGetComponent<XRInteractorLineVisual>(out var visual) ||
+                !ray.TryGetComponent<LineRenderer>(out var line)) return;
+            visual.overrideInteractorLineLength = true;
+            visual.autoAdjustLineLength = false;
+            visual.lineLength = PointerLength;
+            visual.lineWidth = .003f;
+            visual.widthCurve = AnimationCurve.Linear(0, 1, 1, .04f);
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
+            visual.setLineColorGradient = true;
+            visual.validColorGradient = visual.invalidColorGradient = visual.blockedColorGradient = fade;
+            SetPointerTint(line, Color.white);
+        }
+
+        internal static void SetPointerTint(Renderer renderer, Color color)
+        {
+            var properties = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(properties);
+            properties.SetColor("_BaseColor", color);
+            properties.SetColor("_Color", color);
+            renderer.SetPropertyBlock(properties);
+        }
+
         static void ConfigureCommonRay(
             XRRayInteractor ray,
             Transform rayOrigin,

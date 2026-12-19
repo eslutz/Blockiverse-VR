@@ -178,7 +178,24 @@ namespace Blockiverse.WorldGen
                 uint detail = DeterministicHash.Hash(world.Seed, site.X + x, site.Y, site.Z + z, 7636);
                 var timber = (detail & 1) == 0 ? B.BranchwoodLog : B.SmoothBranchwood;
                 var rim = (detail & 2) == 0 ? B.DarkSlate : B.WorkPlank;
-                for (int bed = 0; bed < count; bed++) Bed(site, x + 2 * bed, z);
+                // Leave the foot and centre aisle accessible. Shelter the pillows
+                // and replace bare grass/gravel beneath the bunks with a plank floor.
+                for (int bed = 0; bed < count; bed++)
+                {
+                    int bx = x + 2 * bed;
+                    Bed(site, bx, z);
+                    var head = site + new BlockPosition(bx, 0, z);
+                    if (!world.Bounds.Contains(head) || world.GetBlock(head) != B.WoodenBed) continue;
+                    for (int dz = 0; dz <= 1; dz++)
+                        world.SetBlock(head + new BlockPosition(0, -1, dz), B.WorkPlank);
+                    if (sites.OnTrail(head.X, head.Z - 1)) continue;
+                    for (int dy = 0; dy <= 3; dy++)
+                    {
+                        var back = head + new BlockPosition(0, dy, -1);
+                        if (world.Bounds.Contains(back) && world.GetBlock(back) == B.Air)
+                            world.SetBlock(back, dy == 1 ? B.ClearpaneGlass : timber);
+                    }
+                }
                 for (int i = -1; i < 2 * count; i++)
                 for (int j = 0; j <= 1; j++)
                 {

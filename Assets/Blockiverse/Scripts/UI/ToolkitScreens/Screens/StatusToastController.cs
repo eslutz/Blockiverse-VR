@@ -21,7 +21,7 @@ namespace Blockiverse.UI
     // produce a toast.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
         420, 138, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Notice,
-        HudLocalX = 0f, HudLocalY = 0.449f, HudPitchDegrees = -21f, HudYawDegrees = 0f, NonInteractive = true)]
+        HudLocalX = .04f, HudLocalY = 0.449f, HudPitchDegrees = -21f, HudYawDegrees = 0f, NonInteractive = true)]
     public sealed class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).

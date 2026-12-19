@@ -651,6 +651,17 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(lamp, BlockRegistry.Air);
             world.SetBlock(new BlockPosition(7, 1, 2), BlockRegistry.Graystone);
             Assert.That(Sample(8), Is.Zero, "A wall blocks the light pool.");
+            // West-facing wall just above the lip. The face ray grazes the
+            // blocker, while the cell centre sees the top of the wick.
+            var ledge = new BlockPosition(8, 2, 2);
+            var normal = new BlockPosition(-1, 0, 0);
+            Assert.That(VoxelLightSampler.SampleEmitterReach(world, registry, ledge, normal, sources,
+                out float bounce), Is.Zero, "The lip blocks direct illumination.");
+            Assert.That(bounce, Is.Positive, "The air above the lip still receives light.");
+            world.SetBlock(new BlockPosition(7, 2, 2), BlockRegistry.Graystone);
+            VoxelLightSampler.SampleEmitterReach(world, registry, ledge, normal, sources, out bounce);
+            Assert.That(bounce, Is.Zero, "A full wall must stop indirect light too.");
+            world.SetBlock(new BlockPosition(7, 2, 2), BlockRegistry.Air);
             world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Freshwater);
             Assert.That(Sample(5), Is.Zero);
             world.SetBlock(new BlockPosition(6, 2, 2), BlockRegistry.Air);

@@ -114,6 +114,10 @@ namespace Blockiverse.VR
             {
                 if (inConversation == value) return;
                 inConversation = value;
+                // Only the visit document should intercept clicks through a moving speaker.
+                var mask = ConversationAwareMask();
+                if (leftInteractionRay != null) leftInteractionRay.raycastMask = mask;
+                if (rightInteractionRay != null) rightInteractionRay.raycastMask = mask;
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
             }
@@ -1253,8 +1257,10 @@ namespace Blockiverse.VR
                     BlockiverseRayDefaults.ConfigureInteractionRay(
                         interactionRay,
                         rayOrigin,
-                        GetVoxelInteractionRaycastLayerMask());
+                        ConversationAwareMask());
                     ConfigureRayLineVisual(interactionRay);
+                    if (Application.isPlaying)
+                        BlockiverseRayDefaults.StylePointer(interactionRay);
                     interactionRay.uiPressInput = CreateButtonActionReader(
                         interactionRay.uiPressInput,
                         "UI Press",
@@ -1417,6 +1423,10 @@ namespace Blockiverse.VR
         // ray, and a teleport arc must pass THROUGH grass to land on the ground beneath it
         // (vegetation ruleset §4a.4). The two rays want different answers, which is the entire
         // reason this is a second method.
+        LayerMask ConversationAwareMask() => InConversation
+            ? (LayerMask)(1 << BlockiverseProject.ConversationLayerIndex)
+            : GetVoxelInteractionRaycastLayerMask();
+
         static LayerMask GetVoxelInteractionRaycastLayerMask()
         {
             int passableLayer = LayerMask.NameToLayer(BlockiverseProject.PassableLayerName);

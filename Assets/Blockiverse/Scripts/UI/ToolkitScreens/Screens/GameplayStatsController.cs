@@ -13,7 +13,7 @@ namespace Blockiverse.UI
     // Food and water warnings grow upwards without displacing either main meter.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/GameplayStats.uxml",
         192, 156, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Vitals,
-        HudLocalX = -0.678f, HudLocalY = -0.480f, HudPitchDegrees = 20f, HudYawDegrees = -30f, NonInteractive = true)]
+        HudLocalX = -0.498f, HudLocalY = -0.480f, HudPitchDegrees = 24f, HudYawDegrees = -20f, NonInteractive = true)]
     public sealed class GameplayStatsController : UiToolkitScreenController
     {
         public const float VitalsRefreshIntervalSeconds = 0.5f;

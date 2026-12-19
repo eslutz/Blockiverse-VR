@@ -114,8 +114,42 @@ namespace Blockiverse.VR
 
         void OnEnable() => Bind();
 
+        Transform pointerDot;
+
+        void LateUpdate()
+        {
+            if (interactionRay == null || !interactionRay.isActiveAndEnabled ||
+                interactionLineRenderer == null || !interactionLineRenderer.enabled ||
+                !interactionRay.TryGetHitInfo(out var point, out _, out _, out bool valid))
+            {
+                if (pointerDot != null) pointerDot.gameObject.SetActive(false);
+                return;
+            }
+
+            if (pointerDot == null)
+            {
+                var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                dot.name = "Pointer hit";
+                dot.GetComponent<Collider>().enabled = false;
+                var renderer = dot.GetComponent<Renderer>();
+                renderer.sharedMaterial = interactionLineRenderer.sharedMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                BlockiverseRayDefaults.SetPointerTint(renderer, Color.white);
+                pointerDot = dot.transform;
+                pointerDot.SetParent(transform, false);
+            }
+            var towardHand = interactionRay.rayOriginTransform.position - point;
+            float diameter = Mathf.Clamp(towardHand.magnitude * .009f, .006f, .034f);
+            if (valid || PointedNpc.HasValue || IsInteractionRayOverUi()) diameter *= 1.25f;
+            pointerDot.localScale = Vector3.one * diameter;
+            pointerDot.position = point + towardHand.normalized * (.51f * diameter);
+            pointerDot.gameObject.SetActive(true);
+        }
+
         void OnDisable()
         {
+            if (pointerDot != null) pointerDot.gameObject.SetActive(false);
             if (inputRig != null) inputRig.Sitting = false;
             RestoreInteractionRayVisuals();
             HarvestTarget = null;
@@ -779,11 +813,10 @@ namespace Blockiverse.VR
             // Keep the interactor alive for aiming, grip use and menus.
             // Only its beam is optional during ordinary survival play.
             bool showBeam = !SurvivalInteractionActive || (comfortSettings != null && comfortSettings.SurvivalPointerEnabled);
-            // Keep the raycaster live even without a beam. In a face-to-face visit the
-            // player can lower their hand or point at the speaker without drawing a laser.
-            bool shouldShow = IsInteractionRayOverUi() || (worldInputAllowed
-                ? blockEditingVisible && showBeam
-                : inputRig == null || !inputRig.InConversation);
+            bool actorHit = interactionRay != null && interactionRay.TryGetCurrent3DRaycastHit(out var hit) &&
+                hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out _);
+            bool shouldShow = !worldInputAllowed || IsInteractionRayOverUi() || actorHit ||
+                (blockEditingVisible && showBeam);
 
             if (interactionLineRenderer != null)
                 interactionLineRenderer.enabled = shouldShow && (!capturedLineRendererDefault || lineRendererDefaultEnabled);

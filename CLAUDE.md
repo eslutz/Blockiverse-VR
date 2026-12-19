@@ -58,6 +58,12 @@ Current project handoff state lives in [MEMORIES.md](MEMORIES.md).
 - Keystores and production signing material stay outside the repo and in GitHub Actions secrets.
 - Current licensing state is source-available / All Rights Reserved, with one carve-out: the compiled dedicated server binary and container image are distributable under the grant in `LICENSE.md` and the terms in `SERVER-EULA.md`. Source is never covered by that grant. Keep `LICENSE.md`, `NOTICE.md`, `SERVER-EULA.md`, and related docs aligned with that posture.
 
+### Unity-first platform policy
+
+- Keep Quest 3 and 3S as the primary performance and validation targets. Prefer Unity Input System, XR Interaction Toolkit and OpenXR where supported for shared tracking, interaction and presentation.
+- Use native Meta APIs for platform services, capabilities Unity lacks or measured Quest benefits. Keep vendor dependencies behind narrow adapters so gameplay and UI can accept other providers and input modalities. A future visionOS port can supply its own provider and gestures.
+- Reuse the active Unity interaction ray for targeting and visual feedback. Keep pointer appearance independent of interaction reach and teleportation.
+
 ### Tooling Policy
 
 - Prefer reproducible command-line tooling over GUI-only actions when command output is useful validation evidence.
