@@ -1,0 +1,158 @@
+@font-face{font-family:Barlow;src:url(../../Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf)}
+@font-face{font-family:Zilla;src:url(../../Assets/Blockiverse/UI/Fonts/ZillaSlab-SemiBold.ttf)}
+*{box-sizing:border-box}
+body{margin:0;background:#101317;color:#f6f7fa;font:16px Barlow,sans-serif;height:100dvh;display:flex;flex-direction:column}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #80dbff;outline-offset:3px}
+header,footer,nav,aside,strong,#styles,#tools,header button,footer button,.row,.meter,.actions,.hotbar,.target,.time{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;padding:15px 2.4vw;gap:18px}
+header{border-bottom:1px solid #33383d}
+strong{font-size:22px;gap:7px;letter-spacing:-.6px}
+strong span{color:#a2b0bb}
+nav{gap:3px;background:#22262b;padding:4px;border-radius:12px}
+header button,footer button{padding:10px 16px;border-radius:8px;color:#bbbfc8;justify-content:center}
+header button:hover,footer button:hover,header button[aria-pressed=true]{background:#393e45;color:white}
+aside{gap:3px}
+aside button{padding:10px}
+svg{flex:none;display:block}
+footer{border-top:1px solid #33383d;padding-block:20px}
+.label,small{display:block}
+.label{font-size:18px}
+small{font-size:14px;color:#9faab5;margin-top:4px}
+#styles button,#tools button{border:1px solid #3a4047;padding:14px 20px;border-radius:12px}
+#styles button[aria-pressed=true],#tools button[aria-pressed=true]{border-color:#ecf3fa;color:white;background:#292f36;box-shadow:0 0 0 1px #ecf3fa}
+.palette{display:flex;border-radius:5px;overflow:hidden;transform:skew(-10deg)}
+.palette i{width:12px;height:24px}
+dialog{background:#20252b;color:white;border:1px solid #505963;border-radius:16px;width:min(92%,480px);padding:28px;line-height:1.55}
+dialog::backdrop{background:#060914ac}
+form{float:right}
+h2,p{margin:0 0 18px}
+main{display:flex;flex:1;min-height:0;overflow:hidden}
+.scene{flex:1;min-width:0;position:relative;overflow:hidden;isolation:isolate;background:#17272b}
+.scene:before,.scene:after{content:"";position:absolute;inset:0;z-index:-2;background:center 62% / cover url(meadow.png)}
+.night .scene:before{filter:brightness(.49) saturate(.65)}
+.night .scene:after{background:#16296478;mix-blend-mode:multiply}
+.scene.menu:after{background:#07102069;z-index:-1}
+.stage{width:1440px;height:810px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--zoom));display:grid;place-items:center}
+.compare{overflow:auto;gap:12px;padding:12px;align-items:center}
+.compare .scene{aspect-ratio:16/10;border-radius:12px;cursor:zoom-in}
+.compare .scene:hover{outline:2px solid white}
+.tag,.restore{position:absolute;left:50%;transform:translateX(-50%);top:8px;background:#101317;color:white;padding:6px 14px;border-radius:8px}
+.restore{top:12px;opacity:.65}
+.restore:hover{opacity:1}
+.full header,.full footer{display:none}
+.game{--p:#2a241e;--ink:#fff0da;--muted:#decaac;--tile:#44382f;--line:#81694f;--a:#ffbe60;--on:#30200e;--r:5px;--title:Zilla;--shadow:inset 0 4px #ffffff20,inset 0 -5px #0004,0 5px 0 #19110e,0 10px 24px #0004;color:var(--ink);font-size:23px}
+.journal{--r:20px;--title:Georgia;--shadow:0 6px #19110e,0 11px 22px #18231366}
+.journal:not(.dark){--p:#fff3d5;--ink:#163b33;--muted:#475941;--tile:#ecdfbb;--line:#b8a779;--a:#176044;--on:#fff9df;--shadow:0 6px #cbab72,0 11px 22px #18231366}
+.signal{--p:#101e31;--tile:#213750;--line:#426079;--ink:#f4faff;--muted:#bfd5e9;--a:#66f5de;--on:#052b32;--r:14px;--title:Barlow;--shadow:0 5px 16px #05101e55}
+.plate,.game button{background:var(--p);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.plate{padding:18px 23px}
+.game button{background:var(--tile);min-height:64px;min-width:64px;padding:0 21px;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:10px}
+.game button:hover:enabled,.game button:focus-visible{outline:4px solid var(--ink);outline-offset:1px}
+.game button:active:enabled{transform:translateY(2px)}
+.game button.primary,.game button[aria-pressed=true]:not(.slot){background:var(--a);color:var(--on);border-color:transparent}
+.game button:disabled{color:var(--muted);background:var(--p);cursor:default}
+.game b,.game h1{font:normal 32px/1.1 var(--title)}
+.game h1{font-size:48px;margin:0}
+.signal b,.signal h1{font-family:Barlow;letter-spacing:1px;text-transform:uppercase;font-size:27px}
+.signal h1{font-size:42px}
+.game em{font:normal 19px Barlow;letter-spacing:2px;text-transform:uppercase;color:var(--a)}
+.row{justify-content:space-between}
+.game img{width:54px;height:54px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 1px #0004)}
+.vitals,.pin,.target,.belt,.aim,.time{position:absolute}
+.vitals{left:104px;top:82px;width:295px}
+.time{left:104px;top:24px;padding:9px 16px}
+.meter{margin:8px 0;font-size:22px}
+.meter i{height:15px;width:148px;background:var(--tile);margin-left:auto;position:relative;border-radius:2px;overflow:hidden}
+.meter i:before{content:"";display:block;background:var(--fill);width:var(--value);height:100%}
+.hearth .meter i{mask:repeating-linear-gradient(90deg,black 0 12px,transparent 12px 15px)}
+.journal .meter i{border-radius:12px}
+.pin{right:104px;top:48px;width:315px}
+.pin .row{margin-top:8px;justify-content:flex-start;gap:10px}
+.pin .row span{margin-left:auto}
+.pin img,.requirements img{width:36px;height:36px}
+.pin .row:first-child{margin:0 0 10px;color:var(--a)}
+.pin .row:nth-child(2){border-bottom:2px solid var(--line);padding-bottom:12px}
+.pin .row:nth-child(2) img{width:48px;height:48px}
+.aim{top:58%;width:29px;height:29px;border:4px solid white;box-shadow:0 0 0 3px #18202a,inset 0 0 0 2px #18202a;border-radius:50%}
+.hearth .aim{border-radius:2px;transform:rotate(45deg);width:23px;height:23px}
+.target{top:45%;padding:11px 20px;gap:16px}
+.target div{font-size:21px;color:var(--muted)}
+.target b{display:block;color:var(--ink);font-size:27px}
+.belt{bottom:42px;text-align:center}
+.equipped{display:inline-block;margin-bottom:14px;padding:7px 20px;color:var(--a)}
+.hotbar{padding:12px}
+.game button.slot{width:76px;height:76px;position:relative;padding:0}
+.slot span{position:absolute;right:2px;bottom:1px;padding:0 5px;background:var(--p);border-radius:5px;font-size:21px}
+.slot[aria-pressed=true]{border:4px solid var(--a);outline:2px solid var(--p);transform:translateY(-5px)}
+.slot[aria-pressed=true]:before{content:"";position:absolute;top:-4px;border-top:11px solid var(--a);border-left:11px solid transparent;border-right:11px solid transparent}
+.journal .slot{border-radius:50%}
+.journal .hotbar{background:none;border:none;box-shadow:none;gap:14px}
+.journal .hotbar .slot{box-shadow:var(--shadow)}
+.journal .vitals{top:auto;bottom:178px;left:115px;transform:rotate(-3deg)}
+/* The original 886-unit slot row starts at x=277 and centers at y=718. */
+.compact{--hud-inset:62px}
+.compact .time,.compact .vitals{left:var(--hud-inset)}
+.compact .vitals{bottom:54px;transform:none;width:193px;height:76px;padding:8px 13px;display:grid;align-content:center;gap:5px}
+.compact .meter{margin:0;gap:8px;font-size:21px;font-variant-numeric:tabular-nums}
+.compact .meter i{width:101px;height:12px}
+.slot .tip{display:none;position:absolute;bottom:calc(100% + 17px);white-space:nowrap;pointer-events:none;padding:8px 17px;color:var(--a);font-size:23px}
+.slot:hover,.slot:focus-visible{z-index:2}
+.slot:hover .tip,.slot:focus-visible .tip{display:block}
+.game:has(.slot:hover) .slot:not(:hover) .tip{display:none}
+.journal .time{top:53px}
+.journal .pin{border-top:9px solid var(--a);transform:rotate(2deg)}
+/* Pivot at the outer corner so the inset stays fixed for any recipe height. */
+.compact .pin{right:var(--hud-inset);transform-origin:top right;top:53.5px}
+.signal .time{left:auto;top:38px;border-radius:40px}
+.signal .vitals{top:auto;bottom:170px;left:257px;padding:6px 19px;width:304px}
+.signal .meter i{height:9px}
+.signal .pin{right:172px;top:98px;border-left:6px solid var(--a)}
+.signal .equipped{position:absolute;bottom:106px;right:0}
+.signal .hotbar{background:transparent;border:none;box-shadow:none}
+.signal .hotbar button:nth-child(6){margin-left:44px}
+.panel{width:960px;padding:32px;display:grid;gap:26px}
+.panel>.row:first-child{border-bottom:2px solid var(--line);padding-bottom:20px}
+.panel .actions>*{flex:1}
+.panel .hotbar{padding:0;justify-content:space-between}
+.two{display:grid;grid-template-columns:340px 1fr;gap:32px}
+.stack,.detail{display:flex;flex-direction:column;gap:12px}
+.stack button{justify-content:flex-start}
+.detail{padding:22px;background:var(--tile);border-radius:var(--r);justify-content:space-between}
+.detail>img{height:114px;width:114px;align-self:center}
+.detail .actions{margin-top:12px}
+.requirements .row{margin:6px 0}
+.requirements span{margin-left:auto}
+.pack{display:grid;grid-template-columns:repeat(5,76px);gap:12px}
+.packview{grid-template-columns:auto 1fr}
+.title{width:535px;text-align:center;gap:18px}
+.title h1{font-size:62px}
+.title .hero{width:114px;height:114px;margin:auto}
+.journal .title{width:860px;grid-template-columns:1fr 1fr;align-items:center}
+.journal .title h1{font-size:45px}
+.journal .two{border-top:2px dashed var(--line);padding-top:18px}
+.journal .detail{border-left:5px solid var(--a)}
+.signal .title{justify-self:start;margin-left:205px;text-align:left;border-left:7px solid var(--a)}
+.signal .title h1{font-size:48px}
+.signal .two:not(.packview){grid-template-columns:1fr 340px}
+.signal .two:not(.packview) .stack{order:2}
+.signal .detail{border-top:4px solid var(--a)}
+.notice{color:var(--a)}
+footer{justify-content:center}
+#styles{flex-wrap:wrap;justify-content:center}
+@media(max-width:1240px){
+header,footer{padding:10px;gap:8px}nav,aside,#styles{gap:3px}
+header button,#styles button,#tools button{padding:9px;font-size:14px}
+.label,strong span{display:none}
+}
+@media(max-width:940px){
+#styles{order:-1;width:100%;justify-content:center}
+header,footer{flex-wrap:wrap;justify-content:center}
+nav{order:3;width:100%;justify-content:center;flex-wrap:wrap}
+#styles button{flex-direction:column;gap:4px}
+.palette i{height:12px}
+.compare{flex-direction:column;align-items:stretch}
+.compare .scene{flex:none}
+}
+@media(max-height:520px){header,footer{padding:4px}strong,.label,.palette{display:none}nav{order:0;width:auto}#styles button{padding:7px}}
