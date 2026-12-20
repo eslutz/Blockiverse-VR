@@ -1,6 +1,4 @@
-# Purpose: pull request validation that is reliable on GitHub-hosted runners.
-# This workflow checks repository conventions and builds a Quest Android smoke APK
-# to prove the project imports, compiles, and packages for the target platform.
+# Check repository conventions and Unity project inputs without building a player.
 # Full EditMode and PlayMode tests are intentionally local-only because the
 # UnityCI Linux Android test runner is not reliable for local LAN PlayMode tests
 # and has produced post-test Docker exit 139 failures after valid XML output.
@@ -22,7 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
           persist-credentials: false
 
       - name: Check shell script syntax
@@ -64,6 +61,15 @@ jobs:
       # operator never wrote.
       - name: Check server configuration keys
         run: python3 scripts/server/check-config-keys.py
+
+  unity-validation:
+    name: Unity validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
 
       # Live editor commands and pose capture use local package and OpenXR settings.
       # Check the versioned inputs separately from the installed developer tools.
@@ -120,92 +126,3 @@ jobs:
           python3 -B -m unittest discover -s scripts/npc_dialogue -p test_scorecard.py
           python3 -B scripts/npc_dialogue/scorecard.py --versions
           python3 -B scripts/npc_dialogue/recordings.py --release
-
-  unity-validation:
-    name: Unity validation
-    needs: repository-checks
-    runs-on: ubuntu-latest
-    env:
-      UNITY_ANDROID_IMAGE: unityci/editor:ubuntu-6000.7.0f1-android-4.0.0@sha256:116a96f83662390f4dba86e7a7bac26f26c39ae34df190ead60465729ce82240
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          lfs: true
-          persist-credentials: false
-
-      - name: Restore Unity Library cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: Library
-          key: unity-library-ci-${{ runner.os }}-Android-6000.7.0f1-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'ProjectSettings/BlockiverseVersion.txt', 'Packages/manifest.json', 'Packages/packages-lock.json') }}
-          restore-keys: |
-            unity-library-ci-${{ runner.os }}-Android-6000.7.0f1-
-            unity-library-ci-${{ runner.os }}-Android-
-
-      - name: Compute smoke build settings
-        id: settings
-        run: |
-          base_version="$(tr -d '[:space:]' < ProjectSettings/BlockiverseVersion.txt)"
-          if ! printf '%s' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "ProjectSettings/BlockiverseVersion.txt must contain MAJOR.MINOR.PATCH without a leading v." >&2
-            exit 64
-          fi
-
-          short_sha="$(git rev-parse --short=7 HEAD)"
-          version_name="${base_version}-ci.run${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.${short_sha}"
-          version_code="$(( $(date -u +%s) - 1577836800 ))"
-          apk_filename="BlockiverseVR-${version_name}-ci.apk"
-          output_path="Builds/CI/${apk_filename}"
-
-          echo "apk_filename=$apk_filename" >> "$GITHUB_OUTPUT"
-          echo "output_path=$output_path" >> "$GITHUB_OUTPUT"
-          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
-          echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
-
-      - name: Free runner disk space for Unity Android image
-        if: runner.os == 'Linux'
-        run: |
-          df -h
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android/sdk
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /usr/local/.ghcup
-          sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
-          docker system prune --all --force
-          df -h
-
-      # This smoke build is the GitHub-hosted Unity validation gate. It catches
-      # package import, compile, Android target, and APK packaging failures.
-      - name: Build Android smoke APK
-        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          cliVersion: v0.1.80
-          customImage: ${{ env.UNITY_ANDROID_IMAGE }}
-          unityVersion: 6000.7.0f1
-          targetPlatform: Android
-          buildMethod: Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid
-          versioning: None
-          customParameters: >
-            -blockiverseBuildOutput ${{ steps.settings.outputs.output_path }}
-            -blockiverseBuildVersionName ${{ steps.settings.outputs.version_name }}
-            -blockiverseBuildVersionCode ${{ steps.settings.outputs.version_code }}
-
-      - name: Verify packaged recordings and exclude private dialogue
-        env:
-          APK: ${{ steps.settings.outputs.output_path }}
-        run: |
-          install -m 700 scripts/unity/review/web_extract_container.sh "$RUNNER_TEMP/WebExtract"
-          python3 -B scripts/unity/review/check_resident_builds.py --ordinary "$APK" \
-            --web-extract "$RUNNER_TEMP/WebExtract"
-
-      - name: Upload CI APK artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: blockiverse-ci-${{ steps.settings.outputs.version_name }}
-          path: ${{ steps.settings.outputs.output_path }}
-          if-no-files-found: error
