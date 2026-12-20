@@ -579,17 +579,15 @@ namespace Blockiverse.Tests.EditMode
         {
             // The epoch used to be pinned through a C# helper that only the local development path
             // called. That helper is gone with the local stamp, so the convention now lives in the
-            // release workflows and ADR 0005 -- and it is duplicated between two workflow files,
-            // which is exactly the kind of magic number that drifts silently. A versionCode that
-            // moved would break Android upgrade ordering for every future upload.
+            // Alpha workflow and ADR 0005. Quest CI stopped building a player in #369, so the Alpha
+            // workflow is the only one that stamps a versionCode. A versionCode that moved would
+            // break Android upgrade ordering for every future upload.
             const string epochSeconds = "1577836800";
+            const string workflow = ".github/workflows/quest-alpha.yml";
 
-            foreach (string workflow in new[] { ".github/workflows/quest-ci.yml", ".github/workflows/quest-alpha.yml" })
-            {
-                Assert.That(File.Exists(workflow), Is.True, $"{workflow} is missing.");
-                StringAssert.Contains(epochSeconds, File.ReadAllText(workflow),
-                    $"{workflow} must derive Android versionCode from the 2020-01-01T00:00:00Z epoch.");
-            }
+            Assert.That(File.Exists(workflow), Is.True, $"{workflow} is missing.");
+            StringAssert.Contains(epochSeconds, File.ReadAllText(workflow),
+                $"{workflow} must derive Android versionCode from the 2020-01-01T00:00:00Z epoch.");
 
             StringAssert.Contains(epochSeconds, File.ReadAllText("docs/adr/0005-release-versioning.md"),
                 "ADR 0005 must document the epoch the workflows actually use.");

@@ -40,7 +40,12 @@ namespace Blockiverse.VR
 
                 if (!manager.isInitializationComplete)
                 {
-                    Debug.LogError("[XR Starter] XR Initialization timed out.");
+                    // Batchmode test runs have no headset, so the timeout is expected there and an
+                    // error would fail whichever test happens to be running ten seconds in.
+                    if (Application.isBatchMode)
+                        Debug.LogWarning("[XR Starter] XR Initialization timed out.");
+                    else
+                        Debug.LogError("[XR Starter] XR Initialization timed out.");
                     Destroy(gameObject);
                     yield break;
                 }
