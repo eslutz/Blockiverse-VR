@@ -244,7 +244,7 @@ scripts/unity/run-tests.sh \
 
 `scripts/unity/run-tests.sh` supports `--platform EditMode|PlayMode|all`, `--filter <test-filter>`, `--results-name <slug>`, and `--results-dir <path>`. Named single-platform runs write `TestResults/Unity/<slug>.xml`; named `--platform all` runs write `TestResults/Unity/<slug>-EditMode.xml` and `TestResults/Unity/<slug>-PlayMode.xml`.
 
-EditMode runs use `-nographics`, so the two `PilotArtImportEditModeTests` renders call `Assert.Ignore` there and NUnit reports the run as `Skipped:Ignored`. `check-test-suites.py` accepts that result only when every case that did not pass is an Ignored skip; it lists those cases with their reasons, and any failure, inconclusive or other skip still fails the gate. PlayMode runs use the Unity graphics device by default because URP and composition-layer tests can fail under NullGfx even when runtime behavior is valid. Set `UNITY_PLAYMODE_NOGRAPHICS=1` only for focused diagnostics that are known to be graphics-independent.
+EditMode runs use `-nographics`. PlayMode runs use the Unity graphics device by default because URP and composition-layer tests can fail under NullGfx even when runtime behavior is valid. Set `UNITY_PLAYMODE_NOGRAPHICS=1` only for focused diagnostics that are known to be graphics-independent.
 
 #### Generated Input Wiring
 
