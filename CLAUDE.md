@@ -415,7 +415,7 @@ GUIDs and the approved levels. The ruleset covers cue timing. To compare the
 earlier synthesized set, use `generate-audio.py --dump-legacy <dir>` outside
 `Assets/`. The validators require only the standard library.
 
-`.github/workflows/quest-ci.yml` validates pull requests with repository checks, Unity Personal activation through GameCI, Unity tests, and an Android smoke APK. `.github/workflows/quest-alpha.yml` builds the release-signed APK that goes to Meta `alpha`. `.github/workflows/quest-promote.yml` promotes already-uploaded Meta build IDs to `beta`, `rc`, and eventually `store` without rebuilding.
+`.github/workflows/quest-ci.yml` validates pull requests with repository checks and static Unity project validation without building an APK. `.github/workflows/quest-alpha.yml` builds the release-signed APK that goes to Meta `alpha`. `.github/workflows/quest-promote.yml` promotes already-uploaded Meta build IDs to `beta`, `rc`, and eventually `store` without rebuilding.
 
 ## Architecture
 

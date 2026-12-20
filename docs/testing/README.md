@@ -24,7 +24,7 @@ and liquids.
 Use the checks that cover the affected systems. The [December desktop review](quest-modernization.md) includes an [environment and sound checklist](environment-effects.md), the [journal sound and swing regressions](quest-modernization.md#journal-sounds-and-mining) and [a native avatar graphics control](quest-modernization.md#native-avatar-graphics-control).
 
 - Repository checks for markdown, shell syntax, release workflow conventions, and tracked-file policy
-- GitHub-hosted Quest CI for Unity Personal activation and Android smoke APK validation
+- GitHub-hosted Quest CI for repository and Unity project checks
 - Targeted local Unity validation for changed fixtures and subsystems
 - Full local Unity validation before review or merge for Unity-impacting changes
 - Development APK and Quest-device validation when Android, headset, release, or Quest performance behavior changes
@@ -106,7 +106,7 @@ Attach relevant excerpts to issues or pull requests when they are needed as vali
 
 ## GitHub Workflows
 
-`quest-ci.yml` runs on pull requests and manual dispatch. It checks repository conventions, pulls Git LFS assets, restores the Unity `Library` cache, activates Unity Personal through GameCI, builds an Android smoke APK, and uploads that APK as a validation artifact. It does not receive Meta credentials and must not publish to Meta. The Android smoke build is the GitHub-hosted Unity validation gate: it catches package import, compile, Android target, and APK packaging failures. The build does not require Meta Avatars sample preset zips while Blockiverse fallback preset avatars are disabled; if fallback presets are enabled later, the packaged Quest preset assets must be intentionally added. Full EditMode and PlayMode tests are intentionally local-only because GitHub-hosted UnityCI Android test containers are not reliable for the local LAN multiplayer PlayMode suite.
+`quest-ci.yml` runs on pull requests and manual dispatch. **Repository checks** covers scripts, release conventions and server configuration. **Unity validation** checks package inputs, Netcode parity, art, audio, render resources, player data and resident recordings. Neither job launches Unity, builds an APK or receives Meta credentials. Run EditMode and PlayMode locally. For Android changes, use the local development build to catch import, compilation and packaging errors before merge.
 
 `quest-alpha.yml` runs on pushes to `main` and manual dispatch of a trusted branch, tag, or commit. It pulls Git LFS assets, caches only public `Library/PackageCache` dependencies, activates Unity Personal with GameCI, computes Android version metadata, release signs the APK, uploads the artifact bundle to GitHub Actions, and publishes the APK directly to Meta `alpha`.
 
@@ -114,7 +114,7 @@ Attach relevant excerpts to issues or pull requests when they are needed as vali
 
 Automated GitHub Actions validation is optimized for deterministic signals on GitHub-hosted runners:
 
-- `quest-ci.yml` verifies repository checks and Android smoke APK packaging for pull requests.
+- `quest-ci.yml` checks repository conventions and Unity project inputs for pull requests.
 - `quest-alpha.yml` builds and uploads a release-signed APK to Meta `alpha` after merge or manual trusted dispatch.
 - `quest-promote.yml` promotes an existing tested Meta build ID without rebuilding.
 
@@ -483,4 +483,4 @@ Release-signed builds are intentionally not produced by local scripts. Use `.git
 
 Record the selected validation tier, exact commands, result summary, output APK path when applicable, promoted Meta build ID when applicable, intentionally deferred validation, and any residual risk in the pull request or linked issue. Local development APKs usually use `/tmp/blockiverse-vr-development.apk`; alpha channel release-signed APKs are uploaded by the alpha release workflow.
 
-The hosted `Unity validation` job checks an Android smoke build. Keep the local NUnit results and simulator evidence with the review. The two desktop sessions and the graphics control require a compatible local runtime.
+The hosted `Unity validation` job checks project files without running the Unity editor. Keep the local NUnit results and simulator evidence with the review. The two desktop sessions and the graphics control require a compatible local runtime.

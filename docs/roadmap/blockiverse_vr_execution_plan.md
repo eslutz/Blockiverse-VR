@@ -1308,7 +1308,7 @@ Performance reports are saved under docs/testing/performance/.
 
 ### Deliverable
 
-Pull requests validate Unity tests and Android smoke builds. Trusted `main` pushes
+Pull requests check repository conventions and Unity project inputs. Trusted `main` pushes
 and manual trusted dispatches build release-signed APKs, upload artifacts to GitHub
 Actions, publish to Meta `alpha`, and keep the same artifact available for later
 promotion. Beta, release-candidate, and production releases promote already-uploaded
@@ -1351,8 +1351,8 @@ performance-summary.md
 
 ```text
 CI: pull requests do not receive Meta credentials or publish to Meta.
-CI: Unity Personal activation succeeds.
-CI: Android smoke APK artifact exists.
+Alpha CI: Unity Personal activation succeeds.
+PR CI: Unity project checks run without building or uploading an APK.
 CI: checksum is generated.
 CI: release-signed Alpha APK artifact exists.
 CI: Beta, RC, and production promotion jobs do not build APKs.

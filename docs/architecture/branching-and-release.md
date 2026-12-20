@@ -16,7 +16,7 @@ Release channels use SemVer-derived Android `versionName` values.
 
 | Workflow | Trigger | Purpose | Meta credentials |
 |---|---|---|---|
-| `quest-ci.yml` | Pull requests and manual dispatch | Validate Unity tests and an Android smoke APK | No |
+| `quest-ci.yml` | Pull requests and manual dispatch | Check repository conventions and Unity project inputs | No |
 | `quest-alpha.yml` | Pushes to `main` and manual trusted dispatch | Build a release-signed Quest APK and upload it to Meta `alpha` | Yes, `meta-alpha` |
 | `quest-promote.yml` | Manual dispatch only | Promote a selected Meta build ID through `alpha -> beta`, `beta -> rc`, or `rc -> store` | Yes, destination environment |
 | `server-release.yml` | `server-v*` tags and manual trusted dispatch | Build the Linux dedicated server, publish the archive to a GitHub Release, and push the container image to `ghcr.io` | No |
