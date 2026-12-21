@@ -55,7 +55,7 @@ namespace Blockiverse.Gameplay
                 for (int k = 0; k < NpcSimulation.LightPathCount; k++)
                 {
                     var p = NpcSimulation.Marker(center, quest, k);
-                    if (world.Bounds.Contains(p) && !NpcSimulation.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
+                    if (world.Contains(p) && !NpcSimulation.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
                         manager.SurvivalSession?.VisibleBeds)) wanted.Add((p, Mark.Path));
                 }
             }

@@ -270,7 +270,7 @@ namespace Blockiverse.Npc
             for (int y = -4; y <= 0; y++)
             {
                 at = Offset(p, x, y, z);
-                if (!world.Bounds.Contains(at)) continue;
+                if (!world.Contains(at)) continue;
                 var b = world.GetBlock(at);
                 if (b == BlockRegistry.RosycopperBloom || b == BlockRegistry.RustcoreOre ||
                     b == BlockRegistry.NiterstonePocket || b == BlockRegistry.SunmetalFleck || b == BlockRegistry.BrightsaltCrust) return true;

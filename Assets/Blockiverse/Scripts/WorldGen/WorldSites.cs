@@ -183,7 +183,7 @@ namespace Blockiverse.WorldGen
         {
             var feet = new BlockPosition(bed.X, bed.Y + 1, bed.Z);
             var head = new BlockPosition(bed.X, bed.Y + 2, bed.Z);
-            return world.Bounds.Contains(bed) && world.Bounds.Contains(head) &&
+            return world.Contains(bed) && world.Contains(head) &&
                 world.GetBlock(bed) == BlockRegistry.Bedroll && world.GetBlock(feet) == BlockRegistry.Air &&
                 world.GetBlock(head) == BlockRegistry.Air;
         }

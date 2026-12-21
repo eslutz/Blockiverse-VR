@@ -1204,7 +1204,7 @@ namespace Blockiverse.Networking
         public bool UseOpensStorageOrStation(BlockPosition position)
         {
             VoxelWorld world = ResolveWorldOrNull();
-            if (world == null || !world.Bounds.Contains(position))
+            if (world == null || !world.Contains(position))
                 return false;
             BlockId block = world.GetBlock(position);
             return ContainerInventoryStore.IsContainerBlock(block) ||
@@ -1215,12 +1215,12 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
         {
             VoxelWorld targetWorld = ResolveWorldOrNull();
-            if (LocalResting || !EquippedItemPlacesBlock && targetWorld != null && targetWorld.Bounds.Contains(targetBlock) &&
+            if (LocalResting || !EquippedItemPlacesBlock && targetWorld != null && targetWorld.Contains(targetBlock) &&
                 (Furniture.IsBed(targetWorld.GetBlock(targetBlock)) || Furniture.IsSeat(targetWorld.GetBlock(targetBlock))))
                 return SubmitRest(targetBlock, out requestSentToHost);
             if (GardenTarget(targetWorld, targetBlock, EquippedItem, out var bed))
                 return TrySubmitPlantSeed(bed, out requestSentToHost, SelectedHotbarSlotIndex);
-            if (targetWorld != null && targetWorld.Bounds.Contains(targetBlock) &&
+            if (targetWorld != null && targetWorld.Contains(targetBlock) &&
                 Furniture.IsDoor(targetWorld.GetBlock(targetBlock)) && !EquippedItemPlacesBlock)
                 return SubmitDoor(targetBlock, targetWorld.GetBlock(targetBlock), out requestSentToHost);
             if (UseOpensStorageOrStation(targetBlock))
@@ -1255,7 +1255,7 @@ namespace Blockiverse.Networking
             ItemStack held = EquippedItem;
 
             if (targetWorld != null &&
-                targetWorld.Bounds.Contains(targetBlock) &&
+                targetWorld.Contains(targetBlock) &&
                 FluidBlocks.IsFreshwater(targetWorld.GetBlock(targetBlock)) &&
                 held.ItemId != ItemId.EmptyBucket)
             {
@@ -1883,7 +1883,7 @@ namespace Blockiverse.Networking
             // optimistic-concurrency guard: dropping it would let two clients racing for the same
             // cell both succeed.
             VoxelWorld placementWorld = ResolveWorld();
-            BlockId existing = placementWorld != null && placementWorld.Bounds.Contains(position)
+            BlockId existing = placementWorld != null && placementWorld.Contains(position)
                 ? placementWorld.GetBlock(position)
                 : BlockRegistry.Air;
 
@@ -2060,7 +2060,7 @@ namespace Blockiverse.Networking
         static bool TryAcceptDeathDropCandidate(VoxelWorld world, BlockPosition candidate, out BlockPosition dropPosition)
         {
             if (world != null &&
-                world.Bounds.Contains(candidate) &&
+                world.Contains(candidate) &&
                 world.GetBlock(candidate) == BlockRegistry.Air)
             {
                 dropPosition = candidate;
@@ -2160,7 +2160,7 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             if (!heldIsTiller ||
-                !world.Bounds.Contains(position) ||
+                !world.Contains(position) ||
                 !FarmingService.IsTillableBlock(world.GetBlock(position)))
             {
                 var result = SurvivalCommandResult.Reject(
@@ -2241,9 +2241,9 @@ namespace Blockiverse.Networking
 
             if (held.IsEmpty ||
                 !FarmingService.TryGetCropForSeed(held.ItemId, out BlockId cropKind) ||
-                !world.Bounds.Contains(soilPosition) ||
+                !world.Contains(soilPosition) ||
                 world.GetBlock(soilPosition) != BlockRegistry.TendedSoil ||
-                !world.Bounds.Contains(cropPosition) ||
+                !world.Contains(cropPosition) ||
                 world.GetBlock(cropPosition) != BlockRegistry.Air)
             {
                 var result = SurvivalCommandResult.Reject(
@@ -2408,7 +2408,7 @@ namespace Blockiverse.Networking
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
             VoxelWorld world = ResolveWorld();
-            BlockId target = world.Bounds.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
+            BlockId target = world.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
             ItemId filledBucket = target == BlockRegistry.Freshwater ? ItemId.FreshwaterBucket
                 : target == BlockRegistry.Brine ? ItemId.BrineBucket
                 : ItemId.None;
@@ -2480,7 +2480,7 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             if (fluid == BlockRegistry.Air ||
-                !world.Bounds.Contains(position) ||
+                !world.Contains(position) ||
                 world.GetBlock(position) != BlockRegistry.Air)
             {
                 var result = SurvivalCommandResult.Reject(
@@ -3969,6 +3969,16 @@ namespace Blockiverse.Networking
             bool found = TryResolveClientHead(clientId, out Pose head);
             position = head.position;
             return found;
+        }
+
+        /// <summary>ADR 0013: on a host or server, every connected player's head position, so the
+        /// frontier stays loaded wherever any of them can edit. Empty on a client.</summary>
+        public void CollectPlayerHeads(List<Vector3> heads)
+        {
+            NetworkManager manager = ResolveNetworkManagerOrNull();
+            if (heads == null || manager == null || !manager.IsListening || !manager.IsServer) return;
+            foreach (ulong id in manager.ConnectedClientsIds)
+                if (TryResolveClientHead(id, out Pose head) && Finite(head.position)) heads.Add(head.position);
         }
 
         bool TryResolveClientHead(ulong clientId, out Pose head)

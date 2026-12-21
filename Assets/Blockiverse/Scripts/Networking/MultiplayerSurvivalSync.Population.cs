@@ -212,7 +212,7 @@ namespace Blockiverse.Networking
         {
             player = default;
             if (!TryResolveClientHead(id, out Pose head) || !Finite(head.position) ||
-                populationWorld == null || !populationWorld.Bounds.Contains(ToBlockPosition(head.position))) return false;
+                populationWorld == null || !populationWorld.Contains(ToBlockPosition(head.position))) return false;
             var feet = ToBlockPosition(head.position);
             // Find the floor for seated and standing poses without assuming a fixed player height.
             for (int y = 1; y <= 3 && feet.Y >= y; y++)
@@ -253,7 +253,7 @@ namespace Blockiverse.Networking
                     Vector3 point = wick ? grip.position + grip.forward * (.42f * .72f) :
                         grip.position - Vector3.up * (.34f * 10f / 16f);
                     socket = ToBlockPosition(point);
-                    if (populationWorld.Bounds.Contains(socket) && (point - head.position).sqrMagnitude <= 3.24f &&
+                    if (populationWorld.Contains(socket) && (point - head.position).sqrMagnitude <= 3.24f &&
                         ClearVoxelPath(populationWorld, head.position, point, null))
                     {
                         if (wick)

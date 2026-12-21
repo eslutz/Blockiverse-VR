@@ -342,14 +342,14 @@ namespace Blockiverse.WorldGen
             if (def != null && def.HasLoot)
             {
                 var lootPos = new BlockPosition(baseX + 2, baseY, baseZ + 2);
-                if (world.Bounds.Contains(lootPos) && world.GetBlock(lootPos) == BlockRegistry.Air)
+                if (world.Contains(lootPos) && world.GetBlock(lootPos) == BlockRegistry.Air)
                     PlaceLootCrate(world, lootPos, BlockRegistry.StorageCrate, seed, baseX, baseY, baseZ, def, degradation, lootSink, trackChange);
             }
 
             if (def != null && def.HasStation)
             {
                 var stationPos = new BlockPosition(baseX + 1, baseY, baseZ + 1);
-                if (world.Bounds.Contains(stationPos) && world.GetBlock(stationPos) == BlockRegistry.Air)
+                if (world.Contains(stationPos) && world.GetBlock(stationPos) == BlockRegistry.Air)
                     world.SetBlock(stationPos, def.StationBlock, trackChange);
             }
 
@@ -357,7 +357,7 @@ namespace Blockiverse.WorldGen
             if (def != null && degradation <= StructureDegradation.Weathered)
             {
                 var lightPos = new BlockPosition(baseX + 2, baseY + 1, baseZ + 2);
-                if (world.Bounds.Contains(lightPos) && world.GetBlock(lightPos) == BlockRegistry.Air)
+                if (world.Contains(lightPos) && world.GetBlock(lightPos) == BlockRegistry.Air)
                     world.SetBlock(lightPos, BlockRegistry.Glowwick, trackChange);
             }
         }
@@ -377,12 +377,12 @@ namespace Blockiverse.WorldGen
                 for (int dz = -1; dz <= 1; dz++)
                 {
                     var floor = new BlockPosition(centerX + dx, baseY - 1, centerZ + dz);
-                    if (world.Bounds.Contains(floor))
+                    if (world.Contains(floor))
                         world.SetBlock(floor, BlockRegistry.CutstoneBlock, trackChange: false);
 
                     bool isCorner = dx != 0 && dz != 0;
                     var interior = new BlockPosition(centerX + dx, baseY, centerZ + dz);
-                    if (!isCorner && world.Bounds.Contains(interior))
+                    if (!isCorner && world.Contains(interior))
                         world.SetBlock(interior, BlockRegistry.Air, trackChange: false);
                 }
             }
@@ -392,13 +392,13 @@ namespace Blockiverse.WorldGen
                 for (int dy = 0; dy < 2; dy++)
                 {
                     var pillar = new BlockPosition(centerX + dx, baseY + dy, centerZ + dz);
-                    if (world.Bounds.Contains(pillar))
+                    if (world.Contains(pillar))
                         world.SetBlock(pillar, BlockRegistry.CutstoneBlock, trackChange: false);
                 }
             }
 
             var lamp = new BlockPosition(centerX, baseY, centerZ);
-            if (world.Bounds.Contains(lamp))
+            if (world.Contains(lamp))
                 world.SetBlock(lamp, BlockRegistry.LumenLamp, trackChange: false);
 
             // The crate sits beside the lamp on the cleared interior, so a shrine always yields
@@ -406,7 +406,7 @@ namespace Blockiverse.WorldGen
             if (def.HasLoot)
             {
                 var lootPos = new BlockPosition(centerX + 1, baseY, centerZ);
-                if (world.Bounds.Contains(lootPos))
+                if (world.Contains(lootPos))
                     PlaceLootCrate(world, lootPos, BlockRegistry.StorageCrate, seed, centerX, baseY, centerZ, def, degradation, lootSink);
             }
 }
@@ -424,7 +424,7 @@ namespace Blockiverse.WorldGen
             List<StructureContainerLoot> lootSink,
             bool trackChange = false)
         {
-            if (!world.Bounds.Contains(lootPos))
+            if (!world.Contains(lootPos))
                 return;
 
             // Worldgen placements are not player changes — keep them out of change tracking so
@@ -472,7 +472,7 @@ namespace Blockiverse.WorldGen
                 var above = new BlockPosition(x, y + 1, z);
                 var below = new BlockPosition(x, y - 1, z);
 
-                if (world.Bounds.Contains(cell) && world.Bounds.Contains(above) && world.Bounds.Contains(below) &&
+                if (world.Contains(cell) && world.Contains(above) && world.Contains(below) &&
                     world.GetBlock(cell) == BlockRegistry.Air &&
                     world.GetBlock(above) == BlockRegistry.Air &&
                     world.GetBlock(below) != BlockRegistry.Air)
@@ -500,7 +500,7 @@ namespace Blockiverse.WorldGen
                     if (skipChance > 0 && Hash(seed, deck.X, deck.Y, deck.Z, salt: 4099) % 100u < (uint)skipChance)
                         continue;
 
-                    if (world.Bounds.Contains(deck))
+                    if (world.Contains(deck))
                         world.SetBlock(deck, BlockRegistry.WorkPlank, trackChange: false);
                 }
             }
@@ -508,7 +508,7 @@ namespace Blockiverse.WorldGen
             foreach ((int dx, int dz) in new[] { (0, 0), (0, width - 1), (length - 1, 0), (length - 1, width - 1) })
             {
                 var post = new BlockPosition(baseX + dx, baseY + 1, baseZ + dz);
-                if (world.Bounds.Contains(post) && world.GetBlock(post) == BlockRegistry.Air)
+                if (world.Contains(post) && world.GetBlock(post) == BlockRegistry.Air)
                     world.SetBlock(post, BlockRegistry.SmoothBranchwood, trackChange: false);
             }
         }
@@ -541,7 +541,7 @@ namespace Blockiverse.WorldGen
             for (int y = baseY; y <= surfaceY; y++)
             {
                 var shaft = new BlockPosition(centerX, y, centerZ);
-                if (world.Bounds.Contains(shaft))
+                if (world.Contains(shaft))
                     world.SetBlock(shaft, BlockRegistry.Air, trackChange: false);
             }
 
@@ -552,16 +552,16 @@ namespace Blockiverse.WorldGen
                 {
                     var floor = new BlockPosition(centerX + dx, baseY - 1, centerZ + dz);
                     var ceiling = new BlockPosition(centerX + dx, baseY + roomHeight, centerZ + dz);
-                    if (world.Bounds.Contains(floor))
+                    if (world.Contains(floor))
                         world.SetBlock(floor, def.PrimaryBlock, trackChange: false);
-                    if (world.Bounds.Contains(ceiling))
+                    if (world.Contains(ceiling))
                         world.SetBlock(ceiling, def.PrimaryBlock, trackChange: false);
 
                     bool wall = Math.Abs(dx) == radius || Math.Abs(dz) == radius;
                     for (int dy = 0; dy < roomHeight; dy++)
                     {
                         var cell = new BlockPosition(centerX + dx, baseY + dy, centerZ + dz);
-                        if (!world.Bounds.Contains(cell))
+                        if (!world.Contains(cell))
                             continue;
 
                         if (wall)
@@ -585,13 +585,13 @@ namespace Blockiverse.WorldGen
             
             // Common light source
             var lamp = new BlockPosition(centerX, baseY + roomHeight - 1, centerZ);
-            if (world.Bounds.Contains(lamp))
+            if (world.Contains(lamp))
                 world.SetBlock(lamp, BlockRegistry.LumenLamp, trackChange: false);
 
             if (roomType == 0) // Dormitory
             {
                 var bed = new BlockPosition(centerX - 1, baseY, centerZ + 1);
-                if (world.Bounds.Contains(bed)) world.SetBlock(bed, BlockRegistry.Bedroll, trackChange: false);
+                if (world.Contains(bed)) world.SetBlock(bed, BlockRegistry.Bedroll, trackChange: false);
                 
                 if (def.HasLoot)
                     PlaceLootCrate(world, new BlockPosition(centerX + 1, baseY, centerZ - 1), BlockRegistry.ReedBasket, seed, centerX, baseY, centerZ, def, degradation, lootSink);
@@ -599,7 +599,7 @@ namespace Blockiverse.WorldGen
             else if (roomType == 1) // Laboratory
             {
                 var station = new BlockPosition(centerX - 1, baseY, centerZ + 1);
-                if (world.Bounds.Contains(station)) world.SetBlock(station, def.StationBlock, trackChange: false);
+                if (world.Contains(station)) world.SetBlock(station, def.StationBlock, trackChange: false);
                 
                 if (def.HasLoot)
                     PlaceLootCrate(world, new BlockPosition(centerX + 1, baseY, centerZ - 1), BlockRegistry.ToolRack, seed, centerX, baseY, centerZ, def, degradation, lootSink);
@@ -671,7 +671,7 @@ namespace Blockiverse.WorldGen
 
         static void TrySetSolid(VoxelWorld world, BlockPosition pos, BlockId solidBlock, bool trackChange = false)
         {
-            if (world.Bounds.Contains(pos))
+            if (world.Contains(pos))
                 world.SetBlock(pos, solidBlock, trackChange);
         }
 

@@ -211,7 +211,7 @@ namespace Blockiverse.Networking
             Vector3 delta = target - origin;
             BlockPosition min = ToBlockPosition(Vector3.Min(origin, target));
             BlockPosition max = ToBlockPosition(Vector3.Max(origin, target));
-            if (!world.Bounds.Contains(min) || !world.Bounds.Contains(max))
+            if (!world.Contains(min) || !world.Contains(max))
                 return false;
 
             var ray = new Ray(origin, delta);

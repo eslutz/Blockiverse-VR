@@ -134,7 +134,7 @@ namespace Blockiverse.Networking
             r.ReadByteSafe(out byte body);
             r.ReadByteSafe(out byte trail);
             r.ReadByteSafe(out byte room);
-            if (!world.Bounds.Contains(survey) || !NpcCatalog.ValidDiscovery(seen) ||
+            if (!world.Bounds.WithinLimit(survey) || !NpcCatalog.ValidDiscovery(seen) ||
                 ((accepted | objectives) & ~NpcCatalog.QuestMask) != 0 || (completed & ~accepted) != 0 ||
                 room > 1 || (room != 0 && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
                 garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3)
@@ -206,7 +206,7 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte flags);
                 r.ReadByteSafe(out byte furniture);
                 var feet = new BlockPosition(x, y, z);
-                if (id <= 0 || !npcIds.Add(id) || !world.Bounds.Contains(feet) || kind >= NpcCatalog.SpeciesCount ||
+                if (id <= 0 || !npcIds.Add(id) || !world.Bounds.WithinLimit(feet) || kind >= NpcCatalog.SpeciesCount ||
                     action > (int)NpcAction.Last || !RestPlace.Valid(furniture, (NpcKind)kind) ||
                     facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health ||
                     !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags))

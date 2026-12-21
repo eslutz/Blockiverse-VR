@@ -156,7 +156,7 @@ namespace Blockiverse.Networking
             foreach (KeyValuePair<BlockPosition, SmeltingStationModel> pair in stationModels)
             {
                 if (world != null &&
-                    (!world.Bounds.Contains(pair.Key) ||
+                    (!world.Contains(pair.Key) ||
                      !StationProximity.TryGetStationForBlock(world.GetBlock(pair.Key), out CraftingStation blockStation) ||
                      blockStation != pair.Value.StationType))
                 {
@@ -376,7 +376,7 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorldOrNull();
             if (world == null ||
-                !world.Bounds.Contains(position) ||
+                !world.Contains(position) ||
                 !StationProximity.TryGetStationForBlock(world.GetBlock(position), out CraftingStation stationType) ||
                 !SmeltingStationModel.IsTimedStation(stationType))
             {
@@ -636,7 +636,7 @@ namespace Blockiverse.Networking
         bool IsCurrentStation(StorageVisit<SmeltingStationModel> view)
         {
             VoxelWorld world = ResolveWorldOrNull();
-            return world != null && world.Bounds.Contains(view.Position) &&
+            return world != null && world.Contains(view.Position) &&
                 stationModels.TryGetValue(view.Position, out var model) && ReferenceEquals(model, view.Model) &&
                 StationProximity.TryGetStationForBlock(world.GetBlock(view.Position), out var type) &&
                 model.StationType == type;
@@ -724,7 +724,7 @@ namespace Blockiverse.Networking
             }
 
             var stationType = (CraftingStation)stationTypeValue;
-            if (ResolveWorldOrNull()?.Bounds.Contains(position) != true ||
+            if (ResolveWorldOrNull()?.Contains(position) != true ||
                 !SmeltingStationModel.IsTimedStation(stationType) || !reader.TryBeginRead(sizeof(int)) ||
                 (!opening && localStation.Model.StationType != stationType))
                 return;

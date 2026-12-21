@@ -77,7 +77,7 @@ namespace Blockiverse.Npc
                 var p = RestPlace.At(a.Feet, a.furniture & 15);
                 if (now >= a.nextMove || a.activityPlayer != null || a.id == listener && now < attentiveUntil ||
                     !Available(p, a.action == NpcAction.Sleep) ||
-                    a.furniture >= 16 && (!world.Bounds.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
+                    a.furniture >= 16 && (!world.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
                         !Furniture.IsSurface(world.GetBlock(RestPlace.At(a.Feet, a.furniture >> 4)))))
                 {
                     a.furniture = 0;

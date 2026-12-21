@@ -134,13 +134,13 @@ namespace Blockiverse.Npc
             for (int side = 1; side <= 4; side++)
             {
                 var p = RestPlace.At(feet, side);
-                if (world.Bounds.Contains(p) && world.GetBlock(p) == BlockRegistry.MendBench &&
+                if (world.Contains(p) && world.GetBlock(p) == BlockRegistry.MendBench &&
                     nav.Clear(feet, p)) return true;
             }
             return false;
         }
 
-        bool HasFixture(S.Post post) => post.Locate(sites, out var p) && world.Bounds.Contains(p) &&
+        bool HasFixture(S.Post post) => post.Locate(sites, out var p) && world.Contains(p) &&
             world.GetBlock(p) == post.Block && !ResidentUsing(p);
 
         bool WorkshopShift(NpcActor a, bool rest, bool evening)
@@ -155,7 +155,7 @@ namespace Blockiverse.Npc
                 job.Completed == 1 && phase < (a.kind == K.Lamptender ? .48f : .34f))
                 return false;
             var post = job.Trade.Post;
-            if (!post.Locate(sites, out var target) || !world.Bounds.Contains(target)) return false;
+            if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
             if (now < job.RetryWork)
             {
                 if (a.kind.Worker()) return false;

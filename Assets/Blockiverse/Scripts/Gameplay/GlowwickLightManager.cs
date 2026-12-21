@@ -312,7 +312,7 @@ namespace Blockiverse.Gameplay
         bool Covered(BlockPosition cell)
         {
             var top = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
-            if (!world.Bounds.Contains(top))
+            if (!world.Contains(top))
                 return false;
             BlockId cover = world.GetBlock(top);
             return FluidBlocks.IsFluid(cover) ||

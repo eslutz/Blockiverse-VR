@@ -77,7 +77,7 @@ namespace Blockiverse.Gameplay
                 if (world == null || registry == null)
                     return SurfaceLight;
 
-                if (!world.Bounds.Contains(airPosition))
+                if (!world.Contains(airPosition))
                     return SurfaceLight;
 
                 BlockDefinition[] defs = registry.CachedDefinitions;
@@ -103,7 +103,7 @@ namespace Blockiverse.Gameplay
             if (world == null || registry == null)
                 return SurfaceLight;
 
-            if (!world.Bounds.Contains(airPosition))
+            if (!world.Contains(airPosition))
                 return SurfaceLight;
 
             BlockDefinition[] defs = registry.CachedDefinitions;
@@ -150,7 +150,7 @@ namespace Blockiverse.Gameplay
                         airPosition.Y + direction.Y * step,
                         airPosition.Z + direction.Z * step);
 
-                    if (!world.Bounds.Contains(probe))
+                    if (!world.Contains(probe))
                     {
                         nearestOpening = Mathf.Min(nearestOpening, step);
                         break;
@@ -309,7 +309,7 @@ namespace Blockiverse.Gameplay
                     return true;
 
                 var cell = new BlockPosition(x, y, z);
-                if (!world.Bounds.Contains(cell))
+                if (!world.Contains(cell))
                     return true;
 
                 if (!IsLightPassable(world, registry, defs, cell))
@@ -365,7 +365,7 @@ namespace Blockiverse.Gameplay
                         airPosition.Y + direction.Y * step,
                         airPosition.Z + direction.Z * step);
 
-                    if (!world.Bounds.Contains(probe))
+                    if (!world.Contains(probe))
                         break;
 
                     BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(probe));
@@ -387,6 +387,9 @@ namespace Blockiverse.Gameplay
 
         public static bool IsLightPassable(VoxelWorld world, BlockRegistry registry, BlockDefinition[] defs, BlockPosition position)
         {
+            // Past the loaded world (an unloaded frontier column, or beyond the core) is open air.
+            if (!world.Contains(position))
+                return true;
             BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(position));
             return IsLightPassable(definition);
         }

@@ -233,7 +233,7 @@ namespace Blockiverse.WorldGen
                         continue;
 
                     var probe = new BlockPosition(basePos.X + dx, basePos.Y - 1, basePos.Z + dz);
-                    if (!world.Bounds.Contains(probe) || !FluidBlocks.IsFluid(world.GetBlock(probe)))
+                    if (!world.Contains(probe) || !FluidBlocks.IsFluid(world.GetBlock(probe)))
                         continue;
 
                     int distanceSquared = dx * dx + dz * dz;
@@ -258,7 +258,7 @@ namespace Blockiverse.WorldGen
                 for (int dz = -searchRadius; dz <= searchRadius; dz++)
                 {
                     var probe = new BlockPosition(basePos.X + dx, basePos.Y - 1, basePos.Z + dz);
-                    if (!world.Bounds.Contains(probe))
+                    if (!world.Contains(probe))
                         continue;
 
                     BlockId block = world.GetBlock(probe);
@@ -391,6 +391,8 @@ namespace Blockiverse.WorldGen
 
             foreach (var kv in saplingTicks)
             {
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(kv.Key)) continue;
                 BlockId block = world.GetBlock(kv.Key);
                 if (block != BlockRegistry.Sapling && block != BlockRegistry.Sapling_S1 && block != BlockRegistry.Sapling_S2)
                 {
@@ -495,6 +497,8 @@ namespace Blockiverse.WorldGen
             {
                 WildRegrowthMarker marker = wildRegrowthQueue[i];
                 if (currentTick < marker.RegrowAfterTick) continue;
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(marker.Position)) continue;
 
                 BlockId current = world.GetBlock(marker.Position);
                 if (current != BlockRegistry.Air)
@@ -505,7 +509,7 @@ namespace Blockiverse.WorldGen
                 }
 
                 BlockPosition below = new BlockPosition(marker.Position.X, marker.Position.Y - 1, marker.Position.Z);
-                bool hasGround = world.Bounds.Contains(below) && world.GetBlock(below) != BlockRegistry.Air;
+                bool hasGround = world.Contains(below) && world.GetBlock(below) != BlockRegistry.Air;
 
                 if (hasGround)
                 {
@@ -638,6 +642,12 @@ namespace Blockiverse.WorldGen
 
             foreach (BlockPosition pos in leafDecayScratch)
             {
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(pos))
+                {
+                    if (!world.Contains(pos)) leafDecayCandidates.Add(pos);
+                    continue;
+                }
                 if (world.GetBlock(pos) != BlockRegistry.Leafmoss)
                     continue;
 
@@ -714,7 +724,7 @@ namespace Blockiverse.WorldGen
             for (int dy = 0; dy < trunkHeight; dy++)
             {
                 var pos = new BlockPosition(basePos.X, basePos.Y + dy, basePos.Z);
-                if (!world.Bounds.Contains(pos) || world.GetBlock(pos) != BlockRegistry.Air)
+                if (!world.Contains(pos) || world.GetBlock(pos) != BlockRegistry.Air)
                     return false;
             }
             return true;
@@ -722,7 +732,7 @@ namespace Blockiverse.WorldGen
 
         static void TrySetBlock(VoxelWorld world, BlockPosition pos, BlockId block, bool trackChange)
         {
-            if (world.Bounds.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
+            if (world.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
                 world.SetBlock(pos, block, trackChange);
         }
     }

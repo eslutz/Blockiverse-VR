@@ -184,7 +184,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             BlockPosition cell = VoxelWorldCoordinates.ToBlockPosition(headWorldPosition);
-            return World.Bounds.Contains(cell) && !SkyLight.HasSkyAccess(cell);
+            return World.Contains(cell) && !SkyLight.HasSkyAccess(cell);
         }
 
         // Whether a world position sits inside a fluid cell, and which family. The shared answer
@@ -473,6 +473,7 @@ namespace Blockiverse.Gameplay
             SkyLight = new VoxelSkyLightMap(World, Registry);
             emitters = null;
             npcLightRays = null;
+            ConfigureFrontier(settings);
 
             ResolvePresentation();
 
@@ -613,6 +614,10 @@ namespace Blockiverse.Gameplay
             // previousTop/newTop verdict and silently under-invalidate lighting.
             if (SkyLight != null && Presentation == null)
                 SkyLight.ApplyChange(change, out _, out _);
+
+            // ADR 0013: frontier columns are simulated by the host alone and replicated.
+            if (!World.Bounds.Contains(change.Position))
+                authoritySync?.BroadcastFrontierChange(change);
 
             BlockId b = change.NewBlock;
 
@@ -771,7 +776,7 @@ namespace Blockiverse.Gameplay
                 // a death cache even if the old writer omitted its empty slots.
                 var slots = items as IReadOnlyList<ItemStack> ??
                     (items != null ? new List<ItemStack>(items) : Array.Empty<ItemStack>());
-                BlockId block = World != null && World.Bounds.Contains(position) ? World.GetBlock(position) : BlockRegistry.Air;
+                BlockId block = World != null && World.Contains(position) ? World.GetBlock(position) : BlockRegistry.Air;
                 int capacity = ContainerInventoryStore.SlotCountFor(block);
                 if (capacity == 0)
                     capacity = ContainerInventoryStore.DefaultContainerSlotCount;
@@ -791,6 +796,8 @@ namespace Blockiverse.Gameplay
             weatherService?.Tick(ticks);
             if (World != null)
             {
+                // A client mirrors the host's frontier instead of simulating it (ADR 0013).
+                World.SimulatesFrontier = authoritySync == null || authoritySync.CurrentBoundary.CanCommitMutations;
                 vegetationService?.TickLeafDecay(World, ticks);
                 vegetationService?.TickSapling(World, ticks);
                 vegetationService?.TickWildRegrowth(World, CurrentWorldTick);
@@ -814,13 +821,14 @@ namespace Blockiverse.Gameplay
             int lightLevel = Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
 
             var soilPosition = new BlockPosition(cropPosition.X, cropPosition.Y - 1, cropPosition.Z);
-            bool soilMoist = World.Bounds.Contains(soilPosition) &&
+            bool soilMoist = World.Contains(soilPosition) &&
                              FarmingService.HasFreshwaterNearby(World, soilPosition);
             return new CropGrowthConditions(lightLevel, soilMoist);
         }
 
         void OnDestroy()
         {
+            DisposeFrontier();
             if (worldTimeClock != null)
                 worldTimeClock.Ticked -= OnWorldTick;
             if (subscribedWorld != null)

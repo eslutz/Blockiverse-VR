@@ -73,7 +73,7 @@ namespace Blockiverse.Npc
 
         bool Open(BlockPosition p)
         {
-            if (!world.Bounds.Contains(p)) return false;
+            if (!world.Contains(p)) return false;
             var id = world.GetBlock(p);
             return id == BlockRegistry.Air || (!FluidBlocks.IsFluid(id) &&
                 !registry.Get(id).HasGroundCollider && id != BlockRegistry.Campfire);
@@ -138,13 +138,13 @@ namespace Blockiverse.Npc
             {
                 cell = Offset(from, 0, -dy, 0);
                 if (Free(cell)) return true;
-                if (!world.Bounds.Contains(cell) || registry.Get(world.GetBlock(cell)).HasGroundCollider) break;
+                if (!world.Contains(cell) || registry.Get(world.GetBlock(cell)).HasGroundCollider) break;
             }
             for (int i = 0; i < 4; i++)
             for (int dy = -1; dy <= 1; dy++)
             {
                 var side = Offset(from, Dx[i], dy, Dz[i]);
-                if (!world.Bounds.Contains(side) || !Walkable(side)) continue;
+                if (!world.Contains(side) || !Walkable(side)) continue;
                 if (Free(side))
                 {
                     cell = side;
@@ -205,7 +205,7 @@ namespace Blockiverse.Npc
         public static bool Clear(VoxelWorld world, BlockRegistry registry, BlockPosition from, BlockPosition to,
             bool light = false)
         {
-            if (!world.Bounds.Contains(from) || !world.Bounds.Contains(to)) return false;
+            if (!world.Contains(from) || !world.Contains(to)) return false;
             int ax = Math.Abs(to.X - from.X), ay = Math.Abs(to.Y - from.Y), az = Math.Abs(to.Z - from.Z);
             int sx = Math.Sign(to.X - from.X), sy = Math.Sign(to.Y - from.Y), sz = Math.Sign(to.Z - from.Z);
             int x = 1, y = 1, z = 1;

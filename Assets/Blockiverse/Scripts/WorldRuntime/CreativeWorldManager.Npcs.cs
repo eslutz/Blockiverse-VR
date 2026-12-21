@@ -19,7 +19,7 @@ namespace Blockiverse.Gameplay
         // account. No dependence on render distance, camera or the visible light cap.
         public int LightAt(BlockPosition feet)
         {
-            if (World == null || !World.Bounds.Contains(feet)) return 15;
+            if (World == null || !World.Contains(feet)) return 15;
             float time = worldTimeClock != null ? worldTimeClock.NormalizedTime : 0.25f;
             long day = (worldTimeClock != null ? worldTimeClock.TotalElapsedTicks : 0) / WorldConstants.TicksPerDay;
             TryEvaluateEnvironment(feet.Y, out var weather);

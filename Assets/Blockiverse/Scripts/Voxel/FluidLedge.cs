@@ -64,7 +64,7 @@ namespace Blockiverse.Voxel
                 int surfaceY = feet.Y + rise;
                 var surface = new BlockPosition(x, surfaceY, z);
 
-                if (!world.Bounds.Contains(surface))
+                if (!world.Contains(surface))
                     continue;
 
                 if (!HasGroundCollider(world, defs, surface))
@@ -104,7 +104,7 @@ namespace Blockiverse.Voxel
             {
                 var cell = new BlockPosition(landing.X, landing.Y + offset, landing.Z);
 
-                if (!world.Bounds.Contains(cell))
+                if (!world.Contains(cell))
                     return false;
 
                 if (HasGroundCollider(world, defs, cell))

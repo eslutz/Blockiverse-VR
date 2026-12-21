@@ -115,10 +115,10 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.Config.GameMode, Is.EqualTo("survival"));
             Assert.That(controller.Config.Difficulty, Is.EqualTo("normal"));
-            Assert.That(controller.Config.WorldSize, Is.EqualTo("small"));
+            Assert.That(controller.Config.WorldSize, Is.EqualTo("large"));
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
 
-            Assert.That(root.Q<Label>("bv-world-size-value").text, Is.EqualTo("Small (192x192)"));
+            Assert.That(root.Q<Label>("bv-world-size-value"), Is.Null, "worlds stream; there is no size to pick");
             Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Grove"));
             string gameModeText = root.Q<Label>("bv-game-mode-value").text;
             Assert.That(gameModeText, Is.EqualTo(UiText.Get("ui.value.canonical.survival")));
@@ -147,20 +147,9 @@ namespace Blockiverse.Tests.EditMode
                 "Back-cycling from normal lands on easy.");
 
             controller.CycleSelector(2, forward: true);
-            Assert.That(controller.Config.WorldSize, Is.EqualTo("medium"));
-            controller.CycleSelector(2, forward: true);
-            Assert.That(controller.Config.WorldSize, Is.EqualTo("large"));
-            controller.CycleSelector(2, forward: true);
-            Assert.That(controller.Config.WorldSize, Is.EqualTo("x_large"));
-            Assert.That(root.Q<Label>("bv-world-size-value").text, Is.EqualTo("X-Large (512x512)"));
-            controller.CycleSelector(2, forward: true);
-            Assert.That(controller.Config.WorldSize, Is.EqualTo("small"),
-                "World size should wrap small→medium→large→x_large→small.");
-
-            controller.CycleSelector(3, forward: true);
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.FlatBuilder));
 
-            controller.CycleSelector(4, forward: true);
+            controller.CycleSelector(3, forward: true);
             Assert.That(controller.Config.TextureSet, Is.EqualTo("enhanced"));
             Assert.That(root.Q<Label>("bv-texture-set-value").text, Is.EqualTo("Enhanced"));
         }
@@ -241,7 +230,7 @@ namespace Blockiverse.Tests.EditMode
 
             // Survival + builder preset is the second model rule (matrix row 6).
             root.Q<TextField>("bv-name-field").value = "Meadow Home";
-            controller.CycleSelector(3, forward: true);
+            controller.CycleSelector(2, forward: true);
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.FlatBuilder));
             controller.SubmitCreate();
             Assert.That(forwarded, Is.Empty);

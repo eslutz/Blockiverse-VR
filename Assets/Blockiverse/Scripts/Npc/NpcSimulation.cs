@@ -100,7 +100,7 @@ namespace Blockiverse.Npc
                 if (a.furniture >= 16)
                 {
                     var surface = RestPlace.At(a.Feet, a.furniture >> 4);
-                    if (!world.Bounds.Contains(surface) || !Furniture.IsSurface(world.GetBlock(surface)) || ResidentUsing(surface))
+                    if (!world.Contains(surface) || !Furniture.IsSurface(world.GetBlock(surface)) || ResidentUsing(surface))
                         a.furniture &= 15;
                 }
                 a.target = null;
@@ -179,7 +179,7 @@ namespace Blockiverse.Npc
 
         public void Heard(string key, BlockPosition at)
         {
-            if (!profiles.ContainsKey(key) || !world.Bounds.Contains(at)) return;
+            if (!profiles.ContainsKey(key) || !world.Contains(at)) return;
             noise[key] = at;
             noiseExpiry[key] = now + 40;
         }
@@ -244,6 +244,8 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (!a.kind.Hostile()) continue;
+                // ADR 0013: an actor in an unloaded frontier column waits there until it loads.
+                if (!world.Contains(a.Feet) && NearAny(a.Feet, 56)) continue;
                 if (!NearAny(a.Feet, 56) || (!nav.Passable(a.Feet, a.kind.Motion()) &&
                     (a.kind.Motion() != NpcMotion.Walk || !Relocate(a, a.Feet, 2))))
                 {
@@ -257,6 +259,12 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
+                // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
+                if (!world.Contains(a.Feet))
+                {
+                    a.nextDecision = now + 40;
+                    continue;
+                }
                 bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.

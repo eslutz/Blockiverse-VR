@@ -48,7 +48,7 @@ namespace Blockiverse.Npc
 
         bool UnseenSpawn(BlockPosition at, NpcPlayer player, int minimum = 10)
         {
-            if (!world.Bounds.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
+            if (!world.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
                 NearAny(at, minimum)) return false;
             for (int n = 0; n < players.Count; n++)
             {
@@ -174,7 +174,7 @@ namespace Blockiverse.Npc
                 for (int i = 0; i < Math.Min(count, 12); i++)
                 {
                     var mouth = Up(sites.CaveFloors[(start + i) % count]);
-                    if (!world.Bounds.Contains(mouth) || Distance2(player.Feet, mouth) > 32 * 32 ||
+                    if (!world.Contains(mouth) || Distance2(player.Feet, mouth) > 32 * 32 ||
                         LightAt(mouth) is < 2 or > 8) continue;
                     if (GroupAt(K.QuartzwingMoth, mouth, player, 1)) return true;
                 }
@@ -192,7 +192,7 @@ namespace Blockiverse.Npc
                 int z = player.Feet.Z - 24 + (int)(Roll(1862, i) % 49);
                 if (x < 1 || z < 1 || x >= world.Bounds.Width - 1 || z >= world.Bounds.Depth - 1) continue;
                 var perch = new BlockPosition(x, sites.SurfaceY(x, z) + 5, z);
-                if (!world.Bounds.Contains(perch) || sites.InSettlement(perch, 2)) continue;
+                if (!world.Contains(perch) || sites.InSettlement(perch, 2)) continue;
                 var biome = Biome(perch);
                 if (biome == TerrainBiome.Highlands && Morning && !Wet && GroupAt(K.Windcrest, perch, player, 1)) return true;
                 if (biome == TerrainBiome.Tundra && GroupAt(K.Snowkite, perch, player, 1)) return true;

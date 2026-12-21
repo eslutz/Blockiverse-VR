@@ -32,7 +32,7 @@ namespace Blockiverse.Networking
                 return failure;
 
             var world = ResolveWorld();
-            var block = world.Bounds.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
+            var block = world.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
             bool open = Furniture.IsOpen(block);
             bool blocked = open && (Occupied(position) ||
                 Furniture.TryPartner(position, block, out var partner, out _) &&

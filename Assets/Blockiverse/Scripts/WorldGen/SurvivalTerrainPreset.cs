@@ -516,7 +516,7 @@ namespace Blockiverse.WorldGen
         void TryCarveCaveBlock(VoxelWorld world, int[] surfaceHeights, int x, int y, int z, BlockId carveFill)
         {
             var position = new BlockPosition(x, y, z);
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return;
 
             if (y <= WorldConstants.BedrockTopY || y > surfaceHeights[SurfaceIndex(x, z)] - 3)
@@ -654,7 +654,7 @@ namespace Blockiverse.WorldGen
         bool TryPlaceResourceBlock(VoxelWorld world, int[] surfaceHeights, BlockId resource, int x, int y, int z, int minY, int maxY)
         {
             var position = new BlockPosition(x, y, z);
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return false;
 
             if (y < minY || y > maxY || y > surfaceHeights[SurfaceIndex(x, z)] - 3)
@@ -716,7 +716,7 @@ namespace Blockiverse.WorldGen
 
                     // Skip flooded columns (§5.4): trees don't grow under lakes, and planting one
                     // would overwrite the water volume.
-                    if (!world.Bounds.Contains(basePos) || world.GetBlock(basePos) != BlockRegistry.Air)
+                    if (!world.Contains(basePos) || world.GetBlock(basePos) != BlockRegistry.Air)
                         continue;
 
                     vegetation.PlaceBiomeTree(world, basePos, biome);
@@ -754,7 +754,7 @@ namespace Blockiverse.WorldGen
 
                     int surfaceY = surfaceHeights[SurfaceIndex(x, z)];
                     var plantPos = new BlockPosition(x, surfaceY + 1, z);
-                    if (!world.Bounds.Contains(plantPos))
+                    if (!world.Contains(plantPos))
                         continue;
 
                     // Only place on an empty column above a solid surface (don't overwrite trees/structures).
@@ -889,7 +889,7 @@ namespace Blockiverse.WorldGen
                     TerrainBiome biome = biomeMap[SurfaceIndex(x, z)];
                     int surfaceY = surfaceHeights[SurfaceIndex(x, z)];
                     var nodePos = new BlockPosition(x, surfaceY + 1, z);
-                    if (!world.Bounds.Contains(nodePos))
+                    if (!world.Contains(nodePos))
                         continue;
 
                     if (world.GetBlock(nodePos) != BlockRegistry.Air)

@@ -65,7 +65,7 @@ namespace Blockiverse.Npc
             for (int y = -1; y <= 2; y++)
             {
                 var at = Offset(marker, x, y, z);
-                if (!world.Bounds.Contains(at) || !world.HasBlockChange(at)) continue;
+                if (!world.Contains(at) || !world.HasBlockChange(at)) continue;
                 var b = world.GetBlock(at);
                 if (b != BlockRegistry.Glowwick && b != BlockRegistry.LumenLamp &&
                     b != BlockRegistry.Campfire && b != BlockRegistry.SparkFlare) continue;
@@ -144,7 +144,7 @@ namespace Blockiverse.Npc
 
         public NpcResult Request(NpcPlayer player, int id, NpcRequest request)
         {
-            if (player.Bag == null || !world.Bounds.Contains(player.Feet) || request > NpcRequest.Last ||
+            if (player.Bag == null || !world.Contains(player.Feet) || request > NpcRequest.Last ||
                 !profiles.TryGetValue(player.Key, out var p)) return NpcResult.No("Wait for the world to be ready.");
             if (request == NpcRequest.CancelVisit && id == 0 && EligibleSolo(player) && p.visit.Active)
             {
@@ -185,7 +185,7 @@ namespace Blockiverse.Npc
                     return NpcResult.No("Visit the ruined kiln yard with Bram’s task active.");
                 if (player.Bag.CountOf(ItemId.FiredBrick) < 4) return NpcResult.No("Bring four fired bricks.");
                 var hearth = Offset(yard, 0, 0, -2);
-                if (!world.Bounds.Contains(hearth) || Distance2(player.Feet, hearth) > 9 ||
+                if (!world.Contains(hearth) || Distance2(player.Feet, hearth) > 9 ||
                     !nav.Clear(Offset(player.Feet, 0, 1, 0), hearth) ||
                     (world.GetBlock(hearth) != BlockRegistry.ClayKiln &&
                     (world.GetBlock(hearth) != BlockRegistry.Air || RestoreKiln == null || !RestoreKiln(player, hearth))))

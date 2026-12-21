@@ -535,7 +535,7 @@ namespace Blockiverse.Gameplay
 
         void OnRemoteLightningStruck(BlockPosition strike)
         {
-            if (worldManager == null || worldManager.World == null || !worldManager.World.Bounds.Contains(strike) ||
+            if (worldManager == null || worldManager.World == null || !worldManager.World.Contains(strike) ||
                 chunkAuthoritySync == null || !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return;
 

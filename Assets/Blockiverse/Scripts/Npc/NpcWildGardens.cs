@@ -93,7 +93,7 @@ namespace Blockiverse.Npc
                 int x = (int)(DeterministicHash.Hash(world.Seed, i, 0, 0, 1568) % world.Bounds.Width);
                 int z = (int)(DeterministicHash.Hash(world.Seed, i, 0, 0, 1569) % world.Bounds.Depth);
                 var floor = new BlockPosition(x, sites.SurfaceY(x, z), z);
-                if (!world.Bounds.Contains(Up(floor)) || sites.InSettlement(floor, 3) || Distance2(floor, spawn) < 100) continue;
+                if (!world.Contains(Up(floor)) || sites.InSettlement(floor, 3) || Distance2(floor, spawn) < 100) continue;
                 var biome = (TerrainBiome)biomes.BiomeIndexAt(x, z);
                 var block = At(world, floor);
                 var water = At(world, Up(floor));

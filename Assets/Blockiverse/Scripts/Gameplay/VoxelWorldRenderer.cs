@@ -650,6 +650,29 @@ namespace Blockiverse.Gameplay
         // collider rebake for the chunk becomes a no-op via the missing-object guard in
         // ProcessNext*ColliderRebuild, and is removed from the pending sets so a later edit can
         // re-enqueue it cleanly.
+        /// <summary>ADR 0013: a frontier column was loaded; mesh it and refresh its borders.</summary>
+        public void FrontierColumnLoaded(int chunkX, int chunkZ)
+        {
+            EnsureConfigured();
+            rebuildQueue.MarkColumn(chunkX, chunkZ);
+            RefreshStats();
+        }
+
+        /// <summary>ADR 0013: a frontier column was dropped; release its chunk objects.</summary>
+        public void FrontierColumnUnloaded(int chunkX, int chunkZ)
+        {
+            if (world == null) return;
+            int layers = ChunkCount(world.Bounds.Height);
+            for (int y = 0; y < layers; y++)
+            {
+                var chunk = new ChunkCoordinate(chunkX, y, chunkZ);
+                rebuildQueue?.ClearDirty(chunk);
+                initialMeshes.Remove(chunk);
+                ReleaseChunkObject(chunk);
+            }
+            RefreshStats();
+        }
+
         void ReleaseChunkObject(ChunkCoordinate chunk)
         {
             if (chunkTriangleCounts.TryGetValue(chunk, out int previousTriangleCount))
@@ -990,7 +1013,7 @@ namespace Blockiverse.Gameplay
         public bool TryGetHitBlock(RaycastHit hit, out BlockPosition position)
         {
             position = CreativeInteractionController.ComputeHitBlockPosition(hit.point, hit.normal);
-            return world != null && world.Bounds.Contains(position);
+            return world != null && world.Contains(position);
         }
     }
 }

@@ -250,7 +250,7 @@ namespace Blockiverse.Gameplay
         {
             surface = BlockiverseSurfaceFamily.Soil;
             var ground = new BlockPosition(x, floorY, z);
-            if (!world.Bounds.Contains(ground))
+            if (!world.Contains(ground))
                 return false;
             BlockId block = world.GetBlock(ground);
             if (!registry.TryGet(block, out BlockDefinition definition) || !definition.HasGroundCollider)
@@ -258,7 +258,7 @@ namespace Blockiverse.Gameplay
 
             int feetY = Mathf.FloorToInt(contact.y);
             var feet = new BlockPosition(x, feetY, z);
-            if (feetY > floorY && world.Bounds.Contains(feet))
+            if (feetY > floorY && world.Contains(feet))
             {
                 BlockId cover = world.GetBlock(feet);
                 if (cover == BlockRegistry.FallenLeaves || cover == BlockRegistry.MossCarpet ||

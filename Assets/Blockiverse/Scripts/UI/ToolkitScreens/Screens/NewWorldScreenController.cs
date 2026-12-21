@@ -24,7 +24,6 @@ namespace Blockiverse.UI
         {
             "bv-game-mode",
             "bv-difficulty",
-            "bv-world-size",
             "bv-world-preset",
             "bv-texture-set",
         };
@@ -33,7 +32,6 @@ namespace Blockiverse.UI
         {
             (config, forward) => config.CycleGameMode(forward),
             (config, forward) => config.CycleDifficulty(forward),
-            (config, forward) => config.CycleWorldSize(forward),
             (config, forward) => config.CycleWorldPreset(forward),
             (config, forward) => config.CycleTextureSet(forward),
         };
@@ -42,7 +40,6 @@ namespace Blockiverse.UI
         {
             config => config.GameMode,
             config => config.Difficulty,
-            config => config.WorldSize,
             config => config.WorldPreset,
             config => config.TextureSet,
         };

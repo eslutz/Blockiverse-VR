@@ -2175,6 +2175,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110321831215115
+  - m_Id: 43499276741722112
+    m_Key: ui.status.world.edge_near
+    m_Metadata:
+      m_Items:
+      - rid: 7453110416461266944
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -3914,3 +3919,7 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Arrange HUD in Comfort settings.
+    - rid: 7453110416461266944
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: Subtitle shown when the player comes within about fifty blocks of the edge of the world, which lies 8,192 blocks from where the world began. Gentle and in the voice of the world rather than a system warning. Full sentence with a period.

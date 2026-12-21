@@ -150,7 +150,7 @@ namespace Blockiverse.Networking
         {
             claim = default;
             var world = worldManager.World;
-            if (respawning.Contains(id) || resting.ContainsKey(id) || !world.Bounds.Contains(p) ||
+            if (respawning.Contains(id) || resting.ContainsKey(id) || !world.Contains(p) ||
                 !WithinStationReach(id, p) || !TryResolveClientWorldPosition(id, out var head) ||
                 !NpcNavigation.Clear(world, worldManager.Registry, ToBlockPosition(head), p)) return false;
             var block = world.GetBlock(p);

@@ -24,6 +24,16 @@ namespace Blockiverse.Gameplay
         // the O(1) answer for the forest FLOOR, which is most of the calls.
         readonly float[] canopyTransmittance;
 
+        // ADR 0013: frontier chunk columns keep their own 16x16 profile, built when the
+        // column loads and dropped when it unloads. The core arrays above are unchanged.
+        sealed class Profile
+        {
+            public readonly int[] Blocker = new int[256], Opaque = new int[256], LowestCanopy = new int[256];
+            public readonly float[] Transmittance = new float[256];
+        }
+        readonly System.Collections.Generic.Dictionary<long, Profile> frontier = new();
+        static long Key(int cx, int cz) => (long)cx << 32 | (uint)cz;
+
         /// <summary>
         /// The share of skylight that reaches a cell no matter how much canopy is above it.
         /// </summary>
@@ -89,8 +99,70 @@ namespace Blockiverse.Gameplay
 
         // True when no light-blocking block sits strictly above the cell (matches the legacy
         // column walk in VoxelLightSampler.HasSkyAccess).
-        public bool HasSkyAccess(BlockPosition position) =>
-            highestBlockerY[Index(position.X, position.Z)] <= position.Y;
+        public bool HasSkyAccess(BlockPosition position)
+        {
+            int index = Locate(position.X, position.Z, out var profile);
+            if (profile != null) return profile.Blocker[index] <= position.Y;
+            return index < 0 || highestBlockerY[index] <= position.Y;
+        }
+
+        /// <summary>Scans a newly loaded frontier column. Call after its blocks are in the world.</summary>
+        public void LoadColumn(int chunkX, int chunkZ)
+        {
+            var profile = new Profile();
+            frontier[Key(chunkX, chunkZ)] = profile;
+            for (int z = 0; z < 16; z++)
+            for (int x = 0; x < 16; x++)
+                ScanColumn(chunkX * 16 + x, chunkZ * 16 + z);
+        }
+
+        public void UnloadColumn(int chunkX, int chunkZ) => frontier.Remove(Key(chunkX, chunkZ));
+
+        // Core index, or a frontier profile and its index. -1 with no profile when the
+        // column is not loaded at all: such a column reads as open sky.
+        int Locate(int x, int z, out Profile profile)
+        {
+            profile = null;
+            if (x >= 0 && z >= 0 && x < world.Bounds.Width && z < world.Bounds.Depth)
+                return x + world.Bounds.Width * z;
+            if (frontier.Count > 0 && frontier.TryGetValue(Key(x >> 4, z >> 4), out profile))
+                return (x & 15) | (z & 15) << 4;
+            return -1;
+        }
+
+        void Read(int x, int z, out int top, out int opaque, out int lowest, out float transmittance)
+        {
+            int index = Locate(x, z, out var profile);
+            if (profile != null)
+            {
+                top = profile.Blocker[index]; opaque = profile.Opaque[index];
+                lowest = profile.LowestCanopy[index]; transmittance = profile.Transmittance[index];
+            }
+            else if (index >= 0)
+            {
+                top = highestBlockerY[index]; opaque = highestOpaqueY[index];
+                lowest = lowestCanopyY[index]; transmittance = canopyTransmittance[index];
+            }
+            else
+            {
+                top = -1; opaque = -1; lowest = int.MinValue; transmittance = 1.0f;
+            }
+        }
+
+        void Write(int x, int z, int top, int opaque, int lowest, float transmittance)
+        {
+            int index = Locate(x, z, out var profile);
+            if (profile != null)
+            {
+                profile.Blocker[index] = top; profile.Opaque[index] = opaque;
+                profile.LowestCanopy[index] = lowest; profile.Transmittance[index] = transmittance;
+            }
+            else if (index >= 0)
+            {
+                highestBlockerY[index] = top; highestOpaqueY[index] = opaque;
+                lowestCanopyY[index] = lowest; canopyTransmittance[index] = transmittance;
+            }
+        }
 
         // Applies a block change to the map; returns true when the column's sky PROFILE moved —
         // not just the topmost blocker, but the opaque top or the canopy transmittance beneath it
@@ -99,24 +171,20 @@ namespace Blockiverse.Gameplay
         // beneath it sees, so the top alone under-reports which columns need a full rebuild.
         public bool ApplyChange(BlockChange change, out int previousTop, out int newTop)
         {
-            int index = Index(change.Position.X, change.Position.Z);
-            previousTop = highestBlockerY[index];
-            int previousOpaqueTop = highestOpaqueY[index];
-            int previousLowestCanopy = lowestCanopyY[index];
-            float previousTransmittance = canopyTransmittance[index];
+            int x = change.Position.X, z = change.Position.Z;
+            Read(x, z, out previousTop, out int previousOpaqueTop, out int previousLowestCanopy, out float previousTransmittance);
 
             // Rescans the whole column rather than nudging the top incrementally. The column is at
             // most WorldMaxY tall and edits happen at player rate, so the cost is irrelevant, and
             // the incremental form has values to keep consistent (top, opaque top, canopy profile)
             // where a missed case is a lighting artefact nobody traces back to a block placement.
-            ScanColumn(change.Position.X, change.Position.Z);
+            ScanColumn(x, z);
 
-            newTop = highestBlockerY[index];
-
+            Read(x, z, out newTop, out int opaqueTop, out int lowestCanopy, out float transmittance);
             return newTop != previousTop
-                || highestOpaqueY[index] != previousOpaqueTop
-                || lowestCanopyY[index] != previousLowestCanopy
-                || canopyTransmittance[index] != previousTransmittance;
+                || opaqueTop != previousOpaqueTop
+                || lowestCanopy != previousLowestCanopy
+                || transmittance != previousTransmittance;
         }
 
         /// <summary>How much skylight reaches a cell, 0..1. 1 is open sky.
@@ -142,12 +210,11 @@ namespace Blockiverse.Gameplay
         /// the crown's own extent.</summary>
         public float SkyTransmittance(BlockPosition position)
         {
-            int index = Index(position.X, position.Z);
+            Read(position.X, position.Z, out int top, out int opaqueTop, out int lowestCanopy, out float columnTransmittance);
 
-            if (position.Y < highestOpaqueY[index])
+            if (position.Y < opaqueTop)
                 return 0.0f;
 
-            int top = highestBlockerY[index];
             if (position.Y >= top)
                 return 1.0f;
 
@@ -157,8 +224,8 @@ namespace Blockiverse.Gameplay
             // floor exists to fix — came back as the bare product while cells inside the crown
             // came back floored. The ground under a tree was unlit and the tree's own interior was
             // fine, which is precisely backwards. Compute the product, then floor once.
-            if (position.Y < lowestCanopyY[index])
-                return WithDiffuseFloor(canopyTransmittance[index]);
+            if (position.Y < lowestCanopy)
+                return WithDiffuseFloor(columnTransmittance);
 
             float product = 1.0f;
 
@@ -202,7 +269,7 @@ namespace Blockiverse.Gameplay
         // One pass per column, computing every value together so they cannot disagree.
         void ScanColumn(int x, int z)
         {
-            int index = Index(x, z);
+            if (!world.Contains(new BlockPosition(x, 0, z))) return;
             int top = -1;
             int opaqueTop = -1;
             int lowestCanopy = int.MaxValue;
@@ -229,22 +296,17 @@ namespace Blockiverse.Gameplay
                 transmittance *= definition.LightTransmission;
             }
 
-            highestBlockerY[index] = top;
-            highestOpaqueY[index] = opaqueTop;
-            lowestCanopyY[index] = lowestCanopy == int.MaxValue ? int.MinValue : lowestCanopy;
-            canopyTransmittance[index] = transmittance;
+            Write(x, z, top, opaqueTop, lowestCanopy == int.MaxValue ? int.MinValue : lowestCanopy, transmittance);
         }
 
         // Cells below both opaque tops are dark before and after this edit. Even a
         // change beneath a higher roof can interrupt a horizontal probe at the edit.
         public int ApplyChangeAndGetLowestAffectedY(BlockChange change)
         {
-            int index = Index(change.Position.X, change.Position.Z);
-            int previousOpaque = highestOpaqueY[index];
+            Read(change.Position.X, change.Position.Z, out _, out int previousOpaque, out _, out _);
             ApplyChange(change, out _, out _);
-            return Math.Max(0, Math.Min(change.Position.Y, Math.Min(previousOpaque, highestOpaqueY[index])));
+            Read(change.Position.X, change.Position.Z, out _, out int opaque, out _, out _);
+            return Math.Max(0, Math.Min(change.Position.Y, Math.Min(previousOpaque, opaque)));
         }
-
-        int Index(int x, int z) => x + world.Bounds.Width * z;
     }
 }

@@ -70,7 +70,15 @@ namespace Blockiverse.Voxel
 
         const int Shift = 4, Edge = 1 << Shift, Mask = Edge - 1, CellsPerChunk = Edge * Edge * Edge;
         readonly Chunk[] chunks;
-        readonly int chunksX, chunksZ;
+        readonly int chunksX, chunksY, chunksZ;
+
+        // ADR 0013 step 3: chunk columns beyond the generated core, keyed by chunk
+        // column. Only loaded columns exist; everything else is outside the world.
+        readonly Dictionary<long, Chunk[]> frontier = new();
+        long lastKey = long.MinValue;
+        Chunk[] lastColumn;
+
+        static long ColumnKey(int cx, int cz) => (long)cx << 32 | (uint)cz;
         // Sparse and derived. No scan of the world when a resident changes shifts.
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
@@ -109,7 +117,7 @@ namespace Blockiverse.Voxel
             Seed = seed;
             chunksX = (bounds.Width + Mask) >> Shift;
             chunksZ = (bounds.Depth + Mask) >> Shift;
-            int chunksY = (bounds.Height + Mask) >> Shift;
+            chunksY = (bounds.Height + Mask) >> Shift;
             chunks = new Chunk[checked(chunksX * chunksY * chunksZ)];
         }
 
@@ -122,9 +130,181 @@ namespace Blockiverse.Voxel
 
         public BlockId GetBlock(BlockPosition position)
         {
-            EnsureInBounds(position);
-            var chunk = chunks[ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift)];
+            var store = Store(position, out int index);
+            var chunk = store[index];
             return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+        }
+
+        /// <summary>Whether a position is part of the live world: inside the generated core, or in
+        /// a loaded frontier column. Use this, not <see cref="Bounds"/>, to validate a position.</summary>
+        public bool Contains(BlockPosition position)
+        {
+            if (Bounds.Contains(position)) return true;
+            if (frontier.Count == 0 || position.Y < 0 || position.Y >= Bounds.Height) return false;
+            return Column(position.X >> Shift, position.Z >> Shift) != null;
+        }
+
+        public bool HasFrontier => frontier.Count > 0;
+
+        /// <summary>ADR 0013: whether this peer runs the environment simulation in frontier columns.
+        /// A client does not; the host simulates them and broadcasts what changed, because peers
+        /// load different columns at different times and could not stay in lockstep there.</summary>
+        public bool SimulatesFrontier { get; set; } = true;
+
+        /// <summary>Whether the environment simulation should act on a position on this peer.</summary>
+        public bool Simulates(BlockPosition position) =>
+            Bounds.Contains(position) || SimulatesFrontier && Contains(position);
+        public int FrontierColumnCount => frontier.Count;
+
+        public bool IsFrontierColumnLoaded(int chunkX, int chunkZ) => Column(chunkX, chunkZ) != null;
+
+        /// <summary>Loaded frontier columns as chunk coordinates (x, z).</summary>
+        public IEnumerable<(int x, int z)> FrontierColumns()
+        {
+            foreach (long key in frontier.Keys) yield return ((int)(key >> 32), (int)key);
+        }
+
+        /// <summary>Whether a chunk column lies wholly outside the core, so it can be a frontier column.</summary>
+        public bool IsOutsideCore(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            return x0 + Edge <= 0 || z0 + Edge <= 0 || x0 >= Bounds.Width || z0 >= Bounds.Depth;
+        }
+
+        /// <summary>Adds an empty (all air) frontier column, ready to be generated into.</summary>
+        public void LoadFrontierColumn(int chunkX, int chunkZ)
+        {
+            if (!IsOutsideCore(chunkX, chunkZ))
+                throw new ArgumentOutOfRangeException(nameof(chunkX), "A frontier column cannot overlap the core.");
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!frontier.ContainsKey(key)) frontier[key] = new Chunk[chunksY];
+            lastKey = long.MinValue;
+        }
+
+        /// <summary>Moves a generated column out of <paramref name="source"/> (usually a scratch world
+        /// built on a worker thread) into this world, replacing any column already loaded there.
+        /// No change events fire; callers refresh meshes, light and navigation for the column.</summary>
+        public void AdoptFrontierColumn(VoxelWorld source, int chunkX, int chunkZ)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (source.Bounds.Height != Bounds.Height) throw new ArgumentException("Heights differ.", nameof(source));
+            if (!IsOutsideCore(chunkX, chunkZ))
+                throw new ArgumentOutOfRangeException(nameof(chunkX), "A frontier column cannot overlap the core.");
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!source.frontier.Remove(key, out var column))
+                throw new ArgumentException("The source has no such column.", nameof(source));
+            source.lastKey = long.MinValue;
+            UnloadFrontierColumn(chunkX, chunkZ);
+            frontier[key] = column;
+            lastKey = long.MinValue;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            for (int cy = 0; cy < column.Length; cy++)
+            {
+                var chunk = column[cy];
+                if (chunk == null) continue;
+                bool any = false;
+                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]);
+                if (!any) continue;
+                for (int local = 0; local < CellsPerChunk; local++)
+                {
+                    if (!RestPlace(chunk.Get(local))) continue;
+                    restPlaces.Add(new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask)));
+                }
+            }
+        }
+
+        /// <summary>Drops a frontier column's blocks. Edits stay in the changed-block set and
+        /// per-block state stays recorded, so a save still has them and they can be reapplied.</summary>
+        public bool UnloadFrontierColumn(int chunkX, int chunkZ)
+        {
+            if (!frontier.Remove(ColumnKey(chunkX, chunkZ))) return false;
+            lastKey = long.MinValue;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
+            return true;
+        }
+
+        /// <summary>Writes the recorded edits inside a loaded frontier column back over its freshly
+        /// generated blocks, without events and without touching the change log or block state.
+        /// A column regenerates exactly, so this restores it as the player left it.</summary>
+        public int ReapplyChanges(int chunkX, int chunkZ)
+        {
+            var column = Column(chunkX, chunkZ);
+            if (column == null || changedBlocks.Count == 0) return 0;
+            int applied = 0;
+            List<BlockChange> corrected = null;
+            foreach (var change in changedBlocks.Values)
+            {
+                var p = change.Position;
+                if (p.X >> Shift != chunkX || p.Z >> Shift != chunkZ || p.Y < 0 || p.Y >= Bounds.Height) continue;
+                ref var chunk = ref column[p.Y >> Shift];
+                int local = Local(p.X, p.Y, p.Z);
+                BlockId generated = chunk == null ? BlockRegistry.Air : chunk.Get(local);
+                // An edit loaded from a save or the wire before its column existed carries a
+                // placeholder previous block. The regenerated terrain is the true one.
+                if (change.PreviousBlock != generated)
+                    (corrected ??= new List<BlockChange>()).Add(new BlockChange(p, generated, change.NewBlock));
+                if (generated == change.NewBlock) continue;
+                chunk ??= new Chunk(BlockRegistry.Air);
+                chunk.Set(local, change.NewBlock);
+                if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
+                applied++;
+            }
+            if (corrected != null)
+                foreach (var change in corrected)
+                {
+                    if (change.PreviousBlock == change.NewBlock) changedBlocks.Remove(change.Position);
+                    else changedBlocks[change.Position] = change;
+                }
+            return applied;
+        }
+
+        /// <summary>Records an edit for a frontier position whose column is not loaded (a saved or
+        /// replicated edit). It is applied when the column loads.</summary>
+        public void RecordUnloadedChange(BlockPosition position, BlockId block)
+        {
+            if (Contains(position) || !Bounds.WithinLimit(position))
+                throw new ArgumentOutOfRangeException(nameof(position), "Only for unloaded frontier positions.");
+            // The previous block is unknown until the column generates; the sentinel never
+            // matches a real block, so no merge can mistake the edit for a no-op.
+            if (changedBlocks.TryGetValue(position, out var existing))
+                changedBlocks[position] = new BlockChange(position, existing.PreviousBlock, block);
+            else
+                changedBlocks[position] = new BlockChange(position, UnknownBlock, block);
+            blockStates.Remove(position);
+        }
+
+        /// <summary>Stands in for the previous block of an edit whose column has not generated.</summary>
+        public static readonly BlockId UnknownBlock = new(int.MaxValue);
+
+        Chunk[] Column(int cx, int cz)
+        {
+            long key = ColumnKey(cx, cz);
+            if (key == lastKey) return lastColumn;
+            frontier.TryGetValue(key, out var column);
+            lastKey = key;
+            lastColumn = column;
+            return column;
+        }
+
+        // The array and slot that hold the chunk for a position. Throws outside the world.
+        Chunk[] Store(BlockPosition position, out int index)
+        {
+            if (Bounds.Contains(position))
+            {
+                index = ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift);
+                return chunks;
+            }
+            if (position.Y >= 0 && position.Y < Bounds.Height && frontier.Count > 0)
+            {
+                var column = Column(position.X >> Shift, position.Z >> Shift);
+                if (column != null)
+                {
+                    index = position.Y >> Shift;
+                    return column;
+                }
+            }
+            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
         }
 
         /// <summary>Per-block state bits (save schema v1), or BlockState.Default.</summary>
@@ -175,18 +355,17 @@ namespace Blockiverse.Voxel
 
         bool WriteCell(BlockPosition position, BlockId block, bool trackChange, out BlockChange change)
         {
-            EnsureInBounds(position);
 
-            int index = ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift);
+            var store = Store(position, out int index);
             int local = Local(position.X, position.Y, position.Z);
-            var chunk = chunks[index];
+            var chunk = store[index];
             BlockId previous = chunk == null ? BlockRegistry.Air : chunk.Get(local);
 
             change = new BlockChange(position, previous, block);
             if (previous == block)
                 return false;
 
-            if (chunk == null) chunks[index] = chunk = new Chunk(BlockRegistry.Air);
+            if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
             chunk.Set(local, block);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
@@ -300,17 +479,20 @@ namespace Blockiverse.Voxel
         {
             int chunkSize = ChunkSize;
             int startX = chunk.X * chunkSize;
-            int startY = chunk.Y * chunkSize;
+            int startY = Math.Max(0, chunk.Y * chunkSize);
             int startZ = chunk.Z * chunkSize;
-            int endX = Math.Min(startX + chunkSize, Bounds.Width);
-            int endY = Math.Min(startY + chunkSize, Bounds.Height);
-            int endZ = Math.Min(startZ + chunkSize, Bounds.Depth);
+            int endY = Math.Min(chunk.Y * chunkSize + chunkSize, Bounds.Height);
 
             for (int y = startY; y < endY; y++)
-            for (int z = startZ; z < endZ; z++)
-            for (int x = startX; x < endX; x++)
+            for (int z = startZ; z < startZ + chunkSize; z++)
+            for (int x = startX; x < startX + chunkSize; x++)
             {
-                var stored = chunks[ChunkIndex(x >> Shift, y >> Shift, z >> Shift)];
+                Chunk stored = null;
+                var cell = new BlockPosition(x, y, z);
+                if (Bounds.Contains(cell))
+                    stored = chunks[ChunkIndex(x >> Shift, y >> Shift, z >> Shift)];
+                else if (frontier.Count > 0)
+                    stored = Column(x >> Shift, z >> Shift)?[y >> Shift];
                 if (stored == null || stored.Cells == null && stored.Palette[0] == BlockRegistry.Air)
                 {
                     // Skip the rest of this storage chunk's row.
@@ -330,8 +512,8 @@ namespace Blockiverse.Voxel
 
         void EnsureInBounds(BlockPosition position)
         {
-            if (!Bounds.Contains(position))
-                throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside world bounds: {position}");
+            if (!Contains(position))
+                throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
         }
     }
 

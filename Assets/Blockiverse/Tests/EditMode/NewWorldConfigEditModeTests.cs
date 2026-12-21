@@ -15,7 +15,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(config.Name, Is.EqualTo("New World"));
             Assert.That(config.GameMode, Is.EqualTo("survival"));
             Assert.That(config.Difficulty, Is.EqualTo("normal"));
-            Assert.That(config.WorldSize, Is.EqualTo("small"));
+            Assert.That(config.WorldSize, Is.EqualTo("large"), "worlds stream past a fixed large core");
             Assert.That(config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
             Assert.That(GetStringProperty(config, "TextureSet"), Is.EqualTo("grove"));
             Assert.That(config.Seed, Is.EqualTo(918273645UL));
@@ -37,14 +37,6 @@ namespace Blockiverse.Tests.EditMode
             config.CycleDifficulty();
             Assert.That(config.Difficulty, Is.EqualTo("easy"));
 
-            config.CycleWorldSize();
-            Assert.That(config.WorldSize, Is.EqualTo("medium"));
-            config.CycleWorldSize();
-            Assert.That(config.WorldSize, Is.EqualTo("large"));
-            config.CycleWorldSize();
-            Assert.That(config.WorldSize, Is.EqualTo("x_large"));
-            config.CycleWorldSize();
-            Assert.That(config.WorldSize, Is.EqualTo("small"), "World size should wrap small→medium→large→x_large→small.");
             config.CycleWorldPreset();
             Assert.That(config.WorldPreset, Is.EqualTo(WorldPresetIds.FlatBuilder));
             config.CycleWorldPreset();

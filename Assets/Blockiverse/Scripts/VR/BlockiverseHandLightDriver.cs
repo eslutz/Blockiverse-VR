@@ -157,7 +157,7 @@ namespace Blockiverse.VR
 
             BlockPosition cell = CreativeInteractionController.ToBlockPosition(worldPosition);
 
-            if (!world.Bounds.Contains(cell))
+            if (!world.Contains(cell))
                 return 1.0f;
 
             // Sky occlusion is owned by the simulation, not the renderer, so this no longer

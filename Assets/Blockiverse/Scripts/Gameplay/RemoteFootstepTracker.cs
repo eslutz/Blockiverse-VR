@@ -41,7 +41,7 @@ namespace Blockiverse.Gameplay
             Vector3 head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
             foot = new Vector3(head.x, pose.RootPosition.y, head.z);
             const float range = BlockiverseAudioCuePlayer.FootstepDistanceMeters;
-            bool inWorld = foot.x >= 0 && foot.x < world.Bounds.Width && foot.z >= 0 && foot.z < world.Bounds.Depth &&
+            bool inWorld = world.Contains(new BlockPosition(Mathf.FloorToInt(foot.x), 0, Mathf.FloorToInt(foot.z))) &&
                 foot.y >= 0 && foot.y <= world.Bounds.Height + FloorTolerance;
             if (!inWorld || !float.IsFinite(listener.sqrMagnitude) || (listener - foot).sqrMagnitude >= range * range ||
                 Mathf.Abs(foot.y - Mathf.Round(foot.y)) > FloorTolerance)

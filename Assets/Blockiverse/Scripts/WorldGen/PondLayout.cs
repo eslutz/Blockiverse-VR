@@ -79,7 +79,7 @@ namespace Blockiverse.WorldGen
                 void Put(int dy, BlockId b)
                 {
                     var p = new BlockPosition(x, c.Y + dy, z);
-                    if (w.Bounds.Contains(p)) w.SetBlock(p, b, trackChange: false);
+                    if (w.Contains(p)) w.SetBlock(p, b, trackChange: false);
                 }
 
                 int surface = sites.SurfaceY(x, z);

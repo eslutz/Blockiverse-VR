@@ -13,13 +13,11 @@ namespace Blockiverse.UI
 
         static readonly string[] GameModeOptions = { "survival", "creative" };
         static readonly string[] DifficultyOptions = { "easy", "normal", "hard" };
-        static readonly string[] WorldSizeOptions = { "small", "medium", "large", "x_large" };
         static readonly string[] WorldPresetOptions = WorldPresetIds.MenuOptions;
         static readonly string[] TextureSetOptions = BlockTextureSetIds.MenuOptions;
 
         int gameModeIndex = 0;     // survival
         int difficultyIndex = 1;   // normal
-        int worldSizeIndex = 0;    // small (192×192)
         int worldPresetIndex = 0;  // WorldPresetIds.SurvivalTerrain
         int textureSetIndex = 0;   // BlockTextureSetIds.Default
 
@@ -33,7 +31,10 @@ namespace Blockiverse.UI
 
         public string GameMode => GameModeOptions[gameModeIndex];
         public string Difficulty => DifficultyOptions[difficultyIndex];
-        public string WorldSize => WorldSizeOptions[worldSizeIndex];
+        // ADR 0013: worlds stream past their core, so there is no size to choose. Every new world
+        // gets the large core, which holds both towns, and the land beyond it streams in.
+        public const string CoreSize = "large";
+        public string WorldSize => CoreSize;
         public string WorldPreset => WorldPresetOptions[worldPresetIndex];
         public string TextureSet => TextureSetOptions[textureSetIndex];
 
@@ -52,7 +53,6 @@ namespace Blockiverse.UI
 
         public void CycleGameMode(bool forward = true) => gameModeIndex = Step(gameModeIndex, GameModeOptions.Length, forward);
         public void CycleDifficulty(bool forward = true) => difficultyIndex = Step(difficultyIndex, DifficultyOptions.Length, forward);
-        public void CycleWorldSize(bool forward = true) => worldSizeIndex = Step(worldSizeIndex, WorldSizeOptions.Length, forward);
         public void CycleWorldPreset(bool forward = true) => worldPresetIndex = Step(worldPresetIndex, WorldPresetOptions.Length, forward);
         public void CycleTextureSet(bool forward = true) => textureSetIndex = Step(textureSetIndex, TextureSetOptions.Length, forward);
 

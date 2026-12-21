@@ -16,7 +16,7 @@ namespace Blockiverse.Voxel
             for (int dx = -1; dx <= 0; dx++)
             {
                 var cell = new BlockPosition(x + dx, y, z + dz);
-                if (!world.Bounds.Contains(cell)) continue;
+                if (!world.Contains(cell)) continue;
                 var id = world.GetBlock(cell);
                 if (!FluidBlocks.TryGetFamily(id, out var other)) continue;
                 if (other != family || FluidBlocks.IsSource(id)) return 1;
@@ -27,7 +27,7 @@ namespace Blockiverse.Voxel
                 if (!world.HasFlowField || level >= max) return 1;
                 if (level == 0) level = 1;
                 var above = new BlockPosition(cell.X, y + 1, cell.Z);
-                if (world.Bounds.Contains(above) && FluidBlocks.IsFluid(world.GetBlock(above))) return 1;
+                if (world.Contains(above) && FluidBlocks.IsFluid(world.GetBlock(above))) return 1;
                 best = Math.Max(level, best);
             }
             return best == 0 ? 1f : (best + .5f) / (max + .5f);
@@ -36,7 +36,7 @@ namespace Blockiverse.Voxel
         public static float WorldY(VoxelWorld world, BlockPosition top, float x, float z)
         {
             float rim = top.Y + 1f;
-            if (world == null || !world.Bounds.Contains(top)) return rim;
+            if (world == null || !world.Contains(top)) return rim;
             BlockId id = world.GetBlock(top);
             if (!FluidBlocks.IsFlow(id) || !world.HasFlowField ||
                 !FluidBlocks.TryGetFamily(id, out FluidFamily family)) return rim;
@@ -58,7 +58,7 @@ namespace Blockiverse.Voxel
             out FluidFamily family)
         {
             family = default;
-            if (world == null || !world.Bounds.Contains(cell) ||
+            if (world == null || !world.Contains(cell) ||
                 !FluidBlocks.TryGetFamily(world.GetBlock(cell), out var candidate) ||
                 !(y >= cell.Y && y < WorldY(world, cell, x, z))) return false;
             family = candidate;

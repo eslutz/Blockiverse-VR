@@ -206,7 +206,7 @@ namespace Blockiverse.Gameplay
             if (!FluidSubmersion.TryFindSurfaceCellY(world, cell, family, 3, out int y))
                 return true;
             var air = new BlockPosition(cell.X, y + 1, cell.Z);
-            if (!world.Bounds.Contains(air) || world.GetBlock(air) != BlockRegistry.Air ||
+            if (!world.Contains(air) || world.GetBlock(air) != BlockRegistry.Air ||
                 (rain && !WeatherExposure.Sample(world, air).IsOpen))
                 return true;
 

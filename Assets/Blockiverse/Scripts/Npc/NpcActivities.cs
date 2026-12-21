@@ -184,7 +184,7 @@ namespace Blockiverse.Npc
                 for (int dy = -1; dy <= 0; dy++)
                 {
                     var p = Offset(feet, dx, dy, dz);
-                    if (!world.Bounds.Contains(p)) continue;
+                    if (!world.Contains(p)) continue;
                     var b = world.GetBlock(p);
                     if (b != BlockRegistry.Freshwater && b != BlockRegistry.Brine) continue;
                     water = p;

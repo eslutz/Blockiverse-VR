@@ -449,14 +449,14 @@ namespace Blockiverse.VR
                 payload.Append("\"headCell\":").Append(BlockPositionJson(headCell));
                 payload.Append(',');
                 AppendBool(payload, "underground", worldManager.IsHeadUnderground(head.transform.position));
-                if (worldManager.World.Bounds.Contains(headCell))
+                if (worldManager.World.Contains(headCell))
                 {
                     payload.Append(',');
                     AppendString(payload, "headCellBlock", BlockName(worldManager.World.GetBlock(headCell)));
                 }
 
                 var feetCell = new BlockPosition(headCell.X, Mathf.Max(0, headCell.Y - 2), headCell.Z);
-                if (worldManager.World.Bounds.Contains(feetCell))
+                if (worldManager.World.Contains(feetCell))
                 {
                     payload.Append(',');
                     payload.Append("\"feetCell\":").Append(BlockPositionJson(feetCell));

@@ -24,7 +24,7 @@ namespace Blockiverse.Gameplay
             if (motion is NpcMotion.FreshBank or NpcMotion.BrineBank or NpcMotion.Shorebird)
             {
                 // An amphibian uses one rig on the bank and in the pond.
-                ashore = world != null && world.Bounds.Contains(next.Feet) &&
+                ashore = world != null && world.Contains(next.Feet) &&
                     !FluidBlocks.IsFluid(world.GetBlock(next.Feet));
                 if (ashore) return 0;
                 if (motion == NpcMotion.Shorebird) return .62f;

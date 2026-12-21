@@ -254,7 +254,7 @@ namespace Blockiverse.Npc
                     !p.RelationshipsValid(day) || (p.gardenProgress & ~7) != 0 ||
                     p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount ||
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
-                    (p.completed & ~p.accepted) != 0 || !bounds.Contains(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
+                    (p.completed & ~p.accepted) != 0 || !bounds.WithinLimit(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
                     p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
             }
             foreach (var bed in gardens)
@@ -270,7 +270,7 @@ namespace Blockiverse.Npc
                     (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Last ||
                     !RestPlace.Valid(a.furniture, a.kind) ||
                     !a.workshop.Valid(a.kind, day) ||
-                    !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
+                    !bounds.WithinLimit(a.Feet) || !bounds.WithinLimit(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
                     a.restUntil < 0 || a.endTrip < 0 || a.fedDay < -1 || a.fedDay > day || a.gatheredDay < -1 ||
                     a.gatheredDay > day || a.birthDay < -1 || a.birthDay > day || a.pairedDay > day ||
                     a.dueDay < -1 || a.dueDay > day + 1 || (a.dueDay != -1 && (!a.Tamed || a.young)) ||

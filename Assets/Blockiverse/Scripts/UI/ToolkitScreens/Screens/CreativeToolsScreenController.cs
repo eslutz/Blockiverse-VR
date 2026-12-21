@@ -396,7 +396,7 @@ namespace Blockiverse.UI
             if (!TryGetRegion(out BlockPosition min, out BlockPosition max) || !CanEdit(out VoxelWorld world))
                 return;
 
-            if (!lastTarget.HasValue || !world.Bounds.Contains(lastTarget.Value))
+            if (!lastTarget.HasValue || !world.Contains(lastTarget.Value))
             {
                 SetStatus(UiText.Get(Keys.AimReplace));
                 return;
@@ -476,7 +476,7 @@ namespace Blockiverse.UI
             ResetWorldEditStateIfWorldChanged();
 
             VoxelWorld world = worldManager != null ? worldManager.World : null;
-            if (world == null || hotbar == null || !lastTarget.HasValue || !world.Bounds.Contains(lastTarget.Value))
+            if (world == null || hotbar == null || !lastTarget.HasValue || !world.Contains(lastTarget.Value))
             {
                 SetStatus(UiText.Get(Keys.AimPick));
                 return;
@@ -664,14 +664,14 @@ namespace Blockiverse.UI
         {
             above = default;
 
-            if (!lastTarget.HasValue || !world.Bounds.Contains(lastTarget.Value))
+            if (!lastTarget.HasValue || !world.Contains(lastTarget.Value))
             {
                 SetStatus(UiText.Get(Keys.AimGround));
                 return false;
             }
 
             above = new BlockPosition(lastTarget.Value.X, lastTarget.Value.Y + 1, lastTarget.Value.Z);
-            if (!world.Bounds.Contains(above))
+            if (!world.Contains(above))
             {
                 SetStatus(UiText.Get(Keys.NoRoomAbove));
                 return false;

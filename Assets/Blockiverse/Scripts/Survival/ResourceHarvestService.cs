@@ -461,7 +461,7 @@ namespace Blockiverse.Survival
             if (inventory == null)
                 throw new ArgumentNullException(nameof(inventory));
 
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return BlockHarvestResult.Failure(BlockHarvestFailureReason.OutOfBounds);
 
             BlockId blockId = world.GetBlock(position);

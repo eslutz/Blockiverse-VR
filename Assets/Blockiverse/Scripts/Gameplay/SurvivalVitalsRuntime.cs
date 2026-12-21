@@ -278,7 +278,7 @@ namespace Blockiverse.Gameplay
         void CheckHazardCell(VoxelWorld world, Vector3 point, HazardContactCells contact)
         {
             BlockPosition cell = CreativeInteractionController.ToBlockPosition(point);
-            if (!world.Bounds.Contains(cell))
+            if (!world.Contains(cell))
                 return;
 
             BlockId id = world.GetBlock(cell);

@@ -32,6 +32,29 @@ namespace Blockiverse.Gameplay
 
         public int Count { get; private set; }
 
+        /// <summary>ADR 0013: indexes the emitters of a newly loaded frontier column.</summary>
+        public void LoadColumn(int chunkX, int chunkZ)
+        {
+            UnloadColumn(chunkX, chunkZ);
+            for (int y = 0; y < world.Bounds.Height; y++)
+            for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++)
+            for (int x = chunkX * 16; x < chunkX * 16 + 16; x++)
+            {
+                var position = new BlockPosition(x, y, z);
+                BlockId block = world.GetBlock(position);
+                if (emissiveBlocks.Contains(block) && !WickUnderFluid(world, position, block))
+                    Add(position);
+            }
+        }
+
+        /// <summary>ADR 0013: forgets the emitters of a frontier column that was dropped.</summary>
+        public void UnloadColumn(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX * 16, z0 = chunkZ * 16;
+            foreach (var bucket in buckets.Values)
+                Count -= bucket.RemoveAll(p => p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16);
+        }
+
         public void Rebuild()
         {
             buckets.Clear();
@@ -92,7 +115,7 @@ namespace Blockiverse.Gameplay
 
         public bool Contains(BlockPosition position)
         {
-            return world.Bounds.Contains(position) &&
+            return world.Contains(position) &&
                    buckets.TryGetValue(world.GetChunkCoordinate(position), out List<BlockPosition> bucket) &&
                    bucket.Contains(position);
         }

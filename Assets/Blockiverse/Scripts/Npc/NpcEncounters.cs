@@ -30,7 +30,7 @@ namespace Blockiverse.Npc
                 {
                     var pool = sites.Pools[(int)(Roll(805, i) % sites.Pools.Count)];
                     p = Offset(pool, (int)(Roll(806, i) % 7) - 3, -1, (int)(Roll(807, i) % 7) - 3);
-                    if (!world.Bounds.Contains(p) || WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
+                    if (!world.Contains(p) || WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
                     kind = world.GetBlock(p) == BlockRegistry.Brine ? NpcKind.Saltclaw : NpcKind.Siltmaw;
                     if (nav.Volume(p, kind.Motion(), 12) < 12) continue;
                 }
@@ -89,7 +89,7 @@ namespace Blockiverse.Npc
             for (int h = 2; h <= 6; h++)
             {
                 var roof = Offset(p, 0, h, 0);
-                if (world.Bounds.Contains(roof) && BlockRegistry.Default.Get(world.GetBlock(roof)).HasGroundCollider)
+                if (world.Contains(roof) && BlockRegistry.Default.Get(world.GetBlock(roof)).HasGroundCollider)
                     return true;
             }
             return false;

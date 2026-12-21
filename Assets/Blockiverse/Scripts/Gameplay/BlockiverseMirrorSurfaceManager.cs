@@ -207,7 +207,7 @@ namespace Blockiverse.Gameplay
         bool IsFaceOpen(BlockPosition position, Vector3Int normal)
         {
             var neighbor = new BlockPosition(position.X + normal.x, position.Y + normal.y, position.Z + normal.z);
-            if (!world.Bounds.Contains(neighbor))
+            if (!world.Contains(neighbor))
                 return false;
 
             BlockDefinition definition = registry.Get(world.GetBlock(neighbor));

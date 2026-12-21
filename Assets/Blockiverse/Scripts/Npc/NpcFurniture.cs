@@ -24,7 +24,7 @@ namespace Blockiverse.Npc
 
         public static bool Usable(VoxelWorld world, BlockPosition p, bool sleep)
         {
-            if (!world.Bounds.Contains(p) || !Vacant(p)) return false;
+            if (!world.Contains(p) || !Vacant(p)) return false;
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
             var end = Offset(p, 0, 0, 1);
@@ -33,7 +33,7 @@ namespace Blockiverse.Npc
             bool Vacant(BlockPosition cell)
             {
                 var top = Offset(cell, 0, 1, 0);
-                return world.Bounds.Contains(top) && world.GetBlock(top) == B.Air;
+                return world.Contains(top) && world.GetBlock(top) == B.Air;
             }
         }
     }
@@ -141,7 +141,7 @@ namespace Blockiverse.Npc
                 int reach = Distance2(choice, spot);
                 if (reach > 2 || reach >= nearest) continue;
                 var above = Offset(spot, 0, 1, 0);
-                if (!world.Bounds.Contains(above) || world.GetBlock(above) != B.Air ||
+                if (!world.Contains(above) || world.GetBlock(above) != B.Air ||
                     !Furniture.IsSurface(world.GetBlock(spot)) || ResidentUsing(spot) ||
                     !nav.Clear(Offset(choice, 0, 1, 0), above)) continue;
                 nearest = reach;

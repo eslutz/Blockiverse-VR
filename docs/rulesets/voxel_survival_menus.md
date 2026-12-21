@@ -358,7 +358,6 @@ textureSet = "enhanced";
 | Seed                    | 918273645                       |
 | Game Mode               | < Survival >                    |
 | Difficulty              | < Normal >                      |
-| World Size              | < Small >                       |
 | World Preset            | < Survival Terrain >            |
 | Starting Biome          | < Balanced >                    |
 | Texture Set             | < Enhanced >                    |
@@ -375,11 +374,14 @@ textureSet = "enhanced";
 | Seed field | `new_world.set_seed` | Accepts text or number; hashes text seeds into numeric seed |
 | Game Mode selector | `new_world.cycle_game_mode` | Cycles `survival`, `creative` |
 | Difficulty selector | `new_world.cycle_difficulty` | Cycles `easy`, `normal`, `hard` |
-| World Size selector | `new_world.cycle_world_size` | Cycles `small`, `medium`, `large`, `infinite`; current bounded implementation displays `infinite` as an Infinite Preview (256x256) until region-streamed worlds ship. |
 | World Preset selector | `new_world.cycle_world_preset` | Cycles `survival_terrain`, `flat_builder`; advanced presets may unlock later |
 | Starting Biome selector | `new_world.cycle_starting_biome` | Changes spawn-biome preference |
 | Texture Set selector | `new_world.cycle_texture_set` | Cycles the four **built-in** sets `enhanced`, `ai_simplified`, `ai`, `original`; the selection is saved with the world and restored on load. User-supplied packs are chosen in Settings → Textures (§Textures Settings), not here |
 | Create World | `new_world.create` | Validates settings, creates save, starts generation |
+
+There is no world size to choose. Every new world generates a 384 × 384 core around spawn, holding
+the village, Reedwater Landing and the roads between them, and the land beyond it streams in as
+players explore, up to 8,192 blocks from the core's centre ([ADR 0013](../adr/0013-streamed-worlds.md)).
 | Back | `new_world.back` | Returns to Title Menu |
 
 Experimental rules are deferred until optional rules systems exist; they are not part of the current New World menu or save schema.

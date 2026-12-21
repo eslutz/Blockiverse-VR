@@ -147,8 +147,8 @@ namespace Blockiverse.Npc
         {
             Inventory bag = player.Bag;
             int slot = player.EquippedSlot;
-            if (bag == null || slot < 0 || slot >= bag.HotbarSlotCount || !world.Bounds.Contains(floor) ||
-                !world.Bounds.Contains(Up(floor)) || !world.Bounds.Contains(player.Feet) ||
+            if (bag == null || slot < 0 || slot >= bag.HotbarSlotCount || !world.Contains(floor) ||
+                !world.Contains(Up(floor)) || !world.Contains(player.Feet) ||
                 Distance2(player.Feet, floor) > 36 || !nav.Clear(Up(player.Feet), Up(floor)))
                 return NpcResult.No("Move within reach of the bed.");
             var profile = Profile(player.Key);

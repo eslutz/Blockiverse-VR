@@ -93,5 +93,58 @@ namespace Blockiverse.Tests.EditMode
             world.SetBlock(new BlockPosition(3, 3, 3), BlockRegistry.Graystone);
             Assert.That(changes.Single().PreviousBlock, Is.EqualTo(BlockRegistry.Air));
         }
+
+        [Test]
+        public void FrontierColumnsExtendTheWorldBeyondItsCore()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 64, 32), 16, 7);
+            var west = new BlockPosition(-5, 10, 3);
+            Assert.That(world.Contains(west), Is.False);
+            Assert.Throws<ArgumentOutOfRangeException>(() => world.GetBlock(west));
+            Assert.Throws<ArgumentOutOfRangeException>(() => world.LoadFrontierColumn(1, 0), "overlaps the core");
+
+            world.LoadFrontierColumn(-1, 0);
+            Assert.That(world.Contains(west), Is.True);
+            Assert.That(world.Contains(new BlockPosition(-5, 64, 3)), Is.False, "height is still bounded");
+            Assert.That(world.Contains(new BlockPosition(-17, 10, 3)), Is.False);
+            Assert.That(world.GetBlock(west), Is.EqualTo(BlockRegistry.Air));
+            Assert.That(world.IsChunkEmpty(new ChunkCoordinate(-1, 0, 0)), Is.True);
+            world.SetBlock(west, BlockRegistry.Bedroll);
+            Assert.That(world.GetBlock(west), Is.EqualTo(BlockRegistry.Bedroll));
+            Assert.That(world.IsChunkEmpty(new ChunkCoordinate(-1, 0, 0)), Is.False);
+            Assert.That(world.HasBlockChange(west), Is.True);
+            var rests = new List<BlockPosition>();
+            var it = world.RestPlaces();
+            while (it.MoveNext()) rests.Add(it.Current);
+            Assert.That(rests, Does.Contain(west));
+
+            Assert.That(world.UnloadFrontierColumn(-1, 0), Is.True);
+            Assert.That(world.Contains(west), Is.False);
+            Assert.That(world.HasBlockChange(west), Is.True, "edits outlive the column for saving");
+            it = world.RestPlaces();
+            while (it.MoveNext()) Assert.That(it.Current, Is.Not.EqualTo(west));
+
+            // A worker builds a column in a scratch world; the live world adopts it whole.
+            var scratch = new VoxelWorld(new WorldBounds(1, 64, 1), 16, 7);
+            scratch.LoadFrontierColumn(3, -2);
+            new FrontierGeneratorProbe().Generate(scratch, 3, -2);
+            var deep = new BlockPosition(3 * 16 + 4, 0, -2 * 16 + 4);
+            Assert.That(scratch.GetBlock(deep), Is.Not.EqualTo(BlockRegistry.Air));
+            world.AdoptFrontierColumn(scratch, 3, -2);
+            Assert.That(scratch.IsFrontierColumnLoaded(3, -2), Is.False);
+            Assert.That(world.GetBlock(deep), Is.EqualTo(BlockRegistry.Deepmantle));
+            Assert.That(world.FrontierColumns(), Is.EquivalentTo(new[] { (3, -2) }));
+        }
+
+        // Fills a column with bedrock, standing in for the frontier generator.
+        sealed class FrontierGeneratorProbe
+        {
+            public void Generate(VoxelWorld world, int cx, int cz)
+            {
+                for (int x = cx * 16; x < cx * 16 + 16; x++)
+                for (int z = cz * 16; z < cz * 16 + 16; z++)
+                    world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.Deepmantle, false);
+            }
+        }
     }
 }

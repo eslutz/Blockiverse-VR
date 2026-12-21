@@ -250,7 +250,7 @@ namespace Blockiverse.Npc
             for (int i = 0; i < 8; i++)
             {
                 var near = Offset(a.Feet, r * HeadingX[i], 0, r * HeadingZ[i]);
-                if (!world.Bounds.Contains(near)) continue;
+                if (!world.Contains(near)) continue;
                 var block = world.GetBlock(near);
                 bool interesting = kind switch
                 {

@@ -220,7 +220,10 @@ namespace Blockiverse.Gameplay
             // (WorldSaveGeneration.BuilderWorldHeight) against a sea level of 64, so a plane at sea
             // level would float above the entire world rather than meeting anything — and a void
             // builder is deliberately a void, which a floor to the horizon would quietly undo.
-            if (!BlockiverseHorizonSkirt.SuitsWorld(world.Bounds))
+            // ADR 0013: a streamed world has real land past its core, so no sea plane rings it.
+            var manager = GetComponent<CreativeWorldManager>();
+            bool streamed = manager != null && manager.World == world && manager.Frontier != null && manager.StreamFrontier;
+            if (streamed || !BlockiverseHorizonSkirt.SuitsWorld(world.Bounds))
             {
                 if (horizonSkirt != null)
                     horizonSkirt.gameObject.SetActive(false);
@@ -305,6 +308,25 @@ namespace Blockiverse.Gameplay
 
         public void PositionRigAtSpawn(BlockPosition spawnPosition) =>
             BlockiverseRigPlacement.PositionAtSpawn(spawnPosition);
+
+        public bool TryGetViewerPosition(out Vector3 position)
+        {
+            Camera viewer = localViewer != null ? localViewer : Camera.main;
+            position = viewer != null ? viewer.transform.position : default;
+            return viewer != null;
+        }
+
+        public void FrontierColumnLoaded(int chunkX, int chunkZ)
+        {
+            if (worldRenderer != null)
+                worldRenderer.FrontierColumnLoaded(chunkX, chunkZ);
+        }
+
+        public void FrontierColumnUnloaded(int chunkX, int chunkZ)
+        {
+            if (worldRenderer != null)
+                worldRenderer.FrontierColumnUnloaded(chunkX, chunkZ);
+        }
 
         public void RebuildDirty()
         {

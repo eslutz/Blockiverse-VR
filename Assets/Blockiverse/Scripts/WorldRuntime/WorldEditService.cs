@@ -244,9 +244,9 @@ namespace Blockiverse.Gameplay
                 BlockId previous = world.GetBlock(pos);
                 if (previous == edit.Value) continue;
                 if (Furniture.TryPartner(pos, previous, out var oldCell, out var oldHalf) &&
-                    world.Bounds.Contains(oldCell) && After(oldCell) == oldHalf) return false;
+                    world.Contains(oldCell) && After(oldCell) == oldHalf) return false;
                 if (Furniture.TryPartner(pos, edit.Value, out var cell, out var half) &&
-                    (!world.Bounds.Contains(cell) || After(cell) != half)) return false;
+                    (!world.Contains(cell) || After(cell) != half)) return false;
             }
             return true;
 
@@ -260,7 +260,7 @@ namespace Blockiverse.Gameplay
 
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {
-            return world.Bounds.Contains(min) && world.Bounds.Contains(max);
+            return world.Contains(min) && world.Contains(max);
         }
     }
 }
