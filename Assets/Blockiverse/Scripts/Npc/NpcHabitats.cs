@@ -16,6 +16,21 @@ namespace Blockiverse.Npc
         bool Dusk => phase >= .45f && phase <= .64f;
         TerrainBiome Biome(BlockPosition p) => (TerrainBiome)biomes.BiomeIndexAt(p.X, p.Z);
 
+        public const int WildlifeBaseCap = 12, WildlifePerExtraPlayer = 6, WildlifeMaxCap = 30;
+
+        // The world-wide cap on roaming wild animals. One player keeps the original
+        // 12; each further connected player adds 6, so a second player's bubble is
+        // not starved by the first. It stops at 30 (four players): 20 residents,
+        // the pasture pair, 8 hostiles and 8 pets still leave headroom under the
+        // 64-actor limit, which SpawnWildlife also enforces separately.
+        public static int WildlifeCap(int connectedPlayers) =>
+            Math.Min(WildlifeMaxCap, WildlifeBaseCap + WildlifePerExtraPlayer * Math.Max(0, connectedPlayers - 1));
+
+        // The pasture pair and animals someone is feeding stay active far from
+        // every player, so they never count against the roaming cap.
+        public static bool CountsTowardWildlifeCap(NpcActor a) =>
+            a.kind.Animal() && !a.Tamed && !a.pasture && a.feeds == 0;
+
         // Reserve headroom for the first hostile and for pending births. Select
         // one habitat per opportunity, with a cap per family in a busy area.
         void SpawnWildlife(NpcPlayer player)
@@ -24,14 +39,15 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (!a.kind.Animal() || a.Tamed) continue;
-                count++;
-                if (Distance2(a.Feet, player.Feet) >= 42 * 42) continue;
+                if (CountsTowardWildlifeCap(a)) count++;
+                // The local caps still see every untamed animal near this player.
+                if (Distance2(a.Feet, player.Feet) >= NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
                 near++;
                 if (a.kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird) ground++;
                 else if (a.kind.Motion() == NpcMotion.Fly) sky++;
                 else water++;
             }
-            int room = Math.Min(Math.Min(12 - count, 6 - near), NpcCatalog.MaxActors - actors.Count -
+            int room = Math.Min(Math.Min(WildlifeCap(players.Count) - count, 6 - near), NpcCatalog.MaxActors - actors.Count -
                 (CountPets(true) - CountPets(false)) - 2);
             if (room <= 0) return;
             int first = (int)(now / 40 % 3);
@@ -48,7 +64,7 @@ namespace Blockiverse.Npc
 
         bool UnseenSpawn(BlockPosition at, NpcPlayer player, int minimum = 10)
         {
-            if (!world.Bounds.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
+            if (!world.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
                 NearAny(at, minimum)) return false;
             for (int n = 0; n < players.Count; n++)
             {
@@ -174,7 +190,7 @@ namespace Blockiverse.Npc
                 for (int i = 0; i < Math.Min(count, 12); i++)
                 {
                     var mouth = Up(sites.CaveFloors[(start + i) % count]);
-                    if (!world.Bounds.Contains(mouth) || Distance2(player.Feet, mouth) > 32 * 32 ||
+                    if (!world.Contains(mouth) || Distance2(player.Feet, mouth) > 32 * 32 ||
                         LightAt(mouth) is < 2 or > 8) continue;
                     if (GroupAt(K.QuartzwingMoth, mouth, player, 1)) return true;
                 }
@@ -192,7 +208,7 @@ namespace Blockiverse.Npc
                 int z = player.Feet.Z - 24 + (int)(Roll(1862, i) % 49);
                 if (x < 1 || z < 1 || x >= world.Bounds.Width - 1 || z >= world.Bounds.Depth - 1) continue;
                 var perch = new BlockPosition(x, sites.SurfaceY(x, z) + 5, z);
-                if (!world.Bounds.Contains(perch) || sites.InSettlement(perch, 2)) continue;
+                if (!world.Contains(perch) || sites.InSettlement(perch, 2)) continue;
                 var biome = Biome(perch);
                 if (biome == TerrainBiome.Highlands && Morning && !Wet && GroupAt(K.Windcrest, perch, player, 1)) return true;
                 if (biome == TerrainBiome.Tundra && GroupAt(K.Snowkite, perch, player, 1)) return true;

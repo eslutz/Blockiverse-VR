@@ -647,5 +647,26 @@ namespace Blockiverse.Tests.EditMode
                     Object.DestroyImmediate(sunObject);
             }
         }
+
+        [Test]
+        public void AFlareInAnUnloadedColumnPausesInsteadOfThrowing()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.Dynamics.TickDynamics(1); // bind first, as the running game is
+            fixture.World.LoadFrontierColumn(-1, 0);
+            var flare = new BlockPosition(-8, 4, 5);
+            fixture.World.SetBlock(flare, BlockRegistry.SparkFlare);
+            fixture.Dynamics.TickDynamics(1);
+
+            fixture.World.UnloadFrontierColumn(-1, 0);
+            Assert.DoesNotThrow(() => fixture.Dynamics.TickDynamics(2000), "a spent-but-unloaded flare waits");
+
+            fixture.World.LoadFrontierColumn(-1, 0);
+            fixture.World.ReapplyChanges(-1, 0);
+            Assert.That(fixture.World.GetBlock(flare), Is.EqualTo(BlockRegistry.SparkFlare), "it burned nothing while away");
+            fixture.Dynamics.TickDynamics(900);
+            Assert.That(fixture.World.GetBlock(flare), Is.EqualTo(BlockRegistry.Air));
+        }
     }
 }

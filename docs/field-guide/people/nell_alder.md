@@ -14,7 +14,7 @@ A puff of dark curls, brass spectacles and a long saffron scarf. Look for the la
 
 ## Where to find them
 
-Wickkeeper camp. At the shelter in the morning. Checks the outer lights before dusk, then stays near the fire.
+Wickkeeper Camp. At the shelter in the morning. Checks the outer lights before dusk, then stays near the fire.
 
 ## What they offer
 

@@ -20,7 +20,8 @@ namespace Blockiverse.Npc
     public enum NpcAction : byte
     {
         Idle, Walk, Talk, Work, Rest, Graze, Follow, Dig, Warn, Watch, Stalk,
-        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate, Sit, Sleep
+        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate, Sit, Sleep,
+        Eat, Carry, Wave, Sweep, Fish, Play, Point, Read, Last = Read
     }
 
     public enum NpcRequest : byte
@@ -68,27 +69,55 @@ namespace Blockiverse.Npc
         public const int MaxHostiles = 8;
         public const int MaxPets = 8;
         public const int MaxActors = 64;
+
+        // Saves store kinds, actions, quests, requests and deeds as ordinals. Any
+        // change to those lists changes this value, so a load can say plainly that
+        // the world was saved with a different cast instead of calling it corrupt.
+        public static string Fingerprint { get; } = ComputeFingerprint();
+
+        static string ComputeFingerprint()
+        {
+            string text = string.Join("|", Enum.GetNames(typeof(NpcKind))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcAction))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcQuest))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcRequest))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(Deed)));
+            ulong hash = 14695981039346656037UL;
+            foreach (char c in text)
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            return hash.ToString("x16");
+        }
+        // Players see actors out to ViewRadius blocks (the presenter's cull).
+        // Anything that moves an actor without walking it, or removes it, must
+        // happen beyond UnseenRadius, which leaves a margin for relocation.
+        public const int ViewRadius = 42;
+        public const int UnseenRadius = 48;
         public const int Dark = 4;
         public const int Repel = 6;
         public const int DarkRecovery = 2 * WorldConstants.TicksPerSecond;
         public const int AttackWarning = 16;
         public const float Reach = 3f;
+        // The meeting card stays open to here, so a ray selection at the edge of Reach does not flicker.
+        public const float PresenceRadius = 4f;
 
         static readonly NpcDefinition[] Entries =
         {
             new(NpcKind.Nell, NpcFamily.Resident, "nell_alder", "Nell Alder", 1.63f, "Wickkeeper camp", "Wickkeeper"),
             new(NpcKind.Bram, NpcFamily.Resident, "bram_holt", "Bram Holt", 1.88f, "Glassway Market", "Mender"),
-            new(NpcKind.Iri, NpcFamily.Resident, "iri_calder", "Iri Calder", 1.8f, "Survey camp", "Cartographer"),
+            new(NpcKind.Iri, NpcFamily.Resident, "iri_calder", "Iri Calder", 1.8f, "Kiln Hollow", "Cartographer"),
             new(NpcKind.Della, NpcFamily.Resident, "della_fen", "Della Fen", 1.65f, "Mossroot Village", "Naturalist"),
             new(NpcKind.Clara, NpcFamily.Resident, "clara_vale", "Clara Vale", 1.7f, "Glassway Market", "Glasswright"),
             new(NpcKind.Kate, NpcFamily.Resident, "kate_rowan", "Kate Rowan", 1.8f, "The settlement road", "Warrior"),
             new(NpcKind.Mara, NpcFamily.Resident, "mara_finch", "Mara Finch", 1.58f, "Copper Kettle Inn", "Barmaid"),
             new(NpcKind.Owen, NpcFamily.Resident, "owen_brook", "Owen Brook", 1.72f, "Copper Kettle Inn", "Innkeeper"),
-            new(NpcKind.Tess, NpcFamily.Resident, "tess_marsh", "Tess Marsh", 1.69f, "Mossroot landing", "Water gardener"),
-            new(NpcKind.Ben, NpcFamily.Resident, "ben_tanner", "Ben Tanner", 1.78f, "Wetland docks and Glassway", "Ferrywright"),
+            new(NpcKind.Tess, NpcFamily.Resident, "tess_marsh", "Tess Marsh", 1.69f, "The landing pier", "Water gardener"),
+            new(NpcKind.Ben, NpcFamily.Resident, "ben_tanner", "Ben Tanner", 1.78f, "The landing pier and Glassway dock", "Ferrywright"),
             new(NpcKind.Caretaker, NpcFamily.Worker, "caretaker", "Caretaker", 1.68f, "Mossroot Village", "Tends the gardens."),
             new(NpcKind.Artisan, NpcFamily.Worker, "artisan", "Artisan", 1.74f, "Glassway Market", "Works the stalls."),
-            new(NpcKind.Salvager, NpcFamily.Worker, "salvager", "Salvager", 1.72f, "Kiln ruins", "Surveys the ruins."),
+            new(NpcKind.Salvager, NpcFamily.Worker, "salvager", "Salvager", 1.72f, "Kiln Hollow", "Surveys the ruins."),
             new(NpcKind.Lamptender, NpcFamily.Worker, "lamptender", "Lamptender", 1.7f, "Village and market lamps", "Checks the lit routes at dawn and dusk."),
             new(NpcKind.Porter, NpcFamily.Worker, "porter", "Porter", 1.76f, "Market bridges and loading yard", "Yields the path while carrying crates."),
             new(NpcKind.Baker, NpcFamily.Worker, "baker", "Baker", 1.68f, "Village ovens and food stalls", "Prepares the morning bread."),

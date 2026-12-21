@@ -111,7 +111,7 @@ namespace Blockiverse.Voxel
 
             var below = new BlockPosition(top.X, top.Y - 1, top.Z);
             bool deep = TryGetFluidFamily(world, below, out _);
-            if (!deep && (!world.Bounds.Contains(below) ||
+            if (!deep && (!world.Contains(below) ||
                 !BlockRegistry.Default.Get(world.GetBlock(below)).HasGroundCollider))
                 return false;
 
@@ -206,7 +206,7 @@ namespace Blockiverse.Voxel
                 var cell = new BlockPosition(feet.X + dx, feet.Y - 1, feet.Z + dz);
                 float gapX = x - System.Math.Clamp(x, cell.X, cell.X + 1);
                 float gapZ = z - System.Math.Clamp(z, cell.Z, cell.Z + 1);
-                if (gapX * gapX + gapZ * gapZ >= radius * radius || !world.Bounds.Contains(cell))
+                if (gapX * gapX + gapZ * gapZ >= radius * radius || !world.Contains(cell))
                     continue;
 
                 BlockDefinition block = BlockRegistry.Default.Get(world.GetBlock(cell));
@@ -258,7 +258,7 @@ namespace Blockiverse.Voxel
 
             // Out of bounds is dry, not an exception: the head cell is above WorldMaxY whenever the
             // player is near the ceiling, and that is an ordinary frame.
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return false;
 
             return FluidBlocks.TryGetFamily(world.GetBlock(position), out family);

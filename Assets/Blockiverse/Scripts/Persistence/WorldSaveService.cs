@@ -245,6 +245,7 @@ namespace Blockiverse.Persistence
                 throw new InvalidOperationException("World terrain revision differs from the saved edits.");
 
             blockRegistry ??= BlockRegistry.Default;
+            List<(BlockPosition, BlockId, int)> pendingFrontier = null;
 
             foreach (SavedBlockDelta delta in Data.ChangedBlocks ?? Array.Empty<SavedBlockDelta>())
             {
@@ -257,6 +258,14 @@ namespace Blockiverse.Persistence
                 }
 
                 var position = new BlockPosition(delta.X, delta.Y, delta.Z);
+                if (!world.Contains(position))
+                {
+                    // ADR 0013: an edit in a frontier column that is not loaded waits in the change
+                    // log; the column applies it (and corrects the previous block) when it loads.
+                    pendingFrontier ??= new List<(BlockPosition, BlockId, int)>();
+                    pendingFrontier.Add((position, def.Id, delta.State));
+                    continue;
+                }
                 world.SetBlock(position, def.Id, trackChange: preserveLoadedBlockChanges);
 
                 // Order matters: SetBlock clears any state at the position, so restoring before it
@@ -267,6 +276,14 @@ namespace Blockiverse.Persistence
 
             if (!preserveLoadedBlockChanges)
                 world.ClearChangedBlocks();
+
+            if (pendingFrontier == null) return;
+            foreach (var (position, block, state) in pendingFrontier)
+            {
+                world.RecordUnloadedChange(position, block);
+                if (state != BlockState.Default)
+                    world.SetBlockState(position, state);
+            }
         }
 
         public Inventory CreateInventory(ItemRegistry itemRegistry = null)
@@ -533,11 +550,11 @@ namespace Blockiverse.Persistence
             worldName = string.IsNullOrWhiteSpace(worldName) ? "Creative World" : worldName;
             bool hasSpawnPosition = extras != null && extras.HasSpawnPosition;
             BlockPosition spawnPosition = hasSpawnPosition ? extras.SpawnPosition : default;
-            if (hasSpawnPosition && !world.Bounds.Contains(spawnPosition))
+            if (hasSpawnPosition && !world.Contains(spawnPosition))
                 throw new ArgumentException("Spawn position must be inside the world bounds.", nameof(extras));
 
-            if (extras?.Population != null && !extras.Population.IsValid(world.Bounds))
-                throw new InvalidDataException("Cannot save invalid population data.");
+            if (extras?.Population != null && !extras.Population.TryValidate(world.Bounds, out string populationError))
+                throw new InvalidDataException($"Cannot save invalid population data: {populationError}.");
             ValidateGroundItems(extras?.GroundItems, world.Bounds.Width, world.Bounds.Height, world.Bounds.Depth, worldTimeTicks);
             return new WorldSaveSnapshot(
                 path,
@@ -589,6 +606,7 @@ namespace Blockiverse.Persistence
                 SaveFormatVersion = SaveFormatVersion,
                 WorldName = snapshot.WorldName,
                 Seed = snapshot.Seed,
+                FrontierLimit = WorldBounds.FrontierLimit,
                 Width = snapshot.Width,
                 Height = snapshot.Height,
                 Depth = snapshot.Depth,
@@ -603,6 +621,7 @@ namespace Blockiverse.Persistence
                 BlockRegistryHash = blockHash,
                 ItemRegistryHash = itemHash,
                 Population = snapshot.Extras?.Population == null ? "empty" : "active",
+                PopulationCatalogHash = snapshot.Extras?.Population == null ? null : Npc.NpcCatalog.Fingerprint,
                 HasSpawnPosition = snapshot.HasSpawnPosition,
                 SpawnX = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.X : 0,
                 SpawnY = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.Y : 0,
@@ -759,8 +778,13 @@ namespace Blockiverse.Persistence
             VxlwSimulationFile simulation = LoadSimulationFile(path);
             if (manifest.Population != "active" && manifest.Population != "empty")
                 return FailedLoad(path, "This world predates living settlements. Create a new world.");
-            if (manifest.Population == "active" && (simulation?.Population == null || !simulation.Population.IsValid(bounds)))
-                return FailedLoad(path, "World save is corrupt: missing or invalid population.");
+            if (manifest.Population == "active" && !string.IsNullOrEmpty(manifest.PopulationCatalogHash) &&
+                manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint)
+                return FailedLoad(path, "This world's residents were saved by a different version of the game. Create a new world.");
+            if (manifest.Population == "active" && simulation?.Population == null)
+                return FailedLoad(path, "World save is corrupt: missing population.");
+            if (manifest.Population == "active" && !simulation.Population.TryValidate(bounds, out string populationReason))
+                return FailedLoad(path, $"World save is corrupt: invalid population ({populationReason}).");
             VxlwStation[] stations = LoadStationFile(path);
             ValidateGroundItems(simulation?.GroundItems, manifest.Width, manifest.Height, manifest.Depth, environment?.WorldTimeTicks ?? 0);
 
@@ -829,16 +853,19 @@ namespace Blockiverse.Persistence
             return WorldLoadResult.Loaded(data);
         }
 
+        static int FloorDiv(int value, int size) => value >= 0 ? value / size : -((-value + size - 1) / size);
+
         void WriteRegionFiles(string savePath, WorldSaveSnapshot snapshot)
         {
             var regionMap = new Dictionary<(int rx, int rz), Dictionary<(int cx, int cz), Dictionary<int, List<(int pos, string canonicalId, int state)>>>>();
 
             foreach (SavedBlockDelta delta in snapshot.ChangedBlocks)
             {
-                int chunkX = delta.X / snapshot.ChunkSize;
-                int chunkZ = delta.Z / snapshot.ChunkSize;
-                int regionX = chunkX / RegionSizeChunks;
-                int regionZ = chunkZ / RegionSizeChunks;
+                // Floor division: frontier edits (ADR 0013) can sit at negative coordinates.
+                int chunkX = FloorDiv(delta.X, snapshot.ChunkSize);
+                int chunkZ = FloorDiv(delta.Z, snapshot.ChunkSize);
+                int regionX = FloorDiv(chunkX, RegionSizeChunks);
+                int regionZ = FloorDiv(chunkZ, RegionSizeChunks);
                 int sectionY = delta.Y / SectionSize;
 
                 int localX = delta.X - chunkX * snapshot.ChunkSize;
@@ -1015,9 +1042,13 @@ namespace Blockiverse.Persistence
 
                 foreach (VxlwChunkData chunk in regionFile.Chunks)
                 {
-                    if (chunk?.Sections == null || chunk.ChunkX < 0 || chunk.ChunkZ < 0 ||
-                        chunk.ChunkX > (manifest.Width - 1) / manifest.ChunkSize ||
-                        chunk.ChunkZ > (manifest.Depth - 1) / manifest.ChunkSize)
+                    var limit = new WorldBounds(manifest.Width, manifest.Height, manifest.Depth);
+                    // Range-check before multiplying: a doctored index must not wrap into the world.
+                    if (chunk?.Sections == null ||
+                        Math.Abs((long)chunk.ChunkX) > 1 << 20 || Math.Abs((long)chunk.ChunkZ) > 1 << 20 ||
+                        !limit.WithinLimit(chunk.ChunkX * manifest.ChunkSize, chunk.ChunkZ * manifest.ChunkSize) ||
+                        !limit.WithinLimit(chunk.ChunkX * manifest.ChunkSize + manifest.ChunkSize - 1,
+                            chunk.ChunkZ * manifest.ChunkSize + manifest.ChunkSize - 1))
                     {
                         error = "invalid chunk or chunk outside world bounds";
                         return deltas;
@@ -1066,9 +1097,7 @@ namespace Blockiverse.Persistence
 
                             // A delta outside the manifest's world bounds would later throw an
                             // uncontrolled exception in WorldLoadResult.ApplyTo â€” fail here.
-                            if (worldX < 0 || worldX >= manifest.Width ||
-                                worldY < 0 || worldY >= manifest.Height ||
-                                worldZ < 0 || worldZ >= manifest.Depth)
+                            if (!limit.WithinLimit(new BlockPosition(worldX, worldY, worldZ)))
                             {
                                 error = $"block delta is outside world bounds at ({worldX}, {worldY}, {worldZ})";
                                 return deltas;
@@ -1644,8 +1673,9 @@ namespace Blockiverse.Persistence
                 throw new IOException("Too many dropped items.");
             foreach (VxlwGroundItem item in items)
             {
-                if (item == null || !(item.X >= 0 && item.X < width && item.Y >= 0 && item.Y < height &&
-                    item.Z >= 0 && item.Z < depth) || item.RemainingTicks <= 0 ||
+                if (item == null || !(item.Y >= 0 && item.Y < height &&
+                    new WorldBounds(width, height, depth).WithinLimit((int)Math.Floor(item.X), (int)Math.Floor(item.Z))) ||
+                    item.RemainingTicks <= 0 ||
                     item.RemainingTicks > GroundItemStore.DespawnTicks || item.ProtectionTicks < 0 ||
                     item.ProtectionTicks > GroundItemStore.RecentDropProtectionTicks ||
                     item.ProtectionTicks > item.RemainingTicks)

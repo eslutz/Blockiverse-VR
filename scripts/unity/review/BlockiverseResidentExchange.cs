@@ -51,7 +51,7 @@ namespace Blockiverse.Tests.EditMode
                     {
                         character = NpcCatalog.Get(kind).Id, audio = NpcTurn.EncodeSamples(samples),
                         context = NpcTurnContext.Create(kind, profile, book, 12,
-                            NpcSimulation.DailySite(kind, .25f), !enabled, !enabled)
+                            NpcWhereabouts.DailySite(kind, .25f), !enabled, !enabled)
                     };
                     Assert.That(turn.audio, Is.Not.Empty);
                     Assert.That(turn.context.memories.Length, Is.EqualTo(enabled ? 1 : 0));

@@ -38,11 +38,11 @@ namespace Blockiverse.Npc
                 deliveryDay < 0 || deliveryDay > day || completed < 0 || completed > 2 || progress < 0) return false;
             foreach (var slot in stock)
             {
-                if (!NpcTrades.Items.TryGetByCanonicalId(slot.item, out var def) || def.CanonicalId != slot.item ||
+                if (!NpcJobs.Items.TryGetByCanonicalId(slot.item, out var def) || def.CanonicalId != slot.item ||
                     slot.count < 1 || slot.count > def.MaxStackSize || slot.durability < 0 ||
                     slot.durability > def.MaxDurability || def.MaxDurability > 0 && slot.durability == 0) return false;
             }
-            if (string.IsNullOrEmpty(firing)) return progress == 0;
+            if (string.IsNullOrEmpty(firing)) return progress < (kind == K.Clara ? 1 : NpcWorkshop.WorkTicks);
             return kind == K.Clara && completed < 2 &&
                 (firing == I.GlassShard.Value || firing == I.ClearpaneGlass.Value) &&
                 progress < CraftingRecipeBook.Default.GetByOutput(new I(firing)).TimeTicks;
@@ -55,8 +55,12 @@ namespace Blockiverse.Npc
     internal sealed class NpcWorkshop
     {
         public const int Capacity = 16;
-        public readonly NpcTrades.Trade Trade;
-        public readonly Inventory Stock = new(NpcTrades.Items, Capacity, 0);
+        // Hands-on time for one batch at a station, about 20 seconds. The kiln
+        // keeps its recipe's own firing time instead.
+        public const int WorkTicks = 400;
+        int handWork;
+        public readonly NpcJobs.Job Job;
+        public readonly Inventory Stock = new(NpcJobs.Items, Capacity, 0);
         readonly K kind;
         readonly SmeltingStationModel kiln;
         int deliveryDay;
@@ -69,20 +73,22 @@ namespace Blockiverse.Npc
         public long RetryWork;
         public int FailedSide;
         public bool SkipInspection;
+        // Nell is on her lantern round, and a blocked entrance forced a detour.
+        public bool CheckingLights, Detouring;
         public long LastWork = -1;
         public bool Firing => kiln?.IsActive == true;
 
         public NpcWorkshop(K kind, int day, NpcWorkshopState saved)
         {
             this.kind = kind;
-            Trade = NpcTrades.For(kind);
+            Job = NpcJobs.For(kind);
             if (kind == K.Clara)
                 kiln = new SmeltingStationModel(CraftingStation.ClayKiln,
                     SmeltingStationModel.InputSlotCountFor(CraftingStation.ClayKiln));
 
             if (saved.stock == null || saved.stock.Length == 0)
             {
-                foreach (var item in Trade.Kit) Stock.TryAddAll(NpcTrades.Items.CreateItemStack(item));
+                foreach (var item in Job.Kit) Stock.TryAddAll(NpcJobs.Items.CreateItemStack(item));
                 if (kind == K.Pondkeeper) Stock.TryAddAll(new ItemStack(I.PondBasket, 1));
                 Supply(day);
                 return;
@@ -95,6 +101,7 @@ namespace Blockiverse.Npc
             HandedOff = saved.handedOff;
             CheckedPath = saved.checkedPath;
             GreetedKate = saved.greetedKate;
+            if (kind != K.Clara) handWork = saved.progress;
             if (string.IsNullOrEmpty(saved.firing)) return;
             var recipe = CraftingRecipeBook.Default.GetByOutput(new I(saved.firing));
             var inputs = new ItemStack[kiln.InputSlotCount];
@@ -118,13 +125,13 @@ namespace Blockiverse.Npc
             {
                 stock = slots, deliveryDay = deliveryDay, completed = Completed, handedOff = HandedOff,
                 checkedPath = CheckedPath, greetedKate = GreetedKate,
-                firing = Firing ? kiln.ActiveRecipe.Output.ItemId.Value : string.Empty, progress = kiln?.ProgressTicks ?? 0
+                firing = Firing ? kiln.ActiveRecipe.Output.ItemId.Value : string.Empty, progress = kiln?.ProgressTicks ?? handWork
             };
         }
 
         public bool Equipped()
         {
-            foreach (var tool in Trade.Kit) if (Stock.CountOf(tool) == 0) return false;
+            foreach (var tool in Job.Kit) if (Stock.CountOf(tool) == 0) return false;
             return true;
         }
 
@@ -133,15 +140,15 @@ namespace Blockiverse.Npc
         public void NewDay(int day)
         {
             if (day <= deliveryDay) return;
-            if (Trade.Product != null && Completed > 0)
+            if (Job.Product != null && Completed > 0)
             {
                 void Ship(ItemStack item)
                 {
                     int count = Math.Min(Stock.CountOf(item.ItemId), item.Count * Completed);
                     if (count > 0) Stock.Remove(item.ItemId, count);
                 }
-                Ship(Trade.Product.Output);
-                foreach (var extra in Trade.Product.Byproducts) Ship(extra);
+                Ship(Job.Product.Output);
+                foreach (var extra in Job.Product.Byproducts) Ship(extra);
             }
             Supply(day);
         }
@@ -154,9 +161,10 @@ namespace Blockiverse.Npc
             CheckedPath = GreetedKate = false;
             RetryWork = 0;
             FailedSide = 0;
-            SkipInspection = false;
+            SkipInspection = CheckingLights = Detouring = false;
             Duty = WorkerBlocker = null;
             LastWork = -1;
+            handWork = 0;
             void Fill(I id, int amount)
             {
                 int missing = amount - Stock.CountOf(id);
@@ -164,7 +172,7 @@ namespace Blockiverse.Npc
             }
             if (kind == K.Bram)
             {
-                var pick = NpcTrades.Items.Get(I.FlintPickaxe);
+                var pick = NpcJobs.Items.Get(I.FlintPickaxe);
                 int slot = Stock.FindFirstSlot(pick.Id);
                 if (slot < 0 || Stock.GetSlot(slot).Durability == pick.MaxDurability)
                 {
@@ -179,7 +187,7 @@ namespace Blockiverse.Npc
             else if (kind == K.Clara)
             {
                 var shards = CraftingRecipeBook.Default.GetByOutput(I.GlassShard);
-                var pane = Trade.Product;
+                var pane = Job.Product;
                 int loads = 0;
                 foreach (var input in pane.AggregatedIngredients)
                     if (input.ItemId == I.GlassShard)
@@ -188,8 +196,8 @@ namespace Blockiverse.Npc
                 foreach (var input in shards.AggregatedIngredients) Fill(input.ItemId, input.Count * loads);
                 Fill(I.Embercoal, loads * Fuel(shards) + 2 * Fuel(pane));
             }
-            else if (Trade.Product != null)
-                foreach (var input in Trade.Product.AggregatedIngredients) Fill(input.ItemId, input.Count * 2);
+            else if (Job.Product != null)
+                foreach (var input in Job.Product.AggregatedIngredients) Fill(input.ItemId, input.Count * 2);
 
             if (kind == K.Caretaker) Fill(I.GrainBundle, 2);
             if (kind == K.Porter) Fill(I.WorkPlank, 8);
@@ -208,23 +216,42 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        public bool Work(CraftingStation station, int ticks)
+        public enum WorkOutcome { Working, NoSupplies, OutputFull }
+
+        public WorkOutcome Work(CraftingStation station, int ticks) =>
+            TryWork(station, ticks, out bool full) ? WorkOutcome.Working : full ? WorkOutcome.OutputFull : WorkOutcome.NoSupplies;
+
+        bool TryWork(CraftingStation station, int ticks, out bool full)
         {
+            full = false;
             if (Completed >= 2 || !Equipped()) return false;
             if (kind == K.Clara)
             {
                 if (station != CraftingStation.ClayKiln || !Firing && !LoadKiln()) return false;
                 var reserved = kiln.ActiveRecipe.Output;
-                if (Stock.GetAvailableCapacity(reserved) < reserved.Count) return false;
+                if (Stock.GetAvailableCapacity(reserved) < reserved.Count)
+                {
+                    full = true;
+                    return false;
+                }
                 kiln.Tick(ticks);
                 if (kiln.IsActive) return true;
                 var output = kiln.CollectOutput();
                 Stock.Add(output);
                 if (output.ItemId == I.GlassShard) return true;
             }
+            else
+            {
+                // Check the batch can finish before spending the time on it.
+                if (!CanFinish(station)) return false;
+                handWork += ticks;
+                if (handWork < WorkTicks) return true;
+                handWork = 0;
+            }
+            if (kind == K.Clara) { }
             else if (kind == K.Bram)
             {
-                if (!MendBenchRepair.TryRepair(NpcTrades.Items, Stock, Stock.FindFirstSlot(I.FlintPickaxe), station).Succeeded)
+                if (!MendBenchRepair.TryRepair(NpcJobs.Items, Stock, Stock.FindFirstSlot(I.FlintPickaxe), station).Succeeded)
                     return false;
             }
             else if (kind == K.Lamptender)
@@ -235,15 +262,24 @@ namespace Blockiverse.Npc
             {
                 if (HandedOff || Stock.CountOf(I.WorkPlank) < 8) return false;
             }
-            else if (Trade.Product == null || !CraftingService.TryCraft(Stock, Trade.Product, station).Succeeded)
+            else if (Job.Product == null || !CraftingService.TryCraft(Stock, Job.Product, station).Succeeded)
                 return false;
             Completed++;
             return true;
         }
 
+        bool CanFinish(CraftingStation station) => kind switch
+        {
+            K.Bram => Stock.FindFirstSlot(I.FlintPickaxe) >= 0 &&
+                Stock.CountOf(MendBenchRepair.RepairMaterialForTier(NpcJobs.Items.Get(I.FlintPickaxe).ToolTier)) > 0,
+            K.Lamptender => Stock.CountOf(I.Glowwick) > 0,
+            K.Porter => !HandedOff && Stock.CountOf(I.WorkPlank) >= 8,
+            _ => Job.Product != null && CraftingService.Preview(Stock, Job.Product, station).Succeeded
+        };
+
         bool LoadKiln()
         {
-            var recipe = Trade.Product;
+            var recipe = Job.Product;
             foreach (var input in recipe.AggregatedIngredients)
                 if (input.ItemId == I.GlassShard && Stock.CountOf(I.GlassShard) < input.Count)
                     recipe = CraftingRecipeBook.Default.GetByOutput(I.GlassShard);

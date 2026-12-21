@@ -18,7 +18,7 @@ namespace Blockiverse.Npc
                 (int)kind >= NpcCatalog.SpeciesCount || !kind.Named()) return false;
             foreach (var actor in actors)
                 if (actor.id == id && actor.kind == kind)
-                    return Distance2(actor.InteractionCell, player.Feet) <= NpcCatalog.Reach * NpcCatalog.Reach &&
+                    return NpcReach.Within(player.Feet, actor.InteractionCell) &&
                         nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(actor.InteractionCell, 0, 1, 0));
             return false;
         }

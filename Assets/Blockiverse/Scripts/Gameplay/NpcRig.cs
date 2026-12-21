@@ -141,7 +141,7 @@ namespace Blockiverse.Gameplay
                     float beats = next.Kind == NpcKind.QuartzwingMoth ? 1 : .4f;
                     moveTime = beats * (Mathf.Abs(to.x - from.x) > .65f && Mathf.Abs(to.z - from.z) > .65f ? 1.5f : 1);
                 }
-                else if (next.Action == NpcAction.Walk)
+                else if (next.Action is NpcAction.Walk or NpcAction.Carry)
                     moveTime = next.Kind switch
                     {
                         NpcKind.Tuftback => 1, NpcKind.Sailbill => .8f,
@@ -162,6 +162,16 @@ namespace Blockiverse.Gameplay
         }
 
         public void Animate(float time, float delta)
+        {
+            Move(time, delta);
+            PoseBody(time, delta);
+        }
+
+        bool movePads, moveWalking;
+
+        // Root motion, stride and the footfall contact run every rendered frame,
+        // so distant villagers glide instead of stepping at the pose rate.
+        public void Move(float time, float delta)
         {
             float t = Mathf.Clamp01((time - movedAt) / moveTime);
             float lift = from == to ? 0 : Mathf.Sin(t * Mathf.PI);
@@ -215,14 +225,30 @@ namespace Blockiverse.Gameplay
             else if (view.Kind.Named() || view.Kind.Worker()) point.y += lift * .035f;
             float speed = flying ? 205 : pads ? 275 : 540;
             Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * speed));
+            movePads = pads;
+            moveWalking = moving || pads && strideWeight > 0;
+        }
+
+        // Joint posing can run below the frame rate for distant rigs.
+        public void PoseBody(float time, float delta)
+        {
             bool unfolding = time < unfoldUntil;
-            posingTravel = pads;
-            Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + view.Id * 1.73f,
-                unfolding ? unfoldUntil - time : time - actedAt, moving || pads && strideWeight > 0);
+            posingTravel = movePads;
+            Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + PhaseOffset(view.Id),
+                unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;
             AnimateGrips(delta);
             AnimateImplements(time - actedAt);
         }
+
+        // Desynchronises neighbouring rigs. Keep the offset small: a raw id times
+        // a constant grows without bound in long-lived worlds, and adding a
+        // large float to the pose clock quantises it into visible stepping.
+        public const int PhaseOffsetPeriod = 97;
+        public const float PhaseOffsetStep = 1.73f;
+
+        public static float PhaseOffset(int actorId) =>
+            (int)((uint)actorId % PhaseOffsetPeriod) * PhaseOffsetStep;
 
         void Rotate(Joint j, float x = 0, float y = 0, float z = 0) =>
             joints[(int)j].localRotation = Quaternion.Euler(x, y, z);
@@ -250,6 +276,7 @@ namespace Blockiverse.Gameplay
                     joints[(int)Joint.Eyes].localScale = new Vector3(1, .04f, 1);
                 }
             }
+            PoseActivity(action, time, age, walking);
         }
     }
 }

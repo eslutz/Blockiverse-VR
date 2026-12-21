@@ -17,7 +17,6 @@ namespace Blockiverse.Tests.EditMode
         VoxelWorld world;
         readonly BlockPosition home = new(8, 1, 8);
         readonly NpcPlayer[] player = { new("guest", new BlockPosition(11, 1, 10), new Inventory()) };
-        NpcDutyGraph graph;
 
         [SetUp]
         public void SetUp()
@@ -26,17 +25,6 @@ namespace Blockiverse.Tests.EditMode
             for (int x = 0; x < 16; x++)
             for (int z = 0; z < 16; z++)
                 world.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.MeadowTurf, false);
-            graph = NpcDutyGraph.CreateForHost();
-            Assert.That(graph, Is.Not.Null);
-            Assert.That(graph.IsRunning, Is.True);
-        }
-
-        [TearDown]
-        public void TearDown()
-        {
-            if (!graph) return;
-            graph.End();
-            Object.DestroyImmediate(graph);
         }
 
         NpcSimulation Simulation(NpcSave saved = null)
@@ -45,12 +33,11 @@ namespace Blockiverse.Tests.EditMode
                 hp = NpcCatalog.Get(NpcKind.Nell).Health };
             var sim = new NpcSimulation(world, BlockRegistry.Default, new WorldSites(16, new int[256]), home, this,
                 saved ?? new NpcSave { actors = new[] { nell }, nextId = 2, nextSpawn = 80000, populated = true });
-            sim.ChooseDuty = graph.Evaluate;
             return sim;
         }
 
         [Test]
-        public void HostGraphSharesAPlayerBuiltSeatAndReturnsTheSamePropToTheHand()
+        public void AResidentSharesAPlayerBuiltSeatAndReturnsTheSamePropToTheHand()
         {
             var seat = Offset(home, 0, 0, 1);
             var desk = Offset(home, 1, 0, 0);
@@ -102,25 +89,17 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void ClaimsRespectPlayersAndTheNativeSelectorMatchesItsFallback()
+        public void ClaimsRespectPlayers()
         {
             var bed = Offset(home, 1, 0, 0);
             world.SetBlock(bed, BlockRegistry.Bedroll);
             var host = Simulation();
-            var fallback = Simulation();
-            fallback.ChooseDuty = null;
-            host.PlayerUsing = fallback.PlayerUsing = p => p == bed;
+            host.PlayerUsing = p => p == bed;
             host.Advance(0, .8f, player);
-            fallback.Advance(0, .8f, player);
             Assert.That(host.ResidentUsing(bed), Is.False);
-            host.PlayerUsing = fallback.PlayerUsing = null;
+            host.PlayerUsing = null;
             for (int t = 4; t < 100; t += NpcSimulation.Period)
-            {
                 host.Advance(t, .8f, player);
-                fallback.Advance(t, .8f, player);
-                Assert.That(host.Actors[0].action, Is.EqualTo(fallback.Actors[0].action));
-                Assert.That(host.Actors[0].furniture, Is.EqualTo(fallback.Actors[0].furniture));
-            }
             Assert.That(host.ResidentUsing(bed), Is.True);
         }
 

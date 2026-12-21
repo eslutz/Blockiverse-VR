@@ -96,8 +96,11 @@ namespace Blockiverse.Gameplay
             thinking = waiting;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
+
         void LateUpdate()
         {
+            using var marker = PoseMarker.Auto();
             if (!SyncViews()) return;
             if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
             AnimateSpeaker();
@@ -105,13 +108,18 @@ namespace Blockiverse.Gameplay
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
+                if (entry.Key != speaker)
+                {
+                    actor.rig.Move(clock, Time.deltaTime);
+                    if (actor.audible && actor.rig.StepContact && audioField != null &&
+                        (actor.rig.Root.position - viewer.transform.position).sqrMagnitude <
+                        NpcSoundscape.FootfallRange * NpcSoundscape.FootfallRange)
+                        audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
+                }
                 if (actor.nextPose <= clock && entry.Key != speaker)
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
-                    actor.rig.Animate(clock, Mathf.Max(interval, Time.deltaTime));
-                    if (actor.audible && actor.rig.StepContact && audioField != null &&
-                        (actor.rig.Root.position - viewer.transform.position).sqrMagnitude < 100)
-                        audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
+                    actor.rig.PoseBody(clock, Mathf.Max(interval, Time.deltaTime));
                     if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
                     {
                         var mood = sync.Journal.Feelings(actor.state.Kind).mood;
@@ -132,6 +140,19 @@ namespace Blockiverse.Gameplay
             }
             gardens?.Sway(clock);
             shadows?.Draw();
+        }
+
+        // LOD tier boundaries in metres. A one-metre dead band at each tier stops
+        // a rig that stands on a boundary from swapping meshes back and forth.
+        public const float NearDetailRange = 8, FarDetailRange = 20, DetailDeadBand = 1;
+
+        public static int DetailLevel(float distanceSquared, int current)
+        {
+            float near = current == 0 ? NearDetailRange + DetailDeadBand :
+                current > 0 ? NearDetailRange - DetailDeadBand : NearDetailRange;
+            float far = current == 2 ? FarDetailRange - DetailDeadBand :
+                current == 1 ? FarDetailRange + DetailDeadBand : FarDetailRange;
+            return distanceSquared <= near * near ? 0 : distanceSquared <= far * far ? 1 : 2;
         }
 
         void Refresh(long sample)
@@ -158,9 +179,20 @@ namespace Blockiverse.Gameplay
                 var state = views[i];
                 Vector3 center = new(state.Feet.X + .5f, state.Feet.Y + .8f, state.Feet.Z + .5f);
                 float d = (center - eye).sqrMagnitude;
-                if (d > 42 * 42) continue;
-                int lod = d <= 8 * 8 ? 0 : d <= 20 * 20 ? 1 : 2;
-                if (!actors.TryGetValue(state.Id, out var actor))
+                if (d > NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
+                bool known = actors.TryGetValue(state.Id, out var actor);
+                int lod = DetailLevel(d, known && actor.state.Id == state.Id ? actor.lod : -1);
+                // Resolve the field model before activating anything, so a missing
+                // or invalid asset skips this actor instead of showing a rig with no
+                // mesh. A known actor that fails is left unsampled and recycled below.
+                NpcRigArt model = null;
+                if (!known || actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
+                    actor.state.Variant != state.Variant)
+                {
+                    model = ResolveModel(state.Kind, state.Variant, lod);
+                    if (model == null) continue;
+                }
+                if (!known)
                 {
                     actor = pool.Count != 0 ? pool.Pop() : new Actor { rig = new NpcRig(transform) };
                     if (actor.body == null) actor.body = NpcContactBody.Attach(actor.rig.Root);
@@ -170,21 +202,16 @@ namespace Blockiverse.Gameplay
                     actor.state = default;
                     actors.Add(state.Id, actor);
                 }
-                if (actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
-                    actor.state.Variant != state.Variant)
+                if (model != null)
                 {
-                    var key = (state.Kind, state.Variant % state.Kind.AppearanceCount(), lod);
-                    if (!models.TryGetValue(key, out var model))
-                    {
-                        model = new NpcRigArt(key.Item1, key.Item2, lod);
-                        models.Add(key, model);
-                    }
                     actor.rig.SetModel(model);
                     actor.lod = lod;
+                    // SetModel returns the joints to the bind pose. Pose on this frame.
+                    actor.nextPose = 0;
                 }
                 if (!state.Kind.Named())
                 {
-                    float radius = state.Kind.Worker() ? 12 : state.Kind.Hostile() || state.Action == NpcAction.Warn ? 22 : 17;
+                    float radius = NpcSoundscape.ReactionRange(state.Kind, state.Action);
                     bool audible = d < radius * radius;
                     if (audible)
                     {
@@ -212,6 +239,27 @@ namespace Blockiverse.Gameplay
                 Recycle(actors[id]);
                 actors.Remove(id);
             }
+        }
+
+        // Returns null when the asset is missing or invalid. The failure is cached
+        // so it is logged once per appearance and LOD, not on every refresh.
+        NpcRigArt ResolveModel(NpcKind kind, int variant, int lod)
+        {
+            var key = (kind, variant % kind.AppearanceCount(), lod);
+            if (models.TryGetValue(key, out var model)) return model;
+            try
+            {
+                model = new NpcRigArt(key.Item1, key.Item2, lod);
+            }
+            catch (System.Exception exception)
+            {
+                BlockiverseLog.Error(BlockiverseLogCategory.Assets,
+                    $"NPC field model for {kind} style {key.Item2} LOD {lod} could not be loaded; skipping actors that use it.",
+                    exception, this);
+                model = null;
+            }
+            models.Add(key, model);
+            return model;
         }
 
         void Recycle(Actor actor)

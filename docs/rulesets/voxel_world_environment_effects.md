@@ -647,9 +647,13 @@ dayAmount    = smoothstep over the twilight band around elevation 0
 
 ### 7.4 The aerial colour, and the edge of the world
 
-The world is a fixed 128 × 128 blocks. That is the whole world, not a streaming radius — its outer
-columns are real rendered faces with nothing behind them, so from any elevation the map ended in a
-square cliff standing in an empty band of sky.
+Survival worlds stream ([ADR 0013](../adr/0013-streamed-worlds.md)): real land loads about ten chunks
+(160 m) around each player and continues to 8,192 blocks from the core's centre, so they have no
+horizon skirt. A subtitle tells the player when they come within 48 blocks of that edge. What
+follows describes the skirt that still rings any world that does not stream.
+
+Before streaming, the world was a fixed rectangle with nothing behind its outer columns, so from any
+elevation the map ended in a square cliff standing in an empty band of sky.
 
 A **horizon skirt** covers it: a flat plane at sea level filling a rectangular annulus from the
 world's own boundary out to 360 m. It extends nothing. It is not a voxel, is not saved, is not

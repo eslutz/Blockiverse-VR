@@ -26,7 +26,7 @@ namespace Blockiverse.Npc
             var keys = new HashSet<BlockPosition>();
             foreach (var plot in plots)
             {
-                if (plot == null || !bounds.Contains(plot.Floor) || !bounds.Contains(Up(plot.Floor)) ||
+                if (plot == null || !bounds.WithinLimit(plot.Floor) || !bounds.WithinLimit(Up(plot.Floor)) ||
                     !keys.Add(plot.Floor) || !Known(plot.kind) || plot.nextCheck < 0 ||
                     plot.stage > Mature || plot.destination > NpcCatalog.PeopleCount ||
                     plot.destination != 0 && plot.kind != GardenKind.RouteBoard) return false;

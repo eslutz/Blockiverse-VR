@@ -13,4 +13,4 @@ Follow the workers to find workshops and useful places around settlements. They 
 - [Netmender](netmender.md) · Wetland piers and brine landings
 - [Pondkeeper](pondkeeper.md) · Freshwater docks
 - [Porter](porter.md) · Market bridges and loading yard
-- [Salvager](salvager.md) · Kiln ruins
+- [Salvager](salvager.md) · Kiln Hollow

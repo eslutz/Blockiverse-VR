@@ -168,7 +168,7 @@ namespace Blockiverse.WorldGen
             {
                 int x = spawn.X + dx, z = spawn.Z + dz;
                 if (dx * dx + dz * dz > ShoreRadius * ShoreRadius ||
-                    !world.Bounds.Contains(new BlockPosition(x, top, z))) continue;
+                    !world.Contains(new BlockPosition(x, top, z))) continue;
 
                 int index = x + z * world.Bounds.Width;
                 int bed = heights[index];
@@ -194,7 +194,7 @@ namespace Blockiverse.WorldGen
             {
                 if (dx * dx + dz * dz > range * range) continue;
                 var p = new BlockPosition(spawn.X + dx, WorldConstants.SeaLevel - 1, spawn.Z + dz);
-                if (world.Bounds.Contains(p) && Water(world.GetBlock(p))) return;
+                if (world.Contains(p) && Water(world.GetBlock(p))) return;
             }
             for (int index = 0; index < sites.Count; index++)
             {
@@ -204,7 +204,7 @@ namespace Blockiverse.WorldGen
                 foreach ((int dx, int dz) in Neighbours)
                 {
                     var bank = new BlockPosition(feet.X + dx, y, feet.Z + dz);
-                    if (!world.Bounds.Contains(bank) || !Natural(world.GetBlock(bank))) enclosed = false;
+                    if (!world.Contains(bank) || !Natural(world.GetBlock(bank))) enclosed = false;
                 }
                 if (!enclosed) continue;
                 world.SetBlock(new BlockPosition(feet.X, y, feet.Z), BlockRegistry.Freshwater);

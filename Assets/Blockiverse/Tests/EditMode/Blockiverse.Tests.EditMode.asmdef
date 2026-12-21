@@ -3,7 +3,6 @@
   "rootNamespace": "Blockiverse.Tests.EditMode",
   "references": [
     "Blockiverse.Core",
-    "Unity.Behavior",
     "Blockiverse.Gameplay",
     "Blockiverse.MetaPlatform",
     "Blockiverse.Networking",

@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
@@ -703,7 +704,24 @@ namespace Blockiverse.UI
                 return true;
             }
             public string Json => failed ? null : Encoding.UTF8.GetString(bytes, 0, size);
+
+            // Decode once and scrub the received bytes, so the reply is not held twice
+            // for the rest of the turn. Call only after the request has finished.
+            public string TakeJson()
+            {
+                string json = Json;
+                Array.Clear(bytes, 0, size);
+                size = 0;
+                failed = true;
+                return json;
+            }
         }
+
+        // Runs on a worker thread: the reply can carry about a megabyte of audio. TryRead
+        // is plain managed code with no Unity calls, and nothing else touches the buffer
+        // once the request is done.
+        static NpcTurnReply DecodeReply(BoundedVoiceDownload download, NpcKind kind) =>
+            NpcTurnReply.TryRead(download.TakeJson(), kind, out var reply) ? reply : null;
 
         string ConversationSite(NpcKind resident)
         {
@@ -765,15 +783,16 @@ namespace Blockiverse.UI
             }
             double deadline = Time.realtimeSinceStartupAsDouble + 50;
             while (!operation.isDone && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-            storyReader = null;
             if (!CanContinue || !HasMicrophone() || captureVersion != NpcMemoryBook.Local.Revision)
             {
+                storyReader = null;
                 CancelStory();
                 yield break;
             }
             if (duplex != null && pendingStory.result == UnityWebRequest.Result.Success &&
                 pendingStory.responseCode == 204)
             {
+                storyReader = null;
                 pendingStory.Dispose();
                 pendingStory = null;
                 recordingStarted = Time.realtimeSinceStartupAsDouble;
@@ -781,11 +800,11 @@ namespace Blockiverse.UI
                 Invalidate();
                 yield break;
             }
-            NpcTurnReply answer = null;
+            Task<NpcTurnReply> decoding = null;
             if (pendingStory.result == UnityWebRequest.Result.Success && pendingStory.responseCode == 200 &&
                 pendingStory.downloadedBytes <= NpcTurnReply.MaxPayload)
             {
-                NpcTurnReply.TryRead(result.Json, kind, out answer);
+                decoding = Task.Run(() => DecodeReply(result, kind));
                 string next = pendingStory.GetResponseHeader("X-Blockiverse-Next");
                 // Fail closed on a missing or unknown continuation signal.
                 trialComplete = next != "ready";
@@ -793,6 +812,21 @@ namespace Blockiverse.UI
             if (!operation.isDone) pendingStory.Abort();
             pendingStory.Dispose();
             pendingStory = null;
+            NpcTurnReply answer = null;
+            if (decoding != null)
+            {
+                // storyReader is still set, so an interruption or a closed journal stops
+                // this turn while it decodes, exactly as it does while the request is in flight.
+                while (!decoding.IsCompleted) yield return null;
+                answer = decoding.Status == TaskStatus.RanToCompletion ? decoding.Result : null;
+                if (decoding.IsFaulted) _ = decoding.Exception; // Observed: a bad reply falls back offline.
+            }
+            storyReader = null;
+            if (decoding != null && (!CanContinue || !HasMicrophone() || captureVersion != NpcMemoryBook.Local.Revision))
+            {
+                CancelStory();
+                yield break;
+            }
             if (answer?.About is NpcKind subject)
             {
                 previousReply = null;

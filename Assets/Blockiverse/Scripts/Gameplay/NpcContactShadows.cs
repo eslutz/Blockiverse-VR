@@ -78,7 +78,7 @@ namespace Blockiverse.Gameplay
         static bool Solid(CreativeWorldManager world, int x, int y, int z)
         {
             BlockPosition at = new(x, y, z);
-            return world.World.Bounds.Contains(at) && world.Registry.Get(world.World.GetBlock(at)).HasGroundCollider;
+            return world.World.Contains(at) && world.Registry.Get(world.World.GetBlock(at)).HasGroundCollider;
         }
 
         public void Draw()

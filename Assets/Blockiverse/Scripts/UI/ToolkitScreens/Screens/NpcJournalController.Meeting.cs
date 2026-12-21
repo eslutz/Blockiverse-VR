@@ -1,6 +1,7 @@
 using Blockiverse.Npc;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {
@@ -113,7 +114,7 @@ namespace Blockiverse.UI
             if (drawn) return;
             ResizeVisit(false);
             if (talking == null && !string.IsNullOrEmpty(line))
-                meetingText.text = line.Split('\n')[0];
+                meetingText.text = ReferenceEquals(line, replyText) ? replySpoken ?? string.Empty : line;
             Choice(meetingActions, "Talk", () => StartVoice(focus), true);
             if (TopicsAvailable(kind))
                 Choice(meetingActions, "Ask", () =>

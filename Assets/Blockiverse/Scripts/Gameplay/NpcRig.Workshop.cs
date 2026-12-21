@@ -16,8 +16,10 @@ namespace Blockiverse.Gameplay
 
         void UpdateImplements(NpcView state)
         {
-            if (state.Action != NpcAction.Work || !state.AtWorkshop ||
-                state.Kind is not (NpcKind.Bram or NpcKind.Clara))
+            bool workshop = state.Action == NpcAction.Work && state.AtWorkshop &&
+                state.Kind is NpcKind.Bram or NpcKind.Clara;
+            bool prop = !workshop && (state.Kind.Named() || state.Kind.Worker()) && HasProp(state.Action);
+            if (!workshop && !prop)
             {
                 if (workshopRenderer != null) workshopRenderer.enabled = false;
                 return;
@@ -37,6 +39,16 @@ namespace Blockiverse.Gameplay
             workshopRenderer.sharedMaterial = tools.palette;
             workshopRenderer.SetPropertyBlock(properties);
             workshopRenderer.enabled = true;
+            if (!workshop)
+            {
+                var holder = joints[(int)(PropInLeftHand(state.Action) ? Joint.LeftWrist : Joint.RightWrist)];
+                var item = workshopFilter.transform;
+                if (item.parent != holder) item.SetParent(holder, false);
+                item.localPosition = PropOffset(state.Action);
+                item.localRotation = Quaternion.identity;
+                workshopFilter.sharedMesh = tools.Prop(state.Action, PropMesh);
+                return;
+            }
             bool glass = state.Kind == NpcKind.Clara;
             var wrist = joints[(int)(glass ? Joint.LeftWrist : Joint.RightWrist)];
             var tool = workshopFilter.transform;
@@ -50,7 +62,7 @@ namespace Blockiverse.Gameplay
 
         void AnimateImplements(float age)
         {
-            if (workshopRenderer == null || !workshopRenderer.enabled) return;
+            if (workshopRenderer == null || !workshopRenderer.enabled || view.Action != NpcAction.Work) return;
             // The glass sample occupies Clara's right hand. Extend her free
             // arm, draw the hot pane back, then lift it for inspection.
             bool glass = view.Kind == NpcKind.Clara;
@@ -73,13 +85,16 @@ namespace Blockiverse.Gameplay
             hand.rotation = Quaternion.Slerp(hand.rotation, aim, approach);
         }
 
+        // Pool return only detaches the tool. The palette and meshes are owned
+        // by this rig's NpcWorkshopAssets and are reused by the rig's next
+        // occupant; they are destroyed with the rig (NpcWorkshopAssets.OnDestroy),
+        // not on every recycle, so a pooled rig does not rebuild them each time.
         void ReleaseImplements()
         {
             if (workshopRenderer == null) return;
             workshopRenderer.enabled = false;
             workshopRenderer.sharedMaterial = null;
             workshopFilter.sharedMesh = null;
-            tools.Release();
         }
 
         static Mesh WorkshopMesh(bool glass, bool finished)

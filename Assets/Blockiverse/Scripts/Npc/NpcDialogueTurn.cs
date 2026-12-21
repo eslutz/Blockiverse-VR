@@ -62,6 +62,7 @@ namespace Blockiverse.Npc
         }
 
         public void Cancel() => finished = true;
+        public bool Finished => finished;
 
         public bool TryConsume(Identity current, Proposal proposal, bool eligible, bool clear, bool confirmed)
         {

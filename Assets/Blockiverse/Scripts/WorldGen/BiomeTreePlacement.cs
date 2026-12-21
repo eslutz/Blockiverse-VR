@@ -15,7 +15,7 @@ namespace Blockiverse.WorldGen
         const int ShuffleSalt = 5749;
         const int MaxSpacing = 12;
 
-        static (int min, int max, int spacing) Profile(TerrainBiome biome) => biome switch
+        internal static (int min, int max, int spacing) Profile(TerrainBiome biome) => biome switch
         {
             TerrainBiome.Meadow => (2, 5, 6),
             TerrainBiome.Pinewild => (8, 16, 5),
@@ -78,7 +78,7 @@ namespace Blockiverse.WorldGen
                         continue;
 
                     var feet = new BlockPosition(x, y + 1, z);
-                    if (!world.Bounds.Contains(feet) || world.GetBlock(feet) != BlockRegistry.Air ||
+                    if (!world.Contains(feet) || world.GetBlock(feet) != BlockRegistry.Air ||
                         !SpawnVegetation.Natural(world.GetBlock(new BlockPosition(x, y, z)))) continue;
                     if (biome == TerrainBiome.Dunes)
                     {
@@ -119,7 +119,7 @@ namespace Blockiverse.WorldGen
             {
                 if (dx * dx + dz * dz > limit) continue;
                 var p = new BlockPosition(feet.X + dx, level, feet.Z + dz);
-                if (!world.Bounds.Contains(p)) continue;
+                if (!world.Contains(p)) continue;
                 BlockId fluid = world.GetBlock(p);
                 if (fluid == BlockRegistry.Freshwater || fluid == BlockRegistry.Brine) return true;
             }

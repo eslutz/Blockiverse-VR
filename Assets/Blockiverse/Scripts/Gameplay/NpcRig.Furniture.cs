@@ -78,7 +78,7 @@ namespace Blockiverse.Gameplay
             }
             int side = actor.Furniture >> 4;
             var desk = RestPlace.At(actor.Feet, side);
-            if (!world.Bounds.Contains(desk)) return;
+            if (!world.Contains(desk)) return;
             var id = world.GetBlock(desk);
             if (side == 0 ? id != BlockRegistry.Air : !Furniture.IsSurface(id)) return;
             surface = new Vector3(desk.X + .5f, desk.Y + (side == 0 ? .01f : id == BlockRegistry.Table ? .79f : .95f), desk.Z + .5f);

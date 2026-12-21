@@ -108,44 +108,6 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(creature.warningEnd, Is.GreaterThan(24));
         }
 
-        sealed class WalkHint : INpcWalkHints
-        {
-            public BlockPosition candidate;
-            public int requests;
-            public bool TryStep(long tick, BlockPosition from, BlockPosition goal, out BlockPosition step)
-            {
-                requests++;
-                step = candidate;
-                return true;
-            }
-        }
-
-        [TestCase("clear")]
-        [TestCase("wall")]
-        [TestCase("player")]
-        [TestCase("jump")]
-        public void AResidentRechecksEachProposedStepAndFallsBackOnConflicts(string condition)
-        {
-            Load(NpcKind.Nell, 4);
-            var save = sim.Save();
-            sim = new NpcSimulation(world, B.Default, sites, origin, sun, save);
-            var west = Offset(origin, -1, 0, 0);
-            var north = Offset(origin, 0, 0, 1);
-            if (condition == "player") player = new NpcPlayer(player.Key, west, player.Bag);
-            if (condition == "wall")
-            {
-                world.SetBlock(west, B.Graystone);
-                world.SetBlock(Offset(west, 0, 1, 0), B.Graystone);
-            }
-            var hint = new WalkHint { candidate = condition == "jump" ? Offset(west, 0, 0, 1) : west };
-            sim.WalkHints = hint;
-            Tick(0, .25f);
-            var nell = sim.Actors.Single();
-            Assert.That(hint.requests, Is.EqualTo(1));
-            if (condition == "jump") Assert.That(Distance2(nell.Feet, origin), Is.EqualTo(1));
-            else Assert.That(nell.Feet, Is.EqualTo(condition == "clear" ? west : north));
-        }
-
         [TestCaseSource(nameof(Enemies))]
         public void EveryHostileWarnsBeforeDamageAndCancelsWithLight(NpcKind kind)
         {

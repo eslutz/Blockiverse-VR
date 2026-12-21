@@ -605,9 +605,9 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
 
             // API references inside optional SDKs make Unity add voice permissions
             // during export. Party chat runs on Quest OS, outside this application.
-            // Unity Behavior brings in App UI. Its Gradle hook adds VIBRATE
-            // unless this permission already has a manifest entry. Controller
-            // feedback uses OpenXR and needs no phone vibration capability.
+            // Some packages' Gradle hooks add VIBRATE (App UI did, until Unity
+            // Behavior was removed). Controller feedback uses OpenXR and needs
+            // no phone vibration capability.
             foreach (string permission in new[] { "RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "BLUETOOTH", "VIBRATE" })
                 ExcludeAndroidCapability(manifest, namespaceManager, "uses-permission", "android.permission." + permission);
             ExcludeAndroidCapability(manifest, namespaceManager, "uses-feature", "android.hardware.microphone");

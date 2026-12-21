@@ -160,6 +160,41 @@ namespace Blockiverse.Gameplay
             FillLightSlots();
         }
 
+        /// <summary>ADR 0013: indexes a frontier column's emitters when it loads. Its blocks and
+        /// saved edits arrive without BlockChanged, so lamps and campfires restored out there would
+        /// otherwise get no realtime light or fire audio. Slots refill at the next reselect.</summary>
+        public void LoadColumn(int chunkX, int chunkZ)
+        {
+            if (world == null || !bound) return;
+            UnloadColumn(chunkX, chunkZ);
+            for (int y = 0; y < world.Bounds.Height; y++)
+            for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++)
+            for (int x = chunkX * 16; x < chunkX * 16 + 16; x++)
+            {
+                var position = new BlockPosition(x, y, z);
+                var block = world.GetBlock(position);
+                if (IsLightEmitter(block, blockRegistry) && !VoxelEmitterIndex.WickUnderFluid(world, position, block))
+                    Track(position);
+            }
+            slotsDirty = true;
+        }
+
+        /// <summary>Forgets a frontier column's emitters, and their lights, before it unloads.</summary>
+        public void UnloadColumn(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX * 16, z0 = chunkZ * 16;
+            columnScratch.Clear();
+            foreach (var bucket in emitters.Values)
+                foreach (var p in bucket)
+                    if (p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16)
+                        columnScratch.Add(p);
+            foreach (var p in columnScratch)
+                RemoveLight(p);
+            columnScratch.Clear();
+        }
+
+        readonly List<BlockPosition> columnScratch = new();
+
         void OnBlockChanged(BlockChange change)
         {
             if (VoxelEmitterIndex.ChangesWickBelow(world, change, out BlockPosition wick))
@@ -312,7 +347,7 @@ namespace Blockiverse.Gameplay
         bool Covered(BlockPosition cell)
         {
             var top = new BlockPosition(cell.X, cell.Y + 1, cell.Z);
-            if (!world.Bounds.Contains(top))
+            if (!world.Contains(top))
                 return false;
             BlockId cover = world.GetBlock(top);
             return FluidBlocks.IsFluid(cover) ||

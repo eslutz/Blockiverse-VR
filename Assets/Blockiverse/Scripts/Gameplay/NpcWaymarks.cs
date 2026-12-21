@@ -41,7 +41,7 @@ namespace Blockiverse.Gameplay
             {
                 var quest = (NpcQuest)i;
                 if (!profile.Started(quest) || profile.Achieved(quest) || profile.Done(quest)) continue;
-                if (!manager.Sites.TryFind(NpcSimulation.Destination(quest), out var center)) continue;
+                if (!manager.Sites.TryFind(NpcQuestMarkers.Destination(quest), out var center)) continue;
                 if (quest == NpcQuest.Beneath && (profile.trailProgress & 1) != 0 && survey != default)
                 {
                     if (Distance2(viewer, survey) <= 24 * 24) wanted.Add((survey, Mark.Survey));
@@ -51,11 +51,11 @@ namespace Blockiverse.Gameplay
                 if (quest == NpcQuest.EmptyTable || quest == NpcQuest.Waterline ||
                     (quest == NpcQuest.Passage && (profile.trailProgress & 2) == 0)) wanted.Add((center, Mark.Survey));
                 if (quest == NpcQuest.Forge) wanted.Add((Offset(center, 0, 0, -2), Mark.Hearth));
-                if (!NpcSimulation.HasLightPath(quest)) continue;
+                if (!NpcQuestMarkers.HasLightPath(quest)) continue;
                 for (int k = 0; k < NpcSimulation.LightPathCount; k++)
                 {
-                    var p = NpcSimulation.Marker(center, quest, k);
-                    if (world.Bounds.Contains(p) && !NpcSimulation.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
+                    var p = NpcQuestMarkers.Marker(center, quest, k);
+                    if (world.Contains(p) && !NpcQuestMarkers.MarkerLit(world, p, quest == NpcQuest.Windows ? 0 : 1,
                         manager.SurvivalSession?.VisibleBeds)) wanted.Add((p, Mark.Path));
                 }
             }

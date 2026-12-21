@@ -135,6 +135,9 @@ namespace Blockiverse.Gameplay
 
             if (simulationWorld != null)
                 simulationWorld.BlockChanged -= TrackLostSupport;
+            if (columnSource != null)
+                columnSource.FrontierColumnReady -= TrackFrontierFlares;
+            columnSource = null;
             unsupported.Clear();
             flares.Clear();
             spent.Clear();
@@ -146,6 +149,11 @@ namespace Blockiverse.Gameplay
                 // reset it when rebinding a save or resuming the host.
                 simulationWorld.CollectBlockPositions(BlockRegistry.SparkFlare, flares);
                 simulationWorld.BlockChanged += TrackLostSupport;
+                if (worldManager != null && worldManager.World == simulationWorld)
+                {
+                    columnSource = worldManager;
+                    columnSource.FrontierColumnReady += TrackFrontierFlares;
+                }
             }
             snowTickAccumulator = lightningTickAccumulator = 0;
             lightningRandom = world != null ? new System.Random(world.Seed ^ 0x110b7) : null;
@@ -156,6 +164,13 @@ namespace Blockiverse.Gameplay
         // could publish the snow delta before the support edit on a shared chunk.
         readonly System.Collections.Generic.Queue<BlockPosition> unsupported = new();
         readonly System.Collections.Generic.HashSet<BlockPosition> flares = new();
+        CreativeWorldManager columnSource;
+        static readonly System.Collections.Generic.HashSet<BlockId> FlareBlocks = new() { BlockRegistry.SparkFlare };
+
+        // ADR 0013: the startup scan covers only the core and a column's saved edits load without
+        // BlockChanged, so a flare restored out in the frontier is picked up when its column loads.
+        void TrackFrontierFlares(int chunkX, int chunkZ) =>
+            simulationWorld?.CollectColumnBlockPositions(chunkX, chunkZ, FlareBlocks, flares);
         readonly System.Collections.Generic.List<BlockPosition> spent = new();
         // Revisit fresh deposits on the next two precipitation checks. Sampling only
         // random columns would take hours to reach a second layer in a large world.
@@ -192,6 +207,7 @@ namespace Blockiverse.Gameplay
             while (unsupported.Count > 0)
             {
                 var layer = unsupported.Dequeue();
+                if (!world.Contains(layer)) continue;
                 var below = layer + new BlockPosition(0, -1, 0);
                 var support = world.GetBlock(below);
                 if (BlockRegistry.SnowDepth(world.GetBlock(layer)) > 0 &&
@@ -206,6 +222,8 @@ namespace Blockiverse.Gameplay
             spent.Clear();
             foreach (var cell in flares)
             {
+                // ADR 0013: a flare in an unloaded frontier column is paused with its column.
+                if (!world.Contains(cell)) continue;
                 bool exposed = weather == WeatherState.Blizzard &&
                     worldManager.SkyLight != null && worldManager.SkyLight.HasSkyAccess(cell);
                 int state = BlockState.BurnFlare(world.GetBlockState(cell), ticks, exposed);
@@ -213,7 +231,7 @@ namespace Blockiverse.Gameplay
                 if (BlockState.IsSpentFlare(state)) spent.Add(cell);
             }
             foreach (var cell in spent)
-                if (world.GetBlock(cell) == BlockRegistry.SparkFlare)
+                if (world.Contains(cell) && world.GetBlock(cell) == BlockRegistry.SparkFlare)
                     SubmitMutation(cell, BlockRegistry.Air);
 
             lightningTickAccumulator += ticks;
@@ -535,7 +553,7 @@ namespace Blockiverse.Gameplay
 
         void OnRemoteLightningStruck(BlockPosition strike)
         {
-            if (worldManager == null || worldManager.World == null || !worldManager.World.Bounds.Contains(strike) ||
+            if (worldManager == null || worldManager.World == null || !worldManager.World.Contains(strike) ||
                 chunkAuthoritySync == null || !chunkAuthoritySync.HasHostGenerationSnapshotForSession)
                 return;
 

@@ -111,5 +111,19 @@ namespace Blockiverse.Tests.Survival.EditMode
             Assert.That(campfire, Is.EqualTo(CraftingStation.Campfire));
             Assert.That(StationProximity.TryGetStationForBlock(BlockRegistry.Graystone, out _), Is.False);
         }
+
+        [Test]
+        public void ScanNearbyFindsAStationOutInTheFrontier()
+        {
+            // ADR 0013: a frontier base's Build Table counts; an unloaded neighbour is skipped.
+            var streamed = new VoxelWorld(new WorldBounds(32, 32, 32), 16, 7);
+            streamed.LoadFrontierColumn(-1, 0);
+            streamed.SetBlock(new BlockPosition(-3, 8, 4), BlockRegistry.BuildTable, trackChange: false);
+
+            CraftingStationSet stations = StationProximity.ScanNearby(streamed, new BlockPosition(-2, 8, 2));
+
+            Assert.That(stations.Contains(CraftingStation.BuildTable), Is.True);
+            Assert.That(StationProximity.ValidateClaim(streamed, new BlockPosition(-2, 8, 2), CraftingStation.BuildTable), Is.True);
+        }
     }
 }

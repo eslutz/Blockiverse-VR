@@ -83,7 +83,7 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte destination);
                 r.ReadByteSafe(out byte flags);
                 var floor = new BlockPosition(x, y, z);
-                if (!populationWorld.Bounds.Contains(floor) || !populationWorld.Bounds.Contains(GardenCatalog.Up(floor)) ||
+                if (!populationWorld.Contains(floor) || !populationWorld.Contains(GardenCatalog.Up(floor)) ||
                     !bedKeys.Add(floor) || !GardenCatalog.Known((GardenKind)kind) || stage > GardenCatalog.Mature ||
                     depth > GardenCatalog.MaxDepth || flags > 15 || destination > NpcCatalog.PeopleCount ||
                     destination > 0 && kind != (byte)GardenKind.RouteBoard) return;
@@ -106,7 +106,7 @@ namespace Blockiverse.Networking
         bool GardenTarget(VoxelWorld world, BlockPosition hit, ItemStack held, out BlockPosition target)
         {
             target = hit;
-            if (world == null || !world.Bounds.Contains(hit)) return false;
+            if (world == null || !world.Contains(hit)) return false;
             if (GardenCatalog.Special(held.ItemId)) return true;
             if (!held.IsEmpty && (!ItemRegistry.Default.TryGet(held.ItemId, out var tool) ||
                 tool.ToolClass is not (HarvestToolKind.Sickle or HarvestToolKind.Spade or HarvestToolKind.Pickaxe or

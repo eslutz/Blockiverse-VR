@@ -15,6 +15,10 @@ namespace Blockiverse.Npc
                 var a = actors[i];
                 if (!a.kind.Domestic()) continue;
                 if (a.young && day - a.birthDay >= 2) a.young = false;
+                // Taming progress waits for an absent player. Keep a stale day stale,
+                // so this never reads as "fed today".
+                if (!a.Tamed && !string.IsNullOrEmpty(a.owner) && !Present(a.owner) && a.fedDay >= 0 && a.fedDay < day - 1)
+                    a.fedDay++;
                 if (!a.Tamed && day - a.fedDay > 3) { a.owner = null; a.feeds = 0; }
                 if (!a.Tamed || a.dueDay < 0 || day < a.dueDay || CountPets(false) >= NpcCatalog.MaxPets) continue;
                 var child = Add(a.kind, a.Home, 4);
@@ -30,14 +34,48 @@ namespace Blockiverse.Npc
             }
             foreach (var p in profiles.Values)
             {
+                bool away = !Present(p.key);
                 for (int i = 0; i < p.relationships.Length; i++)
                 {
                     var kind = NpcCatalog.Residents[i];
+                    // A promise only runs while its player is in the world. Otherwise a
+                    // dedicated server breaks it overnight with nobody connected.
+                    if (away && p.relationships[i].promiseDue >= 0) p.relationships[i].promiseDue++;
                     p.relationships[i].AdvanceDay(kind, day);
                     Reconsider(p, kind);
                 }
                 ProfileChanged?.Invoke(p.key);
             }
+        }
+
+        const int PetLeash = 24;
+
+        // A pet that has fallen behind rejoins its owner from out of sight, never
+        // in front of anyone. If no such cell exists it waits where it is.
+        void CatchUp(NpcActor pet, NpcPlayer owner)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                uint roll = Roll(9301 + i, pet.id);
+                var probe = Offset(owner.Feet, (int)(roll % 13) - 6, 0, (int)(roll / 13 % 13) - 6);
+                if (!nav.FindConnectedFloor(probe, out var cell, occupied) || !UnseenSpawn(cell, owner, 4)) continue;
+                occupied.Remove(pet.Feet);
+                pet.Feet = cell;
+                occupied.Add(cell);
+                pet.stuck = 0;
+                pet.action = NpcAction.Follow;
+                return;
+            }
+            pet.action = NpcAction.Watch;
+            pet.facing = (byte)Facing(pet.Feet, owner.Feet, pet.facing);
+            pet.nextMove = now + 20;
+        }
+
+        bool Present(string key)
+        {
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].Key == key) return true;
+            return false;
         }
 
         int CountPets(bool includePending)
@@ -50,12 +88,17 @@ namespace Blockiverse.Npc
 
         void Tend(NpcActor a, bool near)
         {
+            // nextMove is the length of the current step. Idle poses use idleUntil
+            // instead, so perception below still runs while an animal grazes.
             if (now < a.nextMove) return;
             if (a.Tamed && a.following && FindPlayer(a.owner, out var owner))
             {
+                a.idleUntil = 0;
                 if (Distance2(a.Feet, owner.Feet) > 4)
                 {
-                    Move(a, owner.Feet, NpcAction.Follow, 8);
+                    if (Move(a, owner.Feet, NpcAction.Follow, 8) && a.stuck <= 3 &&
+                        Distance2(a.Feet, owner.Feet) <= PetLeash * PetLeash) return;
+                    CatchUp(a, owner);
                     return;
                 }
             }
@@ -73,7 +116,7 @@ namespace Blockiverse.Npc
                 if (a.kind == NpcKind.GloamSnail)
                 {
                     a.action = NpcAction.Cower;
-                    a.nextMove = now + 36;
+                    a.idleUntil = now + 36;
                     return;
                 }
                 if (a.kind == NpcKind.Chimehorn)
@@ -86,7 +129,13 @@ namespace Blockiverse.Npc
                     return;
                 }
                 if (a.kind == NpcKind.Sailbill && PaddleAway(a, other.Feet)) return;
-                Move(a, Offset(a.Feet, 3 * Math.Sign(a.x - other.x), 0, 3 * Math.Sign(a.z - other.z)), NpcAction.Retreat, 8);
+                a.idleUntil = 0;
+                if (!Move(a, Offset(a.Feet, 3 * Math.Sign(a.x - other.x), 0, 3 * Math.Sign(a.z - other.z)), NpcAction.Retreat, 8))
+                {
+                    // Cornered: face the threat instead of grazing beside it.
+                    a.action = NpcAction.Watch;
+                    a.facing = (byte)Facing(a.Feet, other.Feet, a.facing);
+                }
                 return;
             }
             if (StartledByNoise(a, out var sound))
@@ -100,9 +149,10 @@ namespace Blockiverse.Npc
                     if (Move(a, away, NpcAction.Retreat, 12)) return;
                     a.action = NpcAction.Watch;
                 }
-                a.nextMove = now + 24;
+                a.idleUntil = now + 24;
                 return;
             }
+            if (now < a.idleUntil) return;
             // Nocturnal danger takes precedence over bedding down. In
             // particular a Chimehorn is a useful lookout after sundown.
             if (Forage(a)) return;
@@ -117,7 +167,7 @@ namespace Blockiverse.Npc
             {
                 a.action = NpcAction.Dig;
                 a.facing = (byte)Facing(a.Feet, seam);
-                a.nextMove = now + 60;
+                a.idleUntil = now + 60;
                 return;
             }
             if (Distance2(a.Feet, a.Home) > 36 && !a.following)
@@ -210,7 +260,7 @@ namespace Blockiverse.Npc
             }
             a.intent = default;
             a.action = NpcAction.Graze;
-            a.nextMove = now + 58 + roll % 63;
+            a.idleUntil = now + 58 + roll % 63;
         }
 
         bool Minerals(BlockPosition p, out BlockPosition at)
@@ -220,7 +270,7 @@ namespace Blockiverse.Npc
             for (int y = -4; y <= 0; y++)
             {
                 at = Offset(p, x, y, z);
-                if (!world.Bounds.Contains(at)) continue;
+                if (!world.Contains(at)) continue;
                 var b = world.GetBlock(at);
                 if (b == BlockRegistry.RosycopperBloom || b == BlockRegistry.RustcoreOre ||
                     b == BlockRegistry.NiterstonePocket || b == BlockRegistry.SunmetalFleck || b == BlockRegistry.BrightsaltCrust) return true;

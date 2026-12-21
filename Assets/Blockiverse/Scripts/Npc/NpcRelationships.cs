@@ -52,7 +52,7 @@ namespace Blockiverse.Npc
                 "Make a glass pendant", Arrangement.Group, 11, 56),
             NpcKind.Kate => new(NpcQuest.Rescue, ItemId.FieldBandage, "bringing the crew home", Deed.Courage,
                 "Race to the night patrol", Arrangement.Any, 9, 38),
-            NpcKind.Mara => new(NpcQuest.EmptyTable, ItemId.BerryCluster, "travelers’ stories", Deed.Tease,
+            NpcKind.Mara => new(NpcQuest.EmptyTable, ItemId.BerryCluster, "travelers’ stories", Deed.Remember,
                 "Share stories after closing", Arrangement.Any, 8, 43),
             NpcKind.Owen => new(NpcQuest.Windows, ItemId.Flatbread, "a place for every traveler", Deed.Help,
                 "Cook by the fire in a storm", Arrangement.Exclusive | Arrangement.Open, 20, 64),
@@ -67,6 +67,10 @@ namespace Blockiverse.Npc
     [Serializable]
     public sealed class NpcRelationshipState
     {
+        // Days a resident waits for a promised delivery. NpcLines.Promise says
+        // "two days" aloud, and NpcLinesNumberTests holds the two together.
+        public const int PromiseDays = 2;
+
         public int trust, affection, respect, interest, jealousy;
         public NpcMood mood;
         public Courtship stage;
@@ -75,7 +79,7 @@ namespace Blockiverse.Npc
         public bool RespectedSpace => (lastingEvents & (1 << (int)Deed.Boundary)) != 0;
         public bool CanGiveSpace => met && !givingSpace && !RespectedSpace && Standing <= Bond.Disliked;
         public int grievances, promiseDue = -1, lastDate = -1, lastAdvance = -1, experiences;
-        public int lastDay = -1, lastMood = -1, lastApology = -1;
+        public int lastDay = -1, lastMood = -1, lastApology = -1, initiativeDay = -1;
         public int dailyEvents, lastingEvents, warmthToday;
         public int disclosed, milestones;
         public Bond Standing => affection <= -45 || grievances >= 3 ? Bond.Hostile :
@@ -99,7 +103,7 @@ namespace Blockiverse.Npc
             ((agreement != Agreement.None) == (stage == Courtship.Partnership)) &&
             (!friendsOnly || stage <= Courtship.Friendship) &&
             (!givingSpace || met && !RespectedSpace) &&
-            grievances >= 0 && grievances <= 5 && promiseDue >= -1 && promiseDue <= day + 2 &&
+            grievances >= 0 && grievances <= 5 && promiseDue >= -1 && promiseDue <= day + PromiseDays &&
             lastDate >= -1 && lastDate <= day && lastAdvance >= -1 && lastAdvance <= day &&
             lastDay >= -1 && lastDay <= day && lastMood >= -1 && lastMood <= day &&
             lastApology >= -1 && lastApology <= day && experiences >= 0 && experiences <= 10000 &&
@@ -188,5 +192,18 @@ namespace Blockiverse.Npc
         }
 
         internal void SetMood(NpcMood value, int day) { mood = value; lastMood = day; }
+
+        // Breaking an exclusive agreement costs the same as a broken promise, even
+        // on a day when an expired delivery has already used the daily deed bit.
+        internal void BreakAgreement(NpcKind resident, int day)
+        {
+            if (!resident.Named() || day < lastDay) return;
+            AdvanceDay(resident, day);
+            trust = Math.Clamp(trust - 24, 0, 100);
+            affection = Math.Clamp(affection - 12, -100, 100);
+            respect = Math.Clamp(respect - 9, 0, 100);
+            grievances = Math.Min(5, grievances + 1);
+            SetMood(NpcMood.Hurt, day);
+        }
     }
 }

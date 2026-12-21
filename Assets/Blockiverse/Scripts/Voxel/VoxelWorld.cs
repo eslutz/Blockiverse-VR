@@ -26,7 +26,59 @@ namespace Blockiverse.Voxel
 
     public sealed class VoxelWorld
     {
-        readonly BlockId[] blocks;
+        // ADR 0013 step 1: 16³ storage chunks, each a ushort palette index per
+        // cell. A missing chunk is air and a chunk holding one block keeps no
+        // cell array, so open sky and solid rock cost almost nothing. Storage
+        // chunks are independent of ChunkSize, which callers use for meshing.
+        sealed class Chunk
+        {
+            public BlockId[] Palette = new BlockId[4];
+            public int Count;
+            public ushort[] Cells; // null while every cell is Palette[0]
+            int lastValue = -1;
+            ushort lastIndex;
+
+            public Chunk(BlockId fill)
+            {
+                Palette[0] = fill;
+                Count = 1;
+            }
+
+            public BlockId Get(int local) => Cells == null ? Palette[0] : Palette[Cells[local]];
+
+            public void Set(int local, BlockId block)
+            {
+                if (Cells == null) Cells = new ushort[CellsPerChunk];
+                Cells[local] = IndexOf(block);
+            }
+
+            ushort IndexOf(BlockId block)
+            {
+                if (block.Value == lastValue) return lastIndex;
+                int i = 0;
+                while (i < Count && Palette[i] != block) i++;
+                if (i == Count)
+                {
+                    if (Count == Palette.Length) Array.Resize(ref Palette, Count * 2);
+                    Palette[Count++] = block;
+                }
+                lastValue = block.Value;
+                lastIndex = (ushort)i;
+                return lastIndex;
+            }
+        }
+
+        const int Shift = 4, Edge = 1 << Shift, Mask = Edge - 1, CellsPerChunk = Edge * Edge * Edge;
+        readonly Chunk[] chunks;
+        readonly int chunksX, chunksY, chunksZ;
+
+        // ADR 0013 step 3: chunk columns beyond the generated core, keyed by chunk
+        // column. Only loaded columns exist; everything else is outside the world.
+        readonly Dictionary<long, Chunk[]> frontier = new();
+        long lastKey = long.MinValue;
+        Chunk[] lastColumn;
+
+        static long ColumnKey(int cx, int cz) => (long)cx << 32 | (uint)cz;
         // Sparse and derived. No scan of the world when a resident changes shifts.
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
@@ -63,7 +115,10 @@ namespace Blockiverse.Voxel
             Bounds = bounds;
             ChunkSize = chunkSize;
             Seed = seed;
-            blocks = new BlockId[checked(bounds.Width * bounds.Height * bounds.Depth)];
+            chunksX = (bounds.Width + Mask) >> Shift;
+            chunksZ = (bounds.Depth + Mask) >> Shift;
+            chunksY = (bounds.Height + Mask) >> Shift;
+            chunks = new Chunk[checked(chunksX * chunksY * chunksZ)];
         }
 
         public WorldBounds Bounds { get; }
@@ -75,8 +130,226 @@ namespace Blockiverse.Voxel
 
         public BlockId GetBlock(BlockPosition position)
         {
-            EnsureInBounds(position);
-            return blocks[ToIndex(position)];
+            var store = Store(position, out int index);
+            var chunk = store[index];
+            return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
+        }
+
+        /// <summary>Whether a position is part of the live world: inside the generated core, or in
+        /// a loaded frontier column. Use this, not <see cref="Bounds"/>, to validate a position.</summary>
+        public bool Contains(BlockPosition position)
+        {
+            if (Bounds.Contains(position)) return true;
+            if (frontier.Count == 0 || position.Y < 0 || position.Y >= Bounds.Height) return false;
+            return Column(position.X >> Shift, position.Z >> Shift) != null;
+        }
+
+        public bool HasFrontier => frontier.Count > 0;
+
+        /// <summary>ADR 0013: whether this peer runs the environment simulation in frontier columns.
+        /// A client does not; the host simulates them and broadcasts what changed, because peers
+        /// load different columns at different times and could not stay in lockstep there.</summary>
+        public bool SimulatesFrontier { get; set; } = true;
+
+        /// <summary>Whether the environment simulation should act on a position on this peer.</summary>
+        public bool Simulates(BlockPosition position) =>
+            Bounds.Contains(position) || SimulatesFrontier && Contains(position);
+        public int FrontierColumnCount => frontier.Count;
+
+        public bool IsFrontierColumnLoaded(int chunkX, int chunkZ) => Column(chunkX, chunkZ) != null;
+
+        /// <summary>Loaded frontier columns as chunk coordinates (x, z).</summary>
+        public IEnumerable<(int x, int z)> FrontierColumns()
+        {
+            foreach (long key in frontier.Keys) yield return ((int)(key >> 32), (int)key);
+        }
+
+        /// <summary>Whether a chunk column lies wholly outside the core, so it can be a frontier column.</summary>
+        public bool IsOutsideCore(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            return x0 + Edge <= 0 || z0 + Edge <= 0 || x0 >= Bounds.Width || z0 >= Bounds.Depth;
+        }
+
+        /// <summary>Adds an empty (all air) frontier column, ready to be generated into.</summary>
+        public void LoadFrontierColumn(int chunkX, int chunkZ)
+        {
+            if (!IsOutsideCore(chunkX, chunkZ))
+                throw new ArgumentOutOfRangeException(nameof(chunkX), "A frontier column cannot overlap the core.");
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!frontier.ContainsKey(key)) frontier[key] = new Chunk[chunksY];
+            lastKey = long.MinValue;
+        }
+
+        /// <summary>Moves a generated column out of <paramref name="source"/> (usually a scratch world
+        /// built on a worker thread) into this world, replacing any column already loaded there.
+        /// No change events fire; callers refresh meshes, light and navigation for the column.</summary>
+        public void AdoptFrontierColumn(VoxelWorld source, int chunkX, int chunkZ)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (source.Bounds.Height != Bounds.Height) throw new ArgumentException("Heights differ.", nameof(source));
+            if (!IsOutsideCore(chunkX, chunkZ))
+                throw new ArgumentOutOfRangeException(nameof(chunkX), "A frontier column cannot overlap the core.");
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!source.frontier.Remove(key, out var column))
+                throw new ArgumentException("The source has no such column.", nameof(source));
+            source.lastKey = long.MinValue;
+            UnloadFrontierColumn(chunkX, chunkZ);
+            frontier[key] = column;
+            lastKey = long.MinValue;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            for (int cy = 0; cy < column.Length; cy++)
+            {
+                var chunk = column[cy];
+                if (chunk == null) continue;
+                bool any = false;
+                for (int i = 0; i < chunk.Count; i++) any |= RestPlace(chunk.Palette[i]);
+                if (!any) continue;
+                for (int local = 0; local < CellsPerChunk; local++)
+                {
+                    if (!RestPlace(chunk.Get(local))) continue;
+                    restPlaces.Add(new BlockPosition(x0 + (local & Mask), (cy << Shift) + (local >> (2 * Shift)), z0 + (local >> Shift & Mask)));
+                }
+            }
+        }
+
+        /// <summary>Drops a frontier column's blocks. Edits stay in the changed-block set and
+        /// per-block state stays recorded, so a save still has them and they can be reapplied.</summary>
+        public bool UnloadFrontierColumn(int chunkX, int chunkZ)
+        {
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!frontier.ContainsKey(key)) return false;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            // A cell can carry state with no changed-block entry: a player who breaks a generated
+            // leaf and places one back reverts the delta but keeps BlockState.Persistent. A save
+            // writes such state on a delta of the block that is there, which an unloaded cell can
+            // no longer tell it. Keep the identity as a no-op change (previous == new): the same
+            // redundant delta the save writes for state-only cells, and a no-op when reapplied.
+            foreach (var entry in blockStates)
+            {
+                var p = entry.Key;
+                if (entry.Value == BlockState.Default || p.X < x0 || p.X >= x0 + Edge || p.Z < z0 || p.Z >= z0 + Edge ||
+                    changedBlocks.ContainsKey(p)) continue;
+                BlockId block = GetBlock(p);
+                changedBlocks[p] = new BlockChange(p, block, block);
+            }
+            frontier.Remove(key);
+            lastKey = long.MinValue;
+            restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
+            return true;
+        }
+
+        /// <summary>Writes the recorded edits inside a loaded frontier column back over its freshly
+        /// generated blocks, without events and without touching the change log or block state.
+        /// A column regenerates exactly, so this restores it as the player left it.</summary>
+        public int ReapplyChanges(int chunkX, int chunkZ)
+        {
+            var column = Column(chunkX, chunkZ);
+            if (column == null || changedBlocks.Count == 0) return 0;
+            int applied = 0;
+            List<BlockChange> corrected = null;
+            foreach (var change in changedBlocks.Values)
+            {
+                var p = change.Position;
+                if (p.X >> Shift != chunkX || p.Z >> Shift != chunkZ || p.Y < 0 || p.Y >= Bounds.Height) continue;
+                ref var chunk = ref column[p.Y >> Shift];
+                int local = Local(p.X, p.Y, p.Z);
+                BlockId generated = chunk == null ? BlockRegistry.Air : chunk.Get(local);
+                // An edit loaded from a save or the wire before its column existed carries a
+                // placeholder previous block. The regenerated terrain is the true one.
+                if (change.PreviousBlock != generated)
+                    (corrected ??= new List<BlockChange>()).Add(new BlockChange(p, generated, change.NewBlock));
+                if (generated == change.NewBlock) continue;
+                chunk ??= new Chunk(BlockRegistry.Air);
+                chunk.Set(local, change.NewBlock);
+                if (RestPlace(change.NewBlock)) restPlaces.Add(p); else restPlaces.Remove(p);
+                applied++;
+            }
+            if (corrected != null)
+                foreach (var change in corrected)
+                {
+                    if (change.PreviousBlock == change.NewBlock) changedBlocks.Remove(change.Position);
+                    else changedBlocks[change.Position] = change;
+                }
+            return applied;
+        }
+
+        /// <summary>Records an edit for a frontier position whose column is not loaded (a saved or
+        /// replicated edit). It is applied when the column loads.</summary>
+        public void RecordUnloadedChange(BlockPosition position, BlockId block)
+        {
+            if (Contains(position) || !Bounds.WithinLimit(position))
+                throw new ArgumentOutOfRangeException(nameof(position), "Only for unloaded frontier positions.");
+            // The previous block is unknown until the column generates; the sentinel never
+            // matches a real block, so no merge can mistake the edit for a no-op.
+            if (changedBlocks.TryGetValue(position, out var existing))
+                changedBlocks[position] = new BlockChange(position, existing.PreviousBlock, block);
+            else
+                changedBlocks[position] = new BlockChange(position, UnknownBlock, block);
+            blockStates.Remove(position);
+        }
+
+        /// <summary>
+        /// A player edit whose cell lies in an unloaded frontier column. A door or bed is two
+        /// cells but travels as one edit, so pair it exactly as <see cref="ApplyPlayerEdit"/> does
+        /// and record (or, if its column is loaded, write) the companion too; otherwise the column
+        /// regenerates with half a fixture.
+        /// </summary>
+        public void RecordUnloadedPlayerEdit(BlockChange edit)
+        {
+            bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
+            if (!paired)
+                paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            RecordUnloadedChange(edit.Position, edit.NewBlock);
+            if (!paired || !Bounds.WithinLimit(other)) return;
+            if (!Contains(other))
+                RecordUnloadedChange(other, next);
+            else if (WriteCell(other, next, true, out var companion))
+                BlockChanged?.Invoke(companion);
+        }
+
+        /// <summary>
+        /// Whether a simulation deciding at <paramref name="from"/> may read or write
+        /// <paramref name="to"/>: loaded, and on the same side of the seam between the core and
+        /// the frontier. Every peer simulates the core in lockstep but loads different frontier
+        /// columns, and the host broadcasts only frontier changes, so no sim may cross the seam.
+        /// </summary>
+        public bool SimSees(BlockPosition from, BlockPosition to) =>
+            Contains(to) && InCoreColumn(from.X, from.Z) == InCoreColumn(to.X, to.Z);
+
+        bool InCoreColumn(int x, int z) => x >= 0 && z >= 0 && x < Bounds.Width && z < Bounds.Depth;
+
+        /// <summary>Stands in for the previous block of an edit whose column has not generated.</summary>
+        public static readonly BlockId UnknownBlock = new(int.MaxValue);
+
+        Chunk[] Column(int cx, int cz)
+        {
+            long key = ColumnKey(cx, cz);
+            if (key == lastKey) return lastColumn;
+            frontier.TryGetValue(key, out var column);
+            lastKey = key;
+            lastColumn = column;
+            return column;
+        }
+
+        // The array and slot that hold the chunk for a position. Throws outside the world.
+        Chunk[] Store(BlockPosition position, out int index)
+        {
+            if (Bounds.Contains(position))
+            {
+                index = ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift);
+                return chunks;
+            }
+            if (position.Y >= 0 && position.Y < Bounds.Height && frontier.Count > 0)
+            {
+                var column = Column(position.X >> Shift, position.Z >> Shift);
+                if (column != null)
+                {
+                    index = position.Y >> Shift;
+                    return column;
+                }
+            }
+            throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
         }
 
         /// <summary>Per-block state bits (save schema v1), or BlockState.Default.</summary>
@@ -117,6 +390,16 @@ namespace Blockiverse.Voxel
             bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
             if (!paired)
                 paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            // ADR 0013: a bed can straddle two frontier columns, and a peer may have loaded only
+            // the primary's. The companion then waits in the change log for its column, exactly
+            // as RecordUnloadedPlayerEdit does for the reverse arrangement.
+            if (paired && !Contains(other) && Bounds.WithinLimit(other))
+            {
+                bool written = WriteCell(edit.Position, edit.NewBlock, true, out var only);
+                RecordUnloadedChange(other, next);
+                if (written) BlockChanged?.Invoke(only);
+                return;
+            }
             if (paired) EnsureInBounds(other);
             bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange, out var change);
             BlockChange companion = default;
@@ -127,16 +410,18 @@ namespace Blockiverse.Voxel
 
         bool WriteCell(BlockPosition position, BlockId block, bool trackChange, out BlockChange change)
         {
-            EnsureInBounds(position);
 
-            int index = ToIndex(position);
-            BlockId previous = blocks[index];
+            var store = Store(position, out int index);
+            int local = Local(position.X, position.Y, position.Z);
+            var chunk = store[index];
+            BlockId previous = chunk == null ? BlockRegistry.Air : chunk.Get(local);
 
             change = new BlockChange(position, previous, block);
             if (previous == block)
                 return false;
 
-            blocks[index] = block;
+            if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
+            chunk.Set(local, block);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 
@@ -157,25 +442,14 @@ namespace Blockiverse.Voxel
             return ChunkCoordinate.FromBlockPosition(position, ChunkSize);
         }
 
-        // Linear scan over the backing array — decodes a BlockPosition only for matches. Full-world
-        // sweeps (e.g. leaf-decay seeding) must use this instead of per-position GetBlock, which pays
-        // a bounds check and index computation on every block.
+        // Visits cells in the same order as the old dense array (y, then z, then x)
+        // so every caller sees identical results. Chunks that cannot hold a match
+        // are skipped a row at a time; positions are decoded only for matches.
         public void CollectBlockPositions(BlockId block, ICollection<BlockPosition> results)
         {
             if (results == null)
                 throw new ArgumentNullException(nameof(results));
-
-            int width = Bounds.Width;
-            int layer = width * Bounds.Depth;
-            for (int i = 0; i < blocks.Length; i++)
-            {
-                if (blocks[i] != block)
-                    continue;
-
-                int y = i / layer;
-                int remainder = i - y * layer;
-                results.Add(new BlockPosition(remainder % width, y, remainder / width));
-            }
+            Collect(id => id == block, results);
         }
 
         public void CollectBlockPositions(ISet<BlockId> targetBlocks, ICollection<BlockPosition> results)
@@ -186,17 +460,66 @@ namespace Blockiverse.Voxel
                 throw new ArgumentNullException(nameof(results));
             if (targetBlocks.Count == 0)
                 return;
+            Collect(targetBlocks.Contains, results);
+        }
 
-            int width = Bounds.Width;
-            int layer = width * Bounds.Depth;
-            for (int i = 0; i < blocks.Length; i++)
+        void Collect(Func<BlockId, bool> match, ICollection<BlockPosition> results)
+        {
+            int width = Bounds.Width, depth = Bounds.Depth, height = Bounds.Height;
+            bool air = match(BlockRegistry.Air);
+            var hits = new bool[8];
+            for (int y = 0; y < height; y++)
+            for (int z = 0; z < depth; z++)
+            for (int cx = 0; cx < chunksX; cx++)
             {
-                if (!targetBlocks.Contains(blocks[i]))
+                var chunk = chunks[ChunkIndex(cx, y >> Shift, z >> Shift)];
+                int startX = cx << Shift, endX = Math.Min(startX + Edge, width);
+                if (chunk == null)
+                {
+                    if (air)
+                        for (int x = startX; x < endX; x++) results.Add(new BlockPosition(x, y, z));
                     continue;
+                }
+                if (hits.Length < chunk.Count) hits = new bool[chunk.Palette.Length];
+                bool any = false;
+                for (int i = 0; i < chunk.Count; i++) any |= hits[i] = match(chunk.Palette[i]);
+                if (!any) continue;
+                if (chunk.Cells == null)
+                {
+                    for (int x = startX; x < endX; x++) results.Add(new BlockPosition(x, y, z));
+                    continue;
+                }
+                int row = Local(startX, y, z);
+                for (int x = startX; x < endX; x++)
+                    if (hits[chunk.Cells[row + (x - startX)]]) results.Add(new BlockPosition(x, y, z));
+            }
+        }
 
-                int y = i / layer;
-                int remainder = i - y * layer;
-                results.Add(new BlockPosition(remainder % width, y, remainder / width));
+        /// <summary>
+        /// Positions in one loaded frontier column holding any of <paramref name="targets"/> (air
+        /// excluded). The core scans above never see frontier columns, so a service that tracks
+        /// blocks (crops, saplings) calls this when a column loads.
+        /// </summary>
+        public void CollectColumnBlockPositions(int chunkX, int chunkZ, ISet<BlockId> targets,
+            ICollection<BlockPosition> results)
+        {
+            if (targets == null) throw new ArgumentNullException(nameof(targets));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (!frontier.TryGetValue(ColumnKey(chunkX, chunkZ), out var column)) return;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            for (int cy = 0; cy < column.Length; cy++)
+            {
+                var chunk = column[cy];
+                if (chunk == null) continue;
+                bool any = false;
+                for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
+                if (!any) continue;
+                int y0 = cy << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
+                for (int y = y0; y < yEnd; y++)
+                for (int z = z0; z < z0 + Edge; z++)
+                for (int x = x0; x < x0 + Edge; x++)
+                    if (targets.Contains(chunk.Get(Local(x, y, z))))
+                        results.Add(new BlockPosition(x, y, z));
             }
         }
 
@@ -206,6 +529,25 @@ namespace Blockiverse.Voxel
         }
 
         public bool HasBlockChange(BlockPosition position) => changedBlocks.ContainsKey(position);
+
+        /// <summary>The block a position holds as far as this world knows without loading it: the
+        /// live block when loaded, otherwise its recorded edit. False for an unloaded cell nobody
+        /// edited (ADR 0013), whose block only regeneration can tell.</summary>
+        public bool TryGetKnownBlock(BlockPosition position, out BlockId block)
+        {
+            if (Contains(position))
+            {
+                block = GetBlock(position);
+                return true;
+            }
+            if (changedBlocks.TryGetValue(position, out var change) && change.NewBlock != UnknownBlock)
+            {
+                block = change.NewBlock;
+                return true;
+            }
+            block = BlockRegistry.Air;
+            return false;
+        }
 
         public void ClearChangedBlocks()
         {
@@ -239,45 +581,41 @@ namespace Blockiverse.Voxel
         {
             int chunkSize = ChunkSize;
             int startX = chunk.X * chunkSize;
-            int startY = chunk.Y * chunkSize;
+            int startY = Math.Max(0, chunk.Y * chunkSize);
             int startZ = chunk.Z * chunkSize;
-
-            int width = Bounds.Width;
-            int depth = Bounds.Depth;
-            int height = Bounds.Height;
-
-            int endX = Math.Min(startX + chunkSize, width);
-            int endY = Math.Min(startY + chunkSize, height);
-            int endZ = Math.Min(startZ + chunkSize, depth);
-
-            BlockId air = BlockRegistry.Air;
+            int endY = Math.Min(chunk.Y * chunkSize + chunkSize, Bounds.Height);
 
             for (int y = startY; y < endY; y++)
+            for (int z = startZ; z < startZ + chunkSize; z++)
+            for (int x = startX; x < startX + chunkSize; x++)
             {
-                int yOffset = y * depth * width;
-                for (int z = startZ; z < endZ; z++)
+                Chunk stored = null;
+                var cell = new BlockPosition(x, y, z);
+                if (Bounds.Contains(cell))
+                    stored = chunks[ChunkIndex(x >> Shift, y >> Shift, z >> Shift)];
+                else if (frontier.Count > 0)
+                    stored = Column(x >> Shift, z >> Shift)?[y >> Shift];
+                if (stored == null || stored.Cells == null && stored.Palette[0] == BlockRegistry.Air)
                 {
-                    int index = startX + width * z + yOffset;
-                    for (int x = startX; x < endX; x++)
-                    {
-                        if (blocks[index++] != air)
-                            return false;
-                    }
+                    // Skip the rest of this storage chunk's row.
+                    x |= Mask;
+                    continue;
                 }
+                if (stored.Get(Local(x, y, z)) != BlockRegistry.Air)
+                    return false;
             }
 
             return true;
         }
 
-        int ToIndex(BlockPosition position)
-        {
-            return position.X + Bounds.Width * (position.Z + Bounds.Depth * position.Y);
-        }
+        int ChunkIndex(int cx, int cy, int cz) => cx + chunksX * (cz + chunksZ * cy);
+
+        static int Local(int x, int y, int z) => (x & Mask) | (z & Mask) << Shift | (y & Mask) << (2 * Shift);
 
         void EnsureInBounds(BlockPosition position)
         {
-            if (!Bounds.Contains(position))
-                throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside world bounds: {position}");
+            if (!Contains(position))
+                throw new ArgumentOutOfRangeException(nameof(position), $"Block position is outside the world: {position}");
         }
     }
 

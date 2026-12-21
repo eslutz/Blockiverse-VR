@@ -16,7 +16,10 @@ namespace Blockiverse.WorldGen
         public const string Kiln = "kiln_survey_camp";
         internal const int InnBedX = 2, InnBedZ = 13; // Relative to the market square.
         public const string Inn = "copper_kettle_inn";
-        public const string Landing = "mossroot_landing";
+        // A wetland harbour town on medium and larger worlds. Smaller worlds
+        // keep the pier beside Mossroot, so the landing follows whichever exists.
+        public const string Reedwater = "reedwater_landing";
+        public const string Landing = "landing_pier";
         public const string Dock = "glassway_dock";
         public const string LostPack = "trader_pack";
         public const string SurveyCellar = "kiln_cellar";
@@ -36,9 +39,104 @@ namespace Blockiverse.WorldGen
                 Underground = underground;
             }
 
-            public bool IsSettlement => Id == Village || Id == Market || Id == Shelter;
+            public bool IsSettlement => Id == Village || Id == Market || Id == Shelter || Id == Reedwater;
+            public bool IsTown => IsSettlement || Id == Kiln;
             public bool Contains(int x, int z, int margin = 0) =>
                 Math.Abs(Feet.X - x) <= Radius + margin && Math.Abs(Feet.Z - z) <= Radius + margin;
+        }
+
+        // The towns of a world, in placement order. Sub-sites such as the inn,
+        // dock and pier belong to the town whose square they are measured from.
+        public static readonly string[] TownIds = { Shelter, Village, Market, Reedwater, Kiln };
+
+        public static string TownName(string town) => town switch
+        {
+            Shelter => "Wickkeeper Camp",
+            Village => "Mossroot Village",
+            Market => "Glassway Market",
+            Reedwater => "Reedwater Landing",
+            Kiln => "Kiln Hollow",
+            _ => town
+        };
+
+        public static string TownCharacter(string town) => town switch
+        {
+            Shelter => "starter camp",
+            Village => "farming",
+            Market => "market",
+            Reedwater => "harbour",
+            Kiln => "kiln and ruins",
+            _ => ""
+        };
+
+        // Players read places by name, distance and compass direction (+Z is north).
+        public static string DisplayName(string id)
+        {
+            string name = TownName(id);
+            if (name != id) return name;
+            var words = id.Split('_');
+            for (int i = 0; i < words.Length; i++)
+                if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i].Substring(1);
+            return string.Join(" ", words);
+        }
+
+        public static string Compass(BlockPosition from, BlockPosition to)
+        {
+            int dx = to.X - from.X, dz = to.Z - from.Z;
+            if (dx == 0 && dz == 0) return "here";
+            double angle = Math.Atan2(dx, dz) * 180 / Math.PI;
+            string[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+            return names[((int)Math.Round(angle / 45) + 8) % 8];
+        }
+
+        public static string Describe(string id, BlockPosition from, BlockPosition to)
+        {
+            int dx = to.X - from.X, dz = to.Z - from.Z;
+            int distance = (int)Math.Round(Math.Sqrt((double)dx * dx + (double)dz * dz));
+            return distance < 4 ? DisplayName(id) + ", right here" :
+                $"{DisplayName(id)}, about {distance} blocks {Compass(from, to)}";
+        }
+
+        public bool HasTown(string town)
+        {
+            foreach (var site in landmarks)
+                if (site.Id == town) return true;
+            return false;
+        }
+
+        // The town a site id belongs to on this world.
+        public string TownOf(string id) => id switch
+        {
+            Inn or Dock or LostPack => Market,
+            Landing => HasTown(Reedwater) ? Reedwater : Village,
+            SurveyCellar => Kiln,
+            _ => id
+        };
+
+        public IEnumerable<Site> Towns
+        {
+            get
+            {
+                foreach (string id in TownIds)
+                foreach (var site in landmarks)
+                    if (site.Id == id) { yield return site; break; }
+            }
+        }
+
+        // The closest town square, by horizontal distance, or null when the world has none.
+        public string NearestTown(BlockPosition p)
+        {
+            string best = null;
+            long closest = long.MaxValue;
+            foreach (var site in Towns)
+            {
+                long dx = site.Feet.X - p.X, dz = site.Feet.Z - p.Z;
+                long d = dx * dx + dz * dz;
+                if (d >= closest) continue;
+                closest = d;
+                best = site.Id;
+            }
+            return best;
         }
 
         readonly List<Site> landmarks = new();
@@ -85,7 +183,7 @@ namespace Blockiverse.WorldGen
         {
             var feet = new BlockPosition(bed.X, bed.Y + 1, bed.Z);
             var head = new BlockPosition(bed.X, bed.Y + 2, bed.Z);
-            return world.Bounds.Contains(bed) && world.Bounds.Contains(head) &&
+            return world.Contains(bed) && world.Contains(head) &&
                 world.GetBlock(bed) == BlockRegistry.Bedroll && world.GetBlock(feet) == BlockRegistry.Air &&
                 world.GetBlock(head) == BlockRegistry.Air;
         }
@@ -96,7 +194,7 @@ namespace Blockiverse.WorldGen
             // claiming another footprint during road generation.
             string parent = id switch
             {
-                Inn or Dock or LostPack => Market, Landing => Village, _ => id
+                Inn or Dock or LostPack or Landing => TownOf(id), _ => id
             };
             foreach (var site in landmarks)
             {

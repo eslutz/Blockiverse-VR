@@ -1,0 +1,464 @@
+using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.Npc;
+using Blockiverse.Persistence;
+using Blockiverse.Survival;
+using Blockiverse.Voxel;
+using Blockiverse.WorldGen;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Blockiverse.Tests.EditMode
+{
+    // ADR 0013 review fixes: fixtures deferred into unloaded columns keep both cells, a loaded
+    // column's crops and saplings are tracked, and no simulation crosses the core/frontier seam.
+    public sealed class FrontierSeamEditModeTests
+    {
+        const int Seed = 6401;
+
+        static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
+
+        [Test]
+        public void ADeferredBedEditKeepsBothCellsWhenItsColumnLoads()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed);
+            int surface = new FrontierGenerator(Seed, 128).SurfaceY(-8, 20);
+            var head = new BlockPosition(-8, surface + 1, 20);
+            Assert.That(world.Contains(head), Is.False, "the column is not loaded yet");
+
+            // A remote player's bed, broadcast as one edit for its head cell.
+            world.RecordUnloadedPlayerEdit(new BlockChange(head, BlockRegistry.Air, BlockRegistry.WoodenBed));
+            streamer.LoadNow(-1, 1);
+
+            Assert.That(world.GetBlock(head), Is.EqualTo(BlockRegistry.WoodenBed));
+            Assert.That(world.GetBlock(head + new BlockPosition(0, 0, 1)), Is.EqualTo(BlockRegistry.WoodenBedFoot),
+                "the companion cell lands with the column");
+
+            // Removing it while the column is unloaded removes both halves too.
+            streamer.UnloadAll();
+            world.RecordUnloadedPlayerEdit(new BlockChange(head, BlockRegistry.WoodenBed, BlockRegistry.Air));
+            streamer.LoadNow(-1, 1);
+            Assert.That(world.GetBlock(head), Is.Not.EqualTo(BlockRegistry.WoodenBed));
+            Assert.That(world.GetBlock(head + new BlockPosition(0, 0, 1)), Is.Not.EqualTo(BlockRegistry.WoodenBedFoot));
+        }
+
+        [Test]
+        public void CropsAndSaplingsInALoadedColumnAreTracked()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed);
+            streamer.LoadNow(-1, 1);
+            int surface = new FrontierGenerator(Seed, 128).SurfaceY(-8, 20);
+            world.SetBlock(new BlockPosition(-8, surface + 1, 20), BlockRegistry.GrainStalk);
+            world.SetBlock(new BlockPosition(-4, surface + 1, 24), BlockRegistry.Sapling);
+
+            // As after a save is reopened: the services start empty and the column loads later.
+            streamer.UnloadAll();
+            var farming = new FarmingService();
+            var vegetation = new VegetationService();
+            streamer.LoadNow(-1, 1);
+            farming.TrackFrontierColumn(world, -1, 1);
+            vegetation.TrackFrontierColumn(world, -1, 1);
+
+            Assert.That(farming.TrackedCropCount, Is.EqualTo(1));
+            Assert.That(vegetation.TrackedSaplingCount, Is.EqualTo(1));
+            farming.TrackFrontierColumn(world, -1, 1);
+            Assert.That(farming.TrackedCropCount, Is.EqualTo(1), "tracking a column again adds nothing");
+        }
+
+        [Test]
+        public void SimulationsSeeOnlyTheirOwnSideOfTheSeam()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var core = new BlockPosition(0, 10, 8);
+            var frontier = new BlockPosition(-1, 10, 8);
+            Assert.That(world.SimSees(core, core + new BlockPosition(1, 0, 0)), Is.True);
+            Assert.That(world.SimSees(frontier, frontier + new BlockPosition(-1, 0, 0)), Is.True);
+            Assert.That(world.SimSees(core, frontier), Is.False);
+            Assert.That(world.SimSees(frontier, core), Is.False);
+            Assert.That(world.SimSees(core, new BlockPosition(0, 10, -1)), Is.False, "unloaded is never seen");
+
+            // A frontier leaf is held by a frontier log, not by one across the seam.
+            var leaf = new BlockPosition(-3, 12, 8);
+            world.SetBlock(new BlockPosition(1, 12, 8), BlockRegistry.BranchwoodLog);
+            Assert.That(VegetationService.HasNearbyLog(world, leaf, 4), Is.False);
+            world.SetBlock(new BlockPosition(-5, 12, 8), BlockRegistry.BranchwoodLog);
+            Assert.That(VegetationService.HasNearbyLog(world, leaf, 4), Is.True);
+        }
+
+        [Test]
+        public void CoreFluidAtTheSeamSpreadsTheSameWhetherOrNotTheFrontierIsLoaded()
+        {
+            // The host has the frontier column loaded and a client does not. The source at x = 0
+            // must decide the same way on both, so it never spreads across the seam.
+            var host = CoreWorld();
+            var client = CoreWorld();
+            host.LoadFrontierColumn(-1, 0);
+            foreach (var world in new[] { host, client })
+                for (int x = -16; x < 16; x++)
+                for (int z = 0; z < 16; z++)
+                {
+                    var floor = new BlockPosition(x, 9, z);
+                    if (world.Contains(floor)) world.SetBlock(floor, BlockRegistry.MeadowTurf);
+                }
+            // A drop on the frontier side would pull the flow west if the seam were open.
+            host.SetBlock(new BlockPosition(-1, 9, 8), BlockRegistry.Air);
+            host.SetBlock(new BlockPosition(-1, 8, 8), BlockRegistry.Air);
+
+            var hostFluid = new FluidFlowService();
+            var clientFluid = new FluidFlowService();
+            hostFluid.Configure(host, Seed);
+            clientFluid.Configure(client, Seed);
+            host.BlockChanged += c => hostFluid.OnBlockChanged(host, c);
+            client.BlockChanged += c => clientFluid.OnBlockChanged(client, c);
+
+            var source = new BlockPosition(0, 10, 8);
+            host.SetBlock(source, BlockRegistry.Freshwater);
+            client.SetBlock(source, BlockRegistry.Freshwater);
+            for (long tick = 5; tick <= 200; tick += 5)
+            {
+                hostFluid.Tick(host, tick);
+                clientFluid.Tick(client, tick);
+            }
+
+            Assert.That(host.GetBlock(new BlockPosition(-1, 10, 8)), Is.EqualTo(BlockRegistry.Air),
+                "the core never flows into the frontier");
+            for (int x = 0; x < 16; x++)
+            for (int z = 0; z < 16; z++)
+            {
+                var cell = new BlockPosition(x, 10, z);
+                Assert.That(host.GetBlock(cell), Is.EqualTo(client.GetBlock(cell)), $"diverged at {cell}");
+            }
+            Assert.That(host.GetBlock(new BlockPosition(1, 10, 8)), Is.Not.EqualTo(BlockRegistry.Air), "it does spread east");
+        }
+
+        [Test]
+        public void AStateOnlyCellKeepsItsBlockWhenItsColumnUnloads()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed);
+            streamer.LoadNow(-1, 1);
+            var leaf = new BlockPosition(-8, 100, 20);
+            // Break a generated leaf and put one back: the delta reverts, the state stays.
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            world.SetBlockState(leaf, BlockState.Persistent);
+            Assert.That(world.HasBlockChange(leaf), Is.False);
+
+            streamer.UnloadAll();
+            Assert.That(world.HasBlockChange(leaf), Is.True, "the save can still name the block there");
+            foreach (var change in world.GetChangedBlocks())
+                if (change.Position == leaf)
+                    Assert.That(change.NewBlock, Is.EqualTo(BlockRegistry.Leafmoss));
+            Assert.That(world.GetBlockState(leaf), Is.EqualTo(BlockState.Persistent));
+
+            streamer.LoadNow(-1, 1);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Leafmoss));
+        }
+
+        [Test]
+        public void ARestoredFrontierStreamResumesWhenItsColumnLoads()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            for (int x = -16; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 9, z), BlockRegistry.MeadowTurf, trackChange: false);
+            world.SetBlock(new BlockPosition(-8, 10, 8), BlockRegistry.Freshwater, trackChange: false);
+            world.SetBlock(new BlockPosition(-7, 10, 8), FluidBlocks.FlowOf(FluidFamily.Freshwater), trackChange: false);
+
+            // As after reopening a save: Configure scans only the core.
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            Assert.That(fluid.ActiveCellCount, Is.EqualTo(0));
+
+            fluid.TrackFrontierColumn(world, -1, 0);
+            Assert.That(fluid.ActiveCellCount, Is.GreaterThan(0), "the stream is live again");
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 100; tick += 5) fluid.Tick(world, tick);
+            Assert.That(world.GetBlock(new BlockPosition(-9, 10, 8)), Is.Not.EqualTo(BlockRegistry.Air), "and it spreads");
+        }
+
+        [Test]
+        public void ASaveOutInTheFrontierResumesThere()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(64, 128, 64, 16, Seed);
+            var saved = new SavedPlayerState { PositionX = -300.5f, PositionY = 72f, PositionZ = 40.2f };
+            Assert.That(WorldSaveGeneration.ResumeRegion(settings, saved), Is.EqualTo(new BlockPosition(-301, 72, 40)));
+            var beyond = new SavedPlayerState { PositionX = 99999f, PositionY = 72f, PositionZ = 0f };
+            Assert.That(WorldSaveGeneration.ResumeRegion(settings, beyond), Is.EqualTo(settings.SpawnPosition));
+        }
+
+        [Test]
+        public void CropLightBesideTheSeamIsTheSameWhetherOrNotTheFrontierIsLoaded()
+        {
+            // A roofed nook at the core's west edge, open only toward the frontier.
+            var host = CoreWorld();
+            var client = CoreWorld();
+            host.LoadFrontierColumn(-1, 0);
+            var nook = new BlockPosition(0, 10, 8);
+            foreach (var world in new[] { host, client })
+                foreach (var wall in new[] { new BlockPosition(0, 11, 8), new BlockPosition(0, 9, 8),
+                             new BlockPosition(1, 10, 8), new BlockPosition(0, 10, 7), new BlockPosition(0, 10, 9) })
+                    world.SetBlock(wall, BlockRegistry.MeadowTurf, trackChange: false);
+            // The host has loaded solid ground on the far side of the seam; the client has nothing there.
+            host.SetBlock(new BlockPosition(-1, 10, 8), BlockRegistry.MeadowTurf, trackChange: false);
+
+            float hostLight = VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook, simulation: true);
+            float clientLight = VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook, simulation: true);
+            Assert.That(hostLight, Is.EqualTo(clientLight));
+            Assert.That(VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook),
+                Is.Not.EqualTo(VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook)),
+                "presentation light still sees what is loaded; only the simulation is seam-stable");
+        }
+
+        [Test]
+        public void AFelledFrontierTreesCanopyDecays()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var log = new BlockPosition(-8, 20, 8);
+            var leaf = new BlockPosition(-7, 21, 8);
+            world.SetBlock(log, BlockRegistry.BranchwoodLog, trackChange: false);
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+
+            var vegetation = new VegetationService();
+            vegetation.TickLeafDecay(world, 120); // seeds the core; this leaf is in the frontier
+            world.SetBlock(log, BlockRegistry.Air, trackChange: false);
+            vegetation.MarkLeafDecayCandidates(world, log);
+            vegetation.TickLeafDecay(world, 120);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Air), "felling marks the frontier canopy");
+
+            // A canopy restored without its tree (the column reloaded after the felling).
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            vegetation.TrackFrontierColumn(world, -1, 0);
+            vegetation.TickLeafDecay(world, 120);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Air), "loading a column checks its leaves");
+        }
+
+        [Test]
+        public void ARegionEditRefusesASelectionThatCrossesAnUnloadedColumn()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var edits = new WorldEditService();
+            // Both corners are loaded; the cell (-1, 10, 16) is in column (-1, 1), which is not.
+            var result = edits.Fill(world, new BlockPosition(-1, 10, 15), new BlockPosition(0, 10, 16), BlockRegistry.MeadowTurf);
+            Assert.That(result, Is.EqualTo(WorldEditResult.OutOfBounds));
+            world.LoadFrontierColumn(-1, 1);
+            Assert.That(edits.Fill(world, new BlockPosition(-1, 10, 15), new BlockPosition(0, 10, 16), BlockRegistry.MeadowTurf),
+                Is.EqualTo(WorldEditResult.Success));
+        }
+
+        [Test]
+        public void ASourceBesideALoadingColumnWakesAndFlowsIntoIt()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // A source at the east edge of column (-1, 0), walled in on every side but the west,
+            // where column (-2, 0) is not loaded yet.
+            var source = new BlockPosition(-16, 20, 8);
+            foreach (var wall in new[] { new BlockPosition(-16, 19, 8), new BlockPosition(-15, 20, 8),
+                         new BlockPosition(-16, 20, 7), new BlockPosition(-16, 20, 9) })
+                world.SetBlock(wall, BlockRegistry.MeadowTurf, trackChange: false);
+            world.SetBlock(source, BlockRegistry.Freshwater, trackChange: false);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 50; tick += 5) fluid.Tick(world, tick);
+            Assert.That(fluid.ActiveCellCount, Is.EqualTo(0), "dormant against the unloaded column");
+
+            // The column loads silently (no change events), as streaming does.
+            world.LoadFrontierColumn(-2, 0);
+            var west = new BlockPosition(-17, 20, 8);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            for (long tick = 55; tick <= 150; tick += 5) fluid.Tick(world, tick);
+            Assert.That(FluidBlocks.IsFluid(world.GetBlock(west)), Is.True, "loading the column wakes it");
+        }
+
+        [Test]
+        public void DrainingBesideAnUnloadedColumnDoesNotReadIt()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(-2, 0);
+            for (int x = -32; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 19, z), BlockRegistry.MeadowTurf, trackChange: false);
+            var source = new BlockPosition(-14, 20, 8);
+            world.SetBlock(source, BlockRegistry.Freshwater, trackChange: false);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 200; tick += 5) fluid.Tick(world, tick);
+            Assert.That(FluidBlocks.IsFluid(world.GetBlock(new BlockPosition(-17, 20, 8))), Is.True,
+                "the stream crosses into column (-2, 0)");
+
+            // The far column unloads with cached levels; then the source is taken away.
+            world.UnloadFrontierColumn(-2, 0);
+            Assert.DoesNotThrow(() =>
+            {
+                world.SetBlock(source, BlockRegistry.Air);
+                for (long tick = 205; tick <= 400; tick += 5) fluid.Tick(world, tick);
+            });
+        }
+
+        [Test]
+        public void AnUnloadedContainerIsKnownByItsRecordedBlock()
+        {
+            var world = CoreWorld();
+            var basket = new BlockPosition(-8, 20, 8);
+            world.RecordUnloadedChange(basket, BlockRegistry.ReedBasket);
+            Assert.That(world.TryGetKnownBlock(basket, out var block), Is.True);
+            Assert.That(block, Is.EqualTo(BlockRegistry.ReedBasket));
+            Assert.That(ContainerInventoryStore.SlotCountFor(block), Is.EqualTo(8));
+            Assert.That(world.TryGetKnownBlock(new BlockPosition(-8, 21, 8), out _), Is.False);
+        }
+
+        [Test]
+        public void ABedWhoseFootIsInAnUnloadedColumnLandsWithoutThrowing()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // A bed at Z=15 has its foot at Z=16, in column (-1, 1), which this peer has not loaded.
+            var head = new BlockPosition(-8, 20, 15);
+            Assert.DoesNotThrow(() =>
+                world.ApplyPlayerEdit(new BlockChange(head, BlockRegistry.Air, BlockRegistry.WoodenBed), trackChange: false));
+            Assert.That(world.GetBlock(head), Is.EqualTo(BlockRegistry.WoodenBed));
+
+            world.LoadFrontierColumn(-1, 1);
+            world.ReapplyChanges(-1, 1);
+            Assert.That(world.GetBlock(new BlockPosition(-8, 20, 16)), Is.EqualTo(BlockRegistry.WoodenBedFoot),
+                "the foot waited for its column");
+        }
+
+        [Test]
+        public void UndoAfterItsColumnUnloadsWaitsInsteadOfThrowing()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var edits = new WorldEditService();
+            var cell = new BlockPosition(-8, 20, 8);
+            Assert.That(edits.Fill(world, cell, cell, BlockRegistry.MeadowTurf), Is.EqualTo(WorldEditResult.Success));
+
+            world.UnloadFrontierColumn(-1, 0);
+            Assert.That(edits.Undo(world), Is.EqualTo(WorldEditResult.OutOfBounds));
+
+            world.LoadFrontierColumn(-1, 0);
+            world.ReapplyChanges(-1, 0);
+            Assert.That(edits.Undo(world), Is.EqualTo(WorldEditResult.Success), "the entry was kept");
+            Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+            world.UnloadFrontierColumn(-1, 0);
+            Assert.That(edits.Redo(world), Is.EqualTo(WorldEditResult.OutOfBounds));
+        }
+
+        [Test]
+        public void ASightRayThroughAnUnloadedColumnIsBlocked()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // Both ends are loaded; the corner cell (-1, 70, 16) is in column (-1, 1), which is not.
+            bool clear = true;
+            Assert.DoesNotThrow(() => clear = NpcNavigation.Clear(world, BlockRegistry.CreateDefault(),
+                new BlockPosition(-1, 70, 15), new BlockPosition(0, 70, 16)));
+            Assert.That(clear, Is.False);
+        }
+
+        [Test]
+        public void AStreamCutOffWhileItsColumnWasUnloadedDrainsWhenItReturns()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(-2, 0);
+            // A tracked basin floor, walled on every side, running across both columns.
+            for (int x = -32; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 19, z), BlockRegistry.MeadowTurf);
+            var source = new BlockPosition(-15, 20, 8);
+            world.SetBlock(source, BlockRegistry.Freshwater);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            long tick = 0;
+            for (int i = 0; i < 60; i++) fluid.Tick(world, tick += 5);
+            var fed = new BlockPosition(-18, 20, 8);
+            Assert.That(FluidBlocks.IsFlow(world.GetBlock(fed)), Is.True, "the stream reaches column (-2, 0)");
+
+            // Away: the far column unloads, and its inlet is removed and sealed next door.
+            world.UnloadFrontierColumn(-2, 0);
+            world.SetBlock(source, BlockRegistry.Air);
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(-16, 20, z), BlockRegistry.MeadowTurf);
+            for (int i = 0; i < 60; i++) fluid.Tick(world, tick += 5);
+
+            world.LoadFrontierColumn(-2, 0);
+            world.ReapplyChanges(-2, 0);
+            Assert.That(FluidBlocks.IsFlow(world.GetBlock(fed)), Is.True, "the stranded water came back with the column");
+            fluid.TrackFrontierColumn(world, -2, 0);
+            for (int i = 0; i < 120; i++) fluid.Tick(world, tick += 5);
+            Assert.That(world.GetBlock(fed), Is.EqualTo(BlockRegistry.Air), "with no source left it drains");
+        }
+
+        [Test]
+        public void UnloadingAColumnFreesItsEmitterBuckets()
+        {
+            var world = CoreWorld();
+            var index = new VoxelEmitterIndex(world, BlockRegistry.CreateDefault());
+            int baseline = index.BucketCount;
+            world.LoadFrontierColumn(-1, 0);
+            world.SetBlock(new BlockPosition(-8, 20, 8), BlockRegistry.Glowwick, trackChange: false);
+            index.LoadColumn(-1, 0);
+            Assert.That(index.BucketCount, Is.EqualTo(baseline + 1));
+
+            world.UnloadFrontierColumn(-1, 0);
+            index.UnloadColumn(-1, 0);
+            Assert.That(index.BucketCount, Is.EqualTo(baseline), "the bucket is released, not just emptied");
+        }
+
+        [Test]
+        public void ARestoredFrontierMirrorIsRegisteredWhenItsColumnLoads()
+        {
+            var world = CoreWorld();
+            var host = new GameObject("Frontier Mirror Manager");
+            try
+            {
+                var mirrors = host.AddComponent<BlockiverseMirrorSurfaceManager>();
+                mirrors.Configure(world, BlockRegistry.CreateDefault());
+                var pane = new BlockPosition(-8, 20, 8);
+                world.RecordUnloadedChange(pane, BlockRegistry.MirrorPane);
+                world.LoadFrontierColumn(-1, 0);
+                world.ReapplyChanges(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(0), "no event announced it");
+
+                mirrors.LoadColumn(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(1));
+                mirrors.UnloadColumn(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void WeatherIsSampledUnderTheFrontierRoofThePlayerIsUnder()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-2, 0);
+            Assert.That(WeatherFeedbackController.HeadCell(world, new Vector3(-20.5f, 70.5f, 8.5f)),
+                Is.EqualTo(new BlockPosition(-21, 70, 8)), "a loaded frontier head is sampled where it is");
+            Assert.That(WeatherFeedbackController.HeadCell(world, new Vector3(-40.5f, 70.5f, 8.5f)),
+                Is.EqualTo(new BlockPosition(0, 70, 8)), "an unloaded one still clamps to the core");
+        }
+    }
+}

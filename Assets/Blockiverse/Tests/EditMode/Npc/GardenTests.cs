@@ -61,7 +61,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Suitable(world, p, d, d.MinLight - 1), Is.False);
             Assert.That(Suitable(world, p, d, d.MaxLight + 1), Is.False);
             var result = sim.Tend(player, p);
-            Assert.That(result.Accepted, Is.True, result.Line);
+            Assert.That(result.Accepted, Is.True, result.Text);
             Assert.That(inventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(sim.Tend(player, p).Accepted, Is.False);
             inventory.SetSlot(0, new ItemStack(ItemId.GardenCompost, 3));
@@ -88,6 +88,33 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(world.GetBlock(p), Is.EqualTo(d.Anchor));
             for (int h = 1; h <= d.MinDepth; h++)
                 Assert.That(world.GetBlock(Up(p, h)), Is.EqualTo(d.Group == GardenGroup.Brine ? B.Brine : B.Freshwater));
+        }
+
+        [Test]
+        public void ABedInAnUnloadedFrontierColumnIsPausedNotUprooted()
+        {
+            // ADR 0013: a frontier bed whose column unloads reads as air until it returns.
+            var d = Get(K.BrookRibbon);
+            Ready(d);
+            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            var saved = sim.Save();
+            var far = new BlockPosition(-9, 2, 7);
+            world.LoadFrontierColumn(-1, 0);
+            world.SetBlock(far, d.Anchor);
+            var plot = saved.gardens.Single();
+            plot.x = far.X; plot.y = far.Y; plot.z = far.Z;
+            sim = new NpcSimulation(world, B.Default, sites, player.Feet, sky, saved);
+            Assert.That(sim.HasBed(far), Is.True);
+
+            world.UnloadFrontierColumn(-1, 0);
+            sim.Advance(4 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.HasBed(far), Is.True, "out of range, not destroyed");
+
+            world.LoadFrontierColumn(-1, 0);
+            world.ReapplyChanges(-1, 0);
+            Assert.That(world.GetBlock(far), Is.EqualTo(d.Anchor));
+            sim.Advance(5 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.HasBed(far), Is.True);
         }
 
         [Test]

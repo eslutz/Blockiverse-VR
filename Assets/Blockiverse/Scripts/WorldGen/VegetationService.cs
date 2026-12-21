@@ -57,7 +57,7 @@ namespace Blockiverse.WorldGen
         {
             if (!TrunkClear(world, basePos, trunkHeight: 4)) return;
             PlaceTrunk(world, basePos, trunkHeight: 4, trackChange: trackChange);
-            PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 2, layers: 2, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 2, layers: 2, trackChange: trackChange);
         }
 
         /// <summary>§9.7 Windbranch — Highlands. Bends with the prevailing wind; see the overload
@@ -66,7 +66,7 @@ namespace Blockiverse.WorldGen
         {
             if (!TrunkClear(world, basePos, trunkHeight: 7)) return;
             PlaceTrunk(world, basePos, trunkHeight: 7, trackChange: trackChange);
-            PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + 7, basePos.Z), radius: 1, layers: 2, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + 7, basePos.Z), radius: 1, layers: 2, trackChange: trackChange);
         }
 
         /// <summary>§9.2 Needlebranch — the conifer of Pinewild.</summary>
@@ -85,7 +85,7 @@ namespace Blockiverse.WorldGen
             {
                 int r = 3 - layer;
                 var center = new BlockPosition(basePos.X, basePos.Y + 3 + layer, basePos.Z);
-                PlaceCanopySquare(world, center, radius: r, trackChange: trackChange);
+                PlaceCanopySquare(world, basePos, center, radius: r, trackChange: trackChange);
             }
         }
 
@@ -93,6 +93,7 @@ namespace Blockiverse.WorldGen
         // Seeded, tapering disks leave light at the forest floor and legible silhouettes.
         static void PlaceTaperedNeedlebranch(VoxelWorld world, BlockPosition p, bool trackChange)
         {
+            BlockPosition origin = p;
             int height = TreeHeight(world, p, 7, 13, 5779);
             if (!TrunkClear(world, p, height)) return;
             PlaceTrunk(world, p, height, trackChange);
@@ -111,10 +112,10 @@ namespace Blockiverse.WorldGen
                     if (d > (radius - 1) * (radius - 1) && radius > 1 &&
                         DeterministicHash.Hash(world.Seed, leaf.X, leaf.Y, leaf.Z, 5783) % 4 == 0)
                         continue;
-                    TrySetBlock(world, leaf, BlockRegistry.Leafmoss, trackChange);
+                    TrySetBlock(world, origin, leaf, BlockRegistry.Leafmoss, trackChange);
                 }
             }
-            TrySetBlock(world, new BlockPosition(p.X, p.Y + height, p.Z), BlockRegistry.Leafmoss, trackChange);
+            TrySetBlock(world, origin, new BlockPosition(p.X, p.Y + height, p.Z), BlockRegistry.Leafmoss, trackChange);
         }
 
         static int TreeHeight(VoxelWorld world, BlockPosition p, int min, int max, int salt) =>
@@ -125,7 +126,7 @@ namespace Blockiverse.WorldGen
         {
             if (!TrunkClear(world, basePos, trunkHeight: 4)) return;
             PlaceTrunk(world, basePos, trunkHeight: 4, trackChange: trackChange);
-            PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 3, layers: 1, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 3, layers: 1, trackChange: trackChange);
         }
 
         /// <summary>§9.3 Leanbranch — Wetland. Leans toward water; see the overload that takes a
@@ -135,9 +136,9 @@ namespace Blockiverse.WorldGen
             if (!TrunkClear(world, basePos, trunkHeight: 5)) return;
             PlaceTrunk(world, basePos, trunkHeight: 5, trackChange: trackChange);
             var canopyBase = new BlockPosition(basePos.X, basePos.Y + 5, basePos.Z);
-            PlaceCanopyRound(world, canopyBase, radius: 3, layers: 2, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, canopyBase, radius: 3, layers: 2, trackChange: trackChange);
             // Drooping leaves one below canopy edge
-            PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 2, layers: 1, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + 4, basePos.Z), radius: 2, layers: 1, trackChange: trackChange);
         }
 
         /// <summary>§9.6 Frostbranch — the tall, sparse-crowned tree of Tundra.</summary>
@@ -148,16 +149,16 @@ namespace Blockiverse.WorldGen
                 int height = TreeHeight(world, basePos, 4, 6, 5791);
                 if (!TrunkClear(world, basePos, height)) return;
                 PlaceTrunk(world, basePos, height, trackChange);
-                PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + height - 1, basePos.Z),
+                PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + height - 1, basePos.Z),
                     radius: 2, layers: 1, trackChange: trackChange);
-                PlaceCanopyRound(world, new BlockPosition(basePos.X, basePos.Y + height, basePos.Z),
+                PlaceCanopyRound(world, basePos, new BlockPosition(basePos.X, basePos.Y + height, basePos.Z),
                     radius: 1, layers: 1, trackChange: trackChange);
                 return;
             }
             if (!TrunkClear(world, basePos, trunkHeight: 8)) return;
             PlaceTrunk(world, basePos, trunkHeight: 8, trackChange: trackChange);
-            PlaceCanopySquare(world, new BlockPosition(basePos.X, basePos.Y + 8, basePos.Z), radius: 1, trackChange: trackChange);
-            PlaceCanopySquare(world, new BlockPosition(basePos.X, basePos.Y + 9, basePos.Z), radius: 1, trackChange: trackChange);
+            PlaceCanopySquare(world, basePos, new BlockPosition(basePos.X, basePos.Y + 8, basePos.Z), radius: 1, trackChange: trackChange);
+            PlaceCanopySquare(world, basePos, new BlockPosition(basePos.X, basePos.Y + 9, basePos.Z), radius: 1, trackChange: trackChange);
         }
 
         /// <summary>§9.5 Fanbranch — Dunes. A fan of fronds on a bare trunk, and the only species
@@ -171,11 +172,12 @@ namespace Blockiverse.WorldGen
             // A flat crown of fronds rather than a volume: four arms and a cap, so it reads as a
             // palm silhouette instead of a small round tree.
             var crown = new BlockPosition(basePos.X, basePos.Y + 5, basePos.Z);
-            TrySetBlock(world, crown, BlockRegistry.Leafmoss, trackChange);
+            BlockPosition origin = basePos;
+            TrySetBlock(world, origin, crown, BlockRegistry.Leafmoss, trackChange);
             foreach (BlockPosition arm in FrondOffsets)
             {
-                TrySetBlock(world, new BlockPosition(crown.X + arm.X, crown.Y, crown.Z + arm.Z), BlockRegistry.Leafmoss, trackChange);
-                TrySetBlock(world, new BlockPosition(crown.X + arm.X * 2, crown.Y - 1, crown.Z + arm.Z * 2), BlockRegistry.Leafmoss, trackChange);
+                TrySetBlock(world, origin, new BlockPosition(crown.X + arm.X, crown.Y, crown.Z + arm.Z), BlockRegistry.Leafmoss, trackChange);
+                TrySetBlock(world, origin, new BlockPosition(crown.X + arm.X * 2, crown.Y - 1, crown.Z + arm.Z * 2), BlockRegistry.Leafmoss, trackChange);
             }
         }
 
@@ -194,9 +196,9 @@ namespace Blockiverse.WorldGen
             PlaceTrunk(world, basePos, trunkHeight: 5, trackChange: trackChange);
 
             var canopyBase = new BlockPosition(basePos.X + leanX, basePos.Y + 5, basePos.Z + leanZ);
-            PlaceCanopyRound(world, canopyBase, radius: 3, layers: 2, trackChange: trackChange);
+            PlaceCanopyRound(world, basePos, canopyBase, radius: 3, layers: 2, trackChange: trackChange);
             PlaceCanopyRound(
-                world, new BlockPosition(basePos.X + leanX, basePos.Y + 4, basePos.Z + leanZ),
+                world, basePos, new BlockPosition(basePos.X + leanX, basePos.Y + 4, basePos.Z + leanZ),
                 radius: 2, layers: 1, trackChange: trackChange);
         }
 
@@ -210,7 +212,7 @@ namespace Blockiverse.WorldGen
             if (!TrunkClear(world, basePos, height)) return;
             PlaceTrunk(world, basePos, height, trackChange);
             PlaceCanopyRound(
-                world, new BlockPosition(basePos.X + windX, basePos.Y + height, basePos.Z + windZ),
+                world, basePos, new BlockPosition(basePos.X + windX, basePos.Y + height, basePos.Z + windZ),
                 radius: 1, layers: 2, trackChange: trackChange);
         }
 
@@ -233,7 +235,7 @@ namespace Blockiverse.WorldGen
                         continue;
 
                     var probe = new BlockPosition(basePos.X + dx, basePos.Y - 1, basePos.Z + dz);
-                    if (!world.Bounds.Contains(probe) || !FluidBlocks.IsFluid(world.GetBlock(probe)))
+                    if (!world.SimSees(basePos, probe) || !FluidBlocks.IsFluid(world.GetBlock(probe)))
                         continue;
 
                     int distanceSquared = dx * dx + dz * dz;
@@ -258,7 +260,7 @@ namespace Blockiverse.WorldGen
                 for (int dz = -searchRadius; dz <= searchRadius; dz++)
                 {
                     var probe = new BlockPosition(basePos.X + dx, basePos.Y - 1, basePos.Z + dz);
-                    if (!world.Bounds.Contains(probe))
+                    if (!world.SimSees(basePos, probe))
                         continue;
 
                     BlockId block = world.GetBlock(probe);
@@ -370,6 +372,26 @@ namespace Blockiverse.WorldGen
             saplingScanScratch.Clear();
         }
 
+        static readonly HashSet<BlockId> SaplingBlocks =
+            new() { BlockRegistry.Sapling, BlockRegistry.Sapling_S1, BlockRegistry.Sapling_S2 };
+
+        /// <summary>Tracks the saplings of a frontier column that just loaded, keeping any
+        /// already-tracked sapling's progress.</summary>
+        public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
+        {
+            saplingScanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, SaplingBlocks, saplingScanScratch);
+            foreach (BlockPosition pos in saplingScanScratch)
+                TrackSapling(pos);
+            saplingScanScratch.Clear();
+            // The startup seed covers only the core, and a column's saved edits load without
+            // change events, so a canopy whose tree was felled before the column unloaded would
+            // otherwise never be checked again. Supported leaves drop out on the first check.
+            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
+        }
+
+        static readonly HashSet<BlockId> LeafBlocks = new() { BlockRegistry.Leafmoss };
+
         public void TrackSapling(BlockPosition position)
         {
             if (!saplingTicks.ContainsKey(position))
@@ -391,6 +413,8 @@ namespace Blockiverse.WorldGen
 
             foreach (var kv in saplingTicks)
             {
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(kv.Key)) continue;
                 BlockId block = world.GetBlock(kv.Key);
                 if (block != BlockRegistry.Sapling && block != BlockRegistry.Sapling_S1 && block != BlockRegistry.Sapling_S2)
                 {
@@ -495,6 +519,8 @@ namespace Blockiverse.WorldGen
             {
                 WildRegrowthMarker marker = wildRegrowthQueue[i];
                 if (currentTick < marker.RegrowAfterTick) continue;
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(marker.Position)) continue;
 
                 BlockId current = world.GetBlock(marker.Position);
                 if (current != BlockRegistry.Air)
@@ -505,7 +531,7 @@ namespace Blockiverse.WorldGen
                 }
 
                 BlockPosition below = new BlockPosition(marker.Position.X, marker.Position.Y - 1, marker.Position.Z);
-                bool hasGround = world.Bounds.Contains(below) && world.GetBlock(below) != BlockRegistry.Air;
+                bool hasGround = world.Contains(below) && world.GetBlock(below) != BlockRegistry.Air;
 
                 if (hasGround)
                 {
@@ -529,6 +555,7 @@ namespace Blockiverse.WorldGen
 
         // Exposes current regrowth queue count for tests and save/load.
         public int WildRegrowthQueueCount => wildRegrowthQueue.Count;
+        public int TrackedSaplingCount => saplingTicks.Count;
 
         // ── Save/load (world persistence) ────────────────────────────────────
 
@@ -590,19 +617,21 @@ namespace Blockiverse.WorldGen
         // may have just lost their last supporting log.
         public void MarkLeafDecayCandidates(VoxelWorld world, BlockPosition removedLogPosition)
         {
-            int x0 = Math.Max(0, removedLogPosition.X - LeafDecayMaxDistance);
-            int x1 = Math.Min(world.Bounds.Width - 1, removedLogPosition.X + LeafDecayMaxDistance);
+            // ADR 0013: the box is not clamped to the core, so a felled frontier tree marks its
+            // canopy too; SimSees keeps the search on the log's own side of the seam.
+            int x0 = removedLogPosition.X - LeafDecayMaxDistance;
+            int x1 = removedLogPosition.X + LeafDecayMaxDistance;
             int y0 = Math.Max(0, removedLogPosition.Y - LeafDecayMaxDistance);
             int y1 = Math.Min(world.Bounds.Height - 1, removedLogPosition.Y + LeafDecayMaxDistance);
-            int z0 = Math.Max(0, removedLogPosition.Z - LeafDecayMaxDistance);
-            int z1 = Math.Min(world.Bounds.Depth - 1, removedLogPosition.Z + LeafDecayMaxDistance);
+            int z0 = removedLogPosition.Z - LeafDecayMaxDistance;
+            int z1 = removedLogPosition.Z + LeafDecayMaxDistance;
 
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 var pos = new BlockPosition(x, y, z);
-                if (world.GetBlock(pos) == BlockRegistry.Leafmoss)
+                if (world.SimSees(removedLogPosition, pos) && world.GetBlock(pos) == BlockRegistry.Leafmoss)
                     leafDecayCandidates.Add(pos);
             }
         }
@@ -638,6 +667,12 @@ namespace Blockiverse.WorldGen
 
             foreach (BlockPosition pos in leafDecayScratch)
             {
+                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
+                if (!world.Simulates(pos))
+                {
+                    if (!world.Contains(pos)) leafDecayCandidates.Add(pos);
+                    continue;
+                }
                 if (world.GetBlock(pos) != BlockRegistry.Leafmoss)
                     continue;
 
@@ -663,8 +698,23 @@ namespace Blockiverse.WorldGen
 
         // Searches a cube of half-extent maxDist, not a sphere. Corner-diagonal leaves
         // (up to maxDist * √3 actual distance) are preserved — intentional, consistent behaviour.
-        internal static bool HasNearbyLog(VoxelWorld world, BlockPosition pos, int maxDist)
+        public static bool HasNearbyLog(VoxelWorld world, BlockPosition pos, int maxDist)
         {
+            // A frontier leaf searches the frontier around it; the box below is clamped to the
+            // core and would miss (or, at the seam, read across) everything a frontier tree has.
+            if (!world.Bounds.Contains(pos))
+            {
+                for (int y = Math.Max(0, pos.Y - maxDist); y <= Math.Min(world.Bounds.Height - 1, pos.Y + maxDist); y++)
+                for (int z = pos.Z - maxDist; z <= pos.Z + maxDist; z++)
+                for (int x = pos.X - maxDist; x <= pos.X + maxDist; x++)
+                {
+                    var at = new BlockPosition(x, y, z);
+                    if (world.SimSees(pos, at) && IsLeafSupportBlock(world.GetBlock(at)))
+                        return true;
+                }
+                return false;
+            }
+
             int x0 = Math.Max(0, pos.X - maxDist);
             int x1 = Math.Min(world.Bounds.Width - 1, pos.X + maxDist);
             int y0 = Math.Max(0, pos.Y - maxDist);
@@ -687,26 +737,27 @@ namespace Blockiverse.WorldGen
 
         static void PlaceTrunk(VoxelWorld world, BlockPosition basePos, int trunkHeight, bool trackChange)
         {
+            BlockPosition origin = basePos;
             for (int dy = 0; dy < trunkHeight; dy++)
-                TrySetBlock(world, new BlockPosition(basePos.X, basePos.Y + dy, basePos.Z), BlockRegistry.BranchwoodLog, trackChange);
+                TrySetBlock(world, origin, new BlockPosition(basePos.X, basePos.Y + dy, basePos.Z), BlockRegistry.BranchwoodLog, trackChange);
         }
 
-        static void PlaceCanopyRound(VoxelWorld world, BlockPosition center, int radius, int layers, bool trackChange)
+        static void PlaceCanopyRound(VoxelWorld world, BlockPosition origin, BlockPosition center, int radius, int layers, bool trackChange)
         {
             for (int layer = 0; layer < layers; layer++)
             for (int dx = -radius; dx <= radius; dx++)
             for (int dz = -radius; dz <= radius; dz++)
             {
                 if (dx * dx + dz * dz <= radius * radius + 1)
-                    TrySetBlock(world, new BlockPosition(center.X + dx, center.Y + layer, center.Z + dz), BlockRegistry.Leafmoss, trackChange);
+                    TrySetBlock(world, origin, new BlockPosition(center.X + dx, center.Y + layer, center.Z + dz), BlockRegistry.Leafmoss, trackChange);
             }
         }
 
-        static void PlaceCanopySquare(VoxelWorld world, BlockPosition center, int radius, bool trackChange)
+        static void PlaceCanopySquare(VoxelWorld world, BlockPosition origin, BlockPosition center, int radius, bool trackChange)
         {
             for (int dx = -radius; dx <= radius; dx++)
             for (int dz = -radius; dz <= radius; dz++)
-                TrySetBlock(world, new BlockPosition(center.X + dx, center.Y, center.Z + dz), BlockRegistry.Leafmoss, trackChange);
+                TrySetBlock(world, origin, new BlockPosition(center.X + dx, center.Y, center.Z + dz), BlockRegistry.Leafmoss, trackChange);
         }
 
         static bool TrunkClear(VoxelWorld world, BlockPosition basePos, int trunkHeight)
@@ -714,15 +765,18 @@ namespace Blockiverse.WorldGen
             for (int dy = 0; dy < trunkHeight; dy++)
             {
                 var pos = new BlockPosition(basePos.X, basePos.Y + dy, basePos.Z);
-                if (!world.Bounds.Contains(pos) || world.GetBlock(pos) != BlockRegistry.Air)
+                if (!world.SimSees(basePos, pos) || world.GetBlock(pos) != BlockRegistry.Air)
                     return false;
             }
             return true;
         }
 
-        static void TrySetBlock(VoxelWorld world, BlockPosition pos, BlockId block, bool trackChange)
+        // ADR 0013: a growing tree never writes across the seam between the core and the frontier.
+        // The core grows in lockstep on every peer and the frontier only on the host, which
+        // broadcasts frontier changes alone, so a crossing canopy would diverge between peers.
+        static void TrySetBlock(VoxelWorld world, BlockPosition origin, BlockPosition pos, BlockId block, bool trackChange)
         {
-            if (world.Bounds.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
+            if (world.SimSees(origin, pos) && world.GetBlock(pos) == BlockRegistry.Air)
                 world.SetBlock(pos, block, trackChange);
         }
     }

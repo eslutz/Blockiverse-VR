@@ -30,7 +30,7 @@ This document defines the multiplayer/networking rules for the canonical Blockiv
 | Comfort without prediction | LAN round trips are short enough that host-authoritative edits already feel immediate. Speculative prediction is deferred rather than shipped (§7.5). |
 | Bounded in-flight work | A client never accumulates unbounded unanswered commands, and recovers by resync when its view may have drifted (§7.5). |
 | Deterministic correction | Rejected or stale client commands must produce explicit rejection/correction messages and client reconciliation. |
-| Bounded world first | Multiplayer sync assumes fixed-size worlds. Infinite streaming terrain is out of scope for the first multiplayer version. |
+| Streamed frontier *(amended 2026-12-20, ADR 0013)* | Every peer generates the core and the frontier from the seed. Player edits travel as before, anywhere inside the 8,192-block limit; a peer that has not loaded the column keeps the edit until it does. The host alone simulates frontier columns and broadcasts what changes there, and it keeps every player's area loaded. |
 | Meta identity for players | Local and remote players should use Meta Horizon avatars when available, with a simple fallback proxy for development or unavailable avatar data. |
 | No in-app voice in initial release | Voice communication is handled by Meta Quest party chat, not by Blockiverse-owned voice capture or transmission. |
 
@@ -441,7 +441,7 @@ Canonical world presets:
 
 | Preset | Width | Height | Depth | Chunk Size | Default Seed | Ground Height | Purpose |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `survival_terrain` | 128–256 | 256 | 128–256 | 16 | 6401 | 96 (sea level) | Ruleset-defined survival world with terrain, caves, fluids, resources, vegetation, environment hooks, and structures. Width/depth follow the world-size selector (small 128 / medium 192 / large 256). |
+| `survival_terrain` | 128–256 | 256 | 128–256 | 16 | 6401 | 96 (sea level) | Ruleset-defined survival world with terrain, caves, fluids, resources, vegetation, environment hooks, and structures. Width and depth are the generated core: 384 for new worlds; saves from before streaming keep theirs. The frontier streams beyond it (ADR 0013). |
 | `flat_builder` | 128–256 | 64 | 128–256 | 16 | 1001 | 8 | Flat canonical creative world with the full creative catalog. |
 
 ### Host world metadata (wire header)

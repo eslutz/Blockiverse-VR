@@ -281,8 +281,8 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Loaded));
                 Assert.That(greeting.UnloadAudioData(), Is.True);
                 // Barlow has no arrow glyphs. Keep the exchange legible in the button and reply.
-                Assert.That(NpcSimulation.Offer(NpcKind.Nell), Is.EqualTo("1 × Resin Knot for 3 × Glowwick"));
-                Click(journal.Root, NpcSimulation.Offer(NpcKind.Nell));
+                Assert.That(NpcGoods.Offer(NpcKind.Nell), Is.EqualTo("1 × Resin Knot for 3 × Glowwick"));
+                Click(journal.Root, NpcGoods.Offer(NpcKind.Nell));
                 yield return null;
                 Assert.That(sync.LocalInventory.CountOf(ItemId.Glowwick), Is.EqualTo(wicks + 3));
                 Click(journal.Root, "Tasks");
@@ -365,10 +365,10 @@ namespace Blockiverse.Tests.PlayMode
                 clock.SetNormalizedTime(.78f);
                 foreach (var i in Enumerable.Range(0, NpcSimulation.LightPathCount))
                 {
-                    var marker = NpcSimulation.Marker(camp, NpcQuest.Sundown, i);
-                    Assert.That(NpcSimulation.MarkerLit(world.World, marker), Is.False);
+                    var marker = NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i);
+                    Assert.That(NpcQuestMarkers.MarkerLit(world.World, marker), Is.False);
                     world.World.SetBlock(marker, BlockRegistry.Glowwick);
-                    Assert.That(NpcSimulation.MarkerLit(world.World, marker), Is.True);
+                    Assert.That(NpcQuestMarkers.MarkerLit(world.World, marker), Is.True);
                 }
                 clock.RestoreElapsedTicks(clock.TotalElapsedTicks + NpcSimulation.Period);
                 yield return null;
@@ -481,7 +481,7 @@ namespace Blockiverse.Tests.PlayMode
                     Click(journal.Root, "Journal");
                     yield return null;
 
-                    var offer = NpcSimulation.InnBundle(host, sync.Journal);
+                    var offer = NpcGoods.InnBundle(host, sync.Journal);
                     var bag = sync.LocalInventory;
                     int ingredients = bag.CountOf(offer.Cost);
                     if (ingredients != 0) Assert.That(bag.Remove(offer.Cost, ingredients), Is.True);

@@ -1815,6 +1815,10 @@ MonoBehaviour:
     m_Localized: Vitals
     m_Metadata:
       m_Items: []
+  - m_Id: 43499276741722112
+    m_Localized: The land ends a little further on.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

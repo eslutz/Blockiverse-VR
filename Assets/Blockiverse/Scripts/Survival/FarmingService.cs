@@ -182,6 +182,22 @@ namespace Blockiverse.Survival
         }
 
         public static bool IsCropBlock(BlockId blockId) => CropBlocks.Contains(blockId);
+        public int TrackedCropCount => trackedCrops.Count;
+
+        /// <summary>
+        /// Tracks the crops of a frontier column that just loaded. A crop already tracked keeps
+        /// its anchor and catches up; one restored from a save starts anchoring now, as the core
+        /// scan does at world load.
+        /// </summary>
+        public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
+        {
+            cropScanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, CropBlocks, cropScanScratch);
+            foreach (BlockPosition pos in cropScanScratch)
+                if (trackedCrops.Add(pos))
+                    pendingGrowthAnchors.Add(pos);
+            cropScanScratch.Clear();
+        }
 
         public void TrackCrop(BlockPosition position)
         {
@@ -206,7 +222,8 @@ namespace Blockiverse.Survival
                     for (int dx = -TillWaterHorizontalReach; dx <= TillWaterHorizontalReach; dx++)
                     {
                         var cell = new BlockPosition(position.X + dx, position.Y + dy, position.Z + dz);
-                        if (world.Bounds.Contains(cell) && FluidBlocks.IsFreshwater(world.GetBlock(cell)))
+                        // ADR 0013: never across the core/frontier seam, which peers load differently.
+                        if (world.SimSees(position, cell) && FluidBlocks.IsFreshwater(world.GetBlock(cell)))
                             return true;
                     }
                 }
@@ -226,7 +243,7 @@ namespace Blockiverse.Survival
             Inventory inventory = null,
             Func<VoxelWorld, BlockPosition, bool> hasFreshwaterNearby = null)
         {
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return FarmingResult.OutOfBounds;
 
             BlockId block = world.GetBlock(position);
@@ -249,7 +266,7 @@ namespace Blockiverse.Survival
 
         public FarmingResult PlantCrop(VoxelWorld world, BlockPosition soilPosition, BlockId cropKind)
         {
-            if (!world.Bounds.Contains(soilPosition))
+            if (!world.Contains(soilPosition))
                 return FarmingResult.OutOfBounds;
 
             if (world.GetBlock(soilPosition) != BlockRegistry.TendedSoil)
@@ -260,7 +277,7 @@ namespace Blockiverse.Survival
 
             var cropPosition = new BlockPosition(soilPosition.X, soilPosition.Y + 1, soilPosition.Z);
 
-            if (!world.Bounds.Contains(cropPosition) || world.GetBlock(cropPosition) != BlockRegistry.Air)
+            if (!world.Contains(cropPosition) || world.GetBlock(cropPosition) != BlockRegistry.Air)
                 return FarmingResult.BlockAboveNotAir;
 
             world.SetBlock(cropPosition, cropKind);
@@ -330,6 +347,9 @@ namespace Blockiverse.Survival
 
             foreach (BlockPosition pos in SnapshotKeys(trackedCrops))
             {
+                // ADR 0013: a crop in an unloaded frontier column keeps its anchor and, being a
+                // pure function of (seed, position, interval), catches up when the column loads.
+                if (!world.Simulates(pos)) continue;
                 BlockId current = world.GetBlock(pos);
                 if (!NextGrowthStage.ContainsKey(current))
                 {
@@ -410,6 +430,8 @@ namespace Blockiverse.Survival
 
             foreach (BlockPosition pos in SnapshotKeys(berrybushRegrowAccumulator.Keys))
             {
+                // ADR 0013: paused where this peer does not simulate; the host broadcasts the result.
+                if (!world.Simulates(pos) && !world.Bounds.Contains(pos)) continue;
                 long accumulated = (long)berrybushRegrowAccumulator[pos] + ticks;
                 if (accumulated < BerrybushRegrowTicks)
                 {
@@ -419,7 +441,7 @@ namespace Blockiverse.Survival
 
                 berrybushRegrowAccumulator.Remove(pos);
 
-                if (world.Bounds.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
+                if (world.Contains(pos) && world.GetBlock(pos) == BlockRegistry.Air)
                 {
                     world.SetBlock(pos, BlockRegistry.Berrybush);
                     trackedCrops.Add(pos);

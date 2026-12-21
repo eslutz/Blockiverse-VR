@@ -92,6 +92,9 @@ namespace Blockiverse.Npc
         public int bodySlot = -1;
         public int expeditionDay = -1;
         public long safeUntil, nextStrike, rescuedAt;
+        // The last tick this player was observed. Picks which disconnected
+        // profile to evict at the cap. Optional in v1: older saves load it as 0.
+        public long lastSeenTick;
         public int homeX, homeY, homeZ;
         public int trailProgress;
 
@@ -111,7 +114,7 @@ namespace Blockiverse.Npc
             replies ??= new byte[NpcCatalog.PeopleCount];
             int i = kind.ProfileIndex();
             int value = replies[i];
-            replies[i] = (byte)((value + 1) % 3);
+            replies[i] = (byte)((value + 1) % 4);
             return value;
         }
 
@@ -157,6 +160,14 @@ namespace Blockiverse.Npc
         // A pending hit or target is never replayed after a save/reconnect.
         [NonSerialized] public long nextMove, nextDecision, warningEnd, darkSince = -1, memoryUntil, nextCall, lastMoved;
         [NonSerialized] public long guardResumeTick;
+        // How long a Talk pose holds after a conversation. Separate from restUntil,
+        // which is Kate's post-escort cooldown and is saved.
+        [NonSerialized] public long talkUntil, talkStarted;
+        [NonSerialized] public string talkingTo;
+        // Day-plan activity, chosen once per slot. Never saved: a restored actor chooses again.
+        [NonSerialized] public int pastime = -1, pastimeDay = -1, wavedDay = -1;
+        [NonSerialized] public byte pastimeSlot = 255;
+        [NonSerialized] public long pastimeUntil, idleUntil;
         [NonSerialized] public string target, activityPlayer;
         [NonSerialized] public long activityUntil;
         [NonSerialized] public NpcRequest activity;
@@ -190,7 +201,8 @@ namespace Blockiverse.Npc
             actor.activityUntil = 0;
             actor.activity = default;
             actor.nextMove = actor.nextDecision = actor.warningEnd = actor.memoryUntil = 0;
-            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.stuck = 0;
+            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.talkUntil = actor.talkStarted = actor.stuck = 0;
+            actor.talkingTo = null;
             actor.darkSince = -1;
             actor.intent = actor.lastSeen = default;
             actor.failedPlace = default;
@@ -222,11 +234,21 @@ namespace Blockiverse.Npc
             return copy;
         }
 
-        public bool IsValid(WorldBounds bounds)
+        public bool IsValid(WorldBounds bounds) => TryValidate(bounds, out _);
+
+        static bool Fail(out string reason, string why)
         {
-            if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > 128 ||
+            reason = why;
+            return false;
+        }
+
+        // Says which part failed, so a rejected save or load can report it.
+        public bool TryValidate(WorldBounds bounds, out string reason)
+        {
+            reason = null;
+            if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > NpcSimulation.MaxProfiles ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
-                !(phase >= 0 && phase < 1) || nextSpawn < 0) return false;
+                !(phase >= 0 && phase < 1) || nextSpawn < 0) return Fail(out reason, "invalid header, caps or garden plots");
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
@@ -235,41 +257,43 @@ namespace Blockiverse.Npc
                     !p.RelationshipsValid(day) || (p.gardenProgress & ~7) != 0 ||
                     p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount ||
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
-                    (p.completed & ~p.accepted) != 0 || !bounds.Contains(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
-                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return false;
+                    (p.completed & ~p.accepted) != 0 || !bounds.WithinLimit(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
+                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || p.lastSeenTick < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
             }
             foreach (var bed in gardens)
             {
                 bool recordsPlanter = !bed.wild && bed.kind == GardenKind.BrookRibbon;
-                if (recordsPlanter ? !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return false;
+                // A planted Brook Ribbon names a known planter, or none once
+                // NpcSimulation.Forget has dropped that player's profile.
+                if (recordsPlanter ? !string.IsNullOrEmpty(bed.plantedBy) && !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return Fail(out reason, "a garden records an unknown planter");
             }
             var ids = new HashSet<int>();
             int cast = 0, hostiles = 0, pets = 0, pasture = 0;
             foreach (var a in actors)
             {
                 if (a == null || a.id < 1 || a.id >= nextId || !ids.Add(a.id) ||
-                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Sleep ||
+                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Last ||
                     !RestPlace.Valid(a.furniture, a.kind) ||
                     !a.workshop.Valid(a.kind, day) ||
-                    !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
+                    !bounds.WithinLimit(a.Feet) || !bounds.WithinLimit(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||
                     a.restUntil < 0 || a.endTrip < 0 || a.fedDay < -1 || a.fedDay > day || a.gatheredDay < -1 ||
                     a.gatheredDay > day || a.birthDay < -1 || a.birthDay > day || a.pairedDay > day ||
                     a.dueDay < -1 || a.dueDay > day + 1 || (a.dueDay != -1 && (!a.Tamed || a.young)) ||
                     (a.young && (!a.Tamed || a.birthDay < 0)) || (a.feeds != 0 && string.IsNullOrEmpty(a.owner)) ||
                     a.hp < 0 || a.hp > NpcCatalog.Get(a.kind).Health || a.feeds < 0 || a.feeds > 2 ||
-                    (!string.IsNullOrEmpty(a.owner) && (!keys.Contains(a.owner) || (!a.kind.Domestic() && a.kind != NpcKind.Kate)))) return false;
+                    (!string.IsNullOrEmpty(a.owner) && (!keys.Contains(a.owner) || (!a.kind.Domestic() && a.kind != NpcKind.Kate)))) return Fail(out reason, $"invalid actor {a?.id} ({(a == null ? "null" : a.kind.ToString())})");
                 if (a.kind.Named())
                 {
                     int bit = 1 << a.kind.ProfileIndex();
-                    if ((cast & bit) != 0) return false;
+                    if ((cast & bit) != 0) return Fail(out reason, $"two {a.kind} residents");
                     cast |= bit;
                 }
-                if (a.pasture && (a.kind != NpcKind.Tuftback || a.young || ++pasture > 2)) return false;
-                if (a.kind.Hostile() && (++hostiles > NpcCatalog.MaxHostiles || a.hp == 0)) return false;
+                if (a.pasture && (a.kind != NpcKind.Tuftback || a.young || ++pasture > 2)) return Fail(out reason, "too many or invalid pasture animals");
+                if (a.kind.Hostile() && (++hostiles > NpcCatalog.MaxHostiles || a.hp == 0)) return Fail(out reason, "too many or dead hostiles");
                 if (a.Tamed)
                 {
                     pets += a.dueDay >= 0 ? 2 : 1;
-                    if (pets > NpcCatalog.MaxPets) return false;
+                    if (pets > NpcCatalog.MaxPets) return Fail(out reason, "too many pets");
                 }
             }
             return true;
@@ -321,21 +345,42 @@ namespace Blockiverse.Npc
         }
     }
 
+    // A reply keeps what the resident says apart from the system text the journal adds (#37).
     public readonly struct NpcResult
     {
+        // The shared bound for a reply on the wire, and so for every authored line.
+        public const int MaxText = 300;
+
         public readonly bool Accepted, InventoryChanged;
         public readonly int Actor;
-        public readonly string Line;
+        // Said aloud: the caption, and the key of the recorded clip. Never holds a line break.
+        public readonly string Spoken;
+        // Journal-only text such as an objective, a price, a route or a received item.
+        // Never captioned or voiced. Null when the reply has none.
+        public readonly string Detail;
 
-        public NpcResult(bool accepted, string line, bool inventoryChanged = false, int actor = 0)
+        // The journal page: the spoken line, then any detail on the next line.
+        public string Text => Detail == null ? Spoken : Spoken + "\n" + Detail;
+
+        public NpcResult(bool accepted, string spoken, bool inventoryChanged = false, int actor = 0, string detail = null)
         {
             Actor = actor;
             Accepted = accepted;
-            Line = line;
+            Spoken = spoken;
+            Detail = detail;
             InventoryChanged = inventoryChanged;
         }
 
-        public static NpcResult No(string message) => new(false, message);
-        public static NpcResult Yes(string message, bool bag = false) => new(true, message, bag);
+        public static NpcResult No(string spoken, string detail = null) => new(false, spoken, detail: detail);
+        public static NpcResult Yes(string spoken, bool bag = false, string detail = null) => new(true, spoken, bag, detail: detail);
+
+        // The reply message carries Text. Spoken never holds a line break,
+        // so the first one is where the detail starts.
+        public static NpcResult FromText(bool accepted, string text, int actor)
+        {
+            int split = text?.IndexOf('\n') ?? -1;
+            return split < 0 ? new NpcResult(accepted, text, actor: actor)
+                : new NpcResult(accepted, text.Substring(0, split), actor: actor, detail: text.Substring(split + 1));
+        }
     }
 }

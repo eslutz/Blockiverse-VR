@@ -71,11 +71,11 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.Inn, out var inn));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
-                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(village, NpcQuest.Lanterns, i)),
+                Assert.That(NpcQuestMarkers.MarkerLit(world, NpcQuestMarkers.Marker(village, NpcQuest.Lanterns, i)),
                     Is.False, $"House lighting counted for garden lantern {i}");
-                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(camp, NpcQuest.Sundown, i)),
+                Assert.That(NpcQuestMarkers.MarkerLit(world, NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i)),
                     Is.False, $"Lodge lighting counted for camp marker {i}");
-                var sill = NpcSimulation.Marker(inn, NpcQuest.Windows, i);
+                var sill = NpcQuestMarkers.Marker(inn, NpcQuest.Windows, i);
                 Assert.That(nav.Walkable(sill), Is.True, $"Lantern position at {sill}");
                 Assert.That(world.GetBlock(Offset(sill, 0, 1, i == 2 ? -1 : 1)), Is.EqualTo(B.ClearpaneGlass));
             }
@@ -294,10 +294,13 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        [TestCase(6401)]
-        [TestCase(2)]
-        [TestCase(4)]
-        public void ResidentSitsAndSleepsInTheGeneratedWorkshop(int seed)
+        // Both meal windows from the ruleset: 0.35-0.39 and 0.414-0.44.
+        [TestCase(6401, .36f)]
+        [TestCase(2, .36f)]
+        [TestCase(4, .36f)]
+        [TestCase(6401, .414f)]
+        [TestCase(6401, .43f)]
+        public void ResidentSitsAndSleepsInTheGeneratedWorkshop(int seed, float meal)
         {
             var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, seed);
             var preset = new SurvivalTerrainPreset(B.Default, settings);
@@ -309,7 +312,7 @@ namespace Blockiverse.Tests.EditMode
             var sim = new NpcSimulation(world, B.Default, preset.Sites, settings.SpawnPosition, this,
                 new NpcSave { actors = new[] { bram }, nextId = 2, populated = true, nextSpawn = 90000 });
             var visitor = new[] { new NpcPlayer("observer", Offset(center, 1, 0, -3), new Inventory()) };
-            for (int t = 0; t < 160; t += NpcSimulation.Period) sim.Advance(t, .36f, visitor);
+            for (int t = 0; t < 160; t += NpcSimulation.Period) sim.Advance(t, meal, visitor);
             Assert.That(sim.Actors[0].action, Is.EqualTo(NpcAction.Sit));
             var seat = WorkshopFixture(world, center, Furniture.IsSeat);
             Assert.That(sim.ResidentUsing(seat));

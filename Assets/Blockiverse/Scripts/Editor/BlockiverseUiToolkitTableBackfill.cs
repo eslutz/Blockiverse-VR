@@ -376,6 +376,8 @@ namespace Blockiverse.Editor
                 "Subtitle shown when another player joins the session. A full sentence with a period, matching the other subtitle lines. 'Player' is any other person in the session, not a role or class."),
             ("ui.status.multiplayer.player_left", "Player left.",
                 "Subtitle shown when another player leaves the session, whether deliberately or by disconnecting. Full sentence with a period."),
+            ("ui.status.world.edge_near", "The land ends a little further on.",
+                "Subtitle shown when the player comes within about fifty blocks of the edge of the world, which lies 8,192 blocks from where the world began. Gentle and in the voice of the world rather than a system warning. Full sentence with a period."),
 
             // Settings row for the diagnostic readout. Two entries rather than one Smart entry with
             // a state argument, because MenuAction labels resolve through Text(key, fallback) and

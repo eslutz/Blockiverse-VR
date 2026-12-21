@@ -63,7 +63,7 @@ namespace Blockiverse.Voxel
             var cell = newPair ? newCell : oldCell;
             // Never displace another block in the unseen second cell. A single inventory
             // slot and one undo record represent the whole placement.
-            return world.Bounds.Contains(cell) && world.GetBlock(cell) == before;
+            return world.Contains(cell) && world.GetBlock(cell) == before;
         }
     }
 }

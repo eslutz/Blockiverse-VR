@@ -2,18 +2,41 @@ using System;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcQuestMarkers;
 using I = Blockiverse.Survival.ItemId;
 using K = Blockiverse.Npc.NpcKind;
 using S = Blockiverse.WorldGen.SettlementFurnishings;
 
 namespace Blockiverse.Npc
 {
+    // Reasons published through DutyChanged. They are labels, not state:
+    // control flow keeps its own fields so an interleaved duty cannot drop it.
+    public static class DutyReason
+    {
+        public const string Conversation = "conversation";
+        public const string Threat = "threat";
+        public const string WeatherShelter = "weather_shelter";
+        public const string Evening = "evening";
+        public const string Routine = "routine";
+        public const string GreetKate = "greet_kate";
+        public const string CheckLights = "check_lights";
+        public const string InspectPath = "inspect_path";
+        public const string RouteBlocked = "route_blocked";
+        public const string WorkstationOccupied = "workstation_occupied";
+        public const string FixtureMissing = "fixture_missing";
+        public const string SuppliesMissing = "supplies_missing";
+        public const string EntranceBlocked = "entrance_blocked";
+        public const string AlternateRoute = "alternate_route";
+        public const string ToStation = "to_station";
+        public const string Work = "work";
+        public const string Sleep = "sleep";
+        public const string Meal = "meal";
+        public const string OutputFull = "output_full";
+        public const string Greeting = "greeting";
+    }
+
     public sealed partial class NpcSimulation
     {
-        // Player station slots have priority. An interrupted NPC batch keeps
-        // its own reserved ingredients until the same post is usable again.
-        public Func<BlockPosition, bool> StationInUse { get; set; }
-
         // Optional host observation only. No new network fields or player HUD.
         public event Action<long, K, string, BlockPosition> DutyChanged;
 
@@ -38,7 +61,7 @@ namespace Blockiverse.Npc
                 nell.facing = (byte)Facing(nell.Feet, kate.Feet);
                 nell.action = NpcAction.Celebrate;
                 nell.nextMove = now + 20;
-                RecordDuty(nell, "greet_kate", kate.Feet);
+                RecordDuty(nell, DutyReason.GreetKate, kate.Feet);
                 return true;
             }
             return false;
@@ -55,7 +78,8 @@ namespace Blockiverse.Npc
                 nell.facing = (byte)Facing(nell.Feet, mark, 4);
                 nell.action = NpcAction.Guard;
                 nell.nextMove = now + 32;
-                RecordDuty(nell, "check_lights", mark);
+                RecordDuty(nell, DutyReason.CheckLights, mark);
+                nell.workbench.CheckingLights = true;
                 return true;
             }
             var stand = mark;
@@ -65,7 +89,7 @@ namespace Blockiverse.Npc
             {
                 if (Commute(nell, stand))
                 {
-                    if (nell.action == NpcAction.Walk) RecordDuty(nell, "inspect_path", stand);
+                    if (nell.action == NpcAction.Walk) RecordDuty(nell, DutyReason.InspectPath, stand);
                     return true;
                 }
                 if (roads.RouteBusy)
@@ -76,7 +100,7 @@ namespace Blockiverse.Npc
             }
             // Do not let a demolished or unreachable path prevent indoor work.
             nell.workbench.SkipInspection = true;
-            return PauseJob(nell, "route_blocked", mark);
+            return PauseJob(nell, DutyReason.RouteBlocked, mark);
         }
 
         bool PauseJob(NpcActor a, string reason, BlockPosition focus)
@@ -90,7 +114,7 @@ namespace Blockiverse.Npc
                 if (reason == job.WorkerBlocker) return false;
                 job.WorkerBlocker = reason;
             }
-            else if (reason is "route_blocked" or "supplies_missing") job.RetryWork = now + 160;
+            else if (reason is DutyReason.RouteBlocked or DutyReason.SuppliesMissing or DutyReason.OutputFull) job.RetryWork = now + 160;
             bool first = job.Duty != reason;
             // Face the problem once, then look out over a safe approach.
             // Workers resume their secondary assignments during the cooldown.
@@ -107,13 +131,13 @@ namespace Blockiverse.Npc
             for (int side = 1; side <= 4; side++)
             {
                 var p = RestPlace.At(feet, side);
-                if (world.Bounds.Contains(p) && world.GetBlock(p) == BlockRegistry.MendBench &&
+                if (world.Contains(p) && world.GetBlock(p) == BlockRegistry.MendBench &&
                     nav.Clear(feet, p)) return true;
             }
             return false;
         }
 
-        bool HasFixture(S.Post post) => post.Locate(sites, out var p) && world.Bounds.Contains(p) &&
+        bool HasFixture(S.Post post) => post.Locate(sites, out var p) && world.Contains(p) &&
             world.GetBlock(p) == post.Block && !ResidentUsing(p);
 
         bool WorkshopShift(NpcActor a, bool rest, bool evening)
@@ -127,8 +151,8 @@ namespace Blockiverse.Npc
                 a.kind.Worker() && phase is >= .255f and < .30f ||
                 job.Completed == 1 && phase < (a.kind == K.Lamptender ? .48f : .34f))
                 return false;
-            var post = job.Trade.Post;
-            if (!post.Locate(sites, out var target) || !world.Bounds.Contains(target)) return false;
+            var post = job.Job.Post;
+            if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
             if (now < job.RetryWork)
             {
                 if (a.kind.Worker()) return false;
@@ -139,17 +163,18 @@ namespace Blockiverse.Npc
             }
             if (a.kind == K.Nell && job.Completed == 0 && !job.CheckedPath && !job.SkipInspection && phase < .18f)
                 return CheckPath(a);
-            if (StationInUse?.Invoke(target) == true || ResidentUsing(target))
-                return PauseJob(a, "workstation_occupied", target);
-            if (world.GetBlock(target) != post.Block ||
+            string blocker = StationInUse?.Invoke(target) == true || ResidentUsing(target) ? DutyReason.WorkstationOccupied :
+                world.GetBlock(target) != post.Block ||
                 a.kind == K.Clara && !HasFixture(S.CoolingShelf) ||
                 a.kind == K.Bram && !HasFixture(S.Repairs) ||
                 a.kind is K.Mara or K.Owen && !HasFixture(S.Pantry) ||
                 a.kind == K.Baker && !HasFixture(S.Mill) ||
                 a.kind == K.Porter && !HasFixture(S.LoadingTable) ||
-                a.kind == K.Nell && !HasFixture(S.WickRack))
-                return PauseJob(a, "fixture_missing", target);
-            if (!job.Equipped()) return PauseJob(a, "supplies_missing", target);
+                a.kind == K.Nell && !HasFixture(S.WickRack) ? DutyReason.FixtureMissing :
+                !job.Equipped() ? DutyReason.SuppliesMissing : null;
+            // Workers fall back to their rounds at once. A named resident walks to
+            // the station first, so the wait reads clearly beside it.
+            if (blocker != null && a.kind.Worker()) return PauseJob(a, blocker, target);
 
             // Approach from a walkable side without ever teleporting into
             // a walled-off workshop, even if nobody is watching.
@@ -172,15 +197,20 @@ namespace Blockiverse.Npc
                 goal = p;
                 approach = side;
             }
-            if (best == int.MaxValue) return PauseJob(a, "workstation_occupied", target);
-            if (job.WorkerBlocker is "fixture_missing" or "workstation_occupied") job.WorkerBlocker = null;
+            if (best == int.MaxValue) return PauseJob(a, DutyReason.WorkstationOccupied, target);
+            if (job.WorkerBlocker is DutyReason.FixtureMissing or DutyReason.WorkstationOccupied) job.WorkerBlocker = null;
             if (a.Feet != goal)
             {
-                if (a.kind == K.Nell && job.Duty == "check_lights" &&
+                if (a.kind == K.Nell && job.CheckingLights &&
                     sites.IsPublicEntrance(Offset(a.Feet, 0, 0, 1)) &&
                     !residentNav.Step(a.Feet, 0, 1, out _))
-                    return PauseJob(a, "entrance_blocked", Offset(a.Feet, 0, 0, 1));
-                string route = job.Duty is "entrance_blocked" or "alternate_route" ? "alternate_route" : "to_station";
+                {
+                    // One look at the front door per morning, then the side route.
+                    job.CheckingLights = false;
+                    job.Detouring = true;
+                    return PauseJob(a, DutyReason.EntranceBlocked, Offset(a.Feet, 0, 0, 1));
+                }
+                string route = job.Detouring ? DutyReason.AlternateRoute : DutyReason.ToStation;
                 if (Commute(a, goal))
                 {
                     if (a.action == NpcAction.Walk) RecordDuty(a, route, goal);
@@ -202,19 +232,23 @@ namespace Blockiverse.Npc
                 if (blocked || a.stuck >= 3)
                 {
                     job.FailedSide = approach;
-                    return PauseJob(a, "route_blocked", goal);
+                    return PauseJob(a, DutyReason.RouteBlocked, goal);
                 }
                 a.action = NpcAction.Watch;
                 return true;
             }
 
+            if (blocker != null) return PauseJob(a, blocker, target);
             StationProximity.TryGetStationForBlock(post.Block, out var station);
             int elapsed = a.action == NpcAction.Work && job.LastWork >= 0
                 ? (int)Math.Min(64L, now - job.LastWork) : 0;
             int before = job.Completed;
-            bool working = job.Work(station, elapsed);
-            if (!working) return PauseJob(a, "supplies_missing", target);
+            var outcome = job.Work(station, elapsed);
+            if (outcome != NpcWorkshop.WorkOutcome.Working)
+                return PauseJob(a, outcome == NpcWorkshop.WorkOutcome.OutputFull
+                    ? DutyReason.OutputFull : DutyReason.SuppliesMissing, target);
             job.FailedSide = 0;
+            job.Detouring = job.CheckingLights = false;
             job.WorkerBlocker = null;
             if (a.kind is K.Bram or K.Clara)
                 a.workVisual = (byte)(job.Completed > before ? 192 : 64);
@@ -222,7 +256,7 @@ namespace Blockiverse.Npc
             a.action = NpcAction.Work;
             a.facing = (byte)Facing(a.Feet, target);
             a.nextMove = now + (job.Completed == before ? Period : 48);
-            RecordDuty(a, "work", target);
+            RecordDuty(a, DutyReason.Work, target);
             return true;
         }
 

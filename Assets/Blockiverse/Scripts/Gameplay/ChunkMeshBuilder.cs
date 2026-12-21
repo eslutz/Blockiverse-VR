@@ -218,9 +218,10 @@ namespace Blockiverse.Gameplay
             int startX = chunk.X * world.ChunkSize;
             int startY = chunk.Y * world.ChunkSize;
             int startZ = chunk.Z * world.ChunkSize;
-            int endX = Math.Min(startX + world.ChunkSize, world.Bounds.Width);
+            // A frontier chunk (ADR 0013) lies wholly outside the core and is never clipped.
+            int endX = startX >= 0 && startX < world.Bounds.Width ? Math.Min(startX + world.ChunkSize, world.Bounds.Width) : startX + world.ChunkSize;
             int endY = Math.Min(startY + world.ChunkSize, world.Bounds.Height);
-            int endZ = Math.Min(startZ + world.ChunkSize, world.Bounds.Depth);
+            int endZ = startZ >= 0 && startZ < world.Bounds.Depth ? Math.Min(startZ + world.ChunkSize, world.Bounds.Depth) : startZ + world.ChunkSize;
 
             List<BlockPosition> nearbyEmitters = pooledEmitters ??= new();
             nearbyEmitters.Clear();
@@ -235,9 +236,9 @@ namespace Blockiverse.Gameplay
 
             for (int y = Math.Max(0, startY); y < endY; y++)
             {
-                for (int z = Math.Max(0, startZ); z < endZ; z++)
+                for (int z = startZ; z < endZ; z++)
                 {
-                    for (int x = Math.Max(0, startX); x < endX; x++)
+                    for (int x = startX; x < endX; x++)
                     {
                         var position = new BlockPosition(x, y, z);
                         BlockDefinition definition = registry.Get(world.GetBlock(position));
@@ -445,7 +446,7 @@ namespace Blockiverse.Gameplay
         {
             BlockPosition below = neighbor + NeighborOffsets[BottomFaceIndex];
 
-            if (!world.Bounds.Contains(below))
+            if (!world.Contains(below))
                 return false;
 
             return FluidBlocks.TryGetFamily(world.GetBlock(below), out FluidFamily belowFamily) &&
@@ -457,7 +458,7 @@ namespace Blockiverse.Gameplay
         {
             if (faceIndex == BottomFaceIndex && BlockRegistry.SnowDepth(current.Id) != 0)
                 return false;
-            if (!world.Bounds.Contains(neighbor))
+            if (!world.Contains(neighbor))
                 return true;
 
             BlockDefinition neighborDefinition = registry.Get(world.GetBlock(neighbor));
@@ -576,7 +577,7 @@ namespace Blockiverse.Gameplay
 
             for (int step = 0; step < MaxInteriorLightSteps; step++)
             {
-                if (!world.Bounds.Contains(cell))
+                if (!world.Contains(cell))
                 {
                     foundLitCell = true;
                     return cell;
@@ -991,10 +992,24 @@ namespace Blockiverse.Gameplay
         void MarkBox(BlockPosition p, int padX, int minY, int maxY, int padZ)
         {
             int size = world.ChunkSize;
-            int firstX = Math.Max(0, p.X - padX) / size;
-            int lastX = Math.Min(world.Bounds.Width - 1, p.X + padX) / size;
             int firstY = Math.Max(0, minY) / size;
             int lastY = Math.Min(world.Bounds.Height - 1, maxY) / size;
+            if (world.HasFrontier)
+            {
+                // Frontier columns can sit on any side of the core. Mark only chunks that exist.
+                int fx = FloorDiv(p.X - padX, size), lx = FloorDiv(p.X + padX, size);
+                int fz = FloorDiv(p.Z - padZ, size), lz = FloorDiv(p.Z + padZ, size);
+                for (int z = fz; z <= lz; z++)
+                for (int x = fx; x <= lx; x++)
+                {
+                    if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
+                    for (int y = firstY; y <= lastY; y++)
+                        MarkDirty(new ChunkCoordinate(x, y, z));
+                }
+                return;
+            }
+            int firstX = Math.Max(0, p.X - padX) / size;
+            int lastX = Math.Min(world.Bounds.Width - 1, p.X + padX) / size;
             int firstZ = Math.Max(0, p.Z - padZ) / size;
             int lastZ = Math.Min(world.Bounds.Depth - 1, p.Z + padZ) / size;
             for (int y = firstY; y <= lastY; y++)
@@ -1003,9 +1018,27 @@ namespace Blockiverse.Gameplay
                 MarkDirty(new ChunkCoordinate(x, y, z));
         }
 
+        static int FloorDiv(int value, int size) => value >= 0 ? value / size : -((-value + size - 1) / size);
+
+        /// <summary>Marks a loaded frontier column, and the core or frontier chunks bordering it,
+        /// for meshing: the neighbours' faces on the shared edge were culled against nothing.</summary>
+        public void MarkColumn(int chunkX, int chunkZ)
+        {
+            int size = world.ChunkSize, layers = (world.Bounds.Height + size - 1) / size;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (dx != 0 && dz != 0) continue;
+                int x = chunkX + dx, z = chunkZ + dz;
+                if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
+                for (int y = 0; y < layers; y++)
+                    MarkDirty(new ChunkCoordinate(x, y, z));
+            }
+        }
+
         void MarkNeighborIfNeeded(bool condition, BlockPosition neighbor)
         {
-            if (!condition || !world.Bounds.Contains(neighbor))
+            if (!condition || !world.Contains(neighbor))
                 return;
 
             MarkDirty(world.GetChunkCoordinate(neighbor));

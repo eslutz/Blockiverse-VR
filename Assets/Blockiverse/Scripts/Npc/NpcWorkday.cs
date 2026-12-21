@@ -1,6 +1,7 @@
 using System;
 using Blockiverse.Voxel;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcWhereabouts;
 using K = Blockiverse.Npc.NpcKind;
 
 namespace Blockiverse.Npc
@@ -53,12 +54,15 @@ namespace Blockiverse.Npc
             BlockPosition M(int x, int z) => Offset(market, x, 0, z);
             BlockPosition Y(int x, int z) => Offset(yard, x, 0, z);
             BlockPosition C(int x, int z) => Offset(camp, x, 0, z);
+            // Pier work is measured from the pier; the harbour's lots mirror Mossroot's.
+            BlockPosition L(int x, int z) => Offset(landing, x, 0, z);
+            BlockPosition R(int x, int z) => Offset(reedwater, x, 0, z);
             if (Storm || night)
             {
                 var bed = a.kind switch
                 {
                     K.Lamptender => C(0, 2),
-                    K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => V(6, -6),
+                    K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => R(6, -6),
                     K.Porter => M(-10, -10), K.Netmender => M(9, 10), K.Artisan => M(11, 10),
                     K.Archivist => Y(1, 1), K.Mason => Y(-2, -2), _ => Y(-1, -2)
                 };
@@ -103,7 +107,7 @@ namespace Blockiverse.Npc
                     return side < 0 ? new Duty(M(-7, 0), M(-7, 1)) : new Duty(M(-1, 11), M(-2, 10));
                 case K.Pondkeeper:
                     int plank = opening ? 4 : closing ? 8 : 5 + round % 3;
-                    return new Duty(V(plank, 4), V(plank, 5));
+                    return new Duty(L(plank - 6, 0), L(plank - 6, 1));
                 case K.Netmender:
                     if (Wet || closing) return new Duty(M(7, 0), M(7, 1));
                     int line = opening ? -6 : -5 + round % 3;
@@ -149,13 +153,16 @@ namespace Blockiverse.Npc
             }
             reservations[goal] = a.id;
             a.intent = goal;
-            if (!near && !NearAny(goal, 42) && Distance2(a.Feet, goal) > 9)
+            if (!near && !NearAny(goal, NpcCatalog.UnseenRadius) && Distance2(a.Feet, goal) > 9)
                 Relocate(a, goal, 0);
 
             if (a.Feet != goal)
             {
                 if (Distance2(a.Feet, goal) > 16 && Commute(a, goal)) return;
-                if (!Move(a, goal, NpcAction.Walk, fleeing ? 8 : 12))
+                // Porters and bakers carry their goods between buildings in daylight.
+                var gait = !fleeing && !Wet && a.kind is K.Porter or K.Baker && task.Action != NpcAction.Rest
+                    ? NpcAction.Carry : NpcAction.Walk;
+                if (!Move(a, goal, gait, fleeing ? 8 : 12))
                 {
                     a.action = fleeing ? NpcAction.Warn : NpcAction.Watch;
                     a.facing = (byte)Facing(a.Feet, goal, a.facing);
@@ -167,7 +174,11 @@ namespace Blockiverse.Npc
             a.action = task.Action;
             a.facing = (byte)Facing(a.Feet, task.Focus, a.facing);
             a.nextMove = now + 20 + a.id % 9;
-            if (!task.Colleague.HasValue) return;
+            if (!task.Colleague.HasValue)
+            {
+                if (task.Action == NpcAction.Watch && !fleeing) Pastime(a, goal);
+                return;
+            }
             foreach (var other in actors)
             {
                 if (other.kind != task.Colleague || Distance2(other.Feet, a.Feet) > 9 ||

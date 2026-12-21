@@ -166,8 +166,8 @@ namespace Blockiverse.Tests.EditMode
                         if (i == 2 && action == R.Amends) { state.grievances = 1; state.lastApology = sim.Day; }
                         if (i != 0)
                         {
-                            var offer = NpcSimulation.Bundle(kind, state.Price, true);
-                            foreach (var item in new[] { NpcSimulation.Supply(kind), ResidentProfile.For(kind).Gift,
+                            var offer = NpcGoods.Bundle(kind, state.Price, true);
+                            foreach (var item in new[] { NpcGoods.Supply(kind), ResidentProfile.For(kind).Gift,
                                 offer.Cost, ItemId.ReedFiber, ItemId.BerryCluster, ItemId.GrainBundle })
                                 bag.Add(new ItemStack(item, 4));
                         }
@@ -185,10 +185,12 @@ namespace Blockiverse.Tests.EditMode
                         var result = sim.Request(Visitor(), 1, action);
                         if (action == R.Mend && level == 0)
                         {
-                            if (i == 0) Assert.That(result.Line, Does.Contain("Mend Bench"));
-                            Assert.That(result.Accepted, Is.EqualTo(i == 2), result.Line);
+                            if (i == 0) Assert.That(result.Text, Does.Contain("Mend Bench"));
+                            Assert.That(result.Accepted, Is.EqualTo(i == 2), result.Text);
                         }
-                        string words = result.Line.Split('\n')[0].Trim();
+                        Assert.That(result.Spoken, Does.Not.Contain("\n"), $"{kind} {action}");
+                        Assert.That(result.Text.Length, Is.LessThanOrEqualTo(NpcResult.MaxText), $"{kind} {action} · {result.Text}");
+                        string words = result.Spoken.Trim();
                         var path = NpcWorldPresenter.RecordingPath(kind, words);
                         if (!heard.Add(path)) continue;
                         var expression = NpcMood.Calm;
@@ -204,9 +206,13 @@ namespace Blockiverse.Tests.EditMode
 
         void NextDay()
         {
+            // Deadlines only run while their player is in the world.
             int before = sim.Day;
-            sim.Advance(tick += 20, .8f, Array.Empty<NpcPlayer>());
-            sim.Advance(tick += 20, .25f, Array.Empty<NpcPlayer>());
+            // Keep the cast on their marks, as Visit does.
+            var present = new[] { new NpcPlayer(Key, center, bag) };
+            foreach (var a in sim.Actors) a.nextDecision = tick + 100;
+            sim.Advance(tick += 20, .8f, present);
+            sim.Advance(tick += 20, .25f, present);
             Assert.That(sim.Day, Is.EqualTo(before + 1));
         }
 
@@ -231,16 +237,16 @@ namespace Blockiverse.Tests.EditMode
             foreach (var a in sim.Actors) a.nextDecision = tick + 100;
             sim.Advance(tick += 20, sim.Save().phase, new[] { Visitor() });
             var result = sim.Request(Visitor(), actor.id, action);
-            Assert.That(result.Accepted, Is.EqualTo(accept), $"{kind} {path.title} {label} on {sim.Day}. {result.Line}");
+            Assert.That(result.Accepted, Is.EqualTo(accept), $"{kind} {path.title} {label} on {sim.Day}. {result.Text}");
             var s = State(kind);
             Assert.That(Journal.RelationshipsValid(sim.Day), Is.True, $"{kind} {action}");
-            Assert.That(result.Line, Is.Not.Null.And.Not.Empty);
+            Assert.That(result.Text, Is.Not.Null.And.Not.Empty);
             path.steps.Add(new Reading
             {
                 id = Id(kind), day = sim.Day + 1, action = label, accepted = result.Accepted,
-                caption = result.Line.Split('\n')[0], standing = s.Description, mood = s.mood.ToString(),
+                caption = result.Spoken, standing = s.Description, mood = s.mood.ToString(),
                 arrangement = s.agreement == Agreement.None ? s.stage.ToString() : s.agreement.ToString(),
-                offer = s.Standing == Bond.Hostile ? "No optional trades" : NpcSimulation.Offer(kind, Journal)
+                offer = s.Standing == Bond.Hostile ? "No optional trades" : NpcGoods.Offer(kind, Journal)
             });
         }
 
@@ -278,7 +284,7 @@ namespace Blockiverse.Tests.EditMode
         {
             Scene(kind);
             var path = Begin(index, kind, "Keep a promise", "A delivery every day, a little help and a few thoughtful gifts. Watch the relationship and the trade change.");
-            var supply = NpcSimulation.Supply(kind);
+            var supply = NpcGoods.Supply(kind);
             var gift = ResidentProfile.For(kind).Gift;
             bag.Add(new ItemStack(supply, 12));
             bag.Add(new ItemStack(gift, 6));
@@ -293,11 +299,11 @@ namespace Blockiverse.Tests.EditMode
                 if (day == 1) Visit(path, kind, R.Confide, "Ask for a personal story");
             }
             Assert.That(State(kind).Standing, Is.EqualTo(Bond.Trusted));
-            string offer = NpcSimulation.Offer(kind, Journal);
+            string offer = NpcGoods.Offer(kind, Journal);
             Visit(path, kind, R.Confide, "Check in with a trusted friend");
             var reward = bag.CountOf(ItemId.TrailRation);
             Reload();
-            Assert.That(NpcSimulation.Offer(kind, Journal), Is.EqualTo(offer));
+            Assert.That(NpcGoods.Offer(kind, Journal), Is.EqualTo(offer));
             Visit(path, kind, R.Confide, "Talk again after a reload");
             Assert.That(bag.CountOf(ItemId.TrailRation), Is.EqualTo(reward));
             Assert.That(sim.Profile("someone_else").Feelings(kind).Standing, Is.EqualTo(Bond.Neutral));
@@ -530,7 +536,7 @@ namespace Blockiverse.Tests.EditMode
             lights.Level = d.MinLight;
             bag.SetSlot(0, new ItemStack(d.Stock, 1));
             var planting = sim.Tend(Visitor(), floor);
-            Assert.That(planting.Accepted, Is.True, $"{d.Kind} {planting.Line}");
+            Assert.That(planting.Accepted, Is.True, $"{d.Kind} {planting.Text}");
             bag.SetSlot(0, new ItemStack(ItemId.GardenCompost, test.stages));
             for (int stage = 1; stage <= test.stages; stage++)
             {

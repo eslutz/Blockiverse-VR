@@ -14,7 +14,7 @@ Tousled black hair, round spectacles, a cobalt cloak and a compass clasp. Rolled
 
 ## Where to find them
 
-Kiln survey camp. Find him with the salvage crew at the ruined kiln by day. He takes his charts to Glassway after dark.
+Kiln Hollow. Find him with the salvage crew at the ruined kiln by day. He takes his charts to Glassway after dark.
 
 ## What they offer
 

@@ -11,6 +11,7 @@ using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {
@@ -72,6 +73,8 @@ namespace Blockiverse.UI
         bool connections, dirty;
         int connectionPage;
         string line;
+        // The last reply's journal text and its spoken part. The meeting card shows only what was said.
+        string replyText, replySpoken;
         NpcGuide guide;
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
@@ -118,6 +121,7 @@ namespace Blockiverse.UI
                 notes.verticalScrollerVisibility = ScrollerVisibility.Hidden;
                 reply.enableRichText = false;
                 guide ??= NpcGuide.Load();
+                WarmMemories();
             }
             return found && guide?.people?.Length == NpcCatalog.PeopleCount;
         }
@@ -232,7 +236,7 @@ namespace Blockiverse.UI
                     if (view.Id != focus) continue;
                     index = (int)view.Kind;
                     if (view.Kind.Animal()) page = Page.Wildlife;
-                    else if (view.Kind.Named())
+                    else if (view.Kind.Named() && Nearby(view.Kind).Id == focus)
                     {
                         StartMeeting(focus);
                         Send(focus, NpcRequest.Talk);
@@ -252,6 +256,7 @@ namespace Blockiverse.UI
         // The private pilot and its settings compile away in ordinary players.
         partial void DrawMemories();
         partial void ResetMemoryView();
+        partial void WarmMemories();
         partial void ClearMemoryControls();
         partial void CancelStory();
         partial void BeginTalk(int actor, ref bool handled);
@@ -284,7 +289,9 @@ namespace Blockiverse.UI
         void Feedback(NpcResult result)
         {
             if (result.Actor != 0 && result.Actor != pendingSpeaker) return;
-            line = result.Line;
+            awaitingReply = false;
+            line = replyText = result.Text;
+            replySpoken = result.Spoken;
             if (result.Actor > 0)
             {
                 PlayAuthored(result);
@@ -319,7 +326,15 @@ namespace Blockiverse.UI
                 MenuController?.ClosePeopleScreen();
                 return;
             }
-            if (dirty) Draw();
+            if (!dirty && DirectionStale()) dirty = true;
+            if (awaitingReply && Time.unscaledTime > replyDeadline)
+            {
+                awaitingReply = false;
+                line = "No reply. Try again.";
+                dirty = true;
+            }
+            // Rebuilding the buttons under a held trigger loses the click. Wait for release.
+            if (dirty && MenuController?.IsUiPressHeld != true) Draw();
             if (inPerson) return;
             if (notes == null) return;
             float rest = notes.contentContainer.layout.height - notes.contentViewport.layout.height;
@@ -379,20 +394,37 @@ namespace Blockiverse.UI
             notes.scrollOffset = Vector2.zero;
         }
 
-        void Send(int actor, NpcRequest request)
+        const float ReplyTimeout = 3;
+        bool awaitingReply;
+        float replyDeadline;
+
+        void Send(int actor, NpcRequest request) => Send(actor, request, actor);
+
+        // Guard requests carry an inventory slot in the actor field. Keep it out of
+        // pendingSpeaker, so a resident whose id equals the slot is never matched.
+        void SendGear(int slot) => Send(slot, NpcRequest.EquipGuard, 0);
+
+        void Send(int target, NpcRequest request, int speaker)
         {
             if (sync == null) return;
             wasAdultSolo = LiveAdult();
             StopSpeech();
-            pendingSpeaker = actor;
+            pendingSpeaker = speaker;
             line = "Waiting for a reply…";
-            if (!sync.TryInteractNpc(actor, request) && line == "Waiting for a reply…") line = "Move closer and try again.";
+            awaitingReply = true;
+            replyDeadline = Time.unscaledTime + ReplyTimeout;
+            if (!sync.TryInteractNpc(target, request) && awaitingReply)
+            {
+                awaitingReply = false;
+                line = "Move closer and try again.";
+            }
         }
 
         void Command(string title, int actor, NpcRequest request) => Choice(options, title, () => Send(actor, request));
 
         void Draw()
         {
+            showsDirection = false;
             if (tabs == null || guide == null) return;
             observed = sync?.ActorSample ?? -1;
             dirty = false;
@@ -439,12 +471,16 @@ namespace Blockiverse.UI
             if (sync == null || world == null) return default;
             var camera = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (camera == null) return default;
-            float best = 3.5f * 3.5f;
+            // Open within reach, stay open a little farther, so the card does not
+            // close on the next frame after a selection at the edge of the ray.
+            float radius = focus != 0 ? NpcCatalog.PresenceRadius : NpcCatalog.Reach + .5f;
+            float best = radius * radius;
             NpcView nearest = default;
             foreach (var a in sync.VisibleNpcs)
             {
                 if (a.Kind != kind || (focus != 0 && a.Id != focus)) continue;
-                float d = (new Vector3(a.Feet.X + .5f, a.Feet.Y + 1, a.Feet.Z + .5f) - camera.transform.position).sqrMagnitude;
+                var cell = a.InteractionCell;
+                float d = (new Vector3(cell.X + .5f, cell.Y + 1, cell.Z + .5f) - camera.transform.position).sqrMagnitude;
                 if (d >= best) continue;
                 nearest = a;
                 best = d;
@@ -452,17 +488,42 @@ namespace Blockiverse.UI
             return nearest;
         }
 
+        // Head-relative hints go stale as the player turns or walks. Draw records the
+        // view they were written for; Update redraws once that changes enough to matter.
+        bool showsDirection;
+        int directionHeading = int.MinValue;
+        Vector3Int directionCell;
+
         string Direction(BlockPosition place)
         {
             var camera = world != null ? BlockiverseWorldPresentation.ResolveLocalViewer(world) : null;
             if (camera == null) return place.ToString();
-            var vector = new Vector3(place.X + .5f, place.Y, place.Z + .5f) - camera.transform.position;
-            var forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+            showsDirection = true;
+            directionHeading = DirectionHeading(camera.transform.forward);
+            directionCell = Vector3Int.FloorToInt(camera.transform.position);
+            return DescribeDirection(camera.transform.position, camera.transform.forward, place);
+        }
+
+        static int DirectionHeading(Vector3 forward) =>
+            Mathf.RoundToInt(Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg / 15f);
+
+        bool DirectionStale()
+        {
+            if (!showsDirection) return false;
+            var camera = world != null ? BlockiverseWorldPresentation.ResolveLocalViewer(world) : null;
+            return camera != null && (DirectionHeading(camera.transform.forward) != directionHeading ||
+                Vector3Int.FloorToInt(camera.transform.position) != directionCell);
+        }
+
+        public static string DescribeDirection(Vector3 eye, Vector3 look, BlockPosition place)
+        {
+            var vector = new Vector3(place.X + .5f, place.Y, place.Z + .5f) - eye;
+            var forward = Vector3.ProjectOnPlane(look, Vector3.up);
             int distance = Mathf.RoundToInt(vector.magnitude);
             vector.y = 0;
             if (vector.sqrMagnitude < 4)
             {
-                float height = place.Y + 1 - camera.transform.position.y;
+                float height = place.Y + 1 - eye.y;
                 return (Mathf.Abs(height) < 2 ? "Here" : Mathf.RoundToInt(Mathf.Abs(height)) +
                     (height > 0 ? " blocks above" : " blocks below")) + "  " + place;
             }
@@ -480,17 +541,17 @@ namespace Blockiverse.UI
                 for (int i = 0; i < views.Count; i++)
                     if (views[i].Kind == kind) return "Current position   •   " + Direction(views[i].Feet);
             }
-            string site = NpcSimulation.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f);
-            if (world?.Sites == null || !world.Sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
+            var sites = world?.Sites;
+            bool harbour = sites != null && sites.HasTown(WorldSites.Reedwater);
+            string site = NpcWhereabouts.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
+                world?.WorldTimeClock?.TotalElapsedTicks ?? 0);
+            if (sites == null || !sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
             string name = site switch
             {
-                WorldSites.Shelter => "Wickkeeper camp",
-                WorldSites.Village => "Mossroot Village",
                 WorldSites.Inn => "Copper Kettle Inn",
                 WorldSites.Dock => "Glassway dock",
-                WorldSites.Landing => "Mossroot landing",
-                WorldSites.Kiln => "Kiln survey camp",
-                _ => "Glassway Market"
+                WorldSites.Landing => harbour ? "Reedwater pier" : "Mossroot landing",
+                _ => WorldSites.TownName(sites.TownOf(site))
             };
             return name + "   •   " + Direction(feet);
         }
@@ -629,25 +690,8 @@ namespace Blockiverse.UI
                 data.service + "\n\n" + data.tip + "\n\nGoal   " + data.wish;
             VisitActions(kind, near.Id);
             if (near.Id == 0) return;
-            int id = near.Id;
-            if (kind == NpcKind.Mara) Command("Rumors", id, NpcRequest.Rumor);
-            if (kind is NpcKind.Mara or NpcKind.Owen)
-                Command(NpcSimulation.InnBundle(kind, Record).Label, id,
-                    kind == NpcKind.Mara ? NpcRequest.Supper : NpcRequest.Provisions);
-            if (kind == NpcKind.Owen && Record.Done(NpcQuest.Windows))
-                Command(Record.stayingAtInn ? "Check out" : "Stay at inn", id,
-                    Record.stayingAtInn ? NpcRequest.CheckOut : NpcRequest.RestAtInn);
-            if (!Record.Done(story))
-                Command(Record.Started(story) ? "Turn in" : "Accept task", id, NpcRequest.Quest);
-            Command(NpcSimulation.Offer(kind, Record), id, NpcRequest.Trade);
-            if (kind == NpcKind.Bram) Command("Mend held item", id, NpcRequest.Mend);
-            if ((kind == NpcKind.Clara || kind == NpcKind.Della) && Record.Done(NpcQuest.Home) &&
-                Record.Done(NpcQuest.Light) && !Record.Done(NpcQuest.Lanterns))
-                Command("Garden walk", id, NpcRequest.Together);
-            if (kind == NpcKind.Kate)
-            {
-                Command(near.Mine ? "End trip" : "Invite Kate", id, near.Mine ? NpcRequest.Dismiss : NpcRequest.Invite);
-            }
+            NpcMenu.Services(kind, Record, near.Mine, menu);
+            OfferMenu(kind, near.Id);
         }
 
         void Wildlife()
@@ -733,16 +777,16 @@ namespace Blockiverse.UI
                     if (near.Id != 0) Command("Turn in", near.Id, NpcRequest.Quest);
                     Choice(options, person.name, () => Select(Page.People, (int)resident));
                 }
-                else if (world.Sites.TryFind(NpcSimulation.Destination(quest), out var center))
+                else if (world.Sites.TryFind(NpcQuestMarkers.Destination(quest), out var center))
                 {
                     text += "\n\nDestination  ·  " + Direction(center);
-                    if (NpcSimulation.HasLightPath(quest))
+                    if (NpcQuestMarkers.HasLightPath(quest))
                     {
                         text += "\nPlace a light below each gold diamond.";
                         for (int i = 0; i < NpcSimulation.LightPathCount; i++)
                         {
-                            var marker = NpcSimulation.Marker(center, quest, i);
-                            text += "\nLight " + (i + 1) + "  ·  " + (NpcSimulation.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
+                            var marker = NpcQuestMarkers.Marker(center, quest, i);
+                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
                                 Direction(marker));
                         }
                     }
@@ -780,10 +824,10 @@ namespace Blockiverse.UI
                 int slot = i;
                 any = true;
                 Choice(list, ItemRegistry.Default.Get(stack.ItemId).Name + "\n" + guard + "%  ·  " + stack.Durability,
-                    () => Send(slot, NpcRequest.EquipGuard), Record.bodySlot == slot);
+                    () => SendGear(slot), Record.bodySlot == slot);
             }
             if (!any) caption.text = "No guard in your pack";
-            if (Record.bodySlot >= 0) Command("Remove guard", -1, NpcRequest.EquipGuard);
+            if (Record.bodySlot >= 0) Choice(options, "Remove guard", () => SendGear(-1));
         }
     }
 }

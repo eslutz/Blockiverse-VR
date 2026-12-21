@@ -3,7 +3,6 @@
   "rootNamespace": "Blockiverse.Editor",
   "references": [
     "Blockiverse.Core",
-    "Unity.Behavior",
     "Blockiverse.Voxel",
     "Blockiverse.Gameplay",
     "Blockiverse.MetaAvatars",

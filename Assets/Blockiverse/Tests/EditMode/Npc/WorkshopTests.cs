@@ -231,13 +231,15 @@ namespace Blockiverse.Tests.EditMode
             Run(80, .15f);
             Assert.That(Job(K.Bram).completed, Is.Zero);
             world.SetBlock(bench, B.MendBench);
-            Run(32, .15f);
+            // A batch takes NpcWorkshop.WorkTicks of hands-on time. Stop as it finishes,
+            // while Bram is still at the bench.
+            for (int t = 0; t < 600 && Job(K.Bram).completed == 0; t += NpcSimulation.Period) Run(NpcSimulation.Period, .15f);
             Assert.That(Job(K.Bram).completed, Is.EqualTo(1));
             Assert.That(View(K.Bram).AtWorkshop, Is.True);
             Assert.That(Count(Job(K.Bram), I.FlintyShingle), Is.EqualTo(1));
             Assert.That(bag.GetSlot(0).Durability, Is.EqualTo(1));
             var repair = sim.Request(player, bram.id, NpcRequest.Mend);
-            Assert.That(repair.Accepted, Is.True, repair.Line);
+            Assert.That(repair.Accepted, Is.True, repair.Text);
             Assert.That(bag.GetSlot(0).ItemId, Is.EqualTo(I.FlintSickle));
             Assert.That(bag.GetSlot(0).Durability, Is.EqualTo(1 +
                 MendBenchRepair.RepairAmount(ItemRegistry.Default.Get(I.FlintSickle).MaxDurability)));

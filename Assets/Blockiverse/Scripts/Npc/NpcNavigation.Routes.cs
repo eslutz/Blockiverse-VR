@@ -14,7 +14,7 @@ namespace Blockiverse.Npc
         {
             public readonly BlockPosition[] steps = new BlockPosition[256];
             public BlockPosition goal, from, avoid;
-            public int left;
+            public int left, waits;
             public long retry;
         }
 
@@ -42,13 +42,19 @@ namespace Blockiverse.Npc
                 var n = Pop();
                 if (n.cell == planning.goal)
                 {
+                    // A route longer than the step buffer keeps its first steps: the walker
+                    // follows them and plans the rest from where they end. Steps are read
+                    // back from the goal, so skip the far end first.
+                    int total = 0;
+                    for (int k = index; nodes[k].previous >= 0; k = nodes[k].previous) total++;
+                    for (int skip = total - planning.steps.Length; skip > 0; skip--)
+                        index = nodes[index].previous;
                     int length = 0;
-                    while (nodes[index].previous >= 0 && length < planning.steps.Length)
+                    while (nodes[index].previous >= 0)
                     {
                         planning.steps[length++] = nodes[index].cell;
                         index = nodes[index].previous;
                     }
-                    if (nodes[index].previous >= 0) break;
                     planning.left = length;
                     planning = null;
                     return;
@@ -62,7 +68,10 @@ namespace Blockiverse.Npc
                     Offer(at, default, cost, cost + Estimate(at, planning.goal), index);
                 }
             }
+            // A failed search must not keep the detour constraint. Otherwise every
+            // retry floods the whole node budget around the same blocked cell.
             planning.retry = tick + 160;
+            planning.avoid = default;
             planning = null;
         }
 
@@ -112,14 +121,10 @@ namespace Blockiverse.Npc
     public sealed partial class NpcSimulation
     {
         NpcNavigation roads;
+        const int CommuteWaits = 3;
 
         bool Commute(NpcActor actor, BlockPosition destination)
         {
-            if (TryWalkHint(actor, destination, out var hint))
-            {
-                StepTo(actor, hint, NpcAction.Walk, 10);
-                return true;
-            }
             if (roads == null)
             {
                 roads = residentNav.ForCommuters();
@@ -134,12 +139,21 @@ namespace Blockiverse.Npc
             var trip = actor.commute;
             if (occupied.Contains(step) && (step == destination || !MakeRoom(actor.Feet, step, default, 0)))
             {
-                trip.left = 0;
-                if (step == destination) return false;
-                trip.avoid = step;
+                if (step == destination)
+                {
+                    trip.left = 0;
+                    return false;
+                }
+                // Someone in the lane usually moves on. Wait a few decisions on the
+                // planned route before paying for a full detour search.
                 actor.action = NpcAction.Idle;
+                if (++trip.waits < CommuteWaits) return true;
+                trip.waits = 0;
+                trip.left = 0;
+                trip.avoid = step;
                 return true;
             }
+            trip.waits = 0;
             trip.avoid = default;
             trip.left--;
             trip.from = step;

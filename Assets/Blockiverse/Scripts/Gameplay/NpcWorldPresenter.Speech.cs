@@ -103,7 +103,8 @@ namespace Blockiverse.Gameplay
             // Bind this frame's speaker even when opening the panel paused time.
             if (!isActiveAndEnabled || !kind.Named() || !SyncViews() || !actors.TryGetValue(id, out var actor) ||
                 actor.state.Kind != kind || string.IsNullOrWhiteSpace(line)) return false;
-            var words = line.Split('\n')[0].Trim();
+            // Callers pass only spoken words (NpcResult.Spoken), never journal detail.
+            var words = line.Trim();
             string file = RecordingPath(kind, words);
             if (generated == null && !TryDirection(file, ref mood, ref gesture)) return false;
             StopLine();
@@ -231,7 +232,9 @@ namespace Blockiverse.Gameplay
                 StopLine();
                 return;
             }
-            actor.rig.Converse(speakerKind, viewer.transform.position, elapsed + speaker * 1.73f, elapsed,
+            // Keep the speaker's root moving and seated pose while the line plays.
+            if (!BlockiverseRuntimeState.IsGamePaused) actor.rig.Move(clock, Time.deltaTime);
+            actor.rig.Converse(speakerKind, viewer.transform.position, elapsed + NpcRig.PhaseOffset(speaker), elapsed,
                 expression, delivery, Mouth(delta), delta);
             Vector3 head = actor.rig.HeadPosition;
             if (dialogue != null && dialogue.clip != null)

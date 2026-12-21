@@ -24,6 +24,24 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 
 Gold diamonds disappear individually as players place glowwicks, lumen lamps, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
 
+### Towns
+
+A world has up to five towns, generated from the seed with roads between them:
+
+| Town | Id | Character | Who works there |
+| --- | --- | --- | --- |
+| Wickkeeper Camp | `wickkeeper_camp` | Starter camp near spawn | Nell, Kate (road warden), Lamptender |
+| Mossroot Village | `mossroot_village` | Farming and gardens | Della, Caretaker, Baker |
+| Glassway Market | `glassway_market` | Trade, the inn and the brine dock | Bram, Clara, Mara, Owen, Porter, Artisan, Netmender |
+| Reedwater Landing | `reedwater_landing` | Wetland harbour | Tess, Ben, Pondkeeper |
+| Kiln Hollow | `kiln_survey_camp` | Kiln, ruins and the survey | Iri, Mason, Salvager, Archivist |
+
+Reedwater Landing exists on medium and larger worlds (256 blocks and up). It is placed near open water when the terrain allows. It has three homes, and it takes over the freshwater pier, so Tess, Ben and the Pondkeeper sleep there. Ben spends his afternoons at the Glassway dock, which makes him travel between towns. Small worlds have no harbour town, and the pier stays on Mossroot's east side as before. On worlds of 384 blocks and up, the distances between towns double.
+
+Kate is the road warden. Her patrol visits the camp, Mossroot and Glassway. On every other day, counted from the world clock, she visits Reedwater Landing in place of Mossroot. Iri works in Kiln Hollow but rents a room in Glassway. Clara keeps her glass workshop in Glassway and spends her garden hours in Mossroot.
+
+Players see places by name. The journal shows town names, and Mara's rumours give a place's name, its distance and a compass direction (north is +Z). A rumour never names a town or shows raw ids or coordinates.
+
 ### Daily life, furniture and carried objects
 
 Benches face adjacent tables. New sleeping porches have planks beneath the beds and a window behind each pillow. Keep the foot of each bed accessible. Sleeping residents rest their arms beside them with eyes closed. Seated residents bend their elbows toward their laps.
@@ -51,9 +69,31 @@ The seed picks a site and its elevation. [SettlementBuilding](../../Assets/Block
 3. Keep entrances, work fixtures and the inn bedroll in the same cells across variants. Keep the regeneration shell compatible with saved terrain. Apply each new exterior and room in the fresh-world pass before placing the outdoor furnishings. The catalog checks all layouts and reserves the widest lot. It rejects incomplete or disconnected rooms, overlapping lots and lots outside the graded site.
 4. Add independent room and workstation expectations in `SettlementInteriorTests`. Check at least one compact world. The test walks the resulting blocks and checks the floor, walls, roof, doors, furniture and access on both sides of every entrance.
 
-The host runs one [Unity Behavior](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-behavior) graph on resident decision ticks. The graph first requests a break, then a shift. When both decline, the regular route or encounter takes over. Conversation, visits, an escort or a nearby threat can interrupt work. The engine-free fallback makes the same requests. Rebuild the asset with **Blockiverse → Rebuild resident duties**. The editor builder targets Behavior 1.0.17's serialized module format. Keep the graph parity test with any package upgrade.
+On each resident decision tick the host first requests a break, then a shift. When both decline, the regular route or encounter takes over. Conversation, visits, an escort or a nearby threat can interrupt work. The decision order is plain engine-free C# in `NpcDutyRequest`, so the dedicated server and EditMode tests run the same code. Every duty carries a reason from `DutyReason`, which the journal and tests read.
 
 Residents finish the journey home before choosing a bed. Most sleep from phase 0.62 until morning. Mara and Owen work late, the lamptender closes after dusk and Kate keeps watch. Short breaks at 0.35–0.39 and 0.414–0.44 let people sit at a table. A worker may approach a bench, stool, bedroll or wooden bed near their route regardless of who built it. The approach must be walkable, the whole fixture clear and neither player nor resident already using it. Reserve the guest bedroll for the inn guest. Removing furniture cancels the claim. An inaccessible choice is retried after another route has had a chance.
+
+### Day plans and activities
+
+The day has named windows: night (0.62–0.05), dawn (0.05–0.09), morning (0.09–0.25), midday (0.25–0.35), afternoon (0.35–0.44) and evening (0.44–0.62). The routine still decides where each person goes. Once they arrive, the day plan in `NpcActivities` decides what they do there, for the rest of that window:
+
+| Window | Activities |
+| --- | --- |
+| Dawn | Stretch |
+| Morning | Sweep the step (Della, Clara, Mara, Owen, caretaker, baker), study a map (Iri, archivist), point out the way (Nell, Iri, Ben) |
+| Midday | Lunch, or talk with someone nearby |
+| Afternoon | Fish facing water (Ben, Tess, netmender, pondkeeper), read (Iri, Mara, archivist, salvager), chat |
+| Evening | Play a flute (Owen, Bram, Ben, artisan), cheer, talk |
+
+The choice is a pure function of the world seed, the day, the actor and the window, weighted per entry. Outdoor entries are skipped in rain. An entry whose place cannot be found, such as fishing with no water within three blocks, is skipped. Kate keeps her patrol. The evening couple keeps its own conversation. Porters and bakers carry a crate between buildings in dry daylight.
+
+Players see the actions Eat, Carry, Wave, Sweep, Fish, Play, Point and Read, with original props built from simple shapes.
+
+Residents react to players. A resident turns toward a player within four blocks in clear view, and waves once a day to a player they count as a friend. They turn and watch toward fresh digging or building within twelve blocks. After a Talk, a resident keeps facing that player while they stay within reach in clear view, for up to a minute. A threat or a storm ends the conversation at once. A threat also interrupts a visit without cancelling it.
+
+Station work takes time. Each batch needs about 20 seconds (400 ticks) of work at the station, and its materials are spent only when it finishes. The kiln keeps its recipe's firing time. A resident whose station is occupied, missing a fixture or short of supplies walks to it first and waits beside it. Workers return to their rounds.
+
+Grazing, digging, resting and cowering animals keep watching for predators and noise. A following pet that falls more than 24 blocks behind, or is stuck, rejoins its owner from a cell nobody is facing.
 
 The adjacent standing cell stays available to the occupant. A single byte records the relative seat or pillow and optional table or shelf. If there is no surface, a clear standing cell can hold the prop. The importer separates each original hand object using the ranges from `python scripts/art/living/grips.py`. Rebuild that index when changing a character's topology. The pooled character returns the same object to the wrist on standing. Personal effects cannot become inventory loot.
 
@@ -63,7 +103,7 @@ At night a player can use a free bed. Each client has one claim. Living, fully j
 
 The [furnishing pass](../../Assets/Blockiverse/Scripts/WorldGen/SettlementFurnishings.cs) adds equipment and sleeping porches to fresh Survival worlds as tracked edits. Saves and late joiners replay those edits. Removing a station leaves a vacancy. Replacing it at the same post reopens the job. A resident has to reach a free side of the station before starting work.
 
-Each person carries [a private kit and materials](../../Assets/Blockiverse/Scripts/Npc/NpcTrades.cs) for their trade. The host starts producers with two batches of supplies from the recipe book. At dawn it dispatches finished stock and tops up the materials once. Public offers and quest rewards keep their existing prices and quantities. Staff never withdraw materials from player bags, station slots or public storage. The host saves the kit, material counts, wear, delivery day, completed batches, handoff status and active glass firing with the actor.
+Each person carries [a private kit and materials](../../Assets/Blockiverse/Scripts/Npc/NpcJobs.cs) for their job. The host starts producers with two batches of supplies from the recipe book. At dawn it dispatches finished stock and tops up the materials once. Public offers and quest rewards keep their existing prices and quantities. Staff never withdraw materials from player bags, station slots or public storage. The host saves the kit, material counts, wear, delivery day, completed batches, handoff status and active glass firing with the actor.
 
 | Resident or trade | Work and equipment |
 | --- | --- |
@@ -134,7 +174,7 @@ Caretakers, artisans, salvagers, lamptenders, porters, bakers, pondkeepers, netm
 
 Each of the 45 permanent connections has a first-person account from each resident. **People → Connections** reveals the connection after both introductions. **Ask about** requires a non-hostile speaker within three blocks and a clear line of sight. These stories never change a friendship, quest, reward or memory. Private voice questions about a named relationship use the same recording and checks.
 
-All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip and keeps any objective detail after the newline in the Journal. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
+All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip. A reply keeps its spoken line and its journal-only detail (an objective, a price or a received item) in separate fields, and the Journal shows the detail beneath the line. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
 
 Use the [offline recording and review tools](../../scripts/npc_dialogue/README.md) to regenerate the line manifest, review alternatives and check each WAV. For a private conversation, the PC can synthesize the approved sentence with the same local cast and independently transcribe it before releasing the buffer. The optional provider voice route is a separate casting test.
 
@@ -195,19 +235,6 @@ Ten cultivars include both saplings. The 18 underwater plants occupy fluid cells
 
 A compact island can lack a meadow, wetland or high ground. Each pond has a short gravel strand with flint and pebbles. Look for berry bushes and resin on the freshwater bank, shells at the brine pool and packed snow at the alpine pool. These occupy the bank outside the teaching beds. When the vein pass places fewer than 64 Rosycopper blocks, a seam follows the gravel four or five blocks below the bank surface, within the configured depth band. A tuning profile that disables copper stays disabled. This preserves the Flint Pickaxe requirement and the kiln and forge sequence. A Brushbean and a Copperroot at the Prep Board provide Raw Morsel independently of Owen’s offer.
 
-## Optional camp and inn navigation trial
-
-The host can try Unity AI Navigation for short resident and worker walks. In Play mode,
-open the MultiplayerSurvivalSync component menu and select **NPCs → Toggle camp and inn navigation trial**.
-Development player harnesses can call `EnableNavigationTrial(true)`. Leave the trial disabled by
-default while comparing route quality and frame time on Quest. Dedicated servers retain voxel routing.
-
-The camp and inn each get one flat 15 × 15 patch from the walkable voxel floor. The host
-allows two path queries per NPC update. Each proposed move must be a single free cardinal
-step toward the goal and pass the live voxel, clearance, occupancy and reservation checks.
-Editing the floor, foot space or head space retires that patch until the next trial. The
-existing voxel search handles all other moves. No surface is saved or sent to joining players.
-
 ## Light and encounters
 
 Read sky access, the day curve, moon and weather, occlusion, the voxel emitter index and the verified location of a light in a tracked hand. These checks do not depend on how many lights the camera renders. Open daylight always reaches at least six. Brightness falls with distance. Walls stop direct rays. A wet glowwick ceases to emit until clear of the fluid. Lumen lamps continue underwater.
@@ -215,7 +242,7 @@ Read sky access, the day curve, moon and weather, occlusion, the voxel emitter i
 | Local light | Decision |
 | --- | --- |
 | 0–4 | Dark. Eligible for a natural spawn or a hunt. |
-| 5 | Hesitate and cancel a pending strike. After pausing, a fleeing creature can finish one step directly into adjacent darkness. |
+| 5 | Hesitate and cancel a pending strike. After pausing, the creature can take one step directly into adjacent darkness. |
 | 6–15 | Recoil, cancel targeting and run for reachable shade. Stay unharmed. |
 
 Spawning checks natural sites, cave samples and night surface positions. Reject exposed daytime terrain, bright cells, occupied space, nearby construction, the first 16 blocks around spawn, settlement margins and locations within 12 blocks of a player. Avoid creating an actor in a player's forward view. Cap hostiles at eight globally and reject spawns that would bring a player's local cluster above three. Suppress targeting at the landing, in settlements and during entry or respawn grace.
@@ -264,7 +291,7 @@ separates selecting an action from finding a route. We use that split so a
 resident can keep a work goal while the next step changes after a block edit.
 The dialogue flow follows the separation of authored lines, choices and
 presentation described by [Game Dev Beginner](https://gamedevbeginner.com/dialogue-systems-in-unity/).
-Unity Behavior and the existing journal cover those jobs without another NPC plugin.
+Plain C# decisions and the existing journal cover those jobs without an NPC plugin.
 
 The [Red Blob Games pathfinding guide](https://www.redblobgames.com/pathfinding/a-star/introduction.html) explains the difference between searching for a known destination and comparing paths by their costs. This maps well to a known workplace versus an unknown refuge. The utility of keeping intent, movement and presentation separate is illustrated by [Craig Reynolds’ steering paper](https://www.red3d.com/cwr/steer/gdc99/). Here the voxel solver handles locomotion, and the client animates the result.
 

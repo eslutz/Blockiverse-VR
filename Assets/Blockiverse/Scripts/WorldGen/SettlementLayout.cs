@@ -15,10 +15,19 @@ namespace Blockiverse.WorldGen
             if (Math.Min(world.Bounds.Width, world.Bounds.Depth) < 128 || world.Bounds.Height < WorldConstants.SeaLevel + 10)
                 return;
 
+            // Large worlds spread the towns further apart. Medium and larger
+            // worlds add Reedwater Landing, which takes over Mossroot's pier.
+            int size = Math.Min(world.Bounds.Width, world.Bounds.Depth);
+            int spread = size >= 384 ? 2 : 1;
+            bool harbour = size >= 256;
             var camp = PlaceSite(WorldSites.Shelter, 4, settings.SpawnPosition, 23);
-            var village = PlaceSite(WorldSites.Village, 10, settings.SpawnPosition, 41);
-            var market = PlaceSite(WorldSites.Market, 15, village, 39);
-            var survey = PlaceSite(WorldSites.Kiln, 7, market, 46);
+            var village = PlaceSite(WorldSites.Village, 10, settings.SpawnPosition, 41 * spread);
+            var market = PlaceSite(WorldSites.Market, 15, village, 39 * spread);
+            var survey = PlaceSite(WorldSites.Kiln, 7, market, 46 * spread);
+            var reedwater = harbour ? PlaceSite(WorldSites.Reedwater, 10, village, 44 * spread) : village;
+            // Without a harbour town the pier stays on Mossroot's east side.
+            if (!sites.HasTown(WorldSites.Reedwater) && sites.TryFind(WorldSites.Village, out var square))
+                new Stamp(world, square).Landing();
 
             // These three short walks are also the paths used in daily routines.
             // Only grade the strip outside the existing doorways and squares.
@@ -27,6 +36,7 @@ namespace Blockiverse.WorldGen
             Connect(market, village);
             Connect(village, camp);
             Connect(market, survey);
+            if (reedwater != village) Connect(village, reedwater);
 
             foreach (var street in sites.Trails)
             for (int i = 1; i < street.Length - 1; i++)
@@ -47,14 +57,15 @@ namespace Blockiverse.WorldGen
             void Connect(BlockPosition from, BlockPosition to)
             {
                 if (from == to || from == settings.SpawnPosition || to == settings.SpawnPosition) return;
-                var route = Trail(world, sites, settings.SpawnPosition, from, to, roads);
+                int budget = 8192 * spread * spread;
+                var route = Trail(world, sites, settings.SpawnPosition, from, to, roads, budget);
                 if (route == null)
                 {
                     // An earlier crossing may sit too high for this entrance.
                     // Lay out the missing walk on its own, then fit all the
                     // approaches together before placing any road blocks.
                     var other = new Dictionary<int, int>();
-                    route = Trail(world, sites, settings.SpawnPosition, from, to, other);
+                    route = Trail(world, sites, settings.SpawnPosition, from, to, other, budget);
                     if (route == null || !JoinGrades(sites, route, roads, other, width)) return;
                 }
                 sites.AddTrail(route);
@@ -88,6 +99,7 @@ namespace Blockiverse.WorldGen
                         // usable on wet seeds, with a stone footing down to the original bed.
                         int score = 4 * Math.Abs(distance - preferred) + 3 * Math.Abs(y + 1 - near.Y);
                         if (biomes[x + z * world.Bounds.Width] == TerrainBiome.Meadow) score -= 10;
+                        if (name == WorldSites.Reedwater && NearWater(x, z)) score -= 40;
                         score += (int)(DeterministicHash.Hash(settings.Seed, x, y, z, 6351) % 11);
                         if (score >= best) continue;
                         for (int dx = -radius; dx <= radius; dx += radius)
@@ -132,11 +144,17 @@ namespace Blockiverse.WorldGen
                     stamp.Put(2, 0, 2, B.BuildTable);
                     stamp.Post(3, -2);
                 }
+                else if (name == WorldSites.Reedwater)
+                {
+                    stamp.Landing();
+                    stamp.Post(-2, 2);
+                    for (int x = -8; x <= -4; x++)
+                        stamp.Put(x, 0, 2, x % 2 == 0 ? B.WildflowerCluster : B.BranchwoodLog);
+                }
                 else if (name == WorldSites.Village)
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        if (side > 0) stamp.Landing();
                         stamp.Post(2 * side, -2 * side);
                         for (int x = 4; x <= 8; x++)
                         {
@@ -159,12 +177,26 @@ namespace Blockiverse.WorldGen
                 }
                 return feet;
             }
+
+            // A harbour town wants open water a short walk from its square.
+            bool NearWater(int x, int z)
+            {
+                for (int dx = -14; dx <= 14; dx += 7)
+                for (int dz = -14; dz <= 14; dz += 7)
+                {
+                    if (Math.Abs(dx) != 14 && Math.Abs(dz) != 14) continue;
+                    int sx = x + dx, sz = z + dz;
+                    if (sx < 0 || sz < 0 || sx >= world.Bounds.Width || sz >= world.Bounds.Depth) continue;
+                    if (sites.SurfaceY(sx, sz) < WorldConstants.SeaLevel) return true;
+                }
+                return false;
+            }
         }
 
         // A bounded, deterministic surface search. Keep existing structures, the spawn
         // supply area and riverbeds intact. A plank footbridge carries a path over water.
         static BlockPosition[] Trail(VoxelWorld world, WorldSites sites, BlockPosition spawn,
-            BlockPosition from, BlockPosition to, Dictionary<int, int> roads)
+            BlockPosition from, BlockPosition to, Dictionary<int, int> roads, int budget)
         {
             int width = world.Bounds.Width;
             int start = from.Z * width + from.X, finish = to.Z * width + to.X;
@@ -173,7 +205,6 @@ namespace Blockiverse.WorldGen
             {
                 [start] = (start, 0, from.Y, true)
             };
-            int budget = 8192;
             while (frontier.Count > 0 && budget-- > 0)
             {
                 var current = frontier.Min;

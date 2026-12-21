@@ -482,11 +482,20 @@ namespace Blockiverse.Networking
             }
 
             BlockMutationAuthority authority = ResolveMutationAuthority();
-            BlockMutationResult result = authority.TryCommit(request, out appliedCommand);
-            LastMutationResult = result;
+            BlockMutationResult result;
+            committingPlayerEdit = true;
+            try
+            {
+                result = authority.TryCommit(request, out appliedCommand);
+                LastMutationResult = result;
 
-            if (result.Accepted)
-                BroadcastDelta(result.Change);
+                if (result.Accepted)
+                    BroadcastDelta(result.Change);
+            }
+            finally
+            {
+                committingPlayerEdit = false;
+            }
 
             return result;
         }
@@ -507,7 +516,7 @@ namespace Blockiverse.Networking
             }
 
             VoxelWorld world = ResolveWorld();
-            var request = world.Bounds.Contains(position)
+            var request = world.Contains(position)
                 ? new BlockMutationRequest(CurrentBoundary.LocalClientId, position, newBlock, world.GetBlock(position))
                 : new BlockMutationRequest(CurrentBoundary.LocalClientId, position, newBlock);
             return TrySubmitMutation(request, out appliedCommand, out requestSentToHost, submissionKind);
@@ -761,14 +770,22 @@ namespace Blockiverse.Networking
                 return;
             }
 
-            BlockMutationResult result = ResolveMutationAuthority().TryCommit(request, out _).WithRpcRequestId(requestId);
-            LastMutationResult = result;
-
-            if (result.Accepted)
+            committingPlayerEdit = true;
+            BlockMutationResult result;
+            try
             {
-                BroadcastDelta(result.Change, request.RequestingClientId, requestId);
+                result = ResolveMutationAuthority().TryCommit(request, out _).WithRpcRequestId(requestId);
+                LastMutationResult = result;
+
+                if (result.Accepted)
+                    BroadcastDelta(result.Change, request.RequestingClientId, requestId);
             }
-            else
+            finally
+            {
+                committingPlayerEdit = false;
+            }
+
+            if (!result.Accepted)
             {
                 if (result.RejectionReason == BlockMutationRejectionReason.ExpectedBlockMismatch)
                     ConflictRejectedMutationCount++;
@@ -881,7 +898,7 @@ namespace Blockiverse.Networking
                 BlockPosition position = ReadBlockPosition(ref reader);
                 reader.ReadValueSafe(out int blockId);
                 reader.ReadValueSafe(out int blockState);
-                if (!snapshot.Settings.Bounds.Contains(position) ||
+                if (!snapshot.Settings.Bounds.WithinLimit(position) ||
                     blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _))
                 {
                     snapshot.Blocks.RemoveRange(beforeBatch, snapshot.Blocks.Count - beforeBatch);
@@ -1147,6 +1164,19 @@ namespace Blockiverse.Networking
             }
         }
 
+        bool committingPlayerEdit;
+
+        /// <summary>ADR 0013: on a host, sends any change in a frontier column that a player edit
+        /// did not already send, so clients (which do not simulate the frontier) mirror the host's
+        /// growth, decay and flow there. A redundant delta for a block a client already holds is a
+        /// no-op on that client.</summary>
+        public void BroadcastFrontierChange(BlockChange change)
+        {
+            if (committingPlayerEdit || ResolveWorld().Bounds.Contains(change.Position))
+                return;
+            BroadcastDelta(change);
+        }
+
         void BroadcastDelta(BlockChange change, ulong requestingClientId = 0, uint requestId = 0)
         {
             using ProfilerMarker.AutoScope scope = BroadcastDeltaMarker.Auto();
@@ -1198,7 +1228,7 @@ namespace Blockiverse.Networking
             RegisterMessageHandlers();
             VoxelWorld world = ResolveWorld();
             BlockPosition position = request.Position;
-            bool hasAuthoritativeBlock = world.Bounds.Contains(position);
+            bool hasAuthoritativeBlock = world.Contains(position);
             BlockId authoritativeBlock = hasAuthoritativeBlock ? world.GetBlock(position) : default;
             int authoritativeBlockState = hasAuthoritativeBlock ? world.GetBlockState(position) : BlockState.Default;
             var writer = new FastBufferWriter(MutationResultMessageBytes, Allocator.Temp);
@@ -1730,8 +1760,24 @@ namespace Blockiverse.Networking
         {
             VoxelWorld world = ResolveWorld();
 
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
+            {
+                // ADR 0013: an edit in a frontier column this peer has not loaded waits in the
+                // change log, with its state, and lands when the column generates here.
+                if (!world.Bounds.WithinLimit(position))
+                    return;
+                if (liveEdit.HasValue)
+                    world.RecordUnloadedPlayerEdit(liveEdit.Value);
+                else
+                    world.RecordUnloadedChange(position, block);
+                world.SetBlockState(position, blockState);
                 return;
+            }
+
+            // A frontier column regenerates from the seed when it reloads, so its edits must stay
+            // in the change log on every peer, even where core edits are applied untracked.
+            if (!world.Bounds.Contains(position))
+                trackChange = true;
 
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);

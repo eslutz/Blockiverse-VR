@@ -6,6 +6,88 @@ using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Npc
 {
+    // Per-hostile combat parameters, one entry per hostile kind. Kept apart from
+    // NpcDefinition so the struct read in inner loops does not grow. Every field
+    // is a constructor argument, and a hostile kind with no entry fails at type
+    // initialisation rather than falling through to a silent default.
+    public readonly struct HostileProfile
+    {
+        public readonly NpcKind Kind;
+        // Cells. A linear hostile rushes this far along an axis.
+        public readonly int AttackRange;
+        // Ticks between the telegraph and the hit.
+        public readonly int WarningTicks;
+        // Rushes in a straight line and needs the target on the same row or column.
+        public readonly bool Linear;
+        // A guardian releases anyone farther than this from its home. Zero roams freely.
+        public readonly int Territory;
+        public readonly ItemId Loot;
+
+        // Guardians hold their post: they do not stalk a remembered position,
+        // ignore a Reedcaller's call and pause after a traveller withdraws.
+        public bool Guardian => Territory > 0;
+
+        public HostileProfile(NpcKind kind, int attackRange, int warningTicks, bool linear, int territory, ItemId loot)
+        {
+            Kind = kind;
+            AttackRange = attackRange;
+            WarningTicks = warningTicks;
+            Linear = linear;
+            Territory = territory;
+            Loot = loot;
+        }
+
+        static readonly HostileProfile[] table;
+        static readonly bool[] present;
+
+        public static HostileProfile For(NpcKind kind)
+        {
+            int i = (int)kind;
+            if (i >= present.Length || !present[i])
+                throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a hostile kind.");
+            return table[i];
+        }
+
+        static HostileProfile()
+        {
+            const int Warn = NpcCatalog.AttackWarning;
+            var entries = new[]
+            {
+                new HostileProfile(NpcKind.Veilpaw, 2, Warn, false, 0, ItemId.ReedFiber),
+                new HostileProfile(NpcKind.Reedcaller, 2, Warn, false, 0, ItemId.ReedFiber),
+                new HostileProfile(NpcKind.Dunewheel, 5, Warn, true, 0, ItemId.FlintyShingle),
+                new HostileProfile(NpcKind.Hollowbell, 4, Warn, false, 0, ItemId.ReedFiber),
+                new HostileProfile(NpcKind.Vaultback, 2, 24, false, 9, ItemId.LumenDust),
+                new HostileProfile(NpcKind.Shadehorn, 3, 20, true, 0, ItemId.StoneRubble),
+                new HostileProfile(NpcKind.Rootlurker, 2, Warn, false, 5, ItemId.ResinKnot),
+                new HostileProfile(NpcKind.SlateRattler, 4, 20, true, 0, ItemId.StoneRubble),
+                new HostileProfile(NpcKind.Siltmaw, 4, Warn, true, 0, ItemId.Shellgrit),
+                new HostileProfile(NpcKind.RimeProwler, 4, 20, true, 0, ItemId.FrostShard),
+                new HostileProfile(NpcKind.RiftSkimmer, 5, 24, false, 0, ItemId.LumenDust),
+                new HostileProfile(NpcKind.Saltclaw, 2, 24, false, 0, ItemId.Brightsalt),
+            };
+            int count = Enum.GetValues(typeof(NpcKind)).Length;
+            var rows = new HostileProfile[count];
+            var seen = new bool[count];
+            foreach (var entry in entries)
+            {
+                int i = (int)entry.Kind;
+                if (i >= count || !entry.Kind.Hostile())
+                    throw new InvalidOperationException($"HostileProfile lists {entry.Kind}, which is not a hostile kind.");
+                if (seen[i]) throw new InvalidOperationException($"HostileProfile lists {entry.Kind} twice.");
+                if (entry.AttackRange < 1 || entry.WarningTicks < 1 || entry.Territory < 0)
+                    throw new InvalidOperationException($"HostileProfile for {entry.Kind} has an invalid range, warning or territory.");
+                seen[i] = true;
+                rows[i] = entry;
+            }
+            foreach (NpcKind kind in Enum.GetValues(typeof(NpcKind)))
+                if (kind.Hostile() && !seen[(int)kind])
+                    throw new InvalidOperationException($"Hostile kind {kind} has no HostileProfile entry.");
+            table = rows;
+            present = seen;
+        }
+    }
+
     public sealed partial class NpcSimulation
     {
         uint Roll(int salt, int index) => DeterministicHash.Hash(world.Seed, (int)(now / 40), index, day, salt);
@@ -30,7 +112,7 @@ namespace Blockiverse.Npc
                 {
                     var pool = sites.Pools[(int)(Roll(805, i) % sites.Pools.Count)];
                     p = Offset(pool, (int)(Roll(806, i) % 7) - 3, -1, (int)(Roll(807, i) % 7) - 3);
-                    if (!world.Bounds.Contains(p) || WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
+                    if (!world.Contains(p) || WorldConstants.IsDay(phase) && LightAt(p) > NpcCatalog.Dark) continue;
                     kind = world.GetBlock(p) == BlockRegistry.Brine ? NpcKind.Saltclaw : NpcKind.Siltmaw;
                     if (nav.Volume(p, kind.Motion(), 12) < 12) continue;
                 }
@@ -89,7 +171,7 @@ namespace Blockiverse.Npc
             for (int h = 2; h <= 6; h++)
             {
                 var roof = Offset(p, 0, h, 0);
-                if (world.Bounds.Contains(roof) && BlockRegistry.Default.Get(world.GetBlock(roof)).HasGroundCollider)
+                if (world.Contains(roof) && BlockRegistry.Default.Get(world.GetBlock(roof)).HasGroundCollider)
                     return true;
             }
             return false;
@@ -154,9 +236,9 @@ namespace Blockiverse.Npc
                 a.darkSince = -1;
                 a.action = NpcAction.Hesitate;
                 // A steady lamp can surround its entire pool with a ring of
-                // level five. Only a retreat already in progress may finish
-                // that final step, and only into actual adjacent darkness.
-                if (paused && a.fleeing && now >= a.nextMove)
+                // level five. A paused creature may take one step, and only into
+                // actual adjacent darkness, so the hold can never last forever.
+                if (paused && now >= a.nextMove)
                 {
                     var motion = a.kind.Motion();
                     var shade = a.Feet;
@@ -249,7 +331,7 @@ namespace Blockiverse.Npc
                 {
                     a.warningEnd = 0;
                     a.target = null;
-                    if (!found || !Vulnerable(a, player) || a.kind is NpcKind.Vaultback or NpcKind.Rootlurker)
+                    if (!found || !Vulnerable(a, player) || HostileProfile.For(a.kind).Guardian)
                         a.memoryUntil = 0;
                     // Give a withdrawing traveller time to clear the edge.
                     // Stepping back over it cannot restart the same wind-up.
@@ -267,7 +349,7 @@ namespace Blockiverse.Npc
             {
                 a.target = null;
                 if (a.kind == NpcKind.Hollowbell) Listen(a);
-                bool guard = a.kind is NpcKind.Vaultback or NpcKind.Rootlurker;
+                bool guard = HostileProfile.For(a.kind).Guardian;
                 if (!guard && a.memoryUntil > now && Distance2(a.Feet, a.lastSeen) > 1)
                 {
                     if (now >= a.nextMove && !Move(a, a.lastSeen, NpcAction.Stalk, 8)) a.action = NpcAction.Watch;
@@ -291,7 +373,7 @@ namespace Blockiverse.Npc
                 foreach (var other in actors)
                 {
                     if (other == a || !other.kind.Hostile() || other.fleeing || other.target != null ||
-                        other.kind is NpcKind.Vaultback or NpcKind.Rootlurker ||
+                        HostileProfile.For(other.kind).Guardian ||
                         Distance2(other.Feet, a.Feet) > 14 * 14) continue;
                     other.memoryUntil = now + 80;
                     other.lastSeen = player.Feet;
@@ -392,18 +474,17 @@ namespace Blockiverse.Npc
 
         // Acquisition and the full warning use the same territory and sanctuary
         // checks. A Vaultback must release anyone who has left its chamber.
-        static bool OutsideTerritory(NpcActor actor, BlockPosition point) => actor.kind switch
+        static bool OutsideTerritory(NpcActor actor, BlockPosition point)
         {
-            NpcKind.Vaultback => Distance2(point, actor.Home) > 9 * 9,
-            NpcKind.Rootlurker => Distance2(point, actor.Home) > 5 * 5,
-            _ => false
-        };
+            int territory = HostileProfile.For(actor.kind).Territory;
+            return territory > 0 && Distance2(point, actor.Home) > territory * territory;
+        }
 
         bool Vulnerable(NpcActor actor, NpcPlayer player) =>
             profiles.TryGetValue(player.Key, out var p) && p.safeUntil <= now &&
             Distance2(player.Feet, spawn) >= 9 * 9 && !sites.InSettlement(player.Feet) &&
             !OutsideTerritory(actor, player.Feet) &&
-            (actor.kind is not (NpcKind.Vaultback or NpcKind.Rootlurker) || now >= actor.guardResumeTick);
+            (!HostileProfile.For(actor.kind).Guardian || now >= actor.guardResumeTick);
 
         bool ChooseTarget(NpcActor a, out NpcPlayer best)
         {
@@ -437,35 +518,14 @@ namespace Blockiverse.Npc
             return false;
         }
 
-        static int AttackRange(NpcKind kind) => kind switch
-        {
-            NpcKind.Hollowbell or NpcKind.SlateRattler or NpcKind.RimeProwler or NpcKind.Siltmaw => 4,
-            NpcKind.Dunewheel or NpcKind.RiftSkimmer => 5,
-            NpcKind.Shadehorn => 3,
-            _ => 2
-        };
+        static int AttackRange(NpcKind kind) => HostileProfile.For(kind).AttackRange;
 
-        static bool Linear(NpcKind kind) => kind is NpcKind.Dunewheel or NpcKind.Shadehorn or
-            NpcKind.SlateRattler or NpcKind.Siltmaw or NpcKind.RimeProwler;
+        static bool Linear(NpcKind kind) => HostileProfile.For(kind).Linear;
 
-        static int WarningTicks(NpcKind kind) => kind switch
-        {
-            NpcKind.Vaultback or NpcKind.Saltclaw or NpcKind.RiftSkimmer => 24,
-            NpcKind.SlateRattler or NpcKind.Shadehorn or NpcKind.RimeProwler => 20,
-            _ => NpcCatalog.AttackWarning
-        };
+        static int WarningTicks(NpcKind kind) => HostileProfile.For(kind).WarningTicks;
 
-        public static ItemId Loot(NpcKind kind) => kind switch
-        {
-            NpcKind.Vaultback or NpcKind.RiftSkimmer => ItemId.LumenDust,
-            NpcKind.Dunewheel => ItemId.FlintyShingle,
-            NpcKind.Shadehorn or NpcKind.SlateRattler => ItemId.StoneRubble,
-            NpcKind.Rootlurker => ItemId.ResinKnot,
-            NpcKind.Siltmaw => ItemId.Shellgrit,
-            NpcKind.RimeProwler => ItemId.FrostShard,
-            NpcKind.Saltclaw => ItemId.Brightsalt,
-            _ => ItemId.ReedFiber
-        };
+        // Only hostiles drop loot; the fallback keeps the old answer for any other kind.
+        public static ItemId Loot(NpcKind kind) => kind.Hostile() ? HostileProfile.For(kind).Loot : ItemId.ReedFiber;
 
         bool Rush(NpcActor a, NpcPlayer p)
         {

@@ -56,8 +56,9 @@ namespace Blockiverse.WorldGen
         public static readonly Post Nursery = Plan.Nursery.Post('w');
         public static readonly Post Oven = Plan.Bakery.Post('F');
         public static readonly Post Mill = Plan.Bakery.Post('w');
-        public static readonly Post Landing = new(Village, 4, 3, B.PrepBoard);
-        public static readonly Post Fishery = new(Village, 9, 3, B.BuildTable);
+        // Measured from the pier, which sits beside Mossroot or in Reedwater Landing.
+        public static readonly Post Landing = new(WorldSites.Landing, -2, -1, B.PrepBoard);
+        public static readonly Post Fishery = new(WorldSites.Landing, 3, -1, B.BuildTable);
         public static readonly Post DrawingTable = new(Yard, -3, 4, B.BuildTable);
         public static readonly Post Quarry = new(Yard, -2, -2, B.BuildTable);
         public static readonly Post SortingTable = new(Yard, 2, -2, B.Table);
@@ -75,7 +76,8 @@ namespace Blockiverse.WorldGen
             new(Market, 8, -6, B.ToolRack), new(Market, 8, -5, B.Stool),
             new(Market, 1, 5, B.Bench),
             new(Yard, -3, 6, B.Stool), new(Yard, 3, 3, B.Shelf), new(Yard, 3, 1, B.Stool),
-            new(Yard, -4, -1, B.StorageCrate)
+            new(Yard, -4, -1, B.StorageCrate),
+            new(WorldSites.Reedwater, -4, 3, B.Table), new(WorldSites.Reedwater, -3, 3, B.Bench)
         };
 
         internal static void Place(VoxelWorld world, WorldSites sites)
@@ -99,13 +101,13 @@ namespace Blockiverse.WorldGen
 
             // Use a fresh deal for each settlement. The small open sleeping
             // porches go on last where they share a house's overhanging roof.
-            int villageHouses = 0, marketHouses = 0;
+            int villageHouses = 0, marketHouses = 0, harbourHouses = 0;
             foreach (var plan in Plan.All)
             {
                 if (!sites.TryFind(plan.Site, out var origin)) continue;
                 int index = 0;
                 if (plan.IsHouse)
-                    index = plan.Site == Village ? villageHouses++ : marketHouses++;
+                    index = plan.Site == Village ? villageHouses++ : plan.Site == WorldSites.Reedwater ? harbourHouses++ : marketHouses++;
                 plan.Furnish(world, origin, index);
             }
 
@@ -143,7 +145,7 @@ namespace Blockiverse.WorldGen
             bool Free(BlockPosition p)
             {
                 var above = p + new BlockPosition(0, 1, 0);
-                return p.Y > 0 && world.Bounds.Contains(above) && world.GetBlock(p) == B.Air &&
+                return p.Y > 0 && world.Contains(above) && world.GetBlock(p) == B.Air &&
                     world.GetBlock(above) == B.Air &&
                     B.Default.Get(world.GetBlock(p + new BlockPosition(0, -1, 0))).HasGroundCollider;
             }
@@ -185,14 +187,14 @@ namespace Blockiverse.WorldGen
                     int bx = x + 2 * bed;
                     Bed(site, bx, z);
                     var head = site + new BlockPosition(bx, 0, z);
-                    if (!world.Bounds.Contains(head) || world.GetBlock(head) != B.WoodenBed) continue;
+                    if (!world.Contains(head) || world.GetBlock(head) != B.WoodenBed) continue;
                     for (int dz = 0; dz <= 1; dz++)
                         world.SetBlock(head + new BlockPosition(0, -1, dz), B.WorkPlank);
                     if (sites.OnTrail(head.X, head.Z - 1)) continue;
                     for (int dy = 0; dy <= 3; dy++)
                     {
                         var back = head + new BlockPosition(0, dy, -1);
-                        if (world.Bounds.Contains(back) && world.GetBlock(back) == B.Air)
+                        if (world.Contains(back) && world.GetBlock(back) == B.Air)
                             world.SetBlock(back, dy == 1 ? B.ClearpaneGlass : timber);
                     }
                 }
@@ -203,7 +205,7 @@ namespace Blockiverse.WorldGen
                     for (int h = post ? 0 : 3; h <= 3; h++)
                     {
                         var p = site + new BlockPosition(x + i, h, z + j);
-                        if (world.Bounds.Contains(p) && world.GetBlock(p) == B.Air)
+                        if (world.Contains(p) && world.GetBlock(p) == B.Air)
                             world.SetBlock(p, h < 3 ? timber : j == 1 ? rim : B.WorkPlank);
                     }
                 }

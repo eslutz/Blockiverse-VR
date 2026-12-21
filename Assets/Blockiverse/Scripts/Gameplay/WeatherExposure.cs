@@ -50,7 +50,7 @@ namespace Blockiverse.Gameplay
 
         public static WeatherExposure Sample(VoxelWorld world, BlockPosition head, Vector3? eye = null)
         {
-            if (world == null || !world.Bounds.Contains(head))
+            if (world == null || !world.Contains(head))
                 return default;
             if (eye.HasValue
                 ? FluidSurface.TrySample(world, head, eye.Value.x, eye.Value.y, eye.Value.z, out _)
@@ -82,7 +82,7 @@ namespace Blockiverse.Gameplay
             for (int distance = 1; distance <= 4; distance++)
             {
                 var cell = new BlockPosition(head.X + dx * distance, head.Y, head.Z + dz * distance);
-                if (!world.Bounds.Contains(cell) || BlocksSky(world, cell, out _))
+                if (!world.Contains(cell) || BlocksSky(world, cell, out _))
                     return false;
                 if (FindRoof(world, cell, out _) < 0)
                     return true;

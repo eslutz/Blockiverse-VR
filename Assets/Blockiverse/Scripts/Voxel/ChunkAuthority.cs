@@ -276,7 +276,7 @@ namespace Blockiverse.Voxel
         {
             ChunkCoordinate chunk = ChunkCoordinate.FromBlockPosition(request.Position, world.ChunkSize);
 
-            if (!world.Bounds.Contains(request.Position))
+            if (!world.Contains(request.Position))
             {
                 return BlockMutationResult.Reject(
                     BlockMutationRejectionReason.PositionOutOfBounds,

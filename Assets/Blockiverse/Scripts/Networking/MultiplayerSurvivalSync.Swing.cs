@@ -166,7 +166,7 @@ namespace Blockiverse.Networking
         {
             work = required = 0;
             var world = ResolveWorldOrNull();
-            if (world == null || !world.Bounds.Contains(hit.Position) || hit.Block == BlockRegistry.Air ||
+            if (world == null || !world.Contains(hit.Position) || hit.Block == BlockRegistry.Air ||
                 world.GetBlock(hit.Position) != hit.Block ||
                 (remote && worldManager.GameMode != WorldGameMode.Survival))
                 return false;

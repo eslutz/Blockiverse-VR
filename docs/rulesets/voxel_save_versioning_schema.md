@@ -22,7 +22,7 @@ The save system should:
 7. Tolerate registry drift and missing content at load time through warnings and placeholders rather than rewriting saved data.
 8. Fail safely with a clear, controlled error when a save schema does not match, or when a save is corrupted.
 
-World bounds are fixed and finite. The horizontal footprint is selected from two presets: `small` (default, 128×128 blocks) and `medium` (192×192 blocks). World height is 128 blocks (Y 0..127) with sea level at Y 64. These bounds are the maximum extent of any world.
+A world has a generated core of fixed size (384 × 384 blocks for new worlds; the manifest's `width` and `depth`) and, for survival terrain, a frontier that streams in beyond it up to 8,192 blocks from the core's centre on each axis ([ADR 0013](../adr/0013-streamed-worlds.md)). World height is 128 blocks (Y 0..127) with sea level at Y 64. Saved edits may lie anywhere inside that limit; regions use floor division, so their file coordinates can be negative (`r.-1.0.vxlr`).
 
 ---
 
@@ -224,7 +224,8 @@ type SaveManifest = {
 
   spawn: Vec3i;
   spawnBiomePreference: string;
-  worldSizePreset: "small" | "medium";   // small = 128x128 (default), medium = 192x192
+  width, depth: int;                // the generated core (384 x 384 for new worlds)
+  frontierLimit: int;               // 8192: the world streams this far from the core's centre (ADR 0013)
 
   dimensions: DimensionManifest[];
   playerIndex: PlayerIndexEntry[];

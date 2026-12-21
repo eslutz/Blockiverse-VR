@@ -156,7 +156,7 @@ namespace Blockiverse.Gameplay
 
                 Vector3 point = HeldItemGeometry.LightSocket(model, id);
                 var cell = VoxelWorldCoordinates.ToBlockPosition(point);
-                if (!world.Bounds.Contains(cell) || blockRegistry.Get(world.GetBlock(cell)).BlocksLight)
+                if (!world.Contains(cell) || blockRegistry.Get(world.GetBlock(cell)).BlocksLight)
                 {
                     carrier.ResetContact();
                     carriers[i] = carrier;

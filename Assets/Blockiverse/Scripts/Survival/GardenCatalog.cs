@@ -154,7 +154,7 @@ namespace Blockiverse.Survival
         }
 
         public static BlockPosition Up(BlockPosition p, int h = 1) => new(p.X, p.Y + h, p.Z);
-        public static BlockId At(VoxelWorld w, BlockPosition p) => w.Bounds.Contains(p) ? w.GetBlock(p) : B.Air;
+        public static BlockId At(VoxelWorld w, BlockPosition p) => w.Contains(p) ? w.GetBlock(p) : B.Air;
 
         // Require an unbroken column of one still water type. Do not treat falling
         // water, a salinity boundary, or a frozen lid as the surface of a shallow pool.
@@ -172,7 +172,7 @@ namespace Blockiverse.Survival
 
         public static bool Suitable(VoxelWorld w, BlockPosition p, GardenDefinition d, int light, bool wild = false)
         {
-            if (!w.Bounds.Contains(p) || !w.Bounds.Contains(Up(p)) || light < d.MinLight || light > d.MaxLight) return false;
+            if (!w.Contains(p) || !w.Contains(Up(p)) || light < d.MinLight || light > d.MaxLight) return false;
             BlockId floor = w.GetBlock(p);
             BlockId above = w.GetBlock(Up(p));
             if (floor == B.Air || FluidBlocks.IsFluid(floor)) return false;

@@ -27,10 +27,15 @@ namespace Blockiverse.Npc
         readonly Func<BlockPosition, int> lightProbe;
         IReadOnlyList<NpcPlayer> players = Array.Empty<NpcPlayer>();
         int nextId = 1, day, searches;
+        const int MaxSearches = 14;
+        bool searchRefused;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
-        readonly BlockPosition camp, village, market, yard, cellar, inn, landing, dock, pack;
+        readonly BlockPosition camp, village, market, yard, cellar, inn, landing, dock, pack, reedwater;
+        // Medium and larger worlds have a harbour town. Tess, Ben and the
+        // Pondkeeper live there; on small worlds they keep Mossroot's pier.
+        readonly bool harbour;
         public bool Wet { get; set; }
         public bool Storm { get; set; }
         readonly Dictionary<BlockPosition, int> reservations = new();
@@ -42,13 +47,7 @@ namespace Blockiverse.Npc
         public event Action<NpcPlayer, float> Damage;
         public event Action<string> ProfileChanged;
         public event Action<NpcPlayer, ItemStack, BlockPosition> Drop;
-        public Func<NpcPlayer, BlockPosition, bool> RestoreKiln { get; set; }
-        public Func<BlockPosition, bool> OpenEntrance { get; set; }
-
-        bool CanOpenEntrance(BlockPosition p) =>
-            OpenEntrance != null && sites.IsPublicEntrance(p) &&
-            world.GetBlock(p) == BlockRegistry.Doorleaf &&
-            world.GetBlock(Offset(p, 0, 1, 0)) == BlockRegistry.DoorleafUpper;
+        // Optional host hooks (RestoreKiln, OpenEntrance, PlayerUsing, StationInUse) live in NpcSimulation.Hooks.cs.
 
         public NpcSimulation(VoxelWorld world, BlockRegistry blocks, WorldSites sites, BlockPosition spawn,
             INpcEnvironment environment, NpcSave save = null)
@@ -69,6 +68,8 @@ namespace Blockiverse.Npc
             landing = Site(WorldSites.Landing, village);
             dock = Site(WorldSites.Dock, market);
             pack = Site(WorldSites.LostPack, market);
+            harbour = sites.TryFind(WorldSites.Reedwater, out reedwater);
+            if (!harbour) reedwater = village;
             cellar = FindCellar();
             if (save == null) return;
             if (!save.IsValid(world.Bounds)) throw new ArgumentException("Invalid NPC snapshot.", nameof(save));
@@ -93,7 +94,7 @@ namespace Blockiverse.Npc
                 if (a.furniture >= 16)
                 {
                     var surface = RestPlace.At(a.Feet, a.furniture >> 4);
-                    if (!world.Bounds.Contains(surface) || !Furniture.IsSurface(world.GetBlock(surface)) || ResidentUsing(surface))
+                    if (!world.Contains(surface) || !Furniture.IsSurface(world.GetBlock(surface)) || ResidentUsing(surface))
                         a.furniture &= 15;
                 }
                 a.target = null;
@@ -144,14 +145,92 @@ namespace Blockiverse.Npc
             return save;
         }
 
+        public const int MaxProfiles = 128;
+        bool profileCapReported;
+
+        // Raised once when a new player cannot get a profile because every one of
+        // the MaxProfiles records belongs to a connected player. The argument is
+        // the refused key. The simulation is engine-free, so the host logs it.
+        // It is raised again only after a slot has been freed in between.
+        public event Action<string> ProfileRefused;
+
         public NpcProfile Profile(string key)
         {
             if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
             if (profiles.TryGetValue(key, out var p)) return p;
-            if (profiles.Count >= 128) return null;
-            p = new NpcProfile { key = key, safeUntil = now + 200 };
+            if (profiles.Count >= MaxProfiles && !EvictStaleProfile())
+            {
+                if (!profileCapReported)
+                {
+                    profileCapReported = true;
+                    ProfileRefused?.Invoke(key);
+                }
+                return null;
+            }
+            p = new NpcProfile { key = key, safeUntil = now + 200, lastSeenTick = now };
             profiles.Add(key, p);
             return p;
+        }
+
+        // At the cap, drop the profile seen least recently among players who are
+        // not in the current observations. Ties go to the ordinally smallest key,
+        // so the choice never depends on dictionary order.
+        bool EvictStaleProfile()
+        {
+            NpcProfile oldest = null;
+            foreach (var p in profiles.Values)
+            {
+                if (FindPlayer(p.key, out _)) continue;
+                if (oldest == null || p.lastSeenTick < oldest.lastSeenTick ||
+                    p.lastSeenTick == oldest.lastSeenTick && string.CompareOrdinal(p.key, oldest.key) < 0)
+                    oldest = p;
+            }
+            return oldest != null && Forget(oldest.key);
+        }
+
+        // Drops a player's profile and every reference the simulation holds to
+        // that key, so the next Save() still validates. Animals in the player's
+        // care are released to the wild, an escort ends, hostiles lose the
+        // target, visits and conversations end, and a Brook Ribbon bed keeps
+        // growing with no planter on record.
+        public bool Forget(string key)
+        {
+            if (key == null || !profiles.TryGetValue(key, out var profile)) return false;
+            CancelVisit(profile);
+            if (visitor == key) visitor = null;
+            profiles.Remove(key);
+            noise.Remove(key);
+            noiseExpiry.Remove(key);
+            foreach (var a in actors)
+            {
+                if (a.owner == key)
+                {
+                    a.owner = null;
+                    a.following = false;
+                    a.stay = false;
+                    // An unowned actor has no feeds, and an untamed animal
+                    // cannot be young or expecting (NpcSave.TryValidate).
+                    a.feeds = 0;
+                    a.young = false;
+                    a.dueDay = -1;
+                }
+                if (a.target == key)
+                {
+                    a.target = null;
+                    a.warningEnd = 0;
+                }
+                if (a.activityPlayer == key)
+                {
+                    a.activityPlayer = null;
+                    a.activityUntil = 0;
+                    a.activity = default;
+                }
+                if (a.talkingTo == key) a.talkingTo = null;
+            }
+            foreach (var bed in beds.Values)
+                if (bed.plantedBy == key) bed.plantedBy = null;
+            profileCapReported = false;
+            return true;
         }
 
         public void Protect(string key)
@@ -172,7 +251,7 @@ namespace Blockiverse.Npc
 
         public void Heard(string key, BlockPosition at)
         {
-            if (!profiles.ContainsKey(key) || !world.Bounds.Contains(at)) return;
+            if (!profiles.ContainsKey(key) || !world.Contains(at)) return;
             noise[key] = at;
             noiseExpiry[key] = now + 40;
         }
@@ -209,7 +288,7 @@ namespace Blockiverse.Npc
                 for (int i = actors.Count - 1; i >= 0; i--)
                 {
                     var animal = actors[i];
-                    if (animal.kind.Animal() && !animal.pasture && animal.feeds == 0 && !NearAny(animal.Feet, 42))
+                    if (animal.kind.Animal() && !animal.pasture && animal.feeds == 0 && !NearAny(animal.Feet, NpcCatalog.UnseenRadius))
                         actors.RemoveAt(i);
                 }
             }
@@ -219,7 +298,11 @@ namespace Blockiverse.Npc
             {
                 var player = players[i];
                 occupied.Add(player.Feet);
-                if (Profile(player.Key) is { } p) Observe(player, p);
+                if (Profile(player.Key) is { } p)
+                {
+                    p.lastSeenTick = now;
+                    Observe(player, p);
+                }
             }
 
             roads?.BeginRoadTick(now, occupied);
@@ -237,6 +320,8 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (!a.kind.Hostile()) continue;
+                // ADR 0013: an actor in an unloaded frontier column waits there until it loads.
+                if (!world.Contains(a.Feet) && NearAny(a.Feet, 56)) continue;
                 if (!NearAny(a.Feet, 56) || (!nav.Passable(a.Feet, a.kind.Motion()) &&
                     (a.kind.Motion() != NpcMotion.Walk || !Relocate(a, a.Feet, 2))))
                 {
@@ -250,10 +335,17 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
-                bool near = NearAny(a.Feet, 42);
+                // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
+                if (!world.Contains(a.Feet))
+                {
+                    a.nextDecision = now + 40;
+                    continue;
+                }
+                bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
-                bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null);
+                bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null) ||
+                    a.Tamed && a.following;
                 a.nextDecision = now + (near || travelling ? Period : 40 + a.id % 20);
                 if (a.kind.Motion() is not (NpcMotion.Walk or NpcMotion.Shorebird))
                 {
@@ -334,8 +426,8 @@ namespace Blockiverse.Npc
             Add(NpcKind.Mara, Offset(inn, 1, 0, 3));
             Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
             Add(NpcKind.Tess, landing);
-            Add(NpcKind.Ben, dock);
-            // One post per trade. The landing, dock and kiln have their own
+            Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
+            // One post per job. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
             Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));
             Add(NpcKind.Caretaker, Offset(village, 6, 0, 0));
@@ -384,7 +476,11 @@ namespace Blockiverse.Npc
 
         bool Relocate(NpcActor a, BlockPosition at, int radius)
         {
-            if (!nav.FindFloor(at, radius, out var p, occupied)) return false;
+            // In view, prefer a cell a body could plausibly reach: up one, a short
+            // fall, or a neighbour one or two real steps away. Only an unseen actor
+            // may jump to any floor in the box.
+            if ((!NearAny(at, NpcCatalog.UnseenRadius) || !nav.FindConnectedFloor(at, out var p, occupied)) &&
+                !nav.FindFloor(at, radius, out p, occupied)) return false;
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -414,21 +510,31 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false)
+        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false)
         {
+            searchRefused = false;
             if (now < a.nextMove || (!escape && a.Feet == goal)) return false;
             if (escape && ContinueRetreat(a, duration)) return true;
             a.retreat = default;
-            if (searches >= 14 && !a.kind.Hostile()) return false;
-            searches++;
+            // Hostiles have their own cap and always search. Everyone else shares
+            // MaxSearches per step, except a person fleeing a threat. A refused
+            // search retries on the next step instead of idling.
+            if (!a.kind.Hostile() && !urgent)
+            {
+                if (searches >= MaxSearches)
+                {
+                    searchRefused = true;
+                    return false;
+                }
+                searches++;
+            }
             // A trapped creature still tests nearby openings on every attempt.
             // Stagger the larger searches until one finds a way out. Checking
             // the light on the creature itself is never throttled.
             bool waiting = escape && a.action == NpcAction.Cower && a.stuck > 0;
             int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
             var walk = a.kind.Named() || a.kind.Worker() ? residentNav : nav;
-            if ((escape || action != NpcAction.Walk || !TryWalkHint(a, goal, out var next)) &&
-                !walk.Next(a.Feet, goal, out next, occupied, escape ? lightProbe : null, budget,
+            if (!walk.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
                 escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;

@@ -2,6 +2,7 @@ using System;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcQuestMarkers;
 
 namespace Blockiverse.Npc
 {
@@ -96,9 +97,9 @@ namespace Blockiverse.Npc
                 guest.activityUntil = visit.Until;
                 guest.activityPlayer = visitor;
                 guest.nextDecision = guest.nextMove = now;
-                if (guest.action == NpcAction.Talk) guest.restUntil = 0;
+                guest.talkUntil = 0;
             }
-            return NpcResult.Yes(line + "\n" + visit.Title + "  " + visit.At);
+            return NpcResult.Yes(line, detail: visit.Title + "  " + visit.At);
         }
 
         BlockPosition MeetAt(NpcActor host, NpcRequest activity)
@@ -216,7 +217,7 @@ namespace Blockiverse.Npc
                 if (!(actor.kind.Named() || actor.kind.Worker() || grazing) || actor.following ||
                     actor.activityPlayer != null && !seated || actor.lastMoved == now ||
                     actor.action is NpcAction.Warn or NpcAction.Recover || actor.furniture != 0 ||
-                    (actor.action == NpcAction.Talk && actor.restUntil > now)) return false;
+                    (actor.action == NpcAction.Talk && actor.talkUntil > now)) return false;
                 if (grazing && actor.kind.Motion() != NpcMotion.Walk)
                 {
                     var motion = actor.kind.Motion();
@@ -269,6 +270,13 @@ namespace Blockiverse.Npc
                 return false;
             }
             if (now < member.nextMove) return true;
+            // A threat interrupts the moment without cancelling the visit.
+            if (Threatened(member))
+            {
+                member.action = NpcAction.Warn;
+                member.nextMove = now + 8;
+                return true;
+            }
             var visit = profile.visit;
             if (visit.Includes(member.kind))
             {

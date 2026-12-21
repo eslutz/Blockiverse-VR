@@ -170,6 +170,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToUndo;
 
             BlockChange[] changes = undoHistory[undoHistory.Count - 1];
+            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo: true)) return WorldEditResult.IncompleteFixture;
             undoHistory.RemoveAt(undoHistory.Count - 1);
 
@@ -188,6 +189,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToRedo;
 
             BlockChange[] changes = redoHistory[redoHistory.Count - 1];
+            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
             redoHistory.RemoveAt(redoHistory.Count - 1);
 
@@ -226,6 +228,15 @@ namespace Blockiverse.Gameplay
             return WorldEditResult.Success;
         }
 
+        // ADR 0013: history can outlive a frontier column. Refuse to replay until every edited
+        // cell is loaded again, and keep the entry so the player can try once they return.
+        static bool AllLoaded(VoxelWorld world, BlockChange[] changes)
+        {
+            foreach (var change in changes)
+                if (!world.Contains(change.Position)) return false;
+            return true;
+        }
+
         static bool PreservesPairs(VoxelWorld world, IReadOnlyList<BlockChange> changes, bool undo)
         {
             Dictionary<BlockPosition, BlockId> pieces = null;
@@ -244,9 +255,9 @@ namespace Blockiverse.Gameplay
                 BlockId previous = world.GetBlock(pos);
                 if (previous == edit.Value) continue;
                 if (Furniture.TryPartner(pos, previous, out var oldCell, out var oldHalf) &&
-                    world.Bounds.Contains(oldCell) && After(oldCell) == oldHalf) return false;
+                    world.Contains(oldCell) && After(oldCell) == oldHalf) return false;
                 if (Furniture.TryPartner(pos, edit.Value, out var cell, out var half) &&
-                    (!world.Bounds.Contains(cell) || After(cell) != half)) return false;
+                    (!world.Contains(cell) || After(cell) != half)) return false;
             }
             return true;
 
@@ -258,9 +269,18 @@ namespace Blockiverse.Gameplay
             return (max.X - min.X + 1) * (max.Y - min.Y + 1) * (max.Z - min.Z + 1);
         }
 
+        // ADR 0013: in a streamed world two loaded corners say nothing about the columns between
+        // them, so check one cell in every column the region crosses. Columns are 16 blocks wide.
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {
-            return world.Bounds.Contains(min) && world.Bounds.Contains(max);
+            if (!world.Contains(min) || !world.Contains(max)) return false;
+            for (int cz = min.Z >> 4; cz <= max.Z >> 4; cz++)
+            for (int cx = min.X >> 4; cx <= max.X >> 4; cx++)
+            {
+                var probe = new BlockPosition(Math.Max(min.X, cx << 4), min.Y, Math.Max(min.Z, cz << 4));
+                if (!world.Contains(probe)) return false;
+            }
+            return true;
         }
     }
 }

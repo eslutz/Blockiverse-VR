@@ -1,12 +1,9 @@
-using System;
 using Blockiverse.Voxel;
 
 namespace Blockiverse.Npc
 {
     public sealed partial class NpcSimulation
     {
-        public Func<DutyRequest, bool> ChooseDuty { get; set; }
-
         // A short-lived host capability. Actions have to pass the same real
         // station, stock, timing, reach and occupancy checks in either runner.
         public readonly struct DutyRequest

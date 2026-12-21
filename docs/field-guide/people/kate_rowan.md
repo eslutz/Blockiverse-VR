@@ -14,7 +14,7 @@ Chestnut hair, a brow scar and a red cloak. Two dark studs in each ear, with rin
 
 ## Where to find them
 
-Settlement roads. Patrols the road between Nell’s camp, Mossroot and Glassway. A friend can invite her on one short expedition each day.
+The roads between towns. Road warden. Patrols between Nell’s camp, Mossroot and Glassway, and out to Reedwater Landing on alternate days where it exists. A friend can invite her on one short expedition each day.
 
 ## What they offer
 

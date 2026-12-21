@@ -2,7 +2,7 @@ using System;
 
 namespace Blockiverse.Npc
 {
-    // The host selects the event. The speaker remembers their own trade,
+    // The host selects the event. The speaker remembers their own job,
     // task and preferred way of putting things right.
     static partial class NpcLines
     {

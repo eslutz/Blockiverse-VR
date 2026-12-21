@@ -11,7 +11,7 @@ namespace Blockiverse.Npc
         readonly HashSet<BlockPosition> flood = new();
 
         bool Liquid(BlockPosition cell, BlockId water) =>
-            world.Bounds.Contains(cell) && world.GetBlock(cell) == water;
+            world.Contains(cell) && world.GetBlock(cell) == water;
 
         public bool Shore(BlockPosition cell, BlockId water)
         {
@@ -30,7 +30,7 @@ namespace Blockiverse.Npc
         public bool Passable(BlockPosition cell, NpcMotion motion)
         {
             if (motion == NpcMotion.Walk) return Walkable(cell);
-            if (!world.Bounds.Contains(cell)) return false;
+            if (!world.Contains(cell)) return false;
             if (motion == NpcMotion.Shorebird)
                 return Walkable(cell) || Liquid(cell, B.Freshwater) && Open(Offset(cell, 0, 1, 0));
             if (motion == NpcMotion.Fly) return Open(cell);

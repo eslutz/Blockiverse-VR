@@ -192,7 +192,7 @@ namespace Blockiverse.Gameplay
             if (!blockEditingEnabled)
                 return false;
 
-            if (!world.Bounds.Contains(position))
+            if (!world.Contains(position))
                 return false;
 
             // Fluids and passable vegetation are replaceable, not solid. Requiring Air here is what
@@ -204,7 +204,7 @@ namespace Blockiverse.Gameplay
                 return false;
 
             if (Furniture.TryPartner(position, block, out var partner, out _) &&
-                (!world.Bounds.Contains(partner) || world.GetBlock(partner) != BlockRegistry.Air ||
+                (!world.Contains(partner) || world.GetBlock(partner) != BlockRegistry.Air ||
                  playerOccupancyPredicate != null && playerOccupancyPredicate(partner)))
                 return false;
 
@@ -345,7 +345,7 @@ namespace Blockiverse.Gameplay
 
         public bool TryGetBlock(BlockPosition position, out BlockId block)
         {
-            if (world != null && world.Bounds.Contains(position))
+            if (world != null && world.Contains(position))
             {
                 block = world.GetBlock(position);
                 return true;
@@ -492,7 +492,7 @@ namespace Blockiverse.Gameplay
         {
             ChunkAuthorityBoundary boundary = ResolveEffectiveBoundary();
 
-            if (world.Bounds.Contains(position))
+            if (world.Contains(position))
             {
                 return new BlockMutationRequest(
                     boundary.LocalClientId,

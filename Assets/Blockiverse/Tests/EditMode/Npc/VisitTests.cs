@@ -76,25 +76,26 @@ namespace Blockiverse.Tests.EditMode
             Feeling(resident).affection = liking;
             bool meal = resident == K.Mara;
             var request = meal ? R.Supper : R.Provisions;
-            var posted = NpcSimulation.InnBundle(resident, profile);
+            var posted = NpcGoods.InnBundle(resident, profile);
             Assert.That(posted.Cost, Is.EqualTo(meal ? ItemId.GrainBundle : ItemId.BerryCluster));
             Assert.That(posted.Goods, Is.EqualTo(meal ? ItemId.TrailRation : ItemId.RawMorsel));
             Assert.That(posted.Count, Is.EqualTo(cost));
             Assert.That(posted.Quantity, Is.EqualTo(quantity));
 
-            var regular = NpcSimulation.Bundle(resident, Feeling(resident).Price, true);
+            var regular = NpcGoods.Bundle(resident, Feeling(resident).Price, true);
             bag.Add(new ItemStack(regular.Cost, regular.Count));
             bag.Add(new ItemStack(posted.Cost, cost - 1));
             var shortfall = Ask(resident, request);
             Assert.That(shortfall.Accepted || shortfall.InventoryChanged, Is.False);
-            Assert.That(shortfall.Line.Split('\n')[0], Does.Contain(meal ? "grain" : "berry").IgnoreCase);
-            Assert.That(shortfall.Line, Does.EndWith("\n" + posted.Label));
+            Assert.That(shortfall.Spoken, Does.Contain(meal ? "grain" : "berry").IgnoreCase);
+            Assert.That(shortfall.Detail, Is.EqualTo(posted.Label));
+            Assert.That(shortfall.Text, Does.EndWith("\n" + posted.Label));
             Assert.That(bag.CountOf(posted.Cost), Is.EqualTo(cost - 1));
 
             bag.Add(new ItemStack(posted.Cost, 1));
             var served = Ask(resident, request);
-            Assert.That(served.Accepted && served.InventoryChanged, Is.True, served.Line);
-            Assert.That(served.Line, Does.Contain(meal ? "supper" : "morsels").IgnoreCase);
+            Assert.That(served.Accepted && served.InventoryChanged, Is.True, served.Text);
+            Assert.That(served.Text, Does.Contain(meal ? "supper" : "morsels").IgnoreCase);
             Assert.That(bag.CountOf(posted.Cost), Is.Zero);
             Assert.That(bag.CountOf(posted.Goods), Is.EqualTo(quantity));
             Assert.That(bag.CountOf(regular.Cost), Is.EqualTo(regular.Count));
@@ -113,10 +114,10 @@ namespace Blockiverse.Tests.EditMode
             Advance(new NpcPlayer("other", Center, new Inventory(), adult: true));
             Assert.That(Ask(K.Kate, R.Attraction).Accepted, Is.False);
             Advance(Player(), new NpcPlayer("other", Center, new Inventory()));
-            for (int i = 0; i < 3; i++)
-                Assert.That(Ask(K.Kate, R.Talk).Line, Does.Not.Contain("date"));
+            for (int i = 0; i < 4; i++)
+                Assert.That(Ask(K.Kate, R.Talk).Text, Does.Not.Contain("date"));
             Advance(Player());
-            Assert.That(Ask(K.Kate, R.Talk).Line, Does.Contain("date"));
+            Assert.That(Ask(K.Kate, R.Talk).Text, Does.Contain("date"));
             Assert.That(Ask(K.Kate, R.Attraction).Accepted, Is.True);
             Advance(Player(false));
             Assert.That(Ask(K.Kate, R.Leave).Accepted, Is.False);
@@ -129,7 +130,7 @@ namespace Blockiverse.Tests.EditMode
             Feeling(K.Clara).stage = Feeling(K.Della).stage = Courtship.Friendship;
             profile.completed &= ~(1 << (int)NpcQuest.Lanterns);
             Advance(Player());
-            Assert.That(Ask(K.Clara, R.Talk).Line, Does.Not.Contain("sit down with Della"));
+            Assert.That(Ask(K.Clara, R.Talk).Text, Does.Not.Contain("sit down with Della"));
             Assert.That(Ask(K.Della, R.Attraction).Accepted, Is.False);
             profile.completed = profile.accepted;
             Assert.That(Ask(K.Clara, R.Friendly).Accepted, Is.True);

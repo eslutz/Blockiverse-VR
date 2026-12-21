@@ -22,7 +22,7 @@ namespace Blockiverse.Gameplay
                 foreach (var direction in NeighborOffsets)
                 {
                     var neighbor = cell + direction;
-                    if (direction.Y == 0 && world.Bounds.Contains(neighbor) &&
+                    if (direction.Y == 0 && world.Contains(neighbor) &&
                         world.GetBlock(neighbor) == BlockRegistry.Table) return direction;
                 }
                 return default;
@@ -39,7 +39,7 @@ namespace Blockiverse.Gameplay
             bool Solid(BlockPosition offset)
             {
                 var test = cell + offset;
-                if (!world.Bounds.Contains(test)) return false;
+                if (!world.Contains(test)) return false;
                 var block = world.GetBlock(test);
                 if (HasFixtureMesh(block)) return false;
                 var def = registry.Get(block);

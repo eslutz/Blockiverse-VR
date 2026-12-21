@@ -66,19 +66,19 @@ namespace Blockiverse.Survival
             if (world == null || radius < 0)
                 return found;
 
+            // ADR 0013: a station out in the frontier counts, so the box is not clamped to the
+            // core; any cell that is not loaded is simply skipped. This is a player's reach, not a
+            // lockstep simulation, so it may look across the core/frontier seam.
             WorldBounds bounds = world.Bounds;
-            int minX = System.Math.Max(0, center.X - radius);
-            int maxX = System.Math.Min(bounds.Width - 1, center.X + radius);
             int minY = System.Math.Max(0, center.Y - radius);
             int maxY = System.Math.Min(bounds.Height - 1, center.Y + radius);
-            int minZ = System.Math.Max(0, center.Z - radius);
-            int maxZ = System.Math.Min(bounds.Depth - 1, center.Z + radius);
 
             for (int y = minY; y <= maxY; y++)
-            for (int z = minZ; z <= maxZ; z++)
-            for (int x = minX; x <= maxX; x++)
+            for (int z = center.Z - radius; z <= center.Z + radius; z++)
+            for (int x = center.X - radius; x <= center.X + radius; x++)
             {
-                if (StationForBlock.TryGetValue(world.GetBlock(new BlockPosition(x, y, z)), out CraftingStation station))
+                var cell = new BlockPosition(x, y, z);
+                if (world.Contains(cell) && StationForBlock.TryGetValue(world.GetBlock(cell), out CraftingStation station))
                     found = found.With(station);
             }
 

@@ -93,6 +93,9 @@ namespace Blockiverse.Npc
             uprooted.Clear();
             foreach (var plot in beds.Values)
             {
+                // ADR 0013: a bed in an unloaded frontier column is paused, not uprooted. Its
+                // substrate reads as air until the column returns.
+                if (!world.Contains(plot.Floor)) continue;
                 if (!Attached(plot)) { uprooted.Add(plot.Floor); continue; }
                 if (plot.nextCheck > now || plot.stage >= Mature) continue;
                 var d = Get(plot.kind);
@@ -147,8 +150,8 @@ namespace Blockiverse.Npc
         {
             Inventory bag = player.Bag;
             int slot = player.EquippedSlot;
-            if (bag == null || slot < 0 || slot >= bag.HotbarSlotCount || !world.Bounds.Contains(floor) ||
-                !world.Bounds.Contains(Up(floor)) || !world.Bounds.Contains(player.Feet) ||
+            if (bag == null || slot < 0 || slot >= bag.HotbarSlotCount || !world.Contains(floor) ||
+                !world.Contains(Up(floor)) || !world.Contains(player.Feet) ||
                 Distance2(player.Feet, floor) > 36 || !nav.Clear(Up(player.Feet), Up(floor)))
                 return NpcResult.No("Move within reach of the bed.");
             var profile = Profile(player.Key);

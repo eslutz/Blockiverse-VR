@@ -14,7 +14,7 @@ A cropped black bob, reed boots sealed against water and a hooked basket for cli
 
 ## Where to find them
 
-Mossroot landing. Checks the shallows at dawn and sorts cuttings beneath the dock roof at midday.
+The landing pier. Checks the shallows at dawn and sorts cuttings beneath the dock roof at midday.
 
 ## What they offer
 

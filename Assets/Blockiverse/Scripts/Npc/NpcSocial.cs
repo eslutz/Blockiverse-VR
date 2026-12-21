@@ -1,5 +1,6 @@
 using System;
 using Blockiverse.Survival;
+using static Blockiverse.Npc.NpcGoods;
 using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Npc
@@ -18,38 +19,7 @@ namespace Blockiverse.Npc
                 " for " + Quantity + " × " + ItemRegistry.Default.Get(Goods).Name;
         }
 
-        public static Barter Bundle(NpcKind resident, int price, bool upgraded = false)
-        {
-            int Tier(int wary, int usual, int close) => price < 0 ? wary : price > 0 ? close : usual;
-            return resident switch
-            {
-                NpcKind.Nell => new(ItemId.ResinKnot, 1, ItemId.Glowwick, Tier(2, 3, 4)),
-                NpcKind.Bram => new(ItemId.ClayLump, Tier(3, 2, 1), ItemId.FiredBrick, 1),
-                NpcKind.Iri => new(ItemId.GlassShard, 1, ItemId.SparkFlare, Tier(1, 2, 3)),
-                NpcKind.Della => new(ItemId.ReedFiber, Tier(3, 2, 1), ItemId.GrainBundle, 1),
-                NpcKind.Clara => new(ItemId.GlassShard, Tier(3, 2, 1), ItemId.ClearpaneGlass, 1),
-                NpcKind.Kate => new(ItemId.FiberCord, Tier(2, 1, 1), ItemId.FieldBandage, Tier(1, 1, 2)),
-                NpcKind.Mara => new(ItemId.BerryCluster, Tier(4, 3, 2), upgraded ? ItemId.BerryCordial : ItemId.BerryMash, 1),
-                NpcKind.Owen => new(ItemId.GrainBundle, Tier(3, 2, 1), ItemId.Flatbread, 2),
-                NpcKind.Tess => new(ItemId.ReedFiber, Tier(3, 2, 1), ItemId.BrookRibbon, 1),
-                NpcKind.Ben => new(ItemId.FiberCord, Tier(3, 2, 1), ItemId.NetFloat, 1),
-                _ => throw new ArgumentOutOfRangeException(nameof(resident))
-            };
-        }
-
-        public static string Offer(NpcKind kind, NpcProfile p = null) =>
-            Bundle(kind, p?.Feelings(kind).Price ?? 0, p?.Done(NpcQuest.EmptyTable) == true).Label;
-
-        public static Barter InnBundle(NpcKind kind, NpcProfile profile)
-        {
-            int price = profile.Feelings(kind).Price;
-            return kind switch
-            {
-                NpcKind.Mara => new(ItemId.GrainBundle, price < 0 ? 3 : 2, ItemId.TrailRation, price > 0 ? 2 : 1),
-                NpcKind.Owen => new(ItemId.BerryCluster, price < 0 ? 4 : price > 0 ? 2 : 3, ItemId.RawMorsel, 2),
-                _ => throw new ArgumentOutOfRangeException(nameof(kind))
-            };
-        }
+        // Bundle, Offer, InnBundle and Supply live in NpcGoods.
 
         static NpcResult Trade(NpcKind kind, NpcProfile profile, Inventory bag, bool kitchen = false)
         {
@@ -59,7 +29,7 @@ namespace Blockiverse.Npc
             if (!staged.Remove(offer.Cost, offer.Count))
             {
                 var hint = kitchen ? NpcLines.InnCost(kind) : NpcLines.TradeCost(kind);
-                return NpcResult.No(hint + "\n" + offer.Label);
+                return NpcResult.No(hint, detail: offer.Label);
             }
             if (!staged.TryAddAll(new ItemStack(offer.Goods, offer.Quantity))) return NpcResult.No(NpcLines.PackFull(kind));
             bag.RestoreFrom(staged);
@@ -107,7 +77,7 @@ namespace Blockiverse.Npc
                 case NpcRequest.Promise:
                     if (state.promiseDue >= 0 || state.Experienced(Deed.PromiseKept, day) ||
                         state.Experienced(Deed.PromiseBroken, day)) return NpcResult.No(NpcLines.OnePromise(kind));
-                    state.promiseDue = day + 2;
+                    state.promiseDue = day + NpcRelationshipState.PromiseDays;
                     return NpcResult.Yes(NpcLines.Promise(kind));
                 case NpcRequest.Deliver:
                     if (state.promiseDue < day) return NpcResult.No(NpcLines.NothingDue(kind));
@@ -123,18 +93,12 @@ namespace Blockiverse.Npc
                         state.favor = true;
                         return NpcResult.Yes(NpcLines.Favor(kind), true);
                     }
-                    return NpcResult.Yes(Confidence(kind));
+                    // Sharing a confidence is the deed Ben values most.
+                    state.Apply(kind, Deed.Confidence, day);
+                    return NpcResult.Yes(Confidence(kind), true);
             }
             return Romance(actor, player, p, request);
         }
-
-        public static ItemId Supply(NpcKind kind) => kind switch
-        {
-            NpcKind.Nell => ItemId.Glowwick, NpcKind.Bram => ItemId.FiredBrick, NpcKind.Iri => ItemId.WorkPlank,
-            NpcKind.Della => ItemId.BerryCluster, NpcKind.Clara => ItemId.GlassShard, NpcKind.Kate => ItemId.TrailRation,
-            NpcKind.Mara => ItemId.Flatbread, NpcKind.Owen => ItemId.GrainBundle, NpcKind.Tess => ItemId.ReedFiber,
-            _ => ItemId.FiberCord
-        };
 
         static string Confidence(NpcKind kind) => kind switch
         {

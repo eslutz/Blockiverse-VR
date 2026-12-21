@@ -24,7 +24,7 @@ namespace Blockiverse.Npc
 
         public static bool Usable(VoxelWorld world, BlockPosition p, bool sleep)
         {
-            if (!world.Bounds.Contains(p) || !Vacant(p)) return false;
+            if (!world.Contains(p) || !Vacant(p)) return false;
             var b = world.GetBlock(p);
             if (!sleep) return Furniture.IsSeat(b) && Vacant(Offset(p, 0, 1, 0));
             var end = Offset(p, 0, 0, 1);
@@ -33,20 +33,33 @@ namespace Blockiverse.Npc
             bool Vacant(BlockPosition cell)
             {
                 var top = Offset(cell, 0, 1, 0);
-                return world.Bounds.Contains(top) && world.GetBlock(top) == B.Air;
+                return world.Contains(top) && world.GetBlock(top) == B.Air;
             }
         }
     }
 
     public sealed partial class NpcSimulation
     {
-        public Func<BlockPosition, bool> PlayerUsing { get; set; }
-
         public bool ResidentUsing(BlockPosition place)
         {
             foreach (var a in actors)
                 if (a.furniture != 0 && (RestPlace.At(a.Feet, a.furniture & 15) == place ||
                     a.furniture >= 16 && RestPlace.At(a.Feet, a.furniture >> 4) == place)) return true;
+            return false;
+        }
+
+        // True when any actor's body is in the cell: feet, the cell it interacts
+        // from, and every cell its height reaches. Placement and door closing use
+        // this so a block is never committed into a creature or resident.
+        public bool ActorOccupies(BlockPosition cell)
+        {
+            foreach (var a in actors)
+            {
+                if (a.Feet == cell || a.InteractionCell == cell) return true;
+                if (cell.X != a.x || cell.Z != a.z || cell.Y <= a.y) continue;
+                float height = NpcCatalog.Get(a.kind).Height * (a.young ? .62f : 1);
+                if (cell.Y < a.y + Math.Max(1, (int)Math.Ceiling(height))) return true;
+            }
             return false;
         }
 
@@ -126,7 +139,7 @@ namespace Blockiverse.Npc
                 int reach = Distance2(choice, spot);
                 if (reach > 2 || reach >= nearest) continue;
                 var above = Offset(spot, 0, 1, 0);
-                if (!world.Bounds.Contains(above) || world.GetBlock(above) != B.Air ||
+                if (!world.Contains(above) || world.GetBlock(above) != B.Air ||
                     !Furniture.IsSurface(world.GetBlock(spot)) || ResidentUsing(spot) ||
                     !nav.Clear(Offset(choice, 0, 1, 0), above)) continue;
                 nearest = reach;
@@ -134,7 +147,7 @@ namespace Blockiverse.Npc
                 if (!rest) a.facing = (byte)Facing(choice, spot);
             }
             a.furniture = (byte)(side | surface << 4);
-            RecordDuty(a, rest ? "sleep" : "meal", choice);
+            RecordDuty(a, rest ? DutyReason.Sleep : DutyReason.Meal, choice);
             a.nextMove = now + 16;
             return true;
         }

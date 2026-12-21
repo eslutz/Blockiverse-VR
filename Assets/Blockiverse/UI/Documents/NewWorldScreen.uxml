@@ -60,17 +60,6 @@
                 <engine:Button name="bv-difficulty-next" text="&gt;" class="hs-button nw-row__cycle" />
             </engine:VisualElement>
 
-            <engine:VisualElement name="bv-row-world-size" class="nw-row" picking-mode="Ignore">
-                <engine:Label name="bv-world-size-label" text="World Size" picking-mode="Ignore" class="hs-body nw-row__name">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.new_world.size" />
-                    </Bindings>
-                </engine:Label>
-                <engine:Button name="bv-world-size-back" text="&lt;" class="hs-button nw-row__cycle" />
-                <engine:Label name="bv-world-size-value" picking-mode="Ignore" class="hs-body nw-row__value" />
-                <engine:Button name="bv-world-size-next" text="&gt;" class="hs-button nw-row__cycle" />
-            </engine:VisualElement>
-
             <engine:VisualElement name="bv-row-world-preset" class="nw-row" picking-mode="Ignore">
                 <engine:Label name="bv-world-preset-label" text="World Preset" picking-mode="Ignore" class="hs-body nw-row__name">
                     <Bindings>

@@ -48,16 +48,25 @@ namespace Blockiverse.Gameplay
             toastBinding.Assign(ref toastPanel, panel);
         }
 
+        CreativeWorldManager edgeSource;
+
         void OnEnable()
         {
             DiscoverDependencies();
             Subscribe();
+            edgeSource = BlockiverseSceneLookup.Find<CreativeWorldManager>();
+            if (edgeSource != null) edgeSource.EdgeApproached += OnEdgeApproached;
         }
 
         void OnDisable()
         {
             Unsubscribe();
+            if (edgeSource != null) edgeSource.EdgeApproached -= OnEdgeApproached;
+            edgeSource = null;
         }
+
+        // ADR 0013: the streamed world ends 8,192 blocks from its centre.
+        void OnEdgeApproached() => ShowToast(SubtitleKeys.EdgeNear);
 
         void DiscoverDependencies()
         {
@@ -342,6 +351,7 @@ namespace Blockiverse.Gameplay
             public const string ToolTooWeak = "ui.status.survival.tool_too_weak";
             public const string PlayerJoined = "ui.status.multiplayer.player_joined";
             public const string PlayerLeft = "ui.status.multiplayer.player_left";
+            public const string EdgeNear = "ui.status.world.edge_near";
         }
 
         void OnLocalPlayerDamaged(HealthChangeResult result)

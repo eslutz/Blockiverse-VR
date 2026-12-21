@@ -775,6 +775,20 @@ namespace Blockiverse.Voxel
         public int Height { get; }
         public int Depth { get; }
 
+        /// <summary>ADR 0013: the world extends this far from the core's centre on each axis.</summary>
+        public const int FrontierLimit = 8192;
+
+        /// <summary>Whether a position is inside the streamed world's limit: the core plus the
+        /// frontier around it. Saves and the wire accept positions here, loaded or not.</summary>
+        public bool WithinLimit(BlockPosition position) =>
+            position.Y >= 0 && position.Y < Height && WithinLimit(position.X, position.Z);
+
+        public bool WithinLimit(int x, int z)
+        {
+            int cx = Width / 2, cz = Depth / 2;
+            return x >= cx - FrontierLimit && x < cx + FrontierLimit && z >= cz - FrontierLimit && z < cz + FrontierLimit;
+        }
+
         public bool Contains(BlockPosition position)
         {
             return position.X >= 0 && position.X < Width &&

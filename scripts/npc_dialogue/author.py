@@ -27,6 +27,26 @@ APPROVALS = Path(__file__).with_name("recording_approvals.json")
 WORK = ROOT / ".tmp/blockiverse-dialogue/auditions"
 ROLES = {p["name"].split()[0]: p["id"] for p in PEOPLE.values()}
 PAIR = ("Della", "Clara")
+# Lines defined away from the code that speaks them. Each keeps the scene, and
+# so the cue and tone rules, of its call site, and enters the script (and
+# performances.txt) at that call site. Keys are a member, or member.QuestArm.
+MOVED = {
+    # The Speak rotation in NpcPeople.cs.
+    "KateChallenge": ("Speak", r"NpcLines\.KateChallenge\b"),
+    "QuestNews": ("Speak", r"NpcLines\.QuestNews\b"),
+    "Tip": ("Speak", r"NpcLines\.Tip\b"),
+    "Anecdote": ("Speak", r"NpcLines\.Anecdote\b"),
+    "Musing": ("Speak", r"NpcLines\.Musing\b"),
+    "Fondness": ("Speak", r"NpcLines\.Fondness\b"),
+    # Kate accepting an expedition in NpcQuests.Talk.
+    "ExpeditionStart": ("Talk", r"NpcLines\.ExpeditionStart\b"),
+    # Clara and Della declining a three-way outing in NpcCourtship.
+    "AllThreeReady": ("SpecialOuting", r"NpcLines\.AllThreeReady\b"),
+    # The garden walk's thanks, said by the pair when the quest is handed in.
+    "Thanks.Lanterns": ("Quest", r"NpcResult\.Yes\(Thanks\(quest\), true\)"),
+}
+# Members that only one resident ever says, whatever their switch arms read.
+SPOKEN_BY = {"KateChallenge": ("Kate",), "ExpeditionStart": ("Kate",)}
 TONE = {
     "warm": "Speak warmly to one familiar person standing nearby.",
     "thoughtful": "Take it a little slower, as though remembering a particular day.",
@@ -100,6 +120,28 @@ def stock():
         raise ValueError("The quest cast is out of date.")
     quest_cast["Lanterns"] = PAIR
     readings = {}
+    pending = {moved: [] for moved in MOVED}
+
+    def add(key):
+        if key.file in readings and readings[key.file].text != key.text:
+            raise ValueError("Recording key collision.")
+        readings[key.file] = key
+
+    def arrive(moved):
+        waiting, pending[moved] = pending[moved], []
+        if moved == "Musing":
+            # The closing turn was one switch: each resident's close-friend
+            # line, then their ordinary one.
+            fond, pending["Fondness"] = pending["Fondness"], []
+            for key in waiting:
+                for close in fond:
+                    if close.resident == key.resident:
+                        add(close)
+                add(key)
+            waiting = [k for k in fond if k.resident not in {w.resident for w in waiting}]
+        for key in waiting:
+            add(key)
+
     for part, start in (
         ("Lines", "static partial class NpcLines"),
         ("Lines.Reactions", "static partial class NpcLines"),
@@ -109,23 +151,31 @@ def stock():
         ("Lines.Partnership", "static partial class NpcLines"),
         ("Lines.Group", "static partial class NpcLines"),
         ("Lines.Errands", "static partial class NpcLines"),
-        ("People", "static NpcResult Speak"),
+        ("People", "NpcResult Speak("),
         ("Quests", "NpcResult Talk("),
         ("Social", "static NpcResult Trade("),
         ("Courtship", "public sealed partial class"),
     ):
         raw = source(part)
         raw = raw[raw.index(start) :]
-        scene = part
+        scene = member = part
         continuation = ()
         for row in raw.splitlines():
             if row.strip().startswith("//"):
                 continue
-            method = re.search(r"(?:string|NpcResult)\s+(\w+)\(", row)
+            for moved, (_, site) in MOVED.items():
+                if pending[moved] and re.search(site, row):
+                    arrive(moved)
+            method = re.search(
+                r"(?:string|NpcResult)\s+(\w+)\(|const string (\w+)\s*=", row
+            )
             if method:
-                scene = method[1]
+                member = method[1] or method[2]
             branch = re.search(r"NpcKind\.(\w+)(?: when .+?)?\s*=>", row)
             quest = re.search(r"NpcQuest\.(\w+)\s*=>", row)
+            moved = member + "." + quest[1] if quest else member
+            moved = moved if moved in MOVED else None
+            scene = MOVED[moved][0] if moved else member
             speakers = continuation
             if branch:
                 speakers = (branch[1],)
@@ -135,8 +185,11 @@ def stock():
                 speakers = ("Kate",) if part == "People" else ("Ben",)
             if part == "People" and re.search(r"^\s*[01] =>", row):
                 speakers = ("Kate",)
+            speakers = SPOKEN_BY.get(member, speakers)
             continuation = speakers if row.rstrip().endswith(":") else ()
-            for literal in re.findall(r'"(?:[^"\\]|\\.)*"', row):
+            # NpcResult keeps journal-only text in its `detail:` argument. It
+            # is never voiced, so nothing after that label enters the script.
+            for literal in re.findall(r'"(?:[^"\\]|\\.)*"', row.partition("detail:")[0]):
                 words = json.loads(literal).partition("\n")[0]
                 if len(words) < 3 or not words[0].isalpha():
                     continue
@@ -145,9 +198,13 @@ def stock():
                 cast, cue, tone = performance(part, scene, words, speakers)
                 for name in cast:
                     key = Reading(ROLES[name], words, cue, tone)
-                    if key.file in readings and readings[key.file].text != words:
-                        raise ValueError("Recording key collision.")
-                    readings[key.file] = key
+                    if moved:
+                        pending[moved].append(key)
+                    else:
+                        add(key)
+    for moved in MOVED:
+        if pending[moved]:
+            raise ValueError(f"No call site speaks the moved line {moved}.")
     for resident, bonds in ACCOUNTS.items():
         for other, (words, tone) in bonds.items():
             scene = "About" + PEOPLE[other]["name"].split()[0]
@@ -288,7 +345,7 @@ def performance(part, scene, words, speakers):
         if speaker in {"Kate", "Mara", "Iri"}
         else "thoughtful",
     }.get(cue, "warm")
-    if part == "People" and scene == "Speak":
+    if scene == "Speak":
         if words.startswith(
             (
                 "Kate came in",

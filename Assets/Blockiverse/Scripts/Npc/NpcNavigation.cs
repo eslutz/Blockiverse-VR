@@ -73,7 +73,7 @@ namespace Blockiverse.Npc
 
         bool Open(BlockPosition p)
         {
-            if (!world.Bounds.Contains(p)) return false;
+            if (!world.Contains(p)) return false;
             var id = world.GetBlock(p);
             return id == BlockRegistry.Air || (!FluidBlocks.IsFluid(id) &&
                 !registry.Get(id).HasGroundCollider && id != BlockRegistry.Campfire);
@@ -127,6 +127,40 @@ namespace Blockiverse.Npc
             return false;
         }
 
+        // Escape from a cell that has become impassable without passing through
+        // walls: the same column first, then neighbours reached by legal steps.
+        public bool FindConnectedFloor(BlockPosition from, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
+        {
+            bool Free(BlockPosition p) => Walkable(p) && (occupied == null || !occupied.Contains(p));
+            cell = Offset(from, 0, 1, 0);
+            if (Free(cell)) return true;
+            for (int dy = 1; dy <= 3; dy++)
+            {
+                cell = Offset(from, 0, -dy, 0);
+                if (Free(cell)) return true;
+                if (!world.Contains(cell) || registry.Get(world.GetBlock(cell)).HasGroundCollider) break;
+            }
+            for (int i = 0; i < 4; i++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                var side = Offset(from, Dx[i], dy, Dz[i]);
+                if (!world.Contains(side) || !Walkable(side)) continue;
+                if (Free(side))
+                {
+                    cell = side;
+                    return true;
+                }
+                for (int j = 0; j < 4; j++)
+                    if (Step(side, Dx[j], Dz[j], out var next) && next != from && Free(next))
+                    {
+                        cell = next;
+                        return true;
+                    }
+            }
+            cell = default;
+            return false;
+        }
+
         public bool FindFloor(BlockPosition near, int radius, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
         {
             for (int r = 0; r <= radius; r++)
@@ -171,7 +205,7 @@ namespace Blockiverse.Npc
         public static bool Clear(VoxelWorld world, BlockRegistry registry, BlockPosition from, BlockPosition to,
             bool light = false)
         {
-            if (!world.Bounds.Contains(from) || !world.Bounds.Contains(to)) return false;
+            if (!world.Contains(from) || !world.Contains(to)) return false;
             int ax = Math.Abs(to.X - from.X), ay = Math.Abs(to.Y - from.Y), az = Math.Abs(to.Z - from.Z);
             int sx = Math.Sign(to.X - from.X), sy = Math.Sign(to.Y - from.Y), sz = Math.Sign(to.Z - from.Z);
             int x = 1, y = 1, z = 1;
@@ -186,6 +220,8 @@ namespace Blockiverse.Npc
                 {
                     var test = Offset(from, (sub & 1) != 0 ? sx : 0, (sub & 2) != 0 ? sy : 0, (sub & 4) != 0 ? sz : 0);
                     if (test == to) continue;
+                    // ADR 0013: a ray can pass through a column that is not loaded; it sees nothing.
+                    if (!world.Contains(test)) return false;
                     var block = registry.Get(world.GetBlock(test));
                     if (light ? block.BlocksLight && block.LightTransmission <= 0 : block.HasGroundCollider) return false;
                 }
@@ -308,5 +344,16 @@ namespace Blockiverse.Npc
             nodes[i].slot = -1;
             return nodes[i];
         }
+    }
+
+    // One rule for "close enough to talk", shared by the host and every client gate.
+    // Measured from the player's feet cell to the resident's interaction cell.
+    public static class NpcReach
+    {
+        public static bool Within(BlockPosition playerFeet, BlockPosition interactionCell, float radius = NpcCatalog.Reach) =>
+            NpcNavigation.Distance2(playerFeet, interactionCell) <= radius * radius;
+
+        // A head-mounted viewer stands one cell below its eye.
+        public static BlockPosition FeetFromEye(BlockPosition eye) => NpcNavigation.Offset(eye, 0, -1, 0);
     }
 }

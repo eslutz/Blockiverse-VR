@@ -58,10 +58,21 @@ def read_suites(path: Path, platform: str, filtered: bool):
         raise ValueError(f"expected a {platform} NUnit report")
     cases = root.findall(".//test-case")
     passed = sum(c.get("result") == "Passed" for c in cases)
-    if root.get("result") != "Passed" or root.get("failed") != "0" or not passed:
-        raise ValueError(f"no passing run (result={root.get('result')}, passed={passed}, failed={root.get('failed')})")
+    # A test that calls Assert.Ignore (for example one that needs a graphics device, under the
+    # -nographics EditMode run) makes NUnit report the whole run as "Skipped:Ignored" even though
+    # nothing failed. Accept that, and only that: every case that did not pass must be an Ignored
+    # skip, so a failure, an error or an inconclusive result still rejects the run.
+    ignored = [c for c in cases if c.get("result") == "Skipped" and c.get("label") == "Ignored"]
+    others = [c for c in cases if c.get("result") != "Passed" and c not in ignored]
+    root_ok = root.get("result") == "Passed" or (root.get("result") == "Skipped:Ignored" and ignored)
+    if not root_ok or root.get("failed") != "0" or others or not passed:
+        raise ValueError(f"no passing run (result={root.get('result')}, passed={passed}, failed={root.get('failed')}, "
+                         f"not passed or ignored={len(others)})")
     if int(root.get("total", "-1")) != len(cases) or int(root.get("passed", "-1")) != passed:
         raise ValueError("NUnit totals do not match recorded cases")
+    for case in ignored:
+        reason = case.findtext("./reason/message") or "no reason given"
+        print(f"  ignored  {case.get('fullname')}: {reason.strip()}")
 
     suites = {}
     for suite in root.iter("test-suite"):
