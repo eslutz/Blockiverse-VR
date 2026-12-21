@@ -1766,7 +1766,10 @@ namespace Blockiverse.Networking
                 // change log, with its state, and lands when the column generates here.
                 if (!world.Bounds.WithinLimit(position))
                     return;
-                world.RecordUnloadedChange(position, block);
+                if (liveEdit.HasValue)
+                    world.RecordUnloadedPlayerEdit(liveEdit.Value);
+                else
+                    world.RecordUnloadedChange(position, block);
                 world.SetBlockState(position, blockState);
                 return;
             }

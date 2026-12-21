@@ -182,6 +182,22 @@ namespace Blockiverse.Survival
         }
 
         public static bool IsCropBlock(BlockId blockId) => CropBlocks.Contains(blockId);
+        public int TrackedCropCount => trackedCrops.Count;
+
+        /// <summary>
+        /// Tracks the crops of a frontier column that just loaded. A crop already tracked keeps
+        /// its anchor and catches up; one restored from a save starts anchoring now, as the core
+        /// scan does at world load.
+        /// </summary>
+        public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
+        {
+            cropScanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, CropBlocks, cropScanScratch);
+            foreach (BlockPosition pos in cropScanScratch)
+                if (trackedCrops.Add(pos))
+                    pendingGrowthAnchors.Add(pos);
+            cropScanScratch.Clear();
+        }
 
         public void TrackCrop(BlockPosition position)
         {
@@ -206,7 +222,8 @@ namespace Blockiverse.Survival
                     for (int dx = -TillWaterHorizontalReach; dx <= TillWaterHorizontalReach; dx++)
                     {
                         var cell = new BlockPosition(position.X + dx, position.Y + dy, position.Z + dz);
-                        if (world.Contains(cell) && FluidBlocks.IsFreshwater(world.GetBlock(cell)))
+                        // ADR 0013: never across the core/frontier seam, which peers load differently.
+                        if (world.SimSees(position, cell) && FluidBlocks.IsFreshwater(world.GetBlock(cell)))
                             return true;
                     }
                 }

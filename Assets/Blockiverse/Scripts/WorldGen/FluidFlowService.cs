@@ -138,6 +138,7 @@ namespace Blockiverse.WorldGen
                 BlockId block = world.GetBlock(cell);
                 if (!FluidBlocks.TryGetFamily(block, out FluidFamily family))
                     continue;
+                SimulateFrom(world, cell);
 
                 int level = FluidBlocks.IsSource(block)
                     ? FluidBlocks.FlowDistance(family)
@@ -184,7 +185,7 @@ namespace Blockiverse.WorldGen
 
         bool TryImproveLevel(VoxelWorld world, FluidFamily family, BlockPosition cell, int candidate, bool notify = true)
         {
-            if (!world.Contains(cell) || candidate < 1)
+            if (!Reach(world, cell) || candidate < 1)
                 return false;
 
             BlockId block = world.GetBlock(cell);
@@ -220,6 +221,7 @@ namespace Blockiverse.WorldGen
 
         bool IsActionable(VoxelWorld world, FluidFamily family, BlockPosition cell)
         {
+            SimulateFrom(world, cell);
             if (CanAdvance(world, family, cell))
                 return true;
 
@@ -227,7 +229,7 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition offset in SixNeighbors)
             {
                 var next = cell + offset;
-                if (!world.Contains(next)) continue;
+                if (!Reach(world, next)) continue;
                 var id = world.GetBlock(next);
                 if (family == FluidFamily.Emberflow ? IsFlammable(id) : id == BlockRegistry.Emberflow)
                     return true;
@@ -242,7 +244,7 @@ namespace Blockiverse.WorldGen
         {
             BlockPosition below = cell + Down;
             if (CanEnter(world, below)) return true;
-            if (world.Contains(below) &&
+            if (Reach(world, below) &&
                 FluidBlocks.TryGetFamily(world.GetBlock(below), out var lower) && lower == family)
                 return false;
             if (flowLevels.TryGetValue(cell, out int level) && level < 2)
@@ -257,6 +259,7 @@ namespace Blockiverse.WorldGen
         public void OnBlockChanged(VoxelWorld world, BlockChange change)
         {
             BlockPosition cell = change.Position;
+            SimulateFrom(world, cell);
 
             bool wasSupported = flowLevels.Remove(cell) || FluidBlocks.IsSource(change.PreviousBlock);
             RemoveActiveAllFamilies(cell);
@@ -281,6 +284,7 @@ namespace Blockiverse.WorldGen
         // matching a snapshot reconstructed during that interval.
         void ReconnectDownstream(VoxelWorld world, FluidFamily family, BlockPosition origin)
         {
+            SimulateFrom(world, origin);
             lostSupport.Clear();
             lostSupport.Add(origin);
             for (int i = 0; i < lostSupport.Count; i++)
@@ -321,7 +325,8 @@ namespace Blockiverse.WorldGen
 
         void RefreshFlowLevelsFrom(VoxelWorld world, FluidFamily family, BlockPosition origin)
         {
-            if (!world.Contains(origin) ||
+            SimulateFrom(world, origin);
+            if (!Reach(world, origin) ||
                 !FluidBlocks.TryGetFamily(world.GetBlock(origin), out FluidFamily originFamily) ||
                 originFamily != family)
             {
@@ -345,6 +350,7 @@ namespace Blockiverse.WorldGen
             {
                 BlockPosition cell = levelRefreshQueue.Dequeue();
                 BlockId block = world.GetBlock(cell);
+                SimulateFrom(world, cell);
                 if (!FluidBlocks.TryGetFamily(block, out FluidFamily cellFamily) || cellFamily != family)
                     continue;
 
@@ -376,9 +382,10 @@ namespace Blockiverse.WorldGen
 
         bool TryImproveFlowLevelFromExistingSupport(VoxelWorld world, FluidFamily family, BlockPosition cell)
         {
+            SimulateFrom(world, cell);
             int bestLevel = 0;
             BlockPosition above = cell + Up;
-            if (world.Contains(above) &&
+            if (Reach(world, above) &&
                 FluidBlocks.TryGetFamily(world.GetBlock(above), out FluidFamily aboveFamily) &&
                 aboveFamily == family &&
                 (FluidBlocks.IsSource(world.GetBlock(above)) || flowLevels.ContainsKey(above)))
@@ -389,7 +396,7 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition offset in HorizontalOffsets)
             {
                 BlockPosition next = cell + offset;
-                if (!world.Contains(next))
+                if (!Reach(world, next))
                     continue;
 
                 BlockId neighbor = world.GetBlock(next);
@@ -473,6 +480,7 @@ namespace Blockiverse.WorldGen
             {
                 // ADR 0013: an unloaded frontier column pauses; its state waits for it.
                 if (!world.Simulates(cell)) continue;
+                SimulateFrom(world, cell);
                 // Choose the entire draining rim before the first edit.
                 // Otherwise ordering can empty a whole row on one side
                 // while only a single cell recedes on the other.
@@ -490,12 +498,16 @@ namespace Blockiverse.WorldGen
             processScratch.Sort(PositionComparison);
 
             foreach (BlockPosition cell in processScratch)
+            {
+                SimulateFrom(world, cell);
                 ProcessCell(world, family, cell, tick);
+            }
         }
 
         bool CanDrain(VoxelWorld world, FluidFamily family, BlockPosition cell)
         {
-            bool SameFamily(BlockPosition p) => world.Contains(p) &&
+            SimulateFrom(world, cell);
+            bool SameFamily(BlockPosition p) => Reach(world, p) &&
                 FluidBlocks.TryGetFamily(world.GetBlock(p), out var other) && other == family;
             // Let the remaining column fall in cadence, keeping its base
             // until the cell above it has gone. A pool peels back one exposed
@@ -521,6 +533,7 @@ namespace Blockiverse.WorldGen
 
         void ProcessCell(VoxelWorld world, FluidFamily family, BlockPosition cell, long tick)
         {
+            SimulateFrom(world, cell);
             HashSet<BlockPosition> familyActive = active[(int)family];
             BlockId block = world.GetBlock(cell);
             if (!FluidBlocks.TryGetFamily(block, out FluidFamily cellFamily) || cellFamily != family)
@@ -555,7 +568,7 @@ namespace Blockiverse.WorldGen
             // Fall first: pouring down resets the horizontal budget (§5.4 distances are
             // horizontal); the cell stays active to keep feeding the column.
             BlockPosition belowCell = cell + Down;
-            bool belowInBounds = world.Contains(belowCell);
+            bool belowInBounds = Reach(world, belowCell);
             if (CanEnter(world, belowCell))
             {
                 world.SetBlock(belowCell, FluidBlocks.FlowOf(family));
@@ -594,15 +607,26 @@ namespace Blockiverse.WorldGen
                 familyActive.Remove(cell);
         }
 
+        // ADR 0013: the seam between the core and the frontier is a wall for fluids. Every peer
+        // simulates the core in lockstep, but each loads different frontier columns, so a core
+        // cell that read frontier neighbours would decide differently per peer with no delta to
+        // repair it. The host alone simulates the frontier and broadcasts only frontier changes,
+        // so a frontier cell must not write into the core either. Set from the cell being decided.
+        bool simInCore;
+
+        void SimulateFrom(VoxelWorld world, BlockPosition cell) => simInCore = world.Bounds.Contains(cell);
+
+        bool Reach(VoxelWorld world, BlockPosition p) => world.Contains(p) && world.Bounds.Contains(p) == simInCore;
+
         static bool IsOpening(BlockId id) => id == BlockRegistry.Air || BlockRegistry.SnowDepth(id) > 0;
 
-        static bool CanEnter(VoxelWorld world, BlockPosition cell) =>
-            world.Contains(cell) && IsOpening(world.GetBlock(cell));
+        bool CanEnter(VoxelWorld world, BlockPosition cell) =>
+            Reach(world, cell) && IsOpening(world.GetBlock(cell));
 
         // One bit per horizontal neighbor. Prefer all equally near drops.
         // A fed chute counts as a drain, even if there is no room for new
         // flow there. The same predicate schedules cells and commits spread.
-        static int SpreadMask(VoxelWorld world, FluidFamily family, BlockPosition cell)
+        int SpreadMask(VoxelWorld world, FluidFamily family, BlockPosition cell)
         {
             int openings = 0;
             int drops = 0;
@@ -611,13 +635,13 @@ namespace Blockiverse.WorldGen
             for (int i = 0; i < HorizontalOffsets.Length; i++)
             {
                 var next = cell + HorizontalOffsets[i];
-                if (!world.Contains(next)) continue;
+                if (!Reach(world, next)) continue;
                 var id = world.GetBlock(next);
                 if (IsOpening(id)) openings |= 1 << i;
                 else if (id != flow) continue;
 
                 var below = next + Down;
-                if (!world.Contains(below)) continue;
+                if (!Reach(world, below)) continue;
                 var lower = world.GetBlock(below);
                 if (IsOpening(lower) || lower == flow || lower == source) drops |= 1 << i;
             }
@@ -626,8 +650,9 @@ namespace Blockiverse.WorldGen
 
         bool HasSupport(VoxelWorld world, FluidFamily family, BlockPosition cell, int level)
         {
+            SimulateFrom(world, cell);
             BlockPosition above = cell + Up;
-            if (world.Contains(above) &&
+            if (Reach(world, above) &&
                 FluidBlocks.TryGetFamily(world.GetBlock(above), out FluidFamily aboveFamily) &&
                 aboveFamily == family &&
                 (FluidBlocks.IsSource(world.GetBlock(above)) || flowLevels.ContainsKey(above)))
@@ -638,7 +663,7 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition offset in HorizontalOffsets)
             {
                 BlockPosition next = cell + offset;
-                if (!world.Contains(next))
+                if (!Reach(world, next))
                     continue;
 
                 BlockId neighbor = world.GetBlock(next);
@@ -668,7 +693,7 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition offset in SixNeighbors)
             {
                 BlockPosition next = cell + offset;
-                if (!world.Contains(next) || world.GetBlock(next) != BlockRegistry.Emberflow)
+                if (!Reach(world, next) || world.GetBlock(next) != BlockRegistry.Emberflow)
                     continue;
 
                 world.SetBlock(next, BlockRegistry.BlackBasalt);
@@ -691,7 +716,7 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition offset in SixNeighbors)
             {
                 BlockPosition next = cell + offset;
-                if (!world.Contains(next) || !IsFlammable(world.GetBlock(next)))
+                if (!Reach(world, next) || !IsFlammable(world.GetBlock(next)))
                     continue;
 
                 anyFlammable = true;

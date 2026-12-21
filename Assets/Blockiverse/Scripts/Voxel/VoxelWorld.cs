@@ -274,6 +274,36 @@ namespace Blockiverse.Voxel
             blockStates.Remove(position);
         }
 
+        /// <summary>
+        /// A player edit whose cell lies in an unloaded frontier column. A door or bed is two
+        /// cells but travels as one edit, so pair it exactly as <see cref="ApplyPlayerEdit"/> does
+        /// and record (or, if its column is loaded, write) the companion too; otherwise the column
+        /// regenerates with half a fixture.
+        /// </summary>
+        public void RecordUnloadedPlayerEdit(BlockChange edit)
+        {
+            bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
+            if (!paired)
+                paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            RecordUnloadedChange(edit.Position, edit.NewBlock);
+            if (!paired || !Bounds.WithinLimit(other)) return;
+            if (!Contains(other))
+                RecordUnloadedChange(other, next);
+            else if (WriteCell(other, next, true, out var companion))
+                BlockChanged?.Invoke(companion);
+        }
+
+        /// <summary>
+        /// Whether a simulation deciding at <paramref name="from"/> may read or write
+        /// <paramref name="to"/>: loaded, and on the same side of the seam between the core and
+        /// the frontier. Every peer simulates the core in lockstep but loads different frontier
+        /// columns, and the host broadcasts only frontier changes, so no sim may cross the seam.
+        /// </summary>
+        public bool SimSees(BlockPosition from, BlockPosition to) =>
+            Contains(to) && InCoreColumn(from.X, from.Z) == InCoreColumn(to.X, to.Z);
+
+        bool InCoreColumn(int x, int z) => x >= 0 && z >= 0 && x < Bounds.Width && z < Bounds.Depth;
+
         /// <summary>Stands in for the previous block of an edit whose column has not generated.</summary>
         public static readonly BlockId UnknownBlock = new(int.MaxValue);
 
@@ -437,6 +467,34 @@ namespace Blockiverse.Voxel
                 int row = Local(startX, y, z);
                 for (int x = startX; x < endX; x++)
                     if (hits[chunk.Cells[row + (x - startX)]]) results.Add(new BlockPosition(x, y, z));
+            }
+        }
+
+        /// <summary>
+        /// Positions in one loaded frontier column holding any of <paramref name="targets"/> (air
+        /// excluded). The core scans above never see frontier columns, so a service that tracks
+        /// blocks (crops, saplings) calls this when a column loads.
+        /// </summary>
+        public void CollectColumnBlockPositions(int chunkX, int chunkZ, ISet<BlockId> targets,
+            ICollection<BlockPosition> results)
+        {
+            if (targets == null) throw new ArgumentNullException(nameof(targets));
+            if (results == null) throw new ArgumentNullException(nameof(results));
+            if (!frontier.TryGetValue(ColumnKey(chunkX, chunkZ), out var column)) return;
+            int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            for (int cy = 0; cy < column.Length; cy++)
+            {
+                var chunk = column[cy];
+                if (chunk == null) continue;
+                bool any = false;
+                for (int i = 0; i < chunk.Count && !any; i++) any = targets.Contains(chunk.Palette[i]);
+                if (!any) continue;
+                int y0 = cy << Shift, yEnd = Math.Min(y0 + Edge, Bounds.Height);
+                for (int y = y0; y < yEnd; y++)
+                for (int z = z0; z < z0 + Edge; z++)
+                for (int x = x0; x < x0 + Edge; x++)
+                    if (targets.Contains(chunk.Get(Local(x, y, z))))
+                        results.Add(new BlockPosition(x, y, z));
             }
         }
 

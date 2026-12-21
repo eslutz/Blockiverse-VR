@@ -670,6 +670,10 @@ namespace Blockiverse.Gameplay
                 initialMeshes.Remove(chunk);
                 ReleaseChunkObject(chunk);
             }
+            // Neighbours still loaded were meshed with their shared faces culled against this
+            // column, and may carry light from its emitters. Rebuild them against what remains;
+            // MarkColumn skips this column now that it is gone.
+            rebuildQueue?.MarkColumn(chunkX, chunkZ);
             RefreshStats();
         }
 

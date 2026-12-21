@@ -55,6 +55,9 @@ namespace Blockiverse.Gameplay
             SkyLight?.LoadColumn(chunkX, chunkZ);
             emitters?.LoadColumn(chunkX, chunkZ);
             Presentation?.FrontierColumnLoaded(chunkX, chunkZ);
+            // Restored edits land without change events, so growth would never see them.
+            farmingService?.TrackFrontierColumn(World, chunkX, chunkZ);
+            vegetationService?.TrackFrontierColumn(World, chunkX, chunkZ);
         }
 
         void OnFrontierColumnUnloaded(int chunkX, int chunkZ)
