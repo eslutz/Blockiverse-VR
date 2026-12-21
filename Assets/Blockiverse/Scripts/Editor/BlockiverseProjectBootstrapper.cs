@@ -149,7 +149,6 @@ const float GameMenuDistanceMeters = 0.95f;
 const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
         const string MenuCompositionSurfaceName = "Blockiverse Menu Composition Surface";
         const string MenuCompositionCanvasName = "Blockiverse Menu Canvas";
-        const string MenuCompositionCursorName = "Composition Menu Cursor";
         const string XrVisualProjectionRigName = "Blockiverse XR Visual Projection Rig";
         const string BootEventSystemName = "Boot Event System";
         const string MultiplayerEventSystemName = "Multiplayer Event System";
@@ -1125,22 +1124,6 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
             UnityEditor.AssetPackage.Package.Import(resourcePackage, false);
             // AssetDatabase.Refresh();
             BlockiverseLog.Info(BlockiverseLogCategory.Bootstrap, "Imported TMP Essential Resources.");
-        }
-
-        // Migration helper: drop a stale binding (e.g. the old A-button Height Reset that is now Jump) so a
-        // regenerated asset does not double-bind the control. No-op when the action/binding is already gone.
-        static void RemoveActionBinding(InputActionMap map, string actionName, string bindingPath)
-        {
-            InputAction action = map.FindAction(actionName, throwIfNotFound: false);
-
-            if (action == null)
-                return;
-
-            for (int index = action.bindings.Count - 1; index >= 0; index--)
-            {
-                if (action.bindings[index].path == bindingPath)
-                    action.ChangeBinding(index).Erase();
-            }
         }
 
         static void RemoveActionBindingsContaining(InputActionMap map, string actionName, params string[] pathSubstrings)

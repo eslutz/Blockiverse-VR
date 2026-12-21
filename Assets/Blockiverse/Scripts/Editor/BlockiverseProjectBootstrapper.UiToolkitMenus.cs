@@ -65,10 +65,8 @@ namespace Blockiverse.Editor
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             root.transform.localScale = Vector3.one;
 
-            // Scene-wide XRI/UI Toolkit input requirements live under the menus root. The
-            // Phase 1 proof root carries its own copies; the two must not coexist in a
-            // committed scene (the configuration validator flags duplicated managers), which
-            // is one more reason the proof is removed via its menu item before shipping.
+            // Scene-wide XRI/UI Toolkit input requirements live under the menus root, and only
+            // there: the configuration validator flags duplicated managers.
             EnsureUiToolkitInfrastructure(root);
 
             GameObject hostObject = EnsureChild(root.transform, UiToolkitMenuHostName);

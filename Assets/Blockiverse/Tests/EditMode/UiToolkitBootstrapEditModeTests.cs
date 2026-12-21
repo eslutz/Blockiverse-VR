@@ -2,10 +2,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Editor;
+using Blockiverse.UI;
 using Blockiverse.UI.Toolkit;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
@@ -13,9 +16,10 @@ namespace Blockiverse.Tests.EditMode
 {
     // What the UI Toolkit bootstrapper generates (ADR 0010 §6).
     //
-    // These build into a throwaway GameObject rather than asserting the committed Boot scene,
-    // because the Phase 1 proof scaffolding is opt-in: a test that read the Boot scene would pass
-    // vacuously on any tree where the scaffolding had not been generated, which is most of them.
+    // The panel settings and the scene infrastructure build into a throwaway GameObject. The
+    // screen panels are read from the committed Boot scene instead: EnsureUiToolkitMenus writes
+    // assets and the localization table as it generates, so it cannot be pointed at a throwaway
+    // root, and the scene is what ships.
     public sealed class UiToolkitBootstrapEditModeTests
     {
         readonly List<Object> objectsToDestroy = new();
@@ -159,65 +163,58 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(root.GetComponentsInChildren<PanelInputConfiguration>(true).Length, Is.EqualTo(1));
         }
 
-        // ---- Proof panel ----------------------------------------------------
+        // ---- Generated screen panels ----------------------------------------
 
-        UiToolkitProofPanel CreateProofPanel()
+        static void WithBootScene(System.Action<Scene> assertions)
         {
-            GameObject root = CreateRoot("UI Toolkit");
-            BlockiverseProjectBootstrapper.EnsureUiToolkitInfrastructure(root);
-            return BlockiverseProjectBootstrapper.EnsureUiToolkitProofPanel(
-                root, CreateConfiguredPanelSettings());
+            Scene scene = EditorSceneManager.OpenScene(
+                BlockiverseProject.BootScenePath, OpenSceneMode.Single);
+
+            try
+            {
+                assertions(scene);
+            }
+            finally
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
         }
 
-        // The trap: the XRI sample puts its panels on Unity layer 5 (UI), but this project's rays
-        // raycast against VrUiRaycastLayerMask only. A panel on the sample's layer renders and is
-        // unhittable, with nothing in the editor to show for it.
-        [Test]
-        public void ProofPanelSitsOnTheLayerTheRaysActuallyCastAgainst()
+        static List<UiToolkitScreenController> GeneratedScreenPanels(Scene scene)
         {
-            UiToolkitProofPanel proof = CreateProofPanel();
+            List<UiToolkitScreenController> panels = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<UiToolkitScreenController>(true))
+                .ToList();
 
-            Assert.That(proof.gameObject.layer, Is.EqualTo(BlockiverseProject.InteractionLayerIndex));
-            Assert.That(
-                BlockiverseProject.VrUiRaycastLayerMask & (1 << proof.gameObject.layer),
-                Is.Not.Zero);
+            Assert.That(panels, Is.Not.Empty,
+                "No screen panels found in the Boot scene — positive control failed, so every " +
+                "assertion over them would pass vacuously.");
+            return panels;
         }
 
-        [Test]
-        public void ProofPanelDocumentIsFixedSizeInWorldSpace()
+        static UiToolkitScreenAttribute DeclarationOf(UiToolkitScreenController panel)
         {
-            UIDocument document = CreateProofPanel().GetComponent<UIDocument>();
+            var attribute = (UiToolkitScreenAttribute)System.Attribute.GetCustomAttribute(
+                panel.GetType(), typeof(UiToolkitScreenAttribute));
 
-            Assert.That(document.worldSpaceSizeMode, Is.EqualTo(WorldSpaceSizeMode.Fixed));
-            Assert.That(
-                document.worldSpaceSize,
-                Is.EqualTo(new Vector2(
-                    BlockiverseProjectBootstrapper.UiToolkitPanelWidthPixels,
-                    BlockiverseProjectBootstrapper.UiToolkitPanelHeightPixels)));
+            Assert.That(attribute, Is.Not.Null,
+                panel.name + " carries a screen controller with no [UiToolkitScreen] declaration.");
+            return attribute;
         }
 
-        // The physical size a player actually sees, computed the one documented way:
-        //   metres = worldSpaceSize / pixelsPerUnit * transform.localScale
-        // Pinned because it is the number the headset comfort pass will argue about, and because
-        // copying the uGUI Canvas scale constant across would silently produce a different one.
-        [Test]
-        public void ProofPanelIsOneMetreWide()
+        // Read from the PanelSettings the panel actually points at, NOT from the bootstrapper
+        // constant. The physical size on device is decided by three values that live in two
+        // places -- the document's size and the transform scale on the GameObject, and
+        // pixels-per-unit on the asset -- and a test that divides by the constant consults only
+        // one of them.
+        //
+        // That passed under a real defect: m_PixelsPerUnit is float32 and was being written
+        // through SerializedProperty.intValue, so the write never landed. A test that agrees with
+        // both the right and the wrong implementation is not testing anything.
+        static float ShippedPixelsPerUnit(UIDocument document)
         {
-            UiToolkitProofPanel proof = CreateProofPanel();
-            UIDocument document = proof.GetComponent<UIDocument>();
+            Assert.That(document.panelSettings, Is.Not.Null, document.name + " has no PanelSettings.");
 
-            // Read pixels-per-unit from the PanelSettings the panel actually points at, NOT from
-            // the bootstrapper constant. The physical size on device is decided by three values
-            // that live in two places -- the document's size and the transform scale on the
-            // GameObject, and pixels-per-unit on the asset -- and an earlier version of this test
-            // divided by the constant, so it consulted only one of them.
-            //
-            // That made it pass under a real defect: m_PixelsPerUnit is float32 and was being
-            // written through SerializedProperty.intValue, so the write never landed. The panel
-            // would have been the wrong physical size in the headset while this test reported
-            // 1.00 m, because it was measuring the number the bootstrapper intended rather than
-            // the number it wrote. A test that agrees with both the right and the wrong
-            // implementation is not testing anything.
             var serialized = new SerializedObject(document.panelSettings);
             float pixelsPerUnit = serialized.FindProperty("m_PixelsPerUnit").floatValue;
 
@@ -225,171 +222,185 @@ namespace Blockiverse.Tests.EditMode
                 pixelsPerUnit,
                 Is.EqualTo(BlockiverseProjectBootstrapper.UiToolkitPixelsPerUnit).Within(0.001f),
                 "PanelSettings disagrees with the bootstrapper constant; the two have drifted.");
+            return pixelsPerUnit;
+        }
 
-            float metresWide = document.worldSpaceSize.x / pixelsPerUnit * proof.transform.localScale.x;
-            float metresHigh = document.worldSpaceSize.y / pixelsPerUnit * proof.transform.localScale.y;
+        // The trap: the XRI sample puts its panels on Unity layer 5 (UI), but this project's rays
+        // raycast against VrUiRaycastLayerMask only. A panel on the sample's layer renders and is
+        // unhittable, with nothing in the editor to show for it.
+        [Test]
+        public void GeneratedScreenPanelsSitOnTheLayerTheRaysActuallyCastAgainst()
+        {
+            WithBootScene(scene =>
+            {
+                foreach (UiToolkitScreenController panel in GeneratedScreenPanels(scene))
+                {
+                    Assert.That(
+                        panel.gameObject.layer,
+                        Is.EqualTo(BlockiverseProject.InteractionLayerIndex),
+                        panel.name);
+                    Assert.That(
+                        BlockiverseProject.VrUiRaycastLayerMask & (1 << panel.gameObject.layer),
+                        Is.Not.Zero,
+                        panel.name);
+                }
+            });
+        }
 
-            Assert.That(metresWide, Is.EqualTo(1.0f).Within(0.001f));
-            Assert.That(metresHigh, Is.EqualTo(0.7f).Within(0.001f));
+        [Test]
+        public void GeneratedScreenPanelDocumentsAreFixedSizeInWorldSpace()
+        {
+            WithBootScene(scene =>
+            {
+                foreach (UiToolkitScreenController panel in GeneratedScreenPanels(scene))
+                {
+                    Assert.That(
+                        panel.GetComponent<UIDocument>().worldSpaceSizeMode,
+                        Is.EqualTo(WorldSpaceSizeMode.Fixed),
+                        panel.name);
+                }
+            });
+        }
+
+        // The physical size a player actually sees, computed the one documented way:
+        //   metres = worldSpaceSize / pixelsPerUnit * transform.localScale
+        // Pinned because it is the number the headset comfort pass will argue about, and because
+        // copying the uGUI Canvas scale constant across would silently produce a different one.
+        [Test]
+        public void GeneratedScreenPanelsAreTheirDeclaredPhysicalSize()
+        {
+            WithBootScene(scene =>
+            {
+                foreach (UiToolkitScreenController panel in GeneratedScreenPanels(scene))
+                {
+                    UIDocument document = panel.GetComponent<UIDocument>();
+                    UiToolkitScreenAttribute declaration = DeclarationOf(panel);
+                    float pixelsPerUnit = ShippedPixelsPerUnit(document);
+
+                    float metresWide =
+                        document.worldSpaceSize.x / pixelsPerUnit * panel.transform.localScale.x;
+                    float metresHigh =
+                        document.worldSpaceSize.y / pixelsPerUnit * panel.transform.localScale.y;
+
+                    // 100 ppu at 0.1 scale: a declared 1000 px is 1.00 m.
+                    Assert.That(
+                        metresWide, Is.EqualTo(declaration.WidthPixels / 1000f).Within(0.001f), panel.name);
+                    Assert.That(
+                        metresHigh, Is.EqualTo(declaration.HeightPixels / 1000f).Within(0.001f), panel.name);
+                }
+            });
         }
 
         // The collider is in local units and the transform scale is applied on top; getting this
         // wrong by the scale factor gives a 10 m hit box around a 1 m panel, which is invisible in
         // the editor and catches every ray in the room on device.
         [Test]
-        public void ProofPanelColliderMatchesTheDocumentInWorldUnits()
+        public void GeneratedScreenPanelCollidersMatchTheirDocumentsInWorldUnits()
         {
-            UiToolkitProofPanel proof = CreateProofPanel();
-            var collider = proof.GetComponent<BoxCollider>();
-            UIDocument document = proof.GetComponent<UIDocument>();
+            WithBootScene(scene =>
+            {
+                int collidersChecked = 0;
 
-            Assert.That(collider, Is.Not.Null);
-            Assert.That(collider.isTrigger, Is.True);
+                foreach (UiToolkitScreenController panel in GeneratedScreenPanels(scene))
+                {
+                    var collider = panel.GetComponent<BoxCollider>();
 
-            // Same rule as the sizing test: derive from the value that shipped on the asset, not
-            // from the constant the bootstrapper meant to write. Otherwise collider and document
-            // can agree with each other while both disagree with the panel the player sees.
-            var serialized = new SerializedObject(document.panelSettings);
-            float pixelsPerUnit = serialized.FindProperty("m_PixelsPerUnit").floatValue;
+                    // NonInteractive strips ship no collider by design;
+                    // ScreenSceneBakeParityEditModeTests pins which panels those are.
+                    if (collider == null)
+                        continue;
 
-            Vector3 worldSize = Vector3.Scale(collider.size, proof.transform.localScale);
-            float documentMetresWide =
-                document.worldSpaceSize.x / pixelsPerUnit * proof.transform.localScale.x;
+                    collidersChecked++;
+                    UIDocument document = panel.GetComponent<UIDocument>();
+                    float pixelsPerUnit = ShippedPixelsPerUnit(document);
 
-            Assert.That(worldSize.x, Is.EqualTo(documentMetresWide).Within(0.001f));
-        }
+                    Assert.That(collider.isTrigger, Is.True, panel.name);
 
-        [Test]
-        public void RunningProofPanelGenerationTwiceDoesNotDuplicateIt()
-        {
-            GameObject root = CreateRoot("UI Toolkit");
-            PanelSettings settings = CreateConfiguredPanelSettings();
+                    Vector3 worldSize = Vector3.Scale(collider.size, panel.transform.localScale);
+                    float documentMetresWide =
+                        document.worldSpaceSize.x / pixelsPerUnit * panel.transform.localScale.x;
+                    float documentMetresHigh =
+                        document.worldSpaceSize.y / pixelsPerUnit * panel.transform.localScale.y;
 
-            BlockiverseProjectBootstrapper.EnsureUiToolkitInfrastructure(root);
-            BlockiverseProjectBootstrapper.EnsureUiToolkitProofPanel(root, settings);
-            BlockiverseProjectBootstrapper.EnsureUiToolkitProofPanel(root, settings);
+                    Assert.That(worldSize.x, Is.EqualTo(documentMetresWide).Within(0.001f), panel.name);
+                    Assert.That(worldSize.y, Is.EqualTo(documentMetresHigh).Within(0.001f), panel.name);
+                }
 
-            Assert.That(root.GetComponentsInChildren<UIDocument>(true).Length, Is.EqualTo(1));
-            Assert.That(root.GetComponentsInChildren<BoxCollider>(true).Length, Is.EqualTo(1));
-        }
-
-        // Hiding must move the collider with the document. Split, a hidden panel keeps a live
-        // collider and silently intercepts every world ray aimed past where it used to be.
-        // Hiding must move the collider with the panel. Split, a hidden panel keeps a live collider
-        // and silently intercepts every world ray aimed past where it used to be.
-        //
-        // Note what SetVisible must NOT do: disable the UIDocument. UIDocument.OnDisable nulls
-        // rootVisualElement and OnEnable rebuilds the tree with new element instances, and because
-        // UIDocument is a separate component that never runs this component's OnDisable, one
-        // hide/show cycle would leave the panel rendered, unstyled and completely inert.
-        [Test]
-        public void HidingTheProofPanelDisablesItsColliderAndKeepsTheDocumentEnabled()
-        {
-            UiToolkitProofPanel proof = CreateProofPanel();
-            var collider = proof.GetComponent<BoxCollider>();
-            UIDocument document = proof.GetComponent<UIDocument>();
-
-            proof.SetVisible(false);
-            Assert.That(collider.enabled, Is.False);
-            Assert.That(proof.IsVisible, Is.False);
-            Assert.That(document.enabled, Is.True, "SetVisible must not disable the UIDocument.");
-
-            proof.SetVisible(true);
-            Assert.That(collider.enabled, Is.True);
-            Assert.That(proof.IsVisible, Is.True);
-            Assert.That(document.enabled, Is.True);
-        }
-
-        // The status path, exercised without a headset. Report() tolerates a null status label, so
-        // this runs in EditMode where the document has not built a visual tree.
-        //
-        // It deliberately asserts the MESSAGE as well as the count: "an activation happened" is a
-        // generic fact that an unrelated Report call would also satisfy, whereas the message
-        // carrying the current count could only have been written by OnButtonClicked.
-        [Test]
-        public void ButtonActivationsAreCountedAndReported()
-        {
-            UiToolkitProofPanel proof = CreateProofPanel();
-
-            Assert.That(proof.ButtonActivationCount, Is.Zero);
-
-            proof.SimulateButtonActivation();
-            Assert.That(proof.ButtonActivationCount, Is.EqualTo(1));
-            Assert.That(proof.LastStatusMessage, Does.Contain("Activations: 1"));
-
-            proof.SimulateButtonActivation();
-            Assert.That(proof.ButtonActivationCount, Is.EqualTo(2));
-            Assert.That(proof.LastStatusMessage, Does.Contain("Activations: 2"));
-        }
-
-        // A panel whose UXML did not load presents as a healthy blank rectangle — it attaches, and
-        // every counter reports success. IsBound is the flag that discriminates, and this pins that
-        // it is false in EditMode (where no visual tree is built) rather than defaulting to true.
-        [Test]
-        public void AnUnboundPanelDoesNotClaimToBeBound()
-        {
-            UiToolkitProofPanel proof = CreateProofPanel();
-
-            Assert.That(
-                proof.IsBound,
-                Is.False,
-                "EditMode builds no visual tree, so the panel cannot have found its elements. " +
-                "IsBound reporting true here would mean it is not actually checking.");
+                Assert.That(collidersChecked, Is.GreaterThan(0),
+                    "No generated panel carries a collider — positive control failed.");
+            });
         }
 
         // The end-to-end claim: what the bootstrapper generates is what the validator accepts.
         // Without this the two could drift apart and each would keep passing its own tests.
+        //
+        // Interactive panels only. A NonInteractive strip ships without a collider on purpose
+        // (see UiToolkitScreenAttribute.NonInteractive), and the validator's collider rule exempts
+        // nothing, so feeding it one reports a finding that is the design rather than a defect.
         [Test]
         public void GeneratedConfigurationSatisfiesTheValidator()
         {
-            UiToolkitProofPanel proof = CreateProofPanel();
-            var collider = proof.GetComponent<BoxCollider>();
-            UIDocument document = proof.GetComponent<UIDocument>();
+            WithBootScene(scene =>
+            {
+                GameObject[] roots = scene.GetRootGameObjects();
+                int managerCount =
+                    roots.Sum(root => root.GetComponentsInChildren<XRUIToolkitManager>(true).Length);
+                PanelInputConfiguration[] configurations = roots
+                    .SelectMany(root => root.GetComponentsInChildren<PanelInputConfiguration>(true))
+                    .ToArray();
 
-            var state = new XrUiToolkitSceneState(
-                proof.transform.root.GetComponentsInChildren<XRUIToolkitManager>(true).Length,
-                proof.transform.root.GetComponentsInChildren<PanelInputConfiguration>(true).Length,
-                true,
-                true,
-                true,
-                false,
-                hasUiRay: true,
-                BlockiverseProject.VrUiRaycastLayerMask,
-                new[]
-                {
-                    new XrUiToolkitPanelState(
-                        proof.gameObject.name,
+                Assert.That(configurations, Has.Length.EqualTo(1));
+
+                List<UiToolkitScreenController> interactive = GeneratedScreenPanels(scene)
+                    .Where(panel => !DeclarationOf(panel).NonInteractive)
+                    .ToList();
+
+                Assert.That(interactive, Is.Not.Empty,
+                    "No interactive screen panels found — positive control failed.");
+
+                XrUiToolkitSceneState StateWith(System.Func<UiToolkitScreenController, int> layerOf) =>
+                    new XrUiToolkitSceneState(
+                        managerCount,
+                        configurations.Length,
+                        configurations[0].panelInputRedirection ==
+                            PanelInputConfiguration.PanelInputRedirection.Never,
+                        configurations[0].processWorldSpaceInput,
                         true,
-                        document.panelSettings != null,
-                        document.panelSettings != null &&
-                            document.panelSettings.renderMode == PanelRenderMode.WorldSpace,
-                        collider != null,
-                        collider != null && collider.enabled &&
-                            collider.gameObject.activeInHierarchy,
-                        proof.gameObject.layer),
-                });
+                        false,
+                        hasUiRay: true,
+                        BlockiverseProject.VrUiRaycastLayerMask,
+                        interactive.Select(panel =>
+                        {
+                            UIDocument document = panel.GetComponent<UIDocument>();
+                            var collider = panel.GetComponent<BoxCollider>();
 
-            Assert.That(XrUiToolkitConfigurationValidator.Validate(state), Is.Empty);
+                            // Routed screens ship hidden, so each is judged as a hidden panel: its
+                            // collider must not be live until the controller shows it.
+                            return new XrUiToolkitPanelState(
+                                panel.gameObject.name,
+                                false,
+                                document.panelSettings != null,
+                                document.panelSettings != null &&
+                                    document.panelSettings.renderMode == PanelRenderMode.WorldSpace,
+                                collider != null,
+                                collider != null && collider.enabled &&
+                                    collider.gameObject.activeInHierarchy,
+                                layerOf(panel),
+                                document.parentUI != null);
+                        }).ToList());
 
-            // Control: the same generated panel moved to the XRI sample's layer 5 MUST be
-            // condemned. Without this, "Is.Empty" above would pass equally if the layer rule had
-            // been deleted, and the layer is the single most likely thing to be wrong.
-            var onSampleLayer = new XrUiToolkitSceneState(
-                proof.transform.root.GetComponentsInChildren<XRUIToolkitManager>(true).Length,
-                proof.transform.root.GetComponentsInChildren<PanelInputConfiguration>(true).Length,
-                true, true, true, false,
-                hasUiRay: true,
-                BlockiverseProject.VrUiRaycastLayerMask,
-                new[]
-                {
-                    new XrUiToolkitPanelState(
-                        proof.gameObject.name, true, true, true, true, true, colliderLayer: 5),
-                });
+                Assert.That(
+                    XrUiToolkitConfigurationValidator.Validate(StateWith(panel => panel.gameObject.layer)),
+                    Is.Empty);
 
-            Assert.That(
-                XrUiToolkitConfigurationValidator.Validate(onSampleLayer)
-                    .Select(f => f.Issue).ToList(),
-                Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
+                // Control: the same generated panels moved to the XRI sample's layer 5 MUST be
+                // condemned. Without this, "Is.Empty" above would pass equally if the layer rule
+                // had been deleted, and the layer is the single most likely thing to be wrong.
+                Assert.That(
+                    XrUiToolkitConfigurationValidator.Validate(StateWith(_ => 5))
+                        .Select(f => f.Issue).ToList(),
+                    Does.Contain(XrUiToolkitIssue.DocumentColliderNotRaycastable));
+            });
         }
     }
 }

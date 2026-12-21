@@ -130,7 +130,6 @@ namespace Blockiverse.VR
         float lastSnapTurnDegrees;
         bool lastSnapTurnAroundEnabled;
         BlockiverseControllerRole lastDominantHand;
-        bool lastTurnWithBothHands;
         bool lastSprintActive;
         bool lastSwimming;
         // Flight now changes the resolved move speed (cruise = land sprint), so it has to take
@@ -139,7 +138,6 @@ namespace Blockiverse.VR
         bool lastFlying;
         float lastSwimSpeedFactor = 1.0f;
         bool locomotionSuppressed;
-        bool turnWithBothHands;
         bool creativeFlightLocomotionActive;
         bool sprintToggled;
         bool sprintHeld;
@@ -271,19 +269,6 @@ namespace Blockiverse.VR
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
-            }
-        }
-        public bool TurnWithBothHands
-        {
-            get => turnWithBothHands;
-            set
-            {
-                if (turnWithBothHands == value)
-                    return;
-
-                turnWithBothHands = value;
-                comfortApplied = false;
-                ConfigureXriProviderInputs();
             }
         }
         public bool CreativeFlightLocomotionActive
@@ -1196,13 +1181,13 @@ namespace Blockiverse.VR
                 snapTurnProvider.leftHandTurnInput = CreateVector2ActionReader(
                     snapTurnProvider.leftHandTurnInput,
                     "Left Hand Snap Turn",
-                    (turnWithBothHands || turnHand == BlockiverseControllerRole.Left) && hasLeftTurn
+                    turnHand == BlockiverseControllerRole.Left && hasLeftTurn
                         ? leftTurn
                         : null);
                 snapTurnProvider.rightHandTurnInput = CreateVector2ActionReader(
                     snapTurnProvider.rightHandTurnInput,
                     "Right Hand Snap Turn",
-                    (turnWithBothHands || turnHand == BlockiverseControllerRole.Right) && hasRightTurn
+                    turnHand == BlockiverseControllerRole.Right && hasRightTurn
                         ? rightTurn
                         : null);
             }
@@ -1212,13 +1197,13 @@ namespace Blockiverse.VR
                 continuousTurnProvider.leftHandTurnInput = CreateVector2ActionReader(
                     continuousTurnProvider.leftHandTurnInput,
                     "Left Hand Smooth Turn",
-                    (turnWithBothHands || turnHand == BlockiverseControllerRole.Left) && hasLeftTurn
+                    turnHand == BlockiverseControllerRole.Left && hasLeftTurn
                         ? leftTurn
                         : null);
                 continuousTurnProvider.rightHandTurnInput = CreateVector2ActionReader(
                     continuousTurnProvider.rightHandTurnInput,
                     "Right Hand Smooth Turn",
-                    (turnWithBothHands || turnHand == BlockiverseControllerRole.Right) && hasRightTurn
+                    turnHand == BlockiverseControllerRole.Right && hasRightTurn
                         ? rightTurn
                         : null);
             }
@@ -1481,8 +1466,7 @@ namespace Blockiverse.VR
             bool controlHandChanged =
                 !comfortApplied ||
                 dominantHand != lastDominantHand ||
-                lastSingleController != SingleControllerEnabled ||
-                turnWithBothHands != lastTurnWithBothHands;
+                lastSingleController != SingleControllerEnabled;
 
             // Update runs hot; only push to the providers when a comfort value actually changed
             // (ConfigureXriLocomotionProviders resets comfortApplied so reconfigures re-push).
@@ -1511,7 +1495,6 @@ namespace Blockiverse.VR
             lastSnapTurnAroundEnabled = snapTurnAroundEnabled;
             lastDominantHand = dominantHand;
             lastSingleController = SingleControllerEnabled;
-            lastTurnWithBothHands = turnWithBothHands;
             lastSprintActive = sprintActive;
             lastSwimming = swimming;
             lastFlying = flying;

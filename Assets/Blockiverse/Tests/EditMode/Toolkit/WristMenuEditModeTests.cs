@@ -210,8 +210,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         [Test]
         public void PauseMenuDoesNotDuplicateTheGripsScreensRoute()
         {
-            IReadOnlyList<MenuAction> pause = MenuActions.PauseMenu(
-                canToggleMode: true, canOpenCreativeTools: true);
+            IReadOnlyList<MenuAction> pause = MenuActions.PauseMenu(canOpenCreativeTools: true);
 
             Assert.That(pause.Any(a => a.ActionId.StartsWith("gameplay_screens", StringComparison.Ordinal) ||
                                         a.ActionId.StartsWith("pause.open_screens", StringComparison.Ordinal)),

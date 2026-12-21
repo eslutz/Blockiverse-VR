@@ -44,14 +44,9 @@ namespace Blockiverse.UI
         public const string TitleSettings = "title.open_settings";
         public const string TitleQuit = "title.quit_requested";
 
-        // ── LAN multiplayer actions (§6) ─────────────────────────────────────
-        public const string LanMultiplayerClose = "lan_multiplayer.close";
-        public const string LanReconnect = "lan_multiplayer.reconnect";
-
         // ── Pause actions (§6.7) ─────────────────────────────────────────────
         public const string PauseResume = "pause.resume";
         public const string PauseSaveGame = "pause.save_game";
-        public const string PauseToggleMode = "pause.toggle_survival_creative";
         public const string PauseCreativeTools = "pause.open_creative_tools";
         public const string PauseSettings = "pause.open_settings";
 
@@ -146,8 +141,7 @@ namespace Blockiverse.UI
         }
 
         public static IReadOnlyList<MenuAction> PauseMenu(
-            bool canToggleMode, bool canOpenCreativeTools, bool canQuit = true, bool canSave = true,
-            bool showLan = false)
+            bool canOpenCreativeTools, bool canQuit = true, bool canSave = true, bool showLan = false)
         {
             var actions = new List<MenuAction>(7)
             {
@@ -158,8 +152,6 @@ namespace Blockiverse.UI
                 actions.Add(Localized(TitleMultiplayer, BlockiverseLocalization.Keys.TitleMultiplayer, "LAN Multiplayer"));
             if (canSave)
                 actions.Add(Localized(PauseSaveGame, BlockiverseLocalization.Keys.PauseSaveGame, "Save Game"));
-            if (canToggleMode)
-                actions.Add(Localized(PauseToggleMode, BlockiverseLocalization.Keys.PauseToggleMode, "Switch Survival/Creative"));
             if (canOpenCreativeTools)
                 actions.Add(Localized(PauseCreativeTools, BlockiverseLocalization.Keys.PauseCreativeTools, "Creative Tools"));
             actions.Add(Localized(PauseSettings, BlockiverseLocalization.Keys.PauseSettings, "Settings"));
@@ -199,15 +191,6 @@ namespace Blockiverse.UI
             {
                 Localized(ErrorClose, BlockiverseLocalization.Keys.ErrorClose, "Close"),
             };
-        }
-
-        public static IReadOnlyList<MenuAction> LanMultiplayer(bool canReconnect)
-        {
-            var actions = new List<MenuAction>(2);
-            if (canReconnect)
-                actions.Add(Localized(LanReconnect, BlockiverseLocalization.Keys.LanReconnect, "Join (Reconnect)"));
-            actions.Add(Localized(LanMultiplayerClose, BlockiverseLocalization.Keys.CommonClose, "Close"));
-            return actions;
         }
 
         // Settings hub (§6.19, adapted to the VR action-menu layout): comfort, audio, and the

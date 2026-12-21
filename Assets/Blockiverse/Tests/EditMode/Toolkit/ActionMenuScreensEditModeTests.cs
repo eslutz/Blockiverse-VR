@@ -210,7 +210,7 @@ namespace Blockiverse.Tests.EditMode
             PauseScreenController controller = CreateScreen<PauseScreenController>();
             AttachFreshTree(controller);
             controller.ConfigureHost(host);
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: false, canOpenCreativeTools: false));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: false));
 
             var requested = new List<string>();
             menuController.ActionRequested += requested.Add;
@@ -339,18 +339,18 @@ namespace Blockiverse.Tests.EditMode
         public void MenuPushedBeforeAttachRendersOnAttach()
         {
             PauseScreenController controller = CreateScreen<PauseScreenController>();
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: true, canOpenCreativeTools: true));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: true));
 
             VisualElement root = AttachFreshTree(controller);
 
             Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("Paused"));
 
-            // 7. A "Screens" row briefly lived here (2026-08-25) as the guaranteed route into
+            // 6. A "Screens" row briefly lived here (2026-08-25) as the guaranteed route into
             // inventory, crafting, the shared crate and the block catalog, but the support grip
             // (formerly the Creative quick block menu's toggle) opens the same hub directly and
             // more reliably — reachable without pausing at all — so the pause row was retired
             // rather than kept as a second, weaker path to the identical destination.
-            Assert.That(root.Query<Button>().ToList(), Has.Count.EqualTo(7));
+            Assert.That(root.Query<Button>().ToList(), Has.Count.EqualTo(6));
         }
 
         [Test]
@@ -417,7 +417,7 @@ namespace Blockiverse.Tests.EditMode
 
             PauseScreenController controller = CreateScreen<PauseScreenController>();
             VisualElement root = AttachFreshTree(controller);
-            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canToggleMode: false, canOpenCreativeTools: false));
+            controller.SetActionMenu("Paused", MenuActions.PauseMenu(canOpenCreativeTools: false));
 
             Assert.That(root.Query<Button>().ToList()[0].text, Is.EqualTo("Continuar"));
         }

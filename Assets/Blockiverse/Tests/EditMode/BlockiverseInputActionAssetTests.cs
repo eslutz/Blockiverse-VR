@@ -11,6 +11,11 @@ namespace Blockiverse.Tests.EditMode
     {
         const string StickDeadzoneProcessor = "stickDeadzone(min=0.2,max=0.95)";
 
+        // Action names the asset must not carry. Nothing reads them, so they have no
+        // BlockiverseInputActionNames constant.
+        const string RetiredJumpAction = "Jump";
+        const string RetiredUndoAction = "Undo";
+
         [Test]
         public void InputActionAssetContainsM1ActionMaps()
         {
@@ -33,11 +38,11 @@ namespace Blockiverse.Tests.EditMode
             AssertControllerActions(asset, BlockiverseInputActionNames.LeftHandMap, "LeftHand");
             AssertControllerActions(asset, BlockiverseInputActionNames.RightHandMap, "RightHand");
             AssertAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, "<XRController>{LeftHand}/menuButton");
-            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Jump);
+            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredJumpAction);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Sprint);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Crouch);
-            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Undo);
+            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredUndoAction);
         }
 
         [Test]
@@ -48,9 +53,9 @@ namespace Blockiverse.Tests.EditMode
 
             AssertControllerRoleActions(asset, BlockiverseInputActionNames.LeftHandMap, "LeftHand");
             AssertControllerRoleActions(asset, BlockiverseInputActionNames.RightHandMap, "RightHand");
-            AssertNoAction(asset, BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.Jump);
-            AssertNoAction(asset, BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Jump);
-            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Jump);
+            AssertNoAction(asset, BlockiverseInputActionNames.LeftHandMap, RetiredJumpAction);
+            AssertNoAction(asset, BlockiverseInputActionNames.RightHandMap, RetiredJumpAction);
+            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredJumpAction);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Sprint);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Crouch);

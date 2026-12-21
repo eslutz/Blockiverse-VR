@@ -200,12 +200,17 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(menu.Router.AllowWorldInput, Is.False);
                 Assert.That(journal.Root.Q("bv-content").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                 Assert.That(rig.InConversation, Is.True);
+                var panelInput = Find<PanelInputConfiguration>();
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(1 << BlockiverseProject.ConversationLayerIndex),
+                    "A visit limits UI Toolkit panel input to the card's layer.");
                 FieldJournalPlayModeTests.CapturePanel("NPC-00-Meeting", journal);
                 Click(journal.Root, "Journal");
                 yield return null;
                 yield return null;
                 Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.False);
                 Assert.That(rig.InConversation, Is.False);
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask),
+                    "The Journal button keeps the panel open, so it must put the menu layers back.");
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
                 var presenter = Find<NpcWorldPresenter>();
@@ -377,6 +382,15 @@ namespace Blockiverse.Tests.PlayMode
                 sync.InspectNpc(nell.Id);
                 yield return null;
                 yield return null;
+                // A dialog stays on the menu layer. Raised over the card it has to lift both
+                // conversation masks, or nothing on screen answers the trigger.
+                Assert.That(rig.InConversation, Is.True);
+                menu.ShowError("Visit dialog");
+                Assert.That(rig.InConversation, Is.False);
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+                menu.DispatchAction(MenuActions.ErrorClose);
+                Assert.That(rig.InConversation, Is.True);
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(1 << BlockiverseProject.ConversationLayerIndex));
                 Click(journal.Root, "Ask");
                 yield return null;
                 yield return null;

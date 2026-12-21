@@ -286,7 +286,7 @@ namespace Blockiverse.UI
             // Cleared on the way back to the title, so a creative session cannot leave the
             // permission latched on for whatever world is loaded next.
             if (menuController != null)
-                menuController.ConfigurePauseMenuPermissions(canToggleMode: false, canOpenCreativeTools: false);
+                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: false);
 
             SetTransitionLocomotionBlocked(false);
             RefreshSaveList();
@@ -1154,17 +1154,11 @@ namespace Blockiverse.UI
             survivalSync.SetMode(creative ? PlayerModeState.Creative : PlayerModeState.Survival);
 
             // Without this the pause menu's Creative Tools entry can never appear: the permission
-            // flags default to false and ConfigurePauseMenuPermissions had no caller anywhere in
+            // flag defaults to false and ConfigurePauseMenuPermissions had no caller anywhere in
             // the project, so the whole screen -- weather, time of day, region tools -- shipped
             // unreachable.
-            //
-            // canToggleMode stays false deliberately. MenuActions.PauseToggleMode is not handled
-            // by this controller's HandleAction switch, so enabling it would ship a visible button
-            // that does nothing.
             if (menuController != null)
-                menuController.ConfigurePauseMenuPermissions(
-                    canToggleMode: false,
-                    canOpenCreativeTools: creative);
+                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: creative);
         }
 
         /// <summary>

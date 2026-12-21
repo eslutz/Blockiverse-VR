@@ -1,32 +1,15 @@
-using System.Collections.Generic;
 using Blockiverse.Core;
-using Blockiverse.UI.Toolkit;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Editor
 {
-    // UI Toolkit scene generation (ADR 0010).
-    //
-    // Two halves with different lifetimes, which is why the file reads as mixed:
-    //
-    //  * The INFRASTRUCTURE half — folders, the PanelSettings asset, XRUIToolkitManager and
-    //    PanelInputConfiguration, the stylesheet loaders and the panel-geometry constants — is
-    //    shipped. EnsureUiToolkitMenus (the menus partial) calls into it, and that runs from
-    //    Run() via EnsureBootScene.
-    //  * The PHASE 1 PROOF half — BootstrapUiToolkitProof / RemoveUiToolkitProof and everything
-    //    they build — is scaffolding reachable only from its own menu items. It has never been in
-    //    the committed Boot scene. It is kept for now because nine tests in
-    //    UiToolkitBootstrapEditModeTests hang off EnsureUiToolkitProofPanel, and one of them
-    //    (GeneratedConfigurationSatisfiesTheValidator) is the only place real generated objects
-    //    are fed through XrUiToolkitConfigurationValidator. Retiring the proof means re-pointing
-    //    those at EnsureUiToolkitMenus first.
-    //
-    // Constants used by BOTH halves live above the proof section, not inside it.
+    // UI Toolkit scene infrastructure (ADR 0010): folders, the PanelSettings asset,
+    // XRUIToolkitManager and PanelInputConfiguration, the stylesheet loader and the panel-geometry
+    // constants. EnsureUiToolkitMenus (the menus partial) calls into it, and that runs from Run()
+    // via EnsureBootScene.
     public static partial class BlockiverseProjectBootstrapper
     {
         public const string UiToolkitFolderPath = "Assets/Blockiverse/UI";
@@ -40,86 +23,29 @@ namespace Blockiverse.Editor
             UiToolkitStylesFolderPath + "/BlockiverseRuntimeTheme.tss";
         public const string TokensStyleSheetPath = UiToolkitStylesFolderPath + "/Tokens.uss";
         public const string BaseStyleSheetPath = UiToolkitStylesFolderPath + "/Base.uss";
-        public const string ProofDocumentPath =
-            UiToolkitDocumentsFolderPath + "/UiToolkitProofScreen.uxml";
 
-        public const string UiToolkitRootName = "Blockiverse UI Toolkit";
         public const string UiToolkitManagerName = "XR UI Toolkit Manager";
         public const string PanelInputConfigurationName = "Panel Input Configuration";
-        public const string UiToolkitProofPanelName = "UI Toolkit Proof Panel";
 
         // Physical size is derived, not authored: metres = worldSpaceSize / pixelsPerUnit * scale.
-        // 1000 x 700 px at 100 ppu and 0.1 scale is 1.00 m x 0.70 m, inside the 0.85-1.1 m target
-        // in the migration spec. Do NOT carry the uGUI Canvas scale constant (0.0013) across; it
-        // describes a different unit system and reproducing it here produces a panel of the wrong
-        // physical size that looks plausible in the editor.
+        // A 1000 px wide screen at 100 ppu and 0.1 scale is 1.00 m wide. Do NOT carry the uGUI
+        // Canvas scale constant (0.0013) across; it describes a different unit system and
+        // reproducing it here produces a panel of the wrong physical size that looks plausible in
+        // the editor.
         public const float UiToolkitPixelsPerUnit = 100f;
         public const float UiToolkitPanelScale = 0.1f;
-        public const float UiToolkitPanelWidthPixels = 1000f;
-        public const float UiToolkitPanelHeightPixels = 700f;
 
         // 0.01 local units — one millimetre at the 0.1 panel scale. Every generated menu panel's
-        // box collider uses this (EnsureUiToolkitScreenPanel in the menus partial), so it is
-        // shipped geometry, not proof scaffolding, and must not move back down into the proof
-        // section below. The reasoning is from the proof: the XRI sample ships a zero-depth
-        // collider, but its collider backs a poke filter rather than a ray, and a degenerate PhysX
-        // box was an unnecessary risk to take on the one thing the proof existed to establish — if
-        // zero depth works, a millimetre works too.
+        // box collider uses this (EnsureUiToolkitScreenPanel in the menus partial). The XRI sample
+        // ships a zero-depth collider, but its collider backs a poke filter rather than a ray, and
+        // a degenerate PhysX box is an unnecessary risk — if zero depth works, a millimetre works
+        // too.
         const float UiToolkitPanelColliderDepth = 0.01f;
 
         // Quest is memory-constrained and this project's UI iconography is small. 2048 is a
         // starting point reasoned from Unity's mobile guidance, not measured — the XRI sample ships
         // 4096. Revisit with the UI Toolkit Debugger's atlas view once real screens exist.
         public const int UiToolkitMaxAtlasSize = 2048;
-
-        // ---- Phase 1 proof scaffolding (see the file header) ----
-
-        // Placement mirrored the routed uGUI menus closely enough to be comparable in headset:
-        // 1.2 m forward, centre 0.2 m below a 1.6 m standing eye height.
-        static readonly Vector3 UiToolkitProofPanelPosition = new(0f, 1.4f, 1.2f);
-
-        [MenuItem("Blockiverse/UI Toolkit/Bootstrap Phase 1 Proof")]
-        public static void BootstrapUiToolkitProof()
-        {
-            EnsureUiToolkitFolders();
-            PanelSettings panelSettings = EnsureMenuWorldSpacePanelSettings();
-
-            Scene scene = EditorSceneManager.OpenScene(
-                BlockiverseProject.BootScenePath, OpenSceneMode.Single);
-
-            GameObject root = EnsureUiToolkitRoot(scene);
-            EnsureUiToolkitInfrastructure(root);
-            EnsureUiToolkitProofPanel(root, panelSettings);
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, BlockiverseProject.BootScenePath);
-            AssetDatabase.SaveAssets();
-
-            BlockiverseLog.Info(
-                BlockiverseLogCategory.Bootstrap,
-                "UI Toolkit Phase 1 proof scaffolding written to the Boot scene. " +
-                "This is scaffolding: remove it with Blockiverse/UI Toolkit/Remove Phase 1 Proof " +
-                "before shipping.");
-        }
-
-        [MenuItem("Blockiverse/UI Toolkit/Remove Phase 1 Proof")]
-        public static void RemoveUiToolkitProof()
-        {
-            Scene scene = EditorSceneManager.OpenScene(
-                BlockiverseProject.BootScenePath, OpenSceneMode.Single);
-
-            GameObject root = FindRootGameObject(scene, UiToolkitRootName);
-
-            if (root != null)
-                Object.DestroyImmediate(root);
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, BlockiverseProject.BootScenePath);
-
-            BlockiverseLog.Info(
-                BlockiverseLogCategory.Bootstrap,
-                "UI Toolkit Phase 1 proof scaffolding removed from the Boot scene.");
-        }
 
         public static void EnsureUiToolkitFolders()
         {
@@ -165,7 +91,7 @@ namespace Blockiverse.Editor
                 BlockiverseLog.Warning(
                     BlockiverseLogCategory.Bootstrap,
                     $"UI Toolkit runtime theme missing at {RuntimeThemePath}. Every control will " +
-                    "render unstyled. Check the .tss imported before judging the proof panel.");
+                    "render unstyled. Check the .tss imported before judging any panel.");
             }
 
             settings.themeStyleSheet = theme;
@@ -198,7 +124,7 @@ namespace Blockiverse.Editor
             // Written for explicitness only. It already defaults to true, and under
             // ColliderUpdateMode.Keep it is never consulted — UIDocument reads it only when it
             // creates a collider itself. The trigger flag that actually matters is the one set on
-            // the BoxCollider in EnsureUiToolkitProofPanel.
+            // the BoxCollider in EnsureUiToolkitScreenPanel.
             SetSerializedBoolOrWarn(serialized, "m_ColliderIsTrigger", true);
             // m_PixelsPerUnit is declared `float32` in PanelSettings, so writing it through
             // SerializedProperty.intValue does not land. Today the constant happens to equal the
@@ -209,24 +135,8 @@ namespace Blockiverse.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static GameObject EnsureUiToolkitRoot(Scene scene)
-        {
-            GameObject root = EnsureSingleRootGameObject(scene, UiToolkitRootName);
-
-            if (root == null)
-            {
-                root = new GameObject(UiToolkitRootName);
-                SceneManager.MoveGameObjectToScene(root, scene);
-            }
-
-            root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            root.transform.localScale = Vector3.one;
-            return root;
-        }
-
         // The two scene-wide requirements from XRI's world-space UI Toolkit documentation. Both are
-        // inert without a UIDocument, which is why they are safe to add beside the existing uGUI
-        // menus — but "safe" here is reasoned, and confirming it is part of what the proof is for.
+        // inert without a UIDocument.
         public static void EnsureUiToolkitInfrastructure(GameObject root)
         {
             GameObject managerObject = EnsureChild(root.transform, UiToolkitManagerName);
@@ -248,116 +158,6 @@ namespace Blockiverse.Editor
             EditorUtility.SetDirty(configuration);
         }
 
-        public static UiToolkitProofPanel EnsureUiToolkitProofPanel(
-            GameObject root,
-            PanelSettings panelSettings)
-        {
-            GameObject panelObject = EnsureChild(root.transform, UiToolkitProofPanelName);
-
-            // The collider must sit on BlockiverseInteractable. The XRI sample uses Unity layer 5
-            // (UI), but this project's ray interactors raycast against
-            // BlockiverseProject.VrUiRaycastLayerMask only — a panel on layer 5 renders perfectly
-            // and cannot be pointed at.
-            panelObject.layer = BlockiverseProject.InteractionLayerIndex;
-            panelObject.transform.localPosition = UiToolkitProofPanelPosition;
-            panelObject.transform.localRotation = Quaternion.identity;
-            panelObject.transform.localScale = Vector3.one * UiToolkitPanelScale;
-
-            UIDocument document = EnsureComponent<UIDocument>(panelObject);
-            document.panelSettings = panelSettings;
-            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ProofDocumentPath);
-
-            if (tree == null)
-            {
-                // Silence here is the worst outcome: UIDocument still builds a rootVisualElement
-                // from a null source asset, so the panel attaches, reports "ready" through every
-                // counter, and renders a blank rectangle with nothing logged anywhere.
-                BlockiverseLog.Error(
-                    BlockiverseLogCategory.Bootstrap,
-                    $"UI Toolkit proof document missing at {ProofDocumentPath}. The panel will " +
-                    "render blank while reporting itself healthy. Check the .uxml imported.");
-            }
-
-            document.visualTreeAsset = tree;
-            document.worldSpaceSizeMode = WorldSpaceSizeMode.Fixed;
-            document.worldSpaceSize = new Vector2(UiToolkitPanelWidthPixels, UiToolkitPanelHeightPixels);
-
-            // Pivot.Center rather than the sample's TopLeft, so the panel is centred on its
-            // transform and the collider needs no compensating offset. Unlike PanelSettings'
-            // collider fields, this one has a public setter.
-            document.pivot = Pivot.Center;
-
-            // Local units, because the transform scale is applied on top:
-            // 1000 px / 100 ppu = 10 local units -> 1.0 m at 0.1 scale.
-            var collider = EnsureComponent<BoxCollider>(panelObject);
-            collider.size = new Vector3(
-                UiToolkitPanelWidthPixels / UiToolkitPixelsPerUnit,
-                UiToolkitPanelHeightPixels / UiToolkitPixelsPerUnit,
-                UiToolkitPanelColliderDepth);
-            collider.center = Vector3.zero;
-
-            // Trigger, so XRI's "collect colliders from children" behaviour on any future parent
-            // interactable does not adopt this one as a grab surface.
-            collider.isTrigger = true;
-
-            UiToolkitProofPanel proof = EnsureComponent<UiToolkitProofPanel>(panelObject);
-            ConfigureProofPanelReferences(proof, collider);
-
-            EditorUtility.SetDirty(document);
-            EditorUtility.SetDirty(proof);
-            return proof;
-        }
-
-        // Stylesheets are assigned here rather than through a UXML <Style> element: that element
-        // encodes the target asset's GUID and fileID, neither of which exists before Unity imports
-        // the sheet, so a hand-authored reference cannot be written ahead of the first import.
-        // Tokens must precede Base — Base reads Tokens' custom properties.
-        static void ConfigureProofPanelReferences(UiToolkitProofPanel proof, Collider panelCollider)
-        {
-            var serialized = new SerializedObject(proof);
-
-            SerializedProperty sheets = serialized.FindProperty("styleSheets");
-
-            if (sheets != null)
-            {
-                // Resolve everything BEFORE clearing. Clearing first and then bailing on a missing
-                // asset destroys a previously good list and commits the damage to the scene — and a
-                // re-run at a moment when the .uss is mid-import is exactly when that happens.
-                var resolved = new List<StyleSheet>(2);
-
-                if (TryLoadStyleSheet(TokensStyleSheetPath, out StyleSheet tokens))
-                    resolved.Add(tokens);
-
-                if (TryLoadStyleSheet(BaseStyleSheetPath, out StyleSheet baseSheet))
-                    resolved.Add(baseSheet);
-
-                if (resolved.Count == 2)
-                {
-                    sheets.ClearArray();
-
-                    for (int i = 0; i < resolved.Count; i++)
-                    {
-                        sheets.InsertArrayElementAtIndex(i);
-                        sheets.GetArrayElementAtIndex(i).objectReferenceValue = resolved[i];
-                    }
-                }
-                else
-                {
-                    BlockiverseLog.Warning(
-                        BlockiverseLogCategory.Bootstrap,
-                        $"Only {resolved.Count} of 2 UI Toolkit stylesheets loaded; leaving the " +
-                        "existing serialized list untouched rather than replacing it with a short one.");
-                }
-            }
-
-            SerializedProperty colliderProperty = serialized.FindProperty("panelCollider");
-
-            if (colliderProperty != null)
-                colliderProperty.objectReferenceValue = panelCollider;
-
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
         static bool TryLoadStyleSheet(string path, out StyleSheet sheet)
         {
             sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>(path);
@@ -367,7 +167,7 @@ namespace Blockiverse.Editor
 
             BlockiverseLog.Warning(
                 BlockiverseLogCategory.Bootstrap,
-                $"UI Toolkit stylesheet missing at {path}; the proof panel would render unstyled.");
+                $"UI Toolkit stylesheet missing at {path}; the panel would render unstyled.");
             return false;
         }
 

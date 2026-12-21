@@ -122,7 +122,6 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(prefab.GetComponentInChildren<InteractableUIMirror>(includeInactive: true), Is.Null,
                 "Gameplay menus should receive XRI UI rays directly instead of through composition-layer mirroring.");
             Assert.That(prefab.GetComponentInChildren<TexturesExtension>(includeInactive: true), Is.Null);
-            Assert.That(prefab.GetComponentInChildren<BlockiverseCompositionMenuCursor>(includeInactive: true), Is.Null);
 
             int interactionLayerIndex = LayerMask.NameToLayer(InteractionLayerName);
             Assert.That(interactionLayerIndex, Is.EqualTo(InteractionLayerIndex));

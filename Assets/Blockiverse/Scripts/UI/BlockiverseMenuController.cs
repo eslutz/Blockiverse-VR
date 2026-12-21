@@ -73,7 +73,6 @@ namespace Blockiverse.UI
 
         bool latestSaveExists;
         bool anySaveExists;
-        bool pauseCanToggleMode;
         bool pauseCanOpenCreativeTools;
 
         public event Action<string> ActionRequested;
@@ -274,15 +273,14 @@ namespace Blockiverse.UI
             bool canSave = !InMultiplayerGameplay ||
                 (networkSession != null && networkSession.CurrentMode == NetworkSessionMode.Host);
             IReadOnlyList<MenuAction> actions = MenuActions.PauseMenu(
-                pauseCanToggleMode, pauseCanOpenCreativeTools, CanQuit(), canSave,
+                pauseCanOpenCreativeTools, CanQuit(), canSave,
                 showLan: InMultiplayerGameplay && QuestInvites.Platform?.Eligible == true);
             frontend?.SetActionMenu(MenuActions.PauseScreen, pauseTitle, actions);
         }
 
         // Lets the world-session layer reflect the active world's permissions in the pause menu.
-        public void ConfigurePauseMenuPermissions(bool canToggleMode, bool canOpenCreativeTools)
+        public void ConfigurePauseMenuPermissions(bool canOpenCreativeTools)
         {
-            pauseCanToggleMode = canToggleMode;
             pauseCanOpenCreativeTools = canOpenCreativeTools;
             RefreshPauseMenu();
         }
@@ -336,6 +334,7 @@ namespace Blockiverse.UI
                 inputRig.HotbarPreviousPressed.RemoveListener(OnHotbarPreviousPressed);
             }
 
+            RestrictPanelInput(false);
             vitalsRuntime = null;
             survivalSync = null;
             inputRig = null;
@@ -591,9 +590,6 @@ namespace Blockiverse.UI
                     else
                         ActionRequested?.Invoke(actionId);
                     break;
-                case MenuActions.PauseToggleMode:
-                    ActionRequested?.Invoke(actionId);
-                    break;
                 case MenuActions.PauseCreativeTools:
                     // The Creative Tools screen has a registered screen and close route but the
                     // menu rework dropped its push; restore it so the pause-menu entry opens the
@@ -817,6 +813,7 @@ namespace Blockiverse.UI
             runtimeState.Publish(effectivePause, router.AllowWorldInput,
                 sessionController != null && !sessionController.HasActiveSession && !IsMultiplayerSessionLive);
             ApplyLocomotionSuppression();
+            RestrictPanelInput(Conversing);
             if (!HasConfirmModalOpen())
                 confirmCallback = null;
 
@@ -835,11 +832,47 @@ namespace Blockiverse.UI
             // in both. Block editing remains gated by AllowWorldInput while a menu has focus.
             // Only the world-loading transition (rig being repositioned) blocks locomotion.
             if (inputRig is IConversationInput conversation)
-                conversation.InConversation = router.ActiveScreen.ScreenId == MenuActions.PeopleScreen &&
-                    !router.ActiveScreen.PauseGame;
+                conversation.InConversation = Conversing;
             bool isWorldLoading = string.Equals(router.ActiveScreen.ScreenId, MenuActions.WorldLoadingScreen, StringComparison.Ordinal);
             if (!isWorldLoading)
                 inputRig.LocomotionSuppressed = false;
+        }
+
+        // Dialogs stay on the menu layer, so one raised over the visit card lifts the
+        // conversation limits until it closes.
+        bool Conversing => router.ActiveScreen.ScreenId == MenuActions.PeopleScreen &&
+            !router.ActiveScreen.PauseGame && !router.HasModal;
+
+        UnityEngine.UIElements.PanelInputConfiguration visitPanelInput;
+        LayerMask menuPanelLayers;
+
+        // UI Toolkit raycasts on its own, with the panel input layers and not the rig's ray
+        // mask. Left alone it never sees the visit card on the conversation layer, and with
+        // that layer merely added a resident standing in front of the card still takes the
+        // press. Only the enabled configuration is in force, and writing to any other one
+        // replaces the live settings with its own.
+        void RestrictPanelInput(bool toConversation)
+        {
+            bool restricted = visitPanelInput != null && visitPanelInput.isActiveAndEnabled;
+            if (restricted && toConversation)
+                return;
+
+            if (restricted)
+                visitPanelInput.interactionLayers = menuPanelLayers;
+            visitPanelInput = null;
+            if (!toConversation)
+                return;
+
+            foreach (var candidate in BlockiverseSceneLookup.FindAll<UnityEngine.UIElements.PanelInputConfiguration>())
+            {
+                if (!candidate.isActiveAndEnabled)
+                    continue;
+
+                visitPanelInput = candidate;
+                menuPanelLayers = candidate.interactionLayers;
+                candidate.interactionLayers = 1 << BlockiverseProject.ConversationLayerIndex;
+                break;
+            }
         }
 
         Pose titleMenuPose;

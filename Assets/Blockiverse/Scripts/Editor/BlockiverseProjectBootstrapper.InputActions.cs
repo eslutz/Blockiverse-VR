@@ -348,11 +348,8 @@ namespace Blockiverse.Editor
                     gameplayMap,
                     BlockiverseInputActionNames.Menu,
                     "<XRController>{LeftHand}/menuButton");
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.Jump);
                 RemoveAction(gameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
                 RemoveAction(gameplayMap, BlockiverseInputActionNames.Sprint);
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.Undo);
-                RemoveActionBinding(gameplayMap, BlockiverseInputActionNames.HeightReset, "<XRController>{LeftHand}/primaryButton");
                 EditorUtility.SetDirty(asset);
             }
             finally
@@ -383,7 +380,6 @@ namespace Blockiverse.Editor
 
         static void EnsureControllerMapSchema(InputActionMap map, string controllerPath)
         {
-            RemoveAction(map, BlockiverseInputActionNames.Jump);
             EnsureButtonAction(map, BlockiverseInputActionNames.PrimaryButton, $"{controllerPath}/primaryButton");
             EnsureButtonAction(map, BlockiverseInputActionNames.SecondaryButton, $"{controllerPath}/secondaryButton");
             EnsureButtonAction(map, BlockiverseInputActionNames.Sprint, $"{controllerPath}/thumbstickClicked");

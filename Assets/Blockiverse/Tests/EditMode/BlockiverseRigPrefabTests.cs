@@ -160,6 +160,11 @@ namespace Blockiverse.Tests.EditMode
 
         const string ControllerRayOriginName = "Ray Origin";
 
+        // Action names the asset must not carry. Nothing reads them, so they have no
+        // BlockiverseInputActionNames constant.
+        const string RetiredJumpAction = "Jump";
+        const string RetiredUndoAction = "Undo";
+
         [Test]
         public void ShortPointerPreservesInteractionReach()
         {
@@ -839,7 +844,7 @@ namespace Blockiverse.Tests.EditMode
             InputActionMap gameplayMap = inputRig.InputActions.FindActionMap(BlockiverseInputActionNames.GameplayMap, throwIfNotFound: false);
             Assert.That(gameplayMap, Is.Not.Null);
 
-            Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Jump, throwIfNotFound: false), Is.Null,
+            Assert.That(gameplayMap.FindAction(RetiredJumpAction, throwIfNotFound: false), Is.Null,
                 "Jump should be resolved from the dominant controller map.");
             Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.BlockEditingToggle, throwIfNotFound: false), Is.Null,
                 "Block editing toggle should be resolved from the dominant controller map.");
@@ -847,7 +852,7 @@ namespace Blockiverse.Tests.EditMode
                 "Sprint should be resolved from the support controller map.");
             Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Crouch, throwIfNotFound: false), Is.Null,
                 "Crouch should be resolved from the dominant controller map.");
-            Assert.That(gameplayMap.FindAction(BlockiverseInputActionNames.Undo, throwIfNotFound: false), Is.Null,
+            Assert.That(gameplayMap.FindAction(RetiredUndoAction, throwIfNotFound: false), Is.Null,
                 "Undo must not have a controller button.");
 
             // Teleport Mode on both hands must be thumbstick-based, not a hardware button.
@@ -857,7 +862,7 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(map, Is.Not.Null, $"{mapName} must exist.");
                 string handUsage = mapName == BlockiverseInputActionNames.LeftHandMap ? "LeftHand" : "RightHand";
                 AssertControllerRoleActions(map, handUsage);
-                Assert.That(map.FindAction(BlockiverseInputActionNames.Jump, throwIfNotFound: false), Is.Null,
+                Assert.That(map.FindAction(RetiredJumpAction, throwIfNotFound: false), Is.Null,
                     $"{mapName}/Jump is stale; JumpProvider should read the dominant controller primary button.");
                 InputAction teleportMode = map.FindAction(BlockiverseInputActionNames.TeleportMode, throwIfNotFound: false);
                 InputAction teleportSelect = map.FindAction(BlockiverseInputActionNames.TeleportSelect, throwIfNotFound: false);
@@ -1026,7 +1031,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(continuousMove.enabled, Is.True);
                 Assert.That(gravity.useGravity, Is.True);
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
 
                 flight.SetFlightActive(true);
 
@@ -1047,16 +1051,6 @@ namespace Blockiverse.Tests.EditMode
                 // useGravity, which GravityProvider re-asserts on every comfort change.
                 Assert.That(flight.GravityLockHeld, Is.True);
                 Assert.That(jump.enabled, Is.False, "Jump/A is the ascend verb while flying.");
-                // INVERTED 2026-08-24 on Eric's report. This used to assert True, and the earlier
-                // reasoning ("both sticks should keep turning available") was wrong in a way that
-                // was easy to miss: each hand's Move and Turn actions are bound to that hand's
-                // SAME physical thumbstick, so wiring the off hand's Turn action in as well as the
-                // dominant hand's meant the off hand's stick fed the move provider AND a turn
-                // provider from one input -- pushing it forward moved him and turned him at once.
-                // Flight keeps the ordinary split: dominant hand turns, the other hand only
-                // translates.
-                Assert.That(inputRig.TurnWithBothHands, Is.False,
-                    "The motion stick must only translate -- see BlockiverseCreativeFlightController.ApplyProviderState.");
 
                 flight.SetFlightActive(false);
 
@@ -1065,7 +1059,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(flight.GravityLockHeld, Is.False,
                     "Leaving flight must release the lock, or the player hangs in mid-air on the ground.");
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
 
                 flight.SetFlightActive(true);
 
@@ -1083,7 +1076,6 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(flight.GravityLockHeld, Is.False,
                     "Dropping out of creative mode must release the lock like any other exit path.");
                 Assert.That(jump.enabled, Is.True);
-                Assert.That(inputRig.TurnWithBothHands, Is.False);
             }
             finally
             {
@@ -1134,105 +1126,12 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void CreativeFlightMovementUsesAimOnlyWhileJumpHeld()
-        {
-            Vector3 displacement = BlockiverseCreativeFlightController.ComputeFlightDisplacement(
-                new Vector3(0.0f, 0.25f, 1.0f),
-                moveHeld: true,
-                deltaSeconds: 0.5f);
-            Vector3 expectedDirection = new Vector3(0.0f, 0.25f, 1.0f).normalized;
-
-            Assert.That(displacement.normalized.x, Is.EqualTo(expectedDirection.x).Within(0.001f));
-            Assert.That(displacement.normalized.y, Is.EqualTo(expectedDirection.y).Within(0.001f));
-            Assert.That(displacement.normalized.z, Is.EqualTo(expectedDirection.z).Within(0.001f));
-            Assert.That(displacement.magnitude, Is.EqualTo(BlockiverseCreativeFlightController.FlightSpeedBlocksPerSecond * 0.5f).Within(0.001f));
-
-            Vector3 idle = BlockiverseCreativeFlightController.ComputeFlightDisplacement(Vector3.forward, moveHeld: false, deltaSeconds: 1.0f);
-
-            Assert.That(idle, Is.EqualTo(Vector3.zero));
-        }
-
-        [Test]
-        public void CreativeFlightMovementUsesDominantHandAim()
-        {
-            var rigObject = new GameObject("Creative Flight Dominant Rig");
-            var settingsObject = new GameObject("Creative Flight Comfort Settings");
-
-            try
-            {
-                Transform cameraOffset = new GameObject("Camera Offset").transform;
-                cameraOffset.SetParent(rigObject.transform, false);
-
-                // Flight travels along the ray origin (the pointing axis the rays use), not the
-                // grip-posed controller transform. Controllers point elsewhere so a regression
-                // that reads the controller transform fails this test.
-                Transform leftController = new GameObject("Left Controller").transform;
-                leftController.SetParent(cameraOffset, false);
-                leftController.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-
-                Transform rightController = new GameObject("Right Controller").transform;
-                rightController.SetParent(cameraOffset, false);
-                rightController.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-
-                Transform leftRayOrigin = new GameObject("Ray Origin").transform;
-                leftRayOrigin.SetParent(leftController, false);
-                leftRayOrigin.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
-
-                Transform rightRayOrigin = new GameObject("Ray Origin").transform;
-                rightRayOrigin.SetParent(rightController, false);
-                rightRayOrigin.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
-
-                var comfortSettings = settingsObject.AddComponent<BlockiverseComfortSettings>();
-                var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
-                inputRig.ConfigureLocomotion(
-                    teleport: null,
-                    snapTurn: null,
-                    reset: null,
-                    settings: comfortSettings);
-
-                var flight = rigObject.AddComponent<BlockiverseCreativeFlightController>();
-                flight.Configure(inputRig);
-
-                MethodInfo resolveForward = typeof(BlockiverseCreativeFlightController).GetMethod(
-                    "ResolveFlightForward",
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                Assert.That(resolveForward, Is.Not.Null, "Creative flight should resolve travel direction from the current dominant controller.");
-
-                comfortSettings.DominantHand = BlockiverseControllerRole.Left;
-                Vector3 leftForward = (Vector3)resolveForward.Invoke(flight, null);
-
-                comfortSettings.DominantHand = BlockiverseControllerRole.Right;
-                Vector3 rightForward = (Vector3)resolveForward.Invoke(flight, null);
-
-                Assert.That(leftForward.x, Is.EqualTo(-1.0f).Within(0.001f));
-                Assert.That(rightForward.x, Is.EqualTo(1.0f).Within(0.001f));
-            }
-            finally
-            {
-                Object.DestroyImmediate(rigObject);
-                Object.DestroyImmediate(settingsObject);
-            }
-        }
-
-        [Test]
         public void CreativeFlightSprintUsesCanonicalSprintSpeed()
         {
-            MethodInfo sprintFlightMethod = typeof(BlockiverseCreativeFlightController).GetMethod(
-                nameof(BlockiverseCreativeFlightController.ComputeFlightDisplacement),
-                new[] { typeof(Vector3), typeof(bool), typeof(bool), typeof(float) });
-
-            Assert.That(sprintFlightMethod, Is.Not.Null, "Creative flight should accept sprint state when computing displacement.");
-
-            Vector3 sprint = (Vector3)sprintFlightMethod.Invoke(null, new object[]
-            {
-                Vector3.forward,
-                true,
-                true,
-                0.5f,
-            });
-
-            Assert.That(sprint.normalized, Is.EqualTo(Vector3.forward));
-            Assert.That(sprint.magnitude, Is.EqualTo(2.2f).Within(0.001f));
+            Assert.That(BlockiverseCreativeFlightController.SprintFlightSpeedBlocksPerSecond, Is.EqualTo(4.4f).Within(0.001f));
+            Assert.That(
+                BlockiverseCreativeFlightController.ResolveVerticalTarget(riseHeld: true, sinkHeld: false, sprintActive: true),
+                Is.EqualTo(4.4f).Within(0.001f));
         }
 
         [Test]

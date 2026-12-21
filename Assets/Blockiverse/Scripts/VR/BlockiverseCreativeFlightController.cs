@@ -44,10 +44,6 @@ namespace Blockiverse.VR
         SceneBinding<MultiplayerSurvivalSync> syncBinding;
         BlockiverseGaitCycle gaitCycle;
         [SerializeField] bool flightEnabledDefault;
-        [SerializeField] Transform dominantHandAimSource;
-
-        Transform cachedLeftHandAimSource;
-        Transform cachedRightHandAimSource;
 
         bool hasExplicitFlightState;
         bool requestedFlightActive;
@@ -94,7 +90,6 @@ namespace Blockiverse.VR
 
                 gaitCycle = null;
                 inputRig = rig;
-                ClearCachedAimSources();
             }
 
             if (manager != null)
@@ -192,33 +187,13 @@ namespace Blockiverse.VR
             secondsSincePreviousPress >= 0.0f &&
             secondsSincePreviousPress <= DoubleClickWindowSeconds;
 
-        public static Vector3 ComputeFlightDisplacement(Vector3 aimForward, bool moveHeld, float deltaSeconds)
-        {
-            return ComputeFlightDisplacement(aimForward, moveHeld, sprintActive: false, deltaSeconds);
-        }
-
-        public static Vector3 ComputeFlightDisplacement(Vector3 aimForward, bool moveHeld, bool sprintActive, float deltaSeconds)
-        {
-            if (!moveHeld || deltaSeconds <= 0.0f)
-                return Vector3.zero;
-
-            if (aimForward.sqrMagnitude <= 0.0001f)
-                return Vector3.zero;
-
-            float speed = sprintActive ? SprintFlightSpeedBlocksPerSecond : FlightSpeedBlocksPerSecond;
-            return aimForward.normalized * speed * deltaSeconds;
-        }
-
         void DiscoverDependencies()
         {
             if (inputRig == null)
             {
                 BlockiverseInputRig discoveredRig = GetComponent<BlockiverseInputRig>() ?? GetComponentInParent<BlockiverseInputRig>();
                 if (discoveredRig != null)
-                {
                     inputRig = discoveredRig;
-                    ClearCachedAimSources();
-                }
             }
 
             if (!Application.isPlaying)
@@ -422,64 +397,6 @@ namespace Blockiverse.VR
             return inputRig != null ? inputRig.ResolveJumpActionForCurrentControls() : null;
         }
 
-        Vector3 ResolveFlightForward()
-        {
-            Transform aim = ResolveDominantHandAimSource();
-            Vector3 forward = aim != null ? aim.forward : transform.forward;
-            return forward.sqrMagnitude > 0.0001f ? forward.normalized : Vector3.forward;
-        }
-
-        Transform ResolveDominantHandAimSource()
-        {
-            if (dominantHandAimSource != null)
-                return dominantHandAimSource;
-
-            BlockiverseControllerRole hand = inputRig != null
-                ? inputRig.ActiveToolHand
-                : BlockiverseControllerRole.Right;
-
-            return hand == BlockiverseControllerRole.Left
-                ? ResolveLeftHandAimSource()
-                : ResolveRightHandAimSource();
-        }
-
-        Transform ResolveLeftHandAimSource()
-        {
-            if (cachedLeftHandAimSource == null)
-                cachedLeftHandAimSource = ResolveControllerAimSource("Left Controller");
-
-            return cachedLeftHandAimSource;
-        }
-
-        Transform ResolveRightHandAimSource()
-        {
-            if (cachedRightHandAimSource == null)
-                cachedRightHandAimSource = ResolveControllerAimSource("Right Controller");
-
-            return cachedRightHandAimSource;
-        }
-
-        // Flight travels along where the controller POINTS, which is the ray origin the pointer
-        // rays use — NOT the controller transform, whose forward is the OpenXR grip pose running
-        // up the handle (holding the controller level would fly the player straight up).
-        //
-        // Returns null until the rig has built the ray origin; ResolveFlightForward falls back to
-        // the rig forward for that frame rather than caching a grip-posed source, which would
-        // leave flight 90 degrees off for the rest of the session.
-        Transform ResolveControllerAimSource(string controllerName)
-        {
-            Transform root = inputRig != null ? inputRig.transform : transform;
-            Transform cameraOffset = root.Find("Camera Offset");
-            Transform controller = cameraOffset != null ? cameraOffset.Find(controllerName) : null;
-            return controller != null ? controller.Find("Ray Origin") : null;
-        }
-
-        void ClearCachedAimSources()
-        {
-            cachedLeftHandAimSource = null;
-            cachedRightHandAimSource = null;
-        }
-
         void ApplyProviderState(bool active)
         {
             if (inputRig == null)
@@ -489,16 +406,13 @@ namespace Blockiverse.VR
             providerStateInitialized = true;
             lastProviderActive = active;
 
-            // NOT TurnWithBothHands. This used to force it on for flight, which sounds harmless
-            // ("both sticks can turn") but is not what it does: each hand's Move and Turn actions
-            // are bound to that SAME physical thumbstick (BlockiverseInputActions.inputactions,
-            // XRI LeftHand/RightHand — both actions read <XRController>{hand}/thumbstick).
-            // TurnWithBothHands wires the OFF hand's Turn action in as well as the dominant
-            // hand's, so the off hand's stick fed BOTH the move provider and a turn provider from
-            // the same physical input — pushing it forward moved you AND turned you at once.
-            // Eric's report (2026-08-24): the flight motion stick was also turning him. Leaving
-            // this false keeps flight on the ordinary split — dominant hand turns, off hand only
-            // translates — which is what "old flight mapping" mixed together.
+            // Flight keeps the ordinary turn split: the dominant hand turns, the off hand only
+            // translates. Do not wire the off hand's Turn action in for flight ("both sticks can
+            // turn"): each hand's Move and Turn actions are bound to that SAME physical thumbstick
+            // (BlockiverseInputActions.inputactions, XRI LeftHand/RightHand — both actions read
+            // <XRController>{hand}/thumbstick), so the off hand's stick would feed BOTH the move
+            // provider and a turn provider from the same physical input — pushing it forward moved
+            // you AND turned you at once (Eric's report, 2026-08-24).
             inputRig.CreativeFlightLocomotionActive = active;
 
             // Flight moves the rig without walking, and its ground-skimming still reads as

@@ -36,7 +36,6 @@ namespace Blockiverse.UI
 
             public const string PauseResume = "ui.action.pause.resume";
 public const string PauseSaveGame = "ui.action.pause.save_game";
-            public const string PauseToggleMode = "ui.action.pause.toggle_mode";
             public const string PauseCreativeTools = "ui.action.pause.creative_tools";
             public const string PauseSettings = "ui.action.pause.settings";
             public const string PauseReturnToTitle = "ui.action.pause.return_to_title";
