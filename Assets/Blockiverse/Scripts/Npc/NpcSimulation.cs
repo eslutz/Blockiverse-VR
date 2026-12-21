@@ -32,7 +32,10 @@ namespace Blockiverse.Npc
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
-        readonly BlockPosition camp, village, market, yard, cellar, inn, landing, dock, pack;
+        readonly BlockPosition camp, village, market, yard, cellar, inn, landing, dock, pack, reedwater;
+        // Medium and larger worlds have a harbour town. Tess, Ben and the
+        // Pondkeeper live there; on small worlds they keep Mossroot's pier.
+        readonly bool harbour;
         public bool Wet { get; set; }
         public bool Storm { get; set; }
         readonly Dictionary<BlockPosition, int> reservations = new();
@@ -71,6 +74,8 @@ namespace Blockiverse.Npc
             landing = Site(WorldSites.Landing, village);
             dock = Site(WorldSites.Dock, market);
             pack = Site(WorldSites.LostPack, market);
+            harbour = sites.TryFind(WorldSites.Reedwater, out reedwater);
+            if (!harbour) reedwater = village;
             cellar = FindCellar();
             if (save == null) return;
             if (!save.IsValid(world.Bounds)) throw new ArgumentException("Invalid NPC snapshot.", nameof(save));
@@ -337,7 +342,7 @@ namespace Blockiverse.Npc
             Add(NpcKind.Mara, Offset(inn, 1, 0, 3));
             Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
             Add(NpcKind.Tess, landing);
-            Add(NpcKind.Ben, dock);
+            Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
             // One post per trade. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
             Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));

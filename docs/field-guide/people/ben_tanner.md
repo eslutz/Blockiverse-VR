@@ -14,7 +14,7 @@ A lean frame, blunt brown hair, a gray neckerchief and a canvas roll of neatly t
 
 ## Where to find them
 
-Wetland docks and Glassway. Inspects the Mossroot landing in the morning, then works on the Glassway docks.
+The landing pier and Glassway dock. Inspects the landing pier in the morning, then works on the Glassway dock.
 
 ## What they offer
 

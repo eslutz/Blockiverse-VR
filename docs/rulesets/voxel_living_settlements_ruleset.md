@@ -24,6 +24,24 @@ The Survival terrain pass produces `WorldSites` beside the voxel baseline. At le
 
 Gold diamonds disappear individually as players place glowwicks, lumen lamps, campfires or spark flares near their markers. Generated lights, carried items and flooded wicks give no objective credit. The red hearth marker and blue survey marker identify the correct ruins. The host routes restoration through block mutation authority. Every trade and turn-in checks the inventory before applying its changes. Each player claims each story reward once.
 
+### Towns
+
+A world has up to five towns, generated from the seed with roads between them:
+
+| Town | Id | Character | Who works there |
+| --- | --- | --- | --- |
+| Wickkeeper Camp | `wickkeeper_camp` | Starter camp near spawn | Nell, Kate (road warden), Lamptender |
+| Mossroot Village | `mossroot_village` | Farming and gardens | Della, Caretaker, Baker |
+| Glassway Market | `glassway_market` | Trade, the inn and the brine dock | Bram, Clara, Mara, Owen, Porter, Artisan, Netmender |
+| Reedwater Landing | `reedwater_landing` | Wetland harbour | Tess, Ben, Pondkeeper |
+| Kiln Hollow | `kiln_survey_camp` | Kiln, ruins and the survey | Iri, Mason, Salvager, Archivist |
+
+Reedwater Landing exists on medium and larger worlds (256 blocks and up). It is placed near open water when the terrain allows. It has three homes, and it takes over the freshwater pier, so Tess, Ben and the Pondkeeper sleep there. Ben spends his afternoons at the Glassway dock, which makes him travel between towns. Small worlds have no harbour town, and the pier stays on Mossroot's east side as before. On worlds of 384 blocks and up, the distances between towns double.
+
+Kate is the road warden. Her patrol visits the camp, Mossroot and Glassway. On every other day, counted from the world clock, she visits Reedwater Landing in place of Mossroot. Iri works in Kiln Hollow but rents a room in Glassway. Clara keeps her glass workshop in Glassway and spends her garden hours in Mossroot.
+
+Players see places by name. The journal shows town names, and Mara's rumours give a place's name, its distance and a compass direction (north is +Z). A rumour never names a town or shows raw ids or coordinates.
+
 ### Daily life, furniture and carried objects
 
 Benches face adjacent tables. New sleeping porches have planks beneath the beds and a window behind each pillow. Keep the foot of each bed accessible. Sleeping residents rest their arms beside them with eyes closed. Seated residents bend their elbows toward their laps.

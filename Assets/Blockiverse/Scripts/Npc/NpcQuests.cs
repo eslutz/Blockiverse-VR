@@ -189,7 +189,7 @@ namespace Blockiverse.Npc
                     !nav.Clear(Offset(player.Feet, 0, 1, 0), hearth) ||
                     (world.GetBlock(hearth) != BlockRegistry.ClayKiln &&
                     (world.GetBlock(hearth) != BlockRegistry.Air || RestoreKiln == null || !RestoreKiln(player, hearth))))
-                    return NpcResult.No("Move within three blocks and clear the hearth at " + hearth + ".");
+                    return NpcResult.No("Move within three blocks of the old hearth and clear it.");
                 player.Bag.Remove(ItemId.FiredBrick, 4);
                 p.Mark(NpcQuest.Forge);
                 ProfileChanged?.Invoke(p.key);
@@ -249,9 +249,14 @@ namespace Blockiverse.Npc
                 return Trade(a.kind, p, player.Bag, kitchen: true);
             if (a.kind == NpcKind.Mara && request == NpcRequest.Rumor)
             {
-                if (sites.Landmarks.Count == 0) return NpcResult.No("Quiet night. No news yet.");
-                var site = sites.Landmarks[(day + (p.Done(NpcQuest.EmptyTable) ? 1 : 0)) % sites.Landmarks.Count];
-                return NpcResult.Yes("Check the route board. Someone’s been out exploring.\n" + site.Id.Replace('_', ' ') + "  " + site.Feet);
+                // Name a place worth the walk: never a town, and never by raw id or coordinates (#69).
+                var news = new System.Collections.Generic.List<WorldSites.Site>();
+                foreach (var landmark in sites.Landmarks)
+                    if (!landmark.IsTown && landmark.Id != WorldSites.SurveyCellar) news.Add(landmark);
+                if (news.Count == 0) return NpcResult.No("Quiet night. No news yet.");
+                var site = news[(day + (p.Done(NpcQuest.EmptyTable) ? 1 : 0)) % news.Count];
+                return NpcResult.Yes("Check the route board. Someone’s been out exploring.\n" +
+                    WorldSites.Describe(site.Id, player.Feet, site.Feet) + ".");
             }
             if (a.kind == NpcKind.Owen && request == NpcRequest.RestAtInn)
             {

@@ -535,17 +535,17 @@ namespace Blockiverse.UI
                 for (int i = 0; i < views.Count; i++)
                     if (views[i].Kind == kind) return "Current position   •   " + Direction(views[i].Feet);
             }
-            string site = NpcSimulation.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f);
-            if (world?.Sites == null || !world.Sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
+            var sites = world?.Sites;
+            bool harbour = sites != null && sites.HasTown(WorldSites.Reedwater);
+            string site = NpcSimulation.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
+                world?.WorldTimeClock?.TotalElapsedTicks ?? 0);
+            if (sites == null || !sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
             string name = site switch
             {
-                WorldSites.Shelter => "Wickkeeper camp",
-                WorldSites.Village => "Mossroot Village",
                 WorldSites.Inn => "Copper Kettle Inn",
                 WorldSites.Dock => "Glassway dock",
-                WorldSites.Landing => "Mossroot landing",
-                WorldSites.Kiln => "Kiln survey camp",
-                _ => "Glassway Market"
+                WorldSites.Landing => harbour ? "Reedwater pier" : "Mossroot landing",
+                _ => WorldSites.TownName(sites.TownOf(site))
             };
             return name + "   •   " + Direction(feet);
         }

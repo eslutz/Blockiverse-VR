@@ -12,7 +12,7 @@ namespace Blockiverse.WorldGen
     sealed partial class SettlementBuilding
     {
         internal enum Structure { House, Lodge, Inn, Workshop, Maisonette }
-        const string Village = WorldSites.Village, Market = WorldSites.Market;
+        const string Village = WorldSites.Village, Market = WorldSites.Market, Reedwater = WorldSites.Reedwater;
         public readonly string Site;
         public readonly Structure Kind;
         public readonly int X, Z;
@@ -87,13 +87,20 @@ namespace Blockiverse.WorldGen
         public static readonly SettlementBuilding Joinery = Shop(Market, 10, 10, B.FiredBrickBlock, 'W', 'R', upstairs: true);
         public static readonly SettlementBuilding Glass = Shop(Market, 10, -10, B.WhiteLimestone, 'K', 'S');
 
+        // Reedwater Landing mirrors Mossroot's lots, so its pier and the
+        // Pondkeeper's bed keep the same offsets from whichever square holds them.
+        public static readonly SettlementBuilding NetLoft = Shop(Reedwater, -6, -6, B.WorkPlank, 'w', 'c', originalStation: false);
+        public static readonly SettlementBuilding PondHouse = Shop(Reedwater, 6, -6, B.WorkPlank, 'w', 'c', originalStation: false);
+        public static readonly SettlementBuilding ReedCottage = Shop(Reedwater, -6, 6, B.WhiteLimestone, 'w', 'c', originalStation: false);
+
         public static readonly SettlementBuilding[] All =
         {
             Lodge, Bakery, Nursery, Garden, Inn,
             // Deal the center and then the opposite row from east to west.
             // Houses across the square also get different designs.
             Repair, Joinery, Cottage(0),
-            Glass, Cottage(-10)
+            Glass, Cottage(-10),
+            NetLoft, PondHouse, ReedCottage
         };
 
         public static readonly SettlementFurnishings.Post GuestBed = Inn.Post('G');

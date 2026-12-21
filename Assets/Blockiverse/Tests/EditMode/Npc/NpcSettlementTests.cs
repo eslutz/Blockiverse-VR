@@ -50,7 +50,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.Kiln, out var kiln), Is.True);
             Assert.That(sites.TryFind(WorldSites.SurveyCellar, out var cellar), Is.True);
             Assert.That(world.GetBlock(Offset(kiln, 0, 0, -2)), Is.EqualTo(BlockRegistry.Air));
-            Assert.That(sites.Trails.Count, Is.EqualTo(3));
+            Assert.That(sites.Trails.Count, Is.EqualTo(sites.HasTown(WorldSites.Reedwater) ? 4 : 3));
             foreach (var route in sites.Trails)
             for (int i = 1; i < route.Length; i++)
             {

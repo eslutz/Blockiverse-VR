@@ -53,12 +53,15 @@ namespace Blockiverse.Npc
             BlockPosition M(int x, int z) => Offset(market, x, 0, z);
             BlockPosition Y(int x, int z) => Offset(yard, x, 0, z);
             BlockPosition C(int x, int z) => Offset(camp, x, 0, z);
+            // Pier work is measured from the pier; the harbour's lots mirror Mossroot's.
+            BlockPosition L(int x, int z) => Offset(landing, x, 0, z);
+            BlockPosition R(int x, int z) => Offset(reedwater, x, 0, z);
             if (Storm || night)
             {
                 var bed = a.kind switch
                 {
                     K.Lamptender => C(0, 2),
-                    K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => V(6, -6),
+                    K.Caretaker => V(-5, 6), K.Baker => V(-6, -6), K.Pondkeeper => R(6, -6),
                     K.Porter => M(-10, -10), K.Netmender => M(9, 10), K.Artisan => M(11, 10),
                     K.Archivist => Y(1, 1), K.Mason => Y(-2, -2), _ => Y(-1, -2)
                 };
@@ -103,7 +106,7 @@ namespace Blockiverse.Npc
                     return side < 0 ? new Duty(M(-7, 0), M(-7, 1)) : new Duty(M(-1, 11), M(-2, 10));
                 case K.Pondkeeper:
                     int plank = opening ? 4 : closing ? 8 : 5 + round % 3;
-                    return new Duty(V(plank, 4), V(plank, 5));
+                    return new Duty(L(plank - 6, 0), L(plank - 6, 1));
                 case K.Netmender:
                     if (Wet || closing) return new Duty(M(7, 0), M(7, 1));
                     int line = opening ? -6 : -5 + round % 3;

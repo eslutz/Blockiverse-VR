@@ -11,6 +11,23 @@ namespace Blockiverse.Npc
         static bool RestHours(float time) => time >= .62f || time < WorldConstants.DayStartNormalizedTime;
         // Allow time for the whole crossing. Begin the trip to the lodge
         // before dawn so Kate can meet Nell on the morning rounds.
+        // The clock decides the road warden's alternate days, so the journal can
+        // predict them from the world tick without the host's NPC day counter.
+        static bool HarbourPatrol(bool harbour, long tick) =>
+            harbour && (tick / WorldConstants.TicksPerDay & 1) == 1;
+
+        // The town each resident works in and is known by. Some sleep elsewhere:
+        // Iri rooms in Glassway. Small worlds have no harbour town.
+        public static string HomeTown(NpcKind kind, bool harbour) => kind switch
+        {
+            NpcKind.Nell or NpcKind.Kate or NpcKind.Lamptender => WorldSites.Shelter,
+            NpcKind.Della or NpcKind.Caretaker or NpcKind.Baker => WorldSites.Village,
+            NpcKind.Tess or NpcKind.Ben or NpcKind.Pondkeeper => harbour ? WorldSites.Reedwater :
+                kind == NpcKind.Ben ? WorldSites.Market : WorldSites.Village,
+            NpcKind.Iri or NpcKind.Mason or NpcKind.Salvager or NpcKind.Archivist => WorldSites.Kiln,
+            _ => WorldSites.Market
+        };
+
         static int PatrolStop(float time) => time switch
         {
             < .12f => 0, < .23f => 1, < .40f => 2, < .52f => 1,
@@ -19,19 +36,20 @@ namespace Blockiverse.Npc
 
         // Beyond the replicated area the field journal can suggest a destination
         // without needing actor positions from the other side of the world.
-        public static string DailySite(NpcKind kind, float time) => kind switch
+        public static string DailySite(NpcKind kind, float time, bool harbour = false, long tick = 0) => kind switch
         {
             NpcKind.Nell => WorldSites.Shelter,
             NpcKind.Della => WorldSites.Village,
             NpcKind.Mara => WorldSites.Inn,
             NpcKind.Owen => time >= .1f && time < .21f ? WorldSites.Market : WorldSites.Inn,
-            NpcKind.Ben => time < .31f ? WorldSites.Landing : WorldSites.Dock,
+            NpcKind.Ben => time < .31f || harbour && RestHours(time) ? WorldSites.Landing : WorldSites.Dock,
             NpcKind.Tess => WorldSites.Landing,
             NpcKind.Clara when GardenHours(time) => WorldSites.Village,
             NpcKind.Iri when !RestHours(time) => WorldSites.Kiln,
             NpcKind.Kate => PatrolStop(time) switch
             {
-                0 => WorldSites.Shelter, 1 => WorldSites.Village, _ => WorldSites.Market
+                0 => WorldSites.Shelter, 1 => HarbourPatrol(harbour, tick) ? WorldSites.Reedwater : WorldSites.Village,
+                _ => WorldSites.Market
             },
             _ => WorldSites.Market
         };
@@ -119,7 +137,11 @@ namespace Blockiverse.Npc
                     else destination = Offset(village, -6, 0, 6);
                     break;
                 case NpcKind.Kate:
-                    destination = PatrolStop(phase) switch { 0 => camp, 1 => village, 2 => market, _ => Offset(market, 0, 0, 5) };
+                    // The road warden walks out to the harbour on alternate days.
+                    destination = PatrolStop(phase) switch
+                    {
+                        0 => camp, 1 => HarbourPatrol(harbour, now) ? reedwater : village, 2 => market, _ => Offset(market, 0, 0, 5)
+                    };
                     atWork = NpcAction.Guard;
                     break;
                 case NpcKind.Mara:
@@ -131,10 +153,11 @@ namespace Blockiverse.Npc
                         evening ? Offset(inn, -1, 0, 0) : Offset(inn, -1, 0, rest ? 4 : 5);
                     break;
                 case NpcKind.Tess:
-                    destination = rest ? Offset(village, 6, 0, -5) : Offset(landing, turn - 1, 0, 0);
+                    destination = rest ? harbour ? Offset(reedwater, -6, 0, 3) : Offset(village, 6, 0, -5) :
+                        Offset(landing, turn - 1, 0, 0);
                     break;
                 case NpcKind.Ben:
-                    destination = rest ? Offset(market, 10, 0, -9) :
+                    destination = rest ? harbour ? Offset(reedwater, -5, 0, -3) : Offset(market, 10, 0, -9) :
                         phase < .31f ? Offset(landing, 2, 0, -1) : Offset(dock, -turn % 2, 0, turn - 1);
                     break;
             }
