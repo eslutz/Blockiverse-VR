@@ -28,14 +28,10 @@ namespace Blockiverse.Tests.EditMode
         const string Key = "traveler";
         static readonly BlockPosition Center = new(16, 1, 16);
 
-        // Offered today and refused for a profile reason. The journal explains the
-        // first in the Feelings text; the second is a follow-up. Remove an entry once
-        // NpcMenu hides that button; the test fails if an entry stops reproducing.
+        // Buttons the journal offers although the host refuses them for a profile reason.
+        // Empty: keep it that way. An entry here must still reproduce, or the test fails.
         static readonly (K kind, R request, Scenario scenario)[] KnownGaps =
         {
-            (K.Clara, R.Attraction, Scenario.Friend),
-            (K.Della, R.Attraction, Scenario.Friend),
-            (K.Kate, R.Invite, Scenario.Hurt),
         };
 
         sealed class Scene
@@ -100,6 +96,9 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(K.Owen, R.CheckOut, Scenario.Dating)]
         [TestCase(K.Tess, R.Confide, Scenario.Hurt)]
         [TestCase(K.Mara, R.Reassure, Scenario.Dating)]
+        [TestCase(K.Clara, R.Attraction, Scenario.Friend)]
+        [TestCase(K.Della, R.Attraction, Scenario.Friend)]
+        [TestCase(K.Kate, R.Invite, Scenario.Hurt)]
         public void WithheldRequestsAreRefusedForAProfileReason(K kind, R request, Scenario scenario)
         {
             var scene = Build(kind, scenario);

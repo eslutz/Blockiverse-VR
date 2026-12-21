@@ -17,6 +17,7 @@ namespace Blockiverse.Networking
         readonly List<NpcView> visibleNpcs = new(NpcCatalog.MaxActors);
         readonly List<NpcPlayer> npcPlayers = new();
         readonly Dictionary<ulong, string> populationKeys = new();
+        const string GuestKeyPrefix = "guest-";
         readonly Dictionary<string, ulong> populationClients = new(StringComparer.Ordinal);
         readonly Dictionary<ulong, Vector3> previousHead = new();
         readonly HashSet<ulong> wetWicks = new();
@@ -108,7 +109,13 @@ namespace Blockiverse.Networking
         void ForgetPopulationClient(ulong clientId)
         {
             ForgetRest(clientId);
-            if (populationKeys.Remove(clientId, out var key)) populationClients.Remove(key);
+            if (populationKeys.Remove(clientId, out var key))
+            {
+                populationClients.Remove(key);
+                // A guest key is minted fresh for each connection, so nobody can come back to
+                // this profile. Drop it now rather than letting it hold one of the 128 slots.
+                if (key.StartsWith(GuestKeyPrefix, StringComparison.Ordinal)) population?.Forget(key);
+            }
             previousHead.Remove(clientId);
             wetWicks.Remove(clientId);
             npcSequences.Remove(clientId);
@@ -126,7 +133,7 @@ namespace Blockiverse.Networking
                 using var hash = SHA256.Create();
                 key = Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes("journal/" + identity)));
             }
-            else key = "guest-" + Guid.NewGuid().ToString("N");
+            else key = GuestKeyPrefix + Guid.NewGuid().ToString("N");
             populationKeys[clientId] = key;
             return key;
         }

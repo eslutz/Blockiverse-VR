@@ -91,7 +91,8 @@ namespace Blockiverse.Npc
             if (kind is NpcKind.Clara or NpcKind.Della && p.Done(NpcQuest.Home) && p.Done(NpcQuest.Light) &&
                 !p.Done(NpcQuest.Lanterns))
                 into.Add(NpcMenuItem.Ask(NpcMenuLabel.GardenWalk, NpcRequest.Together));
-            if (kind == NpcKind.Kate)
+            // Kate goes out only with friends; below Friendly the host always says it is too soon.
+            if (kind == NpcKind.Kate && (escorting || p.Feelings(kind).Standing >= Bond.Friendly))
                 into.Add(escorting ? NpcMenuItem.Ask(NpcMenuLabel.EndTrip, NpcRequest.Dismiss)
                     : NpcMenuItem.Ask(NpcMenuLabel.InviteKate, NpcRequest.Invite));
         }
@@ -139,7 +140,10 @@ namespace Blockiverse.Npc
                         Ask(NpcMenuLabel.OpenToInterest, NpcRequest.Neutral);
                         break;
                     }
-                    if (s.stage == Courtship.Friendship) Ask(NpcMenuLabel.ExpressInterest, NpcRequest.Attraction);
+                    // Clara and Della want the garden walk finished first; until then the host refuses.
+                    if (s.stage == Courtship.Friendship &&
+                        (kind is not (NpcKind.Clara or NpcKind.Della) || p.Done(NpcQuest.Lanterns)))
+                        Ask(NpcMenuLabel.ExpressInterest, NpcRequest.Attraction);
                     if (s.stage == Courtship.Attraction) Ask(NpcMenuLabel.Flirt, NpcRequest.Flirt);
                     if (s.stage == Courtship.Flirting) Ask(NpcMenuLabel.AskOnDate, NpcRequest.Date);
                     if (s.stage >= Courtship.Dating)
