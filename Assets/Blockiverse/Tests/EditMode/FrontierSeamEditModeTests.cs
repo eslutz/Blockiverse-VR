@@ -18,6 +18,28 @@ namespace Blockiverse.Tests.EditMode
 
         static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
 
+        [TestCase(383, false)]
+        [TestCase(383, true)]
+        [TestCase(-1, false)]
+        [TestCase(-1, true)]
+        public void BothBedCellsSurviveAClientReloadAcrossTheCoreBoundary(int z, bool remove)
+        {
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, Seed);
+            var streamer = new FrontierStreamer(world, Seed);
+            int column = z < 0 ? -1 : 24;
+            var head = new BlockPosition(8, 126, z);
+            var foot = new BlockPosition(8, 126, z + 1);
+            streamer.LoadNow(0, column);
+            // The host broadcasts the head once. The guest normally keeps no log of core edits.
+            world.ApplyPlayerEdit(new BlockChange(head, BlockRegistry.Air, BlockRegistry.WoodenBed), trackChange: remove);
+            if (remove)
+                world.ApplyPlayerEdit(new BlockChange(head, BlockRegistry.WoodenBed, BlockRegistry.Air), trackChange: false);
+            streamer.UnloadAll();
+            streamer.LoadNow(0, column);
+            Assert.That(world.GetBlock(head), Is.EqualTo(remove ? BlockRegistry.Air : BlockRegistry.WoodenBed));
+            Assert.That(world.GetBlock(foot), Is.EqualTo(remove ? BlockRegistry.Air : BlockRegistry.WoodenBedFoot));
+        }
+
         [Test]
         public void ADeferredBedEditKeepsBothCellsWhenItsColumnLoads()
         {
@@ -406,6 +428,129 @@ namespace Blockiverse.Tests.EditMode
             fluid.TrackFrontierColumn(world, -2, 0);
             for (int i = 0; i < 120; i++) fluid.Tick(world, tick += 5);
             Assert.That(world.GetBlock(fed), Is.EqualTo(BlockRegistry.Air), "with no source left it drains");
+        }
+
+        [Test]
+        public void AGuestKeepsVisibleWaterLevelsWithoutQueuingFrontierSimulation()
+        {
+            var world = CoreWorld();
+            world.SimulatesFrontier = false;
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            world.LoadFrontierColumn(-1, 0);
+            var source = new BlockPosition(-1, 22, 8);
+            var falling = new BlockPosition(-1, 21, 8);
+            world.SetBlock(source, BlockRegistry.Freshwater);
+            world.SetBlock(falling, FluidBlocks.FlowOf(FluidFamily.Freshwater));
+            fluid.TrackFrontierColumn(world, -1, 0);
+            Assert.That(world.FlowLevel(falling), Is.Positive);
+            Assert.That(fluid.ActiveCellCount, Is.Zero);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            world.SetBlock(new BlockPosition(-1, 20, 8), FluidBlocks.FlowOf(FluidFamily.Freshwater));
+            world.LoadFrontierColumn(-2, 0);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            Assert.That(fluid.ActiveCellCount, Is.Zero);
+        }
+
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        [TestCase(FluidFamily.Emberflow)]
+        public void CascadesOnlySprayIntoLoadedSpaceAtTheFrontier(FluidFamily family)
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, -1);
+            world.LoadFrontierColumn(-2, -1);
+            var lip = new BlockPosition(-16, 5, -8);
+            var pool = new BlockPosition(-16, 4, -8);
+            var landing = new BlockPosition(-17, 4, -8);
+            var eye = new Vector3(-16.5f, 6, -8);
+            var field = new CascadeImpacts();
+            var group = family == FluidFamily.Emberflow ? field.Embers : field.Water;
+            world.BindFlowLevels(new System.Collections.Generic.Dictionary<BlockPosition, int> { [lip] = 1 });
+            world.SetBlock(lip, FluidBlocks.SourceOf(family));
+            world.SetBlock(pool, FluidBlocks.SourceOf(family));
+            world.SetBlock(landing, FluidBlocks.SourceOf(family));
+            field.Sample(world, eye);
+            Assert.That(field.Any, Is.False, "Static pools are silent.");
+            world.SetBlock(lip, FluidBlocks.FlowOf(family));
+            field.Sample(world, eye);
+            Assert.That(group.Count, Is.EqualTo(1));
+            Assert.That(group.Nearest.Value.Family, Is.EqualTo(family));
+            world.UnloadFrontierColumn(-2, -1);
+            field.Sample(world, eye);
+            Assert.That(field.Any, Is.False);
+        }
+
+        [Test]
+        public void LoadingAndReleasingACornerLampRefreshesItsFullLightRange()
+        {
+            var world = new VoxelWorld(new WorldBounds(384, 128, 384), 16, Seed);
+            var index = new VoxelEmitterIndex(world, BlockRegistry.Default);
+            var queue = new ChunkRebuildQueue(world, null, index);
+            var lamp = new BlockPosition(384, 65, 384);
+            var near = new ChunkCoordinate(23, 4, 23);
+            var far = new ChunkCoordinate(22, 4, 23);
+            var outside = new ChunkCoordinate(21, 4, 23);
+            world.LoadFrontierColumn(24, 24);
+            world.SetBlock(lamp, BlockRegistry.LumenLamp);
+            world.UnloadFrontierColumn(24, 24);
+            index.UnloadColumn(24, 24);
+            queue.DrainDirtyChunks();
+            world.LoadFrontierColumn(24, 24);
+            world.ReapplyChanges(24, 24);
+            index.LoadColumn(24, 24);
+            Assert.That(index.Contains(lamp), Is.True);
+            queue.MarkColumn(24, 24);
+            var dirty = queue.DrainDirtyChunks();
+            Assert.That(dirty, Does.Contain(near));
+            Assert.That(dirty, Does.Contain(far));
+            Assert.That(dirty, Has.No.Member(outside));
+            world.UnloadFrontierColumn(24, 24);
+            queue.MarkColumn(24, 24);
+            index.UnloadColumn(24, 24);
+            dirty = queue.DrainDirtyChunks();
+            Assert.That(dirty, Does.Contain(near));
+            Assert.That(dirty, Does.Contain(far));
+            Assert.That(dirty, Has.No.Member(outside));
+            Assert.That(dirty, Has.No.Member(new ChunkCoordinate(24, 4, 24)));
+            queue.Detach();
+        }
+
+        [Test]
+        public void RepeatedWetTripsRetainOnlyTheLoadedWindow()
+        {
+            var world = CoreWorld();
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            int peak = 0;
+            long tick = 0;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                long bytes = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 1; i <= 64; i++)
+                {
+                    world.LoadFrontierColumn(-i, 0);
+                    for (int z = 0; z < 16; z++)
+                    {
+                        var source = new BlockPosition(-i * 16, 20, z);
+                        world.SetBlock(source, BlockRegistry.Freshwater, false);
+                        world.SetBlock(source + new BlockPosition(0, -1, 0), FluidBlocks.FlowOf(FluidFamily.Freshwater), false);
+                    }
+                    fluid.TrackFrontierColumn(world, -i, 0);
+                    peak = System.Math.Max(peak, fluid.ActiveCellCount);
+                    world.UnloadFrontierColumn(-i, 0);
+                    fluid.UntrackFrontierColumn(-i, 0);
+                    fluid.Tick(world, tick += 20);
+                }
+                timer.Stop();
+                long heapDelta = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() - bytes;
+                TestContext.WriteLine($"Wet route {pass + 1} / 64 columns, {timer.Elapsed.TotalMilliseconds:F2} ms, " +
+                    $"{heapDelta} bytes change in managed heap, peak {peak} active cells, {fluid.ActiveCellCount} remaining.");
+                Assert.That(fluid.ActiveCellCount, Is.Zero);
+                Assert.That(world.HasSupportedFlows, Is.False);
+                Assert.That(peak, Is.InRange(1, 32));
+            }
         }
 
         [Test]

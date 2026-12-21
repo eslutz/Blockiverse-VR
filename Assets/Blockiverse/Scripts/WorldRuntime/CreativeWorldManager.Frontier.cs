@@ -78,15 +78,17 @@ namespace Blockiverse.Gameplay
         /// arrive without BlockChanged, so anything indexing blocks by event rescans it here.</summary>
         public event System.Action<int, int> FrontierColumnReady;
 
-        /// <summary>A frontier column is about to stop being readable.</summary>
+        /// <summary>A frontier column has stopped being readable.</summary>
         public event System.Action<int, int> FrontierColumnReleased;
 
         void OnFrontierColumnUnloaded(int chunkX, int chunkZ)
         {
             if (frontierWorld != World) return;
             SkyLight?.UnloadColumn(chunkX, chunkZ);
-            emitters?.UnloadColumn(chunkX, chunkZ);
+            // The queue still needs the departing emitter positions to invalidate their light.
             Presentation?.FrontierColumnUnloaded(chunkX, chunkZ);
+            emitters?.UnloadColumn(chunkX, chunkZ);
+            fluidFlowService?.UntrackFrontierColumn(chunkX, chunkZ);
             FrontierColumnReleased?.Invoke(chunkX, chunkZ);
         }
 

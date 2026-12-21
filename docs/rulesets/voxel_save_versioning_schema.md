@@ -83,6 +83,22 @@ if manifest.blockRegistryHash != engine.currentBlockRegistryHash:
 
 ## 3. Save directory layout
 
+### Alpha 52 world compatibility
+
+Alpha 52 changed settlement placement and added Reedwater Landing. A Survival Terrain
+world needs the current `FrontierLimit` (8192), including when played in Creative mode.
+Flat Builder needs no frontier marker. An active population also needs the exact
+`PopulationCatalogHash` for the current resident and creature catalog.
+
+Check these fields before loading region data or applying edits. On a mismatch,
+explain that a fresh world is required and leave the original directory untouched.
+Solo and default LAN hosts create separate saves. A dedicated server refuses to
+start until its operator selects a compatible world or a new directory.
+
+Alpha 52 may already have rewritten an older save with current markers. There is
+no reliable way to identify that history from the rewritten manifest. If buildings
+or resident homes moved after an update, keep a backup and start fresh.
+
 ### Alpha v1 on disk
 
 The current writer keeps the manifest at the root. Dimension, environment, container,

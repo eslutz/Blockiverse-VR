@@ -33,7 +33,7 @@ namespace Blockiverse.UI
         public string Difficulty => DifficultyOptions[difficultyIndex];
         // ADR 0013: worlds stream past their core, so there is no size to choose. Every new world
         // gets the large core, which holds both towns, and the land beyond it streams in.
-        public const string CoreSize = "large";
+        public const string CoreSize = WorldPresetIds.StreamedCoreSize;
         public string WorldSize => CoreSize;
         public string WorldPreset => WorldPresetOptions[worldPresetIndex];
         public string TextureSet => TextureSetOptions[textureSetIndex];

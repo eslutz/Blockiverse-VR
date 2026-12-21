@@ -98,10 +98,11 @@ namespace Blockiverse.Gameplay
             var center = VoxelWorldCoordinates.ToBlockPosition(eye);
             var bounds = world.Bounds;
             for (int y = Mathf.Max(1, center.Y - Radius); y <= Mathf.Min(bounds.Height - 1, center.Y + Radius); y++)
-            for (int z = Mathf.Max(0, center.Z - Radius); z <= Mathf.Min(bounds.Depth - 1, center.Z + Radius); z++)
-            for (int x = Mathf.Max(0, center.X - Radius); x <= Mathf.Min(bounds.Width - 1, center.X + Radius); x++)
+            for (int z = center.Z - Radius; z <= center.Z + Radius; z++)
+            for (int x = center.X - Radius; x <= center.X + Radius; x++)
             {
                 var lip = new BlockPosition(x, y, z);
+                if (!world.Contains(lip)) continue;
                 var id = world.GetBlock(lip);
                 if (!FluidBlocks.TryGetFamily(id, out var family)) continue;
                 var origin = new Vector3(x + .5f, y, z + .5f);
@@ -120,7 +121,7 @@ namespace Blockiverse.Gameplay
                 foreach (var offset in Directions)
                 {
                     var side = lip + offset;
-                    if (!bounds.Contains(side) || world.GetBlock(side) != BlockRegistry.Air) continue;
+                    if (!world.Contains(side) || world.GetBlock(side) != BlockRegistry.Air) continue;
                     var landing = pool + offset;
                     var block = world.GetBlock(landing);
                     var outward = new Vector3(offset.X, 0, offset.Z);

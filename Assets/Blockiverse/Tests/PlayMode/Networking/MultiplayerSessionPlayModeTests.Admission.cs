@@ -55,7 +55,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             yield return WaitFor(() => inventory.Diagnostics.ReceivedInventorySnapshotCount > 0,
                 "The resumed inventory handshake did not finish.");
             screen.RefreshStatus();
-            Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+            yield return WaitForMultiplayerHud(menu);
             Assert.That(inventory.LocalInventory.GetSlot(2), Is.EqualTo(bandage));
             Assert.That(premature, Is.False, "The HUD opened while the player's items were missing.");
         }
@@ -134,7 +134,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             screen.StartLanHost();
             yield return WaitFor(() => session.NetworkManager.IsHost, "Unable to start host");
             screen.RefreshStatus();
-            Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
+            yield return WaitForMultiplayerHud(menu);
             menu.OnMenuPressed();
             int attempts = 0;
             bool Save(out string reason)

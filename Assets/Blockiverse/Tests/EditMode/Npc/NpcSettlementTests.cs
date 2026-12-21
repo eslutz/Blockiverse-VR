@@ -483,6 +483,18 @@ namespace Blockiverse.Tests.EditMode
                     extras: new WorldSaveExtras { Population = actors }));
                 string manifest = Path.Combine(path, "manifest.json");
                 string saved = File.ReadAllText(manifest);
+                foreach (var incompatible in new[]
+                {
+                    saved.Replace("\"PopulationCatalogHash\"", "\"oldHash\""),
+                    saved.Replace(NpcCatalog.Fingerprint, "unknown_catalog")
+                })
+                {
+                    File.WriteAllText(manifest, incompatible);
+                    var mismatch = service.Load(path);
+                    Assert.That(mismatch.Success, Is.False);
+                    Assert.That(mismatch.Error, Is.EqualTo(WorldSaveService.IncompatibleMap));
+                    Assert.That(File.ReadAllText(manifest), Is.EqualTo(incompatible));
+                }
                 File.WriteAllText(manifest, saved.Replace("\"Population\"", "\"Unsupported\""));
                 var old = service.Load(path);
                 Assert.That(old.Success, Is.False);

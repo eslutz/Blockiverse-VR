@@ -16,6 +16,78 @@ namespace Blockiverse.Tests.Networking.PlayMode
     public sealed partial class MultiplayerSessionPlayModeTests
     {
         [UnityTest]
+        public IEnumerator ConnectedGuestKeepsTheirJournalAndPetThroughLostTrackingAndReconnectAtCapacity()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var center = new BlockPosition(12, 4, 12);
+            var settings = new WorldGenerationSettings(32, 16, 32, 16, 7401, 4, center);
+            var world = CreateSurvivalWorldManager("Profile host", settings);
+            var replica = CreateSurvivalWorldManager("Profile guest", settings);
+            world.InitializeGeneratedWorld(world.Registry, settings, world.World, CreativeWorldGenerationPreset.FlatCreative,
+                sites: new WorldSites(32, new int[1024]));
+            world.SetGameMode(WorldGameMode.Survival);
+            var server = ConfigureSurvivalSync(host, ConfigureChunkSync(host, world), world);
+            var client = ConfigureSurvivalSync(guest, ConfigureChunkSync(guest, replica), replica);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => guest.HasInitialClientState, "Missing guest inventory.");
+            var id = guest.LocalClientId;
+            var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
+            var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
+            var source = CreateTrackingSource("Profile visitor", new Vector3(12, 4, 12), Quaternion.identity);
+            try
+            {
+                var eye = BindSwingHands(client, source.transform, out _, out _);
+                void Step() => world.WorldTimeClock.RestoreElapsedTicks(world.WorldTimeClock.TotalElapsedTicks + 4);
+                server.RestorePopulation(new NpcSave { populated = true, nextSpawn = 100000 });
+                yield return WaitFor(() =>
+                {
+                    Step();
+                    return copy.HasFreshRemotePose && client.Journal != null;
+                }, "The tracked visitor did not receive a journal.");
+                var visitor = server.ExportPopulation().players.Single(p => p.key != "local");
+                visitor.lastSeenTick = 0;
+                visitor.Feelings(NpcKind.Nell).met = true;
+                owner.enabled = false;
+                yield return WaitFor(() => copy.IsPoseStale, "The guest's tracking did not expire.");
+
+                // The host now needs a first journal. The still-connected guest is the
+                // oldest record, but the next oldest belongs to an offline player.
+                var profiles = Enumerable.Range(0, NpcSimulation.MaxProfiles)
+                    .Select(i => new NpcProfile { key = "offline-" + i, lastSeenTick = i }).ToArray();
+                profiles[0] = visitor;
+                var home = new BlockPosition(14, 4, 13);
+                var pet = new NpcActor { id = 1, kind = NpcKind.Tuftback, Feet = home, Home = home,
+                    hp = NpcCatalog.Get(NpcKind.Tuftback).Health, owner = visitor.key, feeds = 2 };
+                server.RestorePopulation(new NpcSave { populated = true, nextSpawn = 100000, nextId = 2,
+                    players = profiles, actors = new[] { pet } });
+                server.ConfigureLocalTrackedHead(eye);
+                yield return WaitFor(() => { Step(); return server.Journal != null; }, "Host has no journal.");
+                var full = server.ExportPopulation();
+                Assert.That(full.players.Length, Is.EqualTo(NpcSimulation.MaxProfiles));
+                Assert.That(full.players.Any(p => p.key == "offline-1"), Is.False);
+                Assert.That(full.actors.Single().owner, Is.EqualTo(visitor.key));
+                Assert.That(full.players.Single(p => p.key == visitor.key).Feelings(NpcKind.Nell).met);
+
+                owner.enabled = true;
+                guest.StopSession();
+                yield return WaitFor(() => !guest.NetworkManager.IsListening && host.NetworkManager.ConnectedClientsIds.Count == 1,
+                    "The guest did not disconnect.");
+                Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                yield return WaitFor(() => guest.HasInitialClientState, "The guest did not reconnect.");
+                yield return WaitFor(() => { Step(); return client.Journal?.Feelings(NpcKind.Nell).met == true; },
+                    "The returning player did not recover their journal.");
+                Assert.That(server.ExportPopulation().actors.Single().owner, Is.EqualTo(visitor.key));
+            }
+            finally { Object.Destroy(source); }
+        }
+
+        [UnityTest]
         public IEnumerator NpcGuestReceivesPrivateDiscoveryAndHostValidatedTrade()
         {
             yield return LoadMultiplayerTestScene();

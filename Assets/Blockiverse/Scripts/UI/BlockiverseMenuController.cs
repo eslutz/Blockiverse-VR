@@ -53,6 +53,7 @@ namespace Blockiverse.UI
         MultiplayerSurvivalSync offlineInventory;
         internal BlockiverseNetworkSession BoundNetwork => networkSession;
         internal bool InMultiplayerGameplay { get; private set; }
+        MultiplayerChunkAuthoritySync pendingMultiplayerView;
         string pendingExitAction;
 
         // The UI Toolkit host (ADR 0010). This controller keeps the router, action handling,
@@ -548,6 +549,9 @@ namespace Blockiverse.UI
             if (router == null || pendingExitAction != null) return;
 
             string activeId = router.ActiveScreen.ScreenId;
+            // Only the transition or a disconnected session may dismiss loading.
+            if (activeId == MenuActions.WorldLoadingScreen)
+                return;
             if (activeId == MenuActions.GameplayHudScreen)
             {
                 if (QuestInvites.Platform != null) RefreshPauseMenu();
@@ -974,6 +978,19 @@ namespace Blockiverse.UI
             }
             InMultiplayerGameplay = true;
             RefreshPauseMenu();
+            // Pump networking throughout the initial mesh build. As in solo play,
+            // the landing area has collision now, but walking out of it is unsafe
+            // until the rest of the initial view has been built.
+            if (session.TryGetComponent(out MultiplayerChunkAuthoritySync world) && world.InitialViewPending)
+            {
+                pendingMultiplayerView = world;
+                if (!IsActiveScreen(MenuActions.WorldLoadingScreen))
+                    ShowWorldLoadingScreen();
+                if (HasLiveInputRig)
+                    inputRig.LocomotionSuppressed = true;
+                return;
+            }
+            pendingMultiplayerView = null;
             EnterGameplay();
         }
 
@@ -992,11 +1009,19 @@ namespace Blockiverse.UI
             if (networkSession != null)
             {
                 var manager = networkSession.NetworkManager;
+                if (pendingMultiplayerView != null && manager != null && manager.IsListening &&
+                    !manager.ShutdownInProgress && !pendingMultiplayerView.InitialViewPending)
+                {
+                    pendingMultiplayerView = null;
+                    if (IsActiveScreen(MenuActions.WorldLoadingScreen))
+                        EnterGameplay();
+                }
                 if (manager != null && (manager.IsListening || manager.ShutdownInProgress))
                     return;
             }
 
             InMultiplayerGameplay = false;
+            pendingMultiplayerView = null;
             string action = pendingExitAction;
             pendingExitAction = null;
             CompleteExit(action);

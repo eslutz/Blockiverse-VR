@@ -68,7 +68,7 @@ def percentiles(values):
 
 
 def summarize(run):
-    require(FIXTURE["version"] == 1 and run["route"] in ROUTES)
+    require(FIXTURE["version"] == 2 and FIXTURE["core_size"] == 384 and run["route"] in ROUTES)
     route = run["route"]
     spoken = route != "alpha"
     expected = template(route)
@@ -172,7 +172,7 @@ def report(runs):
         "# Synthetic resident benchmark",
         "",
         f"Fixture {FIXTURE['version']}, canon {FIXTURE['canon']}, contract {FIXTURE['contract']}, "
-        f"{FIXTURE['mode']} {FIXTURE['size']}, seed {FIXTURE['seed']}",
+        f"{FIXTURE['mode']} {FIXTURE['core_size']}-block core, seed {FIXTURE['seed']}",
         "",
         f"Fixture SHA-256 `{FIXTURE_ID}`",
         "",
@@ -226,7 +226,8 @@ def versions():
     if not match or any(type(FIXTURE.get(k)) is not int or FIXTURE[k] < 1
                         for k in ("version", "contract", "canon")):
         raise ValueError("Missing comparison versions")
-    if (FIXTURE["canon"] != stories["version"] or FIXTURE["contract"] != int(match[1])
+    if (FIXTURE["version"] != 2 or FIXTURE.get("core_size") != 384 or FIXTURE["seed"] != 6401
+            or FIXTURE["canon"] != stories["version"] or FIXTURE["contract"] != int(match[1])
             or type(manifest["version"]) is not int or manifest["version"] < 1):
         raise ValueError("The fixture must match the shipped canon and dialogue contract")
     return (f"- Canon v{FIXTURE['canon']}, dialogue contract v{FIXTURE['contract']}, "

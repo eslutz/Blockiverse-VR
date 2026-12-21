@@ -14,6 +14,82 @@ namespace Blockiverse.Tests.Networking.PlayMode
     public sealed partial class MultiplayerSessionPlayModeTests
     {
         [UnityTest]
+        public IEnumerator CrossBoundaryBedsSurviveLivePlacementReturnAndLateJoin()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var guest = CreateClientSession(host);
+            var late = CreateClientSession(host);
+            var home = CreateCreativeWorldManager("Host beds");
+            var away = CreateCreativeWorldManager("Guest beds");
+            var arriving = CreateCreativeWorldManager("Late beds");
+            var authority = ConfigureChunkSync(host, home);
+            var receiver = ConfigureChunkSync(guest, away);
+            var joining = ConfigureChunkSync(late, arriving);
+            var config = CreateTestNetworkConfig(NextPort());
+            host.Configure(config);
+            guest.Configure(config);
+            late.Configure(config);
+            Assert.That(host.StartHost(), Is.True);
+            yield return WaitFor(() => host.NetworkManager.IsHost, "Bed host did not start.");
+            Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => receiver.HasHostGenerationSnapshotForSession, "Bed guest did not join.");
+
+            // A synthetic 16-block core exercises the same paired edit at both edges.
+            // The guest sees the north column now and visits the south column later.
+            var north = new BlockPosition(8, 4, 15);
+            var south = new BlockPosition(8, 4, -1);
+            var forward = new BlockPosition(0, 0, 1);
+            home.World.LoadFrontierColumn(0, 1);
+            home.World.LoadFrontierColumn(0, -1);
+            away.World.LoadFrontierColumn(0, 1);
+            void Commit(BlockPosition p, BlockId block)
+            {
+                var result = authority.TrySubmitMutation(p, block, out _, out _, BlockMutationSubmissionKind.WorldSimulation);
+                Assert.That(result.Accepted, Is.True);
+            }
+            void Return(VoxelWorld world, int z)
+            {
+                world.UnloadFrontierColumn(0, z);
+                world.LoadFrontierColumn(0, z);
+                world.ReapplyChanges(0, z);
+            }
+            void Check(VoxelWorld world, bool placed)
+            {
+                Return(world, 1);
+                Return(world, -1);
+                foreach (var head in new[] { north, south })
+                {
+                    Assert.That(world.GetBlock(head), Is.EqualTo(placed ? BlockRegistry.WoodenBed : BlockRegistry.Air));
+                    Assert.That(world.GetBlock(head + forward), Is.EqualTo(placed ? BlockRegistry.WoodenBedFoot : BlockRegistry.Air));
+                }
+            }
+            Commit(north, BlockRegistry.WoodenBed);
+            Commit(south, BlockRegistry.WoodenBed);
+            yield return WaitFor(() => away.World.GetBlock(north) == BlockRegistry.WoodenBed &&
+                away.World.GetBlock(south + forward) == BlockRegistry.WoodenBedFoot, "Guest missed a live bed.");
+            Check(away.World, true);
+            Assert.That(late.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+            yield return WaitFor(() => joining.HasHostGenerationSnapshotForSession &&
+                arriving.World.GetBlock(north) == BlockRegistry.WoodenBed &&
+                arriving.World.GetBlock(south + forward) == BlockRegistry.WoodenBedFoot, "Late joiner missed a bed.");
+            Check(arriving.World, true);
+            arriving.World.UnloadFrontierColumn(0, 1);
+            away.World.UnloadFrontierColumn(0, -1);
+            Commit(north, BlockRegistry.Air);
+            Commit(south, BlockRegistry.Air);
+            foreach (var world in new[] { home.World, away.World, arriving.World })
+            {
+                yield return WaitFor(() => world.GetBlock(north) == BlockRegistry.Air &&
+                    world.GetBlock(south + forward) == BlockRegistry.Air, "A bed was not removed.");
+                Check(world, false);
+            }
+            late.StopSession();
+            guest.StopSession();
+            host.StopSession();
+        }
+
+        [UnityTest]
         public IEnumerator LateJoinReceivesFlareFuelAndHostOrderedSnowAndFlareRemoval()
         {
             yield return LoadMultiplayerTestScene();
@@ -53,6 +129,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
             int spent = hostWorld.World.GetBlockState(flare);
             Assert.That(spent, Is.EqualTo(BlockState.BurnFlare(0, 20, false)));
 
+            // A generated leaf is removed and replaced. Its block delta cancels
+            // out, but the replacement must survive decay on every late joiner.
+            var leaf = new BlockPosition(7, 5, 7);
+            var log = new BlockPosition(7, 4, 7);
+            hostWorld.World.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            hostWorld.World.SetBlock(leaf, BlockRegistry.Air);
+            hostWorld.World.SetBlock(leaf, BlockRegistry.Leafmoss);
+            hostWorld.World.SetBlockState(leaf, BlockState.Persistent);
+            Write(log, BlockRegistry.BranchwoodLog);
+            Assert.That(hostWorld.World.HasBlockChange(leaf), Is.False);
+
             Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(
                 () => guest.NetworkManager.IsConnectedClient && receiver.HasHostGenerationSnapshotForSession &&
@@ -60,6 +147,18 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       guestWorld.World.GetBlock(snow) == BlockRegistry.SnowDrift,
                 "Late guest never received the lit flare and full snow cap.");
             Assert.That(guestWorld.World.GetBlockState(flare), Is.EqualTo(spent));
+            Assert.That(guestWorld.World.GetBlockState(leaf), Is.EqualTo(BlockState.Persistent));
+            Assert.That(receiver.Diagnostics.AppliedSnapshotBlockCount, Is.EqualTo(hostWorld.World.GetChangedBlocks().Count + 1));
+            Write(log, BlockRegistry.Air);
+            yield return WaitFor(() => guestWorld.World.GetBlock(log) == BlockRegistry.Air, "Log removal was lost.");
+            foreach (var peer in new[] { hostWorld.World, guestWorld.World })
+            {
+                var natural = new BlockPosition(8, 5, 7);
+                peer.SetBlock(natural, BlockRegistry.Leafmoss, trackChange: false);
+                new VegetationService().TickLeafDecay(peer, 120);
+                Assert.That(peer.GetBlock(natural), Is.EqualTo(BlockRegistry.Air), "The decay pass must run.");
+                Assert.That(peer.GetBlock(leaf), Is.EqualTo(BlockRegistry.Leafmoss));
+            }
             var remote = guestWorld.gameObject.AddComponent<EnvironmentDynamicsController>();
             remote.Configure(guestWorld, receiver);
             remote.TickDynamics(BlockState.FlareLifetimeTicks);
@@ -126,6 +225,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(client.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
                 yield return WaitFor(() => client.NetworkManager.IsConnectedClient &&
                     host.NetworkManager.ConnectedClientsIds.Count == 2, "Walking peer did not connect.");
+                // Walking is only possible after the loading screen. Starting this timed
+                // sample while two views are meshing measures load stalls instead of gait.
+                var hostView = host.GetComponent<MultiplayerChunkAuthoritySync>();
+                var clientView = client.GetComponent<MultiplayerChunkAuthoritySync>();
+                yield return WaitFor(() => client.HasInitialClientState && !hostView.InitialViewPending &&
+                    !clientView.InitialViewPending, "Walking peers never finished loading.", 2 * WorldReadyTimeoutSeconds);
                 var owner = GetPlayerObject(client.NetworkManager, client.LocalClientId)
                     .GetComponent<BlockiverseNetworkAvatarRig>();
                 var remote = GetPlayerObject(host.NetworkManager, client.LocalClientId)

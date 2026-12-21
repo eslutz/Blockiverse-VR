@@ -28,6 +28,16 @@ def synthetic(route):
 
 
 class ScorecardTests(unittest.TestCase):
+    def test_streamed_survival_fixture_excludes_pre_streaming_runs(self):
+        run = synthetic("alpha")
+        self.assertEqual((run["version"], run["seed"]), (2, 6401))
+        self.assertEqual(scorecard.FIXTURE["core_size"], 384)
+        self.assertIn("384-block core", scorecard.report([run]))
+        old = "1bcf3fdbe88aecbb99ec05fae556c8b9f435097ee4a4ccdbae7f29951f2e934d"
+        for stale in (dict(run, version=1), dict(run, fixture_sha256=old)):
+            with self.assertRaises(ValueError):
+                scorecard.summarize(stale)
+
     def test_runtime_evidence_requires_frames_and_a_shared_build_within_a_pilot(self):
         run = synthetic("openai_text")
         self.assertIn("3 frames, frame time 11 / 12 ms", scorecard.report([run]))

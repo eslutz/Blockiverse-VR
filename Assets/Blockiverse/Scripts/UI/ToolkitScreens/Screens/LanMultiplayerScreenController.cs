@@ -534,6 +534,17 @@ namespace Blockiverse.UI
                 : UiText.Format(Keys.StartHostFailed, DescribeSessionState()));
             PlayFeedback(started ? BlockiverseAudioCue.UiConfirm : BlockiverseAudioCue.UiCancel);
             RefreshStatus();
+            if (!started && MenuController != null &&
+                session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence) &&
+                persistence.CanCreateFreshLanWorld)
+            {
+                MenuController.RequestConfirm(WorldSaveService.IncompatibleMap,
+                    UiText.Get(BlockiverseLocalization.Keys.TitleNewWorld), UiText.Get(Keys.Cancel), accepted =>
+                    {
+                        if (accepted && this != null && persistence != null && persistence.SelectFreshLanWorld())
+                            StartLanHost();
+                    });
+            }
         }
 
         public void JoinLanSession()

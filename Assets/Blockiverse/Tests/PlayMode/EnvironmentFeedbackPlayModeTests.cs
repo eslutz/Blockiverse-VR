@@ -748,11 +748,11 @@ namespace Blockiverse.Tests.PlayMode
             clip = AudioClip.Create("rain cover", 32000, 1, 8000, false);
             audio.ConfigureClip(cue, clip);
             audio.BlendLoop(cue, 1f);
-            yield return new WaitForSecondsRealtime(.55f);
+            yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.55f);
 
             settings.WeatherVolume = 0f;
             audio.BlendLoop(cue, .3f, 1450f);
-            yield return new WaitForSecondsRealtime(.55f);
+            yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.55f);
             var source = host.GetComponentsInChildren<AudioSource>().Single(a => a.clip == clip);
             var filter = source.GetComponent<AudioLowPassFilter>();
             Assert.That(source.mute, Is.True);
@@ -762,7 +762,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(source.volume, Is.EqualTo(.24f).Within(.005f));
             audio.BlendLoop(cue, 1f);
-            yield return new WaitForSecondsRealtime(.55f);
+            yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.55f);
             Assert.That(filter.enabled, Is.False);
             audio.BlendLoop(cue, 1f);
             Assert.That(filter.enabled, Is.False, "Polling must not reapply an obsolete low-pass.");

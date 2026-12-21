@@ -55,7 +55,8 @@ namespace Blockiverse.Gameplay
             int anchorZ,
             WorldBounds bounds,
             int[] xs,
-            int[] zs)
+            int[] zs,
+            VoxelWorld world = null)
         {
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
@@ -75,7 +76,8 @@ namespace Blockiverse.Gameplay
 
                 ProjectCandidate(angleUnit, radiusUnit, anchorX, anchorZ, out int x, out int z);
 
-                if (x < 0 || x >= bounds.Width || z < 0 || z >= bounds.Depth)
+                if (world != null ? !world.Contains(new BlockPosition(x, 0, z)) :
+                    x < 0 || x >= bounds.Width || z < 0 || z >= bounds.Depth)
                     continue;
 
                 xs[count] = x;

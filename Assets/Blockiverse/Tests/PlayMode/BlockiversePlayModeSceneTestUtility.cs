@@ -29,6 +29,18 @@ namespace Blockiverse.Tests.PlayMode
     {
         static int physicsSceneId;
 
+        // Match the mixer's clock. A wall-clock delay can cross the deadline
+        // between updates, especially when capture advances by a fixed frame.
+        public static IEnumerator AdvanceAudioMix(double seconds)
+        {
+            double elapsed = 0;
+            while (elapsed < seconds)
+            {
+                yield return null;
+                elapsed += Time.captureDeltaTime > 0f ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            }
+        }
+
         // Rays and the teleport surfaces on rendered chunks both trigger XRI's persistent
         // fallback. Use scene-owned test services so the next Boot loads a single manager.
         static void EnsureInteractionManager()

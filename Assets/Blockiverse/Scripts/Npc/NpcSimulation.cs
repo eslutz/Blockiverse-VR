@@ -154,6 +154,13 @@ namespace Blockiverse.Npc
         // It is raised again only after a slot has been freed in between.
         public event Action<string> ProfileRefused;
 
+        // Admission outlives an individual tracking sample. Resolve it only on the rare
+        // eviction path so stale poses never become fake positions in the simulation.
+        public Func<string, bool> IsConnected { get; set; }
+
+        public NpcProfile ExistingProfile(string key) =>
+            key != null && profiles.TryGetValue(key, out var p) ? p : null;
+
         public NpcProfile Profile(string key)
         {
             if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
@@ -173,14 +180,14 @@ namespace Blockiverse.Npc
         }
 
         // At the cap, drop the profile seen least recently among players who are
-        // not in the current observations. Ties go to the ordinally smallest key,
+        // neither observed nor connected. Ties go to the ordinally smallest key,
         // so the choice never depends on dictionary order.
         bool EvictStaleProfile()
         {
             NpcProfile oldest = null;
             foreach (var p in profiles.Values)
             {
-                if (FindPlayer(p.key, out _)) continue;
+                if (FindPlayer(p.key, out _) || IsConnected?.Invoke(p.key) == true) continue;
                 if (oldest == null || p.lastSeenTick < oldest.lastSeenTick ||
                     p.lastSeenTick == oldest.lastSeenTick && string.CompareOrdinal(p.key, oldest.key) < 0)
                     oldest = p;

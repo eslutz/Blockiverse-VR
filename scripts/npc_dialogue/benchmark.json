@@ -1,10 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "canon": 1,
   "contract": 1,
   "seed": 6401,
   "mode": "Survival",
-  "size": "Small",
+  "core_size": 384,
   "context": {
     "met": [
       "nell_alder",

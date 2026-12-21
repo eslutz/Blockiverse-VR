@@ -20,7 +20,6 @@ namespace Blockiverse.Gameplay
     {
         // Collision at the arrival point is available before the surrounding world.
         bool SpawnRegionReady { get; }
-        bool InitialViewReady { get; }
 
         // The sky, music and simulation must advance on the same timeline.
         WorldTimeClock LightingClock { get; }

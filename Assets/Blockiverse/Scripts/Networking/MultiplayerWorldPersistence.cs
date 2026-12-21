@@ -47,6 +47,8 @@ namespace Blockiverse.Networking
         public IMultiplayerWorldContext WorldContext => worldManager;
 
         string configuredSavePath;
+        bool useFreshLanSlot;
+        public bool CanCreateFreshLanWorld { get; private set; }
         bool subscribed;
         float lastAutoSaveTime;
         Task autoSaveTask;
@@ -82,6 +84,7 @@ namespace Blockiverse.Networking
         {
             Unsubscribe();
             session = targetSession;
+            CanCreateFreshLanWorld = useFreshLanSlot = false;
             worldReference.Bind(ref worldManagerObject, targetWorldManager);
 
             if (string.IsNullOrWhiteSpace(targetSavePath))
@@ -136,6 +139,7 @@ namespace Blockiverse.Networking
 
         bool RestoreSavedWorldBeforeHostStart(out string failureReason)
         {
+            CanCreateFreshLanWorld = false;
             failureReason = string.Empty;
             LastHostLoadAttempted = false;
             LastHostLoadSucceeded = false;
@@ -170,7 +174,10 @@ namespace Blockiverse.Networking
 
             if (!result.Success)
             {
-                failureReason = "Unable to load saved multiplayer world before hosting.";
+                bool incompatible = result.Error == WorldSaveService.IncompatibleMap;
+                CanCreateFreshLanWorld = incompatible && DefaultLanSlot && path != FreshLanPath;
+                failureReason = incompatible ? WorldSaveService.IncompatibleMap :
+                    "Unable to load saved multiplayer world before hosting.";
                 LastFailureReason = failureReason;
                 BlockiverseLog.Warning(
                     BlockiverseLogCategory.Persistence,
@@ -192,7 +199,7 @@ namespace Blockiverse.Networking
                     generated.Settings,
                     generated.World,
                     generated.GenerationPreset,
-                    generated.ContainerLoot, generated.Sites);
+                    generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
             }
             catch (Exception exception)
             {
@@ -262,30 +269,18 @@ namespace Blockiverse.Networking
             return true;
         }
 
-        // Applies the operator's world settings when a dedicated server creates its first world.
-        // A seedless survival world keeps the existing default generation exactly.
+        // Hosted Survival uses the same core as the New World menu. The smaller
+        // title world cannot fit Reedwater. Preserve saved sizes on the load path.
         GeneratedCreativeWorld GenerateFreshWorld()
         {
             FreshWorldSpec spec = FreshWorldOverride;
-            if (spec == null)
-                return WorldSaveGeneration.GenerateDefaultWorld();
-
-            bool isDefaultPreset = string.IsNullOrEmpty(spec.Preset) ||
-                string.Equals(spec.Preset, "survival_terrain", StringComparison.OrdinalIgnoreCase);
-
-            if (isDefaultPreset && !spec.Seed.HasValue)
-                return WorldSaveGeneration.GenerateDefaultWorld();
-
-            // Unset seed means "random on first create", which is what an operator expects from a
-            // fresh server: two servers started from the same image get different worlds.
-            int seed = spec.Seed ?? UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-            (int width, int depth) = WorldSaveGeneration.SizeFor("medium");
-
-            return WorldSaveGeneration.GenerateNewWorld(
-                string.IsNullOrEmpty(spec.Preset) ? "survival_terrain" : spec.Preset,
-                seed,
-                width,
-                depth);
+            string preset = WorldPresetIds.Normalize(spec?.Preset);
+            bool flat = preset == WorldPresetIds.FlatBuilder;
+            // The default LAN seed is stable. Dedicated servers promise a random
+            // seed on first creation unless the operator supplied world.seed.
+            int seed = spec == null ? 6401 : spec.Seed ?? UnityEngine.Random.Range(int.MinValue, int.MaxValue);
+            (int width, int depth) = WorldSaveGeneration.SizeFor(flat ? "medium" : WorldPresetIds.StreamedCoreSize);
+            return WorldSaveGeneration.GenerateNewWorld(preset, seed, width, depth);
         }
 
         bool InitializeFreshMultiplayerWorldBeforeHostStart(string path, out string failureReason)
@@ -318,7 +313,7 @@ namespace Blockiverse.Networking
                     generated.Settings,
                     generated.World,
                     generated.GenerationPreset,
-                    generated.ContainerLoot, generated.Sites);
+                    generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
                 if (survivalSync != null)
                     survivalSync.ResetForNewWorld();
@@ -337,7 +332,7 @@ namespace Blockiverse.Networking
             worldDifficulty = string.Empty;
             vitalsRuntime?.ConfigureDifficulty(worldDifficulty);
             vitalsRuntime?.ResetVitalsToFull();
-            worldPreset = DefaultWorldPreset;
+            worldPreset = WorldPresetIds.Normalize(FreshWorldOverride?.Preset);
             worldTextureSet = BlockTextureSetIds.Default;
             if (!Application.isPlaying)
                 worldManager.Renderer?.RebuildAll();
@@ -767,10 +762,33 @@ namespace Blockiverse.Networking
             };
         }
 
+        // A LAN host normally has a single fixed slot. Only switch after the player
+        // accepts the new world prompt. Keep it outside the solo name allocator.
+        static string FreshLanPath => Path.Combine(BlockiversePlayerStorage.Root, "Saves", "Hosted", DefaultSaveFileName);
+        bool DefaultLanSlot => configuredSavePath == null && FreshWorldOverride == null &&
+            (string.IsNullOrWhiteSpace(saveFileName) || saveFileName == DefaultSaveFileName);
+
+        public bool SelectFreshLanWorld()
+        {
+            if (!CanCreateFreshLanWorld || !DefaultLanSlot || session == null || session.CurrentMode != NetworkSessionMode.Offline ||
+                Directory.Exists(FreshLanPath) || File.Exists(FreshLanPath)) return false;
+            CanCreateFreshLanWorld = false;
+            useFreshLanSlot = true;
+            return true;
+        }
+
         string ResolveSavePath()
         {
             if (!string.IsNullOrWhiteSpace(configuredSavePath))
                 return configuredSavePath;
+
+            // Once the replacement has been selected or resumed, never fall back to
+            // the old path on autosave, even if the replacement was moved on disk.
+            if (DefaultLanSlot && (useFreshLanSlot || Directory.Exists(FreshLanPath)))
+            {
+                useFreshLanSlot = true;
+                return FreshLanPath;
+            }
 
             string fileName = string.IsNullOrWhiteSpace(saveFileName) ? DefaultSaveFileName : Path.GetFileName(saveFileName);
             return Path.Combine(BlockiversePlayerStorage.Root, "Saves", fileName);

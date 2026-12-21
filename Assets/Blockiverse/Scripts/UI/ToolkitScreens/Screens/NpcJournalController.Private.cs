@@ -266,6 +266,7 @@ namespace Blockiverse.UI
             if (conversationMix != null) conversationMix.SetLiveDialogue(false);
             HideVisit(false);
             bool hadVoice = step != VoiceStep.Off;
+            if (hadVoice && sync != null) sync.StopResidentListening(voiceActor);
             step = VoiceStep.Off;
             AbortTurn();
             interrupted = false;
@@ -492,19 +493,19 @@ namespace Blockiverse.UI
 
         partial void VoiceUpdate()
         {
+            if (step == VoiceStep.Off) return;
+            if (!CanContinue) { CancelStory(); return; }
             double now = Time.realtimeSinceStartupAsDouble;
-            if (inPerson && LiveAdult() && (focus != checkedActor || now >= nextCheck))
+            if (voiceActor != checkedActor || now >= nextCheck)
             {
-                checkedActor = focus;
+                checkedActor = voiceActor;
                 nextCheck = now + .35;
-                if (!sync.KeepResidentListening(focus, (NpcKind)index) && step != VoiceStep.Off)
+                if (!sync.KeepResidentListening(voiceActor, (NpcKind)index))
                 {
                     CancelStory();
                     return;
                 }
             }
-            if (step == VoiceStep.Off) return;
-            if (!CanContinue) { CancelStory(); return; }
             if (visitHidden && MenuController != null)
             {
                 bool held = MenuController.IsUiPressHeld;
@@ -723,16 +724,23 @@ namespace Blockiverse.UI
         static NpcTurnReply DecodeReply(BoundedVoiceDownload download, NpcKind kind) =>
             NpcTurnReply.TryRead(download.TakeJson(), kind, out var reply) ? reply : null;
 
-        string ConversationSite(NpcKind resident)
+        static readonly string[] ConversationSites =
         {
-            if (world?.Sites == null) return "on_the_road";
-            var feet = Nearby(resident).Feet;
+            WorldSites.Inn, WorldSites.Landing, WorldSites.Dock, WorldSites.SurveyCellar,
+            WorldSites.Village, WorldSites.Market, WorldSites.Shelter, WorldSites.Kiln, WorldSites.Reedwater
+        };
+
+        string ConversationSite(NpcKind resident) =>
+            ConversationSiteAt(world?.Sites, Nearby(resident).Feet);
+
+        public static string ConversationSiteAt(WorldSites sites, Blockiverse.Voxel.BlockPosition feet)
+        {
+            if (sites == null) return "on_the_road";
             int best = 14 * 14;
             string site = "on_the_road";
-            foreach (string name in new[] { WorldSites.Inn, WorldSites.Landing, WorldSites.Dock, WorldSites.SurveyCellar,
-                WorldSites.Village, WorldSites.Market, WorldSites.Shelter, WorldSites.Kiln })
+            foreach (string name in ConversationSites)
             {
-                if (!world.Sites.TryFind(name, out var p)) continue;
+                if (!sites.TryFind(name, out var p)) continue;
                 int x = feet.X - p.X, y = feet.Y - p.Y, z = feet.Z - p.Z;
                 int distance = x * x + y * y + z * z;
                 if (distance >= best) continue;

@@ -2,7 +2,11 @@
 
 Use **Blockiverse VR** from the Alpha channel on the connected Quest. For the separate development app only, add `-SideBySide` to Start. The walk remembers which app to inspect. Keep the PC awake and accept USB debugging on the headset. Use the [legacy pilot setup](private-voice-pilot.md) only for its separate development app. For a terrain and population retest, create a fresh **Survival** world at the default size with seed **6401**. Give it a new name to keep the last test world.
 
-## Walking route for seed 6401
+## Historical walking route for seed 6401
+
+Use the [streamed-world route](streamed-worlds-alpha.md) on current builds.
+The map below predates Alpha 52. Its Small setting and coordinates apply only
+to the December 16 review.
 
 The [interactive test map](../../TestResults/Unity/QuestReview-20261216/After/Map.html) is a local review artifact. The coordinates below work without it. They use X and Z in a new **Small** Survival world. The letters show the walking order. The numbers below refer to the original reports.
 

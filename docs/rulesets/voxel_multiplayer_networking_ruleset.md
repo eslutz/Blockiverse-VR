@@ -441,8 +441,8 @@ Canonical world presets:
 
 | Preset | Width | Height | Depth | Chunk Size | Default Seed | Ground Height | Purpose |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `survival_terrain` | 128–256 | 256 | 128–256 | 16 | 6401 | 96 (sea level) | Ruleset-defined survival world with terrain, caves, fluids, resources, vegetation, environment hooks, and structures. Width and depth are the generated core: 384 for new worlds; saves from before streaming keep theirs. The frontier streams beyond it (ADR 0013). |
-| `flat_builder` | 128–256 | 64 | 128–256 | 16 | 1001 | 8 | Flat canonical creative world with the full creative catalog. |
+| `survival_terrain` | 384 | 128 | 384 | 16 | 6401 on LAN | 64 (sea level) | New worlds stream beyond this core. A compatible save retains its dimensions. Earlier Survival Terrain saves require a fresh world (ADR 0013). |
+| `flat_builder` | 256 on server | 64 | 256 on server | 16 | Operator or random | 8 | A flat world has no streamed frontier. |
 
 ### Host world metadata (wire header)
 
@@ -469,16 +469,22 @@ not an optimization.
 
 When a client connects after the host already has changed blocks:
 
-1. Host allocates a `snapshotId` and sends the world snapshot header, including `batchCount`.
+1. Host freezes each changed cell and each cell carrying non-default state exactly once. A replanted leaf that matches the original block still needs its persistent flag. Host allocates a `snapshotId` and sends the world snapshot header with the resulting `batchCount`.
 2. Host sends the changed blocks as `batchCount` bounded batch messages.
 3. Client starts regenerating the world from the header on a background task, and accumulates
    batches as they arrive — generation and transfer overlap.
-4. Client applies changed blocks with `trackChange = false`, but only once generation has
-   finished **and** every batch has arrived. Finalizing on generation alone would apply a partial
-   delta set and leave the client quietly diverged.
+4. Client applies changed blocks after generation finishes and every batch arrives.
+   Each frontier cell must be tracked for regeneration. This includes both cells of a bed
+   independently, even when the edit began in the core. Core edits can be applied untracked.
 5. Client records the host's latest chunk delta sequence.
-6. Client applies any buffered chunk deltas newer than the snapshot sequence.
-7. Client marks `HasHostGenerationSnapshotForSession = true`.
+6. Client marks `HasHostGenerationSnapshotForSession = true` and restores any pending environment snapshot.
+7. Client applies any buffered chunk deltas newer than the snapshot sequence.
+
+On a rendered host or guest, bake collision around the landing position immediately,
+including saved changes underfoot. Build remaining meshes over successive frames
+so the transport keeps processing messages. Hold movement and world input on the
+loading screen until the initial view is ready. A dedicated server has no renderer
+and never waits for this step.
 
 ---
 
@@ -917,8 +923,10 @@ canSaveMultiplayerWorld = currentBoundary.Role == Host
 Application.persistentDataPath/Saves/multiplayer-world.vxlworld/
 ```
 
-The multiplayer host world uses the same directory save format as single-player worlds
-(see `voxel_save_versioning_schema.md`), not a flat JSON file.
+The multiplayer host uses the [same save format as solo worlds](voxel_save_versioning_schema.md).
+An incompatible default LAN world stays in place. Host startup stops and offers a fresh
+world. Only confirmation selects `Saves/Hosted/multiplayer-world.vxlworld/`. Subsequent
+sessions resume that replacement. Explicit server paths never redirect.
 
 ### Required save metadata match
 

@@ -218,6 +218,9 @@ namespace Blockiverse.Networking
         public BlockMutationResult LastMutationResult { get; private set; }
         public bool IsClientRequestMode => IsActiveClientOnly() && CurrentBoundary.MustRequestMutations;
         public ChunkAuthoritySyncDiagnostics Diagnostics => new(this);
+        // Receiving the world and admitting the player do not require distant
+        // terrain to be visible. The menu waits for it before releasing input.
+        public bool InitialViewPending => worldManager != null && worldManager.Renderer is { InitialViewReady: false };
         internal int SentMutationRequestCount { get; private set; }
         internal int ReceivedMutationRequestCount { get; private set; }
         internal int RateLimitedMutationRequestCount { get; private set; }
@@ -1071,7 +1074,7 @@ namespace Blockiverse.Networking
                 snapshot.Settings,
                 generated.World,
                 snapshot.Preset,
-                generated.ContainerLoot, generated.Sites);
+                generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
 
             // Batch the renderer rebuild: applying the snapshot block-by-block would otherwise
             // rebuild every dirty chunk mesh once per block (O(blocks × rebuild)).
@@ -1494,8 +1497,13 @@ namespace Blockiverse.Networking
 
             using ProfilerMarker.AutoScope scope = SendLateJoinSnapshotMarker.Auto();
 
-            IReadOnlyCollection<BlockChange> changedBlocks = ResolveWorld().GetChangedBlocks();
-            int blockCount = changedBlocks.Count;
+            // Freeze both IDs and state before announcing counts. The paced send
+            // spans frames while players and simulation keep changing the world.
+            VoxelWorld snapshotWorld = ResolveWorld();
+            var blocks = new List<(BlockChange Change, int State)>(snapshotWorld.GetChangedBlocks().Count);
+            foreach (BlockChange changed in snapshotWorld.SnapshotChanges())
+                blocks.Add((changed, snapshotWorld.GetBlockState(changed.Position)));
+            int blockCount = blocks.Count;
             int batchCount = (blockCount + SnapshotBatchMaxBlocks - 1) / SnapshotBatchMaxBlocks;
             uint snapshotId = AllocateSnapshotId();
 
@@ -1526,23 +1534,9 @@ namespace Blockiverse.Networking
                 headerWriter.Dispose();
             }
 
-            if (batchCount == 0)
-                return;
-
-            // Copy the changed set now: the paced send spans frames and the world keeps
-            // mutating underneath it. The header has already committed to this count, so the
-            // batches must describe the same set the header announced.
-            //
-            // Block state is captured HERE for the same reason, not read from the world inside the
-            // coroutine: a leaf placed or broken mid-send would otherwise pair one frame's state
-            // with another frame's block.
-            VoxelWorld snapshotWorld = ResolveWorld();
-            var blocks = new List<(BlockChange Change, int State)>(changedBlocks.Count);
-            foreach (BlockChange changed in changedBlocks)
-                blocks.Add((changed, snapshotWorld.GetBlockState(changed.Position)));
-
-            if (snapshotSendRoutines.TryGetValue(clientId, out Coroutine existing) && existing != null)
+            if (snapshotSendRoutines.Remove(clientId, out Coroutine existing) && existing != null)
                 StopCoroutine(existing);
+            if (batchCount == 0) return;
 
             snapshotSendRoutines[clientId] = StartCoroutine(
                 SendSnapshotBatches(clientId, snapshotId, batchCount, blocks));

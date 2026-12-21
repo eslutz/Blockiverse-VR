@@ -184,6 +184,28 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void AConnectedOwnerWithoutAPoseKeepsTheirProfileAndPetsAtCapacity()
+        {
+            world.SetBlock(new BlockPosition(20, 0, 20), BlockRegistry.RiverSilt, false);
+            world.SetBlock(new BlockPosition(20, 1, 20), BlockRegistry.Freshwater, false);
+            var sim = new NpcSimulation(world, BlockRegistry.Default, sites, new BlockPosition(2, 1, 2),
+                new Dark(), FullSave(Pet(0))) { IsConnected = key => key == PetOwner };
+            sim.Advance(0, .3f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.ExistingProfile("unobserved"), Is.Null);
+            Assert.That(sim.ExistingProfile(Key(1)), Is.Not.Null);
+            var player = new NpcPlayer("newcomer", here, new Inventory(), 0);
+            sim.Advance(4, .3f, new[] { player });
+            Assert.That(sim.ExistingProfile("newcomer"), Is.Not.Null);
+            Assert.That(sim.ExistingProfile(Key(1)), Is.Null, "Only the oldest offline profile may go.");
+            var save = sim.Save();
+            Assert.That(save.TryValidate(world.Bounds, out var reason), Is.True, reason);
+            var restored = new NpcSimulation(world, BlockRegistry.Default, sites, new BlockPosition(2, 1, 2), new Dark(), save);
+            Assert.That(restored.ExistingProfile(PetOwner), Is.Not.Null);
+            Assert.That(restored.Actors.Single().owner, Is.EqualTo(PetOwner));
+            Assert.That(restored.Gardens.Single().plantedBy, Is.EqualTo(PetOwner));
+        }
+
+        [Test]
         public void AnOlderSaveWithoutLastSeenTicksStillLoads()
         {
             var save = FullSave();

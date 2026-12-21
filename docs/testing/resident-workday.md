@@ -2,7 +2,7 @@
 
 ## Run the lodge fixture
 
-Use a fresh Survival Small world, seed **6401**. Observe from the lodge approach,
+Use a fresh Survival world with the 384-block core, seed **6401**. Observe from the lodge approach,
 close enough to see every step. Let a normal night cross dawn. Repeat with seeds
 **2** and **4**. Use a fresh copy for each obstruction. Keep private saves out of
 the test.

@@ -15,6 +15,36 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class WorldSaveEditModeTests
     {
+        [TestCase(192, false)]
+        [TestCase(256, false)]
+        [TestCase(384, false)]
+        [TestCase(512, false)]
+        [TestCase(192, true)]
+        public void PreStreamingSurvivalRequiresANewWorldWithoutTouchingTheSave(int size, bool flat)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = new VoxelWorld(new WorldBounds(size, flat ? 64 : 128, size), 16, 6401);
+                world.SetBlock(new BlockPosition(7, 10, 12), BlockRegistry.Glowwick);
+                var service = new WorldSaveService();
+                service.Save(path, "old map", world, worldPreset: flat ? WorldPresetIds.FlatBuilder : WorldPresetIds.SurvivalTerrain);
+                Assert.That(service.Load(path).Success, Is.True);
+                var file = Path.Combine(path, "manifest.json");
+                // The Alpha 48–51 manifest had no frontier limit or population fingerprint.
+                File.WriteAllText(file, File.ReadAllText(file).Replace("\"FrontierLimit\"", "\"oldLimit\"")
+                    .Replace("\"PopulationCatalogHash\"", "\"oldCatalog\""));
+                var files = Directory.GetFiles(path, "*", SearchOption.AllDirectories);
+                var before = files.ToDictionary(f => f, File.ReadAllBytes);
+                var result = service.Load(path);
+                Assert.That(result.Success, Is.EqualTo(flat), result.Error);
+                if (!flat) Assert.That(result.Error, Does.Contain("Create a new world"));
+                Assert.That(Directory.GetFiles(path, "*", SearchOption.AllDirectories), Is.EquivalentTo(files));
+                foreach (string f in files) Assert.That(File.ReadAllBytes(f), Is.EqualTo(before[f]), f);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
         [TestCase("reedwood_carver", "reedwood_knife")]
         [TestCase("flint_delver", "flint_pickaxe")]
         [TestCase("starforged_feller", "starforged_axe")]

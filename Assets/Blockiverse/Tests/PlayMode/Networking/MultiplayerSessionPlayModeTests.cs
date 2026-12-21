@@ -38,6 +38,11 @@ namespace Blockiverse.Tests.Networking.PlayMode
         // Per-instance so concurrently executing fixtures cannot clear each other's pending deletes.
         readonly List<string> tempSavePaths = new();
 
+        // A failed nested IEnumerator can bypass the parent iterator's finally.
+        // Always release the static observer and proof source at fixture teardown.
+        Action restoreEquipmentProbe;
+        const float WorldReadyTimeoutSeconds = 45f;
+
         [UnityTest]
         public IEnumerator LanScreenHostsAndJoinsLocalClientAgainstALiveSession()
         {
@@ -70,7 +75,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             hostMenu.RefreshStatus();
             StringAssert.Contains("Hosting LAN session", LanStatusText(hostMenu));
-            Assert.That(hostMenuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.GameplayHudScreen));
+            var hostWorld = hostSession.GetComponent<MultiplayerChunkAuthoritySync>();
+            Assert.That(hostWorld.InitialViewPending, Is.True, "Starting a host must not synchronously mesh the whole map.");
+            hostMenuController.OnMenuPressed();
+            Assert.That(hostMenuController.IsActiveScreen(MenuActions.WorldLoadingScreen), Is.True);
+            Assert.That(hostMenuController.Router.AllowWorldInput, Is.False);
+            yield return WaitFor(() => hostMenuController.IsActiveScreen(MenuActions.GameplayHudScreen),
+                "The host did not finish preparing its initial view.", WorldReadyTimeoutSeconds);
+            Assert.That(hostWorld.InitialViewPending, Is.False);
 
             // An empty field would join on the DEFAULT port (a bare or empty address always
             // means default now, so a stale port from a previous join can never leak into the
@@ -91,7 +103,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 StringAssert.Contains("Joining LAN session", LanStatusText(clientMenu));
             }
             yield return WaitFor(() => clientSession.HasInitialClientState,
-                "Transport connected, but the host did not send a world and inventory.");
+                "Transport connected, but the host did not send a world and inventory.", WorldReadyTimeoutSeconds);
             Assert.That(clientWorld.HasHostGenerationSnapshotForSession, Is.True);
             Assert.That(clientSession.GetComponent<MultiplayerSurvivalSync>().HasHostInventorySnapshotForSession, Is.True);
             clientMenu.RefreshStatus();
@@ -99,7 +111,13 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(clientMenu.ResolveJoinAddress(),
                 Is.EqualTo($"{BlockiverseNetworkConfig.DefaultAddress}:{port}"));
             StringAssert.Contains("Connected to LAN session", LanStatusText(clientMenu));
-            Assert.That(clientMenuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.GameplayHudScreen));
+            Assert.That(clientWorld.InitialViewPending, Is.True, "Joining must leave distant meshes queued.");
+            clientMenuController.OnMenuPressed();
+            Assert.That(clientMenuController.IsActiveScreen(MenuActions.WorldLoadingScreen), Is.True);
+            Assert.That(clientMenuController.Router.AllowWorldInput, Is.False);
+            yield return WaitFor(() => clientMenuController.IsActiveScreen(MenuActions.GameplayHudScreen),
+                "The guest did not finish preparing its initial view.", WorldReadyTimeoutSeconds);
+            Assert.That(clientWorld.InitialViewPending, Is.False);
 
             hostMenu.StopSession();
             yield return WaitFor(
@@ -271,9 +289,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(host.StartHost(), Is.True);
             Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(() => guest.NetworkManager.IsConnectedClient &&
+                                       guest.HasInitialClientState &&
                                        guestSurvival.Diagnostics.ReceivedInventorySnapshotCount > 0 &&
                                        hostSurvival.TryGetPlayerIdForClient(guest.LocalClientId, out _),
-                "Guest inventory did not synchronize.");
+                "Guest world and inventory did not synchronize.", WorldReadyTimeoutSeconds);
 
             ulong guestId = guest.LocalClientId;
             Inventory authority = hostSurvival.GetInventory(guestId);
@@ -293,6 +312,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                                            o => o.IsPlayerObject && o.OwnerClientId == guestId),
                 "Observer did not receive the existing guest's avatar.");
             var remote = GetPlayerObject(observer.NetworkManager, guestId).GetComponent<BlockiverseNetworkAvatarRig>();
+            yield return WaitFor(() => observer.HasInitialClientState,
+                "Observer did not finish joining the host.", WorldReadyTimeoutSeconds);
             yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_pickaxe") != null,
                 "Late joiner did not see the already equipped tool.", 15f);
             Assert.That(remote.EquippedToolIsLeft, Is.True);
@@ -385,7 +406,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(guest.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
             yield return WaitFor(() => guest.NetworkManager.IsConnectedClient && guest.LocalClientId != guestId,
                 "Guest did not reconnect with a new connection id.");
-            yield return WaitFor(() => guest.HasInitialClientState, "Reconnect never received a fresh inventory.");
+            yield return WaitFor(() => guest.HasInitialClientState,
+                "Reconnect never received the world and a fresh inventory.", WorldReadyTimeoutSeconds);
             Assert.That(guestSurvival.SelectedHotbarSlotIndex, Is.EqualTo(2));
             Assert.That(guestSurvival.LocalToolHandTracked, Is.False);
             guestSurvival.SetLocalToolHand(left: true, tracked: true);
@@ -425,15 +447,24 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
 
             BlockiverseNetworkAvatarRig.RemoteClientRigSpawned += CheckPresentationRequest;
+            restoreEquipmentProbe = () =>
+            {
+                BlockiverseServerAuthGate.IdentityProofSource = originalProofSource;
+                BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= CheckPresentationRequest;
+            };
             try
             {
                 yield return null; // Let the gate subscribe before the first connection.
                 Assert.That(server.StartServer(), Is.True);
                 Assert.That(server.NetworkManager.IsClient, Is.False);
                 Assert.That(player.StartClient(BlockiverseNetworkConfig.DefaultAddress), Is.True);
+                // Inventory can arrive while the first player's terrain is still
+                // generating. Wait for the same readiness barrier as the game
+                // before equipping and starting the observer's timed challenge.
                 yield return WaitFor(() => player.NetworkManager.IsConnectedClient &&
+                                           player.HasInitialClientState &&
                                            local.Diagnostics.ReceivedInventorySnapshotCount > 0,
-                    "Player did not connect to the server-only session.");
+                    "Player did not finish joining the server-only session.", WorldReadyTimeoutSeconds);
                 ulong playerId = player.LocalClientId;
                 authority.GetInventory(playerId).SetSlot(1, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
                 local.SetSelectedHotbarSlot(1);
@@ -458,6 +489,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     "An authorized client did not receive the equipment change.");
                 Assert.That(observerRig.EquippedToolId, Is.Null, "A change disclosed inventory before authorization.");
                 proofSource.Complete(42, "fixture-proof");
+                yield return WaitFor(() => observer.HasInitialClientState,
+                    "Observer did not finish joining the server-only session.", WorldReadyTimeoutSeconds);
                 yield return WaitFor(() => remote.transform.Find("Equipped Tool Grip/flint_spade") != null,
                     "The observer did not render the dedicated server's equipped state.", 15f);
                 Assert.That(serverRequestedVisual, Is.False, "Only rendered client copies may request a presentation component.");
@@ -475,9 +508,14 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
             finally
             {
-                BlockiverseServerAuthGate.IdentityProofSource = originalProofSource;
-                BlockiverseNetworkAvatarRig.RemoteClientRigSpawned -= CheckPresentationRequest;
+                RestoreEquipmentProbe();
             }
+        }
+
+        void RestoreEquipmentProbe()
+        {
+            restoreEquipmentProbe?.Invoke();
+            restoreEquipmentProbe = null;
         }
 
         sealed class PendingEquipmentObserverProof : IBlockiverseIdentityProofSource
@@ -627,6 +665,25 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 UnityEngine.Object.DestroyImmediate(hostLeftSource);
                 UnityEngine.Object.DestroyImmediate(hostRightSource);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator StoppingDuringTheInitialMeshBuildReturnsToTitleWithoutEnteringGameplay()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var menu = CreateMenuController("Preparing host");
+            var lan = CreateLanScreen("Preparing LAN", host, menu);
+            host.Configure(CreateTestNetworkConfig(NextPort()));
+            lan.StartLanHost();
+            yield return WaitFor(() => menu.IsActiveScreen(MenuActions.WorldLoadingScreen),
+                "The initial view was never queued.");
+            lan.StopSession();
+            yield return WaitFor(() => !host.NetworkManager.IsListening && menu.IsActiveScreen(MenuActions.TitleScreen),
+                "A stopped session left the loading screen open.");
+            yield return WaitForFrames(3);
+            Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
+            Assert.That(menu.Router.AllowWorldInput, Is.False);
         }
 
         [UnityTest]
@@ -843,6 +900,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 var menu = CreateMenuController("Host save menu");
                 var lan = CreateLanScreen("Host save screen", hostSession, menu);
                 lan.RefreshStatus();
+                yield return WaitForMultiplayerHud(menu);
                 menu.OnMenuPressed();
                 Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
                 menu.DispatchAction(MenuActions.PauseSaveGame);
@@ -980,9 +1038,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
                 Assert.That(persistence.LastHostLoadAttempted, Is.False);
                 Assert.That(persistence.LastFailureReason, Is.Empty);
-                Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(WorldGenerationSettings.CreateDefaultSurvivalTerrain().Bounds.Width));
+                Assert.That(worldManager.World.Bounds.Width, Is.EqualTo(384));
                 Assert.That(worldManager.World.Bounds.Height, Is.EqualTo(WorldGenerationSettings.CreateDefaultSurvivalTerrain().Bounds.Height));
-                Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(WorldGenerationSettings.CreateDefaultSurvivalTerrain().Bounds.Depth));
+                Assert.That(worldManager.World.Bounds.Depth, Is.EqualTo(384));
                 Assert.That(worldManager.World.Seed, Is.EqualTo(6401));
                 Assert.That(worldManager.GameMode, Is.EqualTo(WorldGameMode.Survival));
                 Assert.That(survivalSync.LocalInventory.GetSlot(0).IsEmpty, Is.True);
@@ -993,6 +1051,73 @@ namespace Blockiverse.Tests.Networking.PlayMode
             {
                 DeleteIfExists(savePath);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator IncompatibleHostedWorldDoesNotStartOrOverwriteOnPauseOrQuit()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var manager = CreateCreativeWorldManager("Host with an earlier layout");
+            var sync = ConfigureChunkSync(host, manager);
+            ConfigureSurvivalSync(host, sync, manager);
+            string path = CreateTempSavePath();
+            var persistence = ConfigurePersistence(host, manager, path);
+            host.Configure(CreateTestNetworkConfig(NextPort()));
+            new WorldSaveService().Save(path, "old", new VoxelWorld(new WorldBounds(256, 128, 256), 16, 6401));
+            var file = Path.Combine(path, "manifest.json");
+            string original = File.ReadAllText(file).Replace("\"FrontierLimit\"", "\"oldLimit\"");
+            File.WriteAllText(file, original);
+            Assert.That(host.StartHost(), Is.False);
+            Assert.That(host.LastDisconnectReason, Does.Contain("Create a new world"));
+            Assert.That(persistence.SelectFreshLanWorld(), Is.False, "Never redirect a configured server slot.");
+            persistence.SendMessage("OnApplicationPause", true);
+            persistence.SendMessage("OnApplicationQuit");
+            Assert.That(host.NetworkManager.IsListening, Is.False);
+            Assert.That(File.ReadAllText(file), Is.EqualTo(original));
+        }
+
+        [UnityTest]
+        public IEnumerator AConfirmedFreshLanSlotSurvivesHostRestartWithoutTouchingTheOriginal()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var manager = CreateCreativeWorldManager("Fresh LAN world");
+            var sync = ConfigureChunkSync(host, manager);
+            ConfigureSurvivalSync(host, sync, manager);
+            var persistence = ConfigurePersistence(host, manager, null);
+            host.Configure(CreateTestNetworkConfig(NextPort()));
+            Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));
+            string original = persistence.SavePath;
+            Assert.That(Directory.Exists(original) || File.Exists(original), Is.False);
+            tempSavePaths.Add(original);
+            var service = new WorldSaveService();
+            service.Save(original, "old", new VoxelWorld(new WorldBounds(256, 128, 256), 16, 6401));
+            string file = Path.Combine(original, "manifest.json");
+            string old = File.ReadAllText(file).Replace("\"FrontierLimit\"", "\"oldLimit\"");
+            File.WriteAllText(file, old);
+            Assert.That(persistence.SelectFreshLanWorld(), Is.False);
+            Assert.That(host.StartHost(), Is.False);
+            Assert.That(persistence.CanCreateFreshLanWorld, Is.True, host.LastDisconnectReason);
+            Assert.That(persistence.SavePath, Is.EqualTo(original));
+            Assert.That(persistence.SelectFreshLanWorld(), Is.True);
+            string fresh = persistence.SavePath;
+            Assert.That(fresh, Is.Not.EqualTo(original));
+            tempSavePaths.Add(fresh);
+            Assert.That(host.StartHost(), Is.True, host.LastDisconnectReason);
+            yield return WaitFor(() => host.NetworkManager.IsHost, "The new LAN world did not start.");
+            Assert.That(manager.Sites.HasTown(WorldSites.Reedwater), Is.True);
+            host.StopSession();
+            yield return WaitFor(() => !host.NetworkManager.IsListening, "The host did not shut down.");
+            Assert.That(service.Load(fresh).Success, Is.True, persistence.LastFailureReason);
+            persistence.Configure(host, manager);
+            Assert.That(persistence.SavePath, Is.EqualTo(fresh));
+            host.Configure(CreateTestNetworkConfig(NextPort()));
+            Assert.That(host.StartHost(), Is.True, host.LastDisconnectReason);
+            Assert.That(persistence.LastHostLoadSucceeded, Is.True);
+            host.StopSession();
+            yield return WaitFor(() => !host.NetworkManager.IsListening, "The resumed host did not shut down.");
+            Assert.That(File.ReadAllText(file), Is.EqualTo(old));
         }
 
         [UnityTest]
@@ -2125,6 +2250,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitFor(
                     () => log.Host.Arrivals.Count == 2,
                     "Both guests must be established before the shutdown is meaningful.");
+                yield return WaitFor(() => guestA.HasInitialClientState && guestB.HasInitialClientState,
+                    "The two guests did not receive their worlds before shutdown.", WorldReadyTimeoutSeconds);
 
                 log.ClearDepartures();
 
@@ -4208,6 +4335,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            RestoreEquipmentProbe();
             try
             {
                 foreach (NetworkManager manager in UnityEngine.Object.FindObjectsByType<NetworkManager>())
@@ -4760,6 +4888,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
         static IEnumerator WaitForTrackedGuest(BlockiverseNetworkSession host, BlockiverseNetworkSession guest) =>
             WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guest.LocalClientId, out _),
                 "Host did not receive the guest's first pose.");
+
+        // Connecting, receiving both snapshots and finishing the initial view are separate.
+        // Two clients in this process can both be building meshes on the same main thread.
+        static IEnumerator WaitForMultiplayerHud(BlockiverseMenuController menu) =>
+            WaitFor(() => menu.IsActiveScreen(MenuActions.GameplayHudScreen),
+                "World loading did not reach the gameplay HUD.", 2 * WorldReadyTimeoutSeconds);
 
         static IEnumerator WaitFor(Func<bool> condition, string failureMessage, float timeoutSeconds = 5.0f)
         {

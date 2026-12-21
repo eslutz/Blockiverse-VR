@@ -1,10 +1,12 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-20 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-21 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
-## Streamed worlds (2026-12-20)
+## Streamed worlds (2026-12-21)
 
-[ADR 0013](docs/adr/0013-streamed-worlds.md) shipped on `feature/npc-phase1`: a fixed 384 × 384 core plus frontier columns streamed around every player to ±8,192 blocks. The World Size selector is gone. Read blocks with `world.Contains`, gate sims with `world.Simulates`, validate saved or wire positions with `Bounds.WithinLimit`. The host alone simulates the frontier and broadcasts its changes. Not yet checked on a headset: streaming cost and the look of the 160 m loaded edge. The late-join snapshot still sends every changed block, and only the core has towns.
+[ADR 0013](docs/adr/0013-streamed-worlds.md) introduced a fixed 384 × 384 core for solo worlds and hosted Survival Terrain (256 × 256 for hosted Flat Builder) plus frontier columns streamed around every player to ±8,192 blocks. The World Size selector is gone. Read blocks with `world.Contains`, gate sims with `world.Simulates`, validate saved or wire positions with `Bounds.WithinLimit`. The host alone simulates the frontier and broadcasts its changes. Not yet checked on a headset: streaming cost and the look of the 160 m loaded edge. Late join and saves include both changed cells and state-only cells. Only the core has towns.
+
+Alpha 52 moved towns and added Reedwater. Require a fresh world for incompatible Survival Terrain saves and preserve the original, including when hosting. See the [test matrix and Quest route](docs/testing/streamed-worlds-alpha.md). The [manifest checks](docs/rulesets/voxel_save_versioning_schema.md#alpha-52-world-compatibility) cannot identify older worlds already rewritten by Alpha 52.
 
 ## Living settlements (2026-12-18)
 

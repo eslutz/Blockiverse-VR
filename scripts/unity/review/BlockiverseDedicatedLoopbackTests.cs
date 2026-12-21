@@ -156,19 +156,28 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
                     deadline = Time.realtimeSinceStartup + 25;
                     bool motor = rig.CharacterController.enabled;
+                    // The synthetic walk supplies the entire head path. Without the
+                    // capsule, XRI gravity still accelerates the rig through the map.
+                    bool suppressed = rig.LocomotionSuppressed;
+                    rig.LocomotionSuppressed = true;
                     rig.CharacterController.enabled = false;
                     try
                     {
                         var feet = keeper.Feet;
                         var stop = new Vector3(feet.X + .5f, feet.Y + 1.6f, feet.Z + .5f);
                         Debug.Log($"[Dedicated loopback] Approaching {feet} from {origin.Camera.transform.position} at {inventory.ActorSample}.");
-                        while ((origin.Camera.transform.position - stop).sqrMagnitude > .05f &&
-                            Time.realtimeSinceStartup < deadline)
+                        while (Time.realtimeSinceStartup < deadline)
                         {
+                            // A keeper may leave the original tile during the walk.
+                            feet = inventory.VisibleNpcs.Single(a => a.Id == keeper.Id).Feet;
+                            stop = new Vector3(feet.X + .5f, feet.Y + 1.6f, feet.Z + .5f);
+                            if ((origin.Camera.transform.position - stop).sqrMagnitude <= .05f) break;
                             origin.MoveCameraToWorldLocation(Vector3.MoveTowards(origin.Camera.transform.position, stop,
                                 4 * Time.unscaledDeltaTime));
                             yield return null;
                         }
+                        Assert.That(Vector3.Distance(origin.Camera.transform.position, stop), Is.LessThan(.23f),
+                            "The test rig did not reach the current keeper position.");
                         BlockiverseRigPlacement.NotifyRelocation(rig.transform);
                         while (!inventory.Journal.Knows(NpcKind.Nell) && Time.realtimeSinceStartup < deadline) yield return null;
                         Debug.Log($"[Dedicated loopback] Reached {origin.Camera.transform.position} at {inventory.ActorSample}.");
@@ -182,7 +191,11 @@ namespace Blockiverse.Tests.PlayMode
                         while (inventory.Journal.Feelings(NpcKind.Nell).affection == 0 && Time.realtimeSinceStartup < deadline)
                             yield return null;
                     }
-                    finally { rig.CharacterController.enabled = motor; }
+                    finally
+                    {
+                        rig.CharacterController.enabled = motor;
+                        rig.LocomotionSuppressed = suppressed;
+                    }
                 }
                 var opinion = inventory.Journal.Feelings(NpcKind.Nell);
                 Assert.That(opinion.met, Is.True, "Private progress must survive reconnect.");

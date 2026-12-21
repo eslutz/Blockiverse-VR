@@ -415,9 +415,11 @@ namespace Blockiverse.Gameplay
             WorldGenerationSettings settings,
             VoxelWorld world,
             CreativeWorldGenerationPreset generationPreset,
-            IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null)
+            IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null,
+            bool deferInitialRendererRebuild = false)
         {
-            InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, generationPreset, containerLoot, sites));
+            InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, generationPreset, containerLoot, sites),
+                deferInitialRendererRebuild: deferInitialRendererRebuild);
         }
 
         public void InitializeGeneratedWorld(
