@@ -42,24 +42,27 @@ namespace Blockiverse.UI
         bool followGliding;
         float appliedUiScale = 1.0f;
         Vector3? hudPosition;
-        Quaternion hudRotation;
-        int layoutRevision = -1;
+        float outsideViewSeconds;
+        UiToolkitScreenController screen;
 
-        internal HudPanel Panel { get; private set; }
-        internal Vector2 PanelSize { get; private set; }
-        internal Pose DefaultPose => new(
-            new Vector3(hudPosition.Value.x * appliedUiScale, hudPosition.Value.y * appliedUiScale, hudPosition.Value.z),
-            hudRotation);
+        void Awake() => screen = GetComponent<UiToolkitScreenController>();
 
-        internal void BindPanel(HudPanel panel, Vector2 size)
+        internal void ConfigureCaption(Transform head)
         {
-            Panel = panel;
-            PanelSize = size;
-            hudRotation = transform.localRotation;
-            ApplyScale();
+            Configure(head, 1f, 0f, -.285f, 16f);
+            followYawThresholdDegrees = 12f;
+            followDistanceThresholdMeters = .24f;
+            followSmoothingSeconds = .14f;
+            SetPlacementMode(BlockiversePanelPlacementMode.LazyFollow);
         }
 
-        internal void RestoreHudPose() => ApplyScale();
+        internal bool ShouldDismiss(float deltaTime)
+        {
+            Transform head = ResolveHeadset();
+            if (head == null) return false;
+            return BlockiversePanelPlacement.ShouldDismiss(head.position, head.forward,
+                transform.position, deltaTime, ref outsideViewSeconds);
+        }
 
         // In-world books rest below the horizon. Title fixtures retain their own pose.
         internal void SetReadingDistance(bool inWorld)
@@ -125,6 +128,7 @@ namespace Blockiverse.UI
         // panel (matrix §4 item 11).
         public void OnShown(bool recenter)
         {
+            outsideViewSeconds = 0;
             ApplyScale();
 
             if (placementMode == BlockiversePanelPlacementMode.WorldFixed)
@@ -164,6 +168,7 @@ namespace Blockiverse.UI
 
         public void Recenter()
         {
+            outsideViewSeconds = 0;
             Transform head = ResolveHeadset();
             if (head == null)
                 return;
@@ -188,10 +193,9 @@ namespace Blockiverse.UI
 
         void LateUpdate()
         {
-            float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
-            if (!Mathf.Approximately(uiScale, appliedUiScale) ||
-                Panel != HudPanel.None && comfortSettings != null &&
-                layoutRevision != comfortSettings.HudLayout.Revision)
+            if (screen != null && !screen.IsVisible) return;
+            float uiScale = comfortSettings != null ? comfortSettings.UiScale : 1f;
+            if (!Mathf.Approximately(uiScale, appliedUiScale))
                 ApplyScale();
 
             if (placementMode != BlockiversePanelPlacementMode.LazyFollow)
@@ -267,14 +271,7 @@ namespace Blockiverse.UI
         {
             appliedUiScale = comfortSettings != null ? comfortSettings.UiScale : 1.0f;
             transform.localScale = Vector3.one * (BasePanelScale * appliedUiScale);
-            if (Panel != HudPanel.None && comfortSettings != null)
-            {
-                HudLayout layout = comfortSettings.HudLayout;
-                layoutRevision = layout.Revision;
-                Pose pose = layout[Panel] ?? DefaultPose;
-                transform.SetLocalPositionAndRotation(pose.position, pose.rotation);
-            }
-            else if (hudPosition is Vector3 offset)
+            if (hudPosition is Vector3 offset)
                 transform.localPosition = new Vector3(offset.x * appliedUiScale, offset.y * appliedUiScale, offset.z);
         }
 

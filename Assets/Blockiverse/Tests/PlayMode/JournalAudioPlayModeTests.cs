@@ -144,7 +144,6 @@ namespace Blockiverse.Tests.PlayMode
             sync.SetSelectedHotbarSlot(0);
             menu.EnterGameplay();
             yield return null;
-            var hud = Find<GameplayHudController>();
             var bag = Find<InventoryScreenController>();
             var crate = Find<CrateScreenController>();
             var crafting = Find<CraftingScreenController>();
@@ -152,7 +151,7 @@ namespace Blockiverse.Tests.PlayMode
             audio.CuePlayed += Heard;
             try
             {
-                hud.OpenInventory();
+                menu.OpenInventoryScreen();
                 Expect("inventory_open");
                 var slot = bag.Root.Q("bv-slot-1");
                 Send(slot, PointerEnterEvent.GetPooled());
@@ -167,8 +166,7 @@ namespace Blockiverse.Tests.PlayMode
                 Send(bag.Root.Q("bv-close"), ClickEvent.GetPooled());
                 Expect("inventory_close");
 
-                menu.Router.PushScreen(new ScreenRoute(MenuActions.GameplayScreensScreen));
-                Find<GameplayScreensScreenController>().PressAction(MenuActions.ScreensOpenCrate);
+                menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                 Expect("container_open");
                 Send(crate.Root.Q("bv-deposit"), ClickEvent.GetPooled());
                 Expect("ui_swap");
@@ -177,19 +175,19 @@ namespace Blockiverse.Tests.PlayMode
                 Send(crate.Root.Q("bv-close"), ClickEvent.GetPooled());
                 Expect("container_close");
 
-                hud.OpenCrafting();
-                Expect("ui_select");
+                menu.OpenCraftingScreen();
+                Expect();
                 crafting.TogglePin();
                 Expect("ui_pin");
                 crafting.TogglePin();
                 Expect("ui_unpin");
                 Send(crafting.Root.Q("bv-page-next"), ClickEvent.GetPooled());
                 Expect("ui_page");
-                Send(crafting.Root.Q<Button>("bv-open-inventory"), NavigationSubmitEvent.GetPooled());
+                Send(crafting.Root.Q<Button>("bv-tab-items"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_open");
                 menu.CloseInventoryScreen();
                 Expect("inventory_close");
-                hud.OpenCatalog();
+                menu.OpenCatalogScreen();
                 Expect("inventory_open");
                 menu.CloseCatalogScreen();
                 Expect("inventory_close");

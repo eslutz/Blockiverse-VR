@@ -15,7 +15,7 @@ namespace Blockiverse.UI
     // A whole stack moves only after the host verifies its exact source slot.
     [UiToolkitScreen(MenuActions.StationCrateScreen, "Assets/Blockiverse/UI/Documents/CrateScreen.uxml",
         968, 728, UiToolkitPlacementProfile.Menu)]
-    public sealed class CrateScreenController : UiToolkitScreenController
+    public sealed class CrateScreenController : PackScreenController
     {
         public const int CrateSlotElementCount = MultiplayerSurvivalSync.SharedCrateSlotCount;
 
@@ -55,6 +55,7 @@ namespace Blockiverse.UI
         Label pageLabel;
         Button previousButton;
         Button nextButton;
+        protected override bool ShowTabs => container == null;
         Inventory Current => container ?? (survivalSync != null ? survivalSync.SharedCrateInventory : null);
         string IdleKey => container == null ? Keys.Shared :
             survivalSync != null && survivalSync.ViewingToolRack ? "ui.status.crate.tools" : Keys.Stored;
@@ -112,7 +113,8 @@ namespace Blockiverse.UI
 
         protected override void OnHidden()
         {
-            PlayFeedback(BlockiverseAudioCue.ContainerClose);
+            if (MenuController == null || MenuController.Router.AllowWorldInput)
+                PlayFeedback(BlockiverseAudioCue.ContainerClose);
             if (container == null)
                 return;
             if (survivalSync != null)
@@ -262,6 +264,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            base.OnRegisterCallbacks();
             previousButton?.RegisterCallback<ClickEvent>(PreviousPage);
             nextButton?.RegisterCallback<ClickEvent>(NextPage);
             slots.Register(SlotNames, SelectSlot, index => WithdrawSlot(PageStart + index));
@@ -279,6 +282,7 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            base.OnUnregisterCallbacks();
             slots.Unregister();
             if (previousButton != null) previousButton.UnregisterCallback<ClickEvent>(PreviousPage);
             if (nextButton != null) nextButton.UnregisterCallback<ClickEvent>(NextPage);
@@ -308,6 +312,7 @@ namespace Blockiverse.UI
 
         protected override void OnShown()
         {
+            RefreshTabs();
             PlayFeedback(BlockiverseAudioCue.ContainerOpen);
             if (iconLibrary == null)
                 iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();

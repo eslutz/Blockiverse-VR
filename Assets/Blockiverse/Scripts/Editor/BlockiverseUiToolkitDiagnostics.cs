@@ -96,7 +96,7 @@ namespace Blockiverse.Editor
                 IReadOnlyList<MenuAction> worst = screenId switch
                 {
                     MenuActions.TitleScreen => MenuActions.Title(hasLatestSave: true, hasAnySave: true, canQuit: true),
-                    MenuActions.PauseScreen => MenuActions.PauseMenu(canOpenCreativeTools: true, canQuit: true),
+                    MenuActions.PauseScreen => MenuActions.PauseMenu(canOpenCreativeTools: true),
                     MenuActions.DeathScreen => MenuActions.Death(hasBedrollSpawn: true),
                     // "Debug Overlay: Off" is one character longer than "...: On", so the disabled
                     // state is the wider list — which is what this sweep wants.

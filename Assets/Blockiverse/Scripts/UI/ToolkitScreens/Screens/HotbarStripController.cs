@@ -8,48 +8,12 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // The persistent hotbar strip (FPV HUD report; ADR 0010 amendment 2026-08-25).
-    //
-    // ── What this adds that the migration did not ────────────────────────────
-    //
-    // #344 ported the uGUI HUD faithfully, and the uGUI HUD had no hotbar: changing the held item
-    // meant opening the inventory screen, and changing the held BLOCK meant opening the block
-    // menu. The report's central interaction argument is that the most frequent action in a voxel
-    // game should not cost a screen open, so this strip shows all ten slots all the time and the
-    // support hand's face buttons cycle them.
-    //
-    // ── Ray-interactive, safely (2026-08-26) ──────────────────────────────────
-    //
-    // The strip accepts native XRI clicks during gameplay. BlockiverseInputRig.RayTargetsUi
-    // checks the UIDocument collider so that a slot click cannot also use or pick up an item.
-    //
-    // ── Authority ────────────────────────────────────────────────────────────
-    //
-    // Selection goes through MultiplayerSurvivalSync.SetSelectedHotbarSlot and is then read BACK
-    // from the sync, never assumed: the sync clamps to its own hotbar size, and rendering what was
-    // asked for rather than what was accepted is how a HUD ends up showing a slot the domain does
-    // not consider held.
-    //
-    // ── Render discipline ────────────────────────────────────────────────────
-    //
-    // Per-slot last-value gates, matching InventoryScreenController's SlotRenderState. Text
-    // assignment allocates in retained mode and this panel is visible for the entire session, so
-    // an ungated refresh is a permanent per-frame cost rather than a one-off.
-    // Keep the 64 mm slot targets readable below the line of sight at the default scale.
+    // Index order matches the saved Belt and the host's ten selection slots.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/HotbarStrip.uxml",
-        760, 92, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Belt,
-        HudLocalX = 0f, HudLocalY = -0.52f, HudPitchDegrees = 24f, HudYawDegrees = 0f)]
-    public sealed class HotbarStripController : UiToolkitScreenController
+        445, 410, UiToolkitPlacementProfile.Wrist)]
+    public sealed partial class HotbarStripController : UiToolkitScreenController
     {
-        // Inventory.DefaultHotbarSlotCount. The save format, the wire protocol and
-        // SelectedHotbarSlotIndex all index this range; it is not a layout choice.
         public const int SlotCount = 10;
-
-        // Collapses the strip when there is no survival inventory — i.e. in Creative, which keeps
-        // its own block-label cycler and must not also carry ten empty survival slots.
-        //
-        // Applied to bv-hotbar-strip, NOT bv-screen-root: the base class writes an inline
-        // style.display onto the root, and inline outranks USS.
         const string StripHiddenClass = "hb-strip--hidden";
 
         const string OccupiedClass = "hb-slot--occupied";
@@ -73,17 +37,13 @@ namespace Blockiverse.UI
 
         int lastSelectedRendered = int.MinValue;
 
-        // Set once per Refresh(); true whenever the strip is actually drawing ten slots rather
-        // than sitting collapsed (no survival inventory / Creative). Gates the collider through
-        // AcceptsInputNow below, the same seam GameplayHudController's wrist gesture uses — a
-        // collapsed strip must not leave an invisible, unpickable ray target behind.
         bool hasHotbar;
 
         readonly EventCallback<ClickEvent>[] slotClickCallbacks = new EventCallback<ClickEvent>[SlotCount];
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
 
-        protected override bool AcceptsInputNow => hasHotbar;
+        protected override bool AcceptsInputNow => launcher.Open;
 
         // The sync is the authority whenever there IS one — it clamps to its own hotbar size, and
         // rendering what was asked for rather than what was accepted is how a HUD ends up showing a
@@ -93,6 +53,7 @@ namespace Blockiverse.UI
         // HUD, which can happen first). Without it, cycling in that window was silently inert: the
         // player pressed a face button and nothing moved, with nothing logged.
         public int SelectedSlotIndex =>
+            Creative && blocks != null ? blocks.RecentIndex :
             survivalSync != null ? survivalSync.SelectedHotbarSlotIndex : localSelectedIndex;
 
         int localSelectedIndex;
@@ -121,13 +82,12 @@ namespace Blockiverse.UI
 
         void Cycle(int delta)
         {
-            // In Creative the underlying inventory instance still reports a positive
-            // HotbarSlotCount (SwitchToCreative clears slots, not the instance), so without this
-            // check the face buttons would silently cycle the survival selection while the strip
-            // itself sits collapsed and gives no feedback that anything happened.
-            if (survivalSync != null && survivalSync.CurrentMode != PlayerModeState.Survival)
+            if (Creative)
+            {
+                if (blocks != null) blocks.StepRecent(delta);
+                Refresh();
                 return;
-
+            }
             int count = inventory != null ? inventory.HotbarSlotCount : 0;
 
             if (count <= 0)
@@ -142,6 +102,12 @@ namespace Blockiverse.UI
 
         public void SelectSlot(int slotIndex)
         {
+            if (Creative)
+            {
+                if (blocks != null) blocks.SelectRecent(slotIndex);
+                Refresh();
+                return;
+            }
             if (inventory == null || inventory.HotbarSlotCount <= 0)
                 return;
 
@@ -163,6 +129,7 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
 
+            BindWrist(root, ref allFound);
             strip = Require<VisualElement>(root, "bv-hotbar-strip", ref allFound);
             Label tooltip = Require<Label>(root, "bv-slot-name", ref allFound);
             SlotNames.Bind(tooltip, SlotName, floatingRoot: Root);
@@ -192,6 +159,8 @@ namespace Blockiverse.UI
         // because it must survive the tree being rebuilt.
         string SlotName(int index)
         {
+            if (Creative && blocks != null && index >= 0 && index < blocks.Recent.Count)
+                return Blockiverse.Voxel.BlockRegistry.Default.Get(blocks.Recent[index]).Name;
             if (!hasHotbar || inventory == null || index >= inventory.HotbarSlotCount)
                 return string.Empty;
             ItemStack stack = inventory.GetSlot(index);
@@ -201,6 +170,9 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            tiles[0].clicked += FirstTile;
+            tiles[1].clicked += SecondTile;
+            tiles[2].clicked += MenuTile;
             for (int i = 0; i < SlotCount; i++)
             {
                 if (slots[i] == null)
@@ -209,6 +181,7 @@ namespace Blockiverse.UI
                 int slotIndex = i;
                 slotClickCallbacks[i] = _ =>
                 {
+                    if (MenuController != null && (!launcher.Open || !AcceptsInput)) return;
                     PlayFeedback(BlockiverseAudioCue.UiSlot);
                     SelectSlot(slotIndex);
                 };
@@ -229,6 +202,9 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            if (tiles[0] != null) tiles[0].clicked -= FirstTile;
+            if (tiles[1] != null) tiles[1].clicked -= SecondTile;
+            if (tiles[2] != null) tiles[2].clicked -= MenuTile;
             for (int i = 0; i < SlotCount; i++)
             {
                 if (slots[i] == null || slotClickCallbacks[i] == null)
@@ -242,7 +218,8 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            strip = null;
+            Dismiss();
+            popup = strip = null;
 
             for (int i = 0; i < SlotCount; i++)
             {
@@ -263,6 +240,7 @@ namespace Blockiverse.UI
         void UnbindSelectionAndInventory()
         {
             if (survivalSync == null) return;
+            survivalSync.RecipePin.PinnedRecipeChanged -= RefreshPin;
             survivalSync.LocalInventoryChanged -= OnLocalInventoryChanged;
             survivalSync.LocalHotbarSelectionChanged -= RefreshSelection;
         }
@@ -273,6 +251,7 @@ namespace Blockiverse.UI
         void BindFromScene()
         {
             itemRegistry ??= ItemRegistry.Default;
+            if (blocks == null) blocks = FindRigComponent<CreativeHotbar>();
 
             if (iconLibrary == null)
                 iconLibrary = FindRigComponent<BlockiverseItemIconLibrary>();
@@ -287,6 +266,7 @@ namespace Blockiverse.UI
 
                 if (survivalSync != null)
                 {
+                    survivalSync.RecipePin.PinnedRecipeChanged += RefreshPin;
                     survivalSync.LocalInventoryChanged += OnLocalInventoryChanged;
                     survivalSync.LocalHotbarSelectionChanged += RefreshSelection;
                 }
@@ -319,20 +299,15 @@ namespace Blockiverse.UI
             if (slots[0] == null)
                 return;
 
-            // `inventory != null` alone does not detect Creative: SurvivalCreativeModeSwitch.
-            // SwitchToCreative clears the existing inventory's SLOTS but keeps the same instance
-            // bound with its HotbarSlotCount unchanged, so the strip would keep drawing ten empty
-            // recesses in Creative if this were the only check. Gated on CurrentMode too when a
-            // sync is bound; BindForTest's direct-bind seam has no sync to ask and is trusted.
-            hasHotbar = inventory != null && inventory.HotbarSlotCount > 0 &&
-                (survivalSync == null || survivalSync.CurrentMode == PlayerModeState.Survival);
+            hasHotbar = Creative ? blocks != null : inventory != null && inventory.HotbarSlotCount > 0;
             strip?.EnableInClassList(StripHiddenClass, !hasHotbar);
-
-            // The collider must collapse in lockstep with the display: a collapsed strip is
-            // invisible, so a live collider behind it would be an unpickable ray trap sitting in
-            // the player's lower view for no reason.
             RefreshInputCollider();
-
+            RefreshPin();
+            if (Creative && hasHotbar)
+            {
+                RefreshBlocks();
+                return;
+            }
             if (!hasHotbar)
             {
                 SlotNames.Clear();

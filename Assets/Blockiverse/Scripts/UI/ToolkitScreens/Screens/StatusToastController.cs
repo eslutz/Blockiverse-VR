@@ -1,4 +1,5 @@
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
@@ -8,20 +9,10 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of the uGUI Survival HUD's status label (matrix row 23): timed
-    // harvest-rejection toasts with SurvivalHudController's SetStatusText semantics — the
-    // line hides entirely whenever the text is empty, and timed messages expire on UNSCALED
-    // time so a paused clock cannot pin a toast on screen.
-    //
-    // Split-panel divergence, recorded rather than silent: in uGUI the mining "Mining {0}%"
-    // text shared this label (which is why ShowTimedStatus and OnMiningProgressCleared
-    // arbitrated over it); the percent line now renders on the MiningProgress panel, so the
-    // showingMiningProgress arbitration has no counterpart here. The command-feedback filter
-    // is unchanged: only FINAL harvest rejections (not accepted, not pending, not duplicate)
-    // produce a toast.
+    // One passive caption rail for short notices, resident speech and coaching.
+    // All timeouts use real time, including during temporary session pauses.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
-        420, 138, UiToolkitPlacementProfile.Hud, Panel = Core.HudPanel.Notice,
-        HudLocalX = .04f, HudLocalY = 0.449f, HudPitchDegrees = -21f, HudYawDegrees = 0f, NonInteractive = true)]
+        420, 138, UiToolkitPlacementProfile.Caption, NonInteractive = true)]
     public sealed class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).
@@ -40,10 +31,6 @@ namespace Blockiverse.UI
         // rejected-this-will-not-work. Base.uss already defines a stripe for each, so the styling
         // costs no new rules.
         //
-        // Nothing is actually contended today: OnCommandFeedback is the only producer. This exists
-        // because the report asks for prioritised messaging, and because the moment a second
-        // producer appears — pickups, craft results, connection loss — last-write-wins starts
-        // silently erasing whichever message mattered.
         public enum StatusSeverity
         {
             Info = 0,
@@ -77,6 +64,8 @@ namespace Blockiverse.UI
 
         Label toastLabel;
         MultiplayerSurvivalSync subscribedSync;
+        SurvivalFeedbackBridge feedback;
+        SurvivalVitalsRuntime vitals;
         string pendingText = string.Empty;
         float statusVisibleUntil;
 
@@ -238,6 +227,10 @@ namespace Blockiverse.UI
         {
             UnsubscribeSync();
 
+            feedback = FindRigComponent<SurvivalFeedbackBridge>();
+            if (feedback != null) feedback.ToastRequested += ShowRest;
+            vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
+            if (vitals != null) vitals.VitalWarningRaised += Warn;
             subscribedSync = FindNetworkComponent<MultiplayerSurvivalSync>();
             if (subscribedSync != null)
             {
@@ -248,8 +241,38 @@ namespace Blockiverse.UI
 
         void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
 
+        void Warn(VitalWarning warning)
+        {
+            string message = FormatWarning(warning.Quarter, "ui.warning.quarter");
+            string half = FormatWarning(warning.Half, "ui.warning.half");
+            if (message.Length == 0) message = half;
+            else if (half.Length > 0) message += "\n" + half;
+            ShowTimedStatus(message, warning.Critical ? StatusSeverity.Critical : StatusSeverity.Refused);
+        }
+
+        static string FormatWarning(Vital flags, string key)
+        {
+            if (flags == Vital.None) return string.Empty;
+            string names = string.Empty;
+            void Add(Vital bit, string id)
+            {
+                if ((flags & bit) == 0) return;
+                if (names.Length > 0) names += " · ";
+                names += UiText.Get(id);
+            }
+            Add(Vital.Health, "ui.warning.health");
+            Add(Vital.Food, "ui.warning.food");
+            Add(Vital.Water, "ui.warning.water");
+            Add(Vital.Stamina, "ui.warning.stamina");
+            return UiText.Get(key, ("names", names));
+        }
+
         void UnsubscribeSync()
         {
+            if (feedback != null) feedback.ToastRequested -= ShowRest;
+            feedback = null;
+            if (vitals != null) vitals.VitalWarningRaised -= Warn;
+            vitals = null;
             if (subscribedSync == null)
                 return;
 

@@ -2,6 +2,7 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-crafting-header" class="hs-screen__header cr-row" picking-mode="Ignore">
             <engine:Label name="bv-crafting-title" class="hs-screen__title" picking-mode="Ignore" />
+            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
             <engine:Button name="bv-crafting-close" text="Close" class="hs-button">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />
@@ -57,11 +58,6 @@
             </engine:VisualElement>
         </engine:VisualElement>
         <engine:VisualElement name="bv-crafting-footer" class="cr-row" picking-mode="Ignore">
-            <engine:Button name="bv-open-inventory" text="Inventory" class="hs-button">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.survival.inventory" />
-                </Bindings>
-            </engine:Button>
             <engine:Label name="bv-pin-status" class="hs-caption cr-pinned" picking-mode="Ignore" />
             <engine:Button name="bv-repair" class="hs-button" />
         </engine:VisualElement>

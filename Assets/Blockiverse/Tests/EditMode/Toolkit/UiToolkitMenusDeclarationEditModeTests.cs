@@ -28,10 +28,6 @@ namespace Blockiverse.Tests.EditMode
             MenuActions.StationMenuScreen, MenuActions.ConfirmModal, MenuActions.ErrorModal,
             MenuActions.InventoryScreen, MenuActions.CraftingScreen, MenuActions.CatalogScreen,
             MenuActions.StationCrateScreen, MenuActions.PeopleScreen,
-            // The pause menu's single "Screens" row opens this hub, which carries the guaranteed
-            // route into inventory, crafting, the shared crate and the block catalog now that the
-            // action bar lives on the support wrist.
-            MenuActions.GameplayScreensScreen,
         };
 
         // Positive control for the whole suite: with zero declarations every other test here
@@ -142,9 +138,9 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(
                     declaration.Attribute.PlacementProfile,
                     Is.EqualTo(UiToolkitPlacementProfile.Hud)
-                        .Or.EqualTo(UiToolkitPlacementProfile.Wrist),
-                    $"{declaration.ControllerType.Name} shares the gameplay_hud id but is neither " +
-                    "Hud- nor Wrist-profile; it would be world-placed while its siblings ride the rig.");
+                        .Or.EqualTo(UiToolkitPlacementProfile.Wrist)
+                        .Or.EqualTo(UiToolkitPlacementProfile.Caption),
+                    "Each gameplay display needs its own placement profile.");
             }
         }
 

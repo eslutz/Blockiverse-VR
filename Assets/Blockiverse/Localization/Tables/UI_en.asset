@@ -1819,6 +1819,120 @@ MonoBehaviour:
     m_Localized: The land ends a little further on.
     m_Metadata:
       m_Items: []
+  - m_Id: 43748022008233984
+    m_Localized: Exit to title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177024
+    m_Localized: How to play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177025
+    m_Localized: The host saves this world
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177026
+    m_Localized: World is live
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177027
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177028
+    m_Localized: Saved {time}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177029
+    m_Localized: "Saving\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177030
+    m_Localized: "Day {day}  \xB7  {time}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177031
+    m_Localized: Health {health}   Food {food}   Water {water}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177032
+    m_Localized: Craft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177033
+    m_Localized: Items
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177034
+    m_Localized: Shared
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177035
+    m_Localized: Food
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177036
+    m_Localized: '{names} down to 50%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177037
+    m_Localized: Health
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177038
+    m_Localized: '{names} down to 25%'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177039
+    m_Localized: Stamina
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177040
+    m_Localized: Water
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177041
+    m_Localized: Blocks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177042
+    m_Localized: "Creative  \xB7  Flying"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177043
+    m_Localized: "Creative  \xB7  On the ground"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177044
+    m_Localized: Journal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177045
+    m_Localized: Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177046
+    m_Localized: Needs {items}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43748022050177047
+    m_Localized: Pack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177048
+    m_Localized: Ready to craft
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43748022050177049
+    m_Localized: Tools
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -1843,3 +1957,9 @@ MonoBehaviour:
         - id: 40435047658766337
         - id: 40471012846682112
         - id: 40620996288135168
+        - id: 43748022050177028
+        - id: 43748022050177030
+        - id: 43748022050177031
+        - id: 43748022050177036
+        - id: 43748022050177038
+        - id: 43748022050177046

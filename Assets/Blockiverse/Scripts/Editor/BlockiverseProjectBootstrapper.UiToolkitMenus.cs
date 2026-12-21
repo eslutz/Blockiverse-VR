@@ -30,6 +30,17 @@ namespace Blockiverse.Editor
         // Targeted generation into the committed Boot scene, without the full Run() (which
         // regenerates the rig prefab and switches the build target). EnsureBootScene also
         // calls EnsureUiToolkitMenus, so a full bootstrap stays equivalent.
+        [MenuItem("Blockiverse/UI Toolkit/Rebuild Controls and Screens")]
+        public static void RebuildControlsAndScreens()
+        {
+            // Regenerate bindings, controller references, colliders and documents together.
+            // Keep unrelated project configuration out of this operation.
+            EnsureInputActions();
+            BlockiverseUiToolkitTableBackfill.Apply();
+            EnsureBootScene();
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Blockiverse/UI Toolkit/Generate Menu Screens")]
         public static void BootstrapUiToolkitMenus()
         {
@@ -205,6 +216,13 @@ namespace Blockiverse.Editor
                     attribute.HeightPixels / UiToolkitPixelsPerUnit,
                     UiToolkitPanelColliderDepth);
                 collider.center = Vector3.zero;
+                if (attribute.PlacementProfile == UiToolkitPlacementProfile.Wrist)
+                {
+                    // Only the tile and Belt rows can take a ray. The status band has no collider.
+                    float height = WristLauncher.ActionHeight * 1000f / UiToolkitPixelsPerUnit;
+                    collider.center = Vector3.down * ((collider.size.y - height) * .5f);
+                    collider.size = new Vector3(collider.size.x, height, UiToolkitPanelColliderDepth);
+                }
                 collider.isTrigger = true;
                 // Routed screens start hidden; the controller enables the collider with input.
                 collider.enabled = false;

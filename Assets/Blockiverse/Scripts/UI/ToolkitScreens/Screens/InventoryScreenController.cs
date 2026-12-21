@@ -16,7 +16,7 @@ namespace Blockiverse.UI
     // Choosing a source never mutates inventory. Only the explicit swap goes to the host.
     [UiToolkitScreen(MenuActions.InventoryScreen, "Assets/Blockiverse/UI/Documents/InventoryScreen.uxml",
         1000, 760, UiToolkitPlacementProfile.Menu)]
-    public sealed class InventoryScreenController : UiToolkitScreenController
+    public sealed class InventoryScreenController : PackScreenController
     {
         // The document carries exactly ten slots — the same visible-window size the generated
         // uGUI panel got from its ten "Slot N" labels, so every paging clamp matches.
@@ -58,7 +58,6 @@ namespace Blockiverse.UI
         Label itemCount;
         Label swapHint;
         Button swapButton;
-        Button handcraftButton;
         VisualElement itemPreview;
         VisualElement itemActions;
         SurvivalVitalsRuntime vitals;
@@ -315,7 +314,7 @@ namespace Blockiverse.UI
             }
             if (IsVisible && Time.unscaledTime >= nextNeedsRefresh)
             {
-                nextNeedsRefresh = Time.unscaledTime + GameplayStatsController.VitalsRefreshIntervalSeconds;
+                nextNeedsRefresh = Time.unscaledTime + .5f;
                 RefreshNeeds();
             }
         }
@@ -376,7 +375,6 @@ namespace Blockiverse.UI
             itemCount = Require<Label>(root, "bv-item-count", ref allFound);
             swapHint = Require<Label>(root, "bv-swap-hint", ref allFound);
             swapButton = Require<Button>(root, "bv-swap", ref allFound);
-            handcraftButton = Require<Button>(root, "bv-handcraft", ref allFound);
             itemPreview = Require<VisualElement>(root, "bv-item-preview", ref allFound);
             itemActions = Require<VisualElement>(root, "bv-item-actions", ref allFound);
             lastHunger = lastThirst = -1;
@@ -398,6 +396,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            base.OnRegisterCallbacks();
             SlotNames.Bind(tooltip, SlotName);
             slotClickCallbacks = new EventCallback<ClickEvent>[RenderedSlots];
             for (int i = 0; i < RenderedSlots; i++)
@@ -415,8 +414,6 @@ namespace Blockiverse.UI
             dropOneCallback = _ => DropOne();
             if (swapButton != null)
                 swapButton.clicked += SwapSelected;
-            if (handcraftButton != null)
-                handcraftButton.clicked += OpenHandcraft;
             holdUseButton?.RegisterCallback(holdUseCallback);
             dropOneButton?.RegisterCallback(dropOneCallback);
             previousPageButton?.RegisterCallback(previousPageCallback);
@@ -432,6 +429,7 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            base.OnUnregisterCallbacks();
             for (int i = 0; i < RenderedSlots; i++)
             {
                 if (slotClickCallbacks != null && slotClickCallbacks[i] != null)
@@ -440,8 +438,6 @@ namespace Blockiverse.UI
 
             if (swapButton != null)
                 swapButton.clicked -= SwapSelected;
-            if (handcraftButton != null)
-                handcraftButton.clicked -= OpenHandcraft;
             slotClickCallbacks = null;
 
             if (previousPageCallback != null)
@@ -475,7 +471,7 @@ namespace Blockiverse.UI
 
             hotbarLabel = null;
             tooltip = needs = itemCount = swapHint = null;
-            swapButton = handcraftButton = null;
+            swapButton = null;
             itemPreview = itemActions = null;
             holdUseButton = null;
             dropOneButton = null;
@@ -501,7 +497,8 @@ namespace Blockiverse.UI
         {
             backpackSelection = -1;
             statusKey = null;
-            PlayFeedback(BlockiverseAudioCue.InventoryClose);
+            if (MenuController == null || MenuController.Router.AllowWorldInput)
+                PlayFeedback(BlockiverseAudioCue.InventoryClose);
         }
 
         void OnDestroy() => ConfigureSurvivalSync(null);
@@ -628,11 +625,6 @@ namespace Blockiverse.UI
             backpackSelection = backpackSelection == slotIndex ? -1 : slotIndex;
             Refresh();
             PlayFeedback(BlockiverseAudioCue.UiSlot);
-        }
-
-        void OpenHandcraft()
-        {
-            MenuController?.Router.ReplaceScreen(new ScreenRoute(MenuActions.CraftingScreen));
         }
 
         public void SwapSelected()

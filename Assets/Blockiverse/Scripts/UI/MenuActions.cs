@@ -16,10 +16,9 @@ namespace Blockiverse.UI
         public const string GameplayHudScreen = "gameplay_hud";
         public const string PauseScreen = "pause_menu";
 
-        // The routed hub behind the pause menu's single "Screens" row. See GameplayScreens().
-        public const string GameplayScreensScreen = "gameplay_screens";
         public const string PeopleScreen = "people";
-        public const string ScreensOpenPeople = "gameplay_screens.open_people";
+        public const string MenuPack = "menu.pack";
+        public const string MenuJournal = "menu.journal";
         public const string SettingsScreen = "settings";
         public const string ComfortSettingsScreen = "settings_comfort";
         public const string AudioSettingsScreen = "settings_audio";
@@ -46,28 +45,9 @@ namespace Blockiverse.UI
 
         // ── Pause actions (§6.7) ─────────────────────────────────────────────
         public const string PauseResume = "pause.resume";
-        public const string PauseSaveGame = "pause.save_game";
         public const string PauseCreativeTools = "pause.open_creative_tools";
         public const string PauseSettings = "pause.open_settings";
 
-        // ── Gameplay screens hub ─────────────────────────────────────────────
-        //
-        // Those screens had exactly one entry point — the always-visible action bar — and that bar
-        // has moved to the support wrist, where it appears only when the player turns their wrist
-        // toward their face. That is the right default, but it depends on the support controller
-        // being tracked; if it is off, lost, or dropped, a player would have no way to reach their
-        // own inventory and no way to discover why. The support grip (formerly the Creative quick
-        // block menu's toggle, retired once the catalog screen covered the same job from here)
-        // opens this same hub directly, so it always answers — no pause needed.
-        //
-        // A hub rather than one binding per destination: the wrist menu and the grip both need to
-        // reach all four, and one route behind one button/gesture is what lets a future screen join
-        // the list without touching either.
-        public const string ScreensOpenInventory = "gameplay_screens.open_inventory";
-        public const string ScreensOpenCrafting = "gameplay_screens.open_crafting";
-        public const string ScreensOpenCrate = "gameplay_screens.open_crate";
-        public const string ScreensOpenCatalog = "gameplay_screens.open_catalog";
-        public const string ScreensClose = "gameplay_screens.close";
         public const string PauseReturnToTitle = "pause.return_to_title_requested";
         public const string PauseQuit = "pause.quit_requested";
         public const string CreativeToolsClose = "creative_tools.close";
@@ -135,29 +115,31 @@ namespace Blockiverse.UI
                 actions.Add(Localized(TitleLoadWorld, BlockiverseLocalization.Keys.TitleLoadWorld, "Load World"));
             actions.Add(Localized(TitleMultiplayer, BlockiverseLocalization.Keys.TitleMultiplayer, "LAN Multiplayer"));
             actions.Add(Localized(TitleSettings, BlockiverseLocalization.Keys.TitleSettingsAction, "Settings"));
+            actions.Add(Localized(SettingsOpenControls, "ui.menu.help", "How to play"));
             if (canQuit)
                 actions.Add(Localized(TitleQuit, BlockiverseLocalization.Keys.TitleQuit, "Quit"));
             return actions;
         }
 
         public static IReadOnlyList<MenuAction> PauseMenu(
-            bool canOpenCreativeTools, bool canQuit = true, bool canSave = true, bool showLan = false)
+            bool canOpenCreativeTools, bool showLan = false,
+            bool creative = false, bool hasJournal = true)
         {
-            var actions = new List<MenuAction>(7)
+            var actions = new List<MenuAction>(8)
             {
                 Localized(PauseResume, BlockiverseLocalization.Keys.PauseResume, "Resume"),
+                creative ? Localized(MenuPack, "ui.wrist.blocks", "Blocks")
+                         : Localized(MenuPack, "ui.wrist.pack", "Pack")
             };
-
+            if (!creative && hasJournal)
+                actions.Add(Localized(MenuJournal, "ui.wrist.journal", "Journal"));
+            actions.Add(Localized(PauseSettings, BlockiverseLocalization.Keys.PauseSettings, "Settings"));
+            actions.Add(Localized(SettingsOpenControls, "ui.menu.help", "How to play"));
             if (showLan)
                 actions.Add(Localized(TitleMultiplayer, BlockiverseLocalization.Keys.TitleMultiplayer, "LAN Multiplayer"));
-            if (canSave)
-                actions.Add(Localized(PauseSaveGame, BlockiverseLocalization.Keys.PauseSaveGame, "Save Game"));
             if (canOpenCreativeTools)
                 actions.Add(Localized(PauseCreativeTools, BlockiverseLocalization.Keys.PauseCreativeTools, "Creative Tools"));
-            actions.Add(Localized(PauseSettings, BlockiverseLocalization.Keys.PauseSettings, "Settings"));
-            actions.Add(Localized(PauseReturnToTitle, BlockiverseLocalization.Keys.PauseReturnToTitle, "Return to Title"));
-            if (canQuit)
-                actions.Add(Localized(PauseQuit, BlockiverseLocalization.Keys.PauseQuit, "Quit Game"));
+            actions.Add(Localized(PauseReturnToTitle, "ui.menu.exit", "Exit to title"));
             return actions;
         }
 
@@ -192,30 +174,6 @@ namespace Blockiverse.UI
                 Localized(ErrorClose, BlockiverseLocalization.Keys.ErrorClose, "Close"),
             };
         }
-
-        // Settings hub (§6.19, adapted to the VR action-menu layout): comfort, audio, and the
-// controls reference are their own screens/panels.
-        // A factory rather than a static list, because the debug-overlay row shows its own state in
-        // its label. Same shape as Title(...) and PauseMenu(...), which are factories for the same
-        // reason — an action list that reports state has to be rebuilt when the state changes, and
-        // BlockiverseMenuController.RefreshSettingsMenu does exactly that after the toggle.
-        // The four wrist shortcuts stay available through Screens in every mode.
-        // A Survival session with a personal journal adds a fifth destination.
-        public static IReadOnlyList<MenuAction> GameplayScreens(bool includePeople = false)
-        {
-            var entries = new List<MenuAction>
-            {
-                Localized(ScreensOpenInventory, "ui.generated.survival.inventory", "Inventory"),
-                Localized(ScreensOpenCrafting, "ui.generated.survival.crafting", "Crafting"),
-                Localized(ScreensOpenCrate, "ui.status.crate.shared", "Shared crate"),
-                Localized(ScreensOpenCatalog, "ui.generated.blocks.title", "Blocks")
-            };
-            if (includePeople) entries.Add(Localized(ScreensOpenPeople, "ui.journal.people", "People & Wildlife"));
-            entries.Add(Localized(ScreensClose, BlockiverseLocalization.Keys.SettingsClose, "Close"));
-            return entries;
-        }
-
-        public const string ScreensTitleKey = "ui.action.pause.screens";
 
         public static IReadOnlyList<MenuAction> Settings(bool debugOverlayEnabled, bool includeMemories = false)
         {

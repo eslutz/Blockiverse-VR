@@ -351,8 +351,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                 "with no inventory bound the collider must be disabled, matching the collapsed strip");
 
             controller.BindForTest(new Inventory());
-            Assert.That((bool)acceptsInputNow.GetValue(controller), Is.True,
-                "positive control: a bound survival inventory must re-enable the collider");
+            Assert.That((bool)acceptsInputNow.GetValue(controller), Is.False,
+                "Binding a Survival inventory must not open the wrist or intercept the pointer.");
         }
     }
 }

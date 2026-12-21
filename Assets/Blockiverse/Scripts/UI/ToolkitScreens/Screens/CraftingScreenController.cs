@@ -17,7 +17,7 @@ namespace Blockiverse.UI
     // Selecting a row previews it. Only the Craft action submits the recipe.
     [UiToolkitScreen(MenuActions.CraftingScreen, "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml",
         1000, 904, UiToolkitPlacementProfile.Menu)]
-    public sealed class CraftingScreenController : UiToolkitScreenController
+    public sealed class CraftingScreenController : PackScreenController
     {
         public const int RecipeRowCount = 5;
 
@@ -61,7 +61,6 @@ namespace Blockiverse.UI
         Label pinStatus;
         Button pinButton;
         Button craftButton;
-        Button inventoryButton;
         int selectedRow;
         CraftingRecipe selectedRecipe;
         RecipePinState localPin;
@@ -212,7 +211,6 @@ namespace Blockiverse.UI
             pinStatus = Require<Label>(root, "bv-pin-status", ref allFound);
             pinButton = Require<Button>(root, "bv-pin-recipe", ref allFound);
             craftButton = Require<Button>(root, "bv-craft", ref allFound);
-            inventoryButton = Require<Button>(root, "bv-open-inventory", ref allFound);
             details = new JournalRecipeView(root);
             allFound &= details.Bound;
             closeButton = Require<Button>(root, "bv-crafting-close", ref allFound);
@@ -230,6 +228,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            base.OnRegisterCallbacks();
             recipeClickCallbacks = new EventCallback<ClickEvent>[RecipeRowCount];
             for (int i = 0; i < RecipeRowCount; i++)
             {
@@ -249,8 +248,6 @@ namespace Blockiverse.UI
                 pinButton.clicked += TogglePin;
             if (craftButton != null)
                 craftButton.clicked += CraftSelected;
-            if (inventoryButton != null)
-                inventoryButton.clicked += OpenInventory;
             repairButton?.RegisterCallback(repairClickCallback);
             previousPageButton?.RegisterCallback(previousPageClickCallback);
             nextPageButton?.RegisterCallback(nextPageClickCallback);
@@ -264,6 +261,7 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            base.OnUnregisterCallbacks();
             for (int i = 0; i < RecipeRowCount; i++)
             {
                 if (recipeClickCallbacks != null && recipeClickCallbacks[i] != null)
@@ -274,8 +272,6 @@ namespace Blockiverse.UI
                 pinButton.clicked -= TogglePin;
             if (craftButton != null)
                 craftButton.clicked -= CraftSelected;
-            if (inventoryButton != null)
-                inventoryButton.clicked -= OpenInventory;
             recipeClickCallbacks = null;
 
             if (repairClickCallback != null)
@@ -306,7 +302,7 @@ namespace Blockiverse.UI
 
             details = null;
             availability = pinStatus = null;
-            pinButton = craftButton = inventoryButton = null;
+            pinButton = craftButton = null;
             repairButton = null;
             previousPageButton = null;
             nextPageButton = null;
@@ -749,11 +745,6 @@ namespace Blockiverse.UI
             Pin.Toggle(selectedRecipe.Output.ItemId, source);
             RefreshDetail();
             PlayFeedback(Pin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
-        }
-
-        void OpenInventory()
-        {
-            MenuController?.Router.ReplaceScreen(new ScreenRoute(MenuActions.InventoryScreen));
         }
 
         public void CraftSelected()

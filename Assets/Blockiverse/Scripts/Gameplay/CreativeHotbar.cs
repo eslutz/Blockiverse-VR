@@ -19,6 +19,19 @@ namespace Blockiverse.Gameplay
         [SerializeField] GameObject visibilityRoot;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
         int selectedIndex;
+        readonly List<BlockId> recent = new(10);
+        public IReadOnlyList<BlockId> Recent => recent;
+        public int RecentIndex => recent.IndexOf(SelectedBlockId);
+
+        public void SelectRecent(int index)
+        {
+            if (index >= 0 && index < recent.Count) SelectIndex(blockIds.IndexOf(recent[index]));
+        }
+
+        public void StepRecent(int step)
+        {
+            if (recent.Count > 0) SelectRecent((RecentIndex + recent.Count + step) % recent.Count);
+        }
 
         public BlockId SelectedBlockId => blockIds.Count == 0 ? BlockRegistry.Air : blockIds[selectedIndex];
         public IReadOnlyList<BlockId> BlockIds => blockIds;
@@ -39,6 +52,9 @@ namespace Blockiverse.Gameplay
                     blockIds.Add(definition.Id);
             }
 
+            recent.Clear();
+            for (int i = 0; i < blockIds.Count && recent.Count < 10; i++)
+                if (!recent.Contains(blockIds[i])) recent.Add(blockIds[i]);
             selectedIndex = 0;
             RefreshLabel();
         }
@@ -118,6 +134,10 @@ namespace Blockiverse.Gameplay
             {
                 if (blockIds[i] == blockId)
                 {
+                    // Catalogue and Pick move a block to the front. Belt selection never reorders.
+                    recent.Remove(blockId);
+                    recent.Insert(0, blockId);
+                    if (recent.Count > 10) recent.RemoveAt(10);
                     SelectIndex(i);
                     return true;
                 }

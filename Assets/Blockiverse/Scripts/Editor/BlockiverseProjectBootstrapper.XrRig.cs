@@ -106,7 +106,6 @@ namespace Blockiverse.Editor
             // routed screen and its header says the splash and its 2.25 s auto-hide timer are a
             // separate object that was not ported.
             EnsureXrRigStartupLoadingOverlay(rig);
-            EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
             EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureComponent<BlockiverseEquippedToolPresenter>(rig);
@@ -146,6 +145,7 @@ namespace Blockiverse.Editor
             if (origin.Camera == null)
                 origin.Camera = cameraOffset.GetComponentInChildren<Camera>(true);
 
+            RemoveStaleChild(cameraOffset, "Multiplayer Toast");
             RemoveStaleChild(cameraOffset, LeftAimPoseName);
             RemoveStaleChild(cameraOffset, RightAimPoseName);
             RemoveStaleChild(cameraOffset, LeftRayOriginName);
@@ -188,7 +188,6 @@ namespace Blockiverse.Editor
             // routed screen and its header says the splash and its 2.25 s auto-hide timer are a
             // separate object that was not ported.
             EnsureXrRigStartupLoadingOverlay(rig);
-            EnsureXrRigSubtitleToast(rig);
             EnsureXrRigCreativeInputBridge(rig, inputRig);
             EnsureXrRigCreativeFlight(rig, inputRig);
             EnsureComponent<BlockiverseEquippedToolPresenter>(rig);

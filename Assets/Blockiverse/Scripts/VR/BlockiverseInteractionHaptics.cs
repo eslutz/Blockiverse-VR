@@ -138,6 +138,7 @@ namespace Blockiverse.VR
             if (!isActiveAndEnabled || subscribedToVitals || vitalsRuntime == null)
                 return;
 
+            vitalsRuntime.VitalWarningRaised += OnWarning;
             vitalsRuntime.LocalPlayerDamaged += OnLocalPlayerDamaged;
             vitalsRuntime.LocalPlayerLowHealth += OnLocalPlayerLowHealth;
             vitalsRuntime.LocalPlayerDied += OnLocalPlayerDied;
@@ -152,6 +153,7 @@ namespace Blockiverse.VR
                 return;
             }
 
+            vitalsRuntime.VitalWarningRaised -= OnWarning;
             vitalsRuntime.LocalPlayerDamaged -= OnLocalPlayerDamaged;
             vitalsRuntime.LocalPlayerLowHealth -= OnLocalPlayerLowHealth;
             vitalsRuntime.LocalPlayerDied -= OnLocalPlayerDied;
@@ -182,6 +184,17 @@ namespace Blockiverse.VR
                     SendPattern(BlockiverseHapticPattern.BlockPlace);
                     break;
             }
+        }
+
+        void OnWarning(VitalWarning warning)
+        {
+            if (!isActiveAndEnabled || inputRig == null || inputRig.InputSuspended) return;
+            var pattern = warning.Critical ? BlockiverseHapticPattern.LowHealth : BlockiverseHapticPattern.PlayerDamage;
+            PatternRequested?.Invoke(pattern);
+            if (inputRig.LeftControllerHaptics != null)
+                inputRig.LeftControllerHaptics.SendPattern(pattern, feedbackSettings);
+            if (inputRig.RightControllerHaptics != null)
+                inputRig.RightControllerHaptics.SendPattern(pattern, feedbackSettings);
         }
 
         void OnLocalPlayerDamaged(HealthChangeResult result)

@@ -75,6 +75,9 @@ family has three takes. Unity keeps their relative levels on import.
 | `ui_swap` | Move, exchange, transfer or drop a stack | `A/swap` | 0.14s | mono |
 | `ui_pin` | Pin or replace a recipe | `A/pin` | 0.14s | mono |
 | `ui_unpin` | Remove a recipe pin | `A/unpin` | 0.13s | mono |
+| `wrist_open` | Set down the wrist menu | `A/wrist` | 0.16s | mono |
+| `vital_half` | Health, food, water or stamina falls to half | `A/half` | 0.29s | mono |
+| `vital_quarter` | Health, food, water or stamina falls to a quarter | `A/quarter` | 0.41s | mono |
 | `craft_success` | Craft or repair succeeded | `B/craft_success` | 0.29s | mono |
 | `craft_fail` | Craft or repair failed | `A/craft_fail` | 0.20s | mono |
 | `multiplayer_join` | A player joined | `B/multiplayer_join` | 0.26s | mono |

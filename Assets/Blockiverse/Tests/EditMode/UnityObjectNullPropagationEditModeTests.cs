@@ -72,7 +72,7 @@ namespace Blockiverse.Tests.EditMode
                     @"\b(menuController|vitalsRuntime|worldManager|survivalSync|chunkAuthoritySync)\s*\?(\.|\?)",
                 }),
             (
-                "Assets/Blockiverse/Scripts/UI/ToolkitScreens/Screens/GameplayHudController.cs",
+                "Assets/Blockiverse/Scripts/UI/ToolkitScreens/Screens/HotbarStripController.Wrist.cs",
                 new[]
                 {
                     @"\b(audioCuePlayer|vitalsRuntime|interactionHaptics)\s*\?\.",

@@ -8,7 +8,7 @@ namespace Blockiverse.UI
     [UxmlElement]
     public partial class JournalSymbol : VisualElement
     {
-        public enum Mark { Pointer, Heart, Bolt, Pin, Check, Sun, Moon, Drop, Food, Missing }
+        public enum Mark { Pointer, Heart, Bolt, Pin, Check, Sun, Moon, Drop, Food, Missing, Pack, Journal, Menu, Blocks, Tools }
 
         Mark symbol;
 
@@ -106,6 +106,27 @@ namespace Blockiverse.UI
                     pen.BezierCurveTo(Point(-9, 6), Point(9, 36), Point(23, 15));
                     pen.BezierCurveTo(Point(13, 18), Point(7, 10), Point(11, 1));
                     break;
+                case Mark.Pack:
+                    pen.MoveTo(Point(9, 7)); pen.LineTo(Point(9, 3)); pen.LineTo(Point(15, 3)); pen.LineTo(Point(15, 7));
+                    pen.MoveTo(Point(5, 7)); pen.LineTo(Point(19, 7)); pen.LineTo(Point(20, 21));
+                    pen.LineTo(Point(4, 21)); pen.ClosePath();
+                    pen.MoveTo(Point(8, 14)); pen.LineTo(Point(16, 14)); pen.Stroke(); return;
+                case Mark.Journal:
+                    pen.MoveTo(Point(2, 4)); pen.LineTo(Point(12, 7)); pen.LineTo(Point(22, 4));
+                    pen.LineTo(Point(22, 17)); pen.LineTo(Point(12, 20)); pen.LineTo(Point(2, 17));
+                    pen.ClosePath(); pen.MoveTo(Point(12, 7)); pen.LineTo(Point(12, 20)); pen.Stroke(); return;
+                case Mark.Menu:
+                    for (int y = 5; y < 20; y += 7) { pen.MoveTo(Point(3, y)); pen.LineTo(Point(21, y)); }
+                    pen.Stroke(); return;
+                case Mark.Blocks:
+                    pen.MoveTo(Point(12, 2)); pen.LineTo(Point(21, 7)); pen.LineTo(Point(21, 17));
+                    pen.LineTo(Point(12, 22)); pen.LineTo(Point(3, 17)); pen.LineTo(Point(3, 7));
+                    pen.ClosePath(); pen.MoveTo(Point(3, 7)); pen.LineTo(Point(12, 12));
+                    pen.LineTo(Point(21, 7)); pen.MoveTo(Point(12, 12)); pen.LineTo(Point(12, 22)); pen.Stroke(); return;
+                case Mark.Tools:
+                    pen.MoveTo(Point(3, 21)); pen.LineTo(Point(17, 7));
+                    pen.MoveTo(Point(9, 3)); pen.LineTo(Point(15, 3)); pen.LineTo(Point(21, 9));
+                    pen.LineTo(Point(21, 15)); pen.Stroke(); return;
                 case Mark.Drop:
                     pen.MoveTo(Point(12, 1));
                     pen.BezierCurveTo(Point(-17, 32), Point(41, 27), Point(12, 1));

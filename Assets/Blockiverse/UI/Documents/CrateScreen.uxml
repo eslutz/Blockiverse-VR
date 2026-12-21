@@ -2,6 +2,7 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-header" class="hs-screen__header" picking-mode="Ignore">
             <engine:Label name="bv-title" picking-mode="Ignore" class="hs-screen__title" />
+            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
             <engine:VisualElement name="bv-page-row" class="crate-pager" picking-mode="Ignore">
                 <engine:Button name="bv-page-previous" text="&lt;" class="hs-button crate-page" />
                 <engine:Label name="bv-page-label" class="hs-body hs-figures crate-page-label" picking-mode="Ignore" />

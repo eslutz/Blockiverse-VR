@@ -8,6 +8,7 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Persistence;
 using Blockiverse.UI;
+using Blockiverse.UI.Toolkit;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -123,7 +124,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void PauseSaveGameReportsSaveStatusOnPauseMenu()
+        public void OpeningMenuReportsCompletionOnlyAfterTheSnapshotWasWritten()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));
             string savePath = Path.Combine(tempRoot, "Pause Save.vxlworld");
@@ -133,9 +134,13 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager, menuController);
             InvokePrivateMethod(controller, "BindSaveTarget", savePath, "Pause Save");
 
-            InvokePrivateMethod(controller, "HandleAction", MenuActions.PauseSaveGame);
-
-            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo("Game saved."));
+            SetPrivateField(menuController, "sessionController", controller);
+            menuController.EnterGameplay();
+            menuController.OnMenuPressed();
+            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo(UiText.Get("ui.menu.saving")));
+            InvokePrivateMethod(controller, "WaitForAutoSave");
+            InvokeUnityMessage(menuController, "Update");
+            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Does.Match(@"^Saved \d{2}:\d{2}$"));
             Assert.That(Directory.Exists(savePath), Is.True);
         }
 
@@ -145,17 +150,19 @@ namespace Blockiverse.Tests.EditMode
             CreativeWorldManager worldManager = CreateWorldManager();
             BlockiverseMenuController menuController = CreateMenuControllerWithRecordedStatuses(out StatusRecordingFrontend frontend);
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager, menuController);
-
+            menuController.EnterGameplay();
+            menuController.OnMenuPressed();
             SetPrivateField(controller, "autoSaveTask", Task.CompletedTask);
             SetPrivateField(controller, "autoSaveWorldName", "Autosave Success");
             InvokePrivateMethod(controller, "CompleteAutoSaveIfReady");
-            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo("Autosaved."));
+            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Does.Match(@"^Saved \d{2}:\d{2}$"));
 
             SetPrivateField(controller, "autoSaveTask", Task.FromException(new IOException("autosave failed")));
             SetPrivateField(controller, "autoSaveWorldName", "Autosave Failure");
             LogAssert.Expect(LogType.Error, "[Blockiverse][Persistence] Failed to autosave world session name=Autosave Failure exception=IOException");
             InvokePrivateMethod(controller, "CompleteAutoSaveIfReady");
-            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo("Autosave failed."));
+            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo(
+                BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveFailed)));
         }
 
         [Test]
@@ -662,9 +669,9 @@ namespace Blockiverse.Tests.EditMode
             return null;
         }
 
-        static void SetPrivateField<T>(BlockiverseWorldSessionController controller, string fieldName, T value)
+        static void SetPrivateField<T>(MonoBehaviour controller, string fieldName, T value)
         {
-            FieldInfo field = typeof(BlockiverseWorldSessionController).GetField(
+            FieldInfo field = controller.GetType().GetField(
                 fieldName,
                 BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, $"Missing private field {fieldName}.");

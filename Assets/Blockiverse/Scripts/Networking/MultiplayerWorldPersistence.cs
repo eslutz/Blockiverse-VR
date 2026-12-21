@@ -515,7 +515,21 @@ namespace Blockiverse.Networking
             }
         }
 
-        // The pause menu and admin console share the same authority and save path.
+        // Reuse the normal writer so a menu can never race an autosave or grant a guest authority.
+        public Task RequestMenuSave()
+        {
+            ResolveReferences();
+            if (session == null || !BlockiverseNetworkSession.IsWorldOwningMode(session.CurrentMode) ||
+                session.NetworkManager == null || !session.NetworkManager.IsServer || !session.NetworkManager.IsListening ||
+                session.NetworkManager.ShutdownInProgress || !ResolveAuthorityBoundary().CanSaveMultiplayerWorld ||
+                worldManager == null || worldManager.World == null) return null;
+            CompleteAutoSaveIfReady();
+            lastAutoSaveTime = Time.unscaledTime;
+            StartAutoSave(ResolveSavePath());
+            return autoSaveTask;
+        }
+
+        // The admin console uses the same authority and save path.
         // A lost world cannot be replaced with newly generated data on a save request.
         public bool SaveCurrentMultiplayerWorld()
         {

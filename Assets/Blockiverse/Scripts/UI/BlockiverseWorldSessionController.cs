@@ -250,9 +250,6 @@ namespace Blockiverse.UI
                 case MenuActions.NewWorldCreate:
                     CreateNewWorld();
                     break;
-                case MenuActions.PauseSaveGame:
-                    ReportManualSaveStatus(SaveCurrentWorld());
-                    break;
             }
         }
 
@@ -372,6 +369,14 @@ namespace Blockiverse.UI
             }
         }
 
+        public Task RequestMenuSave()
+        {
+            if (worldTransitionInProgress || !OwnsSaveTarget()) return null;
+            CompleteAutoSaveIfReady();
+            StartAutoSave();
+            return autoSaveTask;
+        }
+
         void StartAutoSave()
         {
             if (autoSaveTask != null || worldTransitionInProgress || !OwnsSaveTarget())
@@ -427,20 +432,10 @@ namespace Blockiverse.UI
             }
         }
 
-        void ReportManualSaveStatus(bool success)
-        {
-            if (menuController != null)
-                menuController.SetPauseStatus(BlockiverseLocalization.Text(success
-                    ? BlockiverseLocalization.Keys.StatusSaveSucceeded
-                    : BlockiverseLocalization.Keys.StatusSaveFailed));
-        }
-
         void ReportAutoSaveStatus(bool success)
         {
             if (menuController != null)
-                menuController.SetPauseStatus(BlockiverseLocalization.Text(success
-                    ? BlockiverseLocalization.Keys.StatusAutosaveSucceeded
-                    : BlockiverseLocalization.Keys.StatusAutosaveFailed));
+                menuController.ReportAutoSave(success);
         }
 
         void WaitForAutoSave()

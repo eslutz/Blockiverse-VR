@@ -18,10 +18,7 @@ namespace Blockiverse.Core
         bool IsUiPressHeld { get; }
         UnityEvent MenuPressed { get; }
 
-        // Support grip. Opens the gameplay-screens hub (Inventory/Crafting/Shared Crate/Blocks) —
-        // the same reliable, tracking-independent fallback the wrist menu's gesture needs. Formerly
-        // toggled the Creative quick block menu, retired once the catalog screen covered the same
-        // job from the wrist menu.
+        // The turn stick opens the wrist launcher within reach of either controller.
         UnityEvent ScreensPressed { get; }
         bool CanUseSupportWrist { get; }
         UnityEvent BreakPressed { get; }

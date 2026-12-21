@@ -38,9 +38,7 @@ namespace Blockiverse.UI
             visitCollider = GetComponent<BoxCollider>();
             if (visitCollider != null) fullSize = visitCollider.size;
             Root.AddToClassList("npc-meeting");
-            var router = MenuController?.Router;
-            if (router != null && router.ActiveScreen.PauseGame)
-                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen));
+            MenuController?.SetVisitActive(true);
             Invalidate();
         }
 
@@ -84,9 +82,7 @@ namespace Blockiverse.UI
             CancelStory();
             RestoreJournal();
             if (visitPlacement != null) visitPlacement.Recenter();
-            var router = MenuController?.Router;
-            if (router != null && !router.ActiveScreen.PauseGame)
-                router.ReplaceScreen(new ScreenRoute(MenuActions.PeopleScreen, pauseGame: true));
+            MenuController?.SetVisitActive(false);
             notes.scrollOffset = Vector2.zero;
             Invalidate();
         }

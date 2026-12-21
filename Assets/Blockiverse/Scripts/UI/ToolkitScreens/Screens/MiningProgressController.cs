@@ -129,8 +129,7 @@ namespace Blockiverse.UI
         // Move once per activation, using the same scaled inset as the day panel.
         void MakeRoomForMirror(bool active)
         {
-            if (active == ordinaryPosition.HasValue || placement == null || !placement.HudPosition.HasValue ||
-                active && comfort != null && comfort.HudLayout[HudPanel.Hint].HasValue)
+            if (active == ordinaryPosition.HasValue || placement == null || !placement.HudPosition.HasValue)
                 return;
 
             if (active)

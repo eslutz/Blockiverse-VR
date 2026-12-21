@@ -154,37 +154,13 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         }
 
         [Test]
-        public void ViewAnchorIsHiddenUntilTheSettingIsOn()
-        {
-            ViewAnchorController controller = CreateScreen<ViewAnchorController>();
-            VisualElement dot = CollapsingElementOf(AttachFreshTree(controller), "bv-view-anchor");
-            BlockiverseComfortSettings settings = CreateSettings();
-
-            Assert.That(settings.ViewAnchorEnabled, Is.False, "The setting must default to off.");
-
-            controller.ConfigureComfortSettings(settings);
-            Assert.That(dot.ClassListContains("va-dot--hidden"), Is.True);
-
-            settings.ViewAnchorEnabled = true;
-            controller.ConfigureComfortSettings(settings);
-            Assert.That(dot.ClassListContains("va-dot--hidden"), Is.False);
-        }
-
-        // Absent settings must fail CLOSED. The failure mode of failing open is a permanent
-        // overlay the player never asked for and cannot find a switch for.
-        [Test]
-        public void BothPanelsFailClosedWithoutSettings()
+        public void DebugPanelFailsClosedWithoutSettings()
         {
             GameplayDebugController debug = CreateScreen<GameplayDebugController>();
             VisualElement debugBody = CollapsingElementOf(AttachFreshTree(debug), "bv-debug-body");
             debug.ConfigureComfortSettings(null);
             Assert.That(debugBody.ClassListContains("dbg-body--hidden"), Is.True);
             Assert.That(debug.IsOverlayVisible, Is.False);
-
-            ViewAnchorController anchor = CreateScreen<ViewAnchorController>();
-            VisualElement anchorDot = CollapsingElementOf(AttachFreshTree(anchor), "bv-view-anchor");
-            anchor.ConfigureComfortSettings(null);
-            Assert.That(anchorDot.ClassListContains("va-dot--hidden"), Is.True);
         }
 
         // ── Content ──────────────────────────────────────────────────────────
@@ -370,39 +346,28 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                 "stale push from before the setting finished loading");
         }
 
-        // The support grip's dispatch (formerly the Creative quick block menu's toggle, retired
-        // once the catalog screen covered the same job from the wrist menu / this hub). This is
-        // the ONE call site for OnScreensPressed, so a broken gate here breaks the entire
-        // guaranteed fallback with nothing else to catch it.
         [Test]
-        public void ScreensPressedOpensTheHubOnlyOverThePlainGameplayRoute()
+        public void MenuCancelsTheDialogBeforeClosingTheUnderlyingScreen()
         {
             var rig = new GameObject("Menu Rig");
             objectsToDestroy.Add(rig);
             var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            var frontend = new RecordingFrontend();
-            controller.RegisterFrontend(frontend);
-
-            MethodInfo onScreensPressed = typeof(BlockiverseMenuController)
-                .GetMethod("OnScreensPressed", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(onScreensPressed, Is.Not.Null,
-                "OnScreensPressed is the seam the support grip's input event calls.");
-
-            // Registration leaves the router at the title screen — the grip must be a no-op there,
-            // or every title/menu screen would suddenly answer to a gameplay-only button.
-            onScreensPressed.Invoke(controller, null);
-            Assert.That(frontend.Pushed.ContainsKey(MenuActions.GameplayScreensScreen), Is.False,
-                "positive control: the grip must not open the hub off the gameplay route");
-
-            controller.Router.ClearToRoot(new ScreenRoute(MenuActions.GameplayHudScreen));
-            onScreensPressed.Invoke(controller, null);
-
-            Assert.That(frontend.Pushed.ContainsKey(MenuActions.GameplayScreensScreen), Is.True,
-                "pressing the grip over the plain gameplay HUD must open the screens hub");
-            Assert.That(controller.Router.ActiveScreen.ScreenId,
-                Is.EqualTo(MenuActions.GameplayScreensScreen),
-                "the grip must actually PUSH the route, not just refresh the frontend's label");
+            controller.RegisterFrontend(new RecordingFrontend());
+            controller.EnterGameplay();
+            controller.OnMenuPressed();
+            controller.DispatchAction(MenuActions.PauseSettings);
+            bool accepted = false;
+            controller.RequestConfirm("Exit", "Yes", "No", _ => accepted = true);
+            controller.OnMenuPressed();
+            Assert.That(accepted || controller.Router.HasModal, Is.False);
+            Assert.That(controller.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
+            controller.ShowError("Check");
+            controller.OnMenuPressed();
+            Assert.That(controller.Router.HasModal, Is.False);
+            Assert.That(controller.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
+            controller.OnMenuPressed();
+            Assert.That(controller.Router.AllowWorldInput, Is.True);
+            Assert.That(controller.Router.ScreenDepth, Is.EqualTo(1));
         }
     }
 }

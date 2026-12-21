@@ -19,7 +19,7 @@ using Unity.XR.CoreUtils;
 namespace Blockiverse.VR
 {
     [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders - 1)]
-    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig, IHudGrabSource, IConversationInput
+    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig, IConversationInput
     {
         const float DefaultContinuousMoveSpeed = 1.8f;
         const float SprintMoveMultiplier = 2.2f;
@@ -92,12 +92,10 @@ namespace Blockiverse.VR
         // poll avoids five string-keyed FindActionMap/FindAction lookups every frame.
         InputActionAsset cachedActionAsset;
         InputAction cachedMenuAction;
-        InputAction cachedScreensAction;
         InputAction cachedHotbarNextAction;
         InputAction cachedHotbarPreviousAction;
         InputAction cachedBreakAction;
         InputAction cachedPlaceAction;
-        InputAction cachedBlockEditingToggleAction;
         InputAction cachedSprintAction;
         InputAction cachedCrouchAction;
         BlockiverseControllerRole cachedDominantHand;
@@ -115,9 +113,8 @@ namespace Blockiverse.VR
                 if (inConversation == value) return;
                 inConversation = value;
                 // Only the visit document should intercept clicks through a moving speaker.
-                var mask = ConversationAwareMask();
-                if (leftInteractionRay != null) leftInteractionRay.raycastMask = mask;
-                if (rightInteractionRay != null) rightInteractionRay.raycastMask = mask;
+                if (value) wristLeft = wristRight = false;
+                ApplyRayMasks();
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
             }
@@ -284,21 +281,6 @@ namespace Blockiverse.VR
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
             }
-        }
-
-        public bool TryGetHudPointer(out Pose aim, out bool gripping)
-        {
-            aim = default;
-            gripping = false;
-            var hand = ActiveUiHand;
-            var ray = hand == BlockiverseControllerRole.Left ? leftInteractionRay : rightInteractionRay;
-            if (InputSuspended || !IsTrackedOrUnconfigured(hand) || ray == null || !ray.isActiveAndEnabled)
-                return false;
-            Transform pivot = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
-            aim = new Pose(pivot.position, pivot.rotation);
-            gripping = TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.Activate, out var grip) &&
-                grip.IsPressed();
-            return true;
         }
 
         public bool TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction)
@@ -584,7 +566,7 @@ namespace Blockiverse.VR
             ApplyComfortSettingsToProviders();
             UpdateTurnProviderEnabledState();
             UpdateMenu();
-            UpdateScreensPressed();
+            UpdateWristShortcut();
             UpdateHotbar();
             UpdateCreativeBindings();
         }
@@ -624,11 +606,8 @@ namespace Blockiverse.VR
             string supportMap = GetControllerMapName(OppositeHand(dominantHand));
 
             TryFindAction(BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, out cachedMenuAction);
-            // Support grip. Formerly the Creative quick block menu's toggle; that panel duplicated
-            // the catalog screen already reachable from the wrist menu, so it was removed and this
-            // binding now opens the same gameplay-screens hub the wrist gesture does — a reliable,
-            // tracking-independent way in if the gesture can't be read.
-            TryFindAction(supportMap, BlockiverseInputActionNames.Activate, out cachedScreensAction);
+            leftButtons.Bind(this, BlockiverseControllerRole.Left);
+            rightButtons.Bind(this, BlockiverseControllerRole.Right);
             // The support hand's two face buttons: the only gameplay inputs the shipped
             // controller mapping leaves unclaimed, so the hotbar gets them without taking a
             // binding away from anything the player already relies on. Secondary is 'next'
@@ -638,9 +617,6 @@ namespace Blockiverse.VR
             TryFindAction(supportMap, BlockiverseInputActionNames.PrimaryButton, out cachedHotbarPreviousAction);
             TryFindAction(dominantMap, BlockiverseInputActionNames.Select, out cachedBreakAction);
             TryFindAction(dominantMap, BlockiverseInputActionNames.Activate, out cachedPlaceAction);
-            // Its own action now, rather than the raw Secondary Button passthrough: B/Y carries
-            // crouch and swim-down, and the pointer toggle moved to the dominant stick click.
-            TryFindAction(dominantMap, BlockiverseInputActionNames.BlockEditingToggle, out cachedBlockEditingToggleAction);
             TryFindAction(dominantMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
             TryFindAction(SingleControllerEnabled ? dominantMap : supportMap,
                 BlockiverseInputActionNames.Sprint, out cachedSprintAction);
@@ -778,11 +754,6 @@ namespace Blockiverse.VR
                 menuPressed?.Invoke();
         }
 
-        void UpdateScreensPressed()
-        {
-            if (!SingleControllerEnabled && cachedScreensAction != null && cachedScreensAction.WasPressedThisFrame())
-                screensPressed?.Invoke();
-        }
 
         // Gated on AllowWorldInput so a menu or modal that owns the ray cannot also be cycling
         // the held item behind it — the same gate the place binding uses below.
@@ -829,9 +800,7 @@ namespace Blockiverse.VR
             if (cachedBreakAction != null && cachedBreakAction.WasReleasedThisFrame())
                 breakReleased?.Invoke();
 
-            if (!SingleControllerEnabled && BlockiverseRuntimeState.AllowWorldInput &&
-                cachedBlockEditingToggleAction != null && cachedBlockEditingToggleAction.WasPressedThisFrame())
-                blockEditingTogglePressed?.Invoke();
+
         }
 
         bool TryFindAction(string mapName, string actionName, out InputAction action)
@@ -1231,6 +1200,8 @@ namespace Blockiverse.VR
 
             foreach (BlockiverseLocomotionRayMediator rayMediator in GetComponentsInChildren<BlockiverseLocomotionRayMediator>(true))
             {
+                if (rayMediator.Hand == BlockiverseControllerRole.Left) leftMediator = rayMediator;
+                else rightMediator = rayMediator;
                 string mapName = GetControllerMapName(rayMediator.Hand);
                 Transform rayOrigin = EnsureControllerRayOrigin(rayMediator.transform, rayMediator.Hand, mapName);
                 BlockiverseControllerAnchor anchor = rayMediator.GetComponent<BlockiverseControllerAnchor>();
@@ -1242,7 +1213,7 @@ namespace Blockiverse.VR
                     BlockiverseRayDefaults.ConfigureInteractionRay(
                         interactionRay,
                         rayOrigin,
-                        ConversationAwareMask());
+                        MaskFor(rayMediator.Hand));
                     ConfigureRayLineVisual(interactionRay);
                     if (Application.isPlaying)
                         BlockiverseRayDefaults.StylePointer(interactionRay);
@@ -1408,9 +1379,7 @@ namespace Blockiverse.VR
         // ray, and a teleport arc must pass THROUGH grass to land on the ground beneath it
         // (vegetation ruleset §4a.4). The two rays want different answers, which is the entire
         // reason this is a second method.
-        LayerMask ConversationAwareMask() => InConversation
-            ? (LayerMask)(1 << BlockiverseProject.ConversationLayerIndex)
-            : GetVoxelInteractionRaycastLayerMask();
+
 
         static LayerMask GetVoxelInteractionRaycastLayerMask()
         {

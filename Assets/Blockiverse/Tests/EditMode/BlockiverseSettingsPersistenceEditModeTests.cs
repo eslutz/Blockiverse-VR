@@ -43,21 +43,20 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void HudPoseRoundTripsOnlyTheChosenPanelAndResetPersists()
+        public void LegacyPanelPreferencesArePreservedAndNeverApplied()
         {
-            var persistence = CreateProfile();
-            var settings = persistence.GetComponent<BlockiverseComfortSettings>();
-            var pose = new Pose(new Vector3(-.5f, .45f, 1.2f), Quaternion.Euler(-18, -20, 10));
-            settings.HudLayout[HudPanel.Clock] = pose;
-            Invoke(persistence, "SaveIfChanged");
-            var next = CreateProfile();
-            var layout = next.GetComponent<BlockiverseComfortSettings>().HudLayout;
-            Assert.That(layout[HudPanel.Belt], Is.Null);
-            Assert.That(layout[HudPanel.Clock].Value.position, Is.EqualTo(pose.position));
-            Assert.That(Quaternion.Angle(layout[HudPanel.Clock].Value.rotation, pose.rotation), Is.LessThan(.01f));
-            layout[HudPanel.Clock] = null;
-            Invoke(next, "SaveIfChanged");
-            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().HudLayout[HudPanel.Clock], Is.Null);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "Hud.Clock.Placed", 1);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "Hud.Clock.X", -110.5f);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "ViewAnchorEnabled", 1);
+            var profile = CreateProfile();
+            profile.GetComponent<BlockiverseComfortSettings>().UiScale = .85f;
+            Invoke(profile, "SaveIfChanged");
+            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().UiScale, Is.EqualTo(.85f));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "Hud.Clock.Placed"), Is.EqualTo(1));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "Hud.Clock.X"), Is.EqualTo(-110.5f));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "ViewAnchorEnabled"), Is.EqualTo(1));
+            Assert.That(typeof(BlockiverseComfortSettings).GetProperty("HudLayout"), Is.Null);
+            Assert.That(typeof(BlockiverseComfortSettings).GetProperty("ViewAnchorEnabled"), Is.Null);
         }
 
         static IEnumerable<TestCaseData> Preferences()

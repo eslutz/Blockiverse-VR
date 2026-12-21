@@ -22,8 +22,7 @@ namespace Blockiverse.Gameplay
         SceneBinding<BlockiverseAudioCuePlayer> audioBinding;
         [SerializeField] BlockiverseVfxCuePlayer vfxCuePlayer;
         SceneBinding<BlockiverseVfxCuePlayer> vfxBinding;
-        [SerializeField] BlockiverseSubtitleToastPanel toastPanel;
-        SceneBinding<BlockiverseSubtitleToastPanel> toastBinding;
+        public event System.Action<string> ToastRequested;
 
         [SerializeField] BlockiverseNetworkSession session;
         SceneBinding<BlockiverseNetworkSession> sessionBinding;
@@ -41,11 +40,6 @@ namespace Blockiverse.Gameplay
             audioBinding.Assign(ref audioCuePlayer, cuePlayer);
             if (isActiveAndEnabled)
                 SubscribeVitals();
-        }
-
-        public void ConfigureToastPanel(BlockiverseSubtitleToastPanel panel)
-        {
-            toastBinding.Assign(ref toastPanel, panel);
         }
 
         CreativeWorldManager edgeSource;
@@ -82,7 +76,6 @@ namespace Blockiverse.Gameplay
 
             vfxBinding.Resolve(this, ref vfxCuePlayer);
 
-            toastBinding.Resolve(this, ref toastPanel, FindObjectsInactive.Include);
 
             sessionBinding.Resolve(this, ref session, FindObjectsInactive.Include);
         }
@@ -126,6 +119,7 @@ namespace Blockiverse.Gameplay
             if (subscribedToVitals || vitalsRuntime == null)
                 return;
 
+            vitalsRuntime.VitalWarningRaised += OnWarning;
             vitalsRuntime.LocalPlayerDamaged += OnLocalPlayerDamaged;
             vitalsRuntime.LocalPlayerLowHealth += OnLocalPlayerLowHealth;
             vitalsRuntime.LocalPlayerDied += OnLocalPlayerDied;
@@ -141,6 +135,7 @@ namespace Blockiverse.Gameplay
                 return;
             }
 
+            vitalsRuntime.VitalWarningRaised -= OnWarning;
             vitalsRuntime.LocalPlayerDamaged -= OnLocalPlayerDamaged;
             vitalsRuntime.LocalPlayerLowHealth -= OnLocalPlayerLowHealth;
             vitalsRuntime.LocalPlayerDied -= OnLocalPlayerDied;
@@ -269,7 +264,7 @@ namespace Blockiverse.Gameplay
         // since this assembly already references TextMeshPro and uGUI.
         void ShowToast(string key)
         {
-            toastPanel?.ShowToast(Localize(key));
+            ToastRequested?.Invoke(Localize(key));
         }
 
         // Deliberately mirrors UiText rather than calling it: UiText lives in
@@ -353,6 +348,9 @@ namespace Blockiverse.Gameplay
             public const string PlayerLeft = "ui.status.multiplayer.player_left";
             public const string EdgeNear = "ui.status.world.edge_near";
         }
+
+        void OnWarning(VitalWarning warning) =>
+            audioCuePlayer?.PlayCue(warning.Critical ? BlockiverseAudioCue.VitalQuarter : BlockiverseAudioCue.VitalHalf);
 
         void OnLocalPlayerDamaged(HealthChangeResult result)
         {

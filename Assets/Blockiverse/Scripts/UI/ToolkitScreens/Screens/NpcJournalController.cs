@@ -201,7 +201,7 @@ namespace Blockiverse.UI
         {
             Unbind();
             // Wildlife and a vanished focus can also open the unpaused People route.
-            if (MenuController?.Router?.ActiveScreen.PauseGame == false) UseVisitLayer();
+            if (MenuController != null && MenuController.VisitActive) UseVisitLayer();
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (MenuController != null && MenuController.ViewingNpcMemories)
             {

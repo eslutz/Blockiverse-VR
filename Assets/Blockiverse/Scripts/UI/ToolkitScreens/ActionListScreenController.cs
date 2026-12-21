@@ -67,14 +67,14 @@ namespace Blockiverse.UI
             if (string.IsNullOrEmpty(actionId))
                 return;
             // The destination plays the opening cue, including when entered through a shortcut.
-            if (actionId is not (MenuActions.ScreensOpenInventory or MenuActions.ScreensOpenCrate or MenuActions.ScreensOpenCatalog))
+            if (actionId != MenuActions.MenuPack)
             {
                 PlayUiFeedback(actionId switch
                 {
-                    MenuActions.TitleContinue or MenuActions.PauseSaveGame or MenuActions.DeathRespawnBedroll
+                    MenuActions.TitleContinue or MenuActions.DeathRespawnBedroll
                         or MenuActions.DeathRespawnWorldSpawn => BlockiverseAudioCue.UiConfirm,
                     MenuActions.SettingsToggleDebugOverlay => BlockiverseAudioCue.UiSetting,
-                    MenuActions.PauseResume or MenuActions.ScreensClose or MenuActions.SettingsClose => BlockiverseAudioCue.UiCancel,
+                    MenuActions.PauseResume or MenuActions.SettingsClose => BlockiverseAudioCue.UiCancel,
                     _ => BlockiverseAudioCue.UiSelect
                 });
             }
@@ -139,6 +139,21 @@ namespace Blockiverse.UI
                 }
             }
 
+            if (ScreenId == MenuActions.PauseScreen && day > 0)
+            {
+                var manager = FindWorldComponent<CreativeWorldManager>();
+                int minutes = WorldTimeClock.ClockMinutes(manager.WorldTimeClock.NormalizedTime);
+                string stamp = $"{minutes / 60:00}:{minutes % 60:00}";
+                summary.text = UiText.Get("ui.menu.time", ("day", day), ("time", stamp));
+                var vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
+                if (vitals != null && mode == "survival")
+                    summary.text += "\n" + UiText.Get("ui.menu.vitals",
+                        ("health", Mathf.CeilToInt(vitals.HealthView.CurrentHealth)),
+                        ("food", Mathf.CeilToInt(vitals.SurvivalVitalsView.Hunger)),
+                        ("water", Mathf.CeilToInt(vitals.SurvivalVitalsView.Thirst)));
+                summary.style.display = DisplayStyle.Flex;
+                return;
+            }
             summary.style.display = day > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (day <= 0)
                 return;

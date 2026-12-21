@@ -6,6 +6,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.survival.inventory" />
                 </Bindings>
             </engine:Label>
+            <engine:VisualElement name="bv-pack-tabs" class="hs-pack-tabs" picking-mode="Ignore" />
             <engine:Label name="bv-needs" class="hs-caption" picking-mode="Ignore" />
             <engine:Button name="bv-close" text="Close" class="hs-button">
                 <Bindings>
@@ -98,11 +99,6 @@
             <engine:VisualElement class="journal-name-cell" picking-mode="Ignore">
                 <engine:Label name="bv-slot-name" picking-mode="Ignore" class="hs-slot-name" />
             </engine:VisualElement>
-            <engine:Button name="bv-handcraft" text="Handcraft" class="hs-button">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.handcraft" />
-                </Bindings>
-            </engine:Button>
         </engine:VisualElement>
         <engine:VisualElement class="inv-row inv-belt" picking-mode="Ignore">
             <engine:Button name="bv-slot-1" class="hs-slot inv-belt-slot" focusable="true" picking-mode="Position">

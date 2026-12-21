@@ -46,6 +46,7 @@ namespace Blockiverse.Tests.PlayMode
             public NpcJournalController Journal;
             public PanelInputConfiguration PanelInput;
             public BoxCollider Card;
+            public Role PressingHand;
             public XRRayInteractor Ray;
             public Transform Hand;
             public Transform Head;
@@ -101,7 +102,15 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator TriggerOnVisitCardLeaveButtonClosesTheVisitThroughAResidentContactBody() =>
             ClickLeave(true);
 
-        IEnumerator ClickLeave(bool occluded)
+        [UnityTest, Timeout(300000)]
+        public IEnumerator LeftTriggerClicksThroughNellWithBothControllersTracked() =>
+            ClickLeave(true, Role.Left, true);
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator RightTriggerClicksThroughNellWithBothControllersTracked() =>
+            ClickLeave(true, Role.Right, true);
+
+        IEnumerator ClickLeave(bool occluded, Role pressing = Role.Right, bool dual = false)
         {
             // The generic XRController layout has no trigger. Add only the control the rig's
             // UI Press action binds; with no pointer pose the ray keeps its measured grip-to-aim
@@ -113,7 +122,13 @@ namespace Blockiverse.Tests.PlayMode
                 ]
             }");
             var device = (XRController)InputSystem.AddDevice(ControllerLayout);
-            InputSystem.SetDeviceUsage(device, CommonUsages.RightHand);
+            InputSystem.SetDeviceUsage(device, pressing == Role.Right ? CommonUsages.RightHand : CommonUsages.LeftHand);
+            XRController other = null;
+            if (dual)
+            {
+                other = (XRController)InputSystem.AddDevice(ControllerLayout);
+                InputSystem.SetDeviceUsage(other, pressing == Role.Right ? CommonUsages.LeftHand : CommonUsages.RightHand);
+            }
 
             // With no headset the starter logs an error ten seconds into the session, which
             // would fail whichever case happens to be running. It has no part in this test, and
@@ -135,8 +150,15 @@ namespace Blockiverse.Tests.PlayMode
             var settings = rig.ComfortSettings;
             var persistence = rig.GetComponent<BlockiverseSettingsPersistence>();
             var anchor = rig.GetComponentsInChildren<BlockiverseControllerAnchor>(true)
-                .Single(candidate => candidate.Role == Role.Right);
+                .Single(candidate => candidate.Role == pressing);
             var driver = anchor.GetComponent<TrackedPoseDriver>();
+            var alternate = rig.GetComponentsInChildren<BlockiverseControllerAnchor>(true)
+                .Single(candidate => candidate.Role != pressing);
+            var second = alternate.GetComponent<TrackedPoseDriver>();
+            var previous = (second.positionInput, second.rotationInput, second.trackingStateInput);
+            InputAction secondPosition = dual ? previous.positionInput.action.Clone() : null;
+            InputAction secondRotation = dual ? previous.rotationInput.action.Clone() : null;
+            InputAction secondTracking = dual ? previous.trackingStateInput.action.Clone() : null;
             InputActionProperty originalPosition = driver.positionInput;
             InputActionProperty originalRotation = driver.rotationInput;
             InputActionProperty originalTracking = driver.trackingStateInput;
@@ -172,7 +194,8 @@ namespace Blockiverse.Tests.PlayMode
                 Journal = journal,
                 PanelInput = panelInput,
                 Card = journal.GetComponent<BoxCollider>(),
-                Ray = rig.RightInteractionRay,
+                PressingHand = pressing,
+                Ray = pressing == Role.Right ? rig.RightInteractionRay : rig.LeftInteractionRay,
                 Hand = anchor.transform,
                 Head = origin.Camera.transform,
                 Device = device,
@@ -180,7 +203,7 @@ namespace Blockiverse.Tests.PlayMode
                 Occluded = occluded
             };
             Assert.That(visit.Card, Is.Not.Null, "Setup: the resident journal panel has no box collider.");
-            Assert.That(visit.Ray, Is.Not.Null, "Setup: the rig has no right interaction ray.");
+            Assert.That(visit.Ray, Is.Not.Null, "Setup: the rig has no interaction ray for this hand.");
 
             VisualElement panelRoot = null;
             EventCallback<PointerMoveEvent> onMove = _ => visit.Moves++;
@@ -221,6 +244,15 @@ namespace Blockiverse.Tests.PlayMode
                 driver.positionInput = originalPosition;
                 driver.rotationInput = originalRotation;
                 driver.trackingStateInput = originalTracking;
+                if (dual)
+                {
+                    second.positionInput = previous.positionInput;
+                    second.rotationInput = previous.rotationInput;
+                    second.trackingStateInput = previous.trackingStateInput;
+                    secondPosition.Dispose();
+                    secondRotation.Dispose();
+                    secondTracking.Dispose();
+                }
                 rig.Configure(originalActions);
                 rig.RepairRuntimeTracking();
                 actions.Disable();
@@ -231,6 +263,7 @@ namespace Blockiverse.Tests.PlayMode
                 if (persistence != null)
                     persistence.enabled = persisting;
                 InputSystem.RemoveDevice(device);
+                if (other != null) InputSystem.RemoveDevice(other);
                 position.Dispose();
                 rotation.Dispose();
                 tracking.Dispose();
@@ -264,8 +297,8 @@ namespace Blockiverse.Tests.PlayMode
 
                 if (persistence != null)
                     persistence.enabled = false;
-                settings.SingleControllerHand = Role.Right;
-                settings.SingleControllerEnabled = true;
+                settings.SingleControllerHand = pressing;
+                settings.SingleControllerEnabled = !dual;
                 rig.Configure(actions);
                 // Configure rewires the locomotion providers only. The ray's UI Press reader
                 // would keep pointing at the shared asset without this.
@@ -280,9 +313,22 @@ namespace Blockiverse.Tests.PlayMode
                 driver.trackingStateInput = new InputActionProperty(tracking);
                 Press(device.isTracked);
                 InputState.Change(device.trackingState, 3);
-                yield return Until(() => anchor.IsTracked && rig.CanUseToolHand && rig.ActiveToolHand == Role.Right,
-                    () => $"a tracked right tool hand (tracked={anchor.IsTracked}, tool hand={rig.ActiveToolHand}, " +
-                        $"usable={rig.CanUseToolHand})");
+                if (other != null)
+                {
+                    InputState.Change(other.deviceRotation, Quaternion.Euler(0, 180, 0));
+                    InputState.Change(other.devicePosition, visit.Hand.parent.InverseTransformPoint(
+                        visit.Head.position - visit.Head.forward * .25f - visit.Head.up * .35f));
+                    second.positionInput = new InputActionProperty(secondPosition);
+                    second.rotationInput = new InputActionProperty(secondRotation);
+                    second.trackingStateInput = new InputActionProperty(secondTracking);
+                    Press(other.isTracked);
+                    InputState.Change(other.trackingState, 3);
+                }
+                yield return Until(() => anchor.IsTracked && visit.Ray.isActiveAndEnabled &&
+                    (!dual || rig.LeftInteractionRay.isActiveAndEnabled && rig.RightInteractionRay.isActiveAndEnabled),
+                    () => $"a tracked {pressing} ray (tracked={anchor.IsTracked}, dual={dual}, " +
+                        $"other tracked={alternate.IsTracked}, left={rig.LeftInteractionRay.isActiveAndEnabled}, " +
+                        $"right={rig.RightInteractionRay.isActiveAndEnabled}, single={rig.SingleControllerEnabled})");
                 InputActionReference press = visit.Ray.uiPressInput.inputActionReferencePerformed;
                 Assert.That(press != null && press.action != null && press.action.actionMap.asset == actions, Is.True,
                     "Setup: the tool-hand ray's UI Press reader is not bound to this fixture's actions.");
@@ -295,7 +341,12 @@ namespace Blockiverse.Tests.PlayMode
 
                 yield return OpenVisit(visit);
                 Assert.That(visit.OpenFailure, Is.Null, "Visit precondition failed: " + visit.OpenFailure + ".");
-                Assert.That(rig.ActiveUiHand, Is.EqualTo(Role.Right), "Setup: the visit did not keep the right hand as the UI hand.");
+                Assert.That(visit.Ray.isActiveAndEnabled, Is.True);
+                if (dual)
+                {
+                    Assert.That(rig.LeftInteractionRay.raycastMask.value, Is.EqualTo(VisitLayers));
+                    Assert.That(rig.RightInteractionRay.raycastMask.value, Is.EqualTo(VisitLayers));
+                }
                 Assert.That(menu.Router.IsGamePaused, Is.False, "Setup: a visit must not pause the world.");
 
                 panelRoot = journal.Root.panel.visualTree;
@@ -485,7 +536,7 @@ namespace Blockiverse.Tests.PlayMode
                     continue;
                 }
 
-                Assert.That(visit.Rig.TryGetActiveInteractionRayPose(out Vector3 rayOrigin, out Vector3 rayDirection), Is.True,
+                Assert.That(visit.Rig.TryGetInteractionRayPose(visit.PressingHand, out Vector3 rayOrigin, out Vector3 rayDirection), Is.True,
                     "Setup: the rig reports no tool-hand interaction ray pose.");
                 Assert.That(Vector3.Distance(rayOrigin, aimFrom), Is.LessThan(.01f),
                     $"Setup: the tool-hand ray starts at {rayOrigin}, not at the aimed position {aimFrom}.");

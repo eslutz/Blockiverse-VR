@@ -93,7 +93,6 @@ namespace Blockiverse.VR
                     KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand);
                 comfortSettings.MiningMethod = BlockiversePlayerStorage.GetInt(KeyPrefix + "MiningMethod", 0) == 1
                     ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
-                LoadHud(comfortSettings.HudLayout);
                 comfortSettings.SurvivalPointerEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "SurvivalPointer", 0) != 0;
                 comfortSettings.ToggleToMineEnabled = BlockiversePlayerStorage.GetInt(
                     KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0) != 0;
@@ -132,8 +131,6 @@ namespace Blockiverse.VR
                 {
                     comfortSettings.VignetteEnabled = BlockiversePlayerStorage.GetInt(
                         KeyPrefix + "VignetteEnabled", comfortSettings.VignetteEnabled ? 1 : 0) != 0;
-                    comfortSettings.ViewAnchorEnabled = BlockiversePlayerStorage.GetInt(
-                        KeyPrefix + "ViewAnchorEnabled", comfortSettings.ViewAnchorEnabled ? 1 : 0) != 0;
                     comfortSettings.DebugOverlayEnabled = BlockiversePlayerStorage.GetInt(
                         KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0) != 0;
                     comfortSettings.VignetteStrength = BlockiversePlayerStorage.GetFloat(
@@ -173,43 +170,6 @@ namespace Blockiverse.VR
 
             Capture(saved);
             loaded = true;
-        }
-
-        // Cache keys once so polling never allocates per-panel strings.
-        static readonly string[,] HudKeys = MakeHudKeys();
-
-        static string[,] MakeHudKeys()
-        {
-            var fields = new[] { "Placed", "X", "Y", "Z", "Qx", "Qy", "Qz", "Qw" };
-            var keys = new string[HudLayout.PanelCount + 1, fields.Length];
-            for (int i = 1; i <= HudLayout.PanelCount; i++)
-            for (int k = 0; k < fields.Length; k++)
-                keys[i, k] = KeyPrefix + "Hud." + (HudPanel)i + "." + fields[k];
-            return keys;
-        }
-
-        static void LoadHud(HudLayout layout)
-        {
-            float Value(int i, int k) => BlockiversePlayerStorage.GetFloat(HudKeys[i, k]);
-            for (int i = 1; i <= HudLayout.PanelCount; i++)
-                layout[(HudPanel)i] = BlockiversePlayerStorage.GetInt(HudKeys[i, 0]) == 1
-                    ? new Pose(new Vector3(Value(i, 1), Value(i, 2), Value(i, 3)),
-                        new Quaternion(Value(i, 4), Value(i, 5), Value(i, 6), Value(i, 7)))
-                    : null;
-        }
-
-        static void CaptureHud(HudLayout layout, Snapshot target)
-        {
-            for (int i = 1; i <= HudLayout.PanelCount; i++)
-            {
-                Pose? stored = layout[(HudPanel)i];
-                target.Ints.Add((HudKeys[i, 0], stored.HasValue ? 1 : 0));
-                if (stored is not Pose pose) continue;
-                for (int k = 0; k < 3; k++)
-                    target.Floats.Add((HudKeys[i, 1 + k], pose.position[k]));
-                for (int k = 0; k < 4; k++)
-                    target.Floats.Add((HudKeys[i, 4 + k], pose.rotation[k]));
-            }
         }
 
         void SaveIfChanged()
@@ -265,7 +225,6 @@ namespace Blockiverse.VR
                 target.Ints.Add((KeyPrefix + "SingleController", comfortSettings.SingleControllerEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand));
                 target.Ints.Add((KeyPrefix + "MiningMethod", (int)comfortSettings.MiningMethod));
-                CaptureHud(comfortSettings.HudLayout, target);
                 target.Ints.Add((KeyPrefix + "SurvivalPointer", comfortSettings.SurvivalPointerEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "RealPlayerHeight", comfortSettings.RealPlayerHeightEnabled ? 1 : 0));
@@ -284,7 +243,6 @@ namespace Blockiverse.VR
                 target.Ints.Add((KeyPrefix + "DarkJournal", comfortSettings.DarkJournal ? 1 : 0));
                 target.Floats.Add((KeyPrefix + "UiScale", comfortSettings.UiScale));
                 target.Ints.Add((KeyPrefix + "VignetteEnabled", comfortSettings.VignetteEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "ViewAnchorEnabled", comfortSettings.ViewAnchorEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0));
                 target.Floats.Add((KeyPrefix + "VignetteStrength", comfortSettings.VignetteStrength));
                 target.Ints.Add((KeyPrefix + "VignettePrefsVersion", VignettePrefsVersion));

@@ -330,13 +330,12 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
                 Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
                 comfort.DarkJournal = true;
-                rig.ScreensPressed.Invoke();
+                menu.OnMenuPressed();
                 yield return null;
-                yield return null;
-                Assert.That(menu.IsActiveScreen(MenuActions.GameplayScreensScreen), Is.True);
-                var screens = Find<GameplayScreensScreenController>();
-                FieldJournalPlayModeTests.CapturePanel("NPC-05-Screens", screens);
-                screens.PressAction(MenuActions.ScreensOpenPeople);
+                var screens = Find<PauseScreenController>();
+                Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
+                FieldJournalPlayModeTests.CapturePanel("NPC-05-Menu", screens);
+                screens.PressAction(MenuActions.MenuJournal);
                 yield return null;
                 yield return null;
                 Assert.That(menu.IsActiveScreen(MenuActions.PeopleScreen), Is.True);

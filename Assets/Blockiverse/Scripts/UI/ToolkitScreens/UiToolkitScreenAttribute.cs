@@ -18,16 +18,11 @@ namespace Blockiverse.UI
         // World-loading overlay: placed like Menu but never accepts input.
         Overlay = 2,
 
-        // Wrist-anchored transient panel: parented to the SUPPORT hand (the one that does not
-        // aim), so the dominant hand's ray can reach it. Shown only while the player turns that
-        // wrist toward their face — the "check your watch" gesture — and collapsed the rest of the
-        // time.
-        //
-        // Exists because the FPV report is explicit that inventory-and-crafting entry points
-        // "belong in routed screens", not in permanent chrome, and live validation confirmed the
-        // old always-on action bar read as visual weight nobody looked at. HudLocal* and the
-        // rotation fields below are interpreted relative to the hand anchor rather than the head.
+        // A fixed pose captured by either wrist or by a turn-stick click.
         Wrist = 3,
+
+        // A short-lived line below the central field of view. It never intercepts a ray.
+        Caption = 4,
     }
 
     // Declares a UI Toolkit screen controller to the generation and hosting layers. The

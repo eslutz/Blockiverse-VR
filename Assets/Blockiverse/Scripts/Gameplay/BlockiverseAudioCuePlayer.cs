@@ -64,7 +64,10 @@ namespace Blockiverse.Gameplay
         UiUnpin,
         WaterfallLoop,
         EmberfallLoop,
-        EmberPop
+        EmberPop,
+        WristOpen,
+        VitalHalf,
+        VitalQuarter
     }
 
     /// <summary>
@@ -116,6 +119,9 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip uiSwapClip;
         [SerializeField] AudioClip uiPinClip;
         [SerializeField] AudioClip uiUnpinClip;
+        [SerializeField] AudioClip wristOpenClip;
+        [SerializeField] AudioClip vitalHalfClip;
+        [SerializeField] AudioClip vitalQuarterClip;
         [SerializeField] AudioClip[] footstepClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip inventoryOpenClip;
         [SerializeField] AudioClip inventoryCloseClip;
@@ -307,6 +313,15 @@ namespace Blockiverse.Gameplay
                     break;
                 case BlockiverseAudioCue.UiPin:
                     uiPinClip = clip;
+                    break;
+                case BlockiverseAudioCue.WristOpen:
+                    wristOpenClip = clip;
+                    break;
+                case BlockiverseAudioCue.VitalHalf:
+                    vitalHalfClip = clip;
+                    break;
+                case BlockiverseAudioCue.VitalQuarter:
+                    vitalQuarterClip = clip;
                     break;
                 case BlockiverseAudioCue.UiUnpin:
                     uiUnpinClip = clip;
@@ -758,6 +773,9 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSwap => uiSwapClip,
                 BlockiverseAudioCue.UiPin => uiPinClip,
                 BlockiverseAudioCue.UiUnpin => uiUnpinClip,
+                BlockiverseAudioCue.WristOpen => wristOpenClip,
+                BlockiverseAudioCue.VitalHalf => vitalHalfClip,
+                BlockiverseAudioCue.VitalQuarter => vitalQuarterClip,
                 BlockiverseAudioCue.InventoryOpen => inventoryOpenClip,
                 BlockiverseAudioCue.InventoryClose => inventoryCloseClip,
                 BlockiverseAudioCue.CraftSuccess => craftSuccessClip,
@@ -814,6 +832,9 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiSwap or
                 BlockiverseAudioCue.UiPin or
                 BlockiverseAudioCue.UiUnpin or
+                BlockiverseAudioCue.WristOpen or
+                BlockiverseAudioCue.VitalHalf or
+                BlockiverseAudioCue.VitalQuarter or
                 BlockiverseAudioCue.InventoryOpen or
                 BlockiverseAudioCue.InventoryClose or
                 BlockiverseAudioCue.CraftSuccess or

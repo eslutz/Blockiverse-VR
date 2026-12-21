@@ -771,3 +771,16 @@
     background-color: var(--hs-accent);
     color: var(--hs-on-accent);
 }
+
+/* The three Pack tabs stay in the same order and do not move the book. */
+.hs-pack-tabs {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.hs-pack-tabs .hs-pack-tab {
+    margin: 0 6px;
+    min-width: 120px;
+    min-height: 68px;
+    padding: 4px 12px;
+}

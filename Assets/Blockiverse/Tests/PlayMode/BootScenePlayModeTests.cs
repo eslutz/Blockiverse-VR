@@ -46,22 +46,15 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
 
-            GameplayHudController hud = FindScreenIncludingInactive<GameplayHudController>();
-            // The stats readout is a separate panel since the HUD split (action bar low, stats
-            // top-right). It generates from its own [UiToolkitScreen] declaration, so a document
-            // that failed to generate or bind would otherwise go unnoticed — the action bar would
-            // still be there and the test would still pass.
-            GameplayStatsController stats = FindScreenIncludingInactive<GameplayStatsController>();
+            var hud = FindScreenIncludingInactive<HotbarStripController>();
             InventoryScreenController inventoryScreen = FindScreenIncludingInactive<InventoryScreenController>();
             CraftingScreenController craftingScreen = FindScreenIncludingInactive<CraftingScreenController>();
 
             Assert.That(hud, Is.Not.Null);
-            Assert.That(stats, Is.Not.Null, "The gameplay stats panel was not generated into the Boot scene.");
             Assert.That(inventoryScreen, Is.Not.Null);
             Assert.That(craftingScreen, Is.Not.Null);
 
             Assert.That(hud.IsBound, Is.True, "The generated gameplay HUD did not find its elements.");
-            Assert.That(stats.IsBound, Is.True, "The generated gameplay stats panel did not find its elements.");
             Assert.That(inventoryScreen.IsBound, Is.True, "The generated inventory screen did not find its elements.");
             Assert.That(craftingScreen.IsBound, Is.True, "The generated crafting screen did not find its elements.");
 
@@ -78,10 +71,11 @@ namespace Blockiverse.Tests.PlayMode
             AssertScreenRendersText(craftingScreen, "Work Plank");
             AssertScreenRendersText(craftingScreen, "x6");
             Assert.That(craftingScreen.Root.Q<Button>("bv-pin-recipe").text, Is.EqualTo("Pin"));
-            Assert.That(stats.Root.Q<Label>("bv-vital-health-value").text, Is.EqualTo("100"));
-            Assert.That(stats.Root.Q("bv-vital-stamina-fill"), Is.Not.Null);
-            Assert.That(FindScreenIncludingInactive<JournalPinController>().IsBound, Is.True);
-            Assert.That(FindScreenIncludingInactive<JournalClockController>().IsBound, Is.True);
+            Assert.That(hud.Root.Q("bv-vitals"), Is.Not.Null);
+            Assert.That(hud.Root.Q("bv-meter-3"), Is.Not.Null);
+            Assert.That(hud.Root.Q("bv-pin"), Is.Not.Null);
+            Assert.That(hud.Root.Q("bv-day-time"), Is.Not.Null);
+            Assert.That(hud.IsWristMenuOpen, Is.False);
         }
 
         static T FindScreenIncludingInactive<T>() where T : UiToolkitScreenController =>

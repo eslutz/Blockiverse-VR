@@ -48,7 +48,6 @@ namespace Blockiverse.UI
         const string PlaceModifierToggleKey = "ui.generated.comfort.place_modifier_toggle";
         const string ViewComfortKey = "ui.generated.comfort.view_comfort";
         const string MotionVignetteKey = "ui.generated.comfort.motion_vignette";
-        const string ViewAnchorKey = "ui.generated.comfort.view_anchor";
         const string VignetteStrengthKey = "ui.generated.comfort.vignette_strength";
         const string PlayerViewKey = "ui.generated.comfort.player_view";
         const string ResetHeightKey = "ui.generated.comfort.reset_height";
@@ -61,9 +60,6 @@ namespace Blockiverse.UI
 
         Label titleLabel;
         Button closeButton;
-        Button arrange, saveHud, resetHud, cancelHud;
-        HudLayoutEditor layoutEditor;
-        EventCallback<ClickEvent> editLayout, saveLayout, resetLayout, cancelLayout;
         Label movementHeading;
         Label turningHeading;
         Label controlOptionsHeading;
@@ -84,7 +80,6 @@ namespace Blockiverse.UI
         Toggle crouchToggleToggle;
         Toggle placeModifierToggleToggle;
         Toggle vignetteToggle;
-        Toggle viewAnchorToggle;
         JournalChoice miningChoice;
         JournalChoice darkJournalToggle;
         Toggle realPlayerHeightToggle;
@@ -152,10 +147,6 @@ namespace Blockiverse.UI
             SelectPage(0);
 
             titleLabel = Require<Label>(root, "bv-comfort-title", ref allFound);
-            arrange = Require<Button>(root, "bv-arrange", ref allFound);
-            saveHud = Require<Button>(root, "bv-layout-save", ref allFound);
-            resetHud = Require<Button>(root, "bv-layout-reset", ref allFound);
-            cancelHud = Require<Button>(root, "bv-layout-cancel", ref allFound);
             closeButton = Require<Button>(root, "bv-comfort-close", ref allFound);
             movementHeading = Require<Label>(root, "bv-comfort-movement-heading", ref allFound);
             turningHeading = Require<Label>(root, "bv-comfort-turning-heading", ref allFound);
@@ -177,7 +168,6 @@ namespace Blockiverse.UI
             placeModifierToggleToggle = Require<Toggle>(root, "bv-comfort-place-modifier-toggle", ref allFound);
             crouchToggleToggle = Require<Toggle>(root, "bv-comfort-crouch-toggle", ref allFound);
             vignetteToggle = Require<Toggle>(root, "bv-comfort-vignette", ref allFound);
-            viewAnchorToggle = Require<Toggle>(root, "bv-comfort-view-anchor", ref allFound);
             miningChoice = Require<JournalChoice>(root, "bv-comfort-mining", ref allFound);
             darkJournalToggle = Require<JournalChoice>(root, "bv-comfort-dark-journal", ref allFound);
             realPlayerHeightToggle = Require<Toggle>(root, "bv-comfort-real-height", ref allFound);
@@ -235,7 +225,6 @@ namespace Blockiverse.UI
 
             RegisterToggle(placeModifierToggleToggle, onToggleChanged);
             RegisterToggle(vignetteToggle, onToggleChanged);
-            RegisterToggle(viewAnchorToggle, onToggleChanged);
             RegisterToggle(miningChoice, onToggleChanged);
             RegisterToggle(darkJournalToggle, onToggleChanged);
             RegisterToggle(realPlayerHeightToggle, onToggleChanged);
@@ -265,14 +254,6 @@ namespace Blockiverse.UI
                 RegisterButton(tab, changeTab);
             foreach (Button preset in presets)
                 RegisterButton(preset, selectAngle);
-            editLayout ??= _ => BeginLayout();
-            saveLayout ??= _ => FinishLayout(true);
-            resetLayout ??= _ => layoutEditor?.Reset();
-            cancelLayout ??= _ => FinishLayout(false);
-            RegisterButton(arrange, editLayout);
-            RegisterButton(saveHud, saveLayout);
-            RegisterButton(resetHud, resetLayout);
-            RegisterButton(cancelHud, cancelLayout);
             RegisterButton(closeButton, onCloseClicked);
             RegisterButton(heightResetButton, onHeightResetClicked);
 
@@ -299,7 +280,6 @@ namespace Blockiverse.UI
             UnregisterToggle(crouchToggleToggle, onToggleChanged);
             UnregisterToggle(placeModifierToggleToggle, onToggleChanged);
             UnregisterToggle(vignetteToggle, onToggleChanged);
-            UnregisterToggle(viewAnchorToggle, onToggleChanged);
             UnregisterToggle(miningChoice, onToggleChanged);
             UnregisterToggle(darkJournalToggle, onToggleChanged);
             UnregisterToggle(realPlayerHeightToggle, onToggleChanged);
@@ -318,10 +298,6 @@ namespace Blockiverse.UI
                 UnregisterButton(tab, changeTab);
             foreach (Button preset in presets)
                 UnregisterButton(preset, selectAngle);
-            UnregisterButton(arrange, editLayout);
-            UnregisterButton(saveHud, saveLayout);
-            UnregisterButton(resetHud, resetLayout);
-            UnregisterButton(cancelHud, cancelLayout);
             UnregisterButton(closeButton, onCloseClicked);
             UnregisterButton(heightResetButton, onHeightResetClicked);
 
@@ -331,8 +307,6 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            FinishLayout(false);
-            arrange = saveHud = resetHud = cancelHud = null;
             presetRow = null;
             System.Array.Clear(tabs, 0, tabs.Length);
             System.Array.Clear(pages, 0, pages.Length);
@@ -359,7 +333,6 @@ namespace Blockiverse.UI
             sprintToggleToggle = null;
             crouchToggleToggle = null;
             vignetteToggle = null;
-            viewAnchorToggle = null;
             miningChoice = null;
             darkJournalToggle = null;
             realPlayerHeightToggle = null;
@@ -415,31 +388,9 @@ namespace Blockiverse.UI
             RefreshFromSettings();
         }
 
-        protected override void OnHidden() => FinishLayout(false);
-
-        void BeginLayout()
-        {
-            if (layoutEditor != null || Host == null || settings == null || MenuController?.HudGrabSource == null)
-                return;
-            layoutEditor = new HudLayoutEditor(this, settings);
-        }
-
-        void LateUpdate()
-        {
-            if (layoutEditor != null)
-                layoutEditor.Update(AcceptsInput ? MenuController?.HudGrabSource : null);
-        }
-
-        internal void FinishLayout(bool save)
-        {
-            layoutEditor?.Finish(save);
-            layoutEditor = null;
-        }
-
         public void RequestClose()
         {
-            if (layoutEditor != null) FinishLayout(false);
-            else DispatchAction(MenuActions.ComfortSettingsClose);
+            DispatchAction(MenuActions.ComfortSettingsClose);
         }
 
         public void ResetPlayerHeight()
@@ -575,8 +526,6 @@ namespace Blockiverse.UI
             if (vignetteToggle != null)
                 settings.VignetteEnabled = vignetteToggle.value;
 
-            if (viewAnchorToggle != null)
-                settings.ViewAnchorEnabled = viewAnchorToggle.value;
             if (miningChoice != null)
                 settings.MiningMethod = miningChoice.value ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
             RefreshControllerOptions();
@@ -620,7 +569,6 @@ namespace Blockiverse.UI
                 swimVignetteToggle?.SetValueWithoutNotify(settings.SwimVignetteBoost);
                 swimClimbOutToggle?.SetValueWithoutNotify(settings.SwimClimbOutEnabled);
                 vignetteToggle?.SetValueWithoutNotify(settings.VignetteEnabled);
-                viewAnchorToggle?.SetValueWithoutNotify(settings.ViewAnchorEnabled);
                 miningChoice?.SetValueWithoutNotify(settings.MiningMethod == SurvivalMiningMethod.Trigger);
                 darkJournalToggle?.SetValueWithoutNotify(settings.DarkJournal);
                 glideBobToggle?.SetValueWithoutNotify(settings.GlideStyle == GlideStyle.Bobbing);
@@ -667,7 +615,6 @@ namespace Blockiverse.UI
             SetFieldLabel(placeModifierToggleToggle, PlaceModifierToggleKey);
             SetFieldLabel(crouchToggleToggle, CrouchToggleKey);
             SetFieldLabel(vignetteToggle, MotionVignetteKey);
-            SetFieldLabel(viewAnchorToggle, ViewAnchorKey);
             SetFieldLabel(realPlayerHeightToggle, RealPlayerHeightKey);
             SetFieldLabel(swimPassiveSinkToggle, SwimSinkKey);
             SetFieldLabel(swimVignetteToggle, SwimVignetteKey);

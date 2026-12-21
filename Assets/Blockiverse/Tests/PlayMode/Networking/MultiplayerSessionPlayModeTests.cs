@@ -903,7 +903,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return WaitForMultiplayerHud(menu);
                 menu.OnMenuPressed();
                 Assert.That(menu.IsActiveScreen(MenuActions.PauseScreen), Is.True);
-                menu.DispatchAction(MenuActions.PauseSaveGame);
+                Assert.That(guestStorage.RequestMenuSave(), Is.Null);
+            yield return WaitFor(() =>
+            {
+                var saved = new WorldSaveService().Load(savePath);
+                return saved.Success && saved.CreateInventory().GetSlot(0).Equals(new ItemStack(ItemId.BranchwoodLog, 2));
+            }, "Opening the Menu did not persist the host's new stack.");
                 var manualSave = new WorldSaveService().Load(savePath);
                 Assert.That(manualSave.Success, Is.True, manualSave.Error);
                 Assert.That(manualSave.CreateInventory().GetSlot(0), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 2)));

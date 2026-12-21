@@ -210,6 +210,8 @@ namespace Blockiverse.UI
         // tests instantiate the VisualTreeAsset themselves and attach the controller to it.
         public void AttachForTest(VisualElement root)
         {
+            // The editor fixture skips Awake. Use the actual BoxCollider when present.
+            if (panelCollider == null) panelCollider = GetComponent<Collider>();
             AttachTo(root);
         }
 

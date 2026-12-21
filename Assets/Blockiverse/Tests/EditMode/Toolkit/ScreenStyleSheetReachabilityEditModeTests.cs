@@ -248,8 +248,6 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             const string root = "Assets/Blockiverse/Scripts/UI";
             var matches = Directory.EnumerateFiles(root, documentName + "Controller.*cs",
                 SearchOption.AllDirectories);
-            if (documentName == "ComfortSettingsScreen")
-                matches = matches.Append(Path.Combine(root, "ToolkitScreens", "HudLayoutEditor.cs"));
             return string.Join("\n", matches.Select(File.ReadAllText));
         }
     }

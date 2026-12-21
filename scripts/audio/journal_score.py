@@ -313,6 +313,9 @@ SPECS = {
     "swap": (141, 159, -23.4),
     "pin": (143, 167, -23.3),
     "unpin": (129, 141, -24.6),
+    "wrist": (162, 162, -29.0),
+    "half": (294, 294, -24.8),
+    "quarter": (412, 412, -22.8),
 }
 
 
@@ -469,6 +472,19 @@ def journal(key, v):
             chime(47, 69, 0.66, 19, "glass")
         else:
             paper(32, 68, 0.13)
+    elif key == "wrist":
+        # A small paper fan settling onto a wooden cuff.
+        paper(0, 71, 0.22)
+        hit(26, 517, 0.68, 8, "peg", 0.19)
+        tone(37, 774, 0.35, 14, "felt")
+    elif key == "half":
+        hit(0, 413, 0.7, 16, "wood", 0.15)
+        chime(20, 69, 0.55, 44, "tine")
+    elif key == "quarter":
+        # A lower pair, distinct from both a selection and the damage sound.
+        for at, pitch in ((0, 67), (124, 62)):
+            hit(at, 280, 0.78, 21, "wood", 0.2)
+            chime(at + 12, pitch, 0.65, 41, "tine")
     elif key == "pin":
         paper(0, 62, 0.18)
         hit(2, 912, 0.42, 6, "peg")

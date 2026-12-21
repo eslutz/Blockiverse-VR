@@ -2180,6 +2180,141 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110416461266944
+  - m_Id: 43748022008233984
+    m_Key: ui.menu.exit
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716864
+  - m_Id: 43748022050177024
+    m_Key: ui.menu.help
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716865
+  - m_Id: 43748022050177025
+    m_Key: ui.menu.host_saves
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716866
+  - m_Id: 43748022050177026
+    m_Key: ui.menu.live
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716867
+  - m_Id: 43748022050177027
+    m_Key: ui.menu.paused
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716868
+  - m_Id: 43748022050177028
+    m_Key: ui.menu.saved
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716869
+  - m_Id: 43748022050177029
+    m_Key: ui.menu.saving
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716870
+  - m_Id: 43748022050177030
+    m_Key: ui.menu.time
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716871
+  - m_Id: 43748022050177031
+    m_Key: ui.menu.vitals
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716872
+  - m_Id: 43748022050177032
+    m_Key: ui.pack.craft
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716873
+  - m_Id: 43748022050177033
+    m_Key: ui.pack.items
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716874
+  - m_Id: 43748022050177034
+    m_Key: ui.pack.shared
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716875
+  - m_Id: 43748022050177035
+    m_Key: ui.warning.food
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716876
+  - m_Id: 43748022050177036
+    m_Key: ui.warning.half
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716877
+  - m_Id: 43748022050177037
+    m_Key: ui.warning.health
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716878
+  - m_Id: 43748022050177038
+    m_Key: ui.warning.quarter
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716879
+  - m_Id: 43748022050177039
+    m_Key: ui.warning.stamina
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716880
+  - m_Id: 43748022050177040
+    m_Key: ui.warning.water
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716881
+  - m_Id: 43748022050177041
+    m_Key: ui.wrist.blocks
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716882
+  - m_Id: 43748022050177042
+    m_Key: ui.wrist.flying
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716883
+  - m_Id: 43748022050177043
+    m_Key: ui.wrist.grounded
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716884
+  - m_Id: 43748022050177044
+    m_Key: ui.wrist.journal
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716885
+  - m_Id: 43748022050177045
+    m_Key: ui.wrist.menu
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716886
+  - m_Id: 43748022050177046
+    m_Key: ui.wrist.needs
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716887
+  - m_Id: 43748022050177047
+    m_Key: ui.wrist.pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716888
+  - m_Id: 43748022050177048
+    m_Key: ui.wrist.ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716889
+  - m_Id: 43748022050177049
+    m_Key: ui.wrist.tools
+    m_Metadata:
+      m_Items:
+      - rid: 7453110432007716890
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -3923,3 +4058,111 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: Subtitle shown when the player comes within about fifty blocks of the edge of the world, which lies 8,192 blocks from where the world began. Gentle and in the voice of the world rather than a system warning. Full sentence with a period.
+    - rid: 7453110432007716864
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 exit"
+    - rid: 7453110432007716865
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 help"
+    - rid: 7453110432007716866
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 host saves"
+    - rid: 7453110432007716867
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 live"
+    - rid: 7453110432007716868
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 paused"
+    - rid: 7453110432007716869
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 saved"
+    - rid: 7453110432007716870
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 saving"
+    - rid: 7453110432007716871
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 time"
+    - rid: 7453110432007716872
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest menu \xB7 vitals"
+    - rid: 7453110432007716873
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 craft"
+    - rid: 7453110432007716874
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 items"
+    - rid: 7453110432007716875
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest pack \xB7 shared"
+    - rid: 7453110432007716876
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 food"
+    - rid: 7453110432007716877
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 half"
+    - rid: 7453110432007716878
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 health"
+    - rid: 7453110432007716879
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 quarter"
+    - rid: 7453110432007716880
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 stamina"
+    - rid: 7453110432007716881
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest warning \xB7 water"
+    - rid: 7453110432007716882
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 blocks"
+    - rid: 7453110432007716883
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 flying"
+    - rid: 7453110432007716884
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 grounded"
+    - rid: 7453110432007716885
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 journal"
+    - rid: 7453110432007716886
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 menu"
+    - rid: 7453110432007716887
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 needs"
+    - rid: 7453110432007716888
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 pack"
+    - rid: 7453110432007716889
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 ready"
+    - rid: 7453110432007716890
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 tools"

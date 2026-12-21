@@ -31,7 +31,8 @@ namespace Blockiverse.UI
         Pose titleMenuPose;
         bool hasTitleMenuPose;
         bool registered;
-        UiToolkitScreenController awaitingRelease;
+        bool awaitingRelease;
+        WorldSpaceUiPlacementController activePanel;
 
         public BlockiverseMenuController MenuController => menuController;
         public IReadOnlyList<(string screenId, UiToolkitScreenController controller)> Screens => screens;
@@ -86,11 +87,11 @@ namespace Blockiverse.UI
 
         void AttachHudPanel(UiToolkitScreenController controller, Transform head)
         {
-            if (!screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) ||
-                attribute.PlacementProfile != UiToolkitPlacementProfile.Hud)
-            {
-                return;
-            }
+            if (!screenAttributes.TryGetValue(controller, out var attribute)) return;
+            if (attribute.PlacementProfile == UiToolkitPlacementProfile.Caption &&
+                controller.TryGetComponent(out WorldSpaceUiPlacementController caption))
+                caption.ConfigureCaption(head);
+            if (attribute.PlacementProfile != UiToolkitPlacementProfile.Hud) return;
 
             // HudLocal* are now HEAD-relative: Y = 0 is eye level, not floor level. The declared
             // values were rebased when the parent changed — a floor-relative 1.55 would otherwise
@@ -103,8 +104,6 @@ namespace Blockiverse.UI
             else
                 panel.localPosition = position;
             panel.localRotation = Quaternion.Euler(attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
-            if (placement != null && attribute.Panel != HudPanel.None)
-                placement.BindPanel(attribute.Panel, new Vector2(attribute.WidthPixels, attribute.HeightPixels));
         }
 
         void AttachWristPanel(UiToolkitScreenController controller, Transform cameraOffset)
@@ -113,20 +112,8 @@ namespace Blockiverse.UI
                 attribute.PlacementProfile != UiToolkitPlacementProfile.Wrist)
                 return;
 
-            bool leftTool = comfortSettings != null &&
-                comfortSettings.ActiveControllerHand == BlockiverseControllerRole.Left;
-            var support = cameraOffset.Find(leftTool ? "Right Controller" : "Left Controller");
-            if (support == null)
-                return;
-
-            Transform panel = controller.transform;
-            panel.SetParent(support, worldPositionStays: false);
-            panel.localPosition = new Vector3(
-                attribute.HudLocalX, attribute.HudLocalY, attribute.HudLocalZ);
-            panel.localRotation = Quaternion.Euler(
-                attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
-            if (controller is GameplayHudController wrist)
-                wrist.ConfigureHeadAnchor(cameraOffset.Find("Main Camera"));
+            if (controller is HotbarStripController wrist)
+                wrist.ConfigureWrist(cameraOffset.Find("Main Camera"), comfortSettings);
         }
 
         void ReattachWristPanels()
@@ -190,7 +177,7 @@ namespace Blockiverse.UI
 
         void DetachFromController()
         {
-            awaitingRelease = null;
+            awaitingRelease = false;
             if (menuController == null || !registered)
                 return;
 
@@ -263,15 +250,16 @@ namespace Blockiverse.UI
 
         void LateUpdate()
         {
-            if (awaitingRelease == null || menuController == null || menuController.IsUiPressHeld)
-                return;
-
-            // Release is processed by the XR UI module in Update. Only enable the new
-            // panel collider afterward, so this gesture cannot click the new screen.
-            var screen = awaitingRelease;
-            awaitingRelease = null;
-            if (screen.IsVisible && menuController.Router?.InputTarget == screen.ScreenId)
-                screen.SetVisible(true, true);
+            if (menuController == null) return;
+            if (activePanel != null && menuController.CanDismissPlayerPanel &&
+                activePanel.ShouldDismiss(Time.unscaledDeltaTime))
+                menuController.DismissPlayerPanel();
+            if (!awaitingRelease || menuController.IsUiPressHeld) return;
+            // Several documents can share the gameplay route. Re-arm all of them after release.
+            awaitingRelease = false;
+            foreach (var (id, screen) in screens)
+                if (screen.IsVisible && !screen.AcceptsInput && menuController.Router?.InputTarget == id &&
+                    id != MenuActions.WorldLoadingScreen) screen.SetVisible(true, true);
         }
 
         // Screen visibility for the whole menu system. The semantics were copied from the
@@ -288,10 +276,9 @@ namespace Blockiverse.UI
             string activeId = router.ActiveScreen.ScreenId;
             string inputTarget = router.InputTarget;
 
-            if (activeId != MenuActions.ComfortSettingsScreen || router.HasModal)
-                FindScreen<ComfortSettingsScreenController>()?.FinishLayout(false);
+            activePanel = null;
             UiToolkitScreenController anchor = FindVisibleAnchoredScreen();
-            awaitingRelease = null;
+            awaitingRelease = false;
 
             foreach (var (screenId, controller) in screens)
             {
@@ -299,6 +286,9 @@ namespace Blockiverse.UI
                 bool visible = isModal
                     ? router.HasModal && string.Equals(inputTarget, screenId, StringComparison.Ordinal)
                     : string.Equals(screenId, activeId, StringComparison.Ordinal);
+                if (controller is StatusToastController && BlockiverseMenuController.PlayerPanel(activeId) &&
+                    !router.ActiveScreen.PauseGame)
+                    visible = true;
                 bool acceptsInput = visible &&
                     !string.Equals(screenId, MenuActions.WorldLoadingScreen, StringComparison.Ordinal) &&
                     string.Equals(screenId, inputTarget, StringComparison.Ordinal);
@@ -306,9 +296,14 @@ namespace Blockiverse.UI
                 if (visible && !controller.IsVisible)
                     ApplyPlacementFor(screenId, controller, anchor);
 
+                if (acceptsInput && BlockiverseMenuController.PlayerPanel(screenId) &&
+                    controller.TryGetComponent(out WorldSpaceUiPlacementController placement) &&
+                    placement.PlacementMode == BlockiversePanelPlacementMode.RecenterOnShow)
+                    activePanel = placement;
+
                 if (acceptsInput && !controller.AcceptsInput && menuController.IsUiPressHeld)
                 {
-                    awaitingRelease = controller;
+                    awaitingRelease = true;
                     acceptsInput = false;
                 }
                 controller.SetVisible(visible, acceptsInput);
@@ -332,10 +327,7 @@ namespace Blockiverse.UI
 
         void ApplyPlacementFor(string screenId, UiToolkitScreenController controller, UiToolkitScreenController anchor)
         {
-            // Rig-attached panels are posed once by AttachHudPanels and never recentered. Wrist
-            // panels are parented to the hand for the same reason and must be excluded too, or the
-            // world-placement controller would fight the parenting every frame and drag the panel
-            // off the wrist.
+            // The wrist launcher sets its own pose exactly once on summon.
             if (IsHudProfile(controller) || IsWristProfile(controller))
                 return;
 
@@ -345,15 +337,18 @@ namespace Blockiverse.UI
 
             if (!IsAnchoredMenuScreen(screenId))
             {
+                if (screenId == MenuActions.WorldLoadingScreen)
+                    placement.SetPlacementMode(BlockiversePanelPlacementMode.LazyFollow);
                 placement.OnShown(recenter: true);
                 return;
             }
 
             bool inSession = SessionActive();
             placement.SetReadingDistance(inSession);
-            var mode = inSession
-                ? BlockiversePanelPlacementMode.LazyFollow
-                : BlockiversePanelPlacementMode.WorldFixed;
+            var mode = !inSession ? BlockiversePanelPlacementMode.WorldFixed
+                : BlockiverseMenuController.PlayerPanel(screenId)
+                    ? BlockiversePanelPlacementMode.RecenterOnShow
+                    : BlockiversePanelPlacementMode.LazyFollow;
             if (placement.PlacementMode != mode)
                 placement.SetPlacementMode(mode);
 
@@ -367,7 +362,8 @@ namespace Blockiverse.UI
             WorldSpaceUiPlacementController anchorPlacement = anchor != null
                 ? anchor.GetComponent<WorldSpaceUiPlacementController>()
                 : null;
-            bool preserveAnchor = !hasFixture && anchorPlacement != null;
+            bool preserveAnchor = !hasFixture && anchorPlacement != null &&
+                (anchorPlacement.PlacementMode == mode || menuController.Router.HasModal);
 
             if (preserveAnchor)
                 placement.ApplyPlacementFrom(anchorPlacement);
@@ -397,7 +393,9 @@ namespace Blockiverse.UI
             BlockiverseWorldSessionController session = menuController != null
                 ? menuController.GetComponent<BlockiverseWorldSessionController>()
                 : null;
-            return session != null && session.HasActiveSession;
+            return session != null && session.HasActiveSession || menuController != null &&
+                (menuController.InMultiplayerGameplay ||
+                 menuController.Router.ScreenStack[0].ScreenId == MenuActions.GameplayHudScreen);
         }
 
         T FindScreen<T>() where T : class

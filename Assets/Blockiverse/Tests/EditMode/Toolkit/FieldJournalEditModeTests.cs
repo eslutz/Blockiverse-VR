@@ -4,6 +4,7 @@ using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI;
+using Blockiverse.UI.Toolkit;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
 using UnityEditor;
@@ -48,40 +49,23 @@ namespace Blockiverse.Tests.EditMode.Toolkit
         [TestCase(0.85f)]
         [TestCase(1f)]
         [TestCase(1.35f)]
-        public void ClockIsInsetAndTheMetersNeverTouchTheHotbar(float scale)
+        public void WristHasOnePassiveBandAndThirteenTargetsAtEveryScale(float scale)
         {
-            var comfort = Create<BlockiverseComfortSettings>();
-            comfort.UiScale = scale;
-            Rect Bounds(UiToolkitScreenAttribute layout)
-            {
-                var panel = Create<WorldSpaceUiPlacementController>();
-                panel.ConfigureComfortSettings(comfort);
-                panel.SetHudPosition(new Vector3(layout.HudLocalX, layout.HudLocalY, layout.HudLocalZ));
-                Assert.That(panel.transform.localPosition.z, Is.EqualTo(1.15f));
-                Vector2 size = new Vector2(layout.WidthPixels, layout.HeightPixels) * (panel.transform.localScale.x / 100f);
-                return new Rect((Vector2)panel.transform.localPosition - size * 0.5f, size);
-            }
-
-            Rect clock = Bounds(Layout<JournalClockController>());
-            Rect meters = Bounds(Layout<GameplayStatsController>());
-            Rect pin = Bounds(Layout<JournalPinController>());
-            Rect belt = Bounds(Layout<HotbarStripController>());
-            Assert.That(clock.xMin, Is.EqualTo(-.562f * scale).Within(0.0001f));
-            Assert.That(pin.xMax, Is.EqualTo(.774f * scale).Within(0.0001f));
-            Assert.That(clock.yMax, Is.EqualTo(pin.yMax - 0.10f * scale).Within(0.0001f));
-            Assert.That(clock.xMax, Is.LessThan(Bounds(Layout<StatusToastController>()).xMin - .01f * scale));
-            Assert.That(clock.yMin, Is.GreaterThan(0.3f * scale));
-            Assert.That(meters.xMax, Is.LessThan(belt.xMin - 0.01f));
-            Assert.That(meters.yMin + 0.038f * scale, Is.EqualTo(belt.center.y).Within(0.0001f));
-            Assert.That(belt.center.x, Is.EqualTo(0f).Within(0.0001f));
-            Assert.That(belt.center.y, Is.EqualTo(-0.52f * scale).Within(0.0001f));
-            Assert.That(Layout<JournalPinController>().NonInteractive && Layout<JournalClockController>().NonInteractive, Is.True);
+            var sheet = Screen<HotbarStripController>();
+            var layout = Layout<HotbarStripController>();
+            Assert.That(layout.PlacementProfile, Is.EqualTo(UiToolkitPlacementProfile.Wrist));
+            Assert.That(layout.WidthPixels * scale / 1000f, Is.EqualTo(WristLauncher.Width * scale).Within(.001f));
+            Assert.That(layout.HeightPixels * scale / 1000f, Is.EqualTo(WristLauncher.Height * scale).Within(.001f));
+            Assert.That(sheet.Root.Q("bv-vitals").Query<Button>().ToList(), Is.Empty);
+            Assert.That(sheet.Root.Q("bv-wrist").Query<Button>().ToList().Count, Is.EqualTo(3));
+            Assert.That(sheet.Root.Query(className: "hb-slot").ToList().Count, Is.EqualTo(10));
+            Assert.That(sheet.IsWristMenuOpen, Is.False);
         }
 
         [Test]
         public void ClockUsesWorldTimeAndDoesNotChangeJournalMode()
         {
-            JournalClockController clock = Screen<JournalClockController>();
+            var clock = Screen<HotbarStripController>();
             clock.Root.AddToClassList("journal-dark");
             clock.SetReading(17L * WorldConstants.TicksPerDay, 0.25f, "meadow");
             Label label = clock.Root.Q<Label>("bv-day-time");
@@ -105,18 +89,16 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             CraftingScreenController crafting = Screen<CraftingScreenController>();
             crafting.ConfigureSurvivalSync(sync);
             crafting.Bind(CraftingRecipeBook.Default, sync.LocalInventory);
-            JournalPinController tracker = Screen<JournalPinController>();
-            tracker.Bind(sync);
-            VisualElement note = tracker.Root.Q("bv-pin");
-            Assert.That(note.Query<Button>().ToList(), Is.Empty);
-            Assert.That(note.style.display.value, Is.EqualTo(DisplayStyle.None));
+            string Summary()
+            {
+                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(sync.RecipePin.PinnedOutputId, out var recipe), Is.True);
+                return HotbarStripController.PinSummary(sync.LocalInventory, recipe, ItemRegistry.Default);
+            }
 
             crafting.SelectRecipe(0);
             Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.Zero);
             crafting.TogglePin();
-            Assert.That(note.style.display.value, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(note.Q<Label>("bv-output-title").text, Is.EqualTo("Work Plank"));
-            Assert.That(note.Q("bv-ingredient-0").ClassListContains("jr-ingredient--missing"), Is.True);
+            Assert.That(Summary(), Does.Contain(ItemRegistry.Default.Get(ItemId.BranchwoodLog).Name));
             Assert.That(crafting.Root.Q<Button>("bv-craft").enabledSelf, Is.False);
             crafting.CraftSelected();
             Assert.That(sync.RecipePin.HasPin, Is.True);
@@ -124,19 +106,16 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             crafting.SelectRecipe(4);
             crafting.TogglePin();
             Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.Glowwick));
-            Assert.That(note.Q("bv-ingredient-2").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(Summary(), Is.Not.Empty);
             crafting.SelectRecipe(0);
             crafting.TogglePin();
-            Assert.That(note.Q("bv-ingredient-2").style.display.value, Is.EqualTo(DisplayStyle.None));
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
-            tracker.Bind(sync);
             crafting.Refresh();
-            Assert.That(note.Q("bv-ingredient-0").ClassListContains("jr-ingredient--missing"), Is.False);
+            Assert.That(Summary(), Is.EqualTo(UiText.Get("ui.wrist.ready")));
             Assert.That(crafting.Root.Q<Button>("bv-craft").enabledSelf, Is.True);
             crafting.CraftSelected();
             Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
             Assert.That(sync.RecipePin.HasPin, Is.False);
-            Assert.That(note.style.display.value, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]
