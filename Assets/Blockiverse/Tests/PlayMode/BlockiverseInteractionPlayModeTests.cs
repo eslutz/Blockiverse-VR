@@ -38,7 +38,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ConversationRayIgnoresSpeakerAndRestoresWorldHits()
+        public IEnumerator ActivePanelOwnsTheRayThroughNearerObjectsThenRestoresWorldHits()
         {
             var pointer = new GameObject("Visit ray");
             var rigObject = new GameObject("Visit input");
@@ -60,14 +60,14 @@ namespace Blockiverse.Tests.PlayMode
                     return collider;
                 }
                 var speaker = Target(BlockiverseProject.InteractionLayerIndex, .6f);
-                var buttons = Target(BlockiverseProject.ConversationLayerIndex, .86f);
+                var buttons = Target(BlockiverseProject.PanelLayerIndex, .86f);
                 Physics.SyncTransforms();
-                rig.InConversation = true;
+                rig.PanelOwnsInput = true;
                 yield return null;
                 yield return null;
                 Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
                 Assert.That(hit.collider, Is.SameAs(buttons));
-                rig.InConversation = false;
+                rig.PanelOwnsInput = false;
                 yield return null;
                 yield return null;
                 Assert.That(ray.TryGetCurrent3DRaycastHit(out hit), Is.True);
@@ -84,7 +84,7 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator NativeWorldSpaceDocumentOwnsTheRayBeforeGameplay()
         {
             var pointer = new GameObject("Journal ray");
-            var panel = new GameObject("Hotbar panel");
+            var panel = new GameObject("Interactive panel") { layer = BlockiverseProject.PanelLayerIndex };
             var world = new GameObject("Voxel behind panel");
             try
             {
@@ -189,7 +189,6 @@ namespace Blockiverse.Tests.PlayMode
             var manager = Object.FindAnyObjectByType<CreativeWorldManager>();
             Object.FindAnyObjectByType<BlockiverseMenuController>().EnterGameplay();
             manager.SetGameMode(WorldGameMode.Creative);
-            controller.SetBlockEditingEnabled(true);
             yield return null;
 
             int sounds = 0, dust = 0, pulses = 0;
@@ -239,7 +238,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.Null);
             Assert.That(Dependency<System.Func<bool>>(sync, "localCrouchStateProvider"), Is.Null);
             Assert.That(Dependency<System.Func<BlockPosition, bool>>(controller, "playerOccupancyPredicate"), Is.Null);
-            sceneBridge.Configure(rig, sceneBridge.InteractionRay, controller);
+            sceneBridge.Configure(rig, sceneBridge.RayFor(BlockiverseControllerRole.Right), controller);
             Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.Null, "Configuring a disabled rig must stay inert.");
             sceneBridge.enabled = true;
             Assert.That(Dependency<Transform>(sync, "localTrackedHead"), Is.EqualTo(rig.HeadPoseDriver.transform));
@@ -266,60 +265,80 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator MenuDotSurvivesAnXriRendererResetOnEitherHand()
+        public IEnumerator BothReticlesFollowTheSameSampleThroughPanelWorldAndMiss()
         {
-            var rigObject = new GameObject("Pointer rig");
-            var panel = new GameObject("Pointer surface");
+            var root = new GameObject("Pointer rig");
+            var panel = new GameObject("Panel") { layer = BlockiverseProject.PanelLayerIndex };
+            var world = new GameObject("World") { layer = BlockiverseProject.InteractionLayerIndex };
             try
             {
-                var rig = rigObject.AddComponent<BlockiverseInputRig>();
-                var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
-                BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
-                panel.transform.position = new Vector3(10, 170, 11);
-                panel.AddComponent<BoxCollider>().size = new Vector3(2, 2, .02f);
-                XRRayInteractor Hand(float x)
+                root.transform.position = new Vector3(10, 170, 10);
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                yield return null; // Install the two fixture rays after the rig repairs its prefab bindings.
+                panel.transform.position = root.transform.position + Vector3.forward;
+                world.transform.position = root.transform.position + Vector3.forward * 2f;
+                panel.AddComponent<BoxCollider>().size = world.AddComponent<BoxCollider>().size =
+                    new Vector3(2, 2, .02f);
+                XRRayInteractor Hand(bool left)
                 {
                     var obj = new GameObject("Hand");
-                    obj.transform.SetParent(rigObject.transform);
-                    obj.transform.position = new Vector3(x, 170, 10);
+                    obj.transform.SetParent(root.transform, false);
+                    obj.transform.localPosition = Vector3.right * (left ? -.2f : .2f);
                     var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(obj);
                     obj.AddComponent<LineRenderer>();
                     obj.AddComponent<XRInteractorLineVisual>();
-                    obj.SetActive(false);
+                    typeof(BlockiverseInputRig).GetField(left ? "leftInteractionRay" : "rightInteractionRay",
+                        BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig, ray);
                     return ray;
                 }
-                var right = Hand(10.2f);
-                var left = Hand(9.8f);
-                foreach (var ray in new[] { right, left, right })
+                var left = Hand(true);
+                var right = Hand(false);
+                var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, null, null);
+                Physics.SyncTransforms();
+                GameObject leftDot = null, rightDot = null;
+                foreach (var surface in new[] { panel, world, panel, world })
                 {
-                    ray.gameObject.SetActive(true);
-                    var line = ray.GetComponent<LineRenderer>();
-                    line.enabled = false; // XRInteractorLineVisual.OnDisable has just run.
-                    bridge.Configure(rig, ray, null);
-                    Physics.SyncTransforms();
+                    bool inPanel = surface == panel;
+                    BlockiverseRuntimeState.SetRouterState(false, !inPanel);
+                    rig.PanelOwnsInput = inPanel;
                     yield return null;
                     yield return null;
-                    Assert.That(ray.TryGetHitInfo(out _, out _, out _, out _), Is.True);
-                    line.enabled = false; // Simulate XRI updating the renderer after the bridge.
-                    typeof(BlockiverseCreativeInputBridge).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
-                        .Invoke(bridge, null);
-                    var dot = Dependency<Transform>(bridge, "pointerDot");
-                    Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
-                    Assert.That(dot.position.x, Is.EqualTo(ray.transform.position.x).Within(.01f));
-                    ray.gameObject.SetActive(false);
-                    yield return null;
-                    Assert.That(dot.gameObject.activeSelf, Is.False);
+                    foreach (var role in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                    {
+                        var ray = role == BlockiverseControllerRole.Left ? left : right;
+                        Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
+                        Assert.That(hit.collider.gameObject, Is.SameAs(surface));
+                        var aim = bridge.ReadAim(role);
+                        Assert.That(aim.Context.OverUi, Is.EqualTo(inPanel), $"{role} on {surface.name}, " +
+                            $"registered = {bridge.RayFor(role) == ray}, available = {rig.CanUseHand(role)}");
+                        Assert.That(aim.HitPoint, Is.EqualTo(hit.point));
+                        ray.GetComponent<LineRenderer>().enabled = false;
+                        bridge.SendMessage("LateUpdate");
+                        var dot = GameObject.Find(role + " pointer hit");
+                        PointerRendering.AssertVisible(root.transform, dot, hit.point);
+                        var previous = role == BlockiverseControllerRole.Left ? leftDot : rightDot;
+                        if (previous != null) Assert.That(dot, Is.SameAs(previous));
+                        if (role == BlockiverseControllerRole.Left) leftDot = dot;
+                        else rightDot = dot;
+                    }
                 }
+                Assert.That(leftDot, Is.Not.SameAs(rightDot));
+                world.SetActive(false);
+                yield return null;
+                yield return null;
+                Assert.That(leftDot.activeSelf || rightDot.activeSelf, Is.False);
             }
             finally
             {
-                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(root);
                 Object.DestroyImmediate(panel);
+                Object.DestroyImmediate(world);
             }
         }
 
         [UnityTest]
-        public IEnumerator TheResidentShoulderHitSetsTheDotBeforeTheWallForBothPointerSettings()
+        public IEnumerator ResidentContactAndNearerWallUseTheSameReticle()
         {
             var rigObject = new GameObject("Resident pointer");
             var wall = new GameObject("Back wall");
@@ -331,8 +350,6 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
                 var actors = (System.Collections.Generic.List<NpcView>)sync.VisibleNpcs;
                 actors.Add(new NpcView(7, NpcKind.Nell, new BlockPosition(2, 160, 2), NpcAction.Idle, 0, 0, 1, 0));
-                var comfort = rigObject.AddComponent<BlockiverseComfortSettings>();
-                comfort.DominantHand = BlockiverseControllerRole.Right;
                 var rig = rigObject.AddComponent<BlockiverseInputRig>();
                 var hand = new GameObject("Right ray");
                 hand.transform.SetParent(rigObject.transform);
@@ -346,82 +363,33 @@ namespace Blockiverse.Tests.PlayMode
                 var controller = rigObject.AddComponent<CreativeInteractionController>();
                 var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
                 BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
-                controller.SetBlockEditingEnabled(true);
                 bridge.Configure(rig, ray, controller, sync);
-                foreach (bool enabled in new[] { true, false })
-                {
-                    comfort.SurvivalPointerEnabled = enabled;
                     yield return null;
                     yield return null;
-                    Assert.That(bridge.InteractionRay, Is.SameAs(ray));
+                Assert.That(bridge.RayFor(BlockiverseControllerRole.Right), Is.SameAs(ray));
                     Assert.That(ray.isActiveAndEnabled, Is.True);
-                    Assert.That(rig.CanUseToolHand && controller.BlockEditingEnabled && BlockiverseRuntimeState.AllowWorldInput, Is.True,
-                        $"tool={rig.CanUseToolHand} edit={controller.BlockEditingEnabled} world={BlockiverseRuntimeState.AllowWorldInput}");
                     Assert.That(actors, Has.Count.EqualTo(1));
                     Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
                     Assert.That(hit.collider.gameObject, Is.SameAs(wall));
                     Assert.That(bridge.PointedNpc?.Id, Is.EqualTo(7));
                     Assert.That(visual.enabled, Is.True);
-                    var dot = Dependency<Transform>(bridge, "pointerDot");
+                var dot = GameObject.Find("Right pointer hit").transform;
                     Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
                     Assert.That(dot.position.z, Is.EqualTo(2.17f).Within(.03f));
-                }
                 wall.transform.position = new Vector3(2.81f, 161, 1.5f);
                 Physics.SyncTransforms();
                 yield return null;
                 yield return null;
                 Assert.That(bridge.PointedNpc, Is.Null);
-                Assert.That(visual.enabled, Is.False);
-                Assert.That(Dependency<Transform>(bridge, "pointerDot").gameObject.activeSelf, Is.False);
+                Assert.That(visual.enabled, Is.True);
+                Assert.That(dot.gameObject.activeSelf, Is.True);
+                Assert.That(dot.position.z, Is.EqualTo(1f).Within(.01f));
             }
             finally
             {
                 Object.DestroyImmediate(rigObject);
                 Object.DestroyImmediate(wall);
                 Object.DestroyImmediate(session);
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator BlockEditingToggleHidesAndRestoresTheInteractionRayVisual()
-        {
-            var bridgeObject = new GameObject("Creative Input Bridge");
-            var rayObject = new GameObject("Interaction Ray");
-            var controllerObject = new GameObject("Creative Controller");
-
-            try
-            {
-                rayObject.transform.SetParent(bridgeObject.transform);
-                XRRayInteractor ray = BlockiversePlayModeSceneTestUtility.AddTestRay(rayObject);
-                LineRenderer lineRenderer = rayObject.AddComponent<LineRenderer>();
-                XRInteractorLineVisual lineVisual = rayObject.AddComponent<XRInteractorLineVisual>();
-                CreativeInteractionController controller = controllerObject.AddComponent<CreativeInteractionController>();
-                BlockiverseInputRig rig = bridgeObject.AddComponent<BlockiverseInputRig>();
-                BlockiverseCreativeInputBridge bridge = bridgeObject.AddComponent<BlockiverseCreativeInputBridge>();
-
-                lineRenderer.enabled = true;
-                lineVisual.enabled = true;
-                bridge.Configure(rig, ray, controller);
-
-                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
-                controller.SetBlockEditingEnabled(false);
-                CreativeInputBridgeUpdateMethod.Invoke(bridge, null);
-
-                Assert.That(lineRenderer.enabled, Is.False);
-                Assert.That(lineVisual.enabled, Is.False);
-
-                controller.SetBlockEditingEnabled(true);
-                CreativeInputBridgeUpdateMethod.Invoke(bridge, null);
-
-                Assert.That(lineRenderer.enabled, Is.True);
-                Assert.That(lineVisual.enabled, Is.True);
-
-                yield return null;
-            }
-            finally
-            {
-                Object.DestroyImmediate(bridgeObject);
-                Object.DestroyImmediate(controllerObject);
             }
         }
 
@@ -531,13 +499,8 @@ namespace Blockiverse.Tests.PlayMode
             base.TearDown();
         }
 
-        // The subject is BlockiverseInputRig, not either menu: support-grip (ScreensPressed) and
-        // the menu button (MenuPressed) must reach two INDEPENDENT targets — the bug this guards
-        // was one press toggling both. The fixture used to be the uGUI comfort menu and the
-        // quick-menu presenter; plain toggles assert the same routing without pinning a VR input
-        // regression test to whichever menu backend happens to be current.
         [UnityTest]
-        public IEnumerator LeftActivateTogglesScreensHubWithoutTogglingComfortMenu()
+        public IEnumerator LeftGripIsTakeAndNeverOpensAMenu()
         {
             GameObject rigObject = new("Test Input Rig");
             InputActionAsset actions = CreateTestActions();
@@ -550,14 +513,13 @@ namespace Blockiverse.Tests.PlayMode
                 rigObject.AddComponent<BlockiverseComfortSettings>();
 
                 bool comfortMenuVisible = false;
-                bool screensHubVisible = false;
                 inputRig.MenuPressed.AddListener(() => comfortMenuVisible = !comfortMenuVisible);
-                inputRig.ScreensPressed.AddListener(() => screensHubVisible = !screensHubVisible);
 
                 Press(gamepad.leftShoulder);
                 yield return null;
 
-                Assert.That(screensHubVisible, Is.True);
+                Assert.That(inputRig.TakeHeld(BlockiverseControllerRole.Left), Is.True);
+                Assert.That(inputRig.WristClick, Is.False);
                 Assert.That(comfortMenuVisible, Is.False);
 
                 Release(gamepad.leftShoulder);
@@ -565,7 +527,7 @@ namespace Blockiverse.Tests.PlayMode
                 Press(gamepad.startButton);
                 yield return null;
 
-                Assert.That(screensHubVisible, Is.True);
+                Assert.That(inputRig.TakeHeld(BlockiverseControllerRole.Left), Is.False);
                 Assert.That(comfortMenuVisible, Is.True);
             }
             finally
@@ -576,88 +538,99 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator RightSelectAndRightActivateRaiseCreativeEvents()
+        public IEnumerator BothControllersPlaceAndBreakUsingTheirOwnRayAndPanelInputSuppressesBoth()
         {
-            GameObject rigObject = new("Test Input Rig");
-            InputActionAsset actions = CreateCreativeBindingActions();
-            Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
-            int breakPresses = 0;
-            int placePresses = 0;
-
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var actions = CreateCreativeBindingActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var root = new GameObject("Building rig");
+            var world = new VoxelWorld(new WorldBounds(8, 8, 8), 8, 5);
             try
             {
-                var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
-                inputRig.Configure(actions);
-                // Place events are gated behind the menu router's world-input grant
-                // since the M8.5 menu gate; simulate an active world session. The
-                // sibling suppressed-state test keeps covering the gated behavior.
-                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
-                inputRig.BreakPressed.AddListener(() => breakPresses++);
-                inputRig.PlacePressed.AddListener(() => placePresses++);
-
-                Press(gamepad.rightTrigger);
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                yield return null; // Use the fixture origins, without the runtime controller pose offset.
+                var hotbar = root.AddComponent<CreativeHotbar>();
+                var registry = BlockRegistry.CreateDefault();
+                hotbar.Configure(registry, new[] { BlockRegistry.LooseLoam }, null);
+                var controller = root.AddComponent<CreativeInteractionController>();
+                controller.Configure(world, registry, hotbar, null, null);
+                root.transform.position = new Vector3(3, 3.5f, 2.5f);
+                BlockPosition AddRay(bool left)
+                {
+                    int x = left ? 2 : 4;
+                    var obj = new GameObject(left ? "Left" : "Right");
+                    obj.transform.SetParent(root.transform, false);
+                    obj.transform.position = new Vector3(x + .5f, 3.5f, 2.5f);
+                    var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(obj);
+                    ray.raycastMask = BlockiverseProject.InteractionLayerMask;
+                    obj.AddComponent<BlockiverseLocomotionRayMediator>().Configure(rig, null, ray, null,
+                        left ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right);
+                    var block = new GameObject("Cell") { layer = BlockiverseProject.InteractionLayerIndex };
+                    block.transform.SetParent(root.transform, false);
+                    block.transform.position = new Vector3(x + .5f, 3.5f, 5.5f);
+                    block.AddComponent<BoxCollider>();
+                    block.AddComponent<VoxelChunkTarget>().Configure(world);
+                    var cell = new BlockPosition(x, 3, 5);
+                    world.SetBlock(cell, BlockRegistry.MeadowTurf);
+                    return cell;
+                }
+                var l = AddRay(true);
+                var r = AddRay(false);
+                var leftPlaced = new BlockPosition(l.X, l.Y, l.Z - 1);
+                var rightPlaced = new BlockPosition(r.X, r.Y, r.Z - 1);
+                var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
+                bridge.Configure(rig, null, controller);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                Physics.SyncTransforms();
                 yield return null;
-                Release(gamepad.rightTrigger);
                 yield return null;
-
-                Press(gamepad.rightShoulder);
+                foreach (var role in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var ray = bridge.RayFor(role);
+                    Assert.That(ray, Is.Not.Null, role.ToString());
+                    Assert.That(ray.TryGetCurrent3DRaycastHit(out var sample), Is.True, role.ToString());
+                    Assert.That(bridge.ReadAim(role).Outline, Is.EqualTo(role == BlockiverseControllerRole.Left ? l : r),
+                        $"{role} on {sample.collider}, at {sample.point}, direction {ray.transform.forward}");
+                }
+                Press(pad.leftTrigger);
                 yield return null;
-                Release(gamepad.rightShoulder);
+                Release(pad.leftTrigger);
+                Assert.That(world.GetBlock(leftPlaced), Is.EqualTo(BlockRegistry.LooseLoam));
+                Assert.That(world.GetBlock(rightPlaced), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Left));
+                Press(pad.rightTrigger);
                 yield return null;
-
-                Assert.That(breakPresses, Is.EqualTo(1));
-                Assert.That(placePresses, Is.EqualTo(1));
+                Release(pad.rightTrigger);
+                Assert.That(world.GetBlock(rightPlaced), Is.EqualTo(BlockRegistry.LooseLoam));
+                Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Right));
+                rig.PanelOwnsInput = true;
+                Press(pad.leftShoulder);
+                Press(pad.rightShoulder);
+                yield return null;
+                rig.PanelOwnsInput = false;
+                yield return null;
+                Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.MeadowTurf));
+                Assert.That(world.GetBlock(r), Is.EqualTo(BlockRegistry.MeadowTurf));
+                Release(pad.leftShoulder);
+                Release(pad.rightShoulder);
+                yield return null;
+                Press(pad.rightShoulder);
+                Press(pad.leftShoulder);
+                yield return null;
+                Assert.That(world.GetBlock(l), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(world.GetBlock(r), Is.EqualTo(BlockRegistry.Air));
+                Assert.That(rig.ActingHand, Is.EqualTo(BlockiverseControllerRole.Left));
             }
             finally
             {
-                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(root);
                 Object.DestroyImmediate(actions);
             }
         }
 
         [UnityTest]
-        public IEnumerator RightSelectStillRaisesBreakEventWhileWorldInputIsSuppressed()
-        {
-            GameObject rigObject = new("Test Input Rig");
-            InputActionAsset actions = CreateCreativeBindingActions();
-            Gamepad gamepad = InputSystem.AddDevice<Gamepad>();
-            int breakPresses = 0;
-            int breakReleases = 0;
-            int placePresses = 0;
-
-            try
-            {
-                var inputRig = rigObject.AddComponent<BlockiverseInputRig>();
-                inputRig.Configure(actions);
-                inputRig.BreakPressed.AddListener(() => breakPresses++);
-                inputRig.BreakReleased.AddListener(() => breakReleases++);
-                inputRig.PlacePressed.AddListener(() => placePresses++);
-
-                BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
-
-                Press(gamepad.rightTrigger);
-                yield return null;
-                Release(gamepad.rightTrigger);
-                yield return null;
-
-                Press(gamepad.rightShoulder);
-                yield return null;
-
-                Assert.That(breakPresses, Is.EqualTo(1),
-                    "Menu-specific trigger fallbacks need the dominant trigger event even while world editing is suppressed.");
-                Assert.That(breakReleases, Is.EqualTo(1));
-                Assert.That(placePresses, Is.EqualTo(0),
-                    "World edit/use actions should remain suppressed while routed menus are active.");
-            }
-            finally
-            {
-                Object.DestroyImmediate(rigObject);
-                Object.DestroyImmediate(actions);
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator SurvivalRayKeepsBareTriggerMiningAndCancelsOnLostAimOrSelection()
+        public IEnumerator GripStartsMiningWithSwingEnabledAndCancelsAfterAimGraceOrSlotChange()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
@@ -679,7 +652,6 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
                 sync.SetMode(PlayerModeState.Survival);
-                controller.SetBlockEditingEnabled(true);
                 world.SetBlock(position, BlockRegistry.BranchwoodLog);
                 sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
                 sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
@@ -693,7 +665,7 @@ namespace Blockiverse.Tests.PlayMode
                 cell.AddComponent<VoxelChunkTarget>().Configure(world);
                 rigObject.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
                 var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
-                settings.ToggleToMineEnabled = false;
+                settings.SwingEnabled = true;
                 var rig = rigObject.AddComponent<BlockiverseInputRig>();
                 rig.Configure(actions);
                 var rayObject = new GameObject("Mining test ray");
@@ -715,39 +687,35 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(bridge.HarvestTarget, Is.EqualTo(position));
 
-                Assert.That(settings.MiningMethod, Is.EqualTo(SurvivalMiningMethod.Swing));
                 Press(gamepad.rightTrigger);
                 yield return null;
                 yield return null;
-                Assert.That(progress, Is.Zero, "A distant trigger press must not mine in Swing mode.");
+                Assert.That(progress, Is.Zero, "Trigger is Use and must not start mining.");
                 Release(gamepad.rightTrigger);
                 yield return null;
-                settings.MiningMethod = SurvivalMiningMethod.Trigger;
-                Press(gamepad.rightTrigger);
+                Press(gamepad.rightShoulder);
                 yield return null;
                 yield return null;
-                Assert.That(progress, Is.GreaterThan(0), "Plain trigger must mine with placement preview hidden.");
+                Assert.That(progress, Is.GreaterThan(0));
+                Release(gamepad.rightShoulder);
                 rayObject.transform.rotation = Quaternion.Euler(0, 90, 0);
                 yield return null;
                 yield return null;
+                yield return new WaitForSeconds(.26f);
                 Assert.That(bridge.HarvestTarget.HasValue, Is.False);
                 Assert.That(clears, Is.EqualTo(1));
-                Release(gamepad.rightTrigger);
                 rayObject.transform.rotation = Quaternion.identity;
                 yield return null;
                 yield return null;
-                Press(gamepad.rightTrigger);
+                Press(gamepad.rightShoulder);
                 yield return null;
                 sync.SetSelectedHotbarSlot(1);
                 yield return null;
                 Assert.That(clears, Is.EqualTo(2));
                 Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
-                Release(gamepad.rightTrigger);
-
-                // A rejected use at full health cannot spill through into mining.
-                var health = Object.FindAnyObjectByType<SurvivalVitalsRuntime>().Vitals;
-                Press(gamepad.rightShoulder);
+                Release(gamepad.rightShoulder);
                 yield return null;
+                var health = Object.FindAnyObjectByType<SurvivalVitalsRuntime>().Vitals;
                 Press(gamepad.rightTrigger);
                 yield return null;
                 Assert.That(sync.EquippedItem.Count, Is.EqualTo(2));
@@ -764,15 +732,14 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
                 Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.BranchwoodLog));
                 Release(gamepad.rightTrigger);
-                Release(gamepad.rightShoulder);
                 yield return null;
 
                 sync.SetSelectedHotbarSlot(0);
-                Press(gamepad.rightTrigger);
+                Press(gamepad.rightShoulder);
                 float limit = Time.realtimeSinceStartup + 8f;
                 while (world.GetBlock(position) != BlockRegistry.Air && Time.realtimeSinceStartup < limit)
                     yield return null;
-                Release(gamepad.rightTrigger);
+                Release(gamepad.rightShoulder);
                 Assert.That(world.GetBlock(position), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(logs + 1));
             }
@@ -809,11 +776,10 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
                 sync.SetMode(PlayerModeState.Survival);
-                controller.SetBlockEditingEnabled(true);
                 world.SetBlock(position, BlockRegistry.BranchwoodLog);
                 root.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
                 var settings = root.AddComponent<BlockiverseComfortSettings>();
-                settings.MiningMethod = SurvivalMiningMethod.Swing;
+                settings.SwingEnabled = true;
                 var rig = root.AddComponent<BlockiverseInputRig>();
                 rig.Configure(actions);
                 var head = new GameObject("Tracked head");
@@ -822,13 +788,13 @@ namespace Blockiverse.Tests.PlayMode
                 var pointer = new GameObject("Swing ray");
                 pointer.transform.SetParent(root.transform, false);
                 var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(pointer);
-                ray.raycastMask = 1 << 2;
+                ray.raycastMask = BlockiverseProject.PanelLayerMask;
                 ray.enableUIInteraction = false;
                 var bridge = root.AddComponent<BlockiverseCreativeInputBridge>();
                 bridge.Configure(rig, ray, controller, sync);
                 int clears = 0;
                 bridge.MiningProgressCleared += () => clears++;
-                var panel = new GameObject("Hotbar") { layer = 2 };
+                var panel = new GameObject("Wrist") { layer = BlockiverseProject.PanelLayerIndex };
                 panel.SetActive(false);
                 panel.transform.SetParent(root.transform, false);
                 panel.transform.localPosition = Vector3.forward;
@@ -852,7 +818,7 @@ namespace Blockiverse.Tests.PlayMode
                 double deadline = Time.unscaledTimeAsDouble + 1.25;
                 expiry.SetValue(bridge, deadline);
                 updateBridge.Invoke(bridge, null);
-                Assert.That(type.GetProperty("WorldActionAllowed", flags).GetValue(bridge), Is.False);
+                Assert.That(bridge.ReadAim(BlockiverseControllerRole.Right).Context.OverUi, Is.True);
                 Assert.That(bridge.HarvestTarget, Is.EqualTo(position));
                 Assert.That(clears, Is.Zero);
                 Assert.That((double)expiry.GetValue(bridge), Is.EqualTo(deadline));
@@ -890,6 +856,9 @@ namespace Blockiverse.Tests.PlayMode
         {
             var actions = ScriptableObject.CreateInstance<InputActionAsset>();
 
+            InputActionMap leftHand = actions.AddActionMap(BlockiverseInputActionNames.LeftHandMap);
+            leftHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/leftTrigger");
+            leftHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/leftShoulder");
             InputActionMap rightHand = actions.AddActionMap(BlockiverseInputActionNames.RightHandMap);
             rightHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/rightTrigger");
             rightHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/rightShoulder");

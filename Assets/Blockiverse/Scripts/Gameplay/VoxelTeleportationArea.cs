@@ -28,10 +28,45 @@ namespace Blockiverse.Gameplay
             interactor is XRRayInteractor ray && ray.TryGetCurrent3DRaycastHit(out var hit) &&
             TryLanding(ray, hit, out _);
 
-        static bool TryLanding(XRRayInteractor ray, RaycastHit hit, out Vector3 landing)
+        public const float StepDistance = .8f;
+        const float MaxStepHeight = 1f;
+
+        public static bool TryStep(CharacterController body, Vector2 input, float? waterSurface, out Vector3 landing)
+        {
+            landing = default;
+            if (body == null || !body.enabled || input.sqrMagnitude < .01f) return false;
+            var head = BlockiverseRigPlacement.ResolveHeadCamera(body.transform);
+            if (head == null) return false;
+            Vector3 forward = Vector3.ProjectOnPlane(head.transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < .001f)
+                forward = Vector3.Cross(head.transform.right, Vector3.up);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 offset = (input.x * right + input.y * forward).normalized * StepDistance;
+            var feet = body.transform.TransformPoint(body.center) - Vector3.up * (.5f * body.height);
+            float surface = waterSurface ?? feet.y;
+            Vector3 target = feet + offset;
+            float range = MaxStepHeight + body.skinWidth + .001f;
+            target.y = surface + range;
+            if (!Physics.Raycast(target, Vector3.down, out var hit, 2 * range,
+                    BlockiverseProject.VrUiRaycastLayerMask, QueryTriggerInteraction.Ignore) ||
+                !TryLanding(body, hit, out landing)) return false;
+
+            // Require a clear corridor at the higher end of the step, even for
+            // a thin fence between two otherwise clear standing positions.
+            float radius = body.radius;
+            feet.y = Mathf.Max(feet.y, landing.y) + body.skinWidth;
+            return !Physics.CapsuleCast(feet + Vector3.up * radius,
+                feet + Vector3.up * Mathf.Max(radius, body.height - radius),
+                radius, offset.normalized, StepDistance, BlockiverseProject.VoxelGroundLayerMask,
+                QueryTriggerInteraction.Ignore);
+        }
+
+        static bool TryLanding(XRRayInteractor ray, RaycastHit hit, out Vector3 landing) =>
+            TryLanding(ray.GetComponentInParent<CharacterController>(), hit, out landing);
+
+        static bool TryLanding(CharacterController body, RaycastHit hit, out Vector3 landing)
         {
             landing = hit.point;
-            var body = ray.GetComponentInParent<CharacterController>();
             if (body == null || !body.enabled || hit.normal.y <= 0f ||
                 hit.normal.y < Mathf.Cos(body.slopeLimit * Mathf.Deg2Rad))
                 return false;

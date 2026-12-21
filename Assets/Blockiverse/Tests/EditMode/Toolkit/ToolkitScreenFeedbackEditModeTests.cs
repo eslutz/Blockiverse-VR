@@ -200,7 +200,7 @@ namespace Blockiverse.Tests.EditMode
         {
             // The five availability-filtered menus inherit their click handling.
             foreach (System.Type type in new[] { typeof(TitleScreenController), typeof(PauseScreenController),
-                typeof(DeathScreenController), typeof(SettingsHubScreenController) })
+                typeof(DeathScreenController) })
                 Assert.That(typeof(ActionListScreenController).IsAssignableFrom(type), Is.True, type.Name);
 
             string[] sourceFiles =

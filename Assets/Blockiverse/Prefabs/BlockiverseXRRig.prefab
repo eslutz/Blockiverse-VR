@@ -601,6 +601,19 @@ MonoBehaviour:
       m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
       m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
       m_ApertureVerticalPosition: 0
+  - m_LocomotionProvider: {fileID: 6995791393052605887}
+    m_Enabled: 1
+    m_OverrideDefaultParameters: 0
+    m_OverrideParameters:
+      m_ApertureSize: 0.7
+      m_FeatheringEffect: 0.2
+      m_EaseInTime: 0.3
+      m_EaseOutTime: 0.3
+      m_EaseInTimeLock: 0
+      m_EaseOutDelayTime: 0
+      m_VignetteColor: {r: 0, g: 0, b: 0, a: 1}
+      m_VignetteColorBlend: {r: 0, g: 0, b: 0, a: 1}
+      m_ApertureVerticalPosition: 0
 --- !u!210 &3417150214037280015
 SortingGroup:
   m_ObjectHideFlags: 0
@@ -1721,7 +1734,7 @@ MonoBehaviour:
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
   m_UIScrollInput:
-    m_InputSourceMode: 2
+    m_InputSourceMode: 0
     m_InputAction:
       m_Name: UI Scroll
       m_Type: 0
@@ -1732,7 +1745,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 2eb8f5a703de4419a962bbfabe645425, type: 2}
+    m_InputActionReference: {fileID: 0}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
   m_TranslateManipulationInput:
@@ -3066,7 +3079,6 @@ GameObject:
   - component: {fileID: 9154700309049800205}
   - component: {fileID: 8468549090187487882}
   - component: {fileID: 1413307024714837992}
-  - component: {fileID: 4244124723345566980}
   - component: {fileID: 7830425733673505590}
   - component: {fileID: 2157709069665111210}
   - component: {fileID: 1933166028837104305}
@@ -3162,25 +3174,10 @@ MonoBehaviour:
   menuPressed:
     m_PersistentCalls:
       m_Calls: []
-  screensPressed:
-    m_PersistentCalls:
-      m_Calls: []
   hotbarNextPressed:
     m_PersistentCalls:
       m_Calls: []
   hotbarPreviousPressed:
-    m_PersistentCalls:
-      m_Calls: []
-  breakPressed:
-    m_PersistentCalls:
-      m_Calls: []
-  breakReleased:
-    m_PersistentCalls:
-      m_Calls: []
-  placePressed:
-    m_PersistentCalls:
-      m_Calls: []
-  blockEditingTogglePressed:
     m_PersistentCalls:
       m_Calls: []
 --- !u!114 &5789210142833391915
@@ -3197,7 +3194,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseHeightReset
   origin: {fileID: 741549122611035828}
   settings: {fileID: 7830425733673505590}
-  bobController: {fileID: 4244124723345566980}
 --- !u!114 &3695208377462190846
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3214,8 +3210,6 @@ MonoBehaviour:
   interactionRay: {fileID: 8050299502613259568}
   leftInteractionRay: {fileID: 4470226320184012231}
   rightInteractionRay: {fileID: 8050299502613259568}
-  interactionLineRenderer: {fileID: 3605429301129005748}
-  interactionLineVisual: {fileID: 8666391332451197661}
   interactionController: {fileID: 0}
   survivalSync: {fileID: 0}
   comfortSettings: {fileID: 7830425733673505590}
@@ -3365,8 +3359,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 1df2c0c3cc13e458505cf6045c06bc42, type: 3}
   quenchClip: {fileID: 8300000, guid: 61605026018711132046ddcf1552890a, type: 3}
   landingClip: {fileID: 8300000, guid: 967018d5b51bf8ee87c536f8448f8bce, type: 3}
-  classicBlockBreakClip: {fileID: 8300000, guid: 5398deca1a17dae801cb8a014a8badee, type: 3}
-  classicBlockPlaceClip: {fileID: 8300000, guid: edc4ce9894a113727019b50f625a97f2, type: 3}
   materialBanks:
   - Family: 0
     BreakClip: {fileID: 8300000, guid: 969a4abf0143b7671e3704b9acfe34dc, type: 3}
@@ -3604,7 +3596,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 626a4d6723d6ad24b9aebb811ad5a3dd, type: 3}
   m_Name: 
@@ -3825,20 +3817,20 @@ MonoBehaviour:
   m_JumpInput:
     m_InputSourceMode: 2
     m_InputActionPerformed:
-      m_Name: Jump
+      m_Name: Up
       m_Type: 1
       m_ExpectedControlType: 
-      m_Id: 3a6e356c-1f00-4736-b5b5-957d09d24feb
+      m_Id: a8346e8e-79f6-4591-a24b-959a687ce1c6
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
     m_InputActionValue:
-      m_Name: Jump Value
+      m_Name: Up Value
       m_Type: 0
       m_ExpectedControlType: Axis
-      m_Id: c921c988-a6b0-4c54-82de-d4126de90f81
+      m_Id: 90928871-cf87-4da5-9aa0-13a7a1714a3a
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3883,20 +3875,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.BlockiverseFeedbackSettings
   masterVolume: 1
-  effectsVolume: 1
-  uiVolume: 1
-  weatherVolume: 1
-  creatureVolume: 0.8
-  ambienceVolume: 0.3
+  worldVolume: 1
   musicVolume: 0.2
-  muteAll: 0
   npcDialogueVolume: 1
-  npcCaptionBubbles: 1
-  hapticsEnabled: 1
   hapticIntensity: 1
-  reducedFlash: 0
-  reducedParticles: 0
-  classicBlockSounds: 0
+  reduceEffects: 0
+  captionPercent: 100
 --- !u!114 &8778310208660232100
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4945,24 +4929,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseDominantHandResolver
   comfortSettings: {fileID: 7830425733673505590}
---- !u!114 &4244124723345566980
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6788423518949538828}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ddde2950a310b4618b3834b1671b6a33, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.VR::Blockiverse.VR.BlockiverseGlideBobController
-  inputRig: {fileID: 6464803785323197589}
-  comfortSettings: {fileID: 7830425733673505590}
-  xrOrigin: {fileID: 741549122611035828}
-  gaitCycle: {fileID: 2157709069665111210}
-  amplitude: 0.015
-  speedFollowRate: 6
 --- !u!114 &7830425733673505590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4975,30 +4941,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39fa2133adb714f15b15c1627e971763, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Core::Blockiverse.Core.BlockiverseComfortSettings
-  locomotionMode: 0
-  glideStyle: 0
-  continuousMoveSpeed: 1.8
+  locomotionMode: 1
+  pace: 1
+  snapAmount: 1
+  smoothAmount: 1
+  shading: 1
   smoothTurnEnabled: 0
-  continuousTurnSpeed: 60
-  snapTurnDegrees: 45
-  snapTurnAroundEnabled: 1
   uiScale: 1
   darkJournal: 0
-  vignetteEnabled: 1
-  debugOverlayEnabled: 0
-  vignetteStrength: 0.3
-  dominantHand: 1
+  swapSticks: 0
   singleControllerEnabled: 0
   singleControllerHand: 1
-  toggleToMineEnabled: 0
+  swingEnabled: 1
   realPlayerHeightEnabled: 0
-  swimPassiveSinkEnabled: 1
-  swimSpeedFactor: 0.55
-  swimVignetteBoost: 1
-  swimClimbOutEnabled: 1
-  sprintToggleEnabled: 0
-  placeModifierToggleEnabled: 0
-  crouchToggleEnabled: 0
+  debugOverlayEnabled: 0
 --- !u!114 &2157709069665111210
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5368,7 +5324,7 @@ MonoBehaviour:
     m_ManualQueueValue: 0
     m_ManualQueueTargetFrame: 0
   m_UIScrollInput:
-    m_InputSourceMode: 2
+    m_InputSourceMode: 0
     m_InputAction:
       m_Name: UI Scroll
       m_Type: 0
@@ -5379,7 +5335,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 0f50480617bbb4a61b1e8e4a358b1198, type: 2}
+    m_InputActionReference: {fileID: 0}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
   m_TranslateManipulationInput:

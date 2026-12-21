@@ -2,20 +2,23 @@ using Blockiverse.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
+using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.VR
 {
     public sealed partial class BlockiverseInputRig
     {
-        const float StickNeutralThreshold = 0.24f;
-        const float HotbarThreshold = 0.72f;
+        const float StickNeutralThreshold = SingleStick.Neutral;
         readonly XRInputValueReader<Vector2> singleMove =
             new("Single controller move", XRInputValueReader.InputSourceMode.ManualValue);
-        readonly XRInputValueReader<Vector2> singleTurn =
-            new("Single controller turn", XRInputValueReader.InputSourceMode.ManualValue);
+        readonly XRInputValueReader<Vector2> turnInput =
+            new("Turn", XRInputValueReader.InputSourceMode.ManualValue);
+        TurnPush turn;
+        TeleportPush teleportPush;
         readonly XRInputValueReader<Vector2> unusedStick = CreateUnusedVector2Reader("Inactive controller");
-        readonly XRInputButtonReader singleJump =
-            new("Single controller jump", inputSourceMode: XRInputButtonReader.InputSourceMode.ManualValue);
+        readonly XRInputButtonReader jump =
+            new("Up", inputSourceMode: XRInputButtonReader.InputSourceMode.ManualValue);
+        SingleStick stick;
 
         BlockiverseControllerAnchor leftAnchor;
         BlockiverseControllerAnchor rightAnchor;
@@ -23,169 +26,102 @@ namespace Blockiverse.VR
         InputAction cachedStickAction;
         bool cachedSingleController;
         bool lastSingleController;
-        ChordButton singlePrimary;
-        ChordButton singleSecondary;
-        ChordButton singleClick;
-        bool stickNeedsCenter;
-        bool stickWasMoving;
-        bool stickWasModified;
-        bool hotbarLatched;
+        bool waitForUpRelease, waitForDownRelease;
 
         public bool SingleControllerEnabled => comfortSettings != null && comfortSettings.SingleControllerEnabled;
+        public Role ActingHand => SingleControllerEnabled ? GetTurnHand() : actingHand;
+        Role actingHand = Role.Right;
+        Role uiFeedbackHand = Role.Right;
+        public Role UiFeedbackHand => SingleControllerEnabled ? UiHand : uiFeedbackHand;
 
-        // A player who only has the other hand available must still be able to reach Settings.
-        // Only menus may borrow the tracked ray. The saved controls never switch automatically.
-        public BlockiverseControllerRole ActiveUiHand
+        // Allow a player to repair a wrong single-controller choice in a menu.
+        // A spare controller never performs an in-world action in that mode.
+        public Role UiHand
         {
             get
             {
-                BlockiverseControllerRole selected = GetToolHand();
-                if (BlockiverseRuntimeState.AllowWorldInput || IsTrackedOrUnconfigured(selected))
-                    return selected;
-                BlockiverseControllerRole other = OppositeHand(selected);
+                Role selected = GetTurnHand();
+                if (!PanelOwnsInput || IsTrackedOrUnconfigured(selected)) return selected;
+                var other = OppositeHand(selected);
                 return IsTracked(AnchorFor(other)) ? other : selected;
             }
         }
 
-        internal BlockiverseControllerAnchor AnchorFor(BlockiverseControllerRole role) =>
-            role == BlockiverseControllerRole.Left ? leftAnchor : rightAnchor;
+        internal BlockiverseControllerAnchor AnchorFor(Role role) => role == Role.Left ? leftAnchor : rightAnchor;
+        static bool IsTracked(BlockiverseControllerAnchor anchor) => anchor != null && anchor.IsTracked;
+        bool IsTrackedOrUnconfigured(Role role) => AnchorFor(role) == null || IsTracked(AnchorFor(role));
+        internal BlockiverseControllerAnchor ToolHandAnchor => AnchorFor(ActingHand);
 
-        public bool CanUseSupportWrist => isActiveAndEnabled && !InputSuspended && !SingleControllerEnabled &&
-            IsTracked(AnchorFor(OppositeHand(GetToolHand())));
+        public bool CanUseHand(Role role) => !InputSuspended && IsTrackedOrUnconfigured(role) &&
+            (!SingleControllerEnabled || role == UiHand);
 
-        static bool IsTracked(BlockiverseControllerAnchor anchor) =>
-            anchor != null && anchor.IsTracked;
-
-        bool IsTrackedOrUnconfigured(BlockiverseControllerRole role)
-        {
-            BlockiverseControllerAnchor anchor = AnchorFor(role);
-            return anchor == null || IsTracked(anchor);
-        }
-
-        internal BlockiverseControllerAnchor ToolHandAnchor => AnchorFor(GetToolHand());
-        public bool CanUseToolHand => !InputSuspended && IsTrackedOrUnconfigured(GetToolHand());
-
-        public bool AllowsTeleport(BlockiverseControllerRole hand) =>
-            !InputSuspended && (!SingleControllerEnabled ||
-                (hand == GetToolHand() && CanUseToolHand && !stickWasModified && !stickNeedsCenter &&
-                 !IsActiveTurnRayOverUi()));
+        public bool AllowsTeleport(Role hand) =>
+            hand == GetMoveHand() && CanUseHand(hand) && !teleportPush.BlockArc &&
+            comfortSettings != null && comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport &&
+            (!SingleControllerEnabled || !ScrollOwnsStick && stick.Intent == StickIntent.Move);
 
         void ResetControllerState()
         {
-            singlePrimary = singleSecondary = singleClick = default;
-            placeModifierHeld = placeModifierToggled = false;
-            sprintHeld = sprintToggled = crouchHeld = crouchToggled = false;
-            stickNeedsCenter = stickWasMoving = stickWasModified = hotbarLatched = false;
-            singleMove.manualValue = singleTurn.manualValue = Vector2.zero;
-            SetSingleJump(false);
+            sprintActive = crouchHeld = crouchToggled = false;
+            waitForUpRelease = waitForDownRelease = false;
+            stick = default;
+            turn = default;
+            teleportPush = default;
+            singleMove.manualValue = turnInput.manualValue = Vector2.zero;
+            SetJump(false);
         }
 
-        // XRI samples these readers after the rig's Update. Keep its normal collision, comfort,
-        // gravity, jump and locomotion pipeline, but send a stick value to only one provider.
         void ConfigureSingleControllerProviders()
         {
-            bool left = GetToolHand() == BlockiverseControllerRole.Left;
+            bool left = GetTurnHand() == Role.Left;
             if (continuousMoveProvider != null)
             {
                 continuousMoveProvider.leftHandMoveInput = left ? singleMove : unusedStick;
                 continuousMoveProvider.rightHandMoveInput = left ? unusedStick : singleMove;
             }
+            ConfigureTurning();
+            if (jumpProvider != null) jumpProvider.jumpInput = jump;
+        }
+
+        void ConfigureTurning()
+        {
+            bool left = GetTurnHand() == Role.Left;
             if (snapTurnProvider != null)
             {
-                snapTurnProvider.leftHandTurnInput = left ? singleTurn : unusedStick;
-                snapTurnProvider.rightHandTurnInput = left ? unusedStick : singleTurn;
+                snapTurnProvider.leftHandTurnInput = left ? turnInput : unusedStick;
+                snapTurnProvider.rightHandTurnInput = left ? unusedStick : turnInput;
             }
             if (continuousTurnProvider != null)
             {
-                continuousTurnProvider.leftHandTurnInput = left ? singleTurn : unusedStick;
-                continuousTurnProvider.rightHandTurnInput = left ? unusedStick : singleTurn;
+                continuousTurnProvider.leftHandTurnInput = left ? turnInput : unusedStick;
+                continuousTurnProvider.rightHandTurnInput = left ? unusedStick : turnInput;
             }
-            if (jumpProvider != null)
-                jumpProvider.jumpInput = singleJump;
         }
 
-        void SetSingleJump(bool held)
+        void SetJump(bool held)
         {
-            if (held == singleJump.manualPerformed)
-                return;
-
-            singleJump.manualPerformed = held;
-            singleJump.manualValue = held ? 1f : 0f;
-            if (held)
-                singleJump.manualFramePerformed = Time.frameCount;
-            else
-                singleJump.manualFrameCompleted = Time.frameCount;
+            if (held == jump.manualPerformed) return;
+            jump.manualPerformed = held;
+            jump.manualValue = held ? 1f : 0f;
+            if (held) jump.manualFramePerformed = Time.frameCount;
+            else jump.manualFrameCompleted = Time.frameCount;
         }
 
-        struct ChordButton
+        void UpdateStickInput()
         {
-            public bool Consumed { get; private set; }
-            bool wasHeld;
-
-            public bool Read(InputAction action, bool modified, bool suppressBaseAction)
+            bool canTurn = CanUseHand(GetTurnHand()) && !LocomotionSuppressed;
+            var value = cachedStickAction?.ReadValue<Vector2>() ?? default;
+            if (SingleControllerEnabled)
             {
-                bool held = action?.IsPressed() == true;
-                bool chord = held && !wasHeld && modified;
-                wasHeld = held;
-                // Keep ownership until physical release, even if grip is released first.
-                Consumed = held && (Consumed || chord || suppressBaseAction);
-                return chord;
+                stick.Read(value, canTurn, ScrollOwnsStick);
+                singleMove.manualValue = stick.Move;
+                value = stick.Turn;
             }
-        }
-
-        void UpdateSingleControllerInput()
-        {
-            bool world = BlockiverseRuntimeState.AllowWorldInput;
-            bool ready = CanUseToolHand && !locomotionSuppressed;
-            bool modifier = world ? PlaceModifierActive : cachedPlaceAction?.IsPressed() == true;
-            bool suppress = !ready || (!world && !BlockiverseRuntimeState.InTitleWorld);
-            bool menu = singleClick.Read(cachedSprintAction, modifier, suppress);
-            bool screens = singleSecondary.Read(cachedCrouchAction, modifier, suppress);
-            bool editing = singlePrimary.Read(cachedPrimaryAction, modifier, suppress);
-
-            SetSingleJump(ready && !singlePrimary.Consumed && cachedPrimaryAction?.IsPressed() == true);
-            if (ready && menu)
-                menuPressed?.Invoke();
-            else if (ready && world && screens)
-                screensPressed?.Invoke();
-            else if (ready && world && editing)
-                blockEditingTogglePressed?.Invoke();
-
-            UpdateSingleStick(modifier, ready && !menu && !screens &&
-                (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld) &&
-                !IsActiveTurnRayOverUi());
-        }
-
-        void UpdateSingleStick(bool modified, bool available)
-        {
-            singleMove.manualValue = singleTurn.manualValue = Vector2.zero;
-            Vector2 stick = cachedStickAction?.ReadValue<Vector2>() ?? Vector2.zero;
-            bool moving = stick.sqrMagnitude > StickNeutralThreshold * StickNeutralThreshold;
-            // Releasing grip before centering after a turn must not start walking or teleporting.
-            if (!moving)
-                hotbarLatched = stickNeedsCenter = false;
-            else if (!available || (stickWasMoving && modified != stickWasModified))
-                stickNeedsCenter = true;
-            stickWasMoving = moving;
-            stickWasModified = modified;
-
-            if (!available || stickNeedsCenter || !moving)
-                return;
-            if (!modified)
-            {
-                singleMove.manualValue = stick;
-                return;
-            }
-            if (hotbarLatched)
-                return;
-
-            if (Mathf.Abs(stick.x) > Mathf.Abs(stick.y))
-                singleTurn.manualValue = new Vector2(stick.x, 0f);
-            else if (Mathf.Abs(stick.y) >= HotbarThreshold && BlockiverseRuntimeState.AllowWorldInput)
-            {
-                hotbarLatched = true;
-                (stick.y > 0f ? hotbarNextPressed : hotbarPreviousPressed)?.Invoke();
-            }
+            bool smooth = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
+            turnInput.manualValue = turn.Read(value, canTurn && !ScrollOwnsStick, smooth);
+            var step = teleportPush.Read(MoveInput, CanBeginTeleport(comfortSettings) &&
+                CanUseHand(GetMoveHand()) && (!SingleControllerEnabled || stick.Intent == StickIntent.Move));
+            if (step != Vector2.zero) Step(step);
         }
     }
 }

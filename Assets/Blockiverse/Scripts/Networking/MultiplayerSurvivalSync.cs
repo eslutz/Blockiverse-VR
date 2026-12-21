@@ -1201,94 +1201,6 @@ namespace Blockiverse.Networking
                 : CraftingStationSet.None;
         }
 
-        public bool UseOpensStorageOrStation(BlockPosition position)
-        {
-            VoxelWorld world = ResolveWorldOrNull();
-            if (world == null || !world.Contains(position))
-                return false;
-            BlockId block = world.GetBlock(position);
-            return ContainerInventoryStore.IsContainerBlock(block) ||
-                   (StationProximity.TryGetStationForBlock(block, out CraftingStation type) &&
-                    (SmeltingStationModel.IsTimedStation(type) || !EquippedItemPlacesBlock));
-        }
-
-        public SurvivalCommandResult TrySubmitUse(BlockPosition targetBlock, BlockPosition placement, out bool requestSentToHost)
-        {
-            VoxelWorld targetWorld = ResolveWorldOrNull();
-            if (LocalResting || !EquippedItemPlacesBlock && targetWorld != null && targetWorld.Contains(targetBlock) &&
-                (Furniture.IsBed(targetWorld.GetBlock(targetBlock)) || Furniture.IsSeat(targetWorld.GetBlock(targetBlock))))
-                return SubmitRest(targetBlock, out requestSentToHost);
-            if (GardenTarget(targetWorld, targetBlock, EquippedItem, out var bed))
-                return TrySubmitPlantSeed(bed, out requestSentToHost, SelectedHotbarSlotIndex);
-            if (targetWorld != null && targetWorld.Contains(targetBlock) &&
-                Furniture.IsDoor(targetWorld.GetBlock(targetBlock)) && !EquippedItemPlacesBlock)
-                return SubmitDoor(targetBlock, targetWorld.GetBlock(targetBlock), out requestSentToHost);
-            if (UseOpensStorageOrStation(targetBlock))
-            {
-                // A second grip click before a reply must not replace the visit the
-                // first reply is about to display.
-                foreach (var pending in pendingCommandRequests)
-                {
-                    if (pending.Value.kind is not (SurvivalCommandKind.ContainerOpen or SurvivalCommandKind.StationOpen))
-                        continue;
-                    requestSentToHost = false;
-                    return SurvivalCommandResult.RequestSent(pending.Value.kind, pending.Key);
-                }
-                if (ContainerInventoryStore.IsContainerBlock(targetWorld.GetBlock(targetBlock)))
-                    return SubmitContainerCommand(SurvivalCommandKind.ContainerOpen, targetBlock, -1, default, out requestSentToHost);
-                if (StationProximity.TryGetStationForBlock(targetWorld.GetBlock(targetBlock), out CraftingStation type) &&
-                    !SmeltingStationModel.IsTimedStation(type))
-                {
-                    // Browsing instant recipes is local. The host rechecks proximity, inputs
-                    // and output capacity on every craft, including after the table is removed.
-                    requestSentToHost = false;
-                    if (!WithinStationReach(ResolveLocalClientId(), targetBlock))
-                        return CompleteLocalCommand(SurvivalCommandResult.Reject(SurvivalCommandKind.StationOpen,
-                            SurvivalCommandFailureReason.OutOfReach, 0), targetBlock);
-                    LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.StationOpen, requestId: 0);
-                    StationOpenRequested?.Invoke(targetBlock, type);
-                    return LastCommandResult;
-                }
-                return TrySubmitStationOpen(targetBlock, out requestSentToHost);
-            }
-
-            ItemStack held = EquippedItem;
-
-            if (targetWorld != null &&
-                targetWorld.Contains(targetBlock) &&
-                FluidBlocks.IsFreshwater(targetWorld.GetBlock(targetBlock)) &&
-                held.ItemId != ItemId.EmptyBucket)
-            {
-                requestSentToHost = false;
-                WorldDrinkRequested?.Invoke();
-                LastCommandResult = SurvivalCommandResult.Accept(SurvivalCommandKind.None, requestId: 0);
-                return LastCommandResult;
-            }
-
-            if (!held.IsEmpty && itemRegistry.TryGet(held.ItemId, out ItemDefinition def))
-            {
-                if (def.ToolClass == HarvestToolKind.Axe)
-                    return TrySubmitStripLog(targetBlock, out requestSentToHost, SelectedHotbarSlotIndex);
-
-                if (def.ToolClass == HarvestToolKind.Tiller)
-                    return TrySubmitTill(targetBlock, out requestSentToHost, SelectedHotbarSlotIndex);
-
-                if (FarmingService.IsSeedItem(held.ItemId))
-                    return TrySubmitPlantSeed(targetBlock, out requestSentToHost, SelectedHotbarSlotIndex);
-
-                if (held.ItemId == ItemId.EmptyBucket)
-                    return TrySubmitFillBucket(targetBlock, out requestSentToHost, SelectedHotbarSlotIndex);
-
-                if (held.ItemId == ItemId.FreshwaterBucket || held.ItemId == ItemId.BrineBucket)
-                    return TrySubmitPourBucket(placement, out requestSentToHost, SelectedHotbarSlotIndex);
-
-                if (def.Kind == ItemKind.Consumable)
-                    return TrySubmitUseConsumable(out requestSentToHost, SelectedHotbarSlotIndex);
-            }
-
-            return TrySubmitPlace(placement, out requestSentToHost, SelectedHotbarSlotIndex);
-        }
-
         public SurvivalCommandResult TrySubmitStripLog(
             BlockPosition position,
             out bool requestSentToHost,
@@ -2092,11 +2004,9 @@ namespace Blockiverse.Networking
             Inventory inventory = GetInventory(clientId);
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
-            bool heldIsAxe = !held.IsEmpty &&
-                itemRegistry.TryGet(held.ItemId, out ItemDefinition def) &&
-                def.ToolClass == HarvestToolKind.Axe;
-
-            if (!heldIsAxe || ResolveWorld().GetBlock(position) != BlockRegistry.BranchwoodLog)
+            VoxelWorld world = ResolveWorld();
+            if (held.IsEmpty || !itemRegistry.TryGet(held.ItemId, out var def) || !world.Contains(position) ||
+                !BlockUseRules.CanStrip(def.ToolClass, world.GetBlock(position)))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.StripLog,
@@ -2154,14 +2064,9 @@ namespace Blockiverse.Networking
             Inventory inventory = GetInventory(clientId);
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
-            bool heldIsTiller = !held.IsEmpty &&
-                itemRegistry.TryGet(held.ItemId, out ItemDefinition def) &&
-                def.ToolClass == HarvestToolKind.Tiller;
-
             VoxelWorld world = ResolveWorld();
-            if (!heldIsTiller ||
-                !world.Contains(position) ||
-                !FarmingService.IsTillableBlock(world.GetBlock(position)))
+            if (held.IsEmpty || !itemRegistry.TryGet(held.ItemId, out var def) || !world.Contains(position) ||
+                !BlockUseRules.CanTill(def.ToolClass, world.GetBlock(position), water: true))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.TillSoil,
@@ -2173,7 +2078,7 @@ namespace Blockiverse.Networking
 
             bool waterNearby = FarmingService.HasFreshwaterNearby(world, position);
             int waterSlot = waterNearby ? -1 : inventory.FindFirstSlot(ItemId.CleanWaterFlask);
-            if (!waterNearby && waterSlot < 0)
+            if (!BlockUseRules.CanTill(def.ToolClass, world.GetBlock(position), waterNearby || waterSlot >= 0))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.TillSoil,
@@ -2239,12 +2144,9 @@ namespace Blockiverse.Networking
                 return HostGarden(clientId, requestId, soilPosition, equippedSlotIndex, sendResponse);
             var cropPosition = new BlockPosition(soilPosition.X, soilPosition.Y + 1, soilPosition.Z);
 
-            if (held.IsEmpty ||
-                !FarmingService.TryGetCropForSeed(held.ItemId, out BlockId cropKind) ||
-                !world.Contains(soilPosition) ||
-                world.GetBlock(soilPosition) != BlockRegistry.TendedSoil ||
-                !world.Contains(cropPosition) ||
-                world.GetBlock(cropPosition) != BlockRegistry.Air)
+            if (held.IsEmpty || !world.Contains(soilPosition) ||
+                !BlockUseRules.CanPlant(held.ItemId, world.GetBlock(soilPosition),
+                    world.Contains(cropPosition) && world.GetBlock(cropPosition) == BlockRegistry.Air, out var cropKind))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.PlantSeed,
@@ -2409,11 +2311,7 @@ namespace Blockiverse.Networking
 
             VoxelWorld world = ResolveWorld();
             BlockId target = world.Contains(position) ? world.GetBlock(position) : BlockRegistry.Air;
-            ItemId filledBucket = target == BlockRegistry.Freshwater ? ItemId.FreshwaterBucket
-                : target == BlockRegistry.Brine ? ItemId.BrineBucket
-                : ItemId.None;
-
-            if (held.IsEmpty || held.ItemId != ItemId.EmptyBucket || filledBucket.IsNone)
+            if (held.IsEmpty || !BlockUseRules.CanFill(held.ItemId, target, out var filledBucket))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.FillBucket,
@@ -2474,14 +2372,9 @@ namespace Blockiverse.Networking
             Inventory inventory = GetInventory(clientId);
             ItemStack held = GetHotbarSlotOrEmpty(inventory, equippedSlotIndex);
 
-            BlockId fluid = held.ItemId == ItemId.FreshwaterBucket ? BlockRegistry.Freshwater
-                : held.ItemId == ItemId.BrineBucket ? BlockRegistry.Brine
-                : BlockRegistry.Air;
-
             VoxelWorld world = ResolveWorld();
-            if (fluid == BlockRegistry.Air ||
-                !world.Contains(position) ||
-                world.GetBlock(position) != BlockRegistry.Air)
+            if (held.IsEmpty || !BlockUseRules.CanPour(held.ItemId,
+                world.Contains(position) && world.GetBlock(position) == BlockRegistry.Air, out var fluid))
             {
                 var result = SurvivalCommandResult.Reject(
                     SurvivalCommandKind.PourBucket,
@@ -3160,6 +3053,8 @@ namespace Blockiverse.Networking
                 !TryCompletePendingCommandRequest(result.RequestId, result.CommandKind, out var pending))
                 return;
 
+            if (result.Accepted && pendingSwingGroups.TryGetValue(result.RequestId, out uint swingGroup))
+                SwingCompleted?.Invoke(pending.position, swingGroup);
             ClearPendingSwing(result.RequestId, pending.position);
             LastCommandResult = result;
             if (result.IsDuplicate)

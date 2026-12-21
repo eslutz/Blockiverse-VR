@@ -89,7 +89,7 @@ namespace Blockiverse.Tests.EditMode
 
                 Assert.That(settings.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(0.4f).Within(0.0001f));
 
-                settings.MuteAll = true;
+                settings.MasterVolume = 0f;
                 Assert.That(settings.ResolveVolume(BlockiverseAudioCategory.Music), Is.Zero);
             }
             finally

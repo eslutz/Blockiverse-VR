@@ -60,19 +60,12 @@ namespace Blockiverse.Editor
             if (settings == null)
                 settings = rig.AddComponent<BlockiverseComfortSettings>();
 
-            // Comfort-first baseline. The motion tunneling vignette only renders during locomotion,
-            // so the title/menu stays readable while every regenerated rig ships nausea reduction on
-            // at a low strength for players who never open the comfort menu.
-            settings.VignetteEnabled = true;
-            settings.VignetteStrength = 0.3f;
+            settings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
+            settings.Shading = ComfortShading.Light;
 
             if (origin != null)
                 origin.CameraYOffset = BlockiverseComfortSettings.FixedStandingEyeHeight;
 
-            BlockiverseGlideBobController bobController = rig.GetComponent<BlockiverseGlideBobController>();
-
-            if (bobController == null)
-                bobController = rig.AddComponent<BlockiverseGlideBobController>();
 
             // Collision capsule so gravity/jumping land on the voxel terrain. Added before the body
             // transformer so it auto-binds a CharacterControllerBodyManipulator when it initializes.
@@ -91,10 +84,6 @@ namespace Blockiverse.Editor
                 gaitCycle = rig.AddComponent<BlockiverseGaitCycle>();
 
             gaitCycle.Configure(characterController);
-            SetSerializedReference(bobController, "gaitCycle", gaitCycle);
-            SetSerializedReference(bobController, "inputRig", inputRig);
-            SetSerializedReference(bobController, "xrOrigin", origin);
-            SetSerializedReference(bobController, "comfortSettings", settings);
 
             // Underwater fog and camera clear. It lives on the rig (not the world root) because it
             // samples the head camera every frame; both rig entry paths reach this method, so there
@@ -201,7 +190,7 @@ namespace Blockiverse.Editor
             snapTurn.mediator = mediator;
             snapTurn.turnAmount = settings.SnapTurnDegrees;
             snapTurn.enableTurnLeftRight = true;
-            snapTurn.enableTurnAround = settings.SnapTurnAroundEnabled;
+            snapTurn.enableTurnAround = true;
             snapTurn.delayTime = 0.0f;
 
             ContinuousTurnProvider continuousTurn = rig.GetComponent<ContinuousTurnProvider>();
@@ -217,7 +206,6 @@ namespace Blockiverse.Editor
                 heightReset = rig.AddComponent<BlockiverseHeightReset>();
 
             heightReset.Configure(origin, settings);
-            SetSerializedReference(heightReset, "bobController", bobController);
             inputRig.ConfigureLocomotion(teleport, snapTurn, heightReset, continuousMove, mediator, bodyTransformer, settings, continuousTurn, gravityProvider, jumpProvider, characterController);
             ConfigureDefaultLocomotionInputReferences(continuousMove, snapTurn, continuousTurn);
 

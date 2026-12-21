@@ -19,21 +19,9 @@ using Unity.XR.CoreUtils;
 namespace Blockiverse.VR
 {
     [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders - 1)]
-    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig, IConversationInput
+    public sealed partial class BlockiverseInputRig : MonoBehaviour, IBlockiverseInputRig
     {
         const float DefaultContinuousMoveSpeed = 1.8f;
-        const float SprintMoveMultiplier = 2.2f;
-
-        // FLIGHT CRUISE IS LAND SPRINT (Eric, 2026-08-24: "normal speed should be what land
-        // sprinting speed is and flying sprint speed should be faster than that").
-        //
-        // Horizontal flight is the ORDINARY move provider — flight only owns vertical — so before
-        // this, flying forward moved you at exactly walking pace. Expressed as a multiple of
-        // SprintMoveMultiplier rather than as a literal so the two cannot drift apart, and applied
-        // to the comfort-adjusted base speed so a player who slowed movement down for comfort has
-        // that respected in the air too.
-        const float FlightCruiseMoveMultiplier = SprintMoveMultiplier;
-        const float FlightSprintMoveMultiplier = SprintMoveMultiplier * 2.0f;
 
 
         const float CrouchCameraDropMetersPerSecond = 3.0f;
@@ -77,13 +65,8 @@ namespace Blockiverse.VR
         [SerializeField] BlockiverseControllerHaptics rightControllerHaptics;
         [SerializeField] BlockiverseFoveatedRenderingController foveatedRenderingController;
         [SerializeField] UnityEvent menuPressed = new();
-        [SerializeField] UnityEvent screensPressed = new();
         [SerializeField] UnityEvent hotbarNextPressed = new();
         [SerializeField] UnityEvent hotbarPreviousPressed = new();
-        [SerializeField] UnityEvent breakPressed = new();
-        [SerializeField] UnityEvent breakReleased = new();
-        [SerializeField] UnityEvent placePressed = new();
-        [SerializeField] UnityEvent blockEditingTogglePressed = new();
 
         Action<LocomotionProvider> teleportEndedHandler;
         Action<LocomotionProvider> snapTurnEndedHandler;
@@ -94,29 +77,22 @@ namespace Blockiverse.VR
         InputAction cachedMenuAction;
         InputAction cachedHotbarNextAction;
         InputAction cachedHotbarPreviousAction;
-        InputAction cachedBreakAction;
-        InputAction cachedPlaceAction;
         InputAction cachedSprintAction;
         InputAction cachedCrouchAction;
-        BlockiverseControllerRole cachedDominantHand;
+        BlockiverseControllerRole cachedTurnHand;
 
-        // Last comfort values pushed to the XRI providers. Provider fields — and especially the
-        // jump reader, whose InputActionReference is a ScriptableObject instance — must only be
-        // rebuilt when a setting actually changes, never per frame.
+        // Last comfort values applied to the XRI providers.
         bool comfortApplied;
-        bool inConversation;
-        public bool InConversation
+        bool panelOwnsInput;
+        public bool PanelOwnsInput
         {
-            get => inConversation;
+            get => panelOwnsInput;
             set
             {
-                if (inConversation == value) return;
-                inConversation = value;
-                // Only the visit document should intercept clicks through a moving speaker.
+                if (panelOwnsInput == value) return;
+                panelOwnsInput = value;
                 if (value) wristLeft = wristRight = false;
                 ApplyRayMasks();
-                comfortApplied = false;
-                ApplyComfortSettingsToProviders();
             }
         }
 
@@ -125,8 +101,7 @@ namespace Blockiverse.VR
         float lastMoveSpeed;
         float lastContinuousTurnSpeed;
         float lastSnapTurnDegrees;
-        bool lastSnapTurnAroundEnabled;
-        BlockiverseControllerRole lastDominantHand;
+        BlockiverseControllerRole lastTurnHand;
         bool lastSprintActive;
         bool lastSwimming;
         // Flight now changes the resolved move speed (cruise = land sprint), so it has to take
@@ -136,10 +111,7 @@ namespace Blockiverse.VR
         float lastSwimSpeedFactor = 1.0f;
         bool locomotionSuppressed;
         bool creativeFlightLocomotionActive;
-        bool sprintToggled;
-        bool sprintHeld;
-        bool placeModifierToggled;
-        bool placeModifierHeld;
+        bool sprintActive;
         bool crouchToggled;
         bool crouchHeld;
         XRRayInteractor leftInteractionRay;
@@ -150,51 +122,14 @@ namespace Blockiverse.VR
 
         public InputActionAsset InputActions => inputActions;
         public UnityEvent MenuPressed => menuPressed;
-        public UnityEvent ScreensPressed => screensPressed;
         public UnityEvent HotbarNextPressed => hotbarNextPressed;
         public UnityEvent HotbarPreviousPressed => hotbarPreviousPressed;
-        public UnityEvent BreakPressed => breakPressed;
-        public UnityEvent BreakReleased => breakReleased;
-        // Live held-state of the break input (hold-to-mine polls this as a release safety net).
-        public bool IsBreakHeld => CanUseToolHand && cachedBreakAction != null && cachedBreakAction.IsPressed();
-        public UnityEvent PlacePressed => placePressed;
-
-        /// <summary>Whether the trigger should PLACE rather than BREAK this frame.
-        ///
-        /// The grip no longer places directly — it selects what the trigger does, so one button
-        /// covers both verbs and the placement highlight only appears when placing is actually
-        /// what will happen. Hold or toggle per the comfort setting, resolved through the same
-        /// helper as sprint and crouch.</summary>
-        public bool PlaceModifierActive =>
-            ResolveModifierActive(PlaceModifierToggleEnabled, placeModifierHeld, placeModifierToggled);
-        public UnityEvent BlockEditingTogglePressed => blockEditingTogglePressed;
-        public bool SprintActive => ResolveModifierActive(SprintToggleEnabled, sprintHeld, sprintToggled);
+        public bool SprintActive => sprintActive;
         internal bool Sitting { get; set; }
-        public bool CrouchActive => Sitting || ResolveModifierActive(CrouchToggleEnabled, crouchHeld, crouchToggled);
-
-        /// <summary>
-        /// The crouch button as a raw hold, ignoring the crouch-toggle comfort setting.
-        /// </summary>
-        /// <remarks>
-        /// Vertical locomotion wants the button, not the modifier. `CrouchActive` answers "is the
-        /// player crouching", which under toggle mode is a latched state a tap flips — correct for
-        /// a body pose, wrong for "hold to descend". Eric reported swim descent as far weaker than
-        /// ascent even though the ruleset makes sink (1.2 m/s) FASTER than rise (1.0 m/s): the
-        /// speeds were never the problem, the input was, because rise reads its action raw
-        /// (`jumpAction.IsPressed()`) and sink went through the toggle-aware modifier.
-        /// </remarks>
+        public bool CrouchActive => Sitting || crouchToggled;
+        // Swimming and flight read Down as a hold, independent of the ground toggle.
         public bool CrouchHeldRaw => crouchHeld;
 
-        bool SprintToggleEnabled => comfortSettings != null && comfortSettings.SprintToggleEnabled;
-        bool PlaceModifierToggleEnabled =>
-            comfortSettings != null && comfortSettings.PlaceModifierToggleEnabled;
-        bool CrouchToggleEnabled => comfortSettings != null && comfortSettings.CrouchToggleEnabled;
-
-        // Sprint and crouch are locomotion modifiers, not world-editing actions, so they follow
-        // the same availability rule as movement instead of AllowWorldInput. AllowWorldInput is
-        // false whenever a menu holds focus — which is the entire title mini-world — where the
-        // player can walk but previously could neither sprint nor crouch.
-        bool LocomotionModifiersAllowed => !LocomotionSuppressed;
         public TrackedPoseDriver HeadPoseDriver => headPoseDriver;
         public XRBodyTransformer BodyTransformer => bodyTransformer;
         public LocomotionMediator LocomotionMediator => locomotionMediator;
@@ -202,8 +137,8 @@ namespace Blockiverse.VR
         public TeleportationProvider TeleportationProvider => teleportationProvider;
 
         internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
-            isActiveAndEnabled && !LocomotionSuppressed && !creativeFlightLocomotionActive && !SwimLocomotionActive &&
-            (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld) &&
+            isActiveAndEnabled && !LocomotionSuppressed && !creativeFlightLocomotionActive &&
+            (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld || BeltAvailable) &&
             settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
 
         void CancelPendingTeleport()
@@ -231,7 +166,6 @@ namespace Blockiverse.VR
         public XRRayInteractor RightInteractionRay => rightInteractionRay;
         public BlockiverseControllerRole ActiveMoveHand => GetMoveHand();
         public BlockiverseControllerRole ActiveTurnHand => GetTurnHand();
-        public BlockiverseControllerRole ActiveToolHand => GetToolHand();
         public float MoveInputMagnitude => MoveInput.magnitude;
 
         // The raw stick vector, not just its length. The shore-climb assist needs a heading to
@@ -241,7 +175,7 @@ namespace Blockiverse.VR
         {
             get
             {
-                if (InputSuspended)
+                if (!CanUseHand(GetMoveHand()))
                     return Vector2.zero;
                 if (SingleControllerEnabled)
                     return singleMove.manualValue;
@@ -281,11 +215,6 @@ namespace Blockiverse.VR
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
             }
-        }
-
-        public bool TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction)
-        {
-            return TryGetInteractionRayPose(GetToolHand(), out origin, out direction);
         }
 
         public bool TryGetInteractionRayPose(
@@ -390,15 +319,10 @@ namespace Blockiverse.VR
 
         public InputAction ResolveJumpActionForCurrentControls()
         {
-            if (InputSuspended || (SingleControllerEnabled && (singlePrimary.Consumed || !CanUseToolHand || locomotionSuppressed)))
+            if (!FaceAvailable || waitForUpRelease || Sitting)
                 return null;
-
-            return TryFindAction(
-                GetControllerMapName(GetDominantHand()),
-                BlockiverseInputActionNames.PrimaryButton,
-                out InputAction jumpAction)
-                    ? jumpAction
-                    : null;
+            return TryFindAction(GetControllerMapName(GetTurnHand()), BlockiverseInputActionNames.PrimaryButton,
+                out var up) ? up : null;
         }
 
         public static void ConfigureHeadPoseDriverActions(TrackedPoseDriver driver)
@@ -450,29 +374,13 @@ namespace Blockiverse.VR
             BlockiverseTrackedPoseDriverLifecycle.Ensure(driver);
         }
 
-        /// <summary>
-        /// Resolves whether a locomotion modifier (sprint or crouch) is active for this frame.
-        /// Click-and-hold is the default and is active only while the button is held; toggle mode
-        /// flips on each click and ignores how long the button is held. The two modes are
-        /// mutually exclusive so a hold can never silently leave the modifier latched on.
-        /// </summary>
-        public static bool ResolveModifierActive(bool toggleModeEnabled, bool held, bool toggled) =>
-            toggleModeEnabled ? toggled : held;
-
         public static float ResolveSprintMoveSpeed(float baseMoveSpeed, bool sprintActive) =>
-            sprintActive ? baseMoveSpeed * SprintMoveMultiplier : baseMoveSpeed;
+            sprintActive ? BlockiverseComfortSettings.RunSpeed(baseMoveSpeed) : baseMoveSpeed;
 
-        /// <summary>
-        /// Horizontal move speed for the frame. Flying cruises at the land sprint speed and
-        /// sprints to twice that; on the ground it is the ordinary walk/sprint pair.
-        /// </summary>
         public static float ResolveHorizontalMoveSpeed(float baseMoveSpeed, bool sprintActive, bool flightActive)
         {
-            if (!flightActive)
-                return ResolveSprintMoveSpeed(baseMoveSpeed, sprintActive);
-
-            return baseMoveSpeed
-                * (sprintActive ? FlightSprintMoveMultiplier : FlightCruiseMoveMultiplier);
+            float normal = ResolveSprintMoveSpeed(baseMoveSpeed, sprintActive || flightActive);
+            return sprintActive && flightActive ? normal * 2 : normal;
         }
 
         static void ConfigurePoseDriverActions(
@@ -533,8 +441,6 @@ namespace Blockiverse.VR
         {
             CancelPendingTeleport();
             ResetControllerState();
-            ClearTransientSprintState();
-            ClearTransientCrouchState();
             UnsubscribeLocomotionFeedback();
             inputActions?.Disable();
             DisableTrackedPoseDrivers();
@@ -543,8 +449,6 @@ namespace Blockiverse.VR
         void OnDestroy()
         {
             ResetControllerState();
-            ClearTransientSprintState();
-            ClearTransientCrouchState();
             UnsubscribeLocomotionFeedback();
             inputActions?.Disable();
             DisableTrackedPoseDrivers();
@@ -556,19 +460,18 @@ namespace Blockiverse.VR
             RefreshCachedActions();
             if (WaitingForInput())
                 return;
-            UpdatePlaceModifier();
-            if (SingleControllerEnabled)
-                UpdateSingleControllerInput();
+            UpdateStickInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
-            UpdateCrouchInput();
+            UpdateVerticalInput();
             ApplyCrouchState();
             ApplyComfortSettingsToProviders();
             UpdateTurnProviderEnabledState();
+            ReadPress(BlockiverseControllerRole.Right, in rightButtons, rightInteractionRay, ref rightPress);
+            ReadPress(BlockiverseControllerRole.Left, in leftButtons, leftInteractionRay, ref leftPress);
             UpdateMenu();
             UpdateWristShortcut();
             UpdateHotbar();
-            UpdateCreativeBindings();
         }
 
         // The gait cycle advances on rig travel, but turns rotate the origin around the camera and
@@ -588,10 +491,10 @@ namespace Blockiverse.VR
 
         void RefreshCachedActions()
         {
-            BlockiverseControllerRole dominantHand = GetDominantHand();
+            BlockiverseControllerRole turnHand = GetTurnHand();
 
             if (cachedActionAsset == inputActions &&
-                cachedDominantHand == dominantHand &&
+                cachedTurnHand == turnHand &&
                 cachedSingleController == SingleControllerEnabled)
             {
                 return;
@@ -600,82 +503,20 @@ namespace Blockiverse.VR
             ResetControllerState();
             cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
-            cachedDominantHand = dominantHand;
+            cachedTurnHand = turnHand;
 
-            string dominantMap = GetControllerMapName(dominantHand);
-            string supportMap = GetControllerMapName(OppositeHand(dominantHand));
+            string turnMap = GetControllerMapName(turnHand);
+            string moveMap = GetControllerMapName(GetMoveHand());
 
             TryFindAction(BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, out cachedMenuAction);
             leftButtons.Bind(this, BlockiverseControllerRole.Left);
             rightButtons.Bind(this, BlockiverseControllerRole.Right);
-            // The support hand's two face buttons: the only gameplay inputs the shipped
-            // controller mapping leaves unclaimed, so the hotbar gets them without taking a
-            // binding away from anything the player already relies on. Secondary is 'next'
-            // because it sits further from the thumb's rest position, matching the way the
-            // dominant hand's secondary carries the less-used half of its pair.
-            TryFindAction(supportMap, BlockiverseInputActionNames.SecondaryButton, out cachedHotbarNextAction);
-            TryFindAction(supportMap, BlockiverseInputActionNames.PrimaryButton, out cachedHotbarPreviousAction);
-            TryFindAction(dominantMap, BlockiverseInputActionNames.Select, out cachedBreakAction);
-            TryFindAction(dominantMap, BlockiverseInputActionNames.Activate, out cachedPlaceAction);
-            TryFindAction(dominantMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
-            TryFindAction(SingleControllerEnabled ? dominantMap : supportMap,
-                BlockiverseInputActionNames.Sprint, out cachedSprintAction);
-            TryFindAction(dominantMap, BlockiverseInputActionNames.PrimaryButton, out cachedPrimaryAction);
-            TryFindAction(dominantMap, BlockiverseInputActionNames.Move, out cachedStickAction);
-        }
-
-        void UpdateSprintInput()
-        {
-            if (!LocomotionModifiersAllowed || cachedSprintAction == null)
-            {
-                ClearTransientSprintState();
-                sprintToggled = false;
-                return;
-            }
-
-            // Dropping out of toggle mode must not leave the player latched into a sprint they
-            // can no longer switch off.
-            if (SingleControllerEnabled && (singleClick.Consumed || !CanUseToolHand))
-            {
-                sprintHeld = false;
-                return;
-            }
-
-            if (!SprintToggleEnabled)
-                sprintToggled = false;
-            else if (cachedSprintAction.WasPressedThisFrame())
-                sprintToggled = !sprintToggled;
-
-            sprintHeld = cachedSprintAction.IsPressed();
-        }
-
-        void ClearTransientSprintState()
-        {
-            sprintHeld = false;
-        }
-
-        void UpdateCrouchInput()
-        {
-            if (InConversation) return;
-            if (!LocomotionModifiersAllowed || cachedCrouchAction == null)
-            {
-                ClearTransientCrouchState();
-                crouchToggled = false;
-                return;
-            }
-
-            if (SingleControllerEnabled && (singleSecondary.Consumed || !CanUseToolHand))
-            {
-                crouchHeld = false;
-                return;
-            }
-
-            if (!CrouchToggleEnabled)
-                crouchToggled = false;
-            else if (cachedCrouchAction.WasPressedThisFrame())
-                crouchToggled = !crouchToggled;
-
-            crouchHeld = cachedCrouchAction.IsPressed();
+            TryFindAction(moveMap, BlockiverseInputActionNames.SecondaryButton, out cachedHotbarNextAction);
+            TryFindAction(moveMap, BlockiverseInputActionNames.PrimaryButton, out cachedHotbarPreviousAction);
+            TryFindAction(turnMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
+            TryFindAction(moveMap, BlockiverseInputActionNames.Sprint, out cachedSprintAction);
+            TryFindAction(turnMap, BlockiverseInputActionNames.PrimaryButton, out cachedPrimaryAction);
+            TryFindAction(turnMap, BlockiverseInputActionNames.Move, out cachedStickAction);
         }
 
         // Crouch has to be physically real: shrink the collision capsule so the player fits a
@@ -741,25 +582,19 @@ namespace Blockiverse.VR
             appliedCrouchCameraDrop = smoothed;
         }
 
-        void ClearTransientCrouchState()
-        {
-            crouchHeld = false;
-        }
-
         void UpdateMenu()
         {
-            if (SingleControllerEnabled && GetToolHand() != BlockiverseControllerRole.Left)
+            if ((SingleControllerEnabled && UiHand != BlockiverseControllerRole.Left) ||
+                !IsTrackedOrUnconfigured(BlockiverseControllerRole.Left))
                 return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
                 menuPressed?.Invoke();
         }
 
-
-        // Gated on AllowWorldInput so a menu or modal that owns the ray cannot also be cycling
-        // the held item behind it — the same gate the place binding uses below.
         void UpdateHotbar()
         {
-            if (SingleControllerEnabled || !BlockiverseRuntimeState.AllowWorldInput)
+            if (SingleControllerEnabled || !CanUseHand(GetMoveHand()) ||
+                (!BlockiverseRuntimeState.AllowWorldInput && !BeltAvailable))
                 return;
 
             if (cachedHotbarNextAction != null && cachedHotbarNextAction.WasPressedThisFrame())
@@ -767,40 +602,6 @@ namespace Blockiverse.VR
 
             if (cachedHotbarPreviousAction != null && cachedHotbarPreviousAction.WasPressedThisFrame())
                 hotbarPreviousPressed?.Invoke();
-        }
-
-        // Resolve grip before reading the same frame's trigger or one-controller chords.
-        void UpdatePlaceModifier()
-        {
-            if (!BlockiverseRuntimeState.AllowWorldInput || !CanUseToolHand || cachedPlaceAction == null)
-            {
-                placeModifierHeld = placeModifierToggled = false;
-                return;
-            }
-
-            if (!PlaceModifierToggleEnabled)
-                placeModifierToggled = false;
-            else if (cachedPlaceAction.WasPressedThisFrame())
-                placeModifierToggled = !placeModifierToggled;
-            placeModifierHeld = cachedPlaceAction.IsPressed();
-        }
-
-        void UpdateCreativeBindings()
-        {
-            if (!CanUseToolHand)
-                return;
-
-            // Let a direct grip claim a pickup before a simultaneous trigger can use it.
-            if (BlockiverseRuntimeState.AllowWorldInput && cachedPlaceAction != null && cachedPlaceAction.WasPressedThisFrame())
-                placePressed?.Invoke();
-
-            if (cachedBreakAction != null && cachedBreakAction.WasPressedThisFrame())
-                breakPressed?.Invoke();
-
-            if (cachedBreakAction != null && cachedBreakAction.WasReleasedThisFrame())
-                breakReleased?.Invoke();
-
-
         }
 
         bool TryFindAction(string mapName, string actionName, out InputAction action)
@@ -1054,7 +855,7 @@ namespace Blockiverse.VR
             {
                 snapTurnProvider.mediator = locomotionMediator;
                 snapTurnProvider.enableTurnLeftRight = true;
-                snapTurnProvider.enableTurnAround = comfortSettings == null || comfortSettings.SnapTurnAroundEnabled;
+                snapTurnProvider.enableTurnAround = true;
                 snapTurnProvider.delayTime = 0.0f;
             }
 
@@ -1135,55 +936,10 @@ namespace Blockiverse.VR
                         : null);
             }
 
-            BlockiverseControllerRole turnHand = GetTurnHand();
-            bool hasLeftTurn = TryFindAction(
-                BlockiverseInputActionNames.LeftHandMap,
-                BlockiverseInputActionNames.Turn,
-                out InputAction leftTurn);
-            bool hasRightTurn = TryFindAction(
-                BlockiverseInputActionNames.RightHandMap,
-                BlockiverseInputActionNames.Turn,
-                out InputAction rightTurn);
-
-            if (snapTurnProvider != null)
-            {
-                snapTurnProvider.leftHandTurnInput = CreateVector2ActionReader(
-                    snapTurnProvider.leftHandTurnInput,
-                    "Left Hand Snap Turn",
-                    turnHand == BlockiverseControllerRole.Left && hasLeftTurn
-                        ? leftTurn
-                        : null);
-                snapTurnProvider.rightHandTurnInput = CreateVector2ActionReader(
-                    snapTurnProvider.rightHandTurnInput,
-                    "Right Hand Snap Turn",
-                    turnHand == BlockiverseControllerRole.Right && hasRightTurn
-                        ? rightTurn
-                        : null);
-            }
-
-            if (continuousTurnProvider != null)
-            {
-                continuousTurnProvider.leftHandTurnInput = CreateVector2ActionReader(
-                    continuousTurnProvider.leftHandTurnInput,
-                    "Left Hand Smooth Turn",
-                    turnHand == BlockiverseControllerRole.Left && hasLeftTurn
-                        ? leftTurn
-                        : null);
-                continuousTurnProvider.rightHandTurnInput = CreateVector2ActionReader(
-                    continuousTurnProvider.rightHandTurnInput,
-                    "Right Hand Smooth Turn",
-                    turnHand == BlockiverseControllerRole.Right && hasRightTurn
-                        ? rightTurn
-                        : null);
-            }
+            ConfigureTurning();
 
             if (jumpProvider != null)
-            {
-                jumpProvider.jumpInput = CreateButtonActionReader(
-                    jumpProvider.jumpInput,
-                    "Jump",
-                    ResolveJumpActionForCurrentControls());
-            }
+                jumpProvider.jumpInput = jump;
 
             BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
         }
@@ -1223,12 +979,8 @@ namespace Blockiverse.VR
                         TryFindAction(mapName, BlockiverseInputActionNames.UiPress, out InputAction uiPress)
                             ? uiPress
                             : null);
-                    interactionRay.uiScrollInput = CreateVector2ActionReader(
-                        interactionRay.uiScrollInput,
-                        "UI Scroll",
-                        TryFindAction(mapName, BlockiverseInputActionNames.UiScroll, out InputAction uiScroll)
-                            ? uiScroll
-                            : null);
+                // The turn stick scrolls the list under either ray, once per frame.
+                interactionRay.uiScrollInput = CreateVector2ActionReader(interactionRay.uiScrollInput, "UI Scroll", null);
                 }
 
                 XRRayInteractor teleportRay = rayMediator.TeleportRay;
@@ -1323,18 +1075,15 @@ namespace Blockiverse.VR
                 ? BlockiverseControllerRole.Right
                 : BlockiverseControllerRole.Left;
 
-        BlockiverseControllerRole GetDominantHand() =>
-            comfortSettings != null ? comfortSettings.ActiveControllerHand : BlockiverseControllerRole.Right;
+        bool Swapped => comfortSettings != null && comfortSettings.SwapSticks;
+        BlockiverseControllerRole SingleHand => comfortSettings != null
+            ? comfortSettings.SingleControllerHand : BlockiverseControllerRole.Right;
 
-        BlockiverseControllerRole GetMoveHand()
-        {
-            BlockiverseControllerRole dominantHand = GetDominantHand();
-            return SingleControllerEnabled ? dominantHand : OppositeHand(dominantHand);
-        }
+        BlockiverseControllerRole GetTurnHand() =>
+            ControllerScheme.TurnHand(Swapped, SingleControllerEnabled, SingleHand);
 
-        BlockiverseControllerRole GetTurnHand() => GetDominantHand();
-
-        BlockiverseControllerRole GetToolHand() => GetDominantHand();
+        BlockiverseControllerRole GetMoveHand() =>
+            ControllerScheme.MoveHand(Swapped, SingleControllerEnabled, SingleHand);
 
         // Solid voxel terrain only — deliberately excludes fluid. This is the mask gravity uses for
         // its ground sphere-cast, and widening it to include fluid is what made the player walk on
@@ -1398,8 +1147,10 @@ namespace Blockiverse.VR
             // The CharacterControllerBodyManipulator rewrites height/center each move from the camera, so
             // these are starting values; radius/slope/step define how the capsule clears voxel edges.
             controller.radius = BodyRadiusMeters;
-            controller.height = 1.6f;
-            controller.center = new Vector3(0.0f, 0.8f, 0.0f);
+            // A stationary, neutrally buoyant player may not move for many frames.
+            // Start at the same height that XRI applies on first motion.
+            controller.height = BlockiversePlayerBodyManipulator.DefaultStandingCapsuleHeight;
+            controller.center = Vector3.up * (controller.height * .5f);
             controller.slopeLimit = 45.0f;
             controller.stepOffset = 0.3f;
             controller.skinWidth = 0.02f;
@@ -1410,7 +1161,7 @@ namespace Blockiverse.VR
         {
             BlockiverseLocomotionMode mode = comfortSettings != null
                 ? comfortSettings.LocomotionMode
-                : BlockiverseLocomotionMode.Glide;
+                : BlockiverseLocomotionMode.Teleport;
             bool smoothTurn = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
             float moveSpeed = comfortSettings != null
                 ? comfortSettings.ContinuousMoveSpeed
@@ -1420,21 +1171,18 @@ namespace Blockiverse.VR
             bool flying = CreativeFlightLocomotionActive;
             float swimSpeedFactor = BlockiverseSwimMotion.HorizontalSpeedFactor(
                 swimProvider != null ? swimProvider.State : SwimState.Dry,
-                swimProvider != null ? swimProvider.Family : default,
-                comfortSettings != null ? comfortSettings.SwimSpeedFactor : BlockiverseSwimMotion.DefaultSwimSpeedFactor);
-            float resolvedMoveSpeed =
-                ResolveHorizontalMoveSpeed(moveSpeed, sprintActive, flying) * swimSpeedFactor;
+                swimProvider != null ? swimProvider.Family : default);
+            float resolvedMoveSpeed = ResolveHorizontalMoveSpeed(moveSpeed, sprintActive && !swimming, flying) * swimSpeedFactor;
             float continuousTurnSpeed = comfortSettings != null
                 ? comfortSettings.ContinuousTurnSpeed
                 : DefaultContinuousTurnSpeed;
             float snapTurnDegrees = comfortSettings != null
                 ? comfortSettings.SnapTurnDegrees
                 : DefaultSnapTurnDegrees;
-            bool snapTurnAroundEnabled = comfortSettings == null || comfortSettings.SnapTurnAroundEnabled;
-            BlockiverseControllerRole dominantHand = GetDominantHand();
+            BlockiverseControllerRole turnHand = GetTurnHand();
             bool controlHandChanged =
                 !comfortApplied ||
-                dominantHand != lastDominantHand ||
+                turnHand != lastTurnHand ||
                 lastSingleController != SingleControllerEnabled;
 
             // Update runs hot; only push to the providers when a comfort value actually changed
@@ -1445,7 +1193,6 @@ namespace Blockiverse.VR
                 Mathf.Approximately(moveSpeed, lastMoveSpeed) &&
                 Mathf.Approximately(continuousTurnSpeed, lastContinuousTurnSpeed) &&
                 Mathf.Approximately(snapTurnDegrees, lastSnapTurnDegrees) &&
-                snapTurnAroundEnabled == lastSnapTurnAroundEnabled &&
                 sprintActive == lastSprintActive &&
                 swimming == lastSwimming &&
                 flying == lastFlying &&
@@ -1461,8 +1208,7 @@ namespace Blockiverse.VR
             lastMoveSpeed = moveSpeed;
             lastContinuousTurnSpeed = continuousTurnSpeed;
             lastSnapTurnDegrees = snapTurnDegrees;
-            lastSnapTurnAroundEnabled = snapTurnAroundEnabled;
-            lastDominantHand = dominantHand;
+            lastTurnHand = turnHand;
             lastSingleController = SingleControllerEnabled;
             lastSprintActive = sprintActive;
             lastSwimming = swimming;
@@ -1478,13 +1224,14 @@ namespace Blockiverse.VR
             if (continuousMoveProvider != null)
             {
                 continuousMoveProvider.moveSpeed = resolvedMoveSpeed;
-                continuousMoveProvider.enabled = isGlide && locomotionAllowed;
+                continuousMoveProvider.enabled = !LocomotionSuppressed && (isGlide || flying);
             }
 
             if (snapTurnProvider != null)
             {
                 snapTurnProvider.turnAmount = snapTurnDegrees;
-                snapTurnProvider.enableTurnAround = snapTurnAroundEnabled;
+                snapTurnProvider.enableTurnAround = true;
+                snapTurnProvider.debounceTime = 0;
             }
 
             if (continuousTurnProvider != null)
@@ -1503,23 +1250,18 @@ namespace Blockiverse.VR
                 gravityProvider.sphereCastTriggerInteraction = QueryTriggerInteraction.Ignore;
             }
 
-            // In Teleport mode teleport rays are active; in Glide mode they must stay inactive.
-            // The teleport ray mediators read LocomotionMode directly, so no rig-level toggle is
-            // needed here. Jump is only meaningful in Glide mode (Teleport mode teleports instead);
-            // the jump reader itself is wired once in ConfigureXriProviderInputs, never per frame.
-            // Jumping underwater is meaningless, so the provider is off while swimming -- but the
-            // swim provider reads the jump ACTION directly rather than this component, so swimming
-            // up still works in Teleport mode, where the jump provider is disabled anyway.
+            // Up jumps on land in either movement style. Swim and flight own it otherwise.
             if (jumpProvider != null)
-                jumpProvider.enabled = isGlide && locomotionAllowed && !swimming && !InConversation;
+                jumpProvider.enabled = locomotionAllowed && !swimming;
         }
 
         void UpdateTurnProviderEnabledState()
         {
             bool smoothTurn = comfortSettings != null && comfortSettings.SmoothTurnEnabled;
-            bool suppressTurnForUi = IsActiveTurnRayOverUi();
-            bool enableSnapTurn = !LocomotionSuppressed && !smoothTurn && !suppressTurnForUi;
-            bool enableContinuousTurn = !LocomotionSuppressed && smoothTurn && !suppressTurnForUi;
+            bool suppressTurnForUi = ScrollOwnsStick;
+            bool turnAround = turnInput.manualValue.y < 0;
+            bool enableSnapTurn = !LocomotionSuppressed && (!smoothTurn || turnAround) && !suppressTurnForUi;
+            bool enableContinuousTurn = !LocomotionSuppressed && smoothTurn && !turnAround && !suppressTurnForUi;
 
             if (snapTurnProvider != null && snapTurnProvider.enabled != enableSnapTurn)
                 snapTurnProvider.enabled = enableSnapTurn;
@@ -1528,22 +1270,27 @@ namespace Blockiverse.VR
                 continuousTurnProvider.enabled = enableContinuousTurn;
         }
 
-        bool IsActiveTurnRayOverUi()
-        {
-            return RayTargetsUi(ActiveUiHand == BlockiverseControllerRole.Left
-                ? leftInteractionRay : rightInteractionRay);
-        }
-
         // XRI sends world-space UI Toolkit events from its 3D hit on the UIDocument
         // collider. The legacy EventSystem query alone misses that hit, letting the
         // same press select a slot and act on the world.
-        public static bool RayTargetsUi(XRRayInteractor interactionRay)
+        public static bool RayTargetsUi(XRRayInteractor ray) =>
+            BlockiverseRayDefaults.ReadHit(ray).OnPanel;
+
+        void Step(Vector2 direction)
         {
-            if (interactionRay == null || !interactionRay.isActiveAndEnabled)
-                return false;
-            return interactionRay.IsOverUIGameObject() ||
-                (interactionRay.TryGetCurrent3DRaycastHit(out RaycastHit hit) && hit.collider != null &&
-                 hit.collider.TryGetComponent<UnityEngine.UIElements.UIDocument>(out _));
+            var state = swimProvider != null ? swimProvider.State : SwimState.Dry;
+            bool surfaced = state == SwimState.Surfaced;
+            if ((surfaced || (state != SwimState.Swimming && IsGrounded)) &&
+                teleportationProvider != null && teleportationProvider.isActiveAndEnabled &&
+                VoxelTeleportationArea.TryStep(characterController, direction,
+                    surfaced ? swimProvider.Submersion.SurfaceY : null, out var destination) &&
+                teleportationProvider.QueueTeleportRequest(new TeleportRequest
+                {
+                    destinationPosition = destination,
+                    matchOrientation = MatchOrientation.None,
+                    requestTime = Time.time
+                })) return;
+            GetHapticsForRole(GetMoveHand())?.SendPattern(BlockiverseHapticPattern.TeleportRefused);
         }
 
         void SubscribeLocomotionFeedback()
@@ -1605,13 +1352,7 @@ namespace Blockiverse.VR
             if (TryGetComponent(out BlockiverseLocomotionFeedback footsteps) && footsteps.isActiveAndEnabled)
                 footsteps.PlayTeleportArrival();
 
-            if (SingleControllerEnabled)
-            {
-                GetHapticsForRole(GetToolHand())?.SendPattern(BlockiverseHapticPattern.TeleportLand);
-                return;
-            }
-            leftControllerHaptics?.SendPattern(BlockiverseHapticPattern.TeleportLand);
-            rightControllerHaptics?.SendPattern(BlockiverseHapticPattern.TeleportLand);
+            GetHapticsForRole(GetMoveHand())?.SendPattern(BlockiverseHapticPattern.TeleportLand);
         }
 
         void PlaySnapTurnHaptic()

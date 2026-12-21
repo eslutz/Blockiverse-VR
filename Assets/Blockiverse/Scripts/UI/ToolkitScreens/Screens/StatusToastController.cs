@@ -1,5 +1,6 @@
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Npc;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI.Toolkit;
@@ -63,6 +64,7 @@ namespace Blockiverse.UI
         }
 
         Label toastLabel;
+        IInteractionAim pointer;
         MultiplayerSurvivalSync subscribedSync;
         SurvivalFeedbackBridge feedback;
         SurvivalVitalsRuntime vitals;
@@ -77,13 +79,7 @@ namespace Blockiverse.UI
         // it at show time.
         public void OnCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
-            if (result.CommandKind != SurvivalCommandKind.HarvestResource ||
-                result.Accepted ||
-                result.PendingHostValidation ||
-                result.IsDuplicate)
-            {
-                return;
-            }
+            if (result.Accepted || result.PendingHostValidation || result.IsDuplicate) return;
 
             string message = result.HarvestFailureReason switch
             {
@@ -91,7 +87,8 @@ namespace Blockiverse.UI
                 BlockHarvestFailureReason.InsufficientTool => UiText.Get(Keys.ToolTooWeak),
                 _ when result.FailureReason == SurvivalCommandFailureReason.InventoryFull =>
                     UiText.Get(Keys.InventoryFull),
-                _ => UiText.Get(Keys.HarvestRejected)
+                _ when result.FailureReason == SurvivalCommandFailureReason.HarvestRejected => UiText.Get(Keys.HarvestRejected),
+                _ => AimText.Refused(result.FailureReason)
             };
 
             ShowTimedStatus(message);
@@ -227,6 +224,8 @@ namespace Blockiverse.UI
         {
             UnsubscribeSync();
 
+            pointer = Host?.PointerSource;
+            if (pointer != null) pointer.AimFeedback += OnAimFeedback;
             feedback = FindRigComponent<SurvivalFeedbackBridge>();
             if (feedback != null) feedback.ToastRequested += ShowRest;
             vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
@@ -237,6 +236,17 @@ namespace Blockiverse.UI
                 subscribedSync.CommandFeedback += OnCommandFeedback;
                 subscribedSync.RestFeedback += ShowRest;
             }
+        }
+
+        void OnAimFeedback(InteractionAim aim)
+        {
+            if (aim.Decision.Trigger == UseVerb.Identify && aim.Context.Actor is { } animal)
+            {
+                var name = NpcCatalog.Get(animal.Kind).Name;
+                bool recorded = subscribedSync != null && subscribedSync.Journal?.Knows(animal.Kind) == true;
+                ShowTimedStatus(recorded ? UiText.Format("ui.aim.recorded", name) : name, StatusSeverity.Info);
+            }
+            else ShowTimedStatus(AimText.Reason(aim), StatusSeverity.Refused);
         }
 
         void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
@@ -269,6 +279,8 @@ namespace Blockiverse.UI
 
         void UnsubscribeSync()
         {
+            if (pointer != null) pointer.AimFeedback -= OnAimFeedback;
+            pointer = null;
             if (feedback != null) feedback.ToastRequested -= ShowRest;
             feedback = null;
             if (vitals != null) vitals.VitalWarningRaised -= Warn;

@@ -117,6 +117,8 @@ namespace Blockiverse.UI
                 return;
 
             ReleaseRenderedButtons();
+            actionsContainer.EnableInClassList("movement-choices", pendingActions.Count > 0 &&
+                pendingActions[0].ActionId == MenuActions.ChooseTeleport);
             actionsContainer.Clear();
             renderedActionIds.Clear();
 

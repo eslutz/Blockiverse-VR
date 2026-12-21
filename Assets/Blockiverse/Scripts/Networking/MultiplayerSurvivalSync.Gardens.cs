@@ -107,10 +107,6 @@ namespace Blockiverse.Networking
         {
             target = hit;
             if (world == null || !world.Contains(hit)) return false;
-            if (GardenCatalog.Special(held.ItemId)) return true;
-            if (!held.IsEmpty && (!ItemRegistry.Default.TryGet(held.ItemId, out var tool) ||
-                tool.ToolClass is not (HarvestToolKind.Sickle or HarvestToolKind.Spade or HarvestToolKind.Pickaxe or
-                    HarvestToolKind.Mallet or HarvestToolKind.Knife))) return false;
             if (held.IsEmpty)
             {
                 for (int n = 0; n < GardenCatalog.MaxDepth && FluidBlocks.IsFluid(GardenCatalog.At(world, target)); n++)

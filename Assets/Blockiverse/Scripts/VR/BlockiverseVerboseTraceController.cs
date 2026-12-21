@@ -78,9 +78,9 @@ namespace Blockiverse.VR
                 payload.Append(',');
                 AppendString(payload, "activeTurnHand", inputRig.ActiveTurnHand.ToString());
                 payload.Append(',');
-                AppendString(payload, "activeToolHand", inputRig.ActiveToolHand.ToString());
+                AppendString(payload, "actingHand", inputRig.ActingHand.ToString());
                 payload.Append(',');
-                AppendBool(payload, "breakHeld", inputRig.IsBreakHeld);
+                AppendBool(payload, "takeHeld", inputRig.TakeHeld(inputRig.ActingHand));
                 payload.Append(',');
                 AppendBool(payload, "locomotionSuppressed", inputRig.LocomotionSuppressed);
             }
@@ -212,7 +212,6 @@ namespace Blockiverse.VR
             if (interactionController != null)
             {
                 interactionController.BlockMutationApplied += OnBlockMutationApplied;
-                interactionController.BlockEditingEnabledChanged += OnBlockEditingEnabledChanged;
             }
 
             if (survivalSync != null)
@@ -254,7 +253,6 @@ namespace Blockiverse.VR
             if (interactionController != null)
             {
                 interactionController.BlockMutationApplied -= OnBlockMutationApplied;
-                interactionController.BlockEditingEnabledChanged -= OnBlockEditingEnabledChanged;
             }
 
             if (survivalSync != null)
@@ -298,14 +296,6 @@ namespace Blockiverse.VR
                 $"\"previousBlock\":\"{JsonString(BlockName(change.PreviousBlock))}\"," +
                 $"\"newBlock\":\"{JsonString(BlockName(change.NewBlock))}\"" +
                 "}");
-        }
-
-        void OnBlockEditingEnabledChanged(bool enabled)
-        {
-            BlockiverseTrace.Write(
-                "interaction",
-                "interaction.block_editing",
-                $"{{\"enabled\":{BoolJson(enabled)}}}");
         }
 
         void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position)

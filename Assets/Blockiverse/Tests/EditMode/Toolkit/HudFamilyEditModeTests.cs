@@ -54,15 +54,7 @@ namespace Blockiverse.Tests.EditMode
 
         static DisplayStyle DisplayOf(VisualElement element) => element.style.display.value;
 
-        static float FillPercentOf(VisualElement fill)
-        {
-            StyleLength width = fill.style.width;
-            Assert.That(width.value.unit, Is.EqualTo(LengthUnit.Percent), "fill width must be a percentage");
-            return width.value.value;
-        }
-
         [TestCase(typeof(GameplayDebugController), 520, 360, 0.100f)]
-        [TestCase(typeof(MiningProgressController), 400, 112, -0.246f)]
         public void HudFamilyDeclaresTheSharedScreenIdAndHudProfile(Type controllerType, int width, int height, float hudLocalY)
         {
             var attribute = (UiToolkitScreenAttribute)Attribute.GetCustomAttribute(
@@ -79,6 +71,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(tree, Is.Not.Null, $"UXML document missing at {attribute.DocumentAssetPath}.");
         }
 
+        [TestCase(typeof(MiningProgressController), UiToolkitPlacementProfile.Target, true)]
+        [TestCase(typeof(LeftTargetLabelController), UiToolkitPlacementProfile.Target, true)]
         [TestCase(typeof(HotbarStripController), UiToolkitPlacementProfile.Wrist, false)]
         [TestCase(typeof(StatusToastController), UiToolkitPlacementProfile.Caption, true)]
         public void NoPersistentBeltOrToast(Type controllerType, UiToolkitPlacementProfile profile, bool passive)
@@ -108,61 +102,44 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(values.Sample(1, 8, 23, 27, 0, 100).Quarter, Is.EqualTo(Vital.Food));
         }
 
-        [Test]
-        public void MiningProgressShowsPercentTextAndFillThenClears()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ContactFollowsTheHitAndClearsWhenItsHandLosesTheTarget(bool left)
         {
-            MiningProgressController controller = CreateScreen<MiningProgressController>();
-            VisualElement root = AttachFreshTree(controller);
+            MiningProgressController controller = left ? CreateScreen<LeftTargetLabelController>() :
+                CreateScreen<MiningProgressController>();
+            var head = new GameObject("Head");
+            objectsToDestroy.Add(head);
+            controller.gameObject.AddComponent<WorldSpaceUiPlacementController>().ConfigureTarget(head.transform);
+            var root = AttachFreshTree(controller);
             Assert.That(controller.IsBound, Is.True);
-
-            VisualElement body = root.Q<VisualElement>("bv-mining-body");
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.None), "must start hidden");
-
-            controller.OnMiningProgressChanged(new BlockPosition(1, 2, 3), 0.5f, 1.0f);
-
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(root.Q<Label>("bv-mining-label").text, Is.EqualTo("Mining 50%"));
-            Assert.That(FillPercentOf(root.Q<VisualElement>("bv-mining-fill")), Is.EqualTo(50f).Within(0.01f));
-
-            controller.OnMiningProgressCleared();
-
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.None));
+            var target = root.Q("bv-target");
+            Assert.That(DisplayOf(target), Is.EqualTo(DisplayStyle.None));
+            var aim = new InteractionAim
+            {
+                Contact = new BlockPosition(1, 2, 3), Progress = .5f, Visible = true,
+                HitPoint = Vector3.forward, Point = Vector3.forward
+            };
+            var render = typeof(MiningProgressController).GetMethod("Present",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            void Paint(InteractionAim primary, InteractionAim other = default) =>
+                render.Invoke(controller, new object[] { primary, other, 1f, null, false });
+            Paint(aim);
+            Assert.That(controller.IsShowingMiningProgress, Is.True);
+            Assert.That(controller.transform.position.z, Is.EqualTo(.95f).Within(.001f));
+            Assert.That(DisplayOf(target), Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q<Label>("bv-mining-label").text, Is.EqualTo("50%"));
+            aim.Progress = .8f;
+            aim.HitPoint = aim.Point = 2f * Vector3.forward;
+            Paint(aim);
+            Assert.That(controller.transform.position.z, Is.EqualTo(1.95f).Within(.001f));
+            Assert.That(root.Q<Label>("bv-mining-label").text, Is.EqualTo("80%"));
+            Paint(aim, aim);
+            Assert.That(controller.IsShowingTarget, Is.EqualTo(!left),
+                "Co-aiming hands should show a single label.");
+            Paint(default);
+            Assert.That(DisplayOf(target), Is.EqualTo(DisplayStyle.None));
             Assert.That(controller.IsShowingMiningProgress, Is.False);
-        }
-
-        [Test]
-        public void MiningProgressHidesOnlyOnFinalHarvestRejection()
-        {
-            MiningProgressController controller = CreateScreen<MiningProgressController>();
-            VisualElement root = AttachFreshTree(controller);
-            VisualElement body = root.Q<VisualElement>("bv-mining-body");
-            var position = new BlockPosition(1, 2, 3);
-
-            controller.OnMiningProgressChanged(position, 0.5f, 1.0f);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex), "positive control: bar is showing");
-
-            // None of these are FINAL harvest rejections; the bar must survive each.
-            controller.OnHarvestCommandFeedback(
-                SurvivalCommandResult.Accept(SurvivalCommandKind.HarvestResource, 1), position);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex), "accepted must not hide");
-
-            controller.OnHarvestCommandFeedback(
-                SurvivalCommandResult.RequestSent(SurvivalCommandKind.HarvestResource, 2), position);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex), "pending must not hide");
-
-            controller.OnHarvestCommandFeedback(
-                SurvivalCommandResult.DuplicateResult(SurvivalCommandKind.HarvestResource, 3), position);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex), "duplicate must not hide");
-
-            controller.OnHarvestCommandFeedback(
-                SurvivalCommandResult.Reject(SurvivalCommandKind.CraftRecipe, SurvivalCommandFailureReason.CraftingRejected),
-                position);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.Flex), "non-harvest rejection must not hide");
-
-            controller.OnHarvestCommandFeedback(
-                SurvivalCommandResult.Reject(SurvivalCommandKind.HarvestResource, SurvivalCommandFailureReason.HarvestRejected),
-                position);
-            Assert.That(DisplayOf(body), Is.EqualTo(DisplayStyle.None), "final harvest rejection hides the bar");
         }
 
         [Test]
@@ -212,7 +189,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void StatusToastIgnoresNonFinalOrNonHarvestFeedback()
+        public void StatusToastIgnoresTransientFeedbackAndExplainsFinalRefusals()
         {
             StatusToastController controller = CreateScreen<StatusToastController>();
             VisualElement root = AttachFreshTree(controller);
@@ -225,15 +202,13 @@ namespace Blockiverse.Tests.EditMode
                 SurvivalCommandResult.RequestSent(SurvivalCommandKind.HarvestResource, 2), position);
             controller.OnCommandFeedback(
                 SurvivalCommandResult.DuplicateResult(SurvivalCommandKind.HarvestResource, 3), position);
+            Assert.That(controller.CurrentStatusText, Is.Empty);
+            Assert.That(DisplayOf(label), Is.EqualTo(DisplayStyle.None));
             controller.OnCommandFeedback(
                 SurvivalCommandResult.Reject(SurvivalCommandKind.CraftRecipe, SurvivalCommandFailureReason.CraftingRejected),
                 position);
-
-            Assert.That(controller.CurrentStatusText, Is.Empty);
-            Assert.That(DisplayOf(label), Is.EqualTo(DisplayStyle.None));
-
-            // Positive control: the same seam CAN show a toast, so the silence above is the
-            // filter working rather than a dead code path.
+            Assert.That(controller.CurrentStatusText, Is.EqualTo("Check the recipe and station"));
+            Assert.That(DisplayOf(label), Is.EqualTo(DisplayStyle.Flex));
             controller.OnCommandFeedback(
                 SurvivalCommandResult.Reject(SurvivalCommandKind.HarvestResource, SurvivalCommandFailureReason.HarvestRejected),
                 position);

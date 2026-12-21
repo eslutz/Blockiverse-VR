@@ -10,7 +10,7 @@ namespace Blockiverse.VR
         // Cache both maps. They belong to the hand, irrespective of which stick turns.
         struct HandActions
         {
-            internal InputAction Use, Take, Primary, Secondary, Stick, Click;
+            internal InputAction Use, Take, Primary, Secondary, Stick, Click, Teleport;
             internal void Bind(BlockiverseInputRig rig, Role hand)
             {
                 string map = GetControllerMapName(hand);
@@ -20,6 +20,7 @@ namespace Blockiverse.VR
                 rig.TryFindAction(map, BlockiverseInputActionNames.SecondaryButton, out Secondary);
                 rig.TryFindAction(map, BlockiverseInputActionNames.Move, out Stick);
                 rig.TryFindAction(map, BlockiverseInputActionNames.Sprint, out Click);
+                rig.TryFindAction(map, BlockiverseInputActionNames.TeleportMode, out Teleport);
             }
             internal bool Working => Use?.IsPressed() == true || Take?.IsPressed() == true;
             internal bool Busy => Working || Primary?.IsPressed() == true || Secondary?.IsPressed() == true ||
@@ -29,12 +30,17 @@ namespace Blockiverse.VR
         HandActions leftButtons, rightButtons;
         BlockiverseLocomotionRayMediator leftMediator, rightMediator;
         bool wristLeft, wristRight;
-        float swingBusyUntil;
-        internal void ReportSwing() => swingBusyUntil = Time.unscaledTime + .5f;
+        internal bool Mining { get; set; }
+        float leftSwingUntil, rightSwingUntil;
+        internal void ReportSwing(Role hand)
+        {
+            if (hand == Role.Left) leftSwingUntil = Time.unscaledTime + .5f;
+            else rightSwingUntil = Time.unscaledTime + .5f;
+        }
         int lastWristClick = -1;
         public bool WristClick => lastWristClick == Time.frameCount;
         public bool WristUnavailable => !isActiveAndEnabled || InputSuspended || LocomotionSuppressed ||
-            !BlockiverseRuntimeState.AllowWorldInput || InConversation ||
+            !BlockiverseRuntimeState.AllowWorldInput || PanelOwnsInput ||
             BlockiverseKeyboardHandVisibilityController.KeyboardVisible ||
             (leftMediator != null && leftMediator.TeleportActive) ||
             (rightMediator != null && rightMediator.TeleportActive);
@@ -48,9 +54,12 @@ namespace Blockiverse.VR
             if (!IsTracked(anchor) || (SingleControllerEnabled && hand != GetTurnHand()) ||
                 !TryGetInteractionRayPose(hand, out var origin, out var direction)) return default;
             var buttons = hand == Role.Left ? leftButtons : rightButtons;
+            var ray = hand == Role.Left ? leftInteractionRay : rightInteractionRay;
+            bool working = (Mining && ActingHand == hand) ||
+                Time.unscaledTime < (hand == Role.Left ? leftSwingUntil : rightSwingUntil) ||
+                (buttons.Working && !RayTargetsUi(ray));
             return new WristHand(new Pose(anchor.transform.position, anchor.transform.rotation), new Ray(origin, direction),
-                buttons.Busy || (hand == Role.Left && cachedMenuAction?.IsPressed() == true),
-                buttons.Working || Time.unscaledTime < swingBusyUntil);
+                buttons.Busy || (hand == Role.Left && cachedMenuAction?.IsPressed() == true), working);
         }
 
         public void SetWristReach(bool left, bool right)
@@ -69,8 +78,8 @@ namespace Blockiverse.VR
 
         LayerMask MaskFor(Role hand)
         {
-            int panel = 1 << BlockiverseProject.ConversationLayerIndex;
-            if (InConversation) return panel;
+            const int panel = BlockiverseProject.PanelLayerMask;
+            if (PanelOwnsInput) return panel;
             bool wrist = hand == Role.Left ? wristLeft : wristRight;
             return GetVoxelInteractionRaycastLayerMask().value | (wrist ? panel : 0);
         }
@@ -89,7 +98,6 @@ namespace Blockiverse.VR
             if (SingleControllerEnabled && (buttons.Stick?.ReadValue<Vector2>() ?? default).sqrMagnitude >
                 StickNeutralThreshold * StickNeutralThreshold) return;
             lastWristClick = Time.frameCount;
-            screensPressed?.Invoke();
         }
     }
 }

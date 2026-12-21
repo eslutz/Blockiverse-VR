@@ -95,7 +95,7 @@ namespace Blockiverse.Tests.PlayMode
             try
             {
                 var settings = host.AddComponent<BlockiverseFeedbackSettings>();
-                settings.CreatureVolume = 1;
+                settings.WorldVolume = 1;
                 settings.MasterVolume = 1;
                 var mix = host.AddComponent<NpcSoundscape>();
                 var p = new Vector3(1, 2, 3);
@@ -114,10 +114,10 @@ namespace Blockiverse.Tests.PlayMode
                 mix.React(View(1, NpcAction.Recoil, 6), p);
                 Assert.That(host.GetComponentsInChildren<AudioSource>()
                     .Any(a => a.clip != null && a.clip.name == "slate_rattler_recoil"), Is.True);
-                settings.CreatureVolume = 0;
+                settings.WorldVolume = 0;
                 mix.React(View(2, NpcAction.Telegraph, 0), p);
                 Assert.That(first.clip, Is.Null);
-                settings.CreatureVolume = 1;
+                settings.WorldVolume = 1;
                 for (int i = 2; i <= NpcCatalog.MaxActors; i++)
                     mix.React(View(i, NpcAction.Telegraph, 0), p);
                 Assert.That(host.GetComponentsInChildren<AudioSource>().Length, Is.LessThanOrEqualTo(6));
@@ -199,18 +199,18 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(menu.Router.IsGamePaused, Is.False);
                 Assert.That(menu.Router.AllowWorldInput, Is.False);
                 Assert.That(journal.Root.Q("bv-content").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                Assert.That(rig.InConversation, Is.True);
+                Assert.That(rig.PanelOwnsInput, Is.True);
                 var panelInput = Find<PanelInputConfiguration>();
-                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(1 << BlockiverseProject.ConversationLayerIndex),
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
                     "A visit limits UI Toolkit panel input to the card's layer.");
                 FieldJournalPlayModeTests.CapturePanel("NPC-00-Meeting", journal);
                 Click(journal.Root, "Journal");
                 yield return null;
                 yield return null;
                 Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.False);
-                Assert.That(rig.InConversation, Is.False);
-                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask),
-                    "The Journal button keeps the panel open, so it must put the menu layers back.");
+            Assert.That(rig.PanelOwnsInput, Is.True);
+            Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
+                "A visit and a journal share one panel input policy.");
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
                 var presenter = Find<NpcWorldPresenter>();
@@ -242,7 +242,7 @@ namespace Blockiverse.Tests.PlayMode
                 var settings = Find<BlockiverseFeedbackSettings>();
                 if (settings != null)
                 {
-                    bool oldCaptions = settings.NpcCaptionBubbles;
+                    int oldCaptions = settings.CaptionPercent;
                     float oldVolume = settings.NpcDialogueVolume;
                     try
                     {
@@ -250,13 +250,13 @@ namespace Blockiverse.Tests.PlayMode
                         yield return null;
                         Assert.That(caption.gameObject.activeSelf, Is.True);
                         Assert.That(source.volume, Is.Zero);
-                        settings.NpcCaptionBubbles = false;
+                        settings.CaptionPercent = 0;
                         yield return null;
                         Assert.That(caption.gameObject.activeSelf, Is.False);
                     }
                     finally
                     {
-                        settings.NpcCaptionBubbles = oldCaptions;
+                        settings.CaptionPercent = oldCaptions;
                         settings.NpcDialogueVolume = oldVolume;
                     }
                 }
@@ -383,13 +383,13 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 // A dialog stays on the menu layer. Raised over the card it has to lift both
                 // conversation masks, or nothing on screen answers the trigger.
-                Assert.That(rig.InConversation, Is.True);
+                Assert.That(rig.PanelOwnsInput, Is.True);
                 menu.ShowError("Visit dialog");
-                Assert.That(rig.InConversation, Is.False);
-                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+            Assert.That(rig.PanelOwnsInput, Is.True);
+            Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
                 menu.DispatchAction(MenuActions.ErrorClose);
-                Assert.That(rig.InConversation, Is.True);
-                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(1 << BlockiverseProject.ConversationLayerIndex));
+                Assert.That(rig.PanelOwnsInput, Is.True);
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
                 Click(journal.Root, "Ask");
                 yield return null;
                 yield return null;

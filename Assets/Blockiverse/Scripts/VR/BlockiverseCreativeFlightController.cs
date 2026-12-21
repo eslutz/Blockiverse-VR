@@ -3,37 +3,17 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Voxel;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
 
 namespace Blockiverse.VR
 {
-    // Creative flight, reworked to match how swimming works.
-    //
-    // It used to be a plain MonoBehaviour that wrote `transform.position +=` directly, which meant
-    // it bypassed the locomotion mediator and the CharacterController entirely -- so flight had NO
-    // COLLISION and you passed through terrain. It also moved only along the dominant hand's aim
-    // while the jump button was held, and disabled ContinuousMoveProvider outright, so the move
-    // stick did nothing at all while flying.
-    //
-    // Now it is a LocomotionProvider like BlockiverseSwimProvider, and the controls line up with
-    // swimming: stick for horizontal (through the existing move provider, so every comfort setting
-    // still applies), jump/A to rise, crouch/B to descend. Vertical motion is queued as an
-    // XROriginMovement, so it routes through the constrained body manipulator and inherits
-    // collision and the live capsule height.
-    //
-    // The one deliberate difference from swimming: with no input, flight HOVERS. Swimming's
-    // resting state is sinking; flight's is holding position.
+    // The stick stays head-relative. Vertical movement uses the same collision
+    // path as swimming, through XRI's constrained body manipulator.
     [DisallowMultipleComponent]
     public sealed class BlockiverseCreativeFlightController : LocomotionProvider, IGravityController
     {
-        const float FlightSpeedBlocksPerTick = 0.10f;
-        const float SprintFlightSpeedBlocksPerTick = 0.22f;
-        const float DoubleClickWindowSeconds = 0.35f;
-        // A press longer than this is a flight hold, not a tap.
-        const float TapMaxDurationSeconds = 0.25f;
-
+        public const float AirborneDelay = .15f;
         // Matches the swim provider's ramp so rising and descending feel the same in both.
         const float VerticalAccelerationMetersPerSecondSquared = 6.0f;
 
@@ -49,10 +29,7 @@ namespace Blockiverse.VR
         bool requestedFlightActive;
         bool providerStateInitialized;
         bool lastProviderActive;
-        bool jumpHeldLastFrame;
-        float jumpPressStartedAt = -1.0f;
-        float lastTapEndedAt = -10.0f;
-        bool lastPressWasTap;
+        double? airborneSince;
         bool gravityLockHeld;
         bool registeredAsGravityController;
         float verticalVelocity;
@@ -73,8 +50,8 @@ namespace Blockiverse.VR
             set => flightEnabledDefault = value;
         }
 
-        public static float FlightSpeedBlocksPerSecond => FlightSpeedBlocksPerTick * SimulationTime.TicksPerSecond;
-        public static float SprintFlightSpeedBlocksPerSecond => SprintFlightSpeedBlocksPerTick * SimulationTime.TicksPerSecond;
+        public bool CanStartFlight => IsCreativePlayer() && inputRig != null && !InWater;
+        bool InWater => inputRig.SwimProvider != null && inputRig.SwimProvider.State != SwimState.Dry;
 
         public void Configure(
             BlockiverseInputRig rig,
@@ -142,7 +119,7 @@ namespace Blockiverse.VR
             if (locomotionState == LocomotionState.Moving)
                 TryEndLocomotion();
             verticalVelocity = 0f;
-            ResetToggleInput();
+            airborneSince = null;
             SetFlightActive(flying);
         }
 
@@ -151,11 +128,6 @@ namespace Blockiverse.VR
             hasExplicitFlightState = true;
             requestedFlightActive = active;
             ApplyFlightState();
-        }
-
-        public void ToggleFlightMode()
-        {
-            SetFlightActive(!IsFlightRequestedActive());
         }
 
         public void ApplyFlightState()
@@ -174,18 +146,10 @@ namespace Blockiverse.VR
             IsFlightActive = active;
         }
 
-        /// <summary>A press short enough to count as a tap; anything longer is a flight hold.</summary>
-        public static bool IsTapPress(float pressDurationSeconds) =>
-            pressDurationSeconds >= 0.0f && pressDurationSeconds <= TapMaxDurationSeconds;
-
-        /// <summary>
-        /// A new press completes a double-tap only when the previous press was itself a tap, so
-        /// holding the button to fly can never toggle flight off mid-air.
-        /// </summary>
-        public static bool CompletesDoubleTap(bool previousPressWasTap, float secondsSincePreviousPress) =>
-            previousPressWasTap &&
-            secondsSincePreviousPress >= 0.0f &&
-            secondsSincePreviousPress <= DoubleClickWindowSeconds;
+        public static bool FlightRequested(bool flying, bool grounded, bool inWater,
+            double airborneSeconds, bool upPressed, bool downHeld) =>
+            flying ? !(grounded && downHeld)
+                : !inWater && !grounded && upPressed && airborneSeconds >= AirborneDelay;
 
         void DiscoverDependencies()
         {
@@ -219,70 +183,27 @@ namespace Blockiverse.VR
             return hasExplicitFlightState ? requestedFlightActive : flightEnabledDefault;
         }
 
-        void ResetToggleInput()
-        {
-            jumpHeldLastFrame = lastPressWasTap = false;
-            jumpPressStartedAt = -1f;
-            lastTapEndedAt = -10f;
-        }
-
         void UpdateFlightToggleInput()
         {
-            if (!Application.isPlaying || !BlockiverseRuntimeState.AllowWorldInput ||
-                (inputRig != null && inputRig.InputSuspended))
+            if (inputRig == null || !IsCreativePlayer() || inputRig.LocomotionSuppressed ||
+                !BlockiverseRuntimeState.AllowWorldInput)
             {
-                ResetToggleInput();
+                airborneSince = null;
                 return;
             }
-
-            InputAction jump = ResolveJumpAction();
-            if (jump == null)
-            {
-                jumpHeldLastFrame = false;
-                lastPressWasTap = false;
-                return;
-            }
-
-            // Edges are derived from IsPressed() polling rather than WasPressedThisFrame /
-            // WasReleasedThisFrame: IsPressed is the reading that reliably drives hold-to-fly on
-            // device, and depending on the edge helpers here left flight untoggleable.
-            float now = Time.unscaledTime;
-            bool held = jump.IsPressed();
-
-            if (held && !jumpHeldLastFrame)
-            {
-                // Toggle on the second press of a double-tap. The previous press must have been a
-                // quick tap, so holding the button to fly can never complete a double-tap and
-                // switch flight off mid-air. Taps count in both directions, so a double-tap
-                // enters flight and a second double-tap exits it (gravity then takes over).
-                if (CompletesDoubleTap(lastPressWasTap, now - lastTapEndedAt))
-                {
-                    ToggleFlightMode();
-                    lastPressWasTap = false;
-                    lastTapEndedAt = -10.0f;
-                }
-
-                jumpPressStartedAt = now;
-            }
-            else if (!held && jumpHeldLastFrame)
-            {
-                float pressDuration = jumpPressStartedAt >= 0.0f ? now - jumpPressStartedAt : float.MaxValue;
-                jumpPressStartedAt = -1.0f;
-                lastPressWasTap = IsTapPress(pressDuration);
-                lastTapEndedAt = now;
-            }
-
-            jumpHeldLastFrame = held;
+            double now = Time.unscaledTimeAsDouble;
+            bool grounded = inputRig.IsGrounded;
+            if (grounded || InWater) airborneSince = null;
+            else airborneSince ??= now;
+            bool active = FlightRequested(IsFlightActive, grounded, InWater,
+                now - (airborneSince ?? now), inputRig.UpPressed, inputRig.CrouchHeldRaw);
+            if (active == IsFlightActive) return;
+            if (!active) inputRig.WaitForDownRelease();
+            SetFlightActive(active);
         }
 
         void TickFlightMotion(float deltaSeconds)
         {
-            // Suppression counts as inactive, exactly as it does for swimming. ApplyProviderState
-            // disables the STANDARD providers while locomotion is suppressed, but this one queues
-            // its own vertical XROriginMovement -- so without this it keeps displacing the rig
-            // during New World and Load, while the session controller is restoring the saved
-            // position or waiting on spawn collision. A creative player holding rise or descend
-            // through a world load is all it takes.
             bool suppressed = inputRig != null && inputRig.LocomotionSuppressed;
 
             if (!Application.isPlaying || !IsFlightActive || suppressed)
@@ -296,12 +217,10 @@ namespace Blockiverse.VR
                 return;
             }
 
-            InputAction jump = ResolveJumpAction();
-            bool riseHeld = jump != null && jump.IsPressed();
-            bool sinkHeld = inputRig != null && inputRig.CrouchHeldRaw;
-            bool sprintActive = inputRig != null && inputRig.SprintActive;
-
-            float target = ResolveVerticalTarget(riseHeld, sinkHeld, sprintActive);
+            float walkSpeed = inputRig != null && inputRig.ComfortSettings != null
+                ? inputRig.ComfortSettings.ContinuousMoveSpeed : 1.8f;
+            float target = ResolveVerticalTarget(inputRig != null && inputRig.UpHeld,
+                inputRig != null && inputRig.CrouchHeldRaw, inputRig != null && inputRig.SprintActive, walkSpeed);
             verticalVelocity = Mathf.MoveTowards(
                 verticalVelocity, target, VerticalAccelerationMetersPerSecondSquared * deltaSeconds);
 
@@ -327,14 +246,11 @@ namespace Blockiverse.VR
             TryQueueTransformation(transformation);
         }
 
-        // Vertical speed the player is asking for. Zero with no input: flight hovers, which is the
-        // exact inverse of swimming's negative buoyancy.
-        public static float ResolveVerticalTarget(bool riseHeld, bool sinkHeld, bool sprintActive)
+        public static float ResolveVerticalTarget(bool riseHeld, bool sinkHeld, bool sprintActive,
+            float walkSpeed = 1.8f)
         {
-            if (riseHeld == sinkHeld)
-                return 0.0f;
-
-            float speed = sprintActive ? SprintFlightSpeedBlocksPerSecond : FlightSpeedBlocksPerSecond;
+            if (riseHeld == sinkHeld) return 0f;
+            float speed = BlockiverseInputRig.ResolveHorizontalMoveSpeed(walkSpeed, sprintActive, true);
             return riseHeld ? speed : -speed;
         }
 
@@ -390,11 +306,6 @@ namespace Blockiverse.VR
 
         public void OnGroundedChanged(bool isGrounded)
         {
-        }
-
-        InputAction ResolveJumpAction()
-        {
-            return inputRig != null ? inputRig.ResolveJumpActionForCurrentControls() : null;
         }
 
         void ApplyProviderState(bool active)
@@ -489,7 +400,7 @@ namespace Blockiverse.VR
             // A real jump while flying is meaningless -- jump/A is the ascend verb here.
             var jump = inputRig.JumpProvider;
             if (jump != null)
-                jump.enabled = !active && move != null && move.enabled;
+                jump.enabled = !active && !inputRig.SwimLocomotionActive;
 
             if (!active && providerStateChanged)
                 inputRig.RefreshLocomotionProviderState();

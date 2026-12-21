@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 77033647}
   - component: {fileID: 77033646}
   - component: {fileID: 77033645}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: StatusToast Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -228,7 +228,7 @@ GameObject:
   - component: {fileID: 113880983}
   - component: {fileID: 113880982}
   - component: {fileID: 113880981}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: InventoryScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -346,7 +346,7 @@ GameObject:
   - component: {fileID: 141278776}
   - component: {fileID: 141278775}
   - component: {fileID: 141278774}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: LanMultiplayerScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -467,7 +467,7 @@ GameObject:
   - component: {fileID: 163172428}
   - component: {fileID: 163172427}
   - component: {fileID: 163172426}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: TitleScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -583,7 +583,7 @@ GameObject:
   - component: {fileID: 255464228}
   - component: {fileID: 255464227}
   - component: {fileID: 255464226}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: MiningProgress Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -639,7 +639,7 @@ MonoBehaviour:
   horizontalOffsetMeters: 0
   verticalOffsetMeters: -0.3
   pitchDegrees: 12
-  placementMode: 0
+  placementMode: 1
   followYawThresholdDegrees: 30
   followDistanceThresholdMeters: 1.5
   followSmoothingSeconds: 0.35
@@ -661,125 +661,8 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 400
-  m_WorldSpaceHeight: 112
-  m_PivotReferenceSize: 1
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
-  m_GenerateAccessibilityHierarchy: 1
---- !u!1 &379475422
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 379475423}
-  - component: {fileID: 379475427}
-  - component: {fileID: 379475426}
-  - component: {fileID: 379475425}
-  - component: {fileID: 379475424}
-  m_Layer: 10
-  m_Name: SettingsHubScreen Panel
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &379475423
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 379475422}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
-  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 667404327}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &379475424
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 379475422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 154faa63eaa794b43b8e3d570fc708bd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.SettingsHubScreenController
-  styleSheets:
-  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
-  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
-  panelCollider: {fileID: 379475426}
-  host: {fileID: 667404328}
---- !u!114 &379475425
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 379475422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
-  distanceMeters: 0.95
-  horizontalOffsetMeters: 0
-  verticalOffsetMeters: -0.38
-  pitchDegrees: 10
-  placementMode: 0
-  followYawThresholdDegrees: 30
-  followDistanceThresholdMeters: 1.5
-  followSmoothingSeconds: 0.35
---- !u!65 &379475426
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 379475422}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Size: {x: 6.7, y: 6.6, z: 0.01}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &379475427
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 379475422}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 645c49e6fe8554e20aeb380870c0874e, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 670
-  m_WorldSpaceHeight: 660
+  m_WorldSpaceWidth: 420
+  m_WorldSpaceHeight: 300
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
@@ -797,7 +680,7 @@ GameObject:
   - component: {fileID: 432083002}
   - component: {fileID: 432083001}
   - component: {fileID: 432083000}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: CreativeToolsScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -915,7 +798,7 @@ GameObject:
   - component: {fileID: 440603622}
   - component: {fileID: 440603621}
   - component: {fileID: 440603620}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: NewWorldScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1033,7 +916,7 @@ GameObject:
   - component: {fileID: 548749803}
   - component: {fileID: 548749802}
   - component: {fileID: 548749801}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: WorldDetailsScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1288,7 +1171,6 @@ Transform:
   m_Children:
   - {fileID: 1666664125}
   - {fileID: 1222127826}
-  - {fileID: 1502202743}
   - {fileID: 1340171943}
   - {fileID: 1178444606}
   - {fileID: 432082999}
@@ -1301,8 +1183,6 @@ Transform:
   - {fileID: 1824466649}
   - {fileID: 440603619}
   - {fileID: 1321737351}
-  - {fileID: 379475423}
-  - {fileID: 820567135}
   - {fileID: 2006215029}
   - {fileID: 2099557711}
   - {fileID: 1345249235}
@@ -1311,8 +1191,8 @@ Transform:
   - {fileID: 1679370191}
   - {fileID: 1204590295}
   - {fileID: 1681681488}
-  - {fileID: 1910417784}
   - {fileID: 1564969244}
+  - {fileID: 749627642}
   m_Father: {fileID: 806172798}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &667404328
@@ -1328,6 +1208,102 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.UiToolkitMenuHost
   menuController: {fileID: 1712000006}
+--- !u!1 &749627641
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 749627642}
+  - component: {fileID: 749627645}
+  - component: {fileID: 749627644}
+  - component: {fileID: 749627643}
+  m_Layer: 5
+  m_Name: Left Target Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &749627642
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 749627641}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 667404327}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &749627643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 749627641}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 028818f8564f2b733371e4b0e71bffbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.LeftTargetLabelController
+  styleSheets:
+  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
+  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
+  - {fileID: 7433441132597879392, guid: f28dacc55693247028759e7288b35a4c, type: 3}
+  panelCollider: {fileID: 0}
+  host: {fileID: 667404328}
+--- !u!114 &749627644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 749627641}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
+  distanceMeters: 0.95
+  horizontalOffsetMeters: 0
+  verticalOffsetMeters: -0.38
+  pitchDegrees: 10
+  placementMode: 1
+  followYawThresholdDegrees: 30
+  followDistanceThresholdMeters: 1.5
+  followSmoothingSeconds: 0.35
+--- !u!114 &749627645
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 749627641}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: f32d2444e32af40f0b6b6bd30634d784, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 420
+  m_WorldSpaceHeight: 300
+  m_PivotReferenceSize: 1
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &806172797
 GameObject:
   m_ObjectHideFlags: 0
@@ -1375,7 +1351,7 @@ GameObject:
   - component: {fileID: 806828104}
   - component: {fileID: 806828103}
   - component: {fileID: 806828102}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: ErrorDialog Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1574,129 +1550,12 @@ MonoBehaviour:
     m_ProcessWorldSpaceInput: 1
     m_InteractionLayers:
       serializedVersion: 2
-      m_Bits: 41984
+      m_Bits: 32
     m_MaxInteractionDistance: Infinity
     m_DefaultEventCameraIsMainCamera: 1
     m_EventCameras: []
     m_PanelInputRedirection: 1
     m_AutoCreatePanelComponents: 1
---- !u!1 &820567134
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 820567135}
-  - component: {fileID: 820567139}
-  - component: {fileID: 820567138}
-  - component: {fileID: 820567137}
-  - component: {fileID: 820567136}
-  m_Layer: 10
-  m_Name: AudioSettingsScreen Panel
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &820567135
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 820567134}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
-  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 667404327}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &820567136
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 820567134}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b3408dc2fc7e741058e9eab1bbfb3f6e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.AudioSettingsScreenController
-  styleSheets:
-  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
-  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
-  panelCollider: {fileID: 820567138}
-  host: {fileID: 667404328}
---- !u!114 &820567137
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 820567134}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
-  distanceMeters: 0.95
-  horizontalOffsetMeters: 0
-  verticalOffsetMeters: -0.38
-  pitchDegrees: 10
-  placementMode: 0
-  followYawThresholdDegrees: 30
-  followDistanceThresholdMeters: 1.5
-  followSmoothingSeconds: 0.35
---- !u!65 &820567138
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 820567134}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Size: {x: 10, y: 8.16, z: 0.01}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &820567139
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 820567134}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: a5e7fc98fd22747b3a68aab1c6d5c4be, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1000
-  m_WorldSpaceHeight: 816
-  m_PivotReferenceSize: 1
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
-  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &858107183
 GameObject:
   m_ObjectHideFlags: 0
@@ -1774,10 +1633,10 @@ MonoBehaviour:
   m_EnableGamepadInput: 0
   m_EnableJoystickInput: 0
   m_PointAction: {fileID: 0}
-  m_LeftClickAction: {fileID: 11400000, guid: 6c3010da7a31044f2b3087a694aa9c5a, type: 2}
+  m_LeftClickAction: {fileID: 0}
   m_MiddleClickAction: {fileID: 0}
   m_RightClickAction: {fileID: 0}
-  m_ScrollWheelAction: {fileID: 11400000, guid: 2eb8f5a703de4419a962bbfabe645425, type: 2}
+  m_ScrollWheelAction: {fileID: 0}
   m_NavigateAction: {fileID: 0}
   m_SubmitAction: {fileID: 0}
   m_CancelAction: {fileID: 0}
@@ -2004,7 +1863,7 @@ GameObject:
   - component: {fileID: 1178444609}
   - component: {fileID: 1178444608}
   - component: {fileID: 1178444607}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: CraftingScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2122,7 +1981,7 @@ GameObject:
   - component: {fileID: 1204590297}
   - component: {fileID: 1204590296}
   - component: {fileID: 1204590299}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: HotbarStrip Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2240,7 +2099,7 @@ GameObject:
   - component: {fileID: 1222127829}
   - component: {fileID: 1222127828}
   - component: {fileID: 1222127827}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: ConfirmDialog Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2358,7 +2217,7 @@ GameObject:
   - component: {fileID: 1321737354}
   - component: {fileID: 1321737353}
   - component: {fileID: 1321737352}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: PauseScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2475,7 +2334,7 @@ GameObject:
   - component: {fileID: 1340171946}
   - component: {fileID: 1340171945}
   - component: {fileID: 1340171944}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: ControlsScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2554,7 +2413,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 7.6, y: 6.3, z: 0.01}
+  m_Size: {x: 11.6, y: 7.7, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1340171947
 MonoBehaviour:
@@ -2574,8 +2433,8 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 760
-  m_WorldSpaceHeight: 630
+  m_WorldSpaceWidth: 1160
+  m_WorldSpaceHeight: 770
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
@@ -2593,7 +2452,7 @@ GameObject:
   - component: {fileID: 1345249238}
   - component: {fileID: 1345249237}
   - component: {fileID: 1345249236}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: StationScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2961,124 +2820,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1372928053}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1502202742
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1502202743}
-  - component: {fileID: 1502202747}
-  - component: {fileID: 1502202746}
-  - component: {fileID: 1502202745}
-  - component: {fileID: 1502202744}
-  m_Layer: 10
-  m_Name: ControllerMappingScreen Panel
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1502202743
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1502202742}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
-  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 667404327}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1502202744
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1502202742}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 39075ee7b83b54986b2d139bd188d9df, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.ControllerMappingScreenController
-  styleSheets:
-  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
-  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
-  - {fileID: 7433441132597879392, guid: d88f2ba762f564f52bbf18d6f7656443, type: 3}
-  panelCollider: {fileID: 1502202746}
-  host: {fileID: 667404328}
---- !u!114 &1502202745
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1502202742}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
-  distanceMeters: 0.95
-  horizontalOffsetMeters: 0
-  verticalOffsetMeters: -0.38
-  pitchDegrees: 10
-  placementMode: 0
-  followYawThresholdDegrees: 30
-  followDistanceThresholdMeters: 1.5
-  followSmoothingSeconds: 0.35
---- !u!65 &1502202746
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1502202742}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Size: {x: 7.6, y: 6.3, z: 0.01}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &1502202747
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1502202742}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 34018a7c3e3e04d5bac2ff2c6453ecbb, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 760
-  m_WorldSpaceHeight: 630
-  m_PivotReferenceSize: 1
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
-  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &1564969243
 GameObject:
   m_ObjectHideFlags: 0
@@ -3092,7 +2833,7 @@ GameObject:
   - component: {fileID: 1564969247}
   - component: {fileID: 1564969246}
   - component: {fileID: 1564969245}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: NpcJournal Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3344,7 +3085,7 @@ GameObject:
   - component: {fileID: 1666664128}
   - component: {fileID: 1666664127}
   - component: {fileID: 1666664126}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: CatalogScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3462,7 +3203,7 @@ GameObject:
   - component: {fileID: 1679370194}
   - component: {fileID: 1679370193}
   - component: {fileID: 1679370192}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: WorldLoadingScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3579,7 +3320,7 @@ GameObject:
   - component: {fileID: 1681681491}
   - component: {fileID: 1681681490}
   - component: {fileID: 1681681489}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: GameplayDebug Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3939,7 +3680,7 @@ GameObject:
   - component: {fileID: 1824466652}
   - component: {fileID: 1824466651}
   - component: {fileID: 1824466650}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: LoadWorldScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4044,123 +3785,6 @@ MonoBehaviour:
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
   m_GenerateAccessibilityHierarchy: 1
---- !u!1 &1910417783
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1910417784}
-  - component: {fileID: 1910417788}
-  - component: {fileID: 1910417787}
-  - component: {fileID: 1910417786}
-  - component: {fileID: 1910417785}
-  m_Layer: 10
-  m_Name: TexturesSettingsScreen Panel
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1910417784
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1910417783}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.4, z: 1.2}
-  m_LocalScale: {x: 0.1, y: 0.1, z: 0.1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 667404327}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1910417785
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1910417783}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6817b8227b5c948e2a622798bb87316f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.TexturesSettingsScreenController
-  styleSheets:
-  - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
-  - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
-  panelCollider: {fileID: 1910417787}
-  host: {fileID: 667404328}
---- !u!114 &1910417786
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1910417783}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c9a0382f9fcbf46718fae6eb9a5d2786, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Blockiverse.UI::Blockiverse.UI.WorldSpaceUiPlacementController
-  distanceMeters: 0.95
-  horizontalOffsetMeters: 0
-  verticalOffsetMeters: -0.38
-  pitchDegrees: 10
-  placementMode: 0
-  followYawThresholdDegrees: 30
-  followDistanceThresholdMeters: 1.5
-  followSmoothingSeconds: 0.35
---- !u!65 &1910417787
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1910417783}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Size: {x: 10.2, y: 6.96, z: 0.01}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &1910417788
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1910417783}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
-  m_PanelSettings: {fileID: 11400000, guid: 67cac956e86524662aa16562fb19b74f, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 9ca751b18fd854f509c2e4aa7c21664d, type: 3}
-  m_SortingOrder: 0
-  m_Position: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1020
-  m_WorldSpaceHeight: 696
-  m_PivotReferenceSize: 1
-  m_Pivot: 0
-  m_WorldSpaceCollider: {fileID: 0}
-  m_GenerateAccessibilityHierarchy: 1
 --- !u!1 &2006215028
 GameObject:
   m_ObjectHideFlags: 0
@@ -4174,7 +3798,7 @@ GameObject:
   - component: {fileID: 2006215032}
   - component: {fileID: 2006215031}
   - component: {fileID: 2006215030}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: ComfortSettingsScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4253,7 +3877,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 10.9, y: 7.86, z: 0.01}
+  m_Size: {x: 11.6, y: 8.08, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2006215033
 MonoBehaviour:
@@ -4273,8 +3897,8 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1090
-  m_WorldSpaceHeight: 786
+  m_WorldSpaceWidth: 1160
+  m_WorldSpaceHeight: 808
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}
@@ -4292,7 +3916,7 @@ GameObject:
   - component: {fileID: 2041440890}
   - component: {fileID: 2041440889}
   - component: {fileID: 2041440888}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: DeathScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4409,7 +4033,7 @@ GameObject:
   - component: {fileID: 2099557714}
   - component: {fileID: 2099557713}
   - component: {fileID: 2099557712}
-  m_Layer: 10
+  m_Layer: 5
   m_Name: CrateScreen Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}

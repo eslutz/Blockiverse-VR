@@ -41,7 +41,7 @@ namespace Blockiverse.Tests.PlayMode
         // from the uGUI SurvivalInventoryPanel/SurvivalCraftingPanel/SurvivalHealthPanel version;
         // the six text oracles are its oracles, unchanged.
         [UnityTest]
-        public IEnumerator BootSceneShowsBoundSurvivalHudScreens()
+        public IEnumerator BootSceneBindsWristAndPackWithTheWristClosed()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
             yield return null;
@@ -82,56 +82,53 @@ namespace Blockiverse.Tests.PlayMode
             UnityEngine.Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         [UnityTest]
-        public IEnumerator BootSceneShowsDismissibleControllerMappingPopup()
+        public IEnumerator FirstRunRequiresOneMovementChoiceAndRespectsReturningPlayers()
         {
-            string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            string comfortKey = BlockiverseMenuController.ComfortScreenSeenPrefKey;
-            BlockiversePlayerStorage.DeleteKey(key);
-            BlockiversePlayerStorage.DeleteKey(comfortKey);
-
+            string key = BlockiverseMenuController.MovementChosenPrefKey;
+            string legacy = BlockiverseMenuController.ComfortScreenSeenPrefKey;
+            int? before = BlockiversePlayerStorage.HasKey(key) ? BlockiversePlayerStorage.GetInt(key) : null;
+            int? seen = BlockiversePlayerStorage.HasKey(legacy) ? BlockiversePlayerStorage.GetInt(legacy) : null;
             try
             {
-                yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName);
-
-                // The first-run prompt is the toolkit ControllerMappingScreen. This test carried
-                // a uGUI half through the coexistence window (the fallback popup had to exist and
-                // stay hidden); that half went with the uGUI menus.
-                BlockiverseMenuController menuController =
-                    UnityEngine.Object.FindAnyObjectByType<BlockiverseMenuController>(FindObjectsInactive.Include);
-                Assert.That(menuController, Is.Not.Null);
-                Assert.That(menuController.HasFrontend, Is.True,
-                    "The generated Boot scene must register the UI Toolkit host as the menu frontend.");
-                Assert.That(menuController.IsActiveScreen(MenuActions.ComfortSettingsScreen), Is.True,
-                    "A clean profile must first offer comfort and hand settings.");
-                menuController.CloseComfortSettingsScreen();
+                BlockiversePlayerStorage.DeleteKey(key);
+                BlockiversePlayerStorage.DeleteKey(legacy);
+                yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName, true);
                 yield return null;
-                Assert.That(BlockiversePlayerStorage.GetInt(comfortKey, 0), Is.EqualTo(1));
-                Assert.That(menuController.IsActiveScreen(MenuActions.ControllerMappingScreen), Is.True,
-                    "First run must route to the controller-mapping screen.");
-
-                UiToolkitScreenController mappingScreen = null;
-                foreach (UiToolkitScreenController screen in UnityEngine.Object.FindObjectsByType<UiToolkitScreenController>(
-                    FindObjectsInactive.Include))
-                {
-                    if (screen.ScreenId == MenuActions.ControllerMappingScreen)
-                        mappingScreen = screen;
-                }
-
-                Assert.That(mappingScreen, Is.Not.Null, "The toolkit controller-mapping screen is missing from the scene.");
-                Assert.That(mappingScreen.IsVisible, Is.True,
-                    "The toolkit controller-mapping screen must be the visible first-run surface.");
-
-                menuController.CloseControllerMappingScreen();
+                var menu = UnityEngine.Object.FindAnyObjectByType<BlockiverseMenuController>();
+                var rig = UnityEngine.Object.FindAnyObjectByType<BlockiverseInputRig>();
+                Assert.That(menu.ChoosingMovement, Is.True);
+                Assert.That(menu.Router.InputTarget, Is.EqualTo(MenuActions.ConfirmModal));
+                Assert.That(rig.LocomotionSuppressed, Is.True);
+                menu.OnMenuPressed();
+                menu.DispatchAction(MenuActions.TitleNewWorld);
+                Assert.That(menu.Router.InputTarget, Is.EqualTo(MenuActions.ConfirmModal));
+                menu.DispatchAction(MenuActions.ChooseTeleport);
                 yield return null;
-
-                Assert.That(mappingScreen.IsVisible, Is.False);
-                Assert.That(menuController.IsActiveScreen(MenuActions.TitleScreen), Is.True);
-                Assert.That(BlockiversePlayerStorage.GetInt(key, 0), Is.EqualTo(1));
+                Assert.That(menu.Router.InputTarget, Is.EqualTo(MenuActions.TitleScreen));
+                Assert.That(menu.ChoosingMovement || rig.LocomotionSuppressed, Is.False);
+                Assert.That(rig.ComfortSettings.LocomotionMode, Is.EqualTo(BlockiverseLocomotionMode.Teleport));
+                Assert.That(rig.ComfortSettings.Shading, Is.EqualTo(ComfortShading.Strong));
+                Assert.That(rig.ComfortSettings.Pace, Is.EqualTo(MovePace.Slow));
+                Assert.That(BlockiversePlayerStorage.GetInt(key), Is.EqualTo(1));
+                yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName, true);
+                yield return null;
+                Assert.That(UnityEngine.Object.FindAnyObjectByType<BlockiverseMenuController>().ChoosingMovement, Is.False);
+                BlockiversePlayerStorage.DeleteKey(key);
+                BlockiversePlayerStorage.SetInt(legacy, 1);
+                yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle(BootSceneName, true);
+                yield return null;
+                Assert.That(UnityEngine.Object.FindAnyObjectByType<BlockiverseMenuController>().ChoosingMovement, Is.False);
             }
             finally
             {
-                BlockiversePlayerStorage.DeleteKey(key);
-                BlockiversePlayerStorage.DeleteKey(comfortKey);
+                Restore(key, before);
+                Restore(legacy, seen);
+            }
+
+            static void Restore(string name, int? value)
+            {
+                if (value.HasValue) BlockiversePlayerStorage.SetInt(name, value.Value);
+                else BlockiversePlayerStorage.DeleteKey(name);
             }
         }
 
@@ -158,21 +155,8 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(uiInputModule.enableTouchInput, Is.False);
             var inputRig = UnityEngine.Object.FindAnyObjectByType<BlockiverseInputRig>();
             Assert.That(inputRig, Is.Not.Null);
-            string toolHandMap = inputRig.ActiveToolHand == BlockiverseControllerRole.Left
-                ? BlockiverseInputActionNames.LeftHandMap : BlockiverseInputActionNames.RightHandMap;
-            AssertUiActionReference(
-                uiInputModule.leftClickAction,
-                toolHandMap,
-                BlockiverseInputActionNames.UiPress);
-            AssertUiActionReference(
-                uiInputModule.scrollWheelAction,
-                toolHandMap,
-                BlockiverseInputActionNames.UiScroll);
-            // Submit and Navigate must stay unbound: the ray interactor already turns UI Press
-            // into a pointer click, and routing the same action through Submit fired the
-            // auto-selected button twice per trigger pull (selector arrows advanced two options).
-            // Found on uGUI, but the rule outlived it — UI Toolkit's panel event handler
-            // dispatches submit the same way, so a bound Submit still double-fires.
+            Assert.That(uiInputModule.leftClickAction, Is.Null);
+            Assert.That(uiInputModule.scrollWheelAction, Is.Null);
             Assert.That(uiInputModule.submitAction, Is.Null,
                 "UI Press must not also drive Submit or every click double-fires.");
             Assert.That(uiInputModule.navigateAction, Is.Null,
@@ -192,6 +176,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rayInteractor, Is.Not.Null, controllerName);
                 Assert.That(rayInteractor.enableUIInteraction, Is.True, controllerName);
                 Assert.That(rayInteractor.blockUIOnInteractableSelection, Is.False, controllerName);
+                AssertUiActionReference(rayInteractor.uiPressInput.inputActionReferencePerformed,
+                    controllerName == "Left Controller" ? BlockiverseInputActionNames.LeftHandMap :
+                    BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.UiPress);
             }
 
             CreativeWorldManager worldManager = UnityEngine.Object.FindAnyObjectByType<CreativeWorldManager>(FindObjectsInactive.Include);

@@ -35,7 +35,7 @@ namespace Blockiverse.VR
         public CreativeInteractionController InteractionController => interactionController;
         public BlockiverseControllerHaptics DominantHandHaptics => inputRig == null
             ? dominantHandHaptics
-            : inputRig.ActiveUiHand == BlockiverseControllerRole.Left
+            : inputRig.FeedbackHand == BlockiverseControllerRole.Left
                 ? inputRig.LeftControllerHaptics
                 : inputRig.RightControllerHaptics;
         public BlockiverseFeedbackSettings FeedbackSettings => feedbackSettings;
@@ -63,16 +63,16 @@ namespace Blockiverse.VR
         public void PlayUiTick()
         {
             UiTickRequested?.Invoke();
-            SendPattern(BlockiverseHapticPattern.UiTick);
+            SendPattern(BlockiverseHapticPattern.UiTick, ui: true);
         }
 
         public void PlayCraftResult(bool succeeded) =>
-            SendPattern(succeeded ? BlockiverseHapticPattern.CraftSuccess : BlockiverseHapticPattern.CraftFail);
+            SendPattern(succeeded ? BlockiverseHapticPattern.CraftSuccess : BlockiverseHapticPattern.CraftFail, ui: true);
 
         public void PlayUiClick()
         {
             UiClickRequested?.Invoke();
-            SendPattern(BlockiverseHapticPattern.UiClick);
+            SendPattern(BlockiverseHapticPattern.UiClick, ui: true);
         }
 
         void OnEnable()
@@ -173,6 +173,8 @@ namespace Blockiverse.VR
                     SendPattern(BlockiverseHapticPattern.BlockBreak);
                     break;
                 case SurvivalCommandKind.PickupItem:
+                    SendPattern(BlockiverseHapticPattern.Pickup);
+                    break;
                 case SurvivalCommandKind.DropItem:
                 case SurvivalCommandKind.UseConsumable:
                     SendPattern(BlockiverseHapticPattern.UiClick);
@@ -220,13 +222,16 @@ namespace Blockiverse.VR
                     : BlockiverseHapticPattern.BlockPlace);
         }
 
-        void SendPattern(BlockiverseHapticPattern pattern)
+        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false)
         {
             if (!isActiveAndEnabled || (inputRig != null && inputRig.InputSuspended))
                 return;
             PatternRequested?.Invoke(pattern);
 
-            BlockiverseControllerHaptics receiver = DominantHandHaptics;
+            BlockiverseControllerHaptics receiver = ui && inputRig != null
+                ? inputRig.UiFeedbackHand == BlockiverseControllerRole.Left
+                    ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics
+                : DominantHandHaptics;
             if (receiver == null)
                 return;
 

@@ -29,7 +29,6 @@ namespace Blockiverse.VR
         public const string TeleportMode = "Teleport Mode";
         public const string TeleportSelect = "Teleport Select";
         public const string Menu = "Menu";
-        public const string BlockEditingToggle = "Block Editing Toggle";
         public const string Sprint = "Sprint";
         public const string Crouch = "Crouch";
     }

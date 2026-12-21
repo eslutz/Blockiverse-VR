@@ -33,6 +33,10 @@ namespace Blockiverse.UI
         bool registered;
         bool awaitingRelease;
         WorldSpaceUiPlacementController activePanel;
+        IInteractionAim pointerSource;
+        internal IInteractionAim PointerSource => pointerSource ??= menuController == null ? null :
+            menuController.GetComponentInParent<IInteractionAim>(true) ??
+            menuController.GetComponentInChildren<IInteractionAim>(true);
 
         public BlockiverseMenuController MenuController => menuController;
         public IReadOnlyList<(string screenId, UiToolkitScreenController controller)> Screens => screens;
@@ -91,6 +95,9 @@ namespace Blockiverse.UI
             if (attribute.PlacementProfile == UiToolkitPlacementProfile.Caption &&
                 controller.TryGetComponent(out WorldSpaceUiPlacementController caption))
                 caption.ConfigureCaption(head);
+            if (attribute.PlacementProfile == UiToolkitPlacementProfile.Target &&
+                controller.TryGetComponent(out WorldSpaceUiPlacementController target))
+                target.ConfigureTarget(head);
             if (attribute.PlacementProfile != UiToolkitPlacementProfile.Hud) return;
 
             // HudLocal* are now HEAD-relative: Y = 0 is eye level, not floor level. The declared
@@ -132,7 +139,7 @@ namespace Blockiverse.UI
 
         bool IsHudProfile(UiToolkitScreenController controller) =>
             screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) &&
-            attribute.PlacementProfile == UiToolkitPlacementProfile.Hud;
+            attribute.PlacementProfile is UiToolkitPlacementProfile.Hud or UiToolkitPlacementProfile.Target;
 
         void ApplyJournalTheme(bool dark)
         {
@@ -258,9 +265,15 @@ namespace Blockiverse.UI
             // Several documents can share the gameplay route. Re-arm all of them after release.
             awaitingRelease = false;
             foreach (var (id, screen) in screens)
-                if (screen.IsVisible && !screen.AcceptsInput && menuController.Router?.InputTarget == id &&
-                    id != MenuActions.WorldLoadingScreen) screen.SetVisible(true, true);
+                if (screen.IsVisible && !screen.AcceptsInput &&
+                    CanReceiveInput(screen, id, menuController.Router?.InputTarget))
+                    screen.SetVisible(true, true);
         }
+
+        bool CanReceiveInput(UiToolkitScreenController screen, string id, string target) =>
+            id == target && id != MenuActions.WorldLoadingScreen &&
+            (!screenAttributes.TryGetValue(screen, out var declaration) || !declaration.NonInteractive);
+
 
         // Screen visibility for the whole menu system. The semantics were copied from the
         // uGUI presenter loop this replaced rather than redesigned, and they still hold:
@@ -286,12 +299,11 @@ namespace Blockiverse.UI
                 bool visible = isModal
                     ? router.HasModal && string.Equals(inputTarget, screenId, StringComparison.Ordinal)
                     : string.Equals(screenId, activeId, StringComparison.Ordinal);
-                if (controller is StatusToastController && BlockiverseMenuController.PlayerPanel(activeId) &&
+                if (controller is StatusToastController or MiningProgressController &&
+                    BlockiverseMenuController.PlayerPanel(activeId) &&
                     !router.ActiveScreen.PauseGame)
                     visible = true;
-                bool acceptsInput = visible &&
-                    !string.Equals(screenId, MenuActions.WorldLoadingScreen, StringComparison.Ordinal) &&
-                    string.Equals(screenId, inputTarget, StringComparison.Ordinal);
+                bool acceptsInput = visible && CanReceiveInput(controller, screenId, inputTarget);
 
                 if (visible && !controller.IsVisible)
                     ApplyPlacementFor(screenId, controller, anchor);

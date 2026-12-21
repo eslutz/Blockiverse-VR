@@ -9,15 +9,6 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Guards the fix for selector arrows advancing two options per trigger pull on Quest:
-    // the ray interactor already turns UI Press into a pointer click, so the XRUIInputModule
-    // must never route the same action through Submit (which invokes the auto-selected
-    // Button's onClick a second time, on press, before the pointer click fires on release).
-    //
-    // The guard outlived the uGUI menus it was written for. UI Toolkit's panel event handler
-    // turns a Submit dispatch into a NavigationSubmitEvent on the focused element, and a
-    // UIElements Button fires its clickable from that as well as from the pointer click — the
-    // same double-dispatch through a different framework, so the rule is unchanged.
     public sealed class BlockiverseXrUiInputConfiguratorEditModeTests
     {
         GameObject eventSystemObject;
@@ -50,24 +41,7 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void ConfigureFromAssetBindsPointerClickButNeverSubmitOrNavigate()
-        {
-            XRUIInputModule module = eventSystemObject.GetComponent<XRUIInputModule>();
-
-            BlockiverseXrUiInputConfigurator.Configure(module, actions, BlockiverseControllerRole.Right);
-
-            Assert.That(module.leftClickAction, Is.Not.Null);
-            Assert.That(module.leftClickAction.action.name, Is.EqualTo(BlockiverseInputActionNames.UiPress));
-            Assert.That(module.scrollWheelAction, Is.Not.Null);
-            Assert.That(module.scrollWheelAction.action.name, Is.EqualTo(BlockiverseInputActionNames.UiScroll));
-            Assert.That(module.submitAction, Is.Null,
-                "UI Press must not also drive Submit: one trigger pull would fire the selected Button twice.");
-            Assert.That(module.navigateAction, Is.Null,
-                "UI Scroll must not move uGUI selection under the ray.");
-        }
-
-        [Test]
-        public void ConfigureFromReferencesBindsPointerClickButNeverSubmitOrNavigate()
+        public void ConfigureClearsLegacySinglePointerBindingsAndKeepsXrEvents()
         {
             XRUIInputModule module = eventSystemObject.GetComponent<XRUIInputModule>();
             InputActionReference press = InputActionReference.Create(
@@ -77,10 +51,14 @@ namespace Blockiverse.Tests.EditMode
 
             try
             {
-                BlockiverseXrUiInputConfigurator.Configure(module, press, scroll);
-
-                Assert.That(module.leftClickAction, Is.SameAs(press));
-                Assert.That(module.scrollWheelAction, Is.SameAs(scroll));
+                module.leftClickAction = module.submitAction = press;
+                module.scrollWheelAction = module.navigateAction = scroll;
+                BlockiverseXrUiInputConfigurator.Configure(module);
+                Assert.That(module.enableXRInput, Is.True);
+                Assert.That(module.enableMouseInput || module.enableTouchInput ||
+                    module.enableGamepadInput || module.enableJoystickInput, Is.False);
+                Assert.That(module.leftClickAction, Is.Null);
+                Assert.That(module.scrollWheelAction, Is.Null);
                 Assert.That(module.submitAction, Is.Null);
                 Assert.That(module.navigateAction, Is.Null);
             }

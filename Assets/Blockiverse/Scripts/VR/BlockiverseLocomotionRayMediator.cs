@@ -173,7 +173,7 @@ namespace Blockiverse.VR
 
         bool IsActiveInteractionHand()
         {
-            return inputRig == null || !inputRig.SingleControllerEnabled || inputRig.ActiveUiHand == hand;
+            return inputRig == null || !inputRig.SingleControllerEnabled || inputRig.UiHand == hand;
         }
 
         void CancelReleaseFrameRoutine()

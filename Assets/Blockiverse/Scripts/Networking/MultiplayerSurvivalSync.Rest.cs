@@ -40,6 +40,7 @@ namespace Blockiverse.Networking
         public bool LocalResting { get; private set; }
         public BlockPosition? LocalSeat { get; private set; }
         public event Action<string> RestFeedback;
+        public event Action<bool> RestRequestFinished;
 
         bool PlayerUsing(BlockPosition p)
         {
@@ -80,7 +81,7 @@ namespace Blockiverse.Networking
         SurvivalCommandResult SubmitRest(BlockPosition target, out bool sent)
         {
             sent = IsActiveClientOnly();
-            bool accepted = RestCommand(LocalResting ? RestOp.Leave : RestOp.Sit, target);
+            bool accepted = RestCommand(RestOp.Sit, target);
             if (!accepted) return SurvivalCommandResult.Reject(SurvivalCommandKind.None, SurvivalCommandFailureReason.OutOfReach, 0);
             return sent ? SurvivalCommandResult.RequestSent(SurvivalCommandKind.None, 0) :
                 SurvivalCommandResult.Accept(SurvivalCommandKind.None, requestId: 0);
@@ -315,6 +316,7 @@ namespace Blockiverse.Networking
         int shownSleep, shownActive;
         void ApplyLocalRest(byte state, BlockPosition p, int count, int active)
         {
+            if (state is 1 or 2 or 3) RestRequestFinished?.Invoke(state != 3);
             if (state == 3) { RestFeedback?.Invoke("Use a free seat or a clear bed at night within reach."); return; }
             bool changed = LocalResting != (state > 0) || count != shownSleep || active != shownActive;
             LocalResting = state > 0;
@@ -322,8 +324,8 @@ namespace Blockiverse.Networking
             shownSleep = count;
             shownActive = active;
             if (!changed || !LocalResting) return;
-            if (state == 1) RestFeedback?.Invoke("Seated. Use again to stand.");
-            else if (count > 0) RestFeedback?.Invoke($"{count} of {active} sleeping. Use again to wake.");
+            if (state == 1) RestFeedback?.Invoke("Seated. Press Up to stand.");
+            else if (count > 0) RestFeedback?.Invoke($"{count} of {active} sleeping. Press Up to wake.");
         }
     }
 }

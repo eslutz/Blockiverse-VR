@@ -52,17 +52,12 @@ namespace Blockiverse.Tests.PlayMode
         static void AssertComfortChoices(VisualElement pageRoot)
         {
             Assert.That(pageRoot.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex), pageRoot.name);
-            foreach (var choice in pageRoot.Query<JournalChoice>().ToList())
+            foreach (var button in pageRoot.Query<Button>(className: "pref-choice").ToList())
             {
-                if (choice.resolvedStyle.display == DisplayStyle.None)
-                    continue;
-                foreach (var action in choice.Query<Button>().ToList())
-                {
-                    Assert.That(action.layout.width, Is.GreaterThanOrEqualTo(64f),
-                        choice.name + " " + action.name + " width " + action.layout + " parent " + action.parent.layout);
-                    Assert.That(action.layout.height, Is.GreaterThanOrEqualTo(64f), choice.name);
-                    Assert.That(action.text, Is.Not.Empty, choice.name);
-                }
+                Assert.That(button.layout.width, Is.GreaterThanOrEqualTo(64f), button.name);
+                Assert.That(button.layout.height, Is.GreaterThanOrEqualTo(64f), button.name);
+                foreach (var label in button.Query<Label>().ToList())
+                    Assert.That(label.text, Is.Not.Empty, label.name);
             }
         }
 
@@ -308,16 +303,9 @@ namespace Blockiverse.Tests.PlayMode
                     Vector2 rest = InPanel(slot, hud.Root).center;
                     var mining = Find<MiningProgressController>();
                     Assert.That(mining.GetComponent<Collider>(), Is.Null);
-                    Assert.That(mining.GetComponentInParent<IBlockiverseCreativeInputBridge>(true), Is.Not.Null);
-                    var ore = BlockHarvestRuleSet.CreateDefault().Get(BlockRegistry.RosycopperBloom);
-                    mining.ShowTarget(BlockHarvestResult.SuccessNoDrops(ore, HarvestToolKind.Hand, 0));
-                    Assert.That(mining.Root.Q<Label>("bv-target-action").text, Does.Contain("pickaxe"));
-                    mining.ShowTarget(BlockHarvestResult.Success(ore, HarvestToolKind.Pickaxe, 2));
-                    Assert.That(mining.Root.Q<Label>("bv-target-name").text, Is.EqualTo("Rosycopper Bloom"));
-                    Assert.That(mining.Root.Q<Label>("bv-target-action").text, Does.StartWith("Mine"));
-                    yield return null;
-                    yield return null;
-                    CaptureHud(theme + "-HUD");
+                    Assert.That(mining.IsShowingTarget, Is.False, "No aim must leave the view clear.");
+                    Assert.That(Find<LeftTargetLabelController>().GetComponent<Collider>(), Is.Null);
+                    CaptureHud(theme + "-Wrist");
 
                     Dispatch(slot, PointerEnterEvent.GetPooled());
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintPickaxe).Name));
@@ -334,11 +322,6 @@ namespace Blockiverse.Tests.PlayMode
                     Dispatch(secondSlot, PointerEnterEvent.GetPooled(), 2);
                     Dispatch(secondSlot, PointerLeaveEvent.GetPooled(), 2);
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintPickaxe).Name));
-                    mining.OnMiningProgressChanged(default, 1f, 2f);
-                    yield return null;
-                    CaptureHud(theme + "-Mining");
-                    mining.OnMiningProgressCleared();
-                    mining.ClearTarget();
                     Assert.That(mining.Root.Q("bv-target").style.display.value, Is.EqualTo(DisplayStyle.None));
                     Dispatch(slot, PointerLeaveEvent.GetPooled());
                     Assert.That(tip.text, Is.Empty);
@@ -412,35 +395,26 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(pause.IsVisible, Is.True);
                     CapturePanel(theme + "-Pause", pause);
                     menu.DispatchAction(MenuActions.PauseSettings);
-                    menu.DispatchAction(MenuActions.SettingsOpenComfort);
                     yield return null;
                     yield return null;
                     var options = Find<ComfortSettingsScreenController>();
                     Assert.That(options.IsVisible, Is.True);
-                    Assert.That(options.Root.Q<JournalChoice>("bv-comfort-dark-journal").value, Is.EqualTo(useDark));
-                    CapturePanel(theme + "-Comfort", options);
-                    AssertComfortChoices(options.Root.Q<VisualElement>("bv-comfort-page-0"));
-
-                    var mode = options.Root.Q<JournalChoice>("bv-comfort-dark-journal");
-                    Dispatch(mode.Q<Button>(useDark ? "first" : "second"), NavigationSubmitEvent.GetPooled());
+                    Assert.That(options.Root.Q<Label>("bv-value-dark").text, Is.EqualTo(useDark ? "On" : "Off"));
+                    CapturePanel(theme + "-Play", options);
+                    AssertComfortChoices(options.Root.Q("bv-preferences-play"));
+                    var mode = options.Root.Q<Button>("bv-setting-dark");
+                    Dispatch(mode, ClickEvent.GetPooled());
                     yield return null;
                     Assert.That(comfort.DarkJournal, Is.EqualTo(!useDark));
                     Assert.That(options.Root.ClassListContains("journal-dark"), Is.EqualTo(!useDark));
-                    Dispatch(mode.Q<Button>(useDark ? "second" : "first"), NavigationSubmitEvent.GetPooled());
+                    Dispatch(mode, ClickEvent.GetPooled());
                     yield return null;
                     Assert.That(comfort.DarkJournal, Is.EqualTo(useDark));
-                    for (int page = 1; page < 3; page++)
-                    {
-                        options.SelectPage(page);
-                        yield return null;
-                        yield return null;
-                        var pageRoot = options.Root.Q<VisualElement>("bv-comfort-page-" + page);
-                        if (page == 2)
-                            Assert.That(pageRoot.Q<JournalChoice>("bv-comfort-mining").resolvedStyle.display,
-                                Is.EqualTo(DisplayStyle.Flex));
-                        AssertComfortChoices(pageRoot);
-                        CapturePanel(theme + "-Comfort-" + page, options);
-                    }
+                    Dispatch(options.Root.Q<Button>("bv-setting-sound"), ClickEvent.GetPooled());
+                    yield return null;
+                    yield return null;
+                    AssertComfortChoices(options.Root.Q("bv-preferences-sound"));
+                    CapturePanel(theme + "-Sound", options);
                     foreach (var label in options.Root.Query<TextElement>().ToList())
                         Assert.That(label.text ?? string.Empty, Does.Not.StartWith("ui."), label.name);
                     Assert.That(options.Root.Q("bv-arrange"), Is.Null);
@@ -629,7 +603,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator MiningPromptLeavesTheMirrorClearAndReturnsWhenItCloses()
+        public IEnumerator FacingAMirrorUsesTheBoundHeadAndDoesNotCreateAnUntargetedLabel()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
@@ -654,8 +628,6 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 yield return null;
                 Assert.That(mining.IsVisible, Is.True);
-                Vector3 home = mining.transform.localPosition;
-                Quaternion rotation = mining.transform.localRotation;
 
                 // Look at an unobstructed face high above the generated terrain.
                 var pane = new BlockPosition(8, manager.World.Bounds.Height - 4, 10);
@@ -676,28 +648,17 @@ namespace Blockiverse.Tests.PlayMode
                 var mirrors = Find<BlockiverseMirrorSurfaceManager>();
                 Assert.That(Camera.main, Is.SameAs(camera));
                 Assert.That(mirrors.HasActiveMirror, Is.True, "The bound XR viewer faces the pane. The spectator faces away.");
-                Assert.That(mining.Root.ClassListContains("mp-mirror"), Is.True);
-                Vector3 moved = mining.transform.localPosition;
-                Assert.That(moved.x, Is.LessThan(home.x));
-                Assert.That(moved.y, Is.GreaterThan(home.y));
-
+                Assert.That(mining.IsShowingTarget, Is.False);
+                Assert.That(mining.GetComponent<Collider>(), Is.Null);
                 comfort.UiScale = 1.35f;
                 yield return null;
-                Assert.That(mining.transform.localPosition.x, Is.EqualTo(moved.x * 1.35f).Within(.001f));
-                mining.SetVisible(false, false);
-                Assert.That(mining.Root.ClassListContains("mp-mirror"), Is.False);
-                Assert.That(mining.transform.localPosition.x, Is.EqualTo(home.x * 1.35f).Within(.001f));
-                mining.SetVisible(true, false);
-                yield return null;
-                Assert.That(mining.Root.ClassListContains("mp-mirror"), Is.True);
+                Assert.That(mining.IsShowingTarget, Is.False);
                 manager.World.SetBlock(pane, BlockRegistry.Air);
                 comfort.UiScale = 1f;
                 yield return null;
                 yield return null;
                 Assert.That(mirrors.HasActiveMirror, Is.False);
-                Assert.That(mining.Root.ClassListContains("mp-mirror"), Is.False);
-                Assert.That(Vector3.Distance(mining.transform.localPosition, home), Is.LessThan(.001f));
-                Assert.That(Quaternion.Angle(mining.transform.localRotation, rotation), Is.LessThan(.01f));
+                Assert.That(mining.IsShowingTarget, Is.False);
             }
             finally
             {
@@ -718,7 +679,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
             Assert.That(Find<PanelInputConfiguration>().interactionLayers.value,
-                Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+                Is.EqualTo(BlockiverseProject.PanelLayerMask));
             Find<BlockiverseMenuController>().EnterGameplay();
             Find<CreativeWorldManager>().SetGameMode(WorldGameMode.Survival);
             var sync = Find<MultiplayerSurvivalSync>();
@@ -886,7 +847,7 @@ namespace Blockiverse.Tests.PlayMode
                 sync.RestoreLocalInventory(supplies, 0);
                 yield return null;
                 yield return null;
-                Assert.That(rig.CanUseToolHand, Is.True);
+                Assert.That(rig.CanUseHand(rig.ActingHand), Is.True);
                 var wick = hand.transform.Find("glowwick");
                 Assert.That(wick, Is.Not.Null);
                 Assert.That(Vector3.Dot(wick.up, hand.transform.forward), Is.GreaterThan(.99f));
@@ -1187,19 +1148,18 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator AudioPageRestoresClassicSoundsVolumesAndComfortAfterReopeningBoot()
+        public IEnumerator PlayAndSoundTabsRestoreValuesAfterReopeningBoot()
         {
             Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
             var initial = Find<BlockiverseFeedbackSettings>();
             var initialComfort = Find<BlockiverseComfortSettings>();
-            bool turnAround = initialComfort.SnapTurnAroundEnabled;
-            bool togglePlace = initialComfort.PlaceModifierToggleEnabled;
-            bool classic = initial.ClassicBlockSoundsEnabled;
-            bool reduced = initial.ReducedParticles;
-            bool mute = initial.MuteAll;
-            float weather = initial.WeatherVolume;
+            bool smooth = initialComfort.SmoothTurnEnabled;
+            bool swing = initialComfort.SwingEnabled;
+            bool reduced = initial.ReduceEffects;
+            float master = initial.MasterVolume;
+            float world = initial.WorldVolume;
             float music = initial.MusicVolume;
 
             try
@@ -1216,54 +1176,43 @@ namespace Blockiverse.Tests.PlayMode
                     menu.ShowTitleScreen();
                     menu.DispatchAction(MenuActions.TitleSettings);
                     yield return null;
-                    menu.DispatchAction(MenuActions.SettingsOpenComfort);
-                    yield return null;
                     var comfort = Find<ComfortSettingsScreenController>();
                     Assert.That(comfort.IsVisible && comfort.AcceptsInput, Is.True);
-                    var turn = comfort.Root.Q<Toggle>("bv-comfort-turn-around");
-                    var place = comfort.Root.Q<Toggle>("bv-comfort-place-modifier-toggle");
+                    var root = comfort.Root;
+                    void Click(string setting) => Dispatch(root.Q<Button>("bv-setting-" + setting), ClickEvent.GetPooled());
                     if (pass == 0)
                     {
-                        turn.value = !turnAround;
-                        place.value = !togglePlace;
+                        Click("turn");
+                        Click("swing");
                     }
                     yield return null;
-                    Assert.That(turn.value, Is.EqualTo(!turnAround));
-                    Assert.That(place.value, Is.EqualTo(!togglePlace));
                     var settings = Find<BlockiverseComfortSettings>();
-                    Assert.That(settings.SnapTurnAroundEnabled, Is.EqualTo(!turnAround));
-                    Assert.That(settings.PlaceModifierToggleEnabled, Is.EqualTo(!togglePlace));
-                    menu.DispatchAction(MenuActions.ComfortSettingsClose);
+                    Assert.That(settings.SmoothTurnEnabled, Is.EqualTo(!smooth));
+                    Assert.That(settings.SwingEnabled, Is.EqualTo(!swing));
+                    Assert.That(root.Q<Label>("bv-value-turn").text, Is.EqualTo(smooth ? "Snap" : "Smooth"));
+                    Click("sound");
                     yield return null;
-                    menu.DispatchAction(MenuActions.SettingsOpenAudio);
-                    yield return null;
-                    var page = Find<AudioSettingsScreenController>();
-                    Assert.That(page.IsVisible && page.AcceptsInput, Is.True);
-                    var toggle = page.Root.Q<Toggle>("bv-audio-classic-block-sounds");
-                    var particles = page.Root.Q<Toggle>("bv-audio-reduced-particles");
-                    var master = page.Root.Q<Toggle>("bv-audio-mute-all");
-                    var weatherSlider = page.Root.Q<Slider>("bv-audio-weather-volume");
-                    var musicSlider = page.Root.Q<Slider>("bv-audio-music-volume");
+                    Assert.That(root.Q("bv-preferences-sound").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    var main = root.Q<Slider>("bv-setting-master");
+                    var effects = root.Q<Slider>("bv-setting-world");
+                    var musicSlider = root.Q<Slider>("bv-setting-music");
                     if (pass == 0)
                     {
-                        toggle.value = !classic;
-                        particles.value = !reduced;
-                        weatherSlider.value = 0f;
+                        Click("reduce");
+                        effects.value = 0f;
                         musicSlider.value = .37f;
-                        master.value = !mute;
+                        main.value = .09f;
                     }
                     yield return null;
                     var active = Find<BlockiverseFeedbackSettings>();
-                    Assert.That(active.ClassicBlockSoundsEnabled, Is.EqualTo(!classic));
-                    Assert.That(toggle.value, Is.EqualTo(!classic));
-                    Assert.That(active.ReducedParticles, Is.EqualTo(!reduced));
-                    Assert.That(particles.value, Is.EqualTo(!reduced));
-                    Assert.That(active.WeatherVolume, Is.Zero);
-                    Assert.That(weatherSlider.value, Is.Zero);
+                    Assert.That(active.ReduceEffects, Is.EqualTo(!reduced));
+                    Assert.That(root.Q<Label>("bv-value-reduce").text, Is.EqualTo(reduced ? "Off" : "On"));
+                    Assert.That(active.WorldVolume, Is.Zero);
+                    Assert.That(effects.value, Is.Zero);
                     Assert.That(active.MusicVolume, Is.EqualTo(.37f).Within(.001f));
                     Assert.That(musicSlider.value, Is.EqualTo(.37f).Within(.001f));
-                    Assert.That(active.MuteAll, Is.EqualTo(!mute));
-                    Assert.That(master.value, Is.EqualTo(!mute));
+                    Assert.That(active.MasterVolume, Is.EqualTo(.09f).Within(.001f));
+                    Assert.That(main.value, Is.EqualTo(.09f).Within(.001f));
                     if (pass == 0)
                         Find<BlockiverseSettingsPersistence>().SendMessage("OnApplicationPause", true);
                 }
@@ -1274,13 +1223,12 @@ namespace Blockiverse.Tests.PlayMode
                 if (active != null)
                 {
                     var settings = Find<BlockiverseComfortSettings>();
-                    settings.SnapTurnAroundEnabled = turnAround;
-                    settings.PlaceModifierToggleEnabled = togglePlace;
-                    active.ClassicBlockSoundsEnabled = classic;
-                    active.ReducedParticles = reduced;
-                    active.WeatherVolume = weather;
+                    settings.SmoothTurnEnabled = smooth;
+                    settings.SwingEnabled = swing;
+                    active.ReduceEffects = reduced;
+                    active.WorldVolume = world;
                     active.MusicVolume = music;
-                    active.MuteAll = mute;
+                    active.MasterVolume = master;
                     Find<BlockiverseSettingsPersistence>()?.SendMessage("OnApplicationPause", true);
                 }
             }
@@ -1376,8 +1324,7 @@ namespace Blockiverse.Tests.PlayMode
                 var screens = Object.FindObjectsByType<UiToolkitScreenController>(FindObjectsInactive.Include);
                 foreach (string id in new[]
                 {
-                    MenuActions.SettingsScreen, MenuActions.AudioSettingsScreen, MenuActions.ControlsScreen,
-                    MenuActions.TexturesSettingsScreen, MenuActions.ControllerMappingScreen,
+                    MenuActions.SettingsScreen, MenuActions.ControlsScreen,
                     MenuActions.NewWorldScreen, MenuActions.LoadWorldScreen,
                     MenuActions.WorldDetailsScreen, MenuActions.WorldLoadingScreen, MenuActions.LanMultiplayerScreen,
                     MenuActions.CreativeToolsScreen, MenuActions.CatalogScreen, MenuActions.StationMenuScreen,
@@ -1579,7 +1526,7 @@ namespace Blockiverse.Tests.PlayMode
                 camera.orthographicSize = frame.y * 0.5f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = new Color(0.24f, 0.33f, 0.3f);
-                camera.cullingMask = 1 << BlockiverseProject.InteractionLayerIndex;
+                camera.cullingMask = BlockiverseProject.WorldUiRenderMask;
                 camera.transform.SetPositionAndRotation(position, rotation);
                 camera.targetTexture = target;
                 camera.Render();

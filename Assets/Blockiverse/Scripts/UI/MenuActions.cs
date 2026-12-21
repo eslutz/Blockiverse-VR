@@ -12,7 +12,6 @@ namespace Blockiverse.UI
         public const string LoadWorldScreen = "load_world";
         public const string WorldDetailsScreen = "world_details";
         public const string WorldLoadingScreen = "world_loading";
-        public const string ControllerMappingScreen = "controller_mapping";
         public const string GameplayHudScreen = "gameplay_hud";
         public const string PauseScreen = "pause_menu";
 
@@ -20,9 +19,6 @@ namespace Blockiverse.UI
         public const string MenuPack = "menu.pack";
         public const string MenuJournal = "menu.journal";
         public const string SettingsScreen = "settings";
-        public const string ComfortSettingsScreen = "settings_comfort";
-        public const string AudioSettingsScreen = "settings_audio";
-        public const string TexturesSettingsScreen = "settings_textures";
         public const string ControlsScreen = "controls";
         public const string CreativeToolsScreen = "creative_tools";
         public const string DeathScreen = "death_screen";
@@ -66,22 +62,13 @@ namespace Blockiverse.UI
         public const string LoadWorldCancel = "load_world.cancel";
 
         // ── Settings actions ──────────────────────────────────────────────────
-        public const string SettingsOpenComfort = "settings.open_comfort";
-        public const string SettingsOpenAudio = "settings.open_audio";
+        public const string ChooseTeleport = "movement.teleport";
+        public const string ChooseWalk = "movement.walk";
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
         public const string SettingsMemories = "settings.npc_memories";
 #endif
         public const string SettingsOpenControls = "settings.open_controls";
-        public const string SettingsOpenTextures = "settings.open_textures";
-
-        // Toggles the gameplay diagnostic readout (position, biome, weather, frame time, session).
-        // A settings row rather than a controller binding: it is consulted rarely and every
-        // gameplay input is already spoken for.
-        public const string SettingsToggleDebugOverlay = "settings.toggle_debug_overlay";
         public const string SettingsClose = "settings.close";
-        public const string ComfortSettingsClose = "settings_comfort.close";
-        public const string AudioSettingsClose = "settings_audio.close";
-        public const string TexturesSettingsClose = "settings_textures.close";
 
         // Carries no payload: DispatchAction takes only an id, and the chosen token is read
         // back from BlockiverseTexturePackPreferences, which is already where a new world and
@@ -174,31 +161,6 @@ namespace Blockiverse.UI
                 Localized(ErrorClose, BlockiverseLocalization.Keys.ErrorClose, "Close"),
             };
         }
-
-        public static IReadOnlyList<MenuAction> Settings(bool debugOverlayEnabled, bool includeMemories = false)
-        {
-            var actions = new List<MenuAction>
-            {
-                Localized(SettingsOpenComfort, BlockiverseLocalization.Keys.SettingsComfort, "Comfort"),
-                Localized(SettingsOpenAudio, BlockiverseLocalization.Keys.SettingsAudio, "Audio"),
-                Localized(SettingsOpenControls, BlockiverseLocalization.Keys.SettingsControls, "Controls"),
-                Localized(SettingsOpenTextures, BlockiverseLocalization.Keys.SettingsTextures, "Textures"),
-                debugOverlayEnabled
-                    ? Localized(SettingsToggleDebugOverlay, DebugOverlayOnKey, "Debug Overlay: On")
-                    : Localized(SettingsToggleDebugOverlay, DebugOverlayOffKey, "Debug Overlay: Off"),
-                Localized(SettingsClose, BlockiverseLocalization.Keys.SettingsClose, "Close"),
-            };
-#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
-            if (includeMemories)
-                actions.Insert(actions.Count - 2, Localized(SettingsMemories, "ui.settings.npc_memories", "NPC Memories"));
-#endif
-            return actions;
-        }
-
-        // Not in BlockiverseLocalization.Keys: that class is the uGUI shim's key list and dies with
-        // it, and these two entries are new with the UI Toolkit settings screen.
-        const string DebugOverlayOnKey = "ui.action.settings.debug_overlay_on";
-        const string DebugOverlayOffKey = "ui.action.settings.debug_overlay_off";
 
         // World Details management actions (§6.5).
         public static readonly IReadOnlyList<MenuAction> WorldDetails = new[]

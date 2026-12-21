@@ -83,7 +83,6 @@ namespace Blockiverse.UI
             if (MenuController != null)
             {
                 Source?.SetWristReach(false, false);
-                MenuController.SetWristOpen(false);
             }
             RefreshInputCollider();
         }
@@ -109,11 +108,7 @@ namespace Blockiverse.UI
 
             if (summoned)
             {
-                // Layer 5 is only visible to an eligible ray after it has cleared the menu.
-                // An ineligible ray still sees its regular world hits, even through the tiles.
-                gameObject.layer = BlockiverseProject.ConversationLayerIndex;
                 popup.RemoveFromClassList("hb-closed");
-                MenuController.SetWristOpen(true);
                 input.SignalWrist(launcher.Summoner);
                 PlayFeedback(BlockiverseAudioCue.WristOpen);
                 Refresh();

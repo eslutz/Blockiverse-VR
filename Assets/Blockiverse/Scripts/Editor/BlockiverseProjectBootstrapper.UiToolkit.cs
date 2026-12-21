@@ -150,10 +150,9 @@ namespace Blockiverse.Editor
             // UI Toolkit input, and the shipped sample scene serializes this same value.
             configuration.panelInputRedirection = PanelInputConfiguration.PanelInputRedirection.Never;
             configuration.processWorldSpaceInput = true;
-            // XRI checks the controller ray first. UI Toolkit then raycasts from the wrist
-            // again. With its default mask, reaching across the chest hits the player's
-            // capsule before a button that the visible XRI ray correctly highlights.
-            configuration.interactionLayers = BlockiverseProject.VoxelInteractionRaycastLayerMask;
+            // XRI chooses which rays may enter a panel. Toolkit repeats the cast
+            // against panels alone so a body or world chunk cannot steal a UI hit.
+            configuration.interactionLayers = BlockiverseProject.PanelLayerMask;
 
             EditorUtility.SetDirty(configuration);
         }

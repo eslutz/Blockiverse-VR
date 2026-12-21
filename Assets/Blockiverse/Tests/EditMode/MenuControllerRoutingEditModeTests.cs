@@ -165,40 +165,26 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void SettingsSubPanelsReturnToCorrectPreviousRoute()
+        public void SettingsAndControlsReturnDirectlyToThePreviousRoute()
         {
             (BlockiverseMenuController controller, _) = CreateController();
             StartBehaviour(controller);
-
-            // 1. From Title -> Settings -> sub-screens.
-            controller.Router.ClearToRoot(new ScreenRoute(MenuActions.TitleScreen, pauseGame: true));
-            controller.Router.PushScreen(new ScreenRoute(MenuActions.SettingsScreen, pauseGame: true));
-            AssertReturnToHub(MenuActions.AudioSettingsScreen, controller.CloseAudioSettingsScreen);
-            AssertReturnToHub(MenuActions.ControlsScreen, controller.CloseControlsScreen);
-            AssertReturnToHub(MenuActions.ComfortSettingsScreen, controller.CloseComfortSettingsScreen);
-
-            controller.Router.PopScreen(); // Return to Title
-            Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
-
-            // 2. From Pause -> Settings -> sub-screens. The hub has two entry points and the
-            // close verb must land back on the hub from either, not on whatever was underneath.
+            CheckParent(MenuActions.TitleScreen);
             controller.EnterGameplay();
-            controller.OnMenuPressed(); // Pause
-            Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.PauseScreen));
+            controller.OnMenuPressed();
+            CheckParent(MenuActions.PauseScreen);
 
-            controller.Router.PushScreen(new ScreenRoute(MenuActions.SettingsScreen, pauseGame: true));
-            AssertReturnToHub(MenuActions.AudioSettingsScreen, controller.CloseAudioSettingsScreen);
-
-            controller.Router.PopScreen(); // Return to Pause
-            Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.PauseScreen));
-
-            void AssertReturnToHub(string subScreenId, Action closeAction)
+            void CheckParent(string parent)
             {
-                controller.Router.PushScreen(new ScreenRoute(subScreenId, pauseGame: true));
-                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(subScreenId));
-                closeAction();
-                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen),
-                    $"Closing {subScreenId} must return to the Settings hub.");
+                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(parent));
+                controller.DispatchAction(MenuActions.PauseSettings);
+                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen));
+                controller.CloseSettingsScreen();
+                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(parent));
+                controller.DispatchAction(MenuActions.SettingsOpenControls);
+                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.ControlsScreen));
+                controller.CloseControlsScreen();
+                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(parent));
             }
         }
 
@@ -513,81 +499,6 @@ namespace Blockiverse.Tests.EditMode
                 "Block editing stays gated while a menu has focus.");
             Assert.That(BlockiverseRuntimeState.IsGamePaused, Is.True,
                 "With no LAN session live, a pause route still freezes the single-player world clock.");
-        }
-
-        // First-run entry, the half Toolkit/ControlsScreensEditModeTests does not cover (it owns
-        // the close verb). The gate changed with the cutover: it used to be "is the popup object
-        // in the rig", it is now "did the host register a controller-mapping screen", so a
-        // frontend that renders no such screen must never strand the player on a route nothing
-        // draws.
-        [Test]
-        public void FirstRunRoutesControllerMappingOnlyWhileTheScreenIsRegisteredAndUnseen()
-        {
-            string key = BlockiverseMenuController.ControllerMappingPopupSeenPrefKey;
-            BlockiversePlayerStorage.DeleteKey(key);
-
-            try
-            {
-                // Negative control: a frontend with no controller-mapping screen stays on title.
-                (BlockiverseMenuController bareController, _) = CreateController();
-                StartBehaviour(bareController);
-                Assert.That(bareController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen),
-                    "Without a registered controller-mapping screen the first-run route must stay inert.");
-
-                (BlockiverseMenuController controller, UiToolkitMenuHost host) = CreateHostedController();
-                Assert.That(HostRegisters(host, MenuActions.ControllerMappingScreen), Is.True,
-                    "Fixture no longer registers the controller-mapping screen.");
-
-                StartBehaviour(controller);
-
-                Assert.That(controller.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.ControllerMappingScreen));
-                Assert.That(controller.Router.ScreenDepth, Is.EqualTo(1),
-                    "On first launch the mapping screen IS the root; the title menu must not sit under it as a poppable route.");
-
-                BlockiversePlayerStorage.SetInt(key, 1);
-
-                (BlockiverseMenuController seenController, _) = CreateHostedController();
-                StartBehaviour(seenController);
-
-                Assert.That(seenController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
-            }
-            finally
-            {
-                BlockiversePlayerStorage.DeleteKey(key);
-            }
-        }
-
-        static bool HostRegisters(UiToolkitMenuHost host, string screenId)
-        {
-            foreach ((string id, UiToolkitScreenController _) in host.Screens)
-                if (string.Equals(id, screenId, StringComparison.Ordinal))
-                    return true;
-
-            return false;
-        }
-
-        // The host discovers its screens in Awake, which EditMode never runs, so the discovery
-        // pass is invoked directly. It is idempotent (it clears its own lists first), so this is
-        // safe whether or not the editor happened to run Awake.
-        (BlockiverseMenuController controller, UiToolkitMenuHost host) CreateHostedController()
-        {
-            GameObject rig = CreateRoot("Hosted Rig");
-            BlockiverseMenuController controller = rig.AddComponent<BlockiverseMenuController>();
-
-            GameObject hostObject = CreateRoot("Menu Host");
-            UiToolkitMenuHost host = hostObject.AddComponent<UiToolkitMenuHost>();
-            GameObject screenObject = new("Controller Mapping Screen");
-            screenObject.transform.SetParent(hostObject.transform, false);
-            screenObject.AddComponent<ControllerMappingScreenController>();
-
-            MethodInfo discover = typeof(UiToolkitMenuHost)
-                .GetMethod("DiscoverScreens", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(discover, Is.Not.Null, "UiToolkitMenuHost must expose DiscoverScreens for this fixture.");
-            discover.Invoke(host, null);
-
-            host.Configure(controller);
-            controller.RegisterFrontend(host);
-            return (controller, host);
         }
     }
 }

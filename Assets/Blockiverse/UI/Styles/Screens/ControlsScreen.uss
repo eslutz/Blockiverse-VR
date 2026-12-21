@@ -1,10 +1,51 @@
-/*
- * ControlsScreen — screen-specific layout only; all look comes from Tokens/Base.
- *
- * Same wrapping opt-in as ControllerMappingScreen.uss: the runtime-assigned mapping copy has
- * lines near the 760 px panel width at body size, and labels do not soft-wrap by default.
- */
+.hs-screen__header, #bv-controls-body, .guide-card, .guide-verb {
+    flex-direction: row;
+    align-items: center;
+}
 
+.hs-screen__header { justify-content: space-between; }
+.hs-screen__header > .hs-button { min-height: 76px; min-width: 168px; }
 #bv-controls-body {
+    flex-grow: 1;
+    justify-content: center;
+}
+
+.guide-card {
+    width: 49%;
+    height: 424px;
+    border-radius: var(--hs-radius);
+    background-color: var(--hs-control);
+    margin: 0 6px;
+    padding-right: 13px;
+}
+
+.guide-card-wide { width: 78%; }
+.guide-controller { width: 182px; height: 320px; flex-shrink: 0; }
+.guide-legend { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.guide-legend Label { font-size: 25px; color: var(--hs-ink); white-space: normal; margin: 3px 0; }
+.guide-legend .guide-heading {
+    font-size: 32px;
+    -unity-font-style: bold;
+    margin-bottom: 10px;
+}
+
+.guide-verb { margin: 1px 0; }
+.guide-icon { width: 26px; height: 26px; margin-right: 6px; color: var(--hs-accent); }
+.guide-letter {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    font-size: 27px;
+    color: rgb(39, 52, 53);
+}
+
+.hs-body {
     white-space: normal;
+    font-size: 26px;
+    -unity-text-align: middle-center;
+    margin: 2px;
 }

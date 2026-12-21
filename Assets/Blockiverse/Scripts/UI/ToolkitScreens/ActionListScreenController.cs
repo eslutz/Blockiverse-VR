@@ -73,7 +73,6 @@ namespace Blockiverse.UI
                 {
                     MenuActions.TitleContinue or MenuActions.DeathRespawnBedroll
                         or MenuActions.DeathRespawnWorldSpawn => BlockiverseAudioCue.UiConfirm,
-                    MenuActions.SettingsToggleDebugOverlay => BlockiverseAudioCue.UiSetting,
                     MenuActions.PauseResume or MenuActions.SettingsClose => BlockiverseAudioCue.UiCancel,
                     _ => BlockiverseAudioCue.UiSelect
                 });

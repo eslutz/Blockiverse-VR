@@ -26,12 +26,13 @@ namespace Blockiverse.VR
 
             if (comfortSettings == null ||
                 BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.DominantHandPrefsKey) ||
+                BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.SwapSticksPrefsKey) ||
                 !TryResolveSystemDominantHand(out BlockiverseControllerRole dominantHand))
             {
                 return false;
             }
 
-            comfortSettings.DominantHand = dominantHand;
+            comfortSettings.SwapSticks = dominantHand == BlockiverseControllerRole.Left;
             return true;
         }
 

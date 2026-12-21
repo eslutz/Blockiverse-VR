@@ -806,11 +806,8 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             EditorUtility.SetDirty(rendererData);
         }
 
-        // A world-space panel is about a metre from the eye. Primed water depth
-        // can cut through the hotbar when the viewer is just above the surface.
-        // Route the interaction layer's transparent queue through one native pass
-        // on the eye camera. Terrain on this layer is opaque, and all fluids and
-        // passable geometry stay on their own layers with normal depth testing.
+        // One final transparent pass for all documents and both pointers. Separating
+        // the UI physics layer from world geometry must not split the rendering order.
         static void ConfigureWorldSpaceUiPass(UniversalRendererData renderer)
         {
             const string label = "Blockiverse World UI";
@@ -839,7 +836,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
 
             // Remove this layer from the standard transparent pass. Drawing the
             // same text twice makes thin strokes look heavy and costs extra fills.
-            renderer.transparentLayerMask = renderer.transparentLayerMask.value & ~BlockiverseProject.InteractionLayerMask;
+            renderer.transparentLayerMask = renderer.transparentLayerMask.value & ~BlockiverseProject.WorldUiRenderMask;
             feature.settings = new RenderObjects.RenderObjectsSettings
             {
                 passTag = label,
@@ -847,7 +844,7 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
                 Event = RenderPassEvent.AfterRenderingTransparents,
                 filterSettings = new RenderObjects.FilterSettings
                 {
-                    LayerMask = BlockiverseProject.InteractionLayerMask,
+                    LayerMask = BlockiverseProject.WorldUiRenderMask,
                     RenderQueueType = RenderQueueType.Transparent
                 },
                 overrideDepthState = true,
@@ -1345,21 +1342,20 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
             map.AddAction(BlockiverseInputActionNames.Rotation, InputActionType.PassThrough, $"{controllerPath}/deviceRotation", expectedControlLayout: "Quaternion");
             map.AddAction(BlockiverseInputActionNames.IsTracked, InputActionType.Button, $"{controllerPath}/isTracked");
             map.AddAction(BlockiverseInputActionNames.TrackingState, InputActionType.PassThrough, $"{controllerPath}/trackingState", expectedControlLayout: "Integer");
-            map.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, $"{controllerPath}/triggerPressed");
-            map.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, $"{controllerPath}/gripPressed");
-            map.AddAction(BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, $"{controllerPath}/primaryButton");
-            map.AddAction(BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, $"{controllerPath}/secondaryButton");
+            map.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Use}");
+            map.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Take}");
+            map.AddAction(BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Primary}");
+            map.AddAction(BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Secondary}");
 
-            map.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, $"{controllerPath}/triggerPressed");
-            map.AddAction(BlockiverseInputActionNames.UiScroll, InputActionType.PassThrough, $"{controllerPath}/thumbstick", expectedControlLayout: "Vector2");
+            map.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Use}");
+            map.AddAction(BlockiverseInputActionNames.UiScroll, InputActionType.PassThrough, $"{controllerPath}/{ControllerScheme.Axis}", expectedControlLayout: "Vector2");
             map.AddAction(BlockiverseInputActionNames.HapticDevice, InputActionType.PassThrough, $"{controllerPath}/*");
             InputAction move = map.AddAction(BlockiverseInputActionNames.Move, InputActionType.PassThrough, expectedControlLayout: "Vector2");
-            move.AddBinding($"{controllerPath}/thumbstick", processors: StickDeadzoneProcessor);
+            move.AddBinding($"{controllerPath}/{ControllerScheme.Axis}", processors: StickDeadzoneProcessor);
             InputAction turn = map.AddAction(BlockiverseInputActionNames.Turn, InputActionType.PassThrough, expectedControlLayout: "Vector2");
-            turn.AddBinding($"{controllerPath}/thumbstick", processors: StickDeadzoneProcessor);
-            map.AddAction(BlockiverseInputActionNames.Sprint, InputActionType.Button, $"{controllerPath}/thumbstickClicked");
-            map.AddAction(BlockiverseInputActionNames.Crouch, InputActionType.Button, $"{controllerPath}/secondaryButton");
-            map.AddAction(BlockiverseInputActionNames.BlockEditingToggle, InputActionType.Button, $"{controllerPath}/thumbstickClicked");
+            turn.AddBinding($"{controllerPath}/{ControllerScheme.Axis}", processors: StickDeadzoneProcessor);
+            map.AddAction(BlockiverseInputActionNames.Sprint, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Click}");
+            map.AddAction(BlockiverseInputActionNames.Crouch, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Secondary}");
             AddThumbstickYComposite(map.AddAction(BlockiverseInputActionNames.TeleportMode, InputActionType.Button), controllerPath);
             AddThumbstickYComposite(map.AddAction(BlockiverseInputActionNames.TeleportSelect, InputActionType.Button), controllerPath);
         }
@@ -1367,7 +1363,7 @@ UnityEngine.XR.OpenXR.Features.OpenXRFeature feature =
         static void AddGameplayMap(InputActionAsset asset)
         {
             InputActionMap map = asset.AddActionMap(BlockiverseInputActionNames.GameplayMap);
-            map.AddAction(BlockiverseInputActionNames.Menu, InputActionType.Button, "<XRController>{LeftHand}/menuButton");
+            map.AddAction(BlockiverseInputActionNames.Menu, InputActionType.Button, "<XRController>{LeftHand}/" + ControllerScheme.Menu);
         }
 
         static XRGeneralSettings EnsureXrGeneralSettings(BuildTargetGroup targetGroup)

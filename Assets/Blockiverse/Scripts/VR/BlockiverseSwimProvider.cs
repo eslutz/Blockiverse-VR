@@ -2,7 +2,6 @@ using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Voxel;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Comfort;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
@@ -118,17 +117,8 @@ namespace Blockiverse.VR
         // aid that silently stops engaging is invisible until someone feels sick.
         public bool VignetteEngaged => vignetteEngaged;
 
-        bool PassiveSinkEnabled =>
-            inputRig == null || inputRig.ComfortSettings == null || inputRig.ComfortSettings.SwimPassiveSinkEnabled;
-
-        // Passive descent is motion the player did not ask for, so it gets the same tunneling
-        // vignette that driven vertical motion does -- that aid is a large part of why defaulting
-        // to negative buoyancy is defensible at all.
-        bool VignetteBoostEnabled =>
-            inputRig == null || inputRig.ComfortSettings == null || inputRig.ComfortSettings.SwimVignetteBoost;
-
-        bool ClimbOutEnabled =>
-            inputRig == null || inputRig.ComfortSettings == null || inputRig.ComfortSettings.SwimClimbOutEnabled;
+        bool ClimbOutEnabled => inputRig != null && inputRig.ComfortSettings != null &&
+            inputRig.ComfortSettings.LocomotionMode == BlockiverseLocomotionMode.Glide;
 
         public void ConfigureVignette(TunnelingVignetteController controller)
         {
@@ -252,7 +242,6 @@ namespace Blockiverse.VR
             float target = BlockiverseSwimMotion.ResolveVerticalTarget(
                 riseHeld: ReadRiseHeld(),
                 sinkHeld: ReadSinkHeld(),
-                passiveSinkEnabled: PassiveSinkEnabled,
                 bodySubmerged: Submersion.BodySubmerged,
                 family: Submersion.Family);
 
@@ -415,7 +404,7 @@ namespace Blockiverse.VR
             if (vignetteController == null)
                 return;
 
-            bool wanted = moving && VignetteBoostEnabled;
+            bool wanted = moving;
 
             if (wanted == vignetteEngaged)
                 return;
@@ -534,30 +523,9 @@ namespace Blockiverse.VR
             return true;
         }
 
-        // Reads the jump ACTION, not jumpProvider.enabled. Jump is gated by locomotion mode, so a
-        // teleport-mode player who ends up submerged would otherwise be able to swim down and not
-        // up while passive sink pulled them deeper -- an inescapable underwater state in the
-        // comfort locomotion mode. The jump provider itself stays disabled while swimming, because
-        // a real jump underwater is still meaningless.
-        bool ReadRiseHeld()
-        {
-            if (inputRig == null)
-                return false;
-
-            InputAction jumpAction = inputRig.ResolveJumpActionForCurrentControls();
-
-            return jumpAction != null && jumpAction.IsPressed();
-        }
-
-        // Crouch's only meaning underwater is "descend"; the rig skips the capsule shrink and the
-        // camera drop while swimming.
-        //
-        // Read the button RAW, symmetrically with ReadRiseHeld above. Going through CrouchActive
-        // meant that a player with the crouch-toggle comfort setting on got a latched state a tap
-        // flips, not a hold — so descent stuttered or stalled while ascent, which reads its action
-        // directly, ran continuously. That asymmetry is what Eric felt as "up is much faster than
-        // down", and it is NOT the speeds: the ruleset makes sink 1.2 m/s against rise 1.0 m/s, so
-        // the constants say descent should be the quicker of the two.
+        // Swimming shares the rig's two held inputs. Jumps and crouch latching
+        // are disabled independently while the body is in the water.
+        bool ReadRiseHeld() => inputRig != null && inputRig.UpHeld;
         bool ReadSinkHeld() => inputRig != null && inputRig.CrouchHeldRaw;
 
         void ResolveDependencies()

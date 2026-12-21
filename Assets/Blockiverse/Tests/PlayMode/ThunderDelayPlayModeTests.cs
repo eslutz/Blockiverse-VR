@@ -67,7 +67,7 @@ namespace Blockiverse.Tests.PlayMode
         {
             var (controller, played) = CreateController();
             var settings = objectsToDestroy[0].GetComponent<BlockiverseFeedbackSettings>();
-            settings.WeatherVolume = 1f;
+            settings.WorldVolume = 1f;
             controller.QueueThunder(2f);
             controller.QueueThunder(43f);
             float deadline = Time.realtimeSinceStartup + 3f;
@@ -82,11 +82,11 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(far.volume, Is.GreaterThan(0f));
             float nearVolume = near.volume;
             float farVolume = far.volume;
-            settings.WeatherVolume = .25f;
+            settings.WorldVolume = .25f;
             yield return null;
             Assert.That(near.volume, Is.EqualTo(nearVolume * .25f).Within(.001f));
             Assert.That(far.volume, Is.EqualTo(farVolume * .25f).Within(.001f));
-            settings.WeatherVolume = 0f;
+            settings.WorldVolume = 0f;
             yield return null;
             Assert.That(near.volume + far.volume, Is.Zero);
             Assert.That(near.mute && far.mute, Is.True);

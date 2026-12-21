@@ -14,13 +14,6 @@ namespace Blockiverse.UI
         bool inPerson, expanded, positioned;
         BoxCollider visitCollider;
         Vector3 fullSize;
-        int? journalLayer;
-
-        void UseVisitLayer()
-        {
-            journalLayer ??= gameObject.layer;
-            gameObject.layer = Blockiverse.Core.BlockiverseProject.ConversationLayerIndex;
-        }
         WorldSpaceUiPlacementController visitPlacement;
 
         void StartMeeting(int id)
@@ -28,7 +21,6 @@ namespace Blockiverse.UI
             if (inPerson) return;
             focus = id;
             inPerson = true;
-            UseVisitLayer();
             asking = false;
             visitIdentity = System.Guid.NewGuid();
             lastStory = null;
@@ -63,8 +55,6 @@ namespace Blockiverse.UI
 
         void RestoreJournal()
         {
-            if (journalLayer.HasValue) gameObject.layer = journalLayer.Value;
-            journalLayer = null;
             if (!inPerson) return;
             inPerson = positioned = false;
             pendingQuestion?.Cancel();

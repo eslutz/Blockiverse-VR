@@ -236,114 +236,19 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             Assert.That(rebuilt.Q<Label>("bv-debug-session").text, Is.Not.Empty);
         }
 
-        // ── Settings row ─────────────────────────────────────────────────────
-
         [Test]
-        public void SettingsListCarriesTheDebugToggle()
+        public void DevelopmentToggleReflectsCurrentValueAcrossRebinds()
         {
-            IReadOnlyList<MenuAction> off = MenuActions.Settings(debugOverlayEnabled: false);
-
-            Assert.That(off.Any(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay), Is.True,
-                "The settings list has no debug-overlay row.");
-
-            // Close stays last: it is the way out, and a row appended after it would put the exit
-            // in the middle of the list.
-            Assert.That(off[^1].ActionId, Is.EqualTo(MenuActions.SettingsClose));
-        }
-
-        // DISPATCHES the action through the menu controller, rather than asserting the pure
-        // MenuActions.Settings(bool) factory in isolation.
-        //
-        // The two tests below check only that the factory produces a row. That row could be wired
-        // to nothing at all — no case in HandleAction, no setting written — and they would both
-        // still pass. This is the test that fails if the toggle is unplugged.
-        [Test]
-        public void DispatchingTheToggleActionFlipsThePersistedSetting()
-        {
-            var rig = new GameObject("Menu Rig");
-            objectsToDestroy.Add(rig);
-            var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            // HandleAction returns immediately while router is null, and the router is created by
-            // RegisterFrontend. Without this the dispatch below is a no-op and the test fails
-            // claiming the row is unwired when it is only unrouted.
-            controller.RegisterFrontend(new InertFrontend());
-
-            BlockiverseComfortSettings settings = CreateSettings();
-            typeof(BlockiverseMenuController)
-                .GetField("comfortSettings", BindingFlags.Instance | BindingFlags.NonPublic)
-                .SetValue(controller, settings);
-
-            Assert.That(settings.DebugOverlayEnabled, Is.False, "must start off");
-
-            MethodInfo handleAction = typeof(BlockiverseMenuController)
-                .GetMethod("HandleAction", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(handleAction, Is.Not.Null,
-                "HandleAction is the dispatch seam this test exists to exercise.");
-
-            handleAction.Invoke(controller, new object[] { MenuActions.SettingsToggleDebugOverlay });
-            Assert.That(settings.DebugOverlayEnabled, Is.True,
-                "dispatching the toggle action did not reach the setting — the row is unwired");
-
-            // Idempotent it is not: the row is a toggle, so a second dispatch must turn it back off.
-            handleAction.Invoke(controller, new object[] { MenuActions.SettingsToggleDebugOverlay });
-            Assert.That(settings.DebugOverlayEnabled, Is.False,
-                "the toggle only worked in one direction");
-        }
-
-        // The label reports the CURRENT state, so it has to differ between the two. Identical
-        // labels would leave the player unable to tell whether the overlay is on without turning
-        // it on.
-        [Test]
-        public void DebugToggleLabelReflectsState()
-        {
-            MenuAction on = MenuActions.Settings(debugOverlayEnabled: true)
-                .First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-            MenuAction off = MenuActions.Settings(debugOverlayEnabled: false)
-                .First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-
-            Assert.That(on.Label, Is.Not.EqualTo(off.Label));
-            Assert.That(on.Label, Does.Contain("On"));
-            Assert.That(off.Label, Does.Contain("Off"));
-        }
-
-        // Flagged by review: the Settings row is populated once by RefreshStaticMenus, which runs
-        // from this controller's own Start/RegisterFrontend — but the persisted flag it reads loads
-        // in a DIFFERENT component's Start (BlockiverseSettingsPersistence), whose ordering relative
-        // to this one is not guaranteed. A save loaded AFTER the first push left the row reading
-        // "Off" while the overlay was actually on, and pressing it then turned the overlay off while
-        // the label — now genuinely matching the flipped value — looked unchanged to the player.
-        [Test]
-        public void OpeningSettingsRebuildsTheRowRatherThanTrustingTheEarlierPush()
-        {
-            var rig = new GameObject("Menu Rig");
-            objectsToDestroy.Add(rig);
-            var controller = rig.AddComponent<BlockiverseMenuController>();
-
-            var frontend = new RecordingFrontend();
-            controller.RegisterFrontend(frontend);
-
-            // The comfort settings object does not exist yet at registration time, so the first
-            // push resolves the setting as absent and reads "Off" — this is the race, reproduced.
-            (string title, IReadOnlyList<MenuAction> actions) firstPush = frontend.Pushed[MenuActions.SettingsScreen];
-            MenuAction firstRow = firstPush.actions.First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-            Assert.That(firstRow.Label, Does.Contain("Off"),
-                "positive control: the race must actually reproduce, or the fix below proves nothing");
-
-            // Now the "other component's Start" runs late and loads a saved on-flag.
-            BlockiverseComfortSettings settings = CreateSettings();
+            var settings = CreateSettings();
+            var controller = CreateScreen<ComfortSettingsScreenController>();
+            controller.ConfigureSettings(settings);
+            var root = AttachFreshTree(controller);
+            controller.SetVisible(true, true);
+            Assert.That(root.Q<Button>("bv-setting-debug").text, Does.Contain("Off"));
             settings.DebugOverlayEnabled = true;
-
-            MethodInfo handleAction = typeof(BlockiverseMenuController)
-                .GetMethod("HandleAction", BindingFlags.Instance | BindingFlags.NonPublic);
-            handleAction.Invoke(controller, new object[] { MenuActions.PauseSettings });
-
-            (string title, IReadOnlyList<MenuAction> actions) secondPush = frontend.Pushed[MenuActions.SettingsScreen];
-            MenuAction secondRow = secondPush.actions.First(a => a.ActionId == MenuActions.SettingsToggleDebugOverlay);
-
-            Assert.That(secondRow.Label, Does.Contain("On"),
-                "opening Settings must rebuild the row from the current setting, not replay the " +
-                "stale push from before the setting finished loading");
+            root = AttachFreshTree(controller);
+            Assert.That(root.Q<Button>("bv-setting-debug").text, Does.Contain("On"));
+            Assert.That(root.Query<Button>("bv-setting-debug").ToList(), Has.Count.EqualTo(1));
         }
 
         [Test]

@@ -8,7 +8,7 @@ namespace Blockiverse.UI
     [UxmlElement]
     public partial class JournalSymbol : VisualElement
     {
-        public enum Mark { Pointer, Heart, Bolt, Pin, Check, Sun, Moon, Drop, Food, Missing, Pack, Journal, Menu, Blocks, Tools }
+        public enum Mark { Pointer, Heart, Bolt, Pin, Check, Sun, Moon, Drop, Food, Missing, Pack, Journal, Menu, Blocks, Tools, Trigger, Grip }
 
         Mark symbol;
 
@@ -127,6 +127,17 @@ namespace Blockiverse.UI
                     pen.MoveTo(Point(3, 21)); pen.LineTo(Point(17, 7));
                     pen.MoveTo(Point(9, 3)); pen.LineTo(Point(15, 3)); pen.LineTo(Point(21, 9));
                     pen.LineTo(Point(21, 15)); pen.Stroke(); return;
+                case Mark.Trigger:
+                    pen.MoveTo(Point(3, 4)); pen.LineTo(Point(21, 4)); pen.LineTo(Point(21, 9));
+                    pen.BezierCurveTo(Point(13, 9), Point(16, 20), Point(7, 21));
+                    pen.LineTo(Point(7, 17)); pen.BezierCurveTo(Point(11, 12), Point(10, 10), Point(3, 8));
+                    break;
+                case Mark.Grip:
+                    pen.MoveTo(Point(7, 2)); pen.LineTo(Point(17, 4)); pen.LineTo(Point(14, 22));
+                    pen.LineTo(Point(7, 20)); pen.ClosePath(); pen.Stroke();
+                    pen.BeginPath(); pen.MoveTo(Point(19, 7)); pen.LineTo(Point(22, 9));
+                    pen.LineTo(Point(21, 15)); pen.LineTo(Point(18, 16));
+                    break;
                 case Mark.Drop:
                     pen.MoveTo(Point(12, 1));
                     pen.BezierCurveTo(Point(-17, 32), Point(41, 27), Point(12, 1));

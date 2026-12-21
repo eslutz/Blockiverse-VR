@@ -23,3 +23,15 @@
     margin-left: var(--hs-space-2);
     margin-right: var(--hs-space-2);
 }
+
+#bv-confirm-actions.movement-choices {
+    flex-direction: column;
+}
+
+#bv-confirm-actions.movement-choices > .hs-button {
+    white-space: normal;
+    height: 124px;
+    min-height: 124px;
+    font-size: 25px;
+    padding: 6px 14px;
+}

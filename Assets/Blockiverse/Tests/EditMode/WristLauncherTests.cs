@@ -78,6 +78,12 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.CanPoint(Role.Left), Is.False, "Release on a newly appeared button must never select it.");
             menu.Tick(2, Head, Hand(Role.Left), right, false, false, Role.Right, false, scale);
             Assert.That(menu.CanPoint(Role.Left), Is.True);
+            menu.Tick(2.1f, Head, held, right, false, false, Role.Right, false, scale);
+            Assert.That(menu.CanPoint(Role.Left), Is.False, "The wrist must relinquish a hand that starts work.");
+            menu.Tick(2.2f, Head, aimed, right, false, false, Role.Right, false, scale);
+            Assert.That(menu.CanPoint(Role.Left), Is.False, "Finishing over a button is not an intentional entry.");
+            menu.Tick(2.3f, Head, Hand(Role.Left), right, false, false, Role.Right, false, scale);
+            Assert.That(menu.CanPoint(Role.Left), Is.True);
             menu.Tick(3, Head, aimed, right, false, false, Role.Right, true, scale);
             Assert.That(menu.Open, Is.False);
         }

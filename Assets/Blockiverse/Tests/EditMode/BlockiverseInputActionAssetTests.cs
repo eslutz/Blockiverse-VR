@@ -39,7 +39,7 @@ namespace Blockiverse.Tests.EditMode
             AssertControllerActions(asset, BlockiverseInputActionNames.RightHandMap, "RightHand");
             AssertAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Menu, "<XRController>{LeftHand}/menuButton");
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredJumpAction);
-            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
+            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, "Block Editing Toggle");
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Sprint);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Crouch);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredUndoAction);
@@ -56,7 +56,7 @@ namespace Blockiverse.Tests.EditMode
             AssertNoAction(asset, BlockiverseInputActionNames.LeftHandMap, RetiredJumpAction);
             AssertNoAction(asset, BlockiverseInputActionNames.RightHandMap, RetiredJumpAction);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, RetiredJumpAction);
-            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.BlockEditingToggle);
+            AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, "Block Editing Toggle");
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Sprint);
             AssertNoAction(asset, BlockiverseInputActionNames.GameplayMap, BlockiverseInputActionNames.Crouch);
         }
@@ -140,11 +140,8 @@ namespace Blockiverse.Tests.EditMode
             AssertAction(asset, mapName, BlockiverseInputActionNames.PrimaryButton, $"{controllerPath}/primaryButton");
             AssertAction(asset, mapName, BlockiverseInputActionNames.SecondaryButton, $"{controllerPath}/secondaryButton");
             AssertAction(asset, mapName, BlockiverseInputActionNames.Sprint, $"{controllerPath}/thumbstickClicked");
-            // Crouch/swim-down is on B/Y, not the stick click. Both thumbsticks are also bound to
-            // Turn, and clicking a Touch stick deflects it past the deadzone -- so pressing to
-            // descend underwater fired a snap turn instead of descending.
             AssertAction(asset, mapName, BlockiverseInputActionNames.Crouch, $"{controllerPath}/secondaryButton");
-            AssertAction(asset, mapName, BlockiverseInputActionNames.BlockEditingToggle, $"{controllerPath}/thumbstickClicked");
+            AssertNoAction(asset, mapName, "Block Editing Toggle");
         }
 
         static void AssertAction(InputActionAsset asset, string mapName, string actionName, string expectedPath)

@@ -168,7 +168,7 @@ namespace Blockiverse.Gameplay
                     feedback = GetComponent<BlockiverseFeedbackSettings>();
                 bubbleVolume.Configure(headCamera.transform, pool != null ? pool.ParticleMaterial : null, worldManager);
             }
-            bubbleVolume.SetSubmerged(SubmergedBlend, SubmergedFamily, feedback != null && feedback.ReducedParticles);
+            bubbleVolume.SetSubmerged(SubmergedBlend, SubmergedFamily, feedback != null && feedback.ReduceEffects);
         }
 
         public void EmitStroke()
@@ -188,7 +188,7 @@ namespace Blockiverse.Gameplay
         }
 
         bool CanShowRipples => !EyeUnderwater && !BlockiverseRuntimeState.IsGamePaused &&
-            BlockiverseRuntimeState.AllowWorldInput && (feedback == null || !feedback.ReducedParticles);
+            BlockiverseRuntimeState.AllowWorldInput && (feedback == null || !feedback.ReduceEffects);
 
         // Return true even for molten or sheltered cells. A drop is spent
         // when it hits fluid and must never make a second splash on the bed.

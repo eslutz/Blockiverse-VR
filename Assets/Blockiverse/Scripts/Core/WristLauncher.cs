@@ -168,8 +168,12 @@ namespace Blockiverse.Core
 
         void UpdateEntry(ref bool enabled, WristHand sample, Role role)
         {
-            if (!sample.Tracked || (!InFront && Summoner == role)) { enabled = false; return; }
-            if (enabled || sample.Working) return;
+            if (!sample.Tracked || sample.Working || (!InFront && Summoner == role))
+            {
+                enabled = false;
+                return;
+            }
+            if (enabled) return;
             var inv = Quaternion.Inverse(Anchor.rotation);
             Vector3 o = inv * (sample.Aim.origin - Anchor.position), d = inv * sample.Aim.direction;
             if (d.z <= .001f || o.z >= 0) { enabled = true; return; }

@@ -120,7 +120,7 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(typeof(TitleScreenController), MenuActions.TitleScreen, 900, 576)]
         [TestCase(typeof(PauseScreenController), MenuActions.PauseScreen, 900, 650)]
         [TestCase(typeof(DeathScreenController), MenuActions.DeathScreen, 670, 420)]
-        [TestCase(typeof(SettingsHubScreenController), MenuActions.SettingsScreen, 670, 660)]
+        [TestCase(typeof(ComfortSettingsScreenController), MenuActions.SettingsScreen, 1160, 808)]
         public void ScreenAttributesDeclareTheCanonicalRoutesAndDocuments(
             Type controllerType, string expectedScreenId, int expectedWidth, int expectedHeight)
         {
@@ -266,27 +266,19 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void SettingsHubScreenRendersTheHubListAndOpensTheComfortScreen()
+        public void SettingsIsOneRouteWithPlayAndSoundAndOneBackAction()
         {
-            (BlockiverseMenuController menuController, UiToolkitMenuHost host) = CreateMenuControllerWithHost();
-            SettingsHubScreenController controller = CreateScreen<SettingsHubScreenController>();
-            VisualElement root = AttachFreshTree(controller);
-            controller.ConfigureHost(host);
-
-            // Settings became a factory when the debug-overlay row started reporting its own state
-            // in its label; the list is captured once here so the assertions compare against the
-            // same instance the screen was given.
-            IReadOnlyList<MenuAction> actions = MenuActions.Settings(debugOverlayEnabled: false);
-            controller.SetActionMenu("Settings", actions);
-
-            List<Button> buttons = root.Query<Button>().ToList();
-            Assert.That(buttons, Has.Count.EqualTo(actions.Count));
-            for (int i = 0; i < actions.Count; i++)
-                Assert.That(buttons[i].text, Is.EqualTo(actions[i].Label));
-
-            controller.PressAction(MenuActions.SettingsOpenComfort);
-
-            Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.ComfortSettingsScreen));
+            var (menu, host) = CreateMenuControllerWithHost();
+            var settings = CreateScreen<ComfortSettingsScreenController>();
+            settings.ConfigureHost(host);
+            var root = AttachFreshTree(settings);
+            menu.DispatchAction(MenuActions.TitleSettings);
+            Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.SettingsScreen));
+            Assert.That(menu.Router.ScreenDepth, Is.EqualTo(2));
+            Assert.That(root.Q<Button>("bv-setting-play"), Is.Not.Null);
+            Assert.That(root.Q<Button>("bv-setting-sound"), Is.Not.Null);
+            settings.RequestClose();
+            Assert.That(menu.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
         }
 
         // The blank status row collapses instead of holding an empty 56px band open under

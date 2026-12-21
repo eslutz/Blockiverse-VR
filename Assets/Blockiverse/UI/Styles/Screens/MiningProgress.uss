@@ -1,40 +1,67 @@
 .mp-root {
     align-items: center;
-    justify-content: center;
+    justify-content: flex-end;
 }
 
-.mp-root.mp-mirror { align-items: flex-start; }
+.mp-root.mp-above { justify-content: flex-start; }
 
 .mp-target {
     display: none;
-    flex-direction: row;
     align-items: center;
-    padding: 8px 16px;
+    justify-content: center;
+    background-color: rgba(22, 38, 39, 0.95);
+    border-color: rgba(213, 237, 209, 0.8);
+    border-width: 2px;
+    border-radius: 22px;
+    height: 118px;
+    padding: 6px 14px;
     max-width: 100%;
+    min-width: 186px;
 }
 
-.mp-icon {
-    width: 56px;
-    height: 56px;
-    margin-right: 12px;
-    -unity-background-scale-mode: scale-to-fit;
-}
-
-.mp-detail {
-    min-width: 172px;
+.mp-target Label {
+    font-size: 29px;
+    color: rgb(250, 248, 224);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin: 0;
+    padding: 0;
     flex-shrink: 1;
 }
 
-.mp-body { display: none; }
-.mp-bar {
-    height: 12px;
-    margin-top: var(--hs-space-1);
-    overflow: hidden;
-    border-radius: 6px;
+.mp-target .mp-name {
+    font-size: 34px;
+    max-width: 384px;
+    height: 46px;
 }
 
-.mp-fill {
-    background-color: var(--hs-accent);
-    height: 100%;
-    width: 0%;
+.mp-target .mp-compact { font-size: 24px; }
+.mp-target .mp-small { font-size: 22px; }
+
+.mp-row, .mp-verb {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    flex-shrink: 1;
+    height: 48px;
+}
+
+#bv-grip { margin-left: 12px; }
+#bv-reason { color: rgb(255, 213, 135); }
+
+.mp-button {
+    color: rgb(159, 238, 197);
+    width: 29px;
+    height: 29px;
+    margin-right: 5px;
+    flex-shrink: 0;
+}
+
+#bv-mining-ring {
+    width: 44px;
+    height: 44px;
+    margin-right: 10px;
 }

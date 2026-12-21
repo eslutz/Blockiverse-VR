@@ -3,47 +3,25 @@ using NUnit.Framework;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Double-tap flight toggling has regressed twice: once by never arming the double-tap while
-    // flying (could enter but never exit), once by depending on release edges that do not fire
-    // reliably on device (could not enter at all). These pin the decision rules.
     public sealed class BlockiverseCreativeFlightToggleEditModeTests
     {
-        [Test]
-        public void QuickPressIsATapAndAHoldIsNot()
+        [TestCase(false, true, false, 2, true, false, false)]
+        [TestCase(false, false, false, .149, true, false, false)]
+        [TestCase(false, false, false, .151, true, false, true)]
+        [TestCase(false, false, false, 5, true, false, true)]
+        [TestCase(false, false, false, 5, false, false, false)]
+        [TestCase(false, false, true, 5, true, false, false)]
+        [TestCase(true, true, false, 0, false, false, true)]
+        [TestCase(true, false, false, 5, true, false, true)]
+        [TestCase(true, false, false, 5, false, true, true)]
+        [TestCase(true, true, false, 0, false, true, false)]
+        public void TakeOffRequiresAnAirbornePressAndLandingRequiresDescent(bool flying, bool ground, bool wet,
+            double elapsed, bool up, bool down, bool expected)
         {
-            Assert.That(BlockiverseCreativeFlightController.IsTapPress(0.05f), Is.True);
-            Assert.That(BlockiverseCreativeFlightController.IsTapPress(0.20f), Is.True);
-            Assert.That(BlockiverseCreativeFlightController.IsTapPress(0.6f), Is.False,
-                "Holding the button is how the player flies; it must never count as a tap.");
-            Assert.That(BlockiverseCreativeFlightController.IsTapPress(float.MaxValue), Is.False);
+            Assert.That(BlockiverseCreativeFlightController.FlightRequested(flying, ground, wet, elapsed,
+                up, down), Is.EqualTo(expected));
         }
 
-        [Test]
-        public void SecondQuickTapCompletesTheDoubleTap()
-        {
-            Assert.That(
-                BlockiverseCreativeFlightController.CompletesDoubleTap(previousPressWasTap: true, secondsSincePreviousPress: 0.15f),
-                Is.True,
-                "Two quick taps toggle flight — both to enter and to exit.");
-        }
-
-        [Test]
-        public void SlowSecondTapDoesNotToggle()
-        {
-            Assert.That(
-                BlockiverseCreativeFlightController.CompletesDoubleTap(previousPressWasTap: true, secondsSincePreviousPress: 1.5f),
-                Is.False);
-        }
-
-        [Test]
-        public void PressFollowingAHoldNeverToggles()
-        {
-            // The regression that switched flight off mid-air: bursts of hold-to-fly must not
-            // chain into a double-tap.
-            Assert.That(
-                BlockiverseCreativeFlightController.CompletesDoubleTap(previousPressWasTap: false, secondsSincePreviousPress: 0.05f),
-                Is.False);
-        }
         [Test]
         public void FlightCruisesAtTheLandSprintSpeedAndSprintsFasterStill()
         {
@@ -85,17 +63,17 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo(BlockiverseInputRig.ResolveSprintMoveSpeed(baseSpeed, sprintActive: true)).Within(1e-4f));
         }
 
-        [Test]
-        public void FlightSpeedScalesWithTheComfortMoveSpeedSetting()
+        [TestCase(1.4f, 2.8f)]
+        [TestCase(1.8f, 3.96f)]
+        [TestCase(2.4f, 4.8f)]
+        public void FlightAndVerticalSpeedFollowTheSelectedPace(float walk, float cruise)
         {
-            // Derived from the comfort-adjusted base, so a player who slowed movement down for
-            // comfort keeps that in the air rather than being flung about by a fixed constant.
-            float slow = BlockiverseInputRig.ResolveHorizontalMoveSpeed(
-                1.0f, sprintActive: false, flightActive: true);
-            float fast = BlockiverseInputRig.ResolveHorizontalMoveSpeed(
-                2.0f, sprintActive: false, flightActive: true);
-
-            Assert.That(fast, Is.EqualTo(slow * 2.0f).Within(1e-4f));
+            Assert.That(BlockiverseInputRig.ResolveHorizontalMoveSpeed(walk, false, true), Is.EqualTo(cruise));
+            Assert.That(BlockiverseInputRig.ResolveHorizontalMoveSpeed(walk, true, true), Is.EqualTo(2 * cruise));
+            Assert.That(BlockiverseCreativeFlightController.ResolveVerticalTarget(true, false, false, walk),
+                Is.EqualTo(cruise));
+            Assert.That(BlockiverseCreativeFlightController.ResolveVerticalTarget(false, true, true, walk),
+                Is.EqualTo(-2 * cruise));
         }
 
     }

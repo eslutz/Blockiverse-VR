@@ -369,7 +369,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(bubbles.LiveCount, Is.GreaterThan(before));
             Assert.That(bubbles.GetComponent<ParticleSystem>().main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
 
-            settings.ReducedParticles = true;
+            settings.ReduceEffects = true;
             yield return new WaitForSeconds(.4f);
             Assert.That(bubbles.CurrentEmissionRate, Is.InRange(.1f, BlockiverseBubbleVolume.MaxBubblesPerSecond * .30f));
             before = bubbles.LiveCount;
@@ -510,12 +510,12 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(lights.CarriedLight, Is.SameAs(portable));
                 Assert.That(view.RippleCount, Is.EqualTo(3));
-                settings.ReducedParticles = true;
+                settings.ReduceEffects = true;
                 Place(lamp, 5.75f);
                 yield return null;
                 Assert.That(lights.CarriedLight, Is.SameAs(portable));
                 Assert.That(view.RippleCount, Is.Zero);
-                settings.ReducedParticles = false;
+                settings.ReduceEffects = false;
                 Place(lamp, 6.2f, false);
                 yield return null;
                 Place(lamp, 5.9f, false);
@@ -596,11 +596,11 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(view.RippleCount, Is.EqualTo(2), "Rain reached a roofed pool.");
                 view.EmitSurfaceContact(fresh);
                 Assert.That(view.RippleCount, Is.EqualTo(3), "A step can still disturb water under a roof.");
-                settings.ReducedParticles = true;
+                settings.ReduceEffects = true;
                 yield return null;
                 view.EmitSurfaceContact(brine);
                 Assert.That(view.RippleCount, Is.Zero);
-                settings.ReducedParticles = false;
+                settings.ReduceEffects = false;
                 view.EmitSurfaceContact(brine);
                 Assert.That(view.RippleCount, Is.EqualTo(1));
                 yield return new WaitForSeconds(.6f);

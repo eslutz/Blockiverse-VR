@@ -883,10 +883,7 @@ namespace Blockiverse.Editor
 
             XRUIInputModule inputModule = EnsureComponent<XRUIInputModule>(eventSystemObject);
             EnsureInputActions();
-            BlockiverseXrUiInputConfigurator.Configure(
-                inputModule,
-                LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.UiPress),
-                LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.UiScroll));
+            BlockiverseXrUiInputConfigurator.Configure(inputModule);
 
             EnsureXrInteractionManager(scene);
 

@@ -183,7 +183,7 @@ namespace Blockiverse.Gameplay
 
         void PlaceBubble(Vector3 head)
         {
-            bool show = speechSettings == null || speechSettings.NpcCaptionBubbles;
+            bool show = speechSettings == null || speechSettings.CaptionPercent > 0;
             if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
             if (!show) return;
             Vector3 bottom = head + Vector3.up * .285f;

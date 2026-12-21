@@ -14,12 +14,14 @@ namespace Blockiverse.Gameplay
         NothingToRedo,
         NothingToReplace,
         IncompleteFixture,
+        Pending,
+        Unavailable,
+        Conflict,
     }
 
     public sealed class WorldEditService
     {
-        readonly List<BlockChange[]> undoHistory = new();
-        readonly List<BlockChange[]> redoHistory = new();
+        public CreativeEditHistory History { get; } = new();
 
         BlockId[] clipboard;
         int clipboardWidth;
@@ -27,13 +29,12 @@ namespace Blockiverse.Gameplay
         int clipboardDepth;
 
         public bool HasClipboard => clipboard != null;
-        public int UndoCount => undoHistory.Count;
-        public int RedoCount => redoHistory.Count;
+        public int UndoCount => History.UndoCount;
+        public int RedoCount => History.RedoCount;
 
         public void Reset()
         {
-            undoHistory.Clear();
-            redoHistory.Clear();
+            History.Clear();
             clipboard = null;
             clipboardWidth = 0;
             clipboardHeight = 0;
@@ -162,53 +163,23 @@ namespace Blockiverse.Gameplay
             return ApplyRegion(world, changes);
         }
 
-        public WorldEditResult Undo(VoxelWorld world)
+        public WorldEditResult Undo(VoxelWorld world) => History.Replay(world, true, null, true);
+        public WorldEditResult Redo(VoxelWorld world) => History.Replay(world, false, null, true);
+
+        internal static WorldEditResult ReplayRegion(VoxelWorld world, BlockChange[] changes, bool undo)
         {
-            if (world == null) throw new ArgumentNullException(nameof(world));
-
-            if (undoHistory.Count == 0)
-                return WorldEditResult.NothingToUndo;
-
-            BlockChange[] changes = undoHistory[undoHistory.Count - 1];
             if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
-            if (!PreservesPairs(world, changes, undo: true)) return WorldEditResult.IncompleteFixture;
-            undoHistory.RemoveAt(undoHistory.Count - 1);
-
-            for (int i = changes.Length - 1; i >= 0; i--)
-                world.SetBlock(changes[i].Position, changes[i].PreviousBlock);
-
-            redoHistory.Add(changes);
+            if (!PreservesPairs(world, changes, undo)) return WorldEditResult.IncompleteFixture;
+            // Check every cell first, so a conflict cannot leave a half-applied selection.
+            foreach (var change in changes)
+                if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock))
+                    return WorldEditResult.Conflict;
+            for (int i = 0; i < changes.Length; ++i)
+            {
+                var edit = changes[undo ? changes.Length - 1 - i : i];
+                world.SetBlock(edit.Position, undo ? edit.PreviousBlock : edit.NewBlock);
+            }
             return WorldEditResult.Success;
-        }
-
-        public WorldEditResult Redo(VoxelWorld world)
-        {
-            if (world == null) throw new ArgumentNullException(nameof(world));
-
-            if (redoHistory.Count == 0)
-                return WorldEditResult.NothingToRedo;
-
-            BlockChange[] changes = redoHistory[redoHistory.Count - 1];
-            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
-            if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
-            redoHistory.RemoveAt(redoHistory.Count - 1);
-
-            for (int i = 0; i < changes.Length; i++)
-                world.SetBlock(changes[i].Position, changes[i].NewBlock);
-
-            if (undoHistory.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                undoHistory.RemoveAt(0);
-            undoHistory.Add(changes);
-            return WorldEditResult.Success;
-        }
-
-        void PushUndo(List<BlockChange> changes)
-        {
-            if (undoHistory.Count >= GameModeConstants.CreativeUndoHistoryLimit)
-                undoHistory.RemoveAt(0);
-
-            undoHistory.Add(changes.ToArray());
-            redoHistory.Clear();
         }
 
         // In offline Creative the region editor writes raw cells. Plan the entire
@@ -222,9 +193,10 @@ namespace Blockiverse.Gameplay
 
         WorldEditResult ApplyRegion(VoxelWorld world, List<BlockChange> changes)
         {
+            if (History.Waiting) return WorldEditResult.Pending;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
             foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
-            PushUndo(changes);
+            History.RecordRegion(changes.ToArray());
             return WorldEditResult.Success;
         }
 
@@ -266,14 +238,19 @@ namespace Blockiverse.Gameplay
 
         static int ComputeVolume(BlockPosition min, BlockPosition max)
         {
-            return (max.X - min.X + 1) * (max.Y - min.Y + 1) * (max.Z - min.Z + 1);
+            // Live selections can span distant streamed columns. Reject a large
+            // volume before multiplying the dimensions as 32-bit integers.
+            long width = (long)max.X - min.X + 1, height = (long)max.Y - min.Y + 1, depth = (long)max.Z - min.Z + 1;
+            if (width <= 0 || height <= 0 || depth <= 0 || width > int.MaxValue / height ||
+                width * height > int.MaxValue / depth) return int.MaxValue;
+            return (int)(width * height * depth);
         }
 
         // ADR 0013: in a streamed world two loaded corners say nothing about the columns between
         // them, so check one cell in every column the region crosses. Columns are 16 blocks wide.
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {
-            if (!world.Contains(min) || !world.Contains(max)) return false;
+            if (ComputeVolume(min, max) == int.MaxValue || !world.Contains(min) || !world.Contains(max)) return false;
             for (int cz = min.Z >> 4; cz <= max.Z >> 4; cz++)
             for (int cx = min.X >> 4; cx <= max.X >> 4; cx++)
             {

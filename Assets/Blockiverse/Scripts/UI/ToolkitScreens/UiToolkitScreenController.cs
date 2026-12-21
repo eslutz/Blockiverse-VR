@@ -180,6 +180,7 @@ namespace Blockiverse.UI
             acceptsInput = acceptsInputNow && value;
             if (!acceptsInput)
             {
+                if (MenuController != null) MenuController.Scroll.Clear(this);
                 slotNames?.Clear();
                 sliderFeedback?.Clear();
             }
@@ -367,12 +368,25 @@ namespace Blockiverse.UI
             clicked.focusController?.focusedElement?.Blur();
         }
 
+        void OnListOver(PointerOverEvent evt)
+        {
+            if (acceptsInput && MenuController != null)
+                MenuController.Scroll.Over(this, evt.pointerId, evt.target as VisualElement);
+        }
+
+        void OnListOut(PointerOutEvent evt)
+        {
+            if (MenuController != null) MenuController.Scroll.Out(this, evt.pointerId);
+        }
+
         void AttachTo(VisualElement root)
         {
             UnregisterIfRegistered();
 
             documentRoot = root;
             documentRoot.RegisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
+            documentRoot.RegisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
+            documentRoot.RegisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
             documentRoot.RegisterCallback<FocusInEvent>(OnFieldFocusIn);
             documentRoot.RegisterCallback<FocusOutEvent>(OnFieldFocusOut);
             foreach (TextField field in documentRoot.Query<TextField>().Build())
@@ -415,6 +429,9 @@ namespace Blockiverse.UI
 
             if (documentRoot != null)
             {
+                if (MenuController != null) MenuController.Scroll.Clear(this);
+                documentRoot.UnregisterCallback<PointerOverEvent>(OnListOver, TrickleDown.TrickleDown);
+                documentRoot.UnregisterCallback<PointerOutEvent>(OnListOut, TrickleDown.TrickleDown);
                 documentRoot.UnregisterCallback<ClickEvent>(ClearPointerFocusAfterClick);
                 documentRoot.UnregisterCallback<FocusInEvent>(OnFieldFocusIn);
                 documentRoot.UnregisterCallback<FocusOutEvent>(OnFieldFocusOut);

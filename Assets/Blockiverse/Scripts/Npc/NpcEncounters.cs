@@ -617,15 +617,16 @@ namespace Blockiverse.Npc
 
         NpcResult Strike(NpcActor a, NpcPlayer player, NpcProfile p)
         {
-            if (!a.kind.Hostile() || a.fleeing || a.action == NpcAction.Retreat || LightAt(a.Feet) >= NpcCatalog.Repel)
-                return NpcResult.No("Let it retreat.");
-            if (now < p.nextStrike || Distance2(a.Feet, player.Feet) > 6) return NpcResult.No("Out of reach.");
             int slot = player.EquippedSlot;
-            if (slot < 0 || slot >= player.Bag.HotbarSlotCount) return NpcResult.No("Select a striker.");
-            var gear = player.Bag.GetSlot(slot);
+            ItemStack gear = slot >= 0 && slot < player.Bag.HotbarSlotCount
+                ? player.Bag.GetSlot(slot) : ItemStack.Empty;
+            var refusal = StrikeRules.Check(a.kind.Hostile(), a.fleeing, a.action, LightAt(a.Feet),
+                Distance2(a.Feet, player.Feet), now < p.nextStrike, gear);
+            if (refusal == StrikeRefusal.Retreating) return NpcResult.No("Let it retreat.");
+            if (refusal == StrikeRefusal.NeedsStriker) return NpcResult.No("Select a striker.");
+            if (refusal != StrikeRefusal.None) return NpcResult.No("Out of reach.");
             int power = FieldGear.Power(gear.ItemId);
-            if (power == 0 || gear.Durability < 1) return NpcResult.No("Select a striker.");
-            p.nextStrike = now + 12;
+            p.nextStrike = now + StrikeRules.CooldownTicks;
             FieldGear.Wear(player.Bag, slot);
             a.hp -= power;
             if (a.hp > 0) return NpcResult.Yes("Hit", true);

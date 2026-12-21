@@ -20,11 +20,13 @@ namespace Blockiverse.VR
         public static BlockiverseHapticPattern BlockPlace => new(0.4f, 0.04f);
         public static BlockiverseHapticPattern UiTick => new(0.25f, 0.02f);
         public static BlockiverseHapticPattern UiClick => new(0.34f, 0.035f);
+        public static BlockiverseHapticPattern Pickup => new(.43f, .055f);
         public static BlockiverseHapticPattern CraftSuccess => new(0.28f, 0.04f);
         public static BlockiverseHapticPattern CraftFail => new(0.18f, 0.06f);
         public static BlockiverseHapticPattern PlayerDamage => new(0.35f, 0.08f);
         public static BlockiverseHapticPattern LowHealth => new(0.22f, 0.12f);
         public static BlockiverseHapticPattern PlayerDeath => new(0.5f, 0.12f);
+        public static BlockiverseHapticPattern TeleportRefused => new(.17f, .075f);
         public static BlockiverseHapticPattern TeleportLand => new(0.22f, 0.04f);
         public static BlockiverseHapticPattern SnapTurn => new(0.16f, 0.025f);
 

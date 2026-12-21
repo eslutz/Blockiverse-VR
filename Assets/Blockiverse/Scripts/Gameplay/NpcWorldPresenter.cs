@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Npc;
+using Blockiverse.Voxel;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
@@ -42,6 +43,14 @@ namespace Blockiverse.Gameplay
         float clock;
 
         public int VisibleCount => actors.Count;
+
+        public bool TryAimAtSite(Ray ray, float limit, out UseVerb action, out BlockPosition cell, out Vector3 point)
+        {
+            action = UseVerb.None;
+            cell = default;
+            point = default;
+            return isActiveAndEnabled && marks != null && marks.Aim(ray, limit, out action, out cell, out point);
+        }
 
         public void Bind(CreativeWorldManager context)
         {

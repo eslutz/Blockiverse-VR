@@ -164,10 +164,6 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip[] emberPopClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip quenchClip;
         [SerializeField] AudioClip landingClip;
-        // The Classic Block Sounds easter egg: the original synthesized cues,
-        // kept alive so break/place can be switched back to how they used to sound.
-        [SerializeField] AudioClip classicBlockBreakClip;
-        [SerializeField] AudioClip classicBlockPlaceClip;
         // Per-material break/place and per-surface footsteps (ruleset §13, §5).
         [SerializeField] BlockiverseMaterialBank[] materialBanks = Array.Empty<BlockiverseMaterialBank>();
         [SerializeField] BlockiverseFootstepBank[] footstepBanks = Array.Empty<BlockiverseFootstepBank>();
@@ -501,7 +497,7 @@ namespace Blockiverse.Gameplay
             RefreshLoopVolumes(captureStep > 0f ? captureStep : Time.unscaledDeltaTime);
             RefreshEnvironmentalShots();
             RefreshSpatialShots();
-            if (feedbackSettings != null && (feedbackSettings.MuteAll || feedbackSettings.MasterVolume <= 0f))
+            if (feedbackSettings != null && feedbackSettings.MasterVolume <= 0f)
             {
                 if (audioSource != null && audioSource.isPlaying)
                     audioSource.Stop();
@@ -602,17 +598,6 @@ namespace Blockiverse.Gameplay
             if (cue == BlockiverseAudioCue.Footstep)
                 return ResolveFootstepClip();
 
-            // Classic Block Sounds replaces the block cues wholesale, including the
-            // per-material variants — the point of the setting is to hear the two
-            // original sounds again, not a material-aware reinterpretation of them.
-            if (ClassicBlockSoundsActive)
-            {
-                if (cue == BlockiverseAudioCue.BlockBreak && classicBlockBreakClip != null)
-                    return classicBlockBreakClip;
-                if (cue == BlockiverseAudioCue.BlockPlace && classicBlockPlaceClip != null)
-                    return classicBlockPlaceClip;
-            }
-
             if (cue == BlockiverseAudioCue.ToolHitSoft)
                 return ResolveRotating(toolHitSoftClips, ref toolHitSoftIndex) ?? toolHitSoftClip;
             if (cue == BlockiverseAudioCue.ToolHitStone)
@@ -621,9 +606,6 @@ namespace Blockiverse.Gameplay
             return ResolveFixedClip(cue);
         }
 
-        bool ClassicBlockSoundsActive =>
-            feedbackSettings != null && feedbackSettings.ClassicBlockSoundsEnabled;
-
         /// <summary>
         /// Break or place clip for a specific material family, falling back to the
         /// generic cue when a family has no bank assigned.
@@ -631,9 +613,6 @@ namespace Blockiverse.Gameplay
         public AudioClip ResolveMaterialClip(BlockiverseAudioCue cue, BlockiverseMaterialFamily family)
         {
             if (cue != BlockiverseAudioCue.BlockBreak && cue != BlockiverseAudioCue.BlockPlace)
-                return ResolveClip(cue);
-
-            if (ClassicBlockSoundsActive)
                 return ResolveClip(cue);
 
             if (materialBanks != null)
@@ -748,15 +727,8 @@ namespace Blockiverse.Gameplay
             toolHitStoneIndex = 0;
         }
 
-        public void ConfigureClassicBlockClips(AudioClip breakClip, AudioClip placeClip)
-        {
-            classicBlockBreakClip = breakClip;
-            classicBlockPlaceClip = placeClip;
-        }
-
         public int MaterialBankCount => materialBanks?.Length ?? 0;
         public int FootstepBankCount => footstepBanks?.Length ?? 0;
-        public bool HasClassicBlockClips => classicBlockBreakClip != null && classicBlockPlaceClip != null;
 
         AudioClip ResolveFixedClip(BlockiverseAudioCue cue)
         {

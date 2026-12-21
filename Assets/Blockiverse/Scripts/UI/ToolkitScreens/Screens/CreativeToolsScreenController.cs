@@ -84,7 +84,8 @@ namespace Blockiverse.UI
             public const string WeatherFallingAsSnow = "ui.value.weather_state.falling_as_snow";
         }
 
-        readonly WorldEditService editService = new();
+        readonly WorldEditService previewEdits = new();
+        WorldEditService editService => interactionController != null ? interactionController.Edits : previewEdits;
         readonly List<(Button button, EventCallback<ClickEvent> callback)> registeredClicks = new();
 
         CreativeInteractionController interactionController;
@@ -432,20 +433,17 @@ namespace Blockiverse.UI
             ReportEdit(UiText.Get(Keys.Paste), editService.Paste(world, origin.Value));
         }
 
-        public void UndoEdit()
+        public void UndoEdit() => ReplayEdit(true);
+        public void RedoEdit() => ReplayEdit(false);
+
+        void ReplayEdit(bool undo)
         {
-            if (!CanEdit(out VoxelWorld world))
-                return;
-
-            ReportEdit(UiText.Get(Keys.Undo), editService.Undo(world));
-        }
-
-        public void RedoEdit()
-        {
-            if (!CanEdit(out VoxelWorld world))
-                return;
-
-            ReportEdit(UiText.Get(Keys.Redo), editService.Redo(world));
+            if (worldManager == null || worldManager.World == null ||
+                worldManager.GameMode != WorldGameMode.Creative) return;
+            var result = interactionController != null
+                ? interactionController.Replay(undo, fromTools: true, offline: !NetworkSessionActive())
+                : undo ? editService.Undo(worldManager.World) : editService.Redo(worldManager.World);
+            ReportEdit(UiText.Get(undo ? Keys.Undo : Keys.Redo), result);
         }
 
         // ── Spawners / pick block ─────────────────────────────────────────────
@@ -645,7 +643,9 @@ namespace Blockiverse.UI
                 return;
 
             trackedWorld = currentWorld;
-            editService.Reset();
+            // The interaction controller owns the shared history for its world.
+            // Opening Tools for the first time must preserve earlier Grip edits.
+            previewEdits.Reset();
             cornerA = null;
             cornerB = null;
             lastTarget = null;
@@ -691,6 +691,8 @@ namespace Blockiverse.UI
 
             SetStatus(result switch
             {
+                WorldEditResult.Pending => UiText.Get("ui.tools.wait_host"),
+                WorldEditResult.Conflict => UiText.Get("ui.tools.changed"),
                 WorldEditResult.VolumeLimitExceeded => UiText.Format(Keys.VolumeLimit, operation),
                 WorldEditResult.OutOfBounds => UiText.Format(Keys.OutOfBounds, operation),
                 WorldEditResult.NoClipboard => UiText.Get(Keys.NoClipboard),

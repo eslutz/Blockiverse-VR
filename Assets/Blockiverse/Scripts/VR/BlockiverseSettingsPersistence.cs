@@ -6,20 +6,17 @@ using UnityEngine;
 
 namespace Blockiverse.VR
 {
-    // Persists the player-facing comfort and feedback settings across launches via PlayerPrefs:
-    // loads them over the components' serialized defaults on startup, then writes back whenever a
-    // value changes (debounced to a slow poll) and on pause/quit. Without this every option in
-    // the comfort menu silently reset each session.
-    // Load before the menu's Start. The first-run screen reads every field when
-    // it opens and writes them back together on the first control change.
+    // Read before the first-run choice and never overwrite a profile on a pause
+    // before startup. Retired preferences are left intact for previous builds.
     [DefaultExecutionOrder(-1000)]
     [DisallowMultipleComponent]
-    public sealed class BlockiverseSettingsPersistence : MonoBehaviour
+    public sealed class BlockiverseSettingsPersistence : MonoBehaviour, IPlayerSettingsWriter
     {
         const string KeyPrefix = "Blockiverse.Settings.";
         public const string DominantHandPrefsKey = KeyPrefix + "DominantHand";
-        const int VignettePrefsVersion = 3;
-        const int AudioMixVersion = 1;
+        public const string SwapSticksPrefsKey = KeyPrefix + "SwapSticks";
+        public const int PrefsVersion = 4;
+        const string VersionKey = KeyPrefix + "PrefsVersion";
         const float PollIntervalSeconds = 5.0f;
 
         [SerializeField] BlockiverseComfortSettings comfortSettings;
@@ -67,109 +64,84 @@ namespace Blockiverse.VR
                     FindAnyObjectByType<BlockiverseFeedbackSettings>(FindObjectsInactive.Include);
         }
 
+        static int Read(string name, int fallback) => BlockiversePlayerStorage.GetInt(KeyPrefix + name, fallback);
+        static float Number(string name, float fallback) => BlockiversePlayerStorage.GetFloat(KeyPrefix + name, fallback);
+        static bool Flag(string name, bool fallback) => Read(name, fallback ? 1 : 0) == 1;
+
         void LoadSettings()
         {
+            bool migrate = BlockiversePlayerStorage.GetInt(VersionKey) < PrefsVersion;
             if (comfortSettings != null)
             {
-                comfortSettings.LocomotionMode = (BlockiverseLocomotionMode)BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "LocomotionMode", (int)comfortSettings.LocomotionMode);
-                // A stale or corrupt pref can hold an int outside the enum; fall back to Glide
-                // rather than letting an undefined value degrade the rig to Teleport behavior.
-                if (!System.Enum.IsDefined(typeof(BlockiverseLocomotionMode), comfortSettings.LocomotionMode))
-                    comfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
-                comfortSettings.GlideStyle = (GlideStyle)BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "GlideStyle", (int)comfortSettings.GlideStyle);
-                // A stale or corrupt pref can hold an int outside the enum; fall back to Smooth
-                // rather than letting an undefined value select an unsupported glide profile.
-                if (!System.Enum.IsDefined(typeof(GlideStyle), comfortSettings.GlideStyle))
-                    comfortSettings.GlideStyle = GlideStyle.Smooth;
-                comfortSettings.DominantHand = (BlockiverseControllerRole)BlockiversePlayerStorage.GetInt(
-                    DominantHandPrefsKey, (int)comfortSettings.DominantHand);
-                if (!System.Enum.IsDefined(typeof(BlockiverseControllerRole), comfortSettings.DominantHand))
-                    comfortSettings.DominantHand = BlockiverseControllerRole.Right;
-                comfortSettings.SingleControllerEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SingleController", comfortSettings.SingleControllerEnabled ? 1 : 0) == 1;
-                comfortSettings.SingleControllerHand = (BlockiverseControllerRole)BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand);
-                comfortSettings.MiningMethod = BlockiversePlayerStorage.GetInt(KeyPrefix + "MiningMethod", 0) == 1
-                    ? SurvivalMiningMethod.Trigger : SurvivalMiningMethod.Swing;
-                comfortSettings.SurvivalPointerEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "SurvivalPointer", 0) != 0;
-                comfortSettings.ToggleToMineEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0) != 0;
-                comfortSettings.RealPlayerHeightEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "RealPlayerHeight", comfortSettings.RealPlayerHeightEnabled ? 1 : 0) != 0;
-                comfortSettings.SprintToggleEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SprintToggle", comfortSettings.SprintToggleEnabled ? 1 : 0) != 0;
-                comfortSettings.PlaceModifierToggleEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "PlaceModifierToggle", comfortSettings.PlaceModifierToggleEnabled ? 1 : 0) != 0;
-                comfortSettings.CrouchToggleEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "CrouchToggle", comfortSettings.CrouchToggleEnabled ? 1 : 0) != 0;
-                comfortSettings.SwimPassiveSinkEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SwimPassiveSink", comfortSettings.SwimPassiveSinkEnabled ? 1 : 0) != 0;
-                comfortSettings.SwimSpeedFactor = BlockiversePlayerStorage.GetFloat(
-                    KeyPrefix + "SwimSpeedFactor", comfortSettings.SwimSpeedFactor);
-                comfortSettings.SwimVignetteBoost = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SwimVignetteBoost", comfortSettings.SwimVignetteBoost ? 1 : 0) != 0;
-                comfortSettings.SwimClimbOutEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SwimClimbOutEnabled", comfortSettings.SwimClimbOutEnabled ? 1 : 0) != 0;
-                comfortSettings.ContinuousMoveSpeed = BlockiversePlayerStorage.GetFloat(
-                    KeyPrefix + "MoveSpeed", comfortSettings.ContinuousMoveSpeed);
-                comfortSettings.SmoothTurnEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SmoothTurn", comfortSettings.SmoothTurnEnabled ? 1 : 0) != 0;
-                comfortSettings.SnapTurnAroundEnabled = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "SnapTurnAround", comfortSettings.SnapTurnAroundEnabled ? 1 : 0) != 0;
-                comfortSettings.ContinuousTurnSpeed = BlockiversePlayerStorage.GetFloat(
-                    KeyPrefix + "ContinuousTurnSpeed", comfortSettings.ContinuousTurnSpeed);
-                comfortSettings.SnapTurnDegrees = BlockiversePlayerStorage.GetFloat(
-                    KeyPrefix + "SnapTurnDegrees", comfortSettings.SnapTurnDegrees);
-                comfortSettings.DarkJournal = BlockiversePlayerStorage.GetInt(
-                    KeyPrefix + "DarkJournal", comfortSettings.DarkJournal ? 1 : 0) == 1;
-                comfortSettings.UiScale = BlockiversePlayerStorage.GetFloat(
-                    KeyPrefix + "UiScale", comfortSettings.UiScale);
-
-                if (HasCurrentVignettePrefs())
+                var c = comfortSettings;
+                c.LocomotionMode = (BlockiverseLocomotionMode)Read("LocomotionMode", (int)c.LocomotionMode);
+                c.SingleControllerHand = (BlockiverseControllerRole)Read("SingleControllerHand", (int)c.SingleControllerHand);
+                c.SingleControllerEnabled = Flag("SingleController", c.SingleControllerEnabled);
+                c.RealPlayerHeightEnabled = Flag("RealPlayerHeight", c.RealPlayerHeightEnabled);
+                c.SmoothTurnEnabled = Flag("SmoothTurn", c.SmoothTurnEnabled);
+                c.DarkJournal = Flag("DarkJournal", c.DarkJournal);
+                c.UiScale = Number("UiScale", c.UiScale);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                c.DebugOverlayEnabled = Flag("DebugOverlayEnabled", c.DebugOverlayEnabled);
+#endif
+                if (migrate)
                 {
-                    comfortSettings.VignetteEnabled = BlockiversePlayerStorage.GetInt(
-                        KeyPrefix + "VignetteEnabled", comfortSettings.VignetteEnabled ? 1 : 0) != 0;
-                    comfortSettings.DebugOverlayEnabled = BlockiversePlayerStorage.GetInt(
-                        KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0) != 0;
-                    comfortSettings.VignetteStrength = BlockiversePlayerStorage.GetFloat(
-                        KeyPrefix + "VignetteStrength", comfortSettings.VignetteStrength);
+                    if (BlockiversePlayerStorage.HasKey(DominantHandPrefsKey))
+                        c.SwapSticks = Read("DominantHand", -1) == (int)BlockiverseControllerRole.Left;
+                    c.SwingEnabled = Read("MiningMethod", 0) != 1;
+                    var move = Number("MoveSpeed", c.ContinuousMoveSpeed);
+                    c.Pace = move < 1.6f ? MovePace.Slow : move > 2.1f ? MovePace.Fast : MovePace.Normal;
+                    var snap = Number("SnapTurnDegrees", c.SnapTurnDegrees);
+                    var smooth = Number("ContinuousTurnSpeed", c.ContinuousTurnSpeed);
+                    c.SnapAmount = snap < 37.5f ? TurnAmount.Small : snap > 67.5f ? TurnAmount.Large : TurnAmount.Medium;
+                    c.SmoothAmount = smooth < 52.5f ? TurnAmount.Small : smooth > 90f ? TurnAmount.Large : TurnAmount.Medium;
+                    c.Shading = !Flag("VignetteEnabled", true) ? ComfortShading.Off :
+                        Number("VignetteStrength", .3f) <= .4f ? ComfortShading.Light : ComfortShading.Strong;
                 }
-                else
-                {
-                    ApplyComfortFirstVignetteDefaults();
-                }
+                c.SwapSticks = Flag("SwapSticks", c.SwapSticks);
+                c.SwingEnabled = Flag("SwingEnabled", c.SwingEnabled);
+                c.Pace = (MovePace)Read("MovePace", (int)c.Pace);
+                c.SnapAmount = (TurnAmount)Read("SnapAmount", (int)c.SnapAmount);
+                c.SmoothAmount = (TurnAmount)Read("SmoothAmount", (int)c.SmoothAmount);
+                c.Shading = (ComfortShading)Read("Shading", (int)c.Shading);
             }
 
             if (feedbackSettings != null)
             {
-                feedbackSettings.MasterVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MasterVolume", feedbackSettings.MasterVolume);
-                feedbackSettings.EffectsVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "EffectsVolume", feedbackSettings.EffectsVolume);
-                feedbackSettings.UiVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "UiVolume", feedbackSettings.UiVolume);
-                feedbackSettings.WeatherVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume);
-                // An unrelated setting change also saved the old untouched sliders. Update
-                // only those exact defaults. Future saves can explicitly choose them again.
-                bool earlierMix = BlockiversePlayerStorage.GetInt(KeyPrefix + "AudioMixVersion", 0) < AudioMixVersion;
-                float ambience = BlockiversePlayerStorage.GetFloat(KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume);
-                float music = BlockiversePlayerStorage.GetFloat(KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume);
-                feedbackSettings.AmbienceVolume = earlierMix && ambience == 0.6f
-                    ? BlockiverseFeedbackSettings.DefaultAmbienceVolume : ambience;
-                feedbackSettings.MusicVolume = earlierMix && music == 0.5f
-                    ? BlockiverseFeedbackSettings.DefaultMusicVolume : music;
-                feedbackSettings.CreatureVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume);
-                feedbackSettings.NpcDialogueVolume = BlockiversePlayerStorage.GetFloat(KeyPrefix + "NpcDialogueVolume", feedbackSettings.NpcDialogueVolume);
-                feedbackSettings.MuteAll = BlockiversePlayerStorage.GetInt(KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0) != 0;
-                feedbackSettings.NpcCaptionBubbles = BlockiversePlayerStorage.GetInt(KeyPrefix + "NpcCaptionBubbles", feedbackSettings.NpcCaptionBubbles ? 1 : 0) != 0;
-                feedbackSettings.HapticsEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0) != 0;
-                feedbackSettings.HapticIntensity = BlockiversePlayerStorage.GetFloat(KeyPrefix + "HapticIntensity", feedbackSettings.HapticIntensity);
-                feedbackSettings.ReducedFlash = BlockiversePlayerStorage.GetInt(KeyPrefix + "ReducedFlash", feedbackSettings.ReducedFlash ? 1 : 0) != 0;
-                feedbackSettings.ReducedParticles = BlockiversePlayerStorage.GetInt(KeyPrefix + "ReducedParticles", feedbackSettings.ReducedParticles ? 1 : 0) != 0;
-                feedbackSettings.ClassicBlockSoundsEnabled = BlockiversePlayerStorage.GetInt(KeyPrefix + "ClassicBlockSounds", feedbackSettings.ClassicBlockSoundsEnabled ? 1 : 0) != 0;
+                var f = feedbackSettings;
+                f.MasterVolume = Number("MasterVolume", f.MasterVolume);
+                f.NpcDialogueVolume = Number("NpcDialogueVolume", f.NpcDialogueVolume);
+                f.MusicVolume = Number("MusicVolume", f.MusicVolume);
+                f.HapticIntensity = Number("HapticIntensity", f.HapticIntensity);
+                if (migrate)
+                {
+                    if (Read("AudioMixVersion", 0) < 1 && f.MusicVolume == .5f)
+                        f.MusicVolume = BlockiverseFeedbackSettings.DefaultMusicVolume;
+                    if (Flag("MuteAll", false)) f.MasterVolume = 0f;
+                    if (!Flag("HapticsEnabled", true)) f.HapticIntensity = 0f;
+                    f.WorldVolume = Number("EffectsVolume", f.WorldVolume);
+                    f.ReduceEffects = Flag("ReducedFlash", false) || Flag("ReducedParticles", false);
+                    f.CaptionPercent = Flag("NpcCaptionBubbles", true) ? 100 : 0;
+                }
+                f.WorldVolume = Number("WorldVolume", f.WorldVolume);
+                f.ReduceEffects = Flag("ReduceEffects", f.ReduceEffects);
+                f.CaptionPercent = Read("CaptionPercent", f.CaptionPercent);
             }
 
-            Capture(saved);
             loaded = true;
+            // Only the complete player rig may mark a migration as finished. A
+            // partial preview (or a missing component) must not skip the other half.
+            if (migrate && comfortSettings != null && feedbackSettings != null &&
+                (BlockiversePlayerStorage.HasKey(KeyPrefix + "LocomotionMode") ||
+                 BlockiversePlayerStorage.HasKey(KeyPrefix + "MasterVolume"))) SaveIfChanged();
+            else Capture(saved);
+        }
+
+        public void CommitSettings()
+        {
+            if (!loaded) return;
+            saved.Ints.Clear();
+            SaveIfChanged();
         }
 
         void SaveIfChanged()
@@ -217,75 +189,38 @@ namespace Blockiverse.VR
         {
             target.Ints.Clear();
             target.Floats.Clear();
+            if (comfortSettings != null && feedbackSettings != null)
+                target.Ints.Add((VersionKey, PrefsVersion));
             if (comfortSettings != null)
             {
                 target.Ints.Add((KeyPrefix + "LocomotionMode", (int)comfortSettings.LocomotionMode));
-                target.Ints.Add((KeyPrefix + "GlideStyle", (int)comfortSettings.GlideStyle));
-                target.Ints.Add((DominantHandPrefsKey, (int)comfortSettings.DominantHand));
+                target.Ints.Add((SwapSticksPrefsKey, comfortSettings.SwapSticks ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "SingleController", comfortSettings.SingleControllerEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "SingleControllerHand", (int)comfortSettings.SingleControllerHand));
-                target.Ints.Add((KeyPrefix + "MiningMethod", (int)comfortSettings.MiningMethod));
-                target.Ints.Add((KeyPrefix + "SurvivalPointer", comfortSettings.SurvivalPointerEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "ToggleToMine", comfortSettings.ToggleToMineEnabled ? 1 : 0));
+                target.Ints.Add((KeyPrefix + "SwingEnabled", comfortSettings.SwingEnabled ? 1 : 0));
                 target.Ints.Add((KeyPrefix + "RealPlayerHeight", comfortSettings.RealPlayerHeightEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "SprintToggle", comfortSettings.SprintToggleEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "PlaceModifierToggle", comfortSettings.PlaceModifierToggleEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "CrouchToggle", comfortSettings.CrouchToggleEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "SwimPassiveSink", comfortSettings.SwimPassiveSinkEnabled ? 1 : 0));
-                target.Floats.Add((KeyPrefix + "SwimSpeedFactor", comfortSettings.SwimSpeedFactor));
-                target.Ints.Add((KeyPrefix + "SwimVignetteBoost", comfortSettings.SwimVignetteBoost ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "SwimClimbOutEnabled", comfortSettings.SwimClimbOutEnabled ? 1 : 0));
-                target.Floats.Add((KeyPrefix + "MoveSpeed", comfortSettings.ContinuousMoveSpeed));
+                target.Ints.Add((KeyPrefix + "MovePace", (int)comfortSettings.Pace));
                 target.Ints.Add((KeyPrefix + "SmoothTurn", comfortSettings.SmoothTurnEnabled ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "SnapTurnAround", comfortSettings.SnapTurnAroundEnabled ? 1 : 0));
-                target.Floats.Add((KeyPrefix + "ContinuousTurnSpeed", comfortSettings.ContinuousTurnSpeed));
-                target.Floats.Add((KeyPrefix + "SnapTurnDegrees", comfortSettings.SnapTurnDegrees));
+                target.Ints.Add((KeyPrefix + "SmoothAmount", (int)comfortSettings.SmoothAmount));
+                target.Ints.Add((KeyPrefix + "SnapAmount", (int)comfortSettings.SnapAmount));
                 target.Ints.Add((KeyPrefix + "DarkJournal", comfortSettings.DarkJournal ? 1 : 0));
                 target.Floats.Add((KeyPrefix + "UiScale", comfortSettings.UiScale));
-                target.Ints.Add((KeyPrefix + "VignetteEnabled", comfortSettings.VignetteEnabled ? 1 : 0));
+                target.Ints.Add((KeyPrefix + "Shading", (int)comfortSettings.Shading));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 target.Ints.Add((KeyPrefix + "DebugOverlayEnabled", comfortSettings.DebugOverlayEnabled ? 1 : 0));
-                target.Floats.Add((KeyPrefix + "VignetteStrength", comfortSettings.VignetteStrength));
-                target.Ints.Add((KeyPrefix + "VignettePrefsVersion", VignettePrefsVersion));
+#endif
             }
 
             if (feedbackSettings != null)
             {
-                target.Ints.Add((KeyPrefix + "AudioMixVersion", AudioMixVersion));
                 target.Floats.Add((KeyPrefix + "MasterVolume", feedbackSettings.MasterVolume));
-                target.Floats.Add((KeyPrefix + "EffectsVolume", feedbackSettings.EffectsVolume));
-                target.Floats.Add((KeyPrefix + "UiVolume", feedbackSettings.UiVolume));
-                target.Floats.Add((KeyPrefix + "WeatherVolume", feedbackSettings.WeatherVolume));
-                target.Floats.Add((KeyPrefix + "AmbienceVolume", feedbackSettings.AmbienceVolume));
-                target.Floats.Add((KeyPrefix + "CreatureVolume", feedbackSettings.CreatureVolume));
+                target.Floats.Add((KeyPrefix + "WorldVolume", feedbackSettings.WorldVolume));
                 target.Floats.Add((KeyPrefix + "NpcDialogueVolume", feedbackSettings.NpcDialogueVolume));
                 target.Floats.Add((KeyPrefix + "MusicVolume", feedbackSettings.MusicVolume));
-                target.Ints.Add((KeyPrefix + "MuteAll", feedbackSettings.MuteAll ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "NpcCaptionBubbles", feedbackSettings.NpcCaptionBubbles ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "HapticsEnabled", feedbackSettings.HapticsEnabled ? 1 : 0));
+                target.Ints.Add((KeyPrefix + "CaptionPercent", feedbackSettings.CaptionPercent));
                 target.Floats.Add((KeyPrefix + "HapticIntensity", feedbackSettings.HapticIntensity));
-                target.Ints.Add((KeyPrefix + "ReducedFlash", feedbackSettings.ReducedFlash ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "ReducedParticles", feedbackSettings.ReducedParticles ? 1 : 0));
-                target.Ints.Add((KeyPrefix + "ClassicBlockSounds", feedbackSettings.ClassicBlockSoundsEnabled ? 1 : 0));
+                target.Ints.Add((KeyPrefix + "ReduceEffects", feedbackSettings.ReduceEffects ? 1 : 0));
             }
-        }
-
-        static bool HasCurrentVignettePrefs()
-        {
-            return BlockiversePlayerStorage.GetInt(KeyPrefix + "VignettePrefsVersion", 0) >= VignettePrefsVersion;
-        }
-
-        // Installs predating the current VignettePrefsVersion re-default to the comfort-first
-        // posture: vignette ON at a low strength. The motion tunneling vignette only renders during
-        // locomotion, so this stays out of the way of a static title/menu while cutting nausea for
-        // players who never visit the comfort menu. Writing the version key stops this re-running.
-        void ApplyComfortFirstVignetteDefaults()
-        {
-            comfortSettings.VignetteEnabled = true;
-            comfortSettings.VignetteStrength = 0.3f;
-            BlockiversePlayerStorage.DeleteKey(KeyPrefix + "VignetteEnabled");
-            BlockiversePlayerStorage.DeleteKey(KeyPrefix + "VignetteStrength");
-            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignettePrefsVersion", VignettePrefsVersion);
-            BlockiversePlayerStorage.Save();
         }
     }
 }

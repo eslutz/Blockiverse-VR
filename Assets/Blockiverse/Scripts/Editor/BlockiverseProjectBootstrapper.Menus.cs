@@ -163,19 +163,6 @@ namespace Blockiverse.Editor
             // generated before the cut.
             EnsureDecorativeCanvasDoesNotReceiveUi(menuObject);
 
-            if (inputRig != null)
-            {
-                RemovePersistentListeners(
-                    inputRig.ScreensPressed,
-                    menu,
-                    nameof(CreativeHotbar.ToggleVisible));
-                RemovePersistentListeners(
-                    inputRig.ScreensPressed,
-                    presenter,
-                    nameof(BlockiverseWorldSpacePanelPresenter.ToggleVisible));
-                EditorUtility.SetDirty(inputRig);
-            }
-
             EditorUtility.SetDirty(menuObject);
             EditorUtility.SetDirty(menu);
             EditorUtility.SetDirty(presenter);

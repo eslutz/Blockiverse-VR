@@ -25,9 +25,9 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    // A visit restricts the controller rays to the conversation layer and moves the card there.
+    // A visit restricts the controller rays to the panel layer and moves the card there.
     // UI Toolkit raycasts a second time with PanelInputConfiguration.interactionLayers, so the
-    // visit also has to narrow that mask to the conversation layer and restore it afterwards.
+    // visit also has to narrow that mask to the panel layer and restore it afterwards.
     // Only a trigger press that travels through the input system, the XRI ray and the panel event
     // system shows whether a card button receives the click. A ClickEvent sent to the button
     // skips both raycasts and proves nothing about either mask. A failure message starts with
@@ -36,7 +36,7 @@ namespace Blockiverse.Tests.PlayMode
     {
         const string ControllerLayout = "BlockiverseVisitCardController";
         const string TargetLabel = "Leave";
-        const int VisitLayers = 1 << BlockiverseProject.ConversationLayerIndex;
+        const int VisitLayers = BlockiverseProject.PanelLayerMask;
 
         sealed class CardVisit
         {
@@ -331,7 +331,7 @@ namespace Blockiverse.Tests.PlayMode
                         $"right={rig.RightInteractionRay.isActiveAndEnabled}, single={rig.SingleControllerEnabled})");
                 InputActionReference press = visit.Ray.uiPressInput.inputActionReferencePerformed;
                 Assert.That(press != null && press.action != null && press.action.actionMap.asset == actions, Is.True,
-                    "Setup: the tool-hand ray's UI Press reader is not bound to this fixture's actions.");
+                    "Setup: the controller ray's UI Press reader is not bound to this fixture's actions.");
 
                 deadline = Time.realtimeSinceStartupAsDouble + 8;
                 while ((!sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell) || Find<NpcWorldPresenter>().VisibleCount == 0) &&
@@ -360,7 +360,7 @@ namespace Blockiverse.Tests.PlayMode
                     : "with a clear line from the controller to the card";
                 string context =
                     $"Shipped panel input layers={shippedLayers} ({Layers(shippedLayers)}), visit card layer=" +
-                    $"{BlockiverseProject.ConversationLayerIndex}, tool-hand ray mask during the visit={VisitLayers}. " +
+                    $"{BlockiverseProject.PanelLayerIndex}, controller ray mask during the visit={VisitLayers}. " +
                     $"Application.isFocused={Application.isFocused}, editor focus gate bypassed={focusGate != null}.";
 
                 yield return Attempt(visit);
@@ -378,11 +378,10 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(visit.Left, Is.True,
                     "DELIVERED WITHOUT EFFECT: the Leave button received the click " + scene +
                     " but the visit stayed open. " + visit.Report + " " + context);
-                Assert.That(rig.InConversation, Is.False,
-                    "DELIVERED: Leave closed the visit " + scene + " but the rig stayed in conversation. " + visit.Report);
-                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(shippedLayers),
-                    "DELIVERED: Leave closed the visit " + scene + " but the panel input layers were not restored, " +
-                    "so every other panel would stay unclickable. " + visit.Report + " " + context);
+                Assert.That(rig.PanelOwnsInput, Is.False, "Leave must restore world interaction.");
+                Assert.That(visit.Ray.raycastMask.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(shippedLayers));
+                Assert.That(shippedLayers, Is.EqualTo(BlockiverseProject.PanelLayerMask));
             }
             finally
             {
@@ -403,14 +402,14 @@ namespace Blockiverse.Tests.PlayMode
                     ? "the People screen did not open as a visit card"
                 : !visit.Journal.AcceptsInput
                     ? "the visit card does not accept input"
-                : !visit.Rig.InConversation
-                    ? "the rig is not in conversation while the visit is open"
+                : !visit.Rig.PanelOwnsInput
+                    ? "the player panel does not own input"
                 : visit.Ray.raycastMask.value != VisitLayers
-                    ? $"the tool-hand ray mask is {visit.Ray.raycastMask.value}, not the visit mask {VisitLayers}"
-                : visit.Journal.gameObject.layer != BlockiverseProject.ConversationLayerIndex
-                    ? $"the visit card is on layer {visit.Journal.gameObject.layer}, not the conversation layer"
+                    ? $"the controller ray mask is {visit.Ray.raycastMask.value}, not the visit mask {VisitLayers}"
+                : visit.Journal.gameObject.layer != BlockiverseProject.PanelLayerIndex
+                    ? $"the visit card is on layer {visit.Journal.gameObject.layer}, not the panel layer"
                 : !visit.Ray.gameObject.activeInHierarchy
-                    ? "the tool-hand interaction ray is not active"
+                    ? "the controller interaction ray is not active"
                 : null;
         }
 
@@ -537,19 +536,21 @@ namespace Blockiverse.Tests.PlayMode
                 }
 
                 Assert.That(visit.Rig.TryGetInteractionRayPose(visit.PressingHand, out Vector3 rayOrigin, out Vector3 rayDirection), Is.True,
-                    "Setup: the rig reports no tool-hand interaction ray pose.");
+                    "Setup: the rig reports no controller interaction ray pose.");
                 Assert.That(Vector3.Distance(rayOrigin, aimFrom), Is.LessThan(.01f),
-                    $"Setup: the tool-hand ray starts at {rayOrigin}, not at the aimed position {aimFrom}.");
+                    $"Setup: the controller ray starts at {rayOrigin}, not at the aimed position {aimFrom}.");
                 Assert.That(Vector3.Angle(rayDirection, -normal), Is.LessThan(1f),
-                    $"Setup: the tool-hand ray points along {rayDirection}, not at the card along {-normal}.");
+                    $"Setup: the controller ray points along {rayDirection}, not at the card along {-normal}.");
                 Assert.That(visit.Ray.raycastMask.value, Is.EqualTo(VisitLayers),
-                    "The visit ray mask is no longer active on the tool-hand ray at the moment of the press.");
+                    "The visit ray mask is no longer active on the controller ray at the moment of the press.");
                 Assert.That(visit.Ray.TryGetCurrent3DRaycastHit(out RaycastHit seen), Is.True,
-                    "The XRI tool-hand ray reports no hit while aimed at the visit card under the visit mask.");
+                    "The XRI controller ray reports no hit while aimed at the visit card under the visit mask.");
                 Assert.That(seen.collider, Is.SameAs(visit.Card),
-                    $"The XRI tool-hand ray hit {(seen.collider != null ? seen.collider.name : "nothing")} instead of the visit card.");
+                    $"The XRI controller ray hit {(seen.collider != null ? seen.collider.name : "nothing")} instead of the visit card.");
                 Assert.That(Vector3.Distance(seen.point, point), Is.LessThan(.01f),
-                    $"The XRI tool-hand ray hit the card at {seen.point}, not on the {TargetLabel} button at {point}.");
+                    $"The XRI controller ray hit the card at {seen.point}, not on the {TargetLabel} button at {point}.");
+            var dot = GameObject.Find(visit.PressingHand + " pointer hit");
+                PointerRendering.AssertVisible(visit.Head, dot, seen.point);
                 if (capsule != null)
                 {
                     Assert.That(capsule.Raycast(new Ray(aimFrom, -normal), out RaycastHit body, standoff), Is.True,

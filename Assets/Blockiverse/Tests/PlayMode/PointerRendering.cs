@@ -1,0 +1,78 @@
+using Blockiverse.Core;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Blockiverse.Tests.PlayMode
+{
+    internal static class PointerRendering
+    {
+        // A transform at the contact point does not prove the player sees a hit.
+        // Render a small crop through the project's actual camera pipeline, twice
+        // in the same frame. Require both a white centre and a dark silhouette.
+        internal static void AssertVisible(Transform observer, GameObject dot, Vector3 point)
+        {
+            Assert.That(dot, Is.Not.Null);
+            Assert.That(dot.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(dot.transform.position, point), Is.LessThan(.001f));
+            Assert.That(dot.GetComponent<Collider>(), Is.Null);
+            var surface = dot.GetComponent<Renderer>();
+            Assert.That(surface.enabled, Is.True);
+            Assert.That(surface.sharedMaterial.renderQueue, Is.GreaterThanOrEqualTo((int)RenderQueue.Overlay));
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            const int side = 96, mid = side / 2;
+            var eye = new GameObject("Reticle visibility test");
+            var previous = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(side, side, 24);
+            var pixels = new Texture2D(side, side, TextureFormat.RGB24, false);
+            var camera = eye.AddComponent<Camera>();
+            try
+            {
+                camera.enabled = false;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                Vector3 toHit = point - observer.position;
+                camera.nearClipPlane = .01f;
+                camera.farClipPlane = toHit.magnitude + 1;
+                camera.orthographic = true;
+                camera.orthographicSize = dot.transform.lossyScale.y * 1.5f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(.18f, .25f, .25f);
+                camera.cullingMask = observer.TryGetComponent<Camera>(out var view) ? view.cullingMask : ~0;
+                camera.transform.SetPositionAndRotation(observer.position, Quaternion.LookRotation(toHit, observer.up));
+                camera.targetTexture = target;
+                var without = Sample(false);
+                var withDot = Sample(true);
+                int changes = 0, bright = 0, dark = 0;
+                for (int y = -16; y <= 16; y++)
+                for (int x = -16; x <= 16; x++)
+                {
+                    int i = (y + mid) * side + x + mid;
+                    Color color = withDot[i];
+                    if (Mathf.Abs(color.grayscale - without[i].grayscale) > .2f) ++changes;
+                    if (x * x + y * y <= 36 && color.grayscale > .8f) ++bright;
+                    if (x * x + y * y > 121 && x * x + y * y < 196 && color.grayscale < .31f) ++dark;
+                }
+                Assert.That(changes > 100 && bright > 70 && dark > 120, Is.True,
+                    $"{dot.name} hidden or obscured at {point}. Changed {changes}, bright centre {bright}, dark rim {dark}.");
+
+                Color[] Sample(bool enabled)
+                {
+                    surface.enabled = enabled;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    pixels.ReadPixels(new Rect(0, 0, side, side), 0, 0);
+                    return pixels.GetPixels();
+                }
+            }
+            finally
+            {
+                surface.enabled = true;
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(pixels);
+                Object.Destroy(eye);
+            }
+        }
+    }
+}

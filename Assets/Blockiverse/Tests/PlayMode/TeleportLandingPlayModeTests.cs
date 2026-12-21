@@ -1,4 +1,5 @@
 using System.Collections;
+using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -9,6 +10,55 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class TeleportLandingPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator AStepChecksHeightHeadroomAndInterveningWalls()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
+            var rig = new GameObject("Step");
+            var head = new GameObject("Eye");
+            head.transform.SetParent(rig.transform, false);
+            head.AddComponent<Camera>();
+            head.transform.localPosition = Vector3.up * 1.7f;
+            head.transform.localRotation = Quaternion.Euler(25, 90, 0);
+            var body = rig.AddComponent<CharacterController>();
+            BlockiverseInputRig.ConfigureCharacterController(body);
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.layer = BlockiverseProject.InteractionLayerIndex;
+            box.transform.localScale = new Vector3(.78f, 1, 2);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.layer = BlockiverseProject.InteractionLayerIndex;
+            wall.transform.localScale = new Vector3(.06f, 2, 2);
+            wall.SetActive(false);
+            try
+            {
+                bool Place(float floor)
+                {
+                    box.transform.position = new Vector3(-.8f, floor - .5f, 0);
+                    Physics.SyncTransforms();
+                    return VoxelTeleportationArea.TryStep(body, Vector2.down, null, out _);
+                }
+                Assert.That(Place(-1.2f), Is.False);
+                Assert.That(Place(-1f), Is.True);
+                Assert.That(Place(1f), Is.True);
+                Assert.That(Place(1.2f), Is.False);
+                Assert.That(Place(0f), Is.True);
+                wall.SetActive(true);
+                wall.transform.position = new Vector3(-.4f, 1, 0);
+                Assert.That(Place(0f), Is.False);
+                wall.transform.position = new Vector3(-.8f, 2.4f, 0);
+                Assert.That(Place(0f), Is.False);
+                wall.SetActive(false);
+                box.SetActive(false);
+                Assert.That(Place(0f), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rig);
+                Object.DestroyImmediate(box);
+                Object.DestroyImmediate(wall);
+            }
+        }
+
         [UnityTest]
         public IEnumerator SurfaceStepsRequireALiveEnabledRigAndSupportingGround()
         {
@@ -103,7 +153,7 @@ namespace Blockiverse.Tests.PlayMode
                 particles[0].Simulate(.35f, false, false, false);
                 Assert.That(particles[0].particleCount, Is.Zero);
 
-                settings.ReducedParticles = true;
+                settings.ReduceEffects = true;
                 feet.PlayTeleportArrival();
                 Assert.That(particles[1].particleCount, Is.EqualTo(5));
                 pool.StopEnvironment();

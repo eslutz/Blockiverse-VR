@@ -65,7 +65,7 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseVfxCuePlayer player = root.AddComponent<BlockiverseVfxCuePlayer>();
 
             pool.ConfigureForTests(poolSize: 4);
-            settings.ReducedParticles = true;
+            settings.ReduceEffects = true;
             player.Configure(pool, settings);
 
             player.PlayCue(BlockiverseVfxCue.BlockBreakDust, Vector3.zero);
@@ -82,7 +82,7 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseVfxCuePlayer player = root.AddComponent<BlockiverseVfxCuePlayer>();
 
             pool.ConfigureForTests(poolSize: 2);
-            settings.ReducedFlash = true;
+            settings.ReduceEffects = true;
             player.Configure(pool, settings);
 
             player.PlayCue(BlockiverseVfxCue.LightningFlash, Vector3.zero);
@@ -125,8 +125,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(player.AllowFlashEffects, Is.True);
             Assert.That(player.ParticleIntensityScale, Is.EqualTo(1.0f).Within(0.001f));
 
-            settings.ReducedFlash = true;
-            settings.ReducedParticles = true;
+            settings.ReduceEffects = true;
 
             Assert.That(player.AllowFlashEffects, Is.False);
             Assert.That(player.ParticleIntensityScale, Is.EqualTo(0.5f).Within(0.001f));

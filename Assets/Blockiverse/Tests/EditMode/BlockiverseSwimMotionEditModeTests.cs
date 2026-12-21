@@ -6,81 +6,27 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class BlockiverseSwimMotionEditModeTests
     {
-        [Test]
-        public void NoInputSinksAtThePassiveSinkSpeedOnceGenuinelySurfaced()
+        [TestCase(FluidFamily.Freshwater)]
+        [TestCase(FluidFamily.Brine)]
+        [TestCase(FluidFamily.Emberflow)]
+        public void ImmersionHoldsDepthWhileAnUnsupportedEntryStillFalls(FluidFamily family)
         {
-            // The ratified default: the player sinks whenever they are not actively swimming, so
-            // the surface is not a resting state and treading water is an active act. This applies
-            // once the body has actually reached that resting depth -- bodySubmerged: true.
-            float target = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: false,
-                sinkHeld: false,
-                passiveSinkEnabled: true,
-                bodySubmerged: true,
-                family: FluidFamily.Freshwater);
-
-            Assert.That(target, Is.EqualTo(-BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond).Within(0.0001f));
-            Assert.That(target, Is.LessThan(0.0f), "Negative buoyancy means down, not neutral.");
+            Assert.That(BlockiverseSwimMotion.ResolveVerticalTarget(false, false, true, family), Is.Zero);
+            Assert.That(BlockiverseSwimMotion.ResolveVerticalTarget(false, false, false, family),
+                Is.EqualTo(-BlockiverseSwimMotion.NaturalDescentSpeedFor(family)));
         }
 
         [Test]
-        public void DisablingPassiveSinkGivesExactlyNeutralBuoyancyOnceSurfaced()
-        {
-            // The comfort accommodation, and it has to be exact: with no input the app must move
-            // the player vertically by zero, so loading a save submerged, respawning underwater, or
-            // water flowing into your cell produce no unrequested motion at all.
-            float target = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: false,
-                sinkHeld: false,
-                passiveSinkEnabled: false,
-                bodySubmerged: true,
-                family: FluidFamily.Freshwater);
-
-            Assert.That(target, Is.EqualTo(0.0f).Within(float.Epsilon));
-        }
-
-        [Test]
-        public void UnsupportedEntryFallsAtTheFallRateRegardlessOfThePassiveSinkComfortSetting()
-        {
-            // Eric's report (2026-08-23): walking off solid ground onto deep water flush with the
-            // ground sank him at the gentle passive rate instead of a real fall. Unsupported entry
-            // is not the optional idle drift, so it must not be gated on the comfort toggle that
-            // turns THAT off.
-            float withPassiveSinkOn = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: false, sinkHeld: false, passiveSinkEnabled: true,
-                bodySubmerged: false, family: FluidFamily.Freshwater);
-            float withPassiveSinkOff = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: false, sinkHeld: false, passiveSinkEnabled: false,
-                bodySubmerged: false, family: FluidFamily.Freshwater);
-
-            Assert.That(withPassiveSinkOn,
-                Is.EqualTo(-BlockiverseSwimMotion.NaturalDescentSpeedFor(FluidFamily.Freshwater)).Within(0.0001f));
-            Assert.That(withPassiveSinkOff, Is.EqualTo(withPassiveSinkOn).Within(0.0001f),
-                "Turning off the comfort drift must not turn off falling into unsupported water.");
-        }
-
-        [Test]
-        public void UnsupportedEntryFallsFasterThanTheIdlePassiveDrift()
-        {
-            // The whole bug: it must not read like the same gentle sink a treading player gets.
-            float fallTarget = BlockiverseSwimMotion.ResolveVerticalTarget(
-                riseHeld: false, sinkHeld: false, passiveSinkEnabled: true,
-                bodySubmerged: false, family: FluidFamily.Freshwater);
-
-            Assert.That(-fallTarget, Is.GreaterThan(BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond));
-        }
-
-        [Test]
-        public void RiseBeatsSinkAndBothBeatPassiveSink()
+        public void RiseWinsWhenBothButtonsAreHeld()
         {
             Assert.That(
-                BlockiverseSwimMotion.ResolveVerticalTarget(true, true, true, true, FluidFamily.Freshwater),
+                BlockiverseSwimMotion.ResolveVerticalTarget(true, true, true, FluidFamily.Freshwater),
                 Is.EqualTo(BlockiverseSwimMotion.RiseSpeedMetersPerSecond).Within(0.0001f),
                 "Holding both must rise: up is the way out of trouble.");
             Assert.That(
-                BlockiverseSwimMotion.ResolveVerticalTarget(false, true, true, true, FluidFamily.Freshwater),
+                BlockiverseSwimMotion.ResolveVerticalTarget(false, true, true, FluidFamily.Freshwater),
                 Is.EqualTo(-BlockiverseSwimMotion.SinkSpeedMetersPerSecond).Within(0.0001f),
-                "Held crouch descends faster than the passive drift, or the input would read as doing nothing.");
+                "Down held alone descends.");
         }
 
         [Test]
@@ -88,35 +34,22 @@ namespace Blockiverse.Tests.EditMode
         {
             // Input must always win, even mid-fall into unsupported water.
             Assert.That(
-                BlockiverseSwimMotion.ResolveVerticalTarget(true, false, true, false, FluidFamily.Freshwater),
+                BlockiverseSwimMotion.ResolveVerticalTarget(true, false, false, FluidFamily.Freshwater),
                 Is.EqualTo(BlockiverseSwimMotion.RiseSpeedMetersPerSecond).Within(0.0001f));
             Assert.That(
-                BlockiverseSwimMotion.ResolveVerticalTarget(false, true, true, false, FluidFamily.Freshwater),
+                BlockiverseSwimMotion.ResolveVerticalTarget(false, true, false, FluidFamily.Freshwater),
                 Is.EqualTo(-BlockiverseSwimMotion.SinkSpeedMetersPerSecond).Within(0.0001f));
         }
 
         [Test]
         public void EmberflowIsSlowerThanWaterInEveryDirection()
         {
-            // Emberflow flows slowly, so it is thicker: it still sinks you, but slowly enough that
-            // reacting within a second or two gets you out.
-            Assert.That(
-                BlockiverseSwimMotion.PassiveSinkSpeedFor(FluidFamily.Emberflow),
-                Is.LessThan(BlockiverseSwimMotion.PassiveSinkSpeedFor(FluidFamily.Freshwater)));
             Assert.That(
                 BlockiverseSwimMotion.SinkSpeedFor(FluidFamily.Emberflow),
                 Is.LessThan(BlockiverseSwimMotion.SinkSpeedFor(FluidFamily.Freshwater)));
             Assert.That(
                 BlockiverseSwimMotion.RiseSpeedFor(FluidFamily.Emberflow),
                 Is.LessThan(BlockiverseSwimMotion.RiseSpeedFor(FluidFamily.Freshwater)));
-            Assert.That(
-                BlockiverseSwimMotion.PassiveSinkSpeedFor(FluidFamily.Emberflow),
-                Is.GreaterThan(0.0f),
-                "A molten pool is still not a place to float.");
-            Assert.That(
-                BlockiverseSwimMotion.PassiveSinkSpeedFor(FluidFamily.Brine),
-                Is.EqualTo(BlockiverseSwimMotion.PassiveSinkSpeedFor(FluidFamily.Freshwater)).Within(0.0001f),
-                "Brine is water; only emberflow is thick.");
         }
 
         [Test]
@@ -195,7 +128,6 @@ namespace Blockiverse.Tests.EditMode
             float target = BlockiverseSwimMotion.ResolveVerticalTarget(
                 riseHeld: false,
                 sinkHeld: false,
-                passiveSinkEnabled: true,
                 bodySubmerged: submersion.BodySubmerged,
                 family: submersion.Family);
 
@@ -212,41 +144,27 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void WadingKeepsFullWalkingSpeedAndSwimmingTakesTheComfortFactor()
+        public void WadingKeepsFullWalkingSpeedAndSwimmingTakesFiftyFivePercent()
         {
             Assert.That(
-                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Wading, FluidFamily.Freshwater, 0.55f),
+                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Wading, FluidFamily.Freshwater),
                 Is.EqualTo(1.0f).Within(0.0001f),
                 "No ruleset slows wading; walking through shallow water stays walking.");
             Assert.That(
-                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Freshwater, 0.55f),
+                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Freshwater),
                 Is.EqualTo(0.55f).Within(0.0001f));
             Assert.That(
-                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Emberflow, 0.55f),
-                Is.LessThan(BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Freshwater, 0.55f)),
+                BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Emberflow),
+                Is.LessThan(BlockiverseSwimMotion.HorizontalSpeedFactor(SwimState.Swimming, FluidFamily.Freshwater)),
                 "Lava is thicker to move through than water.");
-        }
-
-        [Test]
-        public void TheSpeedFactorIsClampedToItsComfortRange()
-        {
-            Assert.That(BlockiverseSwimMotion.ClampSpeedFactor(5.0f),
-                Is.EqualTo(BlockiverseSwimMotion.MaximumSwimSpeedFactor).Within(0.0001f));
-            Assert.That(BlockiverseSwimMotion.ClampSpeedFactor(0.0f),
-                Is.EqualTo(BlockiverseSwimMotion.MinimumSwimSpeedFactor).Within(0.0001f),
-                "A zero factor would strand the player motionless in water with no way to tell why.");
-            Assert.That(BlockiverseSwimMotion.DefaultSwimSpeedFactor,
-                Is.InRange(BlockiverseSwimMotion.MinimumSwimSpeedFactor, BlockiverseSwimMotion.MaximumSwimSpeedFactor));
         }
 
         [Test]
         public void VerticalVelocityRampsAtTheAccelerationAndSettlesWithoutOvershooting()
         {
-            // A velocity target reached by MoveTowards, never a spring: no overshoot, no bob, and
-            // holding still can never accumulate into a fall.
             float velocity = 0.0f;
             const float step = 1.0f / 60.0f;
-            float target = -BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond;
+            float target = -BlockiverseSwimMotion.SinkSpeedMetersPerSecond;
 
             velocity = BlockiverseSwimMotion.AdvanceVerticalVelocity(velocity, target, step);
 
@@ -258,7 +176,7 @@ namespace Blockiverse.Tests.EditMode
                 velocity = BlockiverseSwimMotion.AdvanceVerticalVelocity(velocity, target, step);
 
             Assert.That(velocity, Is.EqualTo(target).Within(0.0001f),
-                "The descent settles at exactly the passive sink speed and stays there.");
+                "Descent must settle at the commanded speed.");
 
             for (int frame = 0; frame < 120; frame++)
                 velocity = BlockiverseSwimMotion.AdvanceVerticalVelocity(velocity, target, step);
@@ -278,25 +196,12 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void TheSwimProviderReadsTheJumpActionRatherThanTheJumpProvider()
+        public void BothSwimDirectionsUseTheHeldButtonsIndependentlyOfTheJumpProvider()
         {
-            // The softlock this guards: jump is gated by locomotion mode, so a teleport-mode player
-            // who ends up submerged could swim DOWN (crouch is not mode-gated) and not up, while
-            // passive sink pulled them deeper. Depending on jumpProvider.enabled would reintroduce
-            // it, and nothing about the resulting bug is visible until someone is stuck under a
-            // lake in the comfort locomotion mode.
             string source = System.IO.File.ReadAllText("Assets/Blockiverse/Scripts/VR/BlockiverseSwimProvider.cs");
-
-            Assert.That(source, Does.Contain("ResolveJumpActionForCurrentControls"),
-                "Swim-up resolves the jump action directly.");
-            // Matched against the dependency as it would actually be written, not the bare word:
-            // the word appears in the comment that explains why the dependency is absent.
-            Assert.That(source, Does.Not.Contain("inputRig.JumpProvider"),
-                "The swim provider must not consult the jump provider component; it is disabled underwater and in teleport mode.");
-            Assert.That(source, Does.Not.Contain("GetComponent<JumpProvider>"),
-                "Nor find one for itself.");
-            Assert.That(source, Does.Contain("CrouchActive"),
-                "Swim-down reuses the existing crouch input rather than claiming a new binding.");
+            Assert.That(source, Does.Contain("inputRig.UpHeld"));
+            Assert.That(source, Does.Contain("inputRig.CrouchHeldRaw"));
+            Assert.That(source, Does.Not.Contain("inputRig.JumpProvider"));
         }
 
         [Test]
@@ -318,17 +223,9 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void TheHysteresisBandOutlastsTheUnderwaterFogFade()
+        public void SurfaceHysteresisSeparatesMinorChangesInHeadHeight()
         {
-            // Passive sink means a surfaced player re-crosses the water line every time they stop
-            // holding rise. That is intended, but the round trip has to be slower than the fog
-            // cross-fade or the transition reads as a flicker instead of a deliberate fade.
-            float roundTripSeconds =
-                BlockiverseSwimMotion.SubmersionHysteresisMeters * 2.0f /
-                BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond;
-
-            Assert.That(roundTripSeconds, Is.GreaterThan(Blockiverse.Gameplay.BlockiverseWaterView.SubmergeBlendSeconds),
-                "Crossing the full hysteresis band must take longer than the underwater fog fade.");
+            Assert.That(BlockiverseSwimMotion.SubmersionHysteresisMeters, Is.GreaterThan(.01f));
         }
 
         [Test]
@@ -339,9 +236,7 @@ namespace Blockiverse.Tests.EditMode
             float plunge = BlockiverseSwimMotion.ResolveEntryPlungeVelocity(-6.0f, FluidFamily.Freshwater);
 
             Assert.That(plunge, Is.LessThan(0.0f), "A fall must carry the player downward, not stop them.");
-            Assert.That(plunge, Is.LessThan(-BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond),
-                "A plunge that is no faster than the idle drift is not a plunge -- this is exactly "
-                + "the bug, since the old behaviour began the drift from a standing start.");
+            Assert.That(plunge, Is.LessThan(-BlockiverseSwimMotion.SinkSpeedMetersPerSecond));
         }
 
         [Test]
@@ -437,17 +332,14 @@ namespace Blockiverse.Tests.EditMode
         [Test]
         public void TheDragCurveArrestsAPlungeInsteadOfLettingItRun()
         {
-            // Guards the half of this that lives in AdvanceVerticalVelocity: the plunge is only
-            // safe because the approach to the passive-sink target acts as drag. If that coupling
-            // ever breaks, a seeded entry velocity becomes a permanent dive.
             float velocity = BlockiverseSwimMotion.ResolveEntryPlungeVelocity(-6.0f, FluidFamily.Freshwater);
-            float target = -BlockiverseSwimMotion.PassiveSinkSpeedMetersPerSecond;
+            const float target = 0f;
 
             for (int step = 0; step < 200; step++)
                 velocity = BlockiverseSwimMotion.AdvanceVerticalVelocity(velocity, target, 0.02f);
 
             Assert.That(velocity, Is.EqualTo(target).Within(0.001f),
-                "Within a few seconds the plunge must settle back to the ordinary passive drift.");
+                "A plunge should settle back to neutral.");
         }
     }
 }

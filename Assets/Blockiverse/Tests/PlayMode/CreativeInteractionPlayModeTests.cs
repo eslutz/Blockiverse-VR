@@ -75,55 +75,6 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
-        public void BlockEditingToggleRejectsBreakPlaceAndUndoWithoutMutatingWorld()
-        {
-            var world = new VoxelWorld(new WorldBounds(4, 4, 4), chunkSize: 16, seed: 5);
-            var breakPosition = new BlockPosition(1, 1, 1);
-            var placePosition = new BlockPosition(2, 1, 1);
-            world.SetBlock(breakPosition, BlockRegistry.MeadowTurf, trackChange: false);
-
-            var controllerObject = new GameObject("Creative Controller");
-            var hotbarObject = new GameObject("Hotbar");
-
-            try
-            {
-                CreativeHotbar hotbar = hotbarObject.AddComponent<CreativeHotbar>();
-                hotbar.Configure(BlockRegistry.CreateDefault(), new[] { BlockRegistry.LooseLoam }, null);
-
-                CreativeInteractionController controller = controllerObject.AddComponent<CreativeInteractionController>();
-                controller.Configure(world, BlockRegistry.CreateDefault(), hotbar, null, null);
-
-                bool observedState = true;
-                controller.BlockEditingEnabledChanged += enabled => observedState = enabled;
-
-                Assert.That(controller.BlockEditingEnabled, Is.True);
-                Assert.That(controller.ToggleBlockEditingEnabled(), Is.False);
-                Assert.That(controller.BlockEditingEnabled, Is.False);
-                Assert.That(observedState, Is.False);
-
-                Assert.That(controller.TryBreakBlock(breakPosition), Is.False);
-                Assert.That(controller.LastMutationResult.RejectionReason, Is.EqualTo(BlockMutationRejectionReason.BlockEditingDisabled));
-                Assert.That(world.GetBlock(breakPosition), Is.EqualTo(BlockRegistry.MeadowTurf));
-
-                Assert.That(controller.TryPlaceAt(placePosition), Is.False);
-                Assert.That(controller.LastMutationResult.RejectionReason, Is.EqualTo(BlockMutationRejectionReason.BlockEditingDisabled));
-                Assert.That(world.GetBlock(placePosition), Is.EqualTo(BlockRegistry.Air));
-
-                Assert.That(controller.UndoLast(), Is.False);
-                Assert.That(controller.LastMutationResult.RejectionReason, Is.EqualTo(BlockMutationRejectionReason.BlockEditingDisabled));
-
-                controller.SetBlockEditingEnabled(true);
-                Assert.That(controller.TryBreakBlock(breakPosition), Is.True);
-                Assert.That(world.GetBlock(breakPosition), Is.EqualTo(BlockRegistry.Air));
-            }
-            finally
-            {
-                Object.DestroyImmediate(controllerObject);
-                Object.DestroyImmediate(hotbarObject);
-            }
-        }
-
-        [Test]
         public void BlockedWorldInputRejectsBreakPlaceAndUndoWithoutMutatingWorld()
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), chunkSize: 16, seed: 5);
@@ -167,7 +118,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
-        public void BlockEditingToggleKeepsPlacementPreviewHidden()
+        public void BlockingWorldInputHidesAnExistingPlacementPreview()
         {
             var world = new VoxelWorld(new WorldBounds(4, 4, 4), chunkSize: 16, seed: 5);
             world.SetBlock(new BlockPosition(1, 0, 1), BlockRegistry.MeadowTurf, trackChange: false);
@@ -190,13 +141,14 @@ namespace Blockiverse.Tests.PlayMode
                 controller.UpdatePreview(new BlockPosition(1, 0, 1), Vector3.up);
                 Assert.That(preview.IsVisible, Is.True);
 
-                controller.SetBlockEditingEnabled(false);
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: false);
                 controller.UpdatePreview(new BlockPosition(1, 0, 1), Vector3.up);
 
                 Assert.That(preview.IsVisible, Is.False);
             }
             finally
             {
+                BlockiverseRuntimeState.Reset();
                 Object.DestroyImmediate(controllerObject);
                 Object.DestroyImmediate(hotbarObject);
                 Object.DestroyImmediate(previewObject);
@@ -493,7 +445,11 @@ namespace Blockiverse.Tests.PlayMode
                 controller.UpdatePreview(bench, Vector3.up, BlockRegistry.ReedBasket);
                 Assert.That(filter.sharedMesh, Is.SameAs(ghost));
                 controller.UpdatePreviewAtTarget(bench);
-                Assert.That(filter.sharedMesh, Is.SameAs(cube));
+                var outline = filter.sharedMesh;
+                Assert.That(outline, Is.Not.SameAs(cube).And.Not.SameAs(ghost));
+                Assert.That(outline.name, Is.EqualTo("Block edges"));
+                controller.UpdatePreviewAtTarget(wall);
+                Assert.That(filter.sharedMesh, Is.SameAs(outline));
                 Assert.That(shape.transform.localScale.x, Is.GreaterThan(1), "Keep the highlight outside the target.");
             }
             finally

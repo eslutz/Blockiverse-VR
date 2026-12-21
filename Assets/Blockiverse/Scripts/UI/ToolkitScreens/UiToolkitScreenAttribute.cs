@@ -23,6 +23,9 @@ namespace Blockiverse.UI
 
         // A short-lived line below the central field of view. It never intercepts a ray.
         Caption = 4,
+
+        // One head-facing, non-pickable readout per world ray.
+        Target = 5,
     }
 
     // Declares a UI Toolkit screen controller to the generation and hosting layers. The
@@ -52,6 +55,8 @@ namespace Blockiverse.UI
 
         // Project-relative UXML path, e.g. "Assets/Blockiverse/UI/Documents/TitleScreen.uxml".
         public string DocumentAssetPath { get; }
+        public string InstanceName { get; set; }
+        public string PanelName => (InstanceName ?? System.IO.Path.GetFileNameWithoutExtension(DocumentAssetPath)) + " Panel";
 
         // Panel size in document pixels. Physical size follows the world-space formula:
         // metres = pixels / PanelSettings.pixelsPerUnit × transform.localScale

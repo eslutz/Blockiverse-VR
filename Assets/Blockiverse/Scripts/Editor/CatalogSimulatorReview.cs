@@ -39,8 +39,7 @@ namespace Blockiverse.Editor
             var input = Find<BlockiverseInputRig>();
             if (input.TryGetComponent<BlockiverseSettingsPersistence>(out var persistence))
                 persistence.enabled = false;
-            input.ComfortSettings.DominantHand =
-                left ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right;
+            input.SetPreviewHand(left ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right);
             sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(new ItemId(id)));
             sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.RawRosycopper, 6));
             sync.LocalInventory.SetSlot(2, new ItemStack(ItemId.BranchwoodLog, 8));

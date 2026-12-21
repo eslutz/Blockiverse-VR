@@ -2,117 +2,81 @@ using UnityEngine;
 
 namespace Blockiverse.Core
 {
-    public enum SurvivalMiningMethod { Swing, Trigger }
+    public enum MovePace { Slow, Normal, Fast }
+    public enum TurnAmount { Small, Medium, Large }
+    public enum ComfortShading { Off, Light, Strong }
 
     public sealed class BlockiverseComfortSettings : MonoBehaviour
     {
-        const float MinSnapTurnDegrees = 15.0f;
-        const float MaxSnapTurnDegrees = 90.0f;
-        const float MinContinuousMoveSpeed = 0.5f;
-        const float MaxContinuousMoveSpeed = 4.0f;
-        const float MinContinuousTurnSpeed = 30.0f;
-        const float MaxContinuousTurnSpeed = 180.0f;
-        const float MinUiScale = 0.85f;
-        const float MaxUiScale = 1.35f;
-        const float MinVignetteStrength = 0.0f;
-        const float MaxVignetteStrength = 1.0f;
-        const float MinSwimSpeedFactor = 0.30f;
-        const float MaxSwimSpeedFactor = 1.00f;
-
-        // Glide is the default: walking/jumping and block climbing are core Blockiverse verbs.
-        [SerializeField] BlockiverseLocomotionMode locomotionMode = BlockiverseLocomotionMode.Glide;
-        // Smooth is the default: first-time VR users should start with stable head-relative motion.
-        [SerializeField] GlideStyle glideStyle = GlideStyle.Smooth;
-        [SerializeField] float continuousMoveSpeed = 1.8f;
+        public const float MinUiScale = .85f;
+        public const float MaxUiScale = 1.35f;
+        [SerializeField] BlockiverseLocomotionMode locomotionMode = BlockiverseLocomotionMode.Teleport;
+        [SerializeField] MovePace pace = MovePace.Normal;
+        [SerializeField] TurnAmount snapAmount = TurnAmount.Medium;
+        [SerializeField] TurnAmount smoothAmount = TurnAmount.Medium;
+        [SerializeField] ComfortShading shading = ComfortShading.Light;
         [SerializeField] bool smoothTurnEnabled;
-        [SerializeField] float continuousTurnSpeed = 60.0f;
-        [SerializeField] float snapTurnDegrees = 45.0f;
-        [SerializeField] bool snapTurnAroundEnabled = true;
-        [SerializeField] float uiScale = 1.0f;
+        [SerializeField] float uiScale = 1f;
         [SerializeField] bool darkJournal;
-        // Comfort-first baseline: the motion tunneling vignette only renders during locomotion, so
-        // shipping it on at a low strength reduces nausea without obscuring a static title/menu.
-        [SerializeField] bool vignetteEnabled = true;
-
-        // The diagnostic readout — position, biome, weather, frame time, session role. Off by
-        // default; toggled from the Settings screen.
-        [SerializeField] bool debugOverlayEnabled;
-        // Normalized 0–1: 1 = strongest vignette (narrowest aperture), 0 = open. 0.3 keeps
-        // the default comfort aid present without making the aperture feel heavy.
-        [SerializeField] float vignetteStrength = 0.3f;
-        [SerializeField] BlockiverseControllerRole dominantHand = BlockiverseControllerRole.Right;
+        [SerializeField] bool swapSticks;
         [SerializeField] bool singleControllerEnabled;
         [SerializeField] BlockiverseControllerRole singleControllerHand = BlockiverseControllerRole.Right;
-        [SerializeField] bool toggleToMineEnabled;
-        // Off by default: every player is the same size in the world, so the same gaps fit
-        // everyone and level design is predictable. Turning it on makes the player's collision
-        // (and view height) follow their real tracked height, so tall players must duck or
-        // crouch to fit where shorter players walk through.
+        [SerializeField] bool swingEnabled = true;
         [SerializeField] bool realPlayerHeightEnabled;
-        // On by default, and this is the one place the game deliberately defaults AWAY from the
-        // gentler option: a player who is not actively swimming sinks. Water should read as
-        // something you work against rather than a floor you bob on. Turning this off restores
-        // exact neutral buoyancy -- with no input the app moves the player vertically by zero -- so
-        // loading a save submerged, respawning underwater, or a fluid flowing into your cell
-        // produce no unrequested motion at all. That is why it sits in Comfort beside the vection
-        // controls rather than in gameplay options.
-        [SerializeField] bool swimPassiveSinkEnabled = true;
-        // Horizontal swim speed as a fraction of walking. Slower than walking because swimming is
-        // meant to feel like moving through water, not walking underwater.
-        [SerializeField] float swimSpeedFactor = 0.55f;
-        // Engages the tunneling vignette during passive descent exactly as it does for driven
-        // vertical motion, so the one motion the player did not ask for gets the same aid.
-        [SerializeField] bool swimVignetteBoost = true;
-
-        // Defaults ON: without it a swimmer who reaches a low bank is pulled back into the water
-        // by gravity resuming before their feet clear the lip, which reads as the shore being
-        // broken. The switch exists because it is still an automatic vertical translation.
-        [SerializeField] bool swimClimbOutEnabled = true;
-        [SerializeField] bool sprintToggleEnabled;
-        [SerializeField] bool placeModifierToggleEnabled;
-        [SerializeField] bool crouchToggleEnabled;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [SerializeField] bool debugOverlayEnabled;
+        public bool DebugOverlayEnabled { get => debugOverlayEnabled; set => debugOverlayEnabled = value; }
+#else
+        public bool DebugOverlayEnabled => false;
+#endif
 
         public BlockiverseLocomotionMode LocomotionMode
         {
             get => locomotionMode;
-            set => locomotionMode = value;
+            set => locomotionMode = value == BlockiverseLocomotionMode.Glide ? value : BlockiverseLocomotionMode.Teleport;
         }
 
-        public GlideStyle GlideStyle
+        public MovePace Pace
         {
-            get => glideStyle;
-            set => glideStyle = value;
+            get => pace;
+            set => pace = (uint)value <= 2 ? value : MovePace.Normal;
         }
 
-        public float ContinuousMoveSpeed
+        public float ContinuousMoveSpeed => pace switch { MovePace.Slow => 1.4f, MovePace.Fast => 2.4f, _ => 1.8f };
+        public static float RunSpeed(float walk) => walk < 1.6f ? 2.8f : walk > 2.1f ? 4.8f : 3.96f;
+
+        public bool SmoothTurnEnabled { get => smoothTurnEnabled; set => smoothTurnEnabled = value; }
+        public TurnAmount SmoothAmount
         {
-            get => continuousMoveSpeed;
-            set => continuousMoveSpeed = Mathf.Clamp(value, MinContinuousMoveSpeed, MaxContinuousMoveSpeed);
+            get => smoothAmount;
+            set => smoothAmount = (uint)value <= 2 ? value : TurnAmount.Medium;
+        }
+        public TurnAmount SnapAmount
+        {
+            get => snapAmount;
+            set => snapAmount = (uint)value <= 2 ? value : TurnAmount.Medium;
         }
 
-        public bool SmoothTurnEnabled
+        public float ContinuousTurnSpeed => smoothAmount switch
         {
-            get => smoothTurnEnabled;
-            set => smoothTurnEnabled = value;
-        }
+            TurnAmount.Small => 45f, TurnAmount.Large => 120f, _ => 60f
+        };
 
-        public float ContinuousTurnSpeed
+        public float SnapTurnDegrees => snapAmount switch
         {
-            get => continuousTurnSpeed;
-            set => continuousTurnSpeed = Mathf.Clamp(value, MinContinuousTurnSpeed, MaxContinuousTurnSpeed);
-        }
+            TurnAmount.Small => 30f, TurnAmount.Large => 90f, _ => 45f
+        };
 
-        public float SnapTurnDegrees
+        public ComfortShading Shading
         {
-            get => snapTurnDegrees;
-            set => snapTurnDegrees = Mathf.Clamp(value, MinSnapTurnDegrees, MaxSnapTurnDegrees);
+            get => shading;
+            set => shading = (uint)value <= 2 ? value : ComfortShading.Light;
         }
-
-        public bool SnapTurnAroundEnabled
+        public bool VignetteEnabled => shading != ComfortShading.Off;
+        public float VignetteAperture => shading switch
         {
-            get => snapTurnAroundEnabled;
-            set => snapTurnAroundEnabled = value;
-        }
+            ComfortShading.Off => 1f, ComfortShading.Strong => .70f, _ => .88f
+        };
 
         /// <summary>
         /// Eye height used by the fixed-size player model. This is a game constant, not a user
@@ -144,26 +108,13 @@ namespace Blockiverse.Core
             set => uiScale = float.IsFinite(value) ? Mathf.Clamp(value, MinUiScale, MaxUiScale) : 1f;
         }
 
-        public bool VignetteEnabled
+        public bool SwapSticks
         {
-            get => vignetteEnabled;
-            set => vignetteEnabled = value;
-        }
-
-        public bool DebugOverlayEnabled
-        {
-            get => debugOverlayEnabled;
-            set => debugOverlayEnabled = value;
-        }
-
-        public BlockiverseControllerRole DominantHand
-        {
-            get => dominantHand;
+            get => swapSticks;
             set
             {
-                if (dominantHand == value)
-                    return;
-                dominantHand = value;
+                if (swapSticks == value) return;
+                swapSticks = value;
                 if (!singleControllerEnabled)
                     ControllerLayoutChanged?.Invoke();
             }
@@ -198,17 +149,10 @@ namespace Blockiverse.Core
             }
         }
 
-        public BlockiverseControllerRole ActiveControllerHand =>
-            singleControllerEnabled ? singleControllerHand : dominantHand;
-
-        public bool SurvivalPointerEnabled { get; set; }
-
-        public SurvivalMiningMethod MiningMethod { get; set; }
-
-        public bool ToggleToMineEnabled
+        public bool SwingEnabled
         {
-            get => toggleToMineEnabled;
-            set => toggleToMineEnabled = value;
+            get => swingEnabled;
+            set => swingEnabled = value;
         }
 
         /// <summary>
@@ -222,97 +166,14 @@ namespace Blockiverse.Core
             set => realPlayerHeightEnabled = value;
         }
 
-        /// <summary>
-        /// When false (default) sprint is click-and-hold: it is active only while the support
-        /// stick click is held. When true the click toggles sprint on and off. Set independently
-        /// of <see cref="CrouchToggleEnabled"/> so each can use the style that suits the player.
-        /// </summary>
-        public bool SprintToggleEnabled
-        {
-            get => sprintToggleEnabled;
-            set => sprintToggleEnabled = value;
-        }
-
-        /// <summary>
-        /// How the grip switches the trigger between breaking and placing. False (default) means
-        /// HOLD grip to place and release to return to breaking; true means the grip press TOGGLES
-        /// between the two.
-        ///
-        /// Same hold-versus-toggle shape as <see cref="SprintToggleEnabled"/> and
-        /// <see cref="CrouchToggleEnabled"/>, resolved through the same
-        /// BlockiverseInputRig.ResolveModifierActive helper so all three behave identically.
-        /// </summary>
-        public bool PlaceModifierToggleEnabled
-        {
-            get => placeModifierToggleEnabled;
-            set => placeModifierToggleEnabled = value;
-        }
-
-        /// <summary>
-        /// When false (default) crouch is click-and-hold: it is active only while the dominant
-        /// stick click is held. When true the click toggles crouch on and off.
-        /// </summary>
-        public bool CrouchToggleEnabled
-        {
-            get => crouchToggleEnabled;
-            set => crouchToggleEnabled = value;
-        }
-
-        /// <summary>
-        /// Normalized vignette strength 0–1. Maps to <c>VignetteParameters.apertureSize</c> as
-        /// <c>1.0f - strength * 0.4f</c> (0 = 1.0 aperture / off; 1 = 0.6 / strong).
-        /// </summary>
-        public float VignetteStrength
-        {
-            get => vignetteStrength;
-            set => vignetteStrength = Mathf.Clamp(value, MinVignetteStrength, MaxVignetteStrength);
-        }
-
-        /// <summary>
-        /// When true (default) the player sinks whenever they are not actively swimming. Turning it
-        /// off restores exact neutral buoyancy, the comfort accommodation for unrequested vertical
-        /// motion.
-        /// </summary>
-        public bool SwimPassiveSinkEnabled
-        {
-            get => swimPassiveSinkEnabled;
-            set => swimPassiveSinkEnabled = value;
-        }
-
-        /// <summary>Horizontal swim speed as a fraction of the walking speed (0.30–1.00).</summary>
-        public float SwimSpeedFactor
-        {
-            get => swimSpeedFactor;
-            set => swimSpeedFactor = Mathf.Clamp(value, MinSwimSpeedFactor, MaxSwimSpeedFactor);
-        }
-
-        /// <summary>
-        /// When true (default) the tunneling vignette engages during passive descent, not only
-        /// during driven motion.
-        /// </summary>
-        public bool SwimClimbOutEnabled
-        {
-            get => swimClimbOutEnabled;
-            set => swimClimbOutEnabled = value;
-        }
-
-        public bool SwimVignetteBoost
-        {
-            get => swimVignetteBoost;
-            set => swimVignetteBoost = value;
-        }
-
-        /// <summary>Aperture value for TunnelingVignetteController (0.6–1.0).</summary>
-        public float VignetteAperture => vignetteEnabled ? 1.0f - vignetteStrength * 0.4f : 1.0f;
-
         void OnValidate()
         {
-            ContinuousMoveSpeed = continuousMoveSpeed;
-            ContinuousTurnSpeed = continuousTurnSpeed;
-            SnapTurnDegrees = snapTurnDegrees;
             UiScale = uiScale;
-            VignetteStrength = vignetteStrength;
-            SwimSpeedFactor = swimSpeedFactor;
+            Pace = pace;
+            SmoothAmount = smoothAmount;
+            SnapAmount = snapAmount;
+            Shading = shading;
+            LocomotionMode = locomotionMode;
         }
     }
 }

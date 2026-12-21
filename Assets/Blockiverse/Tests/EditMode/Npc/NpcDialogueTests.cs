@@ -507,15 +507,15 @@ namespace Blockiverse.Tests.EditMode
             try
             {
                 var feedback = owner.AddComponent<BlockiverseFeedbackSettings>();
-                float creatures = feedback.CreatureVolume;
-                Assert.That(feedback.NpcCaptionBubbles, Is.True);
+                float creatures = feedback.WorldVolume;
+                Assert.That(feedback.CaptionPercent, Is.EqualTo(100));
                 feedback.NpcDialogueVolume = 0;
-                Assert.That(feedback.CreatureVolume, Is.EqualTo(creatures));
-                Assert.That(feedback.NpcCaptionBubbles, Is.True);
-                feedback.NpcCaptionBubbles = false;
+                Assert.That(feedback.WorldVolume, Is.EqualTo(creatures));
+                Assert.That(feedback.CaptionPercent, Is.EqualTo(100));
+                feedback.CaptionPercent = 0;
                 feedback.NpcDialogueVolume = 2;
                 Assert.That(feedback.NpcDialogueVolume, Is.EqualTo(1));
-                Assert.That(feedback.NpcCaptionBubbles, Is.False);
+                Assert.That(feedback.CaptionPercent, Is.Zero);
             }
             finally { UnityEngine.Object.DestroyImmediate(owner); }
         }

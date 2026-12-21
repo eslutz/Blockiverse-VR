@@ -107,7 +107,7 @@ namespace Blockiverse.VR
         // The same trigger drives world interaction and pointer clicks. A menu opened
         // by a world action must wait for that press to finish, even in toggle-grip mode.
         public bool IsUiPressHeld => SingleControllerEnabled
-            ? PressedOn(ActiveUiHand)
+            ? PressedOn(UiHand)
             : PressedOn(BlockiverseControllerRole.Left) || PressedOn(BlockiverseControllerRole.Right);
 
         bool PressedOn(BlockiverseControllerRole hand) =>
@@ -121,7 +121,7 @@ namespace Blockiverse.VR
             // When a menu borrows a tracked pointer it is that trigger that matters.
             if (SingleControllerEnabled)
             {
-                var hand = ActiveUiHand;
+                var hand = UiHand;
                 return (hand != BlockiverseControllerRole.Left || cachedMenuAction?.IsPressed() != true) &&
                     HandAtRest(GetControllerMapName(hand));
             }

@@ -641,18 +641,11 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void GeneratedControllerMappingMentionsBothTeleportSticks()
+        public void HowToPlayUsesTheSameControlsAsTheInputRig()
         {
-            string gameMenuBootstrapper = File.ReadAllText("Assets/Blockiverse/Scripts/Editor/BlockiverseProjectBootstrapper.GameMenus.cs");
-
-            StringAssert.Contains("Either stick hold up: teleport aim, release to land", gameMenuBootstrapper);
-            StringAssert.Contains("Support stick: move", gameMenuBootstrapper);
-            StringAssert.Contains("Support A/X, B/Y: previous, next hotbar slot", gameMenuBootstrapper);
-            StringAssert.Contains("Dominant stick click: toggle block editing", gameMenuBootstrapper);
-            StringAssert.Contains("Dominant primary button: jump / swim up", gameMenuBootstrapper);
-            StringAssert.Contains("Dominant secondary button: crouch / swim down", gameMenuBootstrapper);
-            Assert.That(gameMenuBootstrapper, Does.Not.Contain("Right stick hold up: teleport aim"));
-            Assert.That(gameMenuBootstrapper, Does.Not.Contain("Right A: jump"));
+            string guide = File.ReadAllText("Assets/Blockiverse/Scripts/UI/ToolkitScreens/Screens/ControlsScreenController.cs");
+            foreach (string reference in new[] { "Trigger", "Grip", "TurnHand", "Lower", "Upper", "Stick", "SystemMenu" })
+                StringAssert.Contains("ControllerScheme." + reference, guide);
         }
 
         [Test]
@@ -720,21 +713,6 @@ namespace Blockiverse.Tests.EditMode
                 xrRigBootstrapper,
                 Does.Not.Contain("AddVignetteProvider(controller, rig.GetComponent<JumpProvider>())"),
                 "Jump arcs should not be wired as startup/menu vignette triggers.");
-        }
-
-        [Test]
-        public void XrRigTurnProvidersAreSuppressedWhileToolHandHoversUi()
-        {
-            string inputRig = File.ReadAllText(BlockiverseInputRigPath);
-
-            StringAssert.Contains("leftInteractionRay", inputRig);
-            StringAssert.Contains("rightInteractionRay", inputRig);
-            StringAssert.Contains("UpdateTurnProviderEnabledState()", inputRig);
-            StringAssert.Contains("IsActiveTurnRayOverUi()", inputRig);
-            StringAssert.Contains("GetToolHand()", inputRig);
-            StringAssert.Contains("interactionRay.IsOverUIGameObject()", inputRig);
-            StringAssert.Contains("!smoothTurn && !suppressTurnForUi", inputRig);
-            StringAssert.Contains("smoothTurn && !suppressTurnForUi", inputRig);
         }
 
         [Test]

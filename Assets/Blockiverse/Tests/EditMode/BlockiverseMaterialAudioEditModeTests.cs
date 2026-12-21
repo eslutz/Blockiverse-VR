@@ -256,7 +256,7 @@ namespace Blockiverse.Tests.EditMode
         // ── Classic Block Sounds ────────────────────────────────────────────
 
         [Test]
-        public void ClassicBlockSoundsOverridesMaterialVariants()
+        public void MaterialBankIsUsedEvenAfterAProfilePreviouslySelectedClassic()
         {
             BlockiverseAudioCuePlayer player = CreateCuePlayer();
             BlockiverseFeedbackSettings settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
@@ -267,32 +267,21 @@ namespace Blockiverse.Tests.EditMode
             {
                 Bank(BlockiverseMaterialFamily.Stone, "block_break_stone", "block_place_stone"),
             });
-            player.ConfigureClassicBlockClips(CreateClip("classic_block_break"), CreateClip("classic_block_place"));
-
-            // Off: the material variant wins.
-            settings.ClassicBlockSoundsEnabled = false;
+            Assert.That(typeof(BlockiverseFeedbackSettings).GetProperty("ClassicBlockSoundsEnabled"), Is.Null);
             Assert.That(player.ResolveMaterialClip(BlockiverseAudioCue.BlockBreak, BlockiverseMaterialFamily.Stone).name,
                 Is.EqualTo("block_break_stone"));
-
-            // On: the original cue wins for every family, which is the whole point
-            // of the setting — hearing the two sounds the game used to make.
-            settings.ClassicBlockSoundsEnabled = true;
-            Assert.That(player.ResolveMaterialClip(BlockiverseAudioCue.BlockBreak, BlockiverseMaterialFamily.Stone).name,
-                Is.EqualTo("classic_block_break"));
             Assert.That(player.ResolveMaterialClip(BlockiverseAudioCue.BlockPlace, BlockiverseMaterialFamily.Stone).name,
-                Is.EqualTo("classic_block_place"));
+                Is.EqualTo("block_place_stone"));
         }
 
         [Test]
-        public void ClassicBlockSoundsLeavesEveryOtherCueAlone()
+        public void UiConfirmAndFootstepsStillResolveIndependently()
         {
             BlockiverseAudioCuePlayer player = CreateCuePlayer();
             BlockiverseFeedbackSettings settings = player.gameObject.AddComponent<BlockiverseFeedbackSettings>();
             player.ConfigureFeedbackSettings(settings);
-            settings.ClassicBlockSoundsEnabled = true;
 
             player.ConfigureClip(BlockiverseAudioCue.UiConfirm, CreateClip("ui_confirm"));
-            player.ConfigureClassicBlockClips(CreateClip("classic_block_break"), CreateClip("classic_block_place"));
             player.ConfigureFootstepBanks(new[]
             {
                 new BlockiverseFootstepBank
@@ -311,16 +300,6 @@ namespace Blockiverse.Tests.EditMode
                 Is.EqualTo("footstep_soil_01"));
         }
 
-        [Test]
-        public void ClassicBlockSoundsDefaultsOff()
-        {
-            var gameObject = new GameObject("Feedback Settings");
-            objectsToDestroy.Add(gameObject);
-            BlockiverseFeedbackSettings settings = gameObject.AddComponent<BlockiverseFeedbackSettings>();
-
-            Assert.That(settings.ClassicBlockSoundsEnabled, Is.False,
-                "production audio should be the default; classic is opt-in.");
-        }
 
         // ── Helpers ─────────────────────────────────────────────────────────
 

@@ -35,6 +35,7 @@ namespace Blockiverse.Editor
         {
             // Regenerate bindings, controller references, colliders and documents together.
             // Keep unrelated project configuration out of this operation.
+            ConfigureQuestRendererMode();
             EnsureInputActions();
             BlockiverseUiToolkitTableBackfill.Apply();
             EnsureBootScene();
@@ -106,8 +107,7 @@ namespace Blockiverse.Editor
 
             foreach (UiToolkitScreenDeclaration declaration in declarations)
             {
-                string documentName = Path.GetFileNameWithoutExtension(declaration.Attribute.DocumentAssetPath);
-                expectedNames.Add(documentName + " Panel");
+                expectedNames.Add(declaration.Attribute.PanelName);
             }
 
             for (int i = hostTransform.childCount - 1; i >= 0; i--)
@@ -165,10 +165,9 @@ namespace Blockiverse.Editor
         {
             UiToolkitScreenAttribute attribute = declaration.Attribute;
             string documentName = Path.GetFileNameWithoutExtension(attribute.DocumentAssetPath);
-            GameObject panelObject = EnsureChild(hostTransform, documentName + " Panel");
+            GameObject panelObject = EnsureChild(hostTransform, attribute.PanelName);
 
-            // BlockiverseInteractable, never Unity layer 5 — the rays raycast VrUiRaycastLayerMask only.
-            panelObject.layer = BlockiverseProject.InteractionLayerIndex;
+            panelObject.layer = BlockiverseProject.PanelLayerIndex;
             panelObject.transform.localPosition = UiToolkitMenuPanelRestPosition;
             panelObject.transform.localRotation = Quaternion.identity;
             panelObject.transform.localScale = Vector3.one * UiToolkitPanelScale;
@@ -247,6 +246,9 @@ namespace Blockiverse.Editor
         {
             switch (profile)
             {
+                case UiToolkitPlacementProfile.Target:
+                    placement.ConfigureTarget(null);
+                    break;
                 case UiToolkitPlacementProfile.Hud:
                     placement.Configure(
                         null,

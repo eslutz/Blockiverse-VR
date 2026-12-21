@@ -11,7 +11,6 @@ namespace Blockiverse.Tests.EditMode
     public sealed class BlockiverseSettingsPersistenceEditModeTests
     {
         const string KeyPrefix = "Blockiverse.Settings.";
-        const int VignettePrefsVersion = 3;
 
         readonly List<GameObject> objectsToDestroy = new();
 
@@ -38,8 +37,7 @@ namespace Blockiverse.Tests.EditMode
         {
             if (saved != 0)
                 BlockiversePlayerStorage.SetInt(KeyPrefix + "MiningMethod", saved);
-            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().MiningMethod,
-                Is.EqualTo(SurvivalMiningMethod.Swing));
+            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().SwingEnabled, Is.True);
         }
 
         [Test]
@@ -83,6 +81,7 @@ namespace Blockiverse.Tests.EditMode
                 changed = !flag;
             else if (initial is float number)
                 changed = number > 1 ? number + 1f : number == 0.75f ? 0.8f : 0.75f;
+            else if (initial is int) changed = 150;
             else
             {
                 var options = System.Enum.GetValues(property.PropertyType);
@@ -113,8 +112,9 @@ namespace Blockiverse.Tests.EditMode
             BlockiversePlayerStorage.SetInt(KeyPrefix + "MuteAll", 1);
             Invoke(profile, "OnApplicationPause", true);
             Invoke(profile, "Start");
-            Assert.That(profile.GetComponent<BlockiverseComfortSettings>().ContinuousMoveSpeed, Is.EqualTo(2.6f));
-            Assert.That(profile.GetComponent<BlockiverseFeedbackSettings>().MuteAll, Is.True);
+            Assert.That(profile.GetComponent<BlockiverseComfortSettings>().ContinuousMoveSpeed, Is.EqualTo(2.4f));
+            Assert.That(profile.GetComponent<BlockiverseFeedbackSettings>().MasterVolume, Is.Zero);
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "MoveSpeed"), Is.EqualTo(2.6f));
         }
 
         BlockiverseSettingsPersistence CreateProfile(bool start = true)
@@ -134,57 +134,63 @@ namespace Blockiverse.Tests.EditMode
         [TestCase(float.NegativeInfinity)]
         public void InvalidStoredFloatsUseConfiguredComfortAndFeedbackDefaults(float invalid)
         {
-            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignettePrefsVersion", VignettePrefsVersion);
             foreach (string key in new[] { "MoveSpeed", "SwimSpeedFactor", "ContinuousTurnSpeed", "SnapTurnDegrees",
                          "UiScale", "VignetteStrength", "MasterVolume", "MusicVolume", "AmbienceVolume", "HapticIntensity" })
                 BlockiversePlayerStorage.SetFloat(KeyPrefix + key, invalid);
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "WeatherVolume", 0.625f);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "EffectsVolume", .625f);
 
-            var settings = CreateSettingsWithPersistence();
+            var profile = CreateProfile();
+            var settings = profile.GetComponent<BlockiverseComfortSettings>();
             Assert.That(settings.ContinuousMoveSpeed, Is.EqualTo(1.8f));
-            Assert.That(settings.SwimSpeedFactor, Is.EqualTo(0.55f));
             Assert.That(settings.ContinuousTurnSpeed, Is.EqualTo(60f));
             Assert.That(settings.SnapTurnDegrees, Is.EqualTo(45f));
             Assert.That(settings.UiScale, Is.EqualTo(1f));
-            Assert.That(settings.VignetteStrength, Is.EqualTo(0.3f));
+            Assert.That(settings.Shading, Is.EqualTo(ComfortShading.Light));
 
-            var (feedback, _) = CreateFeedbackWithPersistence();
+            var feedback = profile.GetComponent<BlockiverseFeedbackSettings>();
             Assert.That(feedback.ResolveVolume(BlockiverseAudioCategory.Weather), Is.EqualTo(0.625f));
             Assert.That(feedback.MusicVolume, Is.EqualTo(0.2f));
-            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.3f));
+            Assert.That(feedback.WorldVolume, Is.EqualTo(.625f));
             Assert.That(feedback.HapticIntensity, Is.EqualTo(1f));
         }
 
-        [Test]
-        public void StaleVignettePrefsResetToOpenStartupView()
+        [TestCase(.5f, MovePace.Slow, 30f, 45f, TurnAmount.Small)]
+        [TestCase(1.599f, MovePace.Slow, 37.4f, 52f, TurnAmount.Small)]
+        [TestCase(1.6f, MovePace.Normal, 37.5f, 52.5f, TurnAmount.Medium)]
+        [TestCase(2.1f, MovePace.Normal, 60f, 90f, TurnAmount.Medium)]
+        [TestCase(2.11f, MovePace.Fast, 68f, 91f, TurnAmount.Large)]
+        public void ContinuousPreferencesMigrateOnceWithoutReplacingOriginals(
+            float speed, MovePace pace, float snap, float turn, TurnAmount amount)
         {
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MoveSpeed", 2.4f);
-            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignetteEnabled", 1);
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "VignetteStrength", 1.0f);
-
-            BlockiverseComfortSettings settings = CreateSettingsWithPersistence();
-
-            Assert.That(settings.ContinuousMoveSpeed, Is.EqualTo(2.4f).Within(0.001f));
-            Assert.That(settings.VignetteEnabled, Is.True);
-            Assert.That(settings.VignetteStrength, Is.EqualTo(0.3f).Within(0.001f));
-            Assert.That(settings.VignetteAperture, Is.EqualTo(0.88f).Within(0.001f));
-            Assert.That(BlockiversePlayerStorage.HasKey(KeyPrefix + "VignetteEnabled"), Is.False);
-            Assert.That(BlockiversePlayerStorage.HasKey(KeyPrefix + "VignetteStrength"), Is.False);
-            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "VignettePrefsVersion", 0), Is.EqualTo(VignettePrefsVersion));
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MoveSpeed", speed);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "ContinuousTurnSpeed", turn);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "SnapTurnDegrees", snap);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "LocomotionMode", (int)BlockiverseLocomotionMode.Glide);
+            var c = CreateProfile().GetComponent<BlockiverseComfortSettings>();
+            Assert.That(c.LocomotionMode, Is.EqualTo(BlockiverseLocomotionMode.Glide));
+            Assert.That(c.Pace, Is.EqualTo(pace));
+            Assert.That(c.SnapAmount, Is.EqualTo(amount));
+            Assert.That(c.SmoothAmount, Is.EqualTo(amount));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "PrefsVersion"), Is.EqualTo(4));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "MoveSpeed"), Is.EqualTo(speed));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "SnapTurnDegrees"), Is.EqualTo(snap));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "ContinuousTurnSpeed"), Is.EqualTo(turn));
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MoveSpeed", speed == .5f ? 4f : .5f);
+            Assert.That(CreateProfile().GetComponent<BlockiverseComfortSettings>().Pace, Is.EqualTo(pace));
         }
 
-        [Test]
-        public void CurrentVignettePrefsRemainLoadableAfterMigration()
+        [TestCase(0, 1f, ComfortShading.Off)]
+        [TestCase(1, .4f, ComfortShading.Light)]
+        [TestCase(1, .401f, ComfortShading.Strong)]
+        public void ShadingIsMigratedButOldKeysRemain(int enabled, float strength, ComfortShading result)
         {
-            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignettePrefsVersion", VignettePrefsVersion);
-            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignetteEnabled", 1);
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "VignetteStrength", 0.5f);
-
-            BlockiverseComfortSettings settings = CreateSettingsWithPersistence();
-
-            Assert.That(settings.VignetteEnabled, Is.True);
-            Assert.That(settings.VignetteStrength, Is.EqualTo(0.5f).Within(0.001f));
-            Assert.That(settings.VignetteAperture, Is.EqualTo(0.8f).Within(0.001f));
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "VignetteEnabled", enabled);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "VignetteStrength", strength);
+            var profile = CreateProfile();
+            Assert.That(profile.GetComponent<BlockiverseComfortSettings>().Shading, Is.EqualTo(result));
+            profile.CommitSettings();
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "VignetteStrength"), Is.EqualTo(strength));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "VignetteEnabled"), Is.EqualTo(enabled));
         }
 
         [Test]
@@ -200,102 +206,85 @@ namespace Blockiverse.Tests.EditMode
 
             var restored = CreateSettingsWithPersistence();
             Assert.That(restored.SingleControllerEnabled, Is.True);
-            Assert.That(restored.ActiveControllerHand, Is.EqualTo(BlockiverseControllerRole.Left));
+            Assert.That(restored.SingleControllerHand, Is.EqualTo(BlockiverseControllerRole.Left));
             restored.SingleControllerEnabled = false;
-            Assert.That(restored.ActiveControllerHand, Is.EqualTo(BlockiverseControllerRole.Right));
+            Assert.That(restored.SwapSticks, Is.False);
 
             BlockiversePlayerStorage.SetInt(KeyPrefix + "SingleControllerHand", 191);
             Assert.That(CreateSettingsWithPersistence().SingleControllerHand, Is.EqualTo(BlockiverseControllerRole.Right));
         }
 
-        [Test]
-        public void ChangingThreeMixSlidersTogetherSurvivesPauseAndReload()
+        [TestCase(BlockiverseControllerRole.Left, true, 1, false)]
+        [TestCase(BlockiverseControllerRole.Right, false, 0, true)]
+        public void HandAndMiningChoicesMigrateIndependently(
+            BlockiverseControllerRole hand, bool swap, int method, bool swings)
         {
-            // These two mixes produced the same value in the old 31-based settings hash.
-            var (feedback, persistence) = CreateFeedbackWithPersistence();
-            feedback.WeatherVolume = 1f;
-            feedback.AmbienceVolume = 0.5f;
-            feedback.MusicVolume = 0.75f;
-            Invoke(persistence, "SaveIfChanged");
-
-            feedback.WeatherVolume = 0.75f;
-            feedback.AmbienceVolume = 0.25f;
-            feedback.MusicVolume = 0.5f;
-            Invoke(persistence, "OnApplicationPause", true);
-
-            var (reloaded, _) = CreateFeedbackWithPersistence();
-            Assert.That(reloaded.WeatherVolume, Is.EqualTo(0.75f));
-            Assert.That(reloaded.AmbienceVolume, Is.EqualTo(0.25f));
-            Assert.That(reloaded.MusicVolume, Is.EqualTo(0.5f));
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "DominantHand", (int)hand);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "MiningMethod", method);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "ToggleToMine", 1);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "SurvivalPointer", 0);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "PlaceModifierToggle", 1);
+            var profile = CreateProfile();
+            var c = profile.GetComponent<BlockiverseComfortSettings>();
+            Assert.That(c.SwapSticks, Is.EqualTo(swap));
+            Assert.That(c.SwingEnabled, Is.EqualTo(swings));
+            c.SwapSticks = !swap;
+            c.SwingEnabled = !swings;
+            Invoke(profile, "OnApplicationPause", true);
+            var after = CreateProfile().GetComponent<BlockiverseComfortSettings>();
+            Assert.That(after.SwapSticks, Is.EqualTo(!swap));
+            Assert.That(after.SwingEnabled, Is.EqualTo(!swings));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "DominantHand"), Is.EqualTo((int)hand));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "MiningMethod"), Is.EqualTo(method));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "ToggleToMine"), Is.EqualTo(1));
+            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "SurvivalPointer", -1), Is.Zero);
         }
 
-        [TestCase(.6f, .5f, .3f, .2f)]
-        [TestCase(.6f, .13f, .3f, .13f)]
-        [TestCase(.73f, .5f, .73f, .2f)]
-        [TestCase(0f, 0f, 0f, 0f)]
-        public void QuieterBackgroundDefaultsPreserveIndividualMixChoices(
-            float oldAmbience, float oldMusic, float ambience, float music)
+        [TestCase(1, 0, 1, 0, 0, .4f)]
+        [TestCase(0, 1, 0, 1, 100, .2f)]
+        public void EarlierMixPreservesMuteVibrationCaptionAndReducedEffectsChoices(
+            int flash, int particles, int mute, int enabled, int captions, float effects)
         {
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "AmbienceVolume", oldAmbience);
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MusicVolume", oldMusic);
-            BlockiversePlayerStorage.SetFloat(KeyPrefix + "NpcDialogueVolume", .89f);
-            var (mix, persistence) = CreateFeedbackWithPersistence();
-            Assert.That(mix.AmbienceVolume, Is.EqualTo(ambience));
-            Assert.That(mix.MusicVolume, Is.EqualTo(music));
-            Assert.That(mix.NpcDialogueVolume, Is.EqualTo(.89f));
-            mix.AmbienceVolume = .6f;
-            mix.MusicVolume = .5f;
-            Invoke(persistence, "SaveIfChanged");
-            var (restored, _) = CreateFeedbackWithPersistence();
-            Assert.That(restored.AmbienceVolume, Is.EqualTo(.6f));
-            Assert.That(restored.MusicVolume, Is.EqualTo(.5f));
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "HapticsEnabled", enabled);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "HapticIntensity", .75f);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "EffectsVolume", effects);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "WeatherVolume", .33f);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "ReducedFlash", flash);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "ReducedParticles", particles);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "MuteAll", mute);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MasterVolume", .87f);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "NpcCaptionBubbles", enabled);
+            var f = CreateProfile().GetComponent<BlockiverseFeedbackSettings>();
+            Assert.That(f.WorldVolume, Is.EqualTo(effects));
+            Assert.That(f.CaptionPercent, Is.EqualTo(captions));
+            Assert.That(f.ReduceEffects, Is.True);
+            Assert.That(f.MasterVolume, Is.EqualTo(mute == 1 ? 0 : .87f));
+            Assert.That(f.HapticIntensity, Is.EqualTo(enabled == 0 ? 0 : .75f));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "WeatherVolume"), Is.EqualTo(.33f));
+            f.WorldVolume = .91f;
+            f.MusicVolume = .72f;
+            f.NpcDialogueVolume = .62f;
+            f.MasterVolume = .57f;
+            Invoke(f.GetComponent<BlockiverseSettingsPersistence>(), "OnApplicationPause", true);
+            var after = CreateProfile().GetComponent<BlockiverseFeedbackSettings>();
+            Assert.That(after.MasterVolume, Is.EqualTo(.57f));
+            Assert.That(after.WorldVolume, Is.EqualTo(.91f));
+            Assert.That(after.MusicVolume, Is.EqualTo(.72f));
+            Assert.That(after.NpcDialogueVolume, Is.EqualTo(.62f));
+            Assert.That(BlockiversePlayerStorage.GetFloat(KeyPrefix + "EffectsVolume"), Is.EqualTo(effects));
         }
 
-        [TestCase(0f)]
-        [TestCase(0.37f)]
-        public void AmbienceSurvivesARestartWithoutChangingWeather(float savedVolume)
+        [TestCase(0, .5f, .2f)]
+        [TestCase(1, .5f, .5f)]
+        [TestCase(0, .51f, .51f)]
+        public void HistoricalMusicDefaultStillMigratesOnlyOnce(int version, float value, float expected)
         {
-            var (feedback, persistence) = CreateFeedbackWithPersistence();
-            Assert.That(feedback.AmbienceVolume, Is.EqualTo(0.3f));
-            float weather = feedback.WeatherVolume;
-            feedback.AmbienceVolume = savedVolume;
-            Invoke(persistence, "SaveIfChanged");
-            var (restored, _) = CreateFeedbackWithPersistence();
-            Assert.That(restored.AmbienceVolume, Is.EqualTo(savedVolume).Within(0.0001f));
-            Assert.That(restored.WeatherVolume, Is.EqualTo(weather));
-        }
-
-        [Test]
-        public void ClassicBlockSoundsSurvivesARestart()
-        {
-            // Persisting a new setting takes three edits — load, save, and the
-            // change-detection hash. Miss the hash and the value reads back fine in
-            // the same session but never actually reaches PlayerPrefs, so this
-            // asserts the write, not just the read.
-            (BlockiverseFeedbackSettings feedback, BlockiverseSettingsPersistence persistence) =
-                CreateFeedbackWithPersistence();
-            Assert.That(feedback.ClassicBlockSoundsEnabled, Is.False, "should default off");
-
-            feedback.ClassicBlockSoundsEnabled = true;
-            Invoke(persistence, "SaveIfChanged");
-
-            Assert.That(BlockiversePlayerStorage.GetInt(KeyPrefix + "ClassicBlockSounds", 0), Is.EqualTo(1),
-                "enabling the setting should reach PlayerPrefs");
-
-            // A fresh component pair stands in for the next launch.
-            (BlockiverseFeedbackSettings reloaded, _) = CreateFeedbackWithPersistence();
-            Assert.That(reloaded.ClassicBlockSoundsEnabled, Is.True);
-        }
-
-        (BlockiverseFeedbackSettings, BlockiverseSettingsPersistence) CreateFeedbackWithPersistence()
-        {
-            GameObject target = new("Feedback Settings Persistence");
-            objectsToDestroy.Add(target);
-
-            BlockiverseFeedbackSettings feedback = target.AddComponent<BlockiverseFeedbackSettings>();
-            BlockiverseSettingsPersistence persistence = target.AddComponent<BlockiverseSettingsPersistence>();
-            Invoke(persistence, "Start");
-            return (feedback, persistence);
+            BlockiversePlayerStorage.SetInt(KeyPrefix + "AudioMixVersion", version);
+            BlockiversePlayerStorage.SetFloat(KeyPrefix + "MusicVolume", value);
+            var settings = CreateProfile();
+            Assert.That(settings.GetComponent<BlockiverseFeedbackSettings>().MusicVolume, Is.EqualTo(expected));
+            settings.CommitSettings();
+            Assert.That(CreateProfile().GetComponent<BlockiverseFeedbackSettings>().MusicVolume, Is.EqualTo(expected));
         }
 
         static void Invoke(BlockiverseSettingsPersistence persistence, string methodName, params object[] arguments)
@@ -323,6 +312,11 @@ namespace Blockiverse.Tests.EditMode
 
         static void ClearPrefs()
         {
+            foreach (var key in new[] { "PrefsVersion", "LocomotionMode", "MovePace", "SmoothTurn", "SmoothAmount",
+                "SnapAmount", "Shading", "SwapSticks", "SwingEnabled", "RealPlayerHeight", "DarkJournal",
+                "DebugOverlayEnabled", "WorldVolume", "EffectsVolume", "ReduceEffects", "ReducedParticles",
+                "ReducedFlash", "CaptionPercent", "NpcCaptionBubbles", "HapticsEnabled", "ViewAnchorEnabled" })
+                BlockiversePlayerStorage.DeleteKey(KeyPrefix + key);
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "MiningMethod");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "ToggleToMine");
             BlockiversePlayerStorage.DeleteKey(KeyPrefix + "MoveSpeed");

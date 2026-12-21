@@ -49,7 +49,7 @@ namespace Blockiverse.Gameplay
             get
             {
                 EnsureReferences();
-                return feedbackSettings == null || !feedbackSettings.ReducedFlash;
+                return feedbackSettings == null || !feedbackSettings.ReduceEffects;
             }
         }
 
@@ -58,7 +58,7 @@ namespace Blockiverse.Gameplay
             get
             {
                 EnsureReferences();
-                return feedbackSettings != null && feedbackSettings.ReducedParticles ? 0.5f : 1.0f;
+                return feedbackSettings != null && feedbackSettings.ReduceEffects ? 0.5f : 1.0f;
             }
         }
 
