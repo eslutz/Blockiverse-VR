@@ -26,7 +26,51 @@ namespace Blockiverse.Voxel
 
     public sealed class VoxelWorld
     {
-        readonly BlockId[] blocks;
+        // ADR 0013 step 1: 16³ storage chunks, each a ushort palette index per
+        // cell. A missing chunk is air and a chunk holding one block keeps no
+        // cell array, so open sky and solid rock cost almost nothing. Storage
+        // chunks are independent of ChunkSize, which callers use for meshing.
+        sealed class Chunk
+        {
+            public BlockId[] Palette = new BlockId[4];
+            public int Count;
+            public ushort[] Cells; // null while every cell is Palette[0]
+            int lastValue = -1;
+            ushort lastIndex;
+
+            public Chunk(BlockId fill)
+            {
+                Palette[0] = fill;
+                Count = 1;
+            }
+
+            public BlockId Get(int local) => Cells == null ? Palette[0] : Palette[Cells[local]];
+
+            public void Set(int local, BlockId block)
+            {
+                if (Cells == null) Cells = new ushort[CellsPerChunk];
+                Cells[local] = IndexOf(block);
+            }
+
+            ushort IndexOf(BlockId block)
+            {
+                if (block.Value == lastValue) return lastIndex;
+                int i = 0;
+                while (i < Count && Palette[i] != block) i++;
+                if (i == Count)
+                {
+                    if (Count == Palette.Length) Array.Resize(ref Palette, Count * 2);
+                    Palette[Count++] = block;
+                }
+                lastValue = block.Value;
+                lastIndex = (ushort)i;
+                return lastIndex;
+            }
+        }
+
+        const int Shift = 4, Edge = 1 << Shift, Mask = Edge - 1, CellsPerChunk = Edge * Edge * Edge;
+        readonly Chunk[] chunks;
+        readonly int chunksX, chunksZ;
         // Sparse and derived. No scan of the world when a resident changes shifts.
         readonly HashSet<BlockPosition> restPlaces = new();
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
@@ -63,7 +107,10 @@ namespace Blockiverse.Voxel
             Bounds = bounds;
             ChunkSize = chunkSize;
             Seed = seed;
-            blocks = new BlockId[checked(bounds.Width * bounds.Height * bounds.Depth)];
+            chunksX = (bounds.Width + Mask) >> Shift;
+            chunksZ = (bounds.Depth + Mask) >> Shift;
+            int chunksY = (bounds.Height + Mask) >> Shift;
+            chunks = new Chunk[checked(chunksX * chunksY * chunksZ)];
         }
 
         public WorldBounds Bounds { get; }
@@ -76,7 +123,8 @@ namespace Blockiverse.Voxel
         public BlockId GetBlock(BlockPosition position)
         {
             EnsureInBounds(position);
-            return blocks[ToIndex(position)];
+            var chunk = chunks[ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift)];
+            return chunk == null ? BlockRegistry.Air : chunk.Get(Local(position.X, position.Y, position.Z));
         }
 
         /// <summary>Per-block state bits (save schema v1), or BlockState.Default.</summary>
@@ -129,14 +177,17 @@ namespace Blockiverse.Voxel
         {
             EnsureInBounds(position);
 
-            int index = ToIndex(position);
-            BlockId previous = blocks[index];
+            int index = ChunkIndex(position.X >> Shift, position.Y >> Shift, position.Z >> Shift);
+            int local = Local(position.X, position.Y, position.Z);
+            var chunk = chunks[index];
+            BlockId previous = chunk == null ? BlockRegistry.Air : chunk.Get(local);
 
             change = new BlockChange(position, previous, block);
             if (previous == block)
                 return false;
 
-            blocks[index] = block;
+            if (chunk == null) chunks[index] = chunk = new Chunk(BlockRegistry.Air);
+            chunk.Set(local, block);
             if (RestPlace(previous)) restPlaces.Remove(position);
             if (RestPlace(block)) restPlaces.Add(position);
 
@@ -157,25 +208,14 @@ namespace Blockiverse.Voxel
             return ChunkCoordinate.FromBlockPosition(position, ChunkSize);
         }
 
-        // Linear scan over the backing array — decodes a BlockPosition only for matches. Full-world
-        // sweeps (e.g. leaf-decay seeding) must use this instead of per-position GetBlock, which pays
-        // a bounds check and index computation on every block.
+        // Visits cells in the same order as the old dense array (y, then z, then x)
+        // so every caller sees identical results. Chunks that cannot hold a match
+        // are skipped a row at a time; positions are decoded only for matches.
         public void CollectBlockPositions(BlockId block, ICollection<BlockPosition> results)
         {
             if (results == null)
                 throw new ArgumentNullException(nameof(results));
-
-            int width = Bounds.Width;
-            int layer = width * Bounds.Depth;
-            for (int i = 0; i < blocks.Length; i++)
-            {
-                if (blocks[i] != block)
-                    continue;
-
-                int y = i / layer;
-                int remainder = i - y * layer;
-                results.Add(new BlockPosition(remainder % width, y, remainder / width));
-            }
+            Collect(id => id == block, results);
         }
 
         public void CollectBlockPositions(ISet<BlockId> targetBlocks, ICollection<BlockPosition> results)
@@ -186,17 +226,38 @@ namespace Blockiverse.Voxel
                 throw new ArgumentNullException(nameof(results));
             if (targetBlocks.Count == 0)
                 return;
+            Collect(targetBlocks.Contains, results);
+        }
 
-            int width = Bounds.Width;
-            int layer = width * Bounds.Depth;
-            for (int i = 0; i < blocks.Length; i++)
+        void Collect(Func<BlockId, bool> match, ICollection<BlockPosition> results)
+        {
+            int width = Bounds.Width, depth = Bounds.Depth, height = Bounds.Height;
+            bool air = match(BlockRegistry.Air);
+            var hits = new bool[8];
+            for (int y = 0; y < height; y++)
+            for (int z = 0; z < depth; z++)
+            for (int cx = 0; cx < chunksX; cx++)
             {
-                if (!targetBlocks.Contains(blocks[i]))
+                var chunk = chunks[ChunkIndex(cx, y >> Shift, z >> Shift)];
+                int startX = cx << Shift, endX = Math.Min(startX + Edge, width);
+                if (chunk == null)
+                {
+                    if (air)
+                        for (int x = startX; x < endX; x++) results.Add(new BlockPosition(x, y, z));
                     continue;
-
-                int y = i / layer;
-                int remainder = i - y * layer;
-                results.Add(new BlockPosition(remainder % width, y, remainder / width));
+                }
+                if (hits.Length < chunk.Count) hits = new bool[chunk.Palette.Length];
+                bool any = false;
+                for (int i = 0; i < chunk.Count; i++) any |= hits[i] = match(chunk.Palette[i]);
+                if (!any) continue;
+                if (chunk.Cells == null)
+                {
+                    for (int x = startX; x < endX; x++) results.Add(new BlockPosition(x, y, z));
+                    continue;
+                }
+                int row = Local(startX, y, z);
+                for (int x = startX; x < endX; x++)
+                    if (hits[chunk.Cells[row + (x - startX)]]) results.Add(new BlockPosition(x, y, z));
             }
         }
 
@@ -241,38 +302,31 @@ namespace Blockiverse.Voxel
             int startX = chunk.X * chunkSize;
             int startY = chunk.Y * chunkSize;
             int startZ = chunk.Z * chunkSize;
-
-            int width = Bounds.Width;
-            int depth = Bounds.Depth;
-            int height = Bounds.Height;
-
-            int endX = Math.Min(startX + chunkSize, width);
-            int endY = Math.Min(startY + chunkSize, height);
-            int endZ = Math.Min(startZ + chunkSize, depth);
-
-            BlockId air = BlockRegistry.Air;
+            int endX = Math.Min(startX + chunkSize, Bounds.Width);
+            int endY = Math.Min(startY + chunkSize, Bounds.Height);
+            int endZ = Math.Min(startZ + chunkSize, Bounds.Depth);
 
             for (int y = startY; y < endY; y++)
+            for (int z = startZ; z < endZ; z++)
+            for (int x = startX; x < endX; x++)
             {
-                int yOffset = y * depth * width;
-                for (int z = startZ; z < endZ; z++)
+                var stored = chunks[ChunkIndex(x >> Shift, y >> Shift, z >> Shift)];
+                if (stored == null || stored.Cells == null && stored.Palette[0] == BlockRegistry.Air)
                 {
-                    int index = startX + width * z + yOffset;
-                    for (int x = startX; x < endX; x++)
-                    {
-                        if (blocks[index++] != air)
-                            return false;
-                    }
+                    // Skip the rest of this storage chunk's row.
+                    x |= Mask;
+                    continue;
                 }
+                if (stored.Get(Local(x, y, z)) != BlockRegistry.Air)
+                    return false;
             }
 
             return true;
         }
 
-        int ToIndex(BlockPosition position)
-        {
-            return position.X + Bounds.Width * (position.Z + Bounds.Depth * position.Y);
-        }
+        int ChunkIndex(int cx, int cy, int cz) => cx + chunksX * (cz + chunksZ * cy);
+
+        static int Local(int x, int y, int z) => (x & Mask) | (z & Mask) << Shift | (y & Mask) << (2 * Shift);
 
         void EnsureInBounds(BlockPosition position)
         {
