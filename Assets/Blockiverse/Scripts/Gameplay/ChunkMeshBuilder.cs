@@ -1020,15 +1020,22 @@ namespace Blockiverse.Gameplay
 
         static int FloorDiv(int value, int size) => value >= 0 ? value / size : -((-value + size - 1) / size);
 
-        /// <summary>Marks a loaded frontier column, and the core or frontier chunks bordering it,
-        /// for meshing: the neighbours' faces on the shared edge were culled against nothing.</summary>
+        /// <summary>Refreshes the seam and diagonal lighting probes. Call before removing the
+        /// departed column's emitter index so lights with longer reach are invalidated too.</summary>
         public void MarkColumn(int chunkX, int chunkZ)
         {
             int size = world.ChunkSize, layers = (world.Bounds.Height + size - 1) / size;
+            if (emitters != null && emitters.Count != 0)
+            {
+                nearbyEmitters.Clear();
+                emitters.CollectInRange(new BlockPosition(chunkX * size, 0, chunkZ * size),
+                    new BlockPosition((chunkX + 1) * size - 1, world.Bounds.Height - 1, (chunkZ + 1) * size - 1),
+                    nearbyEmitters);
+                foreach (var p in nearbyEmitters) MarkEmitterRange(p);
+            }
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
             {
-                if (dx != 0 && dz != 0) continue;
                 int x = chunkX + dx, z = chunkZ + dz;
                 if (!world.Contains(new BlockPosition(x * size, 0, z * size))) continue;
                 for (int y = 0; y < layers; y++)

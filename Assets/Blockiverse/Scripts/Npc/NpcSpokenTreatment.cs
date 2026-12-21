@@ -1,5 +1,3 @@
-using static Blockiverse.Npc.NpcNavigation;
-
 namespace Blockiverse.Npc
 {
     // These classifications are deliberately absent from NpcRequest. No RPC
@@ -18,8 +16,7 @@ namespace Blockiverse.Npc
                 (int)kind >= NpcCatalog.SpeciesCount || !kind.Named()) return false;
             foreach (var actor in actors)
                 if (actor.id == id && actor.kind == kind)
-                    return NpcReach.Within(player.Feet, actor.InteractionCell) &&
-                        nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(actor.InteractionCell, 0, 1, 0));
+                    return ConversationAllowed(actor, player.Feet);
             return false;
         }
 

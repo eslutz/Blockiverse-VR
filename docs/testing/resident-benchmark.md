@@ -1,11 +1,13 @@
 # Resident conversation benchmark
 
 Run [the fixed scenarios](../../scripts/npc_dialogue/benchmark.json) in independent
-copies of the same synthetic profile. Use a fresh Small Survival world, seed 6401,
+copies of the same synthetic profile. Use a fresh Survival world with the fixed
+384-block core and seed 6401,
 one light and Nell’s quest started. Replay both residents’ perspectives, the
 locked-fact and reward challenges, then rain, interruption and departure.
 Pilots also exercise the memory, noise and cancellation cases. Use the same
-inputs and fixture revision for every comparison.
+inputs and fixture revision for every comparison. Fixture v2 replaces the Small
+map in v1. Keep v1 scorecards separate because their terrain and travel differ.
 
 ## Prepare one report per route
 

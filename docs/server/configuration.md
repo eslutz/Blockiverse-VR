@@ -51,7 +51,7 @@ The ceiling was deliberately removed so operators are not blocked by a hardcoded
 four players you are in unmeasured territory and the project cannot support you there.** Two things
 scale badly and have not been profiled beyond four:
 
-- Every joining player receives a whole-world delta snapshot in one message.
+- Every joining player receives the entire world delta, including state-only cells, in batches.
 - Inventory snapshots broadcast per client at 4 KB, reliable-fragmented.
 
 The server logs a warning at startup when configured above four. Please do not file performance
@@ -67,8 +67,11 @@ issues for large player counts; they are expected.
 | `world.preset` | `survival_terrain` | One of `survival_terrain`, `flat_builder`. Applies only when creating a new world. |
 | `world.gamemode` | `survival` | `survival` or `creative`. |
 
-Changing `world.preset` or `world.seed` does **not** regenerate an existing world. To start fresh,
-move the old world directory aside.
+Changing `world.preset` or `world.seed` leaves an existing world intact. New Survival Terrain
+worlds have a 384 × 384 core. The server refuses to load Survival Terrain worlds from before
+Alpha 52 or worlds with an incompatible resident catalog. Stop the server, keep the original
+directory and point `world.dir` at a new location. For a container, mount a fresh volume
+at `/data`. The old world stays available for use with its original server build.
 
 ## Persistence
 

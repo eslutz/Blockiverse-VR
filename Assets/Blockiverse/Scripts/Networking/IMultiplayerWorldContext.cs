@@ -71,6 +71,7 @@ namespace Blockiverse.Networking
 
     public interface IVoxelWorldRenderer
     {
+        bool InitialViewReady { get; }
         void RebuildDirty();
         void RebuildAll();
         void RebuildSpawnRegion(BlockPosition spawn, int radiusChunks = 1);
@@ -93,7 +94,9 @@ namespace Blockiverse.Networking
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
         void BindLootRecipient(MultiplayerSurvivalSync sync);
         void ReleaseLootRecipient(MultiplayerSurvivalSync sync);
-        void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world, CreativeWorldGenerationPreset generationPreset, IReadOnlyList<StructureContainerLoot> containerLoot = null, WorldSites sites = null);
+        void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world,
+            CreativeWorldGenerationPreset generationPreset, IReadOnlyList<StructureContainerLoot> containerLoot = null,
+            WorldSites sites = null, bool deferInitialRendererRebuild = false);
         void InitializeDefaultWorld();
         void RestoreWeatherSyncState(WeatherSyncState sync, bool preserveForNextWorldInitialization = false);
         WeatherSyncState GetWeatherSyncState();

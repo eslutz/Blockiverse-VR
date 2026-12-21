@@ -1,5 +1,8 @@
 # Testing
 
+See [Streamed worlds on Quest](streamed-worlds-alpha.md) for the Alpha 48–52
+save matrix, the current seed 6401 route, multiplayer and resident controls.
+
 See [Living settlements](living-settlements.md) for the fresh-world route,
 animated models, recordings, relationship and gathering checks, encounters,
 underwater gardens, private journals and paired desktop XR review. The

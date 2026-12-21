@@ -9,13 +9,19 @@ namespace Blockiverse.VR
     public sealed partial class BlockiverseCreativeInputBridge
     {
         public NpcView? PointedNpc { get; private set; }
+        Vector3 npcHitPoint;
 
         double lastFieldSample;
         Vector3 fieldPoint;
 
-        public static bool FindNpc(IReadOnlyList<NpcView> views, Ray ray, float limit, bool hostileOnly, out NpcView found)
+        public static bool FindNpc(IReadOnlyList<NpcView> views, Ray ray, float limit, bool hostileOnly, out NpcView found) =>
+            FindNpc(views, ray, limit, hostileOnly, out found, out _);
+
+        static bool FindNpc(IReadOnlyList<NpcView> views, Ray ray, float limit, bool hostileOnly,
+            out NpcView found, out Vector3 point)
         {
             found = default;
+            point = default;
             for (int i = 0; i < views.Count; i++)
             {
                 var actor = views[i];
@@ -36,36 +42,42 @@ namespace Blockiverse.VR
                 limit = distance;
                 found = actor;
             }
-            if (found.Id != 0 && !found.Kind.Worker() && (!hostileOnly || found.Kind.Hostile())) return true;
+            if (found.Id != 0 && !found.Kind.Worker() && (!hostileOnly || found.Kind.Hostile()))
+            {
+                point = ray.GetPoint(limit);
+                return true;
+            }
             found = default;
             return false;
         }
 
-        bool TryPointAtNpc(out NpcView view)
+        bool TryPointAtNpc(out NpcView view, out Vector3 point)
         {
             view = default;
+            point = default;
             if (!SurvivalInteractionActive || !WorldActionAllowed || inputRig == null || interactionRay == null ||
-                survivalSync.VisibleNpcs.Count == 0 ||
-                !inputRig.TryGetActiveInteractionRayPose(out Vector3 origin, out Vector3 direction)) return false;
-            float range = NpcCatalog.Reach;
+                survivalSync.VisibleNpcs.Count == 0) return false;
+            float range = Mathf.Min(NpcCatalog.Reach, interactionRay.maxRaycastDistance);
             if (interactionRay.TryGetCurrent3DRaycastHit(out var hit))
             {
                 if (hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out var body))
                 {
                     if (hit.distance > range || body.View.Kind.Worker()) return false;
                     view = body.View;
+                    point = hit.point;
                     return view.Id != 0;
                 }
                 range = Mathf.Min(range, hit.distance);
             }
-            return FindNpc(survivalSync.VisibleNpcs, new Ray(origin, direction), range, false, out view);
+            var origin = RayOrigin;
+            return FindNpc(survivalSync.VisibleNpcs, new Ray(origin.position, origin.forward), range, false, out view, out point);
         }
 
         bool UseNpcRay(bool inspectOnly = false)
         {
             if (!SurvivalInteractionActive || !WorldActionAllowed) return false;
             bool gear = FieldGear.Power(survivalSync.EquippedItem.ItemId) != 0;
-            if (!TryPointAtNpc(out var view))
+            if (!TryPointAtNpc(out var view, out _))
             {
                 if (interactionRay != null && interactionRay.TryGetCurrent3DRaycastHit(out var hit) &&
                     hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out _))

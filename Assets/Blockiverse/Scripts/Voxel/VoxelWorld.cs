@@ -401,9 +401,11 @@ namespace Blockiverse.Voxel
                 return;
             }
             if (paired) EnsureInBounds(other);
-            bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange, out var change);
+            // Clients can skip logging core edits, but each loaded frontier cell
+            // needs its own record to survive regeneration, even across the seam.
+            bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange || !Bounds.Contains(edit.Position), out var change);
             BlockChange companion = default;
-            bool secondary = paired && WriteCell(other, next, trackChange, out companion);
+            bool secondary = paired && WriteCell(other, next, trackChange || !Bounds.Contains(other), out companion);
             if (primary) BlockChanged?.Invoke(change);
             if (secondary) BlockChanged?.Invoke(companion);
         }
@@ -529,6 +531,21 @@ namespace Blockiverse.Voxel
         }
 
         public bool HasBlockChange(BlockPosition position) => changedBlocks.ContainsKey(position);
+
+        // Saves and join snapshots need the same set of cells. Restoring a generated
+        // block removes the delta, but the replacement can have state (a persistent
+        // leaf, for example). Include that block exactly once to carry its state.
+        public IEnumerable<BlockChange> SnapshotChanges()
+        {
+            foreach (var change in changedBlocks.Values) yield return change;
+            foreach (var position in blockStates.Keys)
+            {
+                if (changedBlocks.ContainsKey(position)) continue;
+                // UnloadFrontierColumn retains an explicit delta for unloaded cells.
+                var block = GetBlock(position);
+                yield return new BlockChange(position, block, block);
+            }
+        }
 
         /// <summary>The block a position holds as far as this world knows without loading it: the
         /// live block when loaded, otherwise its recorded edit. False for an unloaded cell nobody

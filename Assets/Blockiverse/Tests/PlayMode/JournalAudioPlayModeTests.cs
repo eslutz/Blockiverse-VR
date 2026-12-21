@@ -41,7 +41,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(fullRain, Is.GreaterThan(0));
                 Assert.That(fullFire, Is.GreaterThan(0));
                 mix.SetLiveDialogue(true);
-                yield return new WaitForSecondsRealtime(.18f);
+                yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.18f);
                 Assert.That(rain.volume, Is.EqualTo(fullRain * .12f).Within(.001f));
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .12f).Within(.001f));
                 Assert.That(Start(BlockiverseAudioCue.WaterfallLoop).volume, Is.EqualTo(rain.volume).Within(.001f));
@@ -54,7 +54,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rain.mute, Is.True);
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .06f).Within(.001f));
                 mix.SetLiveDialogue(false);
-                yield return new WaitForSecondsRealtime(.72f);
+                yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.72f);
                 Assert.That(rain.mute, Is.True);
                 Assert.That(fire.volume, Is.EqualTo(fullFire * .5f).Within(.001f));
             }
@@ -77,7 +77,7 @@ namespace Blockiverse.Tests.PlayMode
                 mix.AmbienceVolume = .1f;
                 mix.SetLiveDialogue(true);
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.68f).Within(.001f));
-                yield return new WaitForSecondsRealtime(.18f);
+                yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.18f);
                 mix.SetLiveDialogue(true);
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.EqualTo(.016f).Within(.001f));
@@ -92,7 +92,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.032f).Within(.001f));
                 mix.MuteAll = true;
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.Zero);
-                yield return new WaitForSecondsRealtime(.72f);
+                yield return BlockiversePlayModeSceneTestUtility.AdvanceAudioMix(.72f);
                 mix.MuteAll = false;
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Music), Is.EqualTo(.4f).Within(.001f));
                 Assert.That(mix.ResolveVolume(BlockiverseAudioCategory.Ambience), Is.Zero);

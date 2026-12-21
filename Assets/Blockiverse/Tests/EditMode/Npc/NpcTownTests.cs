@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Blockiverse.Npc;
 using Blockiverse.Survival;
+using Blockiverse.UI;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -57,6 +58,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.Village, out var village));
             Assert.That(sites.TryFind(WorldSites.Landing, out var pier));
             Assert.That(pier, Is.EqualTo(Offset(harbour, 6, 0, 4)));
+            Assert.That(NpcJournalController.ConversationSiteAt(sites, pier), Is.EqualTo("landing_pier"));
+            Assert.That(NpcJournalController.ConversationSiteAt(sites, harbour), Is.EqualTo("reedwater_landing"));
+            Assert.That(NpcJournalController.ConversationSiteAt(sites, Offset(pier, 0, 30, 0)), Is.EqualTo("on_the_road"));
             Assert.That(S.Landing.Locate(sites, out var board) && world.GetBlock(board) == B.PrepBoard, Is.True);
             Assert.That(S.Fishery.Locate(sites, out var table) && world.GetBlock(table) == B.BuildTable, Is.True);
             // Mossroot no longer carries a second pier.

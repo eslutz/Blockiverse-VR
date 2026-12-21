@@ -115,12 +115,20 @@ namespace Blockiverse.VR
         void OnEnable() => Bind();
 
         Transform pointerDot;
+        bool showPointer;
+        Transform RayOrigin => interactionRay.rayOriginTransform != null ? interactionRay.rayOriginTransform : interactionRay.transform;
 
         void LateUpdate()
         {
-            if (interactionRay == null || !interactionRay.isActiveAndEnabled ||
-                interactionLineRenderer == null || !interactionLineRenderer.enabled ||
-                !interactionRay.TryGetHitInfo(out var point, out _, out _, out bool valid))
+            var anchor = inputRig != null ? inputRig.AnchorFor(inputRig.ActiveUiHand) : null;
+            bool overUi = IsInteractionRayOverUi();
+            bool actorHit = PointedNpc.HasValue && !overUi && WorldActionReady;
+            Vector3 point = npcHitPoint;
+            bool valid = actorHit;
+            if (!showPointer || interactionRay == null || !interactionRay.isActiveAndEnabled ||
+                interactionLineRenderer == null || (inputRig != null && inputRig.InputSuspended) ||
+                (anchor != null && !anchor.IsTracked) ||
+                (!actorHit && !interactionRay.TryGetHitInfo(out point, out _, out _, out valid)))
             {
                 if (pointerDot != null) pointerDot.gameObject.SetActive(false);
                 return;
@@ -139,9 +147,9 @@ namespace Blockiverse.VR
                 pointerDot = dot.transform;
                 pointerDot.SetParent(transform, false);
             }
-            var towardHand = interactionRay.rayOriginTransform.position - point;
+            var towardHand = RayOrigin.position - point;
             float diameter = Mathf.Clamp(towardHand.magnitude * .009f, .006f, .034f);
-            if (valid || PointedNpc.HasValue || IsInteractionRayOverUi()) diameter *= 1.25f;
+            if (valid || overUi) diameter *= 1.25f;
             pointerDot.localScale = Vector3.one * diameter;
             pointerDot.position = point + towardHand.normalized * (.51f * diameter);
             pointerDot.gameObject.SetActive(true);
@@ -164,11 +172,11 @@ namespace Blockiverse.VR
         {
             UpdateSeat();
             RefreshActiveInteractionRay();
-            ApplyInteractionRayVisualState();
 
             PointedNpc = null;
             if (interactionController == null)
             {
+                ApplyInteractionRayVisualState();
                 HarvestTarget = null;
                 ResetSwings();
                 CancelMining();
@@ -191,11 +199,12 @@ namespace Blockiverse.VR
                     inputRig != null && inputRig.HeadPoseDriver != null ? inputRig.HeadPoseDriver.transform : null,
                     groundTarget);
 
-            if (groundTarget == 0 && TryPointAtNpc(out var npc))
+            if (groundTarget == 0 && TryPointAtNpc(out var npc, out npcHitPoint))
             {
                 PointedNpc = npc;
                 hasTarget = false;
             }
+            ApplyInteractionRayVisualState();
 
             if (PlaceModifierActive && hasTarget && groundTarget == 0)
             {
@@ -517,6 +526,8 @@ namespace Blockiverse.VR
 
             CancelMining();
             RestoreInteractionRayVisuals();
+            PointedNpc = null;
+            showPointer = false;
             interactionRay = liveRay;
             interactionLineRenderer = null;
             interactionLineVisual = null;
@@ -526,7 +537,7 @@ namespace Blockiverse.VR
 
         void RestoreInteractionRayVisuals()
         {
-            if (interactionLineRenderer != null && capturedLineRendererDefault)
+            if (interactionLineRenderer != null && interactionLineVisual == null && capturedLineRendererDefault)
                 interactionLineRenderer.enabled = lineRendererDefaultEnabled;
             if (interactionLineVisual != null && capturedLineVisualDefault)
                 interactionLineVisual.enabled = lineVisualDefaultEnabled;
@@ -813,18 +824,24 @@ namespace Blockiverse.VR
             // Keep the interactor alive for aiming, grip use and menus.
             // Only its beam is optional during ordinary survival play.
             bool showBeam = !SurvivalInteractionActive || (comfortSettings != null && comfortSettings.SurvivalPointerEnabled);
-            bool actorHit = interactionRay != null && interactionRay.TryGetCurrent3DRaycastHit(out var hit) &&
-                hit.collider != null && hit.collider.TryGetComponent<NpcContactBody>(out _);
-            bool shouldShow = !worldInputAllowed || IsInteractionRayOverUi() || actorHit ||
-                (blockEditingVisible && showBeam);
-
-            if (interactionLineRenderer != null)
-                interactionLineRenderer.enabled = shouldShow && (!capturedLineRendererDefault || lineRendererDefaultEnabled);
+            bool actorHit = PointedNpc.HasValue && WorldActionAllowed;
+            bool shouldShow = !worldInputAllowed || IsInteractionRayOverUi() || actorHit || (blockEditingVisible && showBeam);
+            // XRI turns the renderer off on deactivation and for frames without a valid line.
+            // The authored line visual supplies the persistent pointer preference.
+            showPointer = shouldShow && (interactionLineVisual != null
+                ? lineVisualDefaultEnabled : !capturedLineRendererDefault || lineRendererDefaultEnabled);
 
             if (interactionLineVisual != null)
-                interactionLineVisual.enabled = shouldShow && (!capturedLineVisualDefault || lineVisualDefaultEnabled);
+                interactionLineVisual.enabled = showPointer;
+            if (interactionLineRenderer != null)
+                interactionLineRenderer.enabled = showPointer;
 
             RestoreInteractionRayLengthState();
+            if (showPointer && actorHit && interactionLineVisual != null)
+            {
+                interactionLineVisual.overrideInteractorLineLength = true;
+                interactionLineVisual.lineLength = Vector3.Distance(RayOrigin.position, npcHitPoint);
+            }
 
             if ((!worldInputAllowed || !blockEditingVisible) && interactionController != null)
                 interactionController.HidePreview();

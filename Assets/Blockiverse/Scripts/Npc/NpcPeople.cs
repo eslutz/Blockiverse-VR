@@ -14,25 +14,52 @@ namespace Blockiverse.Npc
         // Short-lived attention only. Never serialize a conversation lock or
         // send a second gameplay request just to keep a resident facing the player.
         int listener;
+        string listenerKey;
         long attentiveUntil;
         BlockPosition attention;
 
-        public void ListenTo(int actorId, BlockPosition at)
+        public void ListenTo(int actorId, BlockPosition at, string playerKey = null)
         {
             listener = actorId;
+            listenerKey = playerKey;
             attention = at;
             attentiveUntil = now + 30;
         }
 
+        public void StopListening(int actorId)
+        {
+            if (actorId != listener) return;
+            listener = 0;
+            listenerKey = null;
+            attentiveUntil = 0;
+        }
+
+        bool Listening(NpcActor a)
+        {
+            if (a.id != listener) return false;
+            if (listenerKey != null)
+            {
+                if (!FindPlayer(listenerKey, out var player)) return false;
+                attention = player.Feet;
+            }
+            return now < attentiveUntil && ConversationAllowed(a, attention);
+        }
+
         void Routine(NpcActor a, bool near)
         {
+            bool listening = Listening(a);
+            if (a.id == listener && !listening)
+            {
+                StopListening(a.id);
+                if (a.action == NpcAction.Talk) a.nextMove = now;
+            }
             if (reservations.TryGetValue(a.intent, out int holder) && holder == a.id &&
-                (now >= a.nextMove || a.activityPlayer != null || a.id == listener && now < attentiveUntil))
+                (now >= a.nextMove || a.activityPlayer != null || listening))
                 reservations.Remove(a.intent);
             if (a.furniture != 0)
             {
                 var p = RestPlace.At(a.Feet, a.furniture & 15);
-                if (now >= a.nextMove || a.activityPlayer != null || a.id == listener && now < attentiveUntil ||
+                if (now >= a.nextMove || a.activityPlayer != null || listening ||
                     !Available(p, a.action == NpcAction.Sleep) ||
                     a.furniture >= 16 && (!world.Contains(RestPlace.At(a.Feet, a.furniture >> 4)) ||
                         !Furniture.IsSurface(world.GetBlock(RestPlace.At(a.Feet, a.furniture >> 4)))))
@@ -43,7 +70,7 @@ namespace Blockiverse.Npc
                 }
                 else return;
             }
-            if (a.id == listener && now < attentiveUntil && Distance2(a.Feet, attention) <= 16)
+            if (listening)
             {
                 a.action = NpcAction.Talk;
                 RecordDuty(a, DutyReason.Conversation, attention);
@@ -215,15 +242,21 @@ namespace Blockiverse.Npc
         // up to a minute, and lets go at once for a threat or a storm.
         const int ConversationCap = 1200;
 
+        bool ConversationAllowed(NpcActor a, BlockPosition feet) =>
+            !Storm && NpcReach.Within(feet, a.InteractionCell) &&
+            nav.Clear(Offset(feet, 0, 1, 0), Offset(a.InteractionCell, 0, 1, 0)) && !HostileInSight(a);
+
         bool HoldConversation(NpcActor a)
         {
-            if (a.talkUntil > now) return true;
-            if (a.talkingTo == null || now - a.talkStarted > ConversationCap || Storm && a.kind != NpcKind.Kate ||
-                Threatened(a) || !FindPlayer(a.talkingTo, out var player) ||
-                !NpcReach.Within(player.Feet, a.InteractionCell) ||
-                !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.InteractionCell, 0, 1, 0)))
+            if (a.talkingTo == null) return false;
+            // The initial reply protects a conversation from routine scheduling only.
+            if (now - a.talkStarted >= ConversationCap || !FindPlayer(a.talkingTo, out var player) ||
+                !ConversationAllowed(a, player.Feet))
             {
                 a.talkingTo = null;
+                a.talkUntil = 0;
+                a.nextMove = now;
+                a.action = NpcAction.Idle;
                 return false;
             }
             a.facing = (byte)Facing(a.Feet, player.Feet, a.facing);
@@ -231,9 +264,10 @@ namespace Blockiverse.Npc
         }
 
         // A hostile in clear view nearby. Kate handles threats with her patrol instead.
-        bool Threatened(NpcActor a)
+        bool Threatened(NpcActor a) => a.kind != NpcKind.Kate && HostileInSight(a);
+
+        bool HostileInSight(NpcActor a)
         {
-            if (a.kind == NpcKind.Kate) return false;
             foreach (var other in actors)
                 if (other.kind.Hostile() && !other.fleeing && Distance2(other.Feet, a.Feet) < 64 &&
                     nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(other.Feet, 0, 1, 0))) return true;

@@ -649,6 +649,103 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RestoringTheLandingColumnBeforeBindingPreservesExactFlareFuel()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.SurvivalLite);
+            var flare = new BlockPosition(-8, 120, 5);
+            var manager = fixture.Manager;
+            manager.SetWeather(WeatherState.Clear);
+            manager.Frontier.LoadNow(-1, 0);
+            fixture.World.SetBlock(flare, BlockRegistry.SparkFlare);
+            fixture.World.SetBlockState(flare, BlockState.BurnFlare(0, 722, false));
+            manager.Frontier.UnloadAll();
+            manager.Frontier.LoadNow(-1, 0);
+            fixture.Dynamics.TickDynamics(176);
+            Assert.That(fixture.World.GetBlockState(flare), Is.EqualTo(BlockState.BurnFlare(0, 898, false)));
+            manager.Frontier.UnloadAll();
+            fixture.Dynamics.TickDynamics(2000);
+            manager.Frontier.LoadNow(-1, 0);
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(flare), Is.EqualTo(BlockRegistry.SparkFlare));
+            fixture.Dynamics.TickDynamics(1);
+            Assert.That(fixture.World.GetBlock(flare), Is.EqualTo(BlockRegistry.Air));
+        }
+
+        [TestCase(-224)]
+        [TestCase(224)]
+        public void LightningFollowsThePlayerBeyondTheCoreAndIgnoresUnloadedColumns(int anchor)
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var random = new System.Random(fixture.World.Seed ^ 0x110b7);
+            LightningStrikeSelector.ProjectCandidate(random.NextDouble(), random.NextDouble(), anchor, 0, out int x, out int z);
+            var surface = new BlockPosition(x, 3, z);
+            fixture.World.LoadFrontierColumn(x >> 4, z >> 4);
+            fixture.World.SetBlock(surface, BlockRegistry.MeadowTurf);
+            int flashes = 0, edits = 0;
+            fixture.Dynamics.LightningStruck += p => { Assert.That(p, Is.EqualTo(surface)); flashes++; };
+            fixture.World.BlockChanged += _ => edits++;
+            Assert.That(fixture.Dynamics.TryStrikeNearAnchor(fixture.World, anchor, 0), Is.True);
+            Assert.That(fixture.World.GetBlock(surface), Is.EqualTo(BlockRegistry.DryTurf));
+            Assert.That((flashes, edits), Is.EqualTo((1, 1)));
+            fixture.World.UnloadFrontierColumn(x >> 4, z >> 4);
+            Assert.That(fixture.Dynamics.TryApplyLightningStrike(fixture.World, x, z), Is.False);
+            Assert.That((flashes, edits), Is.EqualTo((1, 1)));
+        }
+
+        [TestCase(-2)]
+        [TestCase(2)]
+        public void SnowSamplingReachesLoadedTerrainAndForgetsReleasedDeposits(int column)
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);
+            var world = fixture.World;
+            world.LoadFrontierColumn(column, 0);
+            for (int x = column * 16; x < column * 16 + 16; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, FreezingSurfaceY, z), BlockRegistry.Graystone, false);
+            int added = 0, melted = 0;
+            world.BlockChanged += change =>
+            {
+                if (world.Bounds.Contains(change.Position)) return;
+                if (change.NewBlock == BlockRegistry.SnowDust) added++;
+                if (change.NewBlock == BlockRegistry.Air) melted++;
+            };
+            const int interval = EnvironmentDynamicsController.SnowCheckIntervalTicks;
+            fixture.Manager.SetWeather(WeatherState.HeavyRain);
+            fixture.Dynamics.TickDynamics(interval);
+            Assert.That(added, Is.InRange(1, EnvironmentDynamicsController.SnowColumnsPerCheck));
+            world.UnloadFrontierColumn(column, 0);
+            Assert.DoesNotThrow(() => fixture.Dynamics.TickDynamics(interval));
+            world.LoadFrontierColumn(column, 0);
+            for (int x = column * 16; x < column * 16 + 16; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, FreezingSurfaceY, z), BlockRegistry.Snowpack, false);
+            fixture.Manager.SetWeather(WeatherState.Clear);
+            fixture.Dynamics.TickDynamics(interval);
+            Assert.That(melted, Is.InRange(1, EnvironmentDynamicsController.SnowColumnsPerCheck));
+        }
+
+        [Test]
+        public void UnloadingWaterDropsItsLevelCacheAndRevisitingReconstructsIt()
+        {
+            using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.SurvivalLite);
+            var manager = fixture.Manager;
+            var source = new BlockPosition(-15, 119, 8);
+            var stream = new BlockPosition(-15, 118, 8);
+            manager.Frontier.LoadNow(-1, 0);
+            fixture.World.SetBlock(source, BlockRegistry.Freshwater);
+            fixture.World.SetBlock(stream, FluidBlocks.FlowOf(FluidFamily.Freshwater));
+            int level = fixture.World.FlowLevel(stream);
+            Assert.That(level, Is.Positive);
+            for (int i = 0; i < 3; ++i)
+            {
+                manager.Frontier.UnloadAll();
+                Assert.That(fixture.World.FlowLevel(stream), Is.Zero);
+                manager.Frontier.LoadNow(-1, 0);
+                Assert.That(fixture.World.FlowLevel(stream), Is.EqualTo(level));
+            }
+        }
+
+        [Test]
         public void AFlareInAnUnloadedColumnPausesInsteadOfThrowing()
         {
             using var fixture = new SnowAccumulationFixture(BiomelessSettings(), CreativeWorldGenerationPreset.FlatCreative);

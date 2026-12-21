@@ -118,7 +118,8 @@ namespace Blockiverse.Tests.EditMode
 #pragma warning disable CS0649 // Synthetic fixture deserialized by JsonUtility.
         [Serializable] sealed class Fixture
         {
-            public int version, contract, canon, seed;
+            public int version, contract, canon, seed, core_size;
+            public string mode;
             public Start context;
             public Scenario[] scenarios;
         }
@@ -138,7 +139,9 @@ namespace Blockiverse.Tests.EditMode
         {
             var fixture = JsonUtility.FromJson<Fixture>(File.ReadAllText("scripts/npc_dialogue/benchmark.json"));
             Assert.That(fixture.seed, Is.EqualTo(6401));
-            Assert.That(fixture.version, Is.EqualTo(1));
+            Assert.That(fixture.version, Is.EqualTo(2));
+            Assert.That(fixture.mode, Is.EqualTo("Survival"));
+            Assert.That(fixture.core_size, Is.EqualTo(384));
             Assert.That(fixture.contract, Is.EqualTo(Turn.Version));
             Assert.That(fixture.canon, Is.EqualTo(book.version));
             Assert.That(fixture.scenarios.Length, Is.EqualTo(3));

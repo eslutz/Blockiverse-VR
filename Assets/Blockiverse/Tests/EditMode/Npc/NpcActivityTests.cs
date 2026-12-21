@@ -123,6 +123,54 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(nell.action, Is.Not.EqualTo(NpcAction.Talk));
         }
 
+        [TestCase("storm", false)]
+        [TestCase("storm", true)]
+        [TestCase("threat", false)]
+        [TestCase("threat", true)]
+        [TestCase("leave", false)]
+        [TestCase("leave", true)]
+        [TestCase("wall", false)]
+        [TestCase("wall", true)]
+        public void InterruptionsTakePriorityOverTheFirstReplyAndRenewedAttention(string reason, bool listening)
+        {
+            Start((K.Nell, Center), (K.Veilpaw, Offset(Center, -12, 0, 0)));
+            sky.Light = 2;
+            var resident = Get(K.Nell);
+            var player = new NpcPlayer(Key, Offset(Center, 2, 0, 0), bag, adult: true);
+            resident.nextMove = 500;
+            Run(4, .3f, player);
+            Assert.That(sim.Request(player, resident.id, NpcRequest.Talk).Accepted, Is.True);
+            Assert.That(sim.CanSpeak(player, resident.id, resident.kind), Is.True);
+            if (reason == "storm") sim.Storm = true;
+            if (reason == "threat") Get(K.Veilpaw).Feet = Offset(Center, -3, 0, 0);
+            if (reason == "leave") player = new NpcPlayer(Key, Offset(Center, 9, 0, 0), bag, adult: true);
+            if (reason == "wall") world.SetBlock(Offset(Center, 1, 1, 0), BlockRegistry.Graystone);
+            if (listening) sim.ListenTo(resident.id, player.Feet);
+            Run(4, .3f, player);
+            Assert.That(resident.action, Is.Not.EqualTo(NpcAction.Talk));
+            Assert.That(resident.talkingTo, Is.Null);
+            Assert.That(resident.talkUntil, Is.Zero);
+            Assert.That(sim.CanSpeak(player, resident.id, resident.kind), Is.False);
+        }
+
+        [Test]
+        public void KateReturnsToGuardingInsteadOfShelteringWhenConversationIsInterrupted()
+        {
+            Start((K.Kate, Center));
+            var kate = Get(K.Kate);
+            var player = At(Offset(Center, 2, 0, 0));
+            Run(4, .3f, player);
+            Assert.That(sim.Request(player, kate.id, NpcRequest.Talk).Accepted, Is.True);
+            kate.owner = Key;
+            kate.following = true;
+            kate.endTrip = tick + 100;
+            sim.Storm = true;
+            sim.ListenTo(kate.id, player.Feet);
+            Run(4, .3f, player);
+            Assert.That(kate.action, Is.EqualTo(NpcAction.Guard).Or.EqualTo(NpcAction.Guide));
+            Assert.That(kate.following, Is.True);
+        }
+
         [Test]
         public void AResidentFleesTowardSafetyFromAHostileInView()
         {

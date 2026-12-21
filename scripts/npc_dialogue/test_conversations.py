@@ -92,6 +92,20 @@ def frames():
     ]
 
 
+class TestConversationSites(unittest.TestCase):
+    def test_both_harbour_residents_can_visit_the_pier_and_town(self):
+        for key in ("tess_marsh", "ben_tanner"):
+            query = mic_query(key)
+            for site in ("landing_pier", "reedwater_landing"):
+                query["context"]["site"] = site
+                who, context, _ = chat.query_data(query)
+                self.assertEqual((who, context["site"]), (key, site))
+            for site in ("mossroot_landing", "unlisted_harbour"):
+                query["context"]["site"] = site
+                with self.assertRaises(ValueError):
+                    chat.query_data(query)
+
+
 class TestVoiceStream(unittest.TestCase):
     def test_realtime_output_audio_requires_the_exact_approved_transcript(self):
         events = frames()

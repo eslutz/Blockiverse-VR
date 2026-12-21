@@ -65,6 +65,7 @@ namespace Blockiverse.Networking
                 worldManager.Settings.SpawnPosition, worldManager, saved);
             SurveyPoint = population.Cellar;
             population.PlayerUsing = PlayerUsing;
+            population.IsConnected = IsProfileConnected;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
             // Every one of the 128 profiles belongs to someone connected right now, so this player
@@ -136,6 +137,17 @@ namespace Blockiverse.Networking
             else key = GuestKeyPrefix + Guid.NewGuid().ToString("N");
             populationKeys[clientId] = key;
             return key;
+        }
+
+        bool IsProfileConnected(string key)
+        {
+            var manager = ResolveNetworkManagerOrNull();
+            if (manager == null || !manager.IsListening) return key == LocalProfile;
+            if (!manager.IsServer) return false;
+            foreach (ulong id in manager.ConnectedClientsIds)
+                if ((id != manager.LocalClientId || manager.IsHost) && CanShareInventoryWith(id) &&
+                    PopulationKey(id) == key) return true;
+            return false;
         }
 
         void RefreshPopulation()
@@ -310,9 +322,11 @@ namespace Blockiverse.Networking
         public bool KeepResidentListening(int id, NpcKind kind)
         {
             if (!ConversationPlayer(out var observer) || !population.CanSpeak(observer, id, kind)) return false;
-            population.ListenTo(id, observer.Feet);
+            population.ListenTo(id, observer.Feet, observer.Key);
             return true;
         }
+
+        public void StopResidentListening(int id) => population?.StopListening(id);
 
         public bool RespondLocally(int id, NpcKind kind, SpokenIntent intent, bool clear, bool confirmed) =>
             ConversationPlayer(out var observer) && population.ApplySpokenTreatment(observer, id, kind, intent, clear, confirmed);

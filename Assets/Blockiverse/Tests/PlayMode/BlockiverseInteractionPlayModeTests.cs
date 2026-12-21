@@ -3,6 +3,7 @@ using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.UI;
@@ -261,6 +262,123 @@ namespace Blockiverse.Tests.PlayMode
             {
                 Object.Destroy(replacement);
                 sceneBridge.enabled = true;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator MenuDotSurvivesAnXriRendererResetOnEitherHand()
+        {
+            var rigObject = new GameObject("Pointer rig");
+            var panel = new GameObject("Pointer surface");
+            try
+            {
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
+                panel.transform.position = new Vector3(10, 170, 11);
+                panel.AddComponent<BoxCollider>().size = new Vector3(2, 2, .02f);
+                XRRayInteractor Hand(float x)
+                {
+                    var obj = new GameObject("Hand");
+                    obj.transform.SetParent(rigObject.transform);
+                    obj.transform.position = new Vector3(x, 170, 10);
+                    var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(obj);
+                    obj.AddComponent<LineRenderer>();
+                    obj.AddComponent<XRInteractorLineVisual>();
+                    obj.SetActive(false);
+                    return ray;
+                }
+                var right = Hand(10.2f);
+                var left = Hand(9.8f);
+                foreach (var ray in new[] { right, left, right })
+                {
+                    ray.gameObject.SetActive(true);
+                    var line = ray.GetComponent<LineRenderer>();
+                    line.enabled = false; // XRInteractorLineVisual.OnDisable has just run.
+                    bridge.Configure(rig, ray, null);
+                    Physics.SyncTransforms();
+                    yield return null;
+                    yield return null;
+                    Assert.That(ray.TryGetHitInfo(out _, out _, out _, out _), Is.True);
+                    line.enabled = false; // Simulate XRI updating the renderer after the bridge.
+                    typeof(BlockiverseCreativeInputBridge).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(bridge, null);
+                    var dot = Dependency<Transform>(bridge, "pointerDot");
+                    Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
+                    Assert.That(dot.position.x, Is.EqualTo(ray.transform.position.x).Within(.01f));
+                    ray.gameObject.SetActive(false);
+                    yield return null;
+                    Assert.That(dot.gameObject.activeSelf, Is.False);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(panel);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheResidentShoulderHitSetsTheDotBeforeTheWallForBothPointerSettings()
+        {
+            var rigObject = new GameObject("Resident pointer");
+            var wall = new GameObject("Back wall");
+            var session = new GameObject("Resident session");
+            try
+            {
+                session.SetActive(false);
+                var sync = session.AddComponent<MultiplayerSurvivalSync>();
+                Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
+                var actors = (System.Collections.Generic.List<NpcView>)sync.VisibleNpcs;
+                actors.Add(new NpcView(7, NpcKind.Nell, new BlockPosition(2, 160, 2), NpcAction.Idle, 0, 0, 1, 0));
+                var comfort = rigObject.AddComponent<BlockiverseComfortSettings>();
+                comfort.DominantHand = BlockiverseControllerRole.Right;
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                var hand = new GameObject("Right ray");
+                hand.transform.SetParent(rigObject.transform);
+                hand.transform.position = new Vector3(2.81f, 161, .5f);
+                var ray = BlockiversePlayModeSceneTestUtility.AddTestRay(hand);
+                hand.AddComponent<LineRenderer>();
+                var visual = hand.AddComponent<XRInteractorLineVisual>();
+                wall.transform.position = new Vector3(2.81f, 161, 5);
+                wall.AddComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                var controller = rigObject.AddComponent<CreativeInteractionController>();
+                var bridge = rigObject.AddComponent<BlockiverseCreativeInputBridge>();
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
+                controller.SetBlockEditingEnabled(true);
+                bridge.Configure(rig, ray, controller, sync);
+                foreach (bool enabled in new[] { true, false })
+                {
+                    comfort.SurvivalPointerEnabled = enabled;
+                    yield return null;
+                    yield return null;
+                    Assert.That(bridge.InteractionRay, Is.SameAs(ray));
+                    Assert.That(ray.isActiveAndEnabled, Is.True);
+                    Assert.That(rig.CanUseToolHand && controller.BlockEditingEnabled && BlockiverseRuntimeState.AllowWorldInput, Is.True,
+                        $"tool={rig.CanUseToolHand} edit={controller.BlockEditingEnabled} world={BlockiverseRuntimeState.AllowWorldInput}");
+                    Assert.That(actors, Has.Count.EqualTo(1));
+                    Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
+                    Assert.That(hit.collider.gameObject, Is.SameAs(wall));
+                    Assert.That(bridge.PointedNpc?.Id, Is.EqualTo(7));
+                    Assert.That(visual.enabled, Is.True);
+                    var dot = Dependency<Transform>(bridge, "pointerDot");
+                    Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
+                    Assert.That(dot.position.z, Is.EqualTo(2.17f).Within(.03f));
+                }
+                wall.transform.position = new Vector3(2.81f, 161, 1.5f);
+                Physics.SyncTransforms();
+                yield return null;
+                yield return null;
+                Assert.That(bridge.PointedNpc, Is.Null);
+                Assert.That(visual.enabled, Is.False);
+                Assert.That(Dependency<Transform>(bridge, "pointerDot").gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rigObject);
+                Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(session);
             }
         }
 

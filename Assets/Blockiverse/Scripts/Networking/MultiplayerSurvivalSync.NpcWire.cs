@@ -57,7 +57,9 @@ namespace Blockiverse.Networking
         void SendNpcSnapshot(ulong client, NpcPlayer player, bool empty = false)
         {
             if (!CanShareInventoryWith(client)) return;
-            var p = population.Profile(player.Key);
+            // A stale pose clears the last view, but must never allocate a journal
+            // (and potentially evict another player) before the first observation.
+            var p = population.ExistingProfile(player.Key);
             if (p == null) return;
             if (!empty && populationTick % 20 < NpcSimulation.Period) SendGardens(client, player);
             npcBuffer.Clear();

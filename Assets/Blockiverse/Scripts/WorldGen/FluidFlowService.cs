@@ -99,6 +99,7 @@ namespace Blockiverse.WorldGen
             lastWorldTick = worldTick;
             // A detached world must never sample the replacement world's levels.
             flowLevels = new Dictionary<BlockPosition, int>();
+            frontierCells.Clear();
             foreach (HashSet<BlockPosition> set in active)
                 set.Clear();
 
@@ -155,7 +156,7 @@ namespace Blockiverse.WorldGen
             // Levels cached before the column unloaded may describe support that is gone now
             // (an inlet removed next door while it was away). Rebuild them from what feeds the
             // column today: its own sources, plus the fluid on its loaded neighbours' edges.
-            ForgetColumnLevels(chunkX, chunkZ);
+            UntrackFrontierColumn(chunkX, chunkZ);
             var queue = new Queue<BlockPosition>();
             WakeFrontierBorder(world, chunkX, chunkZ, queue);
             if (cells.Count == 0) return;
@@ -175,21 +176,36 @@ namespace Blockiverse.WorldGen
                 world.NotifyFlowLevelChanged(cell);
         }
 
-        // A fluid cell next to an unloaded column treats it as closed and goes dormant. When the
-        // column loads, wake the fluid along its frontier neighbours' facing edges so a stream
-        // that can now enter it does. Core cells stay asleep: the seam is a wall (SimSees).
-        readonly List<BlockPosition> staleLevels = new();
+        // Keep release work local to the departing column. Its saved blocks are authoritative,
+        // so the transient levels and simulation work can be reconstructed on return.
+        readonly Dictionary<(int x, int z), HashSet<BlockPosition>> frontierCells = new();
 
-        void ForgetColumnLevels(int chunkX, int chunkZ)
+        void RememberFrontierCell(VoxelWorld world, BlockPosition cell)
         {
-            int x0 = chunkX * 16, z0 = chunkZ * 16;
-            staleLevels.Clear();
-            foreach (var p in flowLevels.Keys)
-                if (p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16) staleLevels.Add(p);
-            foreach (var p in staleLevels) flowLevels.Remove(p);
-            staleLevels.Clear();
+            if (world.Bounds.Contains(cell)) return;
+            var key = (cell.X >> 4, cell.Z >> 4);
+            if (!frontierCells.TryGetValue(key, out var cells))
+                frontierCells.Add(key, cells = new HashSet<BlockPosition>());
+            cells.Add(cell);
         }
 
+        public void UntrackFrontierColumn(int chunkX, int chunkZ)
+        {
+            if (!frontierCells.Remove((chunkX, chunkZ), out var cells)) return;
+            foreach (var cell in cells)
+            {
+                flowLevels.Remove(cell);
+                RemoveActiveAllFamilies(cell);
+            }
+        }
+
+        void QueueActive(VoxelWorld world, FluidFamily family, BlockPosition cell)
+        {
+            if (world.Simulates(cell) && active[(int)family].Add(cell))
+                RememberFrontierCell(world, cell);
+        }
+
+        // Reopen facing edges on arrival. Core cells stay asleep across the seam.
         void WakeFrontierBorder(VoxelWorld world, int chunkX, int chunkZ, Queue<BlockPosition> feeders)
         {
             const int Edge = 16;
@@ -252,7 +268,7 @@ namespace Blockiverse.WorldGen
 
                 // Orphans have no path from any source. Drain from exposed edges.
                 if (!flowLevels.ContainsKey(cell))
-                    active[(int)family].Add(cell);
+                    QueueActive(world, family, cell);
                 else
                     ActivateIfActionable(world, family, cell);
             }
@@ -283,6 +299,7 @@ namespace Blockiverse.WorldGen
                 return false;
 
             flowLevels[cell] = candidate;
+            RememberFrontierCell(world, cell);
             // A new source can improve an existing stream across a chunk
             // boundary without changing the block ID at the downstream cell.
             // Reopening a source before its orphaned film has drained is a
@@ -298,8 +315,8 @@ namespace Blockiverse.WorldGen
         // walled-in emberflow/freshwater cell dormant that the continuous host keeps acting on.
         void ActivateIfActionable(VoxelWorld world, FluidFamily family, BlockPosition cell)
         {
-            if (IsActionable(world, family, cell))
-                active[(int)family].Add(cell);
+            if (world.Simulates(cell) && IsActionable(world, family, cell))
+                QueueActive(world, family, cell);
         }
 
         bool IsActionable(VoxelWorld world, FluidFamily family, BlockPosition cell)
@@ -351,7 +368,7 @@ namespace Blockiverse.WorldGen
 
             if (FluidBlocks.TryGetFamily(change.NewBlock, out FluidFamily family))
             {
-                active[(int)family].Add(cell);
+                QueueActive(world, family, cell);
                 RefreshFlowLevelsFrom(world, family, cell);
             }
 
@@ -397,13 +414,12 @@ namespace Blockiverse.WorldGen
 
             void TryDetach(BlockPosition next)
             {
-                // A cached level can outlive its column (ADR 0013); an unloaded cell is paused.
                 if (!flowLevels.TryGetValue(next, out int level) || !Reach(world, next) ||
                     world.GetBlock(next) != FluidBlocks.FlowOf(family) ||
                     HasSupport(world, family, next, level)) return;
                 flowLevels.Remove(next);
                 lostSupport.Add(next);
-                active[(int)family].Add(next);
+                QueueActive(world, family, next);
             }
         }
 
@@ -445,7 +461,7 @@ namespace Blockiverse.WorldGen
                 BlockPosition below = cell + Down;
                 if (TryImproveLevel(world, family, below, FluidBlocks.FlowDistance(family)))
                 {
-                    active[(int)family].Add(below);
+                    QueueActive(world, family, below);
                     levelRefreshQueue.Enqueue(below);
                 }
 
@@ -457,7 +473,7 @@ namespace Blockiverse.WorldGen
                     BlockPosition next = cell + offset;
                     if (TryImproveLevel(world, family, next, level - 1))
                     {
-                        active[(int)family].Add(next);
+                        QueueActive(world, family, next);
                         levelRefreshQueue.Enqueue(next);
                     }
                 }
@@ -499,7 +515,7 @@ namespace Blockiverse.WorldGen
             }
 
             if (bestLevel <= 0 || !TryImproveLevel(world, family, cell, bestLevel)) return false;
-            active[(int)family].Add(cell);
+            QueueActive(world, family, cell);
             return true;
         }
 
@@ -514,7 +530,7 @@ namespace Blockiverse.WorldGen
             if (world.Contains(cell) &&
                 FluidBlocks.TryGetFamily(world.GetBlock(cell), out FluidFamily family))
             {
-                active[(int)family].Add(cell);
+                QueueActive(world, family, cell);
             }
         }
 
@@ -562,8 +578,12 @@ namespace Blockiverse.WorldGen
             idleScratch.Clear();
             foreach (var cell in familyActive)
             {
-                // ADR 0013: an unloaded frontier column pauses; its state waits for it.
-                if (!world.Simulates(cell)) continue;
+                // A joining peer can lose authority after the first column was loaded.
+                if (!world.Simulates(cell))
+                {
+                    idleScratch.Add(cell);
+                    continue;
+                }
                 SimulateFrom(world, cell);
                 // Choose the entire draining rim before the first edit.
                 // Otherwise ordering can empty a whole row on one side
@@ -657,7 +677,7 @@ namespace Blockiverse.WorldGen
             {
                 world.SetBlock(belowCell, FluidBlocks.FlowOf(family));
                 TryImproveLevel(world, family, belowCell, FluidBlocks.FlowDistance(family));
-                active[(int)family].Add(belowCell);
+                QueueActive(world, family, belowCell);
                 return;
             }
 
@@ -682,7 +702,7 @@ namespace Blockiverse.WorldGen
                     BlockPosition next = cell + HorizontalOffsets[i];
                     world.SetBlock(next, FluidBlocks.FlowOf(family));
                     TryImproveLevel(world, family, next, level - 1);
-                    active[(int)family].Add(next);
+                    QueueActive(world, family, next);
                     acted = true;
                 }
             }

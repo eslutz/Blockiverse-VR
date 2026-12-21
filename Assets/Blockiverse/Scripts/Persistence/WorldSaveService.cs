@@ -321,6 +321,7 @@ namespace Blockiverse.Persistence
         public const int CurrentSchemaVersion = 1;
         public const string SaveFormatVersion = "1.0.0";
         public const float DefaultAutoSaveIntervalSeconds = 300f;
+        public const string IncompatibleMap = "This save uses an earlier world layout. Create a new world. Your original save is unchanged.";
 
         static bool SupportedTerrain(VxlwManifest manifest) =>
             manifest.TerrainRevision == TerrainRevision.Original ||
@@ -741,6 +742,15 @@ namespace Blockiverse.Persistence
             if (!SupportedTerrain(manifest))
                 return FailedLoad(path, $"World terrain revision {(int)manifest.TerrainRevision} is unsupported for this preset.");
 
+            // Alpha 52 changed the settlement baseline without changing schema v1. Applying
+            // older edits to the new layout can silently relocate homes and player builds.
+            // Flat worlds never stamp settlements. A missing FrontierLimit reads as zero.
+            if (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
+                manifest.FrontierLimit != WorldBounds.FrontierLimit)
+                return FailedLoad(path, IncompatibleMap);
+            if (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint)
+                return FailedLoad(path, IncompatibleMap);
+
             // Region cell packing strides by SectionSize; wider chunks would have collided at
             // save time, so such a manifest can only come from a corrupt or foreign file.
             if (manifest.ChunkSize > SectionSize)
@@ -778,9 +788,6 @@ namespace Blockiverse.Persistence
             VxlwSimulationFile simulation = LoadSimulationFile(path);
             if (manifest.Population != "active" && manifest.Population != "empty")
                 return FailedLoad(path, "This world predates living settlements. Create a new world.");
-            if (manifest.Population == "active" && !string.IsNullOrEmpty(manifest.PopulationCatalogHash) &&
-                manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint)
-                return FailedLoad(path, "This world's residents were saved by a different version of the game. Create a new world.");
             if (manifest.Population == "active" && simulation?.Population == null)
                 return FailedLoad(path, "World save is corrupt: missing population.");
             if (manifest.Population == "active" && !simulation.Population.TryValidate(bounds, out string populationReason))
@@ -1473,16 +1480,13 @@ namespace Blockiverse.Persistence
 
         static SavedBlockDelta[] BuildChangedBlockDeltas(VoxelWorld world, BlockRegistry blockRegistry)
         {
-            var deltas = new List<SavedBlockDelta>();
-            var written = new HashSet<BlockPosition>();
-
-            foreach (BlockChange change in world.GetChangedBlocks())
+            var deltas = new List<SavedBlockDelta>(world.GetChangedBlocks().Count);
+            foreach (BlockChange change in world.SnapshotChanges())
             {
                 string canonicalId = blockRegistry.TryGet(change.NewBlock, out BlockDefinition def)
                     ? def.CanonicalId
                     : "air";
 
-                written.Add(change.Position);
                 deltas.Add(new SavedBlockDelta
                 {
                     X = change.Position.X,
@@ -1490,36 +1494,6 @@ namespace Blockiverse.Persistence
                     Z = change.Position.Z,
                     CanonicalId = canonicalId,
                     State = world.GetBlockState(change.Position)
-                });
-            }
-
-            // Block state rides on the delta list, so every position carrying state needs a delta
-            // to ride on â€” and the changed-block set is NOT guaranteed to have one.
-            // VoxelWorld.RecordChangedBlock deletes a delta when an edit reverts a position to its
-            // original block, so a player who breaks a worldgen leaf and places one back holds
-            // state at a position the world no longer considers changed. Without this pass that
-            // state saves cleanly and vanishes on load, and the hand-placed leaf rots.
-            //
-            // The emitted delta is redundant by design: it writes the block that is already there,
-            // which regeneration would produce anyway. Applying it on load is a no-op for the block
-            // and carries the state, which is the whole point. There are only ever a handful.
-            foreach (KeyValuePair<BlockPosition, int> stateEntry in world.BlockStates)
-            {
-                if (stateEntry.Value == BlockState.Default || !written.Add(stateEntry.Key))
-                    continue;
-
-                BlockId block = world.GetBlock(stateEntry.Key);
-                string canonicalId = blockRegistry.TryGet(block, out BlockDefinition def)
-                    ? def.CanonicalId
-                    : "air";
-
-                deltas.Add(new SavedBlockDelta
-                {
-                    X = stateEntry.Key.X,
-                    Y = stateEntry.Key.Y,
-                    Z = stateEntry.Key.Z,
-                    CanonicalId = canonicalId,
-                    State = stateEntry.Value
                 });
             }
 

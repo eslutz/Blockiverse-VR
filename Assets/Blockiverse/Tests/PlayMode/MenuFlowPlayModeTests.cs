@@ -104,6 +104,9 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 lan.RefreshStatus();
                 Assert.That(host.NetworkManager.IsHost, Is.True);
+                float deadline = Time.realtimeSinceStartup + 45f;
+                while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
                 rig.SetSessionAvailability(true, true, false);
                 yield return null;

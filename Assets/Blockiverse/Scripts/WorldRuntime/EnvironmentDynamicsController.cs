@@ -136,8 +136,12 @@ namespace Blockiverse.Gameplay
             if (simulationWorld != null)
                 simulationWorld.BlockChanged -= TrackLostSupport;
             if (columnSource != null)
-                columnSource.FrontierColumnReady -= TrackFrontierFlares;
+            {
+                columnSource.FrontierColumnReady -= TrackFrontierColumn;
+                columnSource.FrontierColumnReleased -= ReleaseFrontierColumn;
+            }
             columnSource = null;
+            sampleColumns.Clear();
             unsupported.Clear();
             flares.Clear();
             spent.Clear();
@@ -148,11 +152,14 @@ namespace Blockiverse.Gameplay
                 // A restored flare has already spent some of its fuel. Do not
                 // reset it when rebinding a save or resuming the host.
                 simulationWorld.CollectBlockPositions(BlockRegistry.SparkFlare, flares);
+                // Loading a save can stream the landing area before the first simulation tick.
+                foreach (var (x, z) in simulationWorld.FrontierColumns()) TrackFrontierColumn(x, z);
                 simulationWorld.BlockChanged += TrackLostSupport;
                 if (worldManager != null && worldManager.World == simulationWorld)
                 {
                     columnSource = worldManager;
-                    columnSource.FrontierColumnReady += TrackFrontierFlares;
+                    columnSource.FrontierColumnReady += TrackFrontierColumn;
+                    columnSource.FrontierColumnReleased += ReleaseFrontierColumn;
                 }
             }
             snowTickAccumulator = lightningTickAccumulator = 0;
@@ -167,10 +174,39 @@ namespace Blockiverse.Gameplay
         CreativeWorldManager columnSource;
         static readonly System.Collections.Generic.HashSet<BlockId> FlareBlocks = new() { BlockRegistry.SparkFlare };
 
-        // ADR 0013: the startup scan covers only the core and a column's saved edits load without
-        // BlockChanged, so a flare restored out in the frontier is picked up when its column loads.
-        void TrackFrontierFlares(int chunkX, int chunkZ) =>
-            simulationWorld?.CollectColumnBlockPositions(chunkX, chunkZ, FlareBlocks, flares);
+        readonly System.Collections.Generic.List<(int x, int z)> sampleColumns = new();
+
+        void TrackFrontierColumn(int chunkX, int chunkZ)
+        {
+            sampleColumns.Add((chunkX, chunkZ));
+            simulationWorld.CollectColumnBlockPositions(chunkX, chunkZ, FlareBlocks, flares);
+        }
+
+        void ReleaseFrontierColumn(int chunkX, int chunkZ)
+        {
+            sampleColumns.Remove((chunkX, chunkZ));
+            if (flares.Count == 0) return;
+            spent.Clear();
+            foreach (var p in flares)
+                if ((p.X >> 4) == chunkX && (p.Z >> 4) == chunkZ) spent.Add(p);
+            foreach (var p in spent) flares.Remove(p);
+        }
+
+        // Uniform per horizontal cell, with the same two RNG draws as before for a core-only map.
+        // Index loaded columns directly so a weather check never searches the frontier for land.
+        (int x, int z) SampleColumn(VoxelWorld world, System.Random random)
+        {
+            const int edge = WorldConstants.ChunkSize;
+            int width = world.Bounds.Width, depth = world.Bounds.Depth;
+            if (sampleColumns.Count == 0) return (random.Next(width), random.Next(depth));
+            int core = width * depth;
+            int index = random.Next(core + sampleColumns.Count * edge * edge);
+            if (index < core) return (index % width, index / width);
+            index -= core;
+            var (cx, cz) = sampleColumns[index / (edge * edge)];
+            return (cx * edge + index % edge, cz * edge + index / edge % edge);
+        }
+
         readonly System.Collections.Generic.List<BlockPosition> spent = new();
         // Revisit fresh deposits on the next two precipitation checks. Sampling only
         // random columns would take hours to reach a second layer in a large world.
@@ -259,6 +295,7 @@ namespace Blockiverse.Gameplay
                     for (int i = 0; i < growingCount; i++)
                     {
                         BlockPosition p = growing[i];
+                        if (!world.Contains(p)) continue;
                         int depth = BlockRegistry.SnowDepth(world.GetBlock(p));
                         if (depth > 0 && TryAccumulateSnowAt(world, p.X, p.Z) && depth == 1)
                             growing[retained++] = p;
@@ -266,8 +303,7 @@ namespace Blockiverse.Gameplay
                     growingCount = retained;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
                     {
-                        int x = snowRandom.Next(world.Bounds.Width);
-                        int z = snowRandom.Next(world.Bounds.Depth);
+                        var (x, z) = SampleColumn(world, snowRandom);
                         if (!TryAccumulateSnowAt(world, x, z) || growingCount == growing.Length)
                             continue;
                         var p = new BlockPosition(x, FindTopBlockY(world, x, z), z);
@@ -279,7 +315,10 @@ namespace Blockiverse.Gameplay
                 {
                     growingCount = 0;
                     for (int i = 0; i < SnowColumnsPerCheck; i++)
-                        TryMeltSnowAt(world, snowRandom.Next(world.Bounds.Width), snowRandom.Next(world.Bounds.Depth));
+                    {
+                        var (x, z) = SampleColumn(world, snowRandom);
+                        TryMeltSnowAt(world, x, z);
+                    }
                 }
             }
         }
@@ -346,8 +385,8 @@ namespace Blockiverse.Gameplay
         {
             if (!TryPickStrikeAnchor(out Vector3 anchor))
             {
-                TryApplyLightningStrike(
-                    world, lightningRandom.Next(world.Bounds.Width), lightningRandom.Next(world.Bounds.Depth));
+                var (x, z) = SampleColumn(world, lightningRandom);
+                TryApplyLightningStrike(world, x, z);
                 return;
             }
 
@@ -365,7 +404,7 @@ namespace Blockiverse.Gameplay
             BindSimulation(world);
 
             int count = LightningStrikeSelector.DrawRingCandidates(
-                lightningRandom, anchorX, anchorZ, world.Bounds, candidateX, candidateZ);
+                lightningRandom, anchorX, anchorZ, world.Bounds, candidateX, candidateZ, world);
 
             for (int i = 0; i < count; i++)
             {
@@ -595,7 +634,7 @@ namespace Blockiverse.Gameplay
         // block of a column has sky access by definition.
         public static int FindTopBlockY(VoxelWorld world, int x, int z)
         {
-            if (x < 0 || x >= world.Bounds.Width || z < 0 || z >= world.Bounds.Depth)
+            if (!world.Contains(new BlockPosition(x, 0, z)))
                 return -1;
 
             for (int y = world.Bounds.Height - 1; y >= 0; y--)
