@@ -65,12 +65,17 @@ namespace Blockiverse.Gameplay
         };
 
         // Combined gameplay light on the 0..1 scale: max(sky, emissive), the ruleset's visibleLight.
+        //
+        // simulation: the caller feeds a lockstep sim (crop growth), so the probes stop at the
+        // core/frontier seam exactly as an unloaded cell would (ADR 0013). Without it a core cell
+        // beside the seam reads different light on a peer that has loaded the next column.
         public static float SampleAirLight(
             VoxelWorld world,
             BlockRegistry registry,
             BlockPosition airPosition,
             int maxProbeDistance = DefaultProbeDistance,
-            VoxelSkyLightMap skyLight = null)
+            VoxelSkyLightMap skyLight = null,
+            bool simulation = false)
         {
             using (s_SampleAirLightMarker.Auto())
             {
@@ -85,8 +90,8 @@ namespace Blockiverse.Gameplay
                 if (!IsLightPassable(world, registry, defs, airPosition))
                     return CaveMinimumLight;
 
-                float emissiveLight = SampleEmissiveLight(world, registry, defs, airPosition, maxProbeDistance);
-                float sky = SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight);
+                float emissiveLight = SampleEmissiveLight(world, registry, defs, airPosition, maxProbeDistance, simulation);
+                float sky = SampleSkyExposureCore(world, registry, defs, airPosition, maxProbeDistance, skyLight, simulation);
                 return Mathf.Max(sky, emissiveLight);
             }
         }
@@ -120,7 +125,8 @@ namespace Blockiverse.Gameplay
             BlockDefinition[] defs,
             BlockPosition airPosition,
             int maxProbeDistance,
-            VoxelSkyLightMap skyLight)
+            VoxelSkyLightMap skyLight,
+            bool simulation = false)
         {
             if (HasSkyAccess(world, registry, defs, airPosition, skyLight))
                 return SurfaceLight;
@@ -150,7 +156,7 @@ namespace Blockiverse.Gameplay
                         airPosition.Y + direction.Y * step,
                         airPosition.Z + direction.Z * step);
 
-                    if (!world.Contains(probe))
+                    if (simulation ? !world.SimSees(airPosition, probe) : !world.Contains(probe))
                     {
                         nearestOpening = Mathf.Min(nearestOpening, step);
                         break;
@@ -351,7 +357,8 @@ namespace Blockiverse.Gameplay
             BlockRegistry registry,
             BlockDefinition[] defs,
             BlockPosition airPosition,
-            int maxProbeDistance)
+            int maxProbeDistance,
+            bool simulation = false)
         {
             int probeDistance = Mathf.Min(maxProbeDistance, DefaultEmissiveProbeDistance);
             float strongest = 0.0f;
@@ -365,7 +372,7 @@ namespace Blockiverse.Gameplay
                         airPosition.Y + direction.Y * step,
                         airPosition.Z + direction.Z * step);
 
-                    if (!world.Contains(probe))
+                    if (simulation ? !world.SimSees(airPosition, probe) : !world.Contains(probe))
                         break;
 
                     BlockDefinition definition = GetDefinition(registry, defs, world.GetBlock(probe));

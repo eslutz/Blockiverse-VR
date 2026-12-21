@@ -1,4 +1,6 @@
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
+using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
@@ -128,6 +130,85 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(host.GetBlock(cell), Is.EqualTo(client.GetBlock(cell)), $"diverged at {cell}");
             }
             Assert.That(host.GetBlock(new BlockPosition(1, 10, 8)), Is.Not.EqualTo(BlockRegistry.Air), "it does spread east");
+        }
+
+        [Test]
+        public void AStateOnlyCellKeepsItsBlockWhenItsColumnUnloads()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed);
+            streamer.LoadNow(-1, 1);
+            var leaf = new BlockPosition(-8, 100, 20);
+            // Break a generated leaf and put one back: the delta reverts, the state stays.
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            world.SetBlockState(leaf, BlockState.Persistent);
+            Assert.That(world.HasBlockChange(leaf), Is.False);
+
+            streamer.UnloadAll();
+            Assert.That(world.HasBlockChange(leaf), Is.True, "the save can still name the block there");
+            foreach (var change in world.GetChangedBlocks())
+                if (change.Position == leaf)
+                    Assert.That(change.NewBlock, Is.EqualTo(BlockRegistry.Leafmoss));
+            Assert.That(world.GetBlockState(leaf), Is.EqualTo(BlockState.Persistent));
+
+            streamer.LoadNow(-1, 1);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Leafmoss));
+        }
+
+        [Test]
+        public void ARestoredFrontierStreamResumesWhenItsColumnLoads()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            for (int x = -16; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 9, z), BlockRegistry.MeadowTurf, trackChange: false);
+            world.SetBlock(new BlockPosition(-8, 10, 8), BlockRegistry.Freshwater, trackChange: false);
+            world.SetBlock(new BlockPosition(-7, 10, 8), FluidBlocks.FlowOf(FluidFamily.Freshwater), trackChange: false);
+
+            // As after reopening a save: Configure scans only the core.
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            Assert.That(fluid.ActiveCellCount, Is.EqualTo(0));
+
+            fluid.TrackFrontierColumn(world, -1, 0);
+            Assert.That(fluid.ActiveCellCount, Is.GreaterThan(0), "the stream is live again");
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 100; tick += 5) fluid.Tick(world, tick);
+            Assert.That(world.GetBlock(new BlockPosition(-9, 10, 8)), Is.Not.EqualTo(BlockRegistry.Air), "and it spreads");
+        }
+
+        [Test]
+        public void ASaveOutInTheFrontierResumesThere()
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(64, 128, 64, 16, Seed);
+            var saved = new SavedPlayerState { PositionX = -300.5f, PositionY = 72f, PositionZ = 40.2f };
+            Assert.That(WorldSaveGeneration.ResumeRegion(settings, saved), Is.EqualTo(new BlockPosition(-301, 72, 40)));
+            var beyond = new SavedPlayerState { PositionX = 99999f, PositionY = 72f, PositionZ = 0f };
+            Assert.That(WorldSaveGeneration.ResumeRegion(settings, beyond), Is.EqualTo(settings.SpawnPosition));
+        }
+
+        [Test]
+        public void CropLightBesideTheSeamIsTheSameWhetherOrNotTheFrontierIsLoaded()
+        {
+            // A roofed nook at the core's west edge, open only toward the frontier.
+            var host = CoreWorld();
+            var client = CoreWorld();
+            host.LoadFrontierColumn(-1, 0);
+            var nook = new BlockPosition(0, 10, 8);
+            foreach (var world in new[] { host, client })
+                foreach (var wall in new[] { new BlockPosition(0, 11, 8), new BlockPosition(0, 9, 8),
+                             new BlockPosition(1, 10, 8), new BlockPosition(0, 10, 7), new BlockPosition(0, 10, 9) })
+                    world.SetBlock(wall, BlockRegistry.MeadowTurf, trackChange: false);
+            // The host has loaded solid ground on the far side of the seam; the client has nothing there.
+            host.SetBlock(new BlockPosition(-1, 10, 8), BlockRegistry.MeadowTurf, trackChange: false);
+
+            float hostLight = VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook, simulation: true);
+            float clientLight = VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook, simulation: true);
+            Assert.That(hostLight, Is.EqualTo(clientLight));
+            Assert.That(VoxelLightSampler.SampleAirLight(host, BlockRegistry.Default, nook),
+                Is.Not.EqualTo(VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook)),
+                "presentation light still sees what is loaded; only the simulation is seam-stable");
         }
     }
 }

@@ -217,9 +217,24 @@ namespace Blockiverse.Voxel
         /// per-block state stays recorded, so a save still has them and they can be reapplied.</summary>
         public bool UnloadFrontierColumn(int chunkX, int chunkZ)
         {
-            if (!frontier.Remove(ColumnKey(chunkX, chunkZ))) return false;
-            lastKey = long.MinValue;
+            long key = ColumnKey(chunkX, chunkZ);
+            if (!frontier.ContainsKey(key)) return false;
             int x0 = chunkX << Shift, z0 = chunkZ << Shift;
+            // A cell can carry state with no changed-block entry: a player who breaks a generated
+            // leaf and places one back reverts the delta but keeps BlockState.Persistent. A save
+            // writes such state on a delta of the block that is there, which an unloaded cell can
+            // no longer tell it. Keep the identity as a no-op change (previous == new): the same
+            // redundant delta the save writes for state-only cells, and a no-op when reapplied.
+            foreach (var entry in blockStates)
+            {
+                var p = entry.Key;
+                if (entry.Value == BlockState.Default || p.X < x0 || p.X >= x0 + Edge || p.Z < z0 || p.Z >= z0 + Edge ||
+                    changedBlocks.ContainsKey(p)) continue;
+                BlockId block = GetBlock(p);
+                changedBlocks[p] = new BlockChange(p, block, block);
+            }
+            frontier.Remove(key);
+            lastKey = long.MinValue;
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
             return true;
         }

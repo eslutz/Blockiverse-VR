@@ -157,7 +157,8 @@ namespace Blockiverse.Networking
                 (int)Math.Floor(player.PositionX),
                 (int)Math.Floor(player.PositionY),
                 (int)Math.Floor(player.PositionZ));
-            return settings.Bounds.Contains(feet) ? feet : settings.SpawnPosition;
+            // ADR 0013: the player may have saved out in the frontier; the caller loads it first.
+            return settings.Bounds.WithinLimit(feet) ? feet : settings.SpawnPosition;
         }
 
         static BlockPosition? ResolveSavedSpawnPosition(WorldSaveData data)

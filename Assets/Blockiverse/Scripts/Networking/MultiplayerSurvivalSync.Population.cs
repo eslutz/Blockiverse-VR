@@ -316,9 +316,14 @@ namespace Blockiverse.Networking
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly()) return SendNpcRequest(id, request);
             NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
-            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged, id, result.Detail));
+            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
+                ReplyActor(id, request), result.Detail));
             return result.Accepted;
         }
+
+        // A guard request carries an inventory slot in the actor field, not a resident, so its
+        // reply belongs to no speaker; the journal waits for actor 0 (NpcJournalController.SendGear).
+        static int ReplyActor(int id, NpcRequest request) => request == NpcRequest.EquipGuard ? 0 : id;
 
         NpcResult ProcessNpcRequest(ulong client, int id, NpcRequest request)
         {

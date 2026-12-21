@@ -616,8 +616,9 @@ namespace Blockiverse.Gameplay
                 SkyLight.ApplyChange(change, out _, out _);
 
             // ADR 0013: frontier columns are simulated by the host alone and replicated.
-            if (!World.Bounds.Contains(change.Position))
-                authoritySync?.BroadcastFrontierChange(change);
+            // Unity's != null, not ?.: a sync destroyed with its session must not be called.
+            if (!World.Bounds.Contains(change.Position) && authoritySync != null)
+                authoritySync.BroadcastFrontierChange(change);
 
             BlockId b = change.NewBlock;
 
@@ -817,7 +818,8 @@ namespace Blockiverse.Gameplay
                 return CropGrowthConditions.Favorable;
 
             BlockRegistry registry = Registry ?? BlockRegistry.Default;
-            float sampledLight = VoxelLightSampler.SampleAirLight(World, registry, cropPosition, skyLight: SkyLight);
+            float sampledLight = VoxelLightSampler.SampleAirLight(World, registry, cropPosition, skyLight: SkyLight,
+                simulation: true);
             int lightLevel = Mathf.RoundToInt(Mathf.Clamp01(sampledLight) * 15.0f);
 
             var soilPosition = new BlockPosition(cropPosition.X, cropPosition.Y - 1, cropPosition.Z);

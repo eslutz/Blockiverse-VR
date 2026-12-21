@@ -1081,8 +1081,10 @@ namespace Blockiverse.UI
             {
                 // The initial spawn bake covered only the unedited baseline. Keep the
                 // remaining world deferred, including when resuming far from spawn.
-                worldManager.Presentation?.RebuildSpawnRegion(WorldSaveGeneration.ResumeRegion(
-                    generated.Settings, vitalsRuntime != null ? data.PlayerState : null));
+                BlockPosition landing = WorldSaveGeneration.ResumeRegion(
+                    generated.Settings, vitalsRuntime != null ? data.PlayerState : null);
+                worldManager.LoadFrontierAround(landing);
+                worldManager.Presentation?.RebuildSpawnRegion(landing);
             }
 
             RestoreInventory(result, data);

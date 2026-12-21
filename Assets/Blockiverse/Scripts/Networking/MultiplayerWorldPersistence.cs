@@ -237,8 +237,12 @@ namespace Blockiverse.Networking
                 // dropping it (see BuildSaveExtras).
                 loadedPlayerState = result.Data.PlayerState;
                 if (Application.isPlaying && worldManager.Renderer != null)
-                    worldManager.Renderer.RebuildSpawnRegion(WorldSaveGeneration.ResumeRegion(
-                        worldManager.Settings, vitalsRuntime != null ? loadedPlayerState : null));
+                {
+                    BlockPosition landing = WorldSaveGeneration.ResumeRegion(
+                        worldManager.Settings, vitalsRuntime != null ? loadedPlayerState : null);
+                    worldManager.LoadFrontierAround(landing);
+                    worldManager.Renderer.RebuildSpawnRegion(landing);
+                }
                 vitalsRuntime?.RestorePlayerSaveState(loadedPlayerState);
             }
             finally

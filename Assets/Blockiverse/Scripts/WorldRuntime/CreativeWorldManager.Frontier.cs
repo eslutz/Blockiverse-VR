@@ -49,6 +49,18 @@ namespace Blockiverse.Gameplay
             frontierWorld = null;
         }
 
+        /// <summary>
+        /// Loads the frontier around a landing point now, on this thread, so a player resuming a
+        /// save out in the frontier has ground and colliders before gravity's first frame. Call it
+        /// before baking the spawn region. A no-op inside the core or when the world does not stream.
+        /// </summary>
+        public void LoadFrontierAround(BlockPosition landing)
+        {
+            if (frontier == null || !StreamFrontier || frontierWorld != World) return;
+            // One ring wider than the bake, so the baked chunks' outer faces cull correctly.
+            frontier.LoadAround(landing, 2);
+        }
+
         void OnFrontierColumnLoaded(int chunkX, int chunkZ)
         {
             if (frontierWorld != World) return;
@@ -58,6 +70,7 @@ namespace Blockiverse.Gameplay
             // Restored edits land without change events, so growth would never see them.
             farmingService?.TrackFrontierColumn(World, chunkX, chunkZ);
             vegetationService?.TrackFrontierColumn(World, chunkX, chunkZ);
+            fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
         }
 
         void OnFrontierColumnUnloaded(int chunkX, int chunkZ)

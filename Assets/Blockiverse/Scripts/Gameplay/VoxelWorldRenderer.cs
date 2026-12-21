@@ -262,12 +262,15 @@ namespace Blockiverse.Gameplay
             int maxChunkY = ChunkCount(world.Bounds.Height) - 1;
             int maxChunkZ = ChunkCount(world.Bounds.Depth) - 1;
 
-            int minX = Mathf.Clamp(center.X - radiusChunks, 0, maxChunkX);
-            int maxX = Mathf.Clamp(center.X + radiusChunks, 0, maxChunkX);
+            // A frontier landing (ADR 0013) has loaded chunks outside the core, so only clamp
+            // the core when there is no frontier; otherwise skip whatever is not loaded.
+            bool frontier = world.HasFrontier;
+            int minX = frontier ? center.X - radiusChunks : Mathf.Clamp(center.X - radiusChunks, 0, maxChunkX);
+            int maxX = frontier ? center.X + radiusChunks : Mathf.Clamp(center.X + radiusChunks, 0, maxChunkX);
             int minY = Mathf.Clamp(center.Y - radiusChunks, 0, maxChunkY);
             int maxY = Mathf.Clamp(center.Y + radiusChunks, 0, maxChunkY);
-            int minZ = Mathf.Clamp(center.Z - radiusChunks, 0, maxChunkZ);
-            int maxZ = Mathf.Clamp(center.Z + radiusChunks, 0, maxChunkZ);
+            int minZ = frontier ? center.Z - radiusChunks : Mathf.Clamp(center.Z - radiusChunks, 0, maxChunkZ);
+            int maxZ = frontier ? center.Z + radiusChunks : Mathf.Clamp(center.Z + radiusChunks, 0, maxChunkZ);
 
             int bakedChunks = 0;
             for (int y = minY; y <= maxY; y++)
@@ -277,6 +280,8 @@ namespace Blockiverse.Gameplay
                     for (int x = minX; x <= maxX; x++)
                     {
                         var chunk = new ChunkCoordinate(x, y, z);
+                        if (!world.Contains(new BlockPosition(x * world.ChunkSize, y * world.ChunkSize, z * world.ChunkSize)))
+                            continue;
                         // Claim the chunk out of the dirty queue so the later incremental drain
                         // does not rebuild it a second time.
                         rebuildQueue.ClearDirty(chunk);

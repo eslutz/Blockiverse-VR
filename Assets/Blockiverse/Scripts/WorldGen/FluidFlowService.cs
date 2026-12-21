@@ -129,6 +129,50 @@ namespace Blockiverse.WorldGen
                 }
             }
 
+            Reconstruct(world, sources, flowCells, frontier);
+            // Presentation may already have built the spawn region.
+            world.BindFlowLevels(flowLevels);
+            foreach (BlockPosition cell in flowCells)
+                world.NotifyFlowLevelChanged(cell);
+        }
+
+        static readonly HashSet<BlockId> FluidIds = new()
+        {
+            FluidBlocks.SourceOf(FluidFamily.Freshwater), FluidBlocks.FlowOf(FluidFamily.Freshwater),
+            FluidBlocks.SourceOf(FluidFamily.Brine), FluidBlocks.FlowOf(FluidFamily.Brine),
+            FluidBlocks.SourceOf(FluidFamily.Emberflow), FluidBlocks.FlowOf(FluidFamily.Emberflow),
+        };
+
+        /// <summary>
+        /// ADR 0013: rebuilds flow levels and active cells for a frontier column that just loaded.
+        /// Configure scans only the core and a loaded column's saved edits arrive without change
+        /// events, so without this a restored stream sits frozen until something nearby is edited.
+        /// </summary>
+        public void TrackFrontierColumn(VoxelWorld world, int chunkX, int chunkZ)
+        {
+            var cells = new List<BlockPosition>();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, FluidIds, cells);
+            if (cells.Count == 0) return;
+            var sources = new List<BlockPosition>();
+            var flowCells = new List<BlockPosition>();
+            var queue = new Queue<BlockPosition>();
+            foreach (var cell in cells)
+            {
+                if (FluidBlocks.IsSource(world.GetBlock(cell)))
+                {
+                    sources.Add(cell);
+                    queue.Enqueue(cell);
+                }
+                else flowCells.Add(cell);
+            }
+            Reconstruct(world, sources, flowCells, queue);
+            foreach (BlockPosition cell in flowCells)
+                world.NotifyFlowLevelChanged(cell);
+        }
+
+        void Reconstruct(VoxelWorld world, List<BlockPosition> sources, List<BlockPosition> flowCells,
+            Queue<BlockPosition> frontier)
+        {
             // Multi-source BFS over existing fluid cells: a flowing cell's level is the best
             // budget any source path grants it (falling resets the budget, horizontal steps
             // decrement it).
@@ -177,10 +221,6 @@ namespace Blockiverse.WorldGen
                 FluidBlocks.TryGetFamily(world.GetBlock(source), out FluidFamily family);
                 ActivateIfActionable(world, family, source);
             }
-            // Presentation may already have built the spawn region.
-            world.BindFlowLevels(flowLevels);
-            foreach (BlockPosition cell in flowCells)
-                world.NotifyFlowLevelChanged(cell);
         }
 
         bool TryImproveLevel(VoxelWorld world, FluidFamily family, BlockPosition cell, int candidate, bool notify = true)

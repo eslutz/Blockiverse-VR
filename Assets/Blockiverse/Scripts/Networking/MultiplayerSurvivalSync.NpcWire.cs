@@ -233,7 +233,7 @@ namespace Blockiverse.Networking
             if (!ReadyForNpcs) return false;
             using var w = new FastBufferWriter(13, Allocator.Temp);
             if (++nextNpcRequest == 0) nextNpcRequest++;
-            lastRequestedActor = id;
+            lastRequestedActor = ReplyActor(id, request);
             w.WriteValueSafe(nextNpcRequest);
             w.WriteValueSafe(worldManager.World.Seed);
             w.WriteValueSafe(id);
