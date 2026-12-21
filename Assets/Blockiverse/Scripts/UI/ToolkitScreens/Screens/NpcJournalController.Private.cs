@@ -92,20 +92,6 @@ namespace Blockiverse.UI
             public string mode = "", state = "";
         }
         VoiceStep step;
-        bool visitHidden, pressHeld, restoreCollider;
-
-        void HideVisit(bool hidden)
-        {
-            if (visitHidden == hidden) return;
-            visitHidden = hidden;
-            if (hidden) pressHeld = MenuController?.IsUiPressHeld == true;
-            if (meetingTitle != null)
-                meetingTitle.parent.style.display = hidden ? UnityEngine.UIElements.DisplayStyle.None :
-                    new UnityEngine.UIElements.StyleEnum<UnityEngine.UIElements.DisplayStyle>(UnityEngine.UIElements.StyleKeyword.Null);
-            if (visitCollider == null) return;
-            if (hidden) restoreCollider = visitCollider.enabled;
-            visitCollider.enabled = !hidden && restoreCollider;
-        }
         string voiceRoute, offlineReason;
         string previousReply;
         double resumeAfter, nextCheck;
@@ -264,7 +250,6 @@ namespace Blockiverse.UI
         partial void CancelStory()
         {
             if (conversationMix != null) conversationMix.SetLiveDialogue(false);
-            HideVisit(false);
             bool hadVoice = step != VoiceStep.Off;
             if (hadVoice && sync != null) sync.StopResidentListening(voiceActor);
             step = VoiceStep.Off;
@@ -298,7 +283,7 @@ namespace Blockiverse.UI
             if (!focusNow && step != VoiceStep.Permission) CancelStory();
         }
 
-        partial void BeginTalk(int actor, ref bool handled)
+        void BeginTalk(int actor, ref bool handled)
         {
             if (!LiveAdult() || !sync.CanSpeakLocally(actor, (NpcKind)index)) return;
             var invite = ReadInvitation();
@@ -310,7 +295,6 @@ namespace Blockiverse.UI
             invitation = invite;
             line = null;
             step = VoiceStep.Checking;
-            HideVisit(true);
             notes.scrollOffset = Vector2.zero;
             storyReader = StartCoroutine(CheckRelay());
         }
@@ -378,9 +362,6 @@ namespace Blockiverse.UI
             var kind = (NpcKind)index;
             string name = guide.people[kind.ProfileIndex()].name;
             // Only show the card when a decision is needed, never for turn progress.
-            HideVisit(step is not (VoiceStep.Consent or VoiceStep.Offline or VoiceStep.Complete or VoiceStep.Confirm));
-            if (visitHidden) return;
-            ResizeVisit(step == VoiceStep.Consent);
             meetingTitle.text = name;
             void Option(string label, Action act) => Choice(meetingActions, label, act);
             switch (step)
@@ -505,17 +486,6 @@ namespace Blockiverse.UI
                     CancelStory();
                     return;
                 }
-            }
-            if (visitHidden && MenuController != null)
-            {
-                bool held = MenuController.IsUiPressHeld;
-                if (held && !pressHeld && MenuController.PointsAtResident(voiceActor))
-                {
-                    CancelStory();
-                    Leave();
-                    return;
-                }
-                pressHeld = held;
             }
             if (step == VoiceStep.Permission)
             {

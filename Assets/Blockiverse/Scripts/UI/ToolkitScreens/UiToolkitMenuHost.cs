@@ -38,6 +38,10 @@ namespace Blockiverse.UI
             menuController.GetComponentInParent<IInteractionAim>(true) ??
             menuController.GetComponentInChildren<IInteractionAim>(true);
 
+        internal StatusToastController Captions { get; private set; }
+        HotbarStripController wristPanel;
+        internal bool PanelInFront => menuController?.Router is { } router &&
+            (!router.AllowWorldInput || wristPanel != null && wristPanel.IsWristMenuOpen);
         public BlockiverseMenuController MenuController => menuController;
         public IReadOnlyList<(string screenId, UiToolkitScreenController controller)> Screens => screens;
 
@@ -212,6 +216,8 @@ namespace Blockiverse.UI
                     screenAttributes[controller] = attribute;
 
                 screens.Add((controller.ScreenId, controller));
+                if (controller is StatusToastController captions) Captions = captions;
+                if (controller is HotbarStripController strip) wristPanel = strip;
                 // Several HUD-family panels legitimately share the gameplay_hud id; the
                 // by-id index keeps the first, which is only used for targeted pushes
                 // (statuses / action menus) that HUD panels do not implement.

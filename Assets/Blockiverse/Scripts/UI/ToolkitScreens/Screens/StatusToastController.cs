@@ -10,11 +10,11 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // One passive caption rail for short notices, resident speech and coaching.
+    // Short notices, resident speech and coaching share one passive surface.
     // All timeouts use real time, including during temporary session pauses.
     [UiToolkitScreen(MenuActions.GameplayHudScreen, "Assets/Blockiverse/UI/Documents/StatusToast.uxml",
-        420, 138, UiToolkitPlacementProfile.Caption, NonInteractive = true)]
-    public sealed class StatusToastController : UiToolkitScreenController
+        1200, 320, UiToolkitPlacementProfile.Caption, NonInteractive = true)]
+    public sealed partial class StatusToastController : UiToolkitScreenController
     {
         // uGUI serialized default (statusMessageSeconds).
         public const float StatusMessageSeconds = 2.5f;
@@ -141,7 +141,14 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
             toastLabel = Require<Label>(root, "bv-toast-label", ref allFound);
-
+            words = Require<Label>(root, "bv-words", ref allFound);
+            microphone = Require<JournalSymbol>(root, "bv-microphone", ref allFound);
+            speechBox = Require<VisualElement>(root, "bv-caption", ref allFound);
+            if (!allFound) return false;
+            words.enableRichText = toastLabel.enableRichText = false;
+            captionSize = -1;
+            SetRecording(false);
+            ShowWords("", 0);
             ApplyDisplay();
             return allFound;
         }
@@ -156,16 +163,20 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            toastLabel = null;
+            toastLabel = words = null;
+            microphone = null;
+            speechBox = null;
         }
 
         protected override void OnShown()
         {
             SubscribeSync();
+            BindCaptions();
         }
 
         protected override void OnHidden()
         {
+            ClearCaptions();
             UnsubscribeSync();
             coaching = null;
             instruction = string.Empty;
@@ -183,6 +194,7 @@ namespace Blockiverse.UI
         void LateUpdate()
         {
             if (!IsVisible) return;
+            UpdateCaptions();
             var coach = MenuController?.Controls?.Coach;
             Lesson? next = coach == null || coach.Target.HasValue ? null : coach.Showing;
             if (coaching != next)
@@ -256,7 +268,9 @@ namespace Blockiverse.UI
 
         void OnAimFeedback(InteractionAim aim)
         {
-            if (aim.Decision.Trigger == UseVerb.Identify && aim.Context.Actor is { } animal)
+            if (!string.IsNullOrEmpty(aim.Response))
+                ShowTimedStatus(aim.Response, aim.Refused ? StatusSeverity.Refused : StatusSeverity.Confirmed);
+            else if (aim.Decision.Trigger == UseVerb.Identify && aim.Context.Actor is { } animal)
             {
                 var name = NpcCatalog.Get(animal.Kind).Name;
                 bool recorded = subscribedSync != null && subscribedSync.Journal?.Knows(animal.Kind) == true;

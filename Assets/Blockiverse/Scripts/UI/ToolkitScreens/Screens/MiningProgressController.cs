@@ -112,7 +112,8 @@ namespace Blockiverse.UI
             }
             ref readonly var c = ref aim.Context;
             ref readonly var old = ref previous.Context;
-            refresh |= teaching != next || panel != activePanel || visiting != inVisit || IsShowingMiningProgress != mine ||
+            refresh |= previous.Response != aim.Response || teaching != next ||
+                panel != activePanel || visiting != inVisit || IsShowingMiningProgress != mine ||
                 previous.Tool != aim.Tool || previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
@@ -164,6 +165,15 @@ namespace Blockiverse.UI
 
         void Describe(in InteractionAim aim)
         {
+            if (!string.IsNullOrEmpty(aim.Response))
+            {
+                Show(trigger, false);
+                Show(grip, false);
+                Show(reason, true);
+                reason.text = aim.Response;
+                reason.EnableInClassList("mp-small", reason.text.Length > 22);
+                return;
+            }
             string a = AimText.Use(aim);
             string b = AimText.Take(aim);
             bool none = a.Length + b.Length == 0;

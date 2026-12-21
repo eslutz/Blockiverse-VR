@@ -25,6 +25,8 @@ namespace Blockiverse.Gameplay
         public Vector3? HitPoint;
         public Vector3 Point, Normal;
         public bool Visible;
+        public string Response;
+        public bool Refused;
         public BlockHarvestResult Harvest;
         public BlockId? Ghost;
         public ItemId Pickup;

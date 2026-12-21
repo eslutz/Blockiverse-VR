@@ -148,7 +148,7 @@ namespace Blockiverse.UI
                         string story = Record.Done(quest) ? "Completed" : Record.Started(quest) ? "In progress" : "Available";
                         body.text = state.Description + "\n" + guide.people[slot].quest + " · " + story + "\n\n" + body.text;
                     }
-                    Choice(options, "Visit", () => Select(Page.People, (int)kind));
+                    Choice(options, "Biography", () => Select(Page.People, (int)kind));
                 }
                 return;
             }

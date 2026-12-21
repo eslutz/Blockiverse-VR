@@ -23,8 +23,9 @@ namespace Blockiverse.VR
             public readonly float Sent;
             public readonly Vector3 From;
             public readonly ItemId Item;
+            public readonly int Actor;
             public Press(Role hand, ulong order, UseVerb use = default, TakeVerb take = default,
-                Vector3 from = default, ItemId item = default)
+                Vector3 from = default, ItemId item = default, int actor = 0)
             {
                 Hand = hand;
                 Order = order;
@@ -33,6 +34,7 @@ namespace Blockiverse.VR
                 Sent = Time.unscaledTime;
                 From = from;
                 Item = item;
+                Actor = actor;
             }
         }
 
@@ -42,6 +44,9 @@ namespace Blockiverse.VR
         readonly Dictionary<uint, Press> requests = new();
         readonly List<uint> stale = new();
         Press? pendingRest;
+        int resultActor;
+        float resultUntil;
+        string resultText;
 
         void ClearEdits() => edits.Clear();
         void ResetActions()
@@ -49,6 +54,8 @@ namespace Blockiverse.VR
             edits.Clear();
             commands.Clear();
             requests.Clear();
+            resultActor = 0;
+            resultText = null;
             pendingRest = null;
             lastAct = pressOrder = 0;
         }
@@ -105,9 +112,25 @@ namespace Blockiverse.VR
             if (edits.Remove(id, out var press) && accepted) Accepted(press);
         }
 
-        void NpcFinished(uint id, bool accepted)
+        void NpcFinished(uint id, bool accepted, string line)
         {
-            if (requests.Remove(id, out var press) && accepted) Accepted(press);
+            if (requests.Remove(id, out var press)) WorldReply(press, accepted, line);
+        }
+
+        // Use the original press for local and delayed replies, even when the
+        // other hand is now active or the creature has left the ray.
+        void WorldReply(Press press, bool accepted, string line)
+        {
+            if (accepted) Accepted(press);
+            if (press.Use == UseVerb.Strike && inputRig != null) inputRig.StrikeFeedback(press.Hand, accepted);
+            if (string.IsNullOrEmpty(line)) return;
+            if (press.Use == UseVerb.Strike)
+            {
+                resultActor = press.Actor;
+                resultText = line;
+                resultUntil = Time.unscaledTime + .8f;
+            }
+            AimFeedback?.Invoke(new InteractionAim { Response = line, Refused = !accepted });
         }
 
         void RestFinished(bool accepted)
@@ -140,11 +163,12 @@ namespace Blockiverse.VR
             var aim = hand.Aim;
             var c = aim.Context;
             var action = aim.Decision.Trigger;
-            var press = new Press(hand.Role, ++pressOrder, action);
+            var press = new Press(hand.Role, ++pressOrder, action, actor: c.Actor?.Id ?? 0);
             switch (action)
             {
                 case UseVerb.Select: return;
                 case UseVerb.None:
+                    if (c.Actor is { } target && target.Kind.Hostile()) inputRig.StrikeFeedback(hand.Role, false);
                     if (aim.Decision.Hint != UseHint.None) AimFeedback?.Invoke(aim);
                     return;
                 case UseVerb.ApplyTool:
@@ -165,7 +189,7 @@ namespace Blockiverse.VR
                 case UseVerb.RecoverPack:
                 case UseVerb.MarkExit:
                 case UseVerb.RestoreHearth:
-                    SubmitNpc(press, c.Actor?.Id ?? 0, action switch
+                    SubmitNpc(press, action switch
                     {
                         UseVerb.Feed => NpcRequest.Feed,
                         UseVerb.Strike => NpcRequest.Strike,
@@ -187,12 +211,12 @@ namespace Blockiverse.VR
                 Complete(press, survivalSync.TrySubmitUse(c.Target, c.Placement, out var sent), sent);
         }
 
-        bool SubmitNpc(Press press, int actor, NpcRequest request)
+        bool SubmitNpc(Press press, NpcRequest request)
         {
-            if (!survivalSync.TryInteractNpc(actor, request)) return false;
-            if (survivalSync.GuestActions) requests[survivalSync.LastNpcRequest] = press;
-            else Accepted(press);
-            return true;
+            bool accepted = survivalSync.TryInteractNpc(press.Actor, request, out var reply);
+            if (accepted && survivalSync.GuestActions) requests[survivalSync.LastNpcRequest] = press;
+            else WorldReply(press, accepted, reply.Text);
+            return accepted;
         }
 
         void OnTake(Hand hand)

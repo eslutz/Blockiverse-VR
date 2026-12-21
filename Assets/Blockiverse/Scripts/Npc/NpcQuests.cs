@@ -165,8 +165,7 @@ namespace Blockiverse.Npc
             {
                 if (a.id != id || a.kind.Worker()) continue;
                 var target = a.InteractionCell;
-                if (!NpcReach.Within(player.Feet, target) ||
-                    !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(target, 0, 1, 0))) break;
+                if (!nav.CanInteract(player.Feet, target)) break;
                 p.seen |= 1UL << (int)a.kind;
                 if (request == NpcRequest.Strike)
                 {

@@ -3,9 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Blockiverse.Core;
 using Blockiverse.Npc;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Blockiverse.Gameplay
 {
@@ -18,8 +16,9 @@ namespace Blockiverse.Gameplay
         AudioSource dialogue;
         AudioClip transient;
         NpcSpeechMotion motion;
-        RectTransform bubble;
-        TextMeshProUGUI caption;
+        string speechText;
+        public (NpcKind Kind, string Text, float Progress) Speech =>
+            (speakerKind, speechText, duration > 0f ? Mathf.Clamp01(elapsed / duration) : 0f);
         int speaker;
         NpcKind speakerKind;
         string delivery;
@@ -143,55 +142,11 @@ namespace Blockiverse.Gameplay
                 dialogue.clip = clip;
                 dialogue.Play();
             }
-            if (bubble == null) CreateBubble();
-            caption.text = words;
-            bubble.sizeDelta = new Vector2(660, Mathf.Clamp(caption.GetPreferredValues(words, 612, 500).y + 30, 74, 395));
-            if (viewer != null) PlaceBubble(actor.rig.HeadPosition);
+            speechText = words;
             return true;
         }
 
         float SpeechGain => speechSettings != null ? speechSettings.ResolveVolume(BlockiverseAudioCategory.NpcDialogue) : 1;
-
-        void CreateBubble()
-        {
-            var go = new GameObject("Resident caption", typeof(RectTransform), typeof(Canvas), typeof(Image));
-            bubble = go.GetComponent<RectTransform>();
-            bubble.SetParent(transform, false);
-            bubble.pivot = new Vector2(.5f, 0);
-            go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            var background = go.GetComponent<Image>();
-            background.raycastTarget = false;
-            background.color = new Color(.04f, .095f, .118f, .94f);
-            var label = new GameObject("Words", typeof(RectTransform), typeof(TextMeshProUGUI));
-            caption = label.GetComponent<TextMeshProUGUI>();
-            var box = caption.rectTransform;
-            box.SetParent(bubble, false);
-            box.anchorMin = Vector2.zero;
-            box.anchorMax = Vector2.one;
-            box.offsetMin = new Vector2(24, 11);
-            box.offsetMax = new Vector2(-24, -11);
-            caption.raycastTarget = false;
-            caption.richText = false;
-            caption.color = new Color(1, .965f, .86f);
-            caption.alignment = TextAlignmentOptions.Center;
-            caption.fontSize = 32;
-            caption.enableAutoSizing = true;
-            caption.fontSizeMin = 23;
-            caption.fontSizeMax = 32;
-            go.SetActive(false);
-        }
-
-        void PlaceBubble(Vector3 head)
-        {
-            bool show = speechSettings == null || speechSettings.CaptionPercent > 0;
-            if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
-            if (!show) return;
-            Vector3 bottom = head + Vector3.up * .285f;
-            Vector3 forward = bottom - viewer.transform.position;
-            if (forward.sqrMagnitude < .01f) return;
-            bubble.SetPositionAndRotation(bottom, Quaternion.LookRotation(forward, Vector3.up));
-            bubble.localScale = Vector3.one * Mathf.Clamp(.00094f * forward.magnitude, .00085f, .0033f);
-        }
 
         NpcMouthPose Mouth(float delta)
         {
@@ -242,7 +197,6 @@ namespace Blockiverse.Gameplay
                 dialogue.transform.position = head;
                 dialogue.volume = SpeechGain;
             }
-            PlaceBubble(head);
         }
 
         public void StopLine()
@@ -255,8 +209,7 @@ namespace Blockiverse.Gameplay
             }
             motion = null;
             speaker = 0;
-            if (bubble != null) bubble.gameObject.SetActive(false);
-            if (caption != null) caption.text = string.Empty;
+            speechText = null;
             if (dialogue != null)
             {
                 var previous = dialogue.clip;

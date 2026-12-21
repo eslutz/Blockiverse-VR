@@ -66,7 +66,7 @@ namespace Blockiverse.Npc
                 profile.consent &= ~Mask(kind);
         }
 
-        static bool CanJoin(NpcKind kind, NpcRelationshipState state) =>
+        internal static bool CanJoin(NpcKind kind, NpcRelationshipState state) =>
             state.stage >= Courtship.Dating && state.Standing >= Bond.CloseFriend &&
             !state.friendsOnly && state.interest >= 45 && state.jealousy < 20 &&
             (ResidentProfile.For(kind).Accepts & Arrangement.Group) != 0;

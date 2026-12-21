@@ -371,7 +371,7 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(actors, Has.Count.EqualTo(1));
                     Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
                     Assert.That(hit.collider.gameObject, Is.SameAs(wall));
-                    Assert.That(bridge.PointedNpc?.Id, Is.EqualTo(7));
+                    Assert.That(bridge.ReadAim(BlockiverseControllerRole.Right).Context.Actor?.Id, Is.EqualTo(7));
                     Assert.That(visual.enabled, Is.True);
                 var dot = GameObject.Find("Right pointer hit").transform;
                     Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
@@ -380,7 +380,7 @@ namespace Blockiverse.Tests.PlayMode
                 Physics.SyncTransforms();
                 yield return null;
                 yield return null;
-                Assert.That(bridge.PointedNpc, Is.Null);
+                Assert.That(bridge.ReadAim(BlockiverseControllerRole.Right).Context.Actor, Is.Null);
                 Assert.That(visual.enabled, Is.True);
                 Assert.That(dot.gameObject.activeSelf, Is.True);
                 Assert.That(dot.position.z, Is.EqualTo(1f).Within(.01f));

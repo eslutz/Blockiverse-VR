@@ -2,11 +2,13 @@
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-visit" class="npc-visit" picking-mode="Ignore">
             <engine:Label name="bv-visit-title" class="hs-heading" picking-mode="Ignore" />
+            <engine:Label name="bv-visit-status" class="hs-body" picking-mode="Ignore" />
+            <engine:ScrollView name="bv-visit-rows" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" touch-scroll-behavior="Clamped" />
             <engine:Label name="bv-visit-text" class="hs-body" picking-mode="Ignore" />
             <engine:VisualElement name="bv-visit-actions" class="npc-row" picking-mode="Ignore" />
         </engine:VisualElement>
         <engine:VisualElement class="hs-screen__header npc-row" picking-mode="Ignore">
-            <engine:Label class="hs-screen__title npc-title" text="People &amp; Wildlife" picking-mode="Ignore">
+            <engine:Label class="hs-screen__title npc-title" text="Journal" picking-mode="Ignore">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.people" />
                 </Bindings>

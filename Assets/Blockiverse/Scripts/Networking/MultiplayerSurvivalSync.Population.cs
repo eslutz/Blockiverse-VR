@@ -45,7 +45,7 @@ namespace Blockiverse.Networking
         public bool CanInspectNpc => NpcFocusRequested != null;
         public void InspectNpc(int id) => NpcFocusRequested?.Invoke(id);
         public event Action<NpcResult> NpcFeedback;
-        public event Action<uint, bool> NpcRequestFinished;
+        public event Action<uint, bool, string> NpcRequestFinished;
         public uint LastNpcRequest => nextNpcRequest;
         public bool GuestActions => IsActiveClientOnly();
         public event Action JournalChanged;
@@ -330,8 +330,11 @@ namespace Blockiverse.Networking
             ConversationPlayer(out var observer) && population.ApplySpokenTreatment(observer, id, kind, intent, clear, confirmed);
 #endif
 
-        public bool TryInteractNpc(int id, NpcRequest request)
+        public bool TryInteractNpc(int id, NpcRequest request) => TryInteractNpc(id, request, out _);
+
+        public bool TryInteractNpc(int id, NpcRequest request, out NpcResult reply)
         {
+            reply = default;
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly())
             {
@@ -340,8 +343,9 @@ namespace Blockiverse.Networking
                 return true;
             }
             NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
-            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
-                ReplyActor(id, request), result.Detail));
+            reply = new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged,
+                ReplyActor(id, request), result.Detail);
+            NpcFeedback?.Invoke(reply);
             return result.Accepted;
         }
 

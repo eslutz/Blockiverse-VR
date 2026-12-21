@@ -1,4 +1,7 @@
 using System.Collections;
+using System.Linq;
+using Blockiverse.Npc;
+using Blockiverse.Networking;
 using Blockiverse.Core;
 using Blockiverse.UI;
 using Blockiverse.Gameplay;
@@ -114,6 +117,112 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(wrist.GetComponent<Collider>().enabled, Is.False);
         }
 
+        static CardVisit OtherHand(CardVisit player, XRController other)
+        {
+            var role = player.PressingHand == Role.Left ? Role.Right : Role.Left;
+            var ray = role == Role.Left ? player.Rig.LeftInteractionRay : player.Rig.RightInteractionRay;
+            return new CardVisit
+            {
+                PressingHand = role, Device = other, Head = player.Head,
+                Hand = ray.GetComponentInParent<BlockiverseControllerAnchor>().transform,
+                Trigger = other.GetChildControl<ButtonControl>("triggerPressed"),
+                Ray = ray, Rig = player.Rig, Sync = player.Sync, PanelInput = player.PanelInput,
+                Journal = player.Journal, Card = player.Card, Menu = player.Menu
+            };
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TwoPointersCanMeetTalkAndDismissBothKindsOfDialog() =>
+            WithTrackedHands(false, Role.Left, true, VisitWithDialogs);
+
+        IEnumerator VisitWithDialogs(CardVisit left, XRController other)
+        {
+            var right = OtherHand(left, other);
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var menu = left.Menu;
+            var journal = left.Journal;
+            var sync = left.Sync;
+            var confirm = Find<ConfirmDialogController>();
+            var error = Find<ErrorDialogController>();
+            var head = left.Head;
+            var origin = left.Rig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            yield return Until(() => sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell), () => "Nell at camp");
+            var nell = sync.VisibleNpcs.First(n => n.Kind == NpcKind.Nell);
+            left.Resident = right.Resident = nell;
+            var at = nell.InteractionCell;
+            var location = new Vector3(at.X + .5f, at.Y + .96f, at.Z + .5f);
+            var from = head.position - Vector3.up * .34f;
+            yield return Aim(left, from, (location - from).normalized);
+            var aim = bridge.ReadAim(Role.Left);
+            Assert.That(aim.Decision.Trigger, Is.EqualTo(UseVerb.Visit), $"Target {aim.Context.Actor?.Kind} {aim.Decision.Hint}");
+            Assert.That(aim.Context.Actor?.Id, Is.EqualTo(nell.Id));
+            left.Cursor = GameObject.Find("Left pointer hit");
+            Assert.That(left.Cursor, Is.Not.Null);
+            Press(left.Trigger);
+            yield return Until(() => journal.IsVisible, () => "card after left Trigger on Nell");
+            Assert.That(journal.AcceptsInput, Is.False, "The opening press cannot press a card button.");
+            Release(left.Trigger);
+            yield return Until(() => journal.AcceptsInput, () => "a fresh click after release");
+            Assert.That(left.Rig.ActingHand, Is.EqualTo(Role.Left));
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True);
+            yield return PointAndClick(right, journal, "bv-section-Talk");
+            yield return PointAndClick(left, journal, "bv-offer-Talk");
+            yield return PointAndClick(right, journal, "bv-section-Offers");
+            yield return PointAndClick(left, journal, "bv-section-More");
+            yield return PointAndClick(right, journal, "bv-section-Mend");
+            var feelings = sync.Journal.Feelings(NpcKind.Nell);
+            int affection = feelings.affection;
+            yield return PointAndClick(left, journal, "bv-offer-Insult");
+            Assert.That(confirm.AcceptsInput, Is.True);
+            Assert.That(left.Card.enabled, Is.False);
+            Assert.That(feelings.affection, Is.EqualTo(affection));
+            yield return PointAndClick(right, confirm,
+                confirm.Root.Query<Button>().ToList().Single(x => x.text == "Cancel"));
+            Assert.That(feelings.affection, Is.EqualTo(affection));
+            Assert.That(journal.AcceptsInput, Is.True);
+            menu.ShowError("Visit dialog");
+            yield return Until(() => error.AcceptsInput, () => "error over card");
+            Assert.That(left.Card.enabled, Is.False);
+            yield return PointAndClick(left, error, error.Root.Q<Button>());
+            Assert.That(journal.AcceptsInput, Is.True);
+            Assert.That(bridge.ReadAim(Role.Right).Decision.Trigger, Is.Not.EqualTo(UseVerb.Visit));
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+
+            // Distance and damage dismiss the owner and all of its modal input, atomically.
+            bool accepted = false;
+            menu.RequestConfirm("Still here?", "Yes", "Cancel", ok => accepted = ok);
+            var start = head.position;
+            origin.MoveCameraToWorldLocation(start + Vector3.right * 8);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "walking away from the visit");
+            Assert.That(accepted, Is.False);
+            Assert.That(confirm.IsVisible, Is.False);
+            origin.MoveCameraToWorldLocation(start);
+            yield return null;
+            yield return OpenVisit(right);
+            Assert.That(right.OpenFailure, Is.Null);
+            menu.RequestConfirm("Still here?", "Yes", "Cancel", ok => accepted = ok);
+            Find<SurvivalVitalsRuntime>().Vitals.ApplyDamage(1);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "visit dismissed by damage");
+            Assert.That(accepted, Is.False);
+            Assert.That(confirm.IsVisible, Is.False);
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+            Assert.That(Find<NpcWorldPresenter>().Speech.Text, Is.Null);
+
+            // A momentary glance must not close the visit. Looking away for a full second must.
+            yield return OpenVisit(left);
+            Assert.That(left.OpenFailure, Is.Null);
+            origin.RotateAroundCameraUsingOriginUp(100f);
+            yield return null;
+            Assert.That(journal.IsVisible, Is.True);
+            origin.RotateAroundCameraUsingOriginUp(-100f);
+            yield return null;
+            Assert.That(journal.AcceptsInput, Is.True);
+            origin.RotateAroundCameraUsingOriginUp(-115f);
+            yield return Until(() => menu.Router.AllowWorldInput, () => "a visit dismissed when looking away");
+            Assert.That(journal.IsVisible, Is.False);
+            Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False);
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator CreativeToolsUseBothLiveRaysAndCancelWithoutEditing() =>
             WithTrackedHands(false, Role.Right, true, CreativeTools, creative: true);
@@ -128,13 +237,7 @@ namespace Blockiverse.Tests.PlayMode
             var interaction = Find<CreativeInteractionController>();
             var bridge = Find<BlockiverseCreativeInputBridge>();
             var head = right.Head;
-            var left = new CardVisit
-            {
-                PressingHand = Role.Left, Device = other, Head = head,
-                Hand = rig.LeftInteractionRay.GetComponentInParent<BlockiverseControllerAnchor>().transform,
-                Trigger = other.GetChildControl<ButtonControl>("triggerPressed"),
-                Ray = rig.LeftInteractionRay, Rig = rig, Sync = right.Sync, PanelInput = right.PanelInput
-            };
+            var left = OtherHand(right, other);
             // Two material samples in front of the player. Rebuild the actual chunk collider.
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
             var centre = head.position + forward * new Vector3(0, -.24f, 2.8f);
@@ -205,6 +308,14 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        IEnumerator PointAndClick(CardVisit player, UiToolkitScreenController panel, string name)
+        {
+            var target = panel.Root.Q<Button>(name);
+            Assert.That(target, Is.Not.Null, $"{name} on {panel.name} ({panel.AcceptsInput}) among " +
+                string.Join(", ", panel.Root.Query<Button>().ToList().Select(x => x.name + " " + x.text)));
+            yield return PointAndClick(player, panel, target);
+        }
+
         IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
         {
             var originalSlot = player.Sync.SelectedHotbarSlotIndex;
@@ -248,6 +359,21 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot), "Grip must not click UI.");
             }
+            var visualTree = target.panel?.visualTree;
+            Assert.That(visualTree, Is.Not.Null, target.name + " was replaced while aiming");
+            int clicks = 0;
+            string path = "";
+            void Down(PointerDownEvent evt) => path += " down " + Describe(evt.target as VisualElement);
+            void Up(PointerUpEvent evt) => path += " up " + Describe(evt.target as VisualElement);
+            void Click(ClickEvent evt)
+            {
+                var clicked = evt.target as VisualElement;
+                path += " click " + Describe(clicked);
+                if (target == clicked || clicked != null && target.Contains(clicked)) clicks++;
+            }
+            visualTree.RegisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+            visualTree.RegisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+            visualTree.RegisterCallback<ClickEvent>(Click, TrickleDown.TrickleDown);
             Press(player.Trigger);
             yield return null;
             yield return null;
@@ -256,6 +382,10 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             yield return null;
             yield return null;
+            visualTree.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
+            visualTree.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
+            visualTree.UnregisterCallback<ClickEvent>(Click, TrickleDown.TrickleDown);
+            Assert.That(clicks, Is.EqualTo(1), $"{context}, expected one click on {target.name}. Saw{path}.");
         }
     }
 }

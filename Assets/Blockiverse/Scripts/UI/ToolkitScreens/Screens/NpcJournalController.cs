@@ -11,7 +11,6 @@ using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {
@@ -74,7 +73,7 @@ namespace Blockiverse.UI
         int connectionPage;
         string line;
         // The last reply's journal text and its spoken part. The meeting card shows only what was said.
-        string replyText, replySpoken;
+        string replyText, replyDetail;
         NpcGuide guide;
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
@@ -97,6 +96,9 @@ namespace Blockiverse.UI
             meetingTitle = Require<Label>(root, "bv-visit-title", ref found);
             meetingText = Require<Label>(root, "bv-visit-text", ref found);
             meetingActions = Require<VisualElement>(root, "bv-visit-actions", ref found);
+            meetingPanel = Require<VisualElement>(root, "bv-visit", ref found);
+            meetingRows = Require<ScrollView>(root, "bv-visit-rows", ref found);
+            meetingStatus = Require<Label>(root, "bv-visit-status", ref found);
             if (meetingText != null) meetingText.enableRichText = false;
             close = Require<Button>(root, "bv-close", ref found);
             pages = Require<VisualElement>(root, "bv-npc-pages", ref found);
@@ -157,6 +159,9 @@ namespace Blockiverse.UI
             searchBox = null;
             guideRow = categories = null;
             guideIcons = null;
+            meetingPanel = meetingActions = null;
+            meetingStatus = meetingTitle = meetingText = null;
+            meetingRows = null;
         }
 
         void Close(ClickEvent evt)
@@ -225,22 +230,30 @@ namespace Blockiverse.UI
             focus = MenuController != null ? MenuController.FocusedNpcId : 0;
             page = Page.People;
             index = (int)NpcCatalog.Residents[0];
-            topic = Topic.Main;
             connections = false;
-            line = null;
-            if (focus != 0 && sync != null)
+            line = replyText = replyDetail = null;
+            if (focus != 0)
             {
-                foreach (var view in sync.VisibleNpcs)
+                // Losing the target during the hand-off must not open a different screen.
+                if (sync != null)
                 {
-                    if (view.Id != focus) continue;
-                    index = (int)view.Kind;
-                    if (view.Kind.Animal()) page = Page.Wildlife;
-                    else if (view.Kind.Named() && Nearby(view.Kind).Id == focus)
+                    foreach (var view in sync.VisibleNpcs)
                     {
+                        if (view.Id != focus || !(view.Kind.Named() || view.Kind.Domestic())) continue;
+                        if (Nearby(view.Kind).Id != focus) break;
+                        index = (int)view.Kind;
+                        if (view.Kind.Domestic()) page = Page.Wildlife;
                         StartMeeting(focus);
-                        Send(focus, NpcRequest.Talk);
+                        // A player can check a promise or the task without breaking a request for space.
+                        if (view.Kind.Named() && !Record.Feelings(view.Kind).givingSpace && CanReach(view))
+                            Send(focus, NpcRequest.Talk);
+                        break;
                     }
-                    break;
+                }
+                if (!inPerson)
+                {
+                    MenuController?.ClosePeopleScreen();
+                    return;
                 }
             }
             Draw();
@@ -258,8 +271,10 @@ namespace Blockiverse.UI
         partial void WarmMemories();
         partial void ClearMemoryControls();
         partial void CancelStory();
-        partial void BeginTalk(int actor, ref bool handled);
         partial void VoiceOptions(ref bool drawn);
+        partial void VisitOpened(int id);
+        partial void ConsentChanged();
+        partial void VoiceControlsReleased();
         partial void VoiceUpdate();
 
 
@@ -267,6 +282,7 @@ namespace Blockiverse.UI
         {
             CancelStory();
             StopSpeech();
+            awaitingReply = false;
             RestoreJournal();
             if (sync != null)
             {
@@ -287,11 +303,11 @@ namespace Blockiverse.UI
         void Invalidate() => dirty = true;
         void Feedback(NpcResult result)
         {
-            if (result.Actor != 0 && result.Actor != pendingSpeaker) return;
+            if (!inPerson || !awaitingReply || result.Actor != pendingSpeaker) return;
             awaitingReply = false;
             line = replyText = result.Text;
-            replySpoken = result.Spoken;
-            if (result.Actor > 0)
+            replyDetail = result.Detail;
+            if (result.Actor > 0 && ((NpcKind)index).Named())
             {
                 PlayAuthored(result);
                 pendingSpeaker = 0;
@@ -310,20 +326,22 @@ namespace Blockiverse.UI
                 {
                     CancelStory();
                     StopSpeech();
-                    line = null;
+                    line = replyText = replyDetail = null;
+                    awaitingReply = false;
+                    if (visitSection is VisitSection.Feelings or VisitSection.Plans) ShowSection(VisitSection.Offers);
                 }
+                ConsentChanged();
                 dirty = true;
             }
-            if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
+            if (inPerson)
+            {
+                if (!RefreshMeetingTarget()) return;
+            }
+            else if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
             {
                 observed = sync.ActorSample;
                 var near = Nearby((NpcKind)index);
                 dirty = near.Id != nearbyId || near.Flags != nearbyFlags;
-            }
-            if (inPerson && Nearby((NpcKind)index).Id != focus)
-            {
-                MenuController?.ClosePeopleScreen();
-                return;
             }
             if (!dirty && DirectionStale()) dirty = true;
             if (awaitingReply && Time.unscaledTime > replyDeadline)
@@ -333,7 +351,7 @@ namespace Blockiverse.UI
                 dirty = true;
             }
             // Rebuilding the buttons under a held trigger loses the click. Wait for release.
-            if (dirty && MenuController?.IsUiPressHeld != true) Draw();
+            if (dirty && MenuController?.IsUiPressHeld != true && (!inPerson || AcceptsInput)) Draw();
             if (inPerson) return;
             if (notes == null) return;
             float rest = notes.contentContainer.layout.height - notes.contentViewport.layout.height;
@@ -349,6 +367,7 @@ namespace Blockiverse.UI
 
         void ClearActions()
         {
+            VoiceControlsReleased();
             foreach (var (button, callback) in events) button.UnregisterCallback(callback);
             events.Clear();
             ClearMemoryControls();
@@ -357,9 +376,10 @@ namespace Blockiverse.UI
             list?.Clear();
             options?.Clear();
             meetingActions?.Clear();
+            meetingRows?.Clear();
         }
 
-        void Choice(VisualElement parent, string text, Action choose, bool selected = false)
+        Button Choice(VisualElement parent, string text, Action choose, bool selected = false)
         {
             var b = new Button { text = text, name = "bv-npc-option-" + events.Count };
             b.AddToClassList("hs-button");
@@ -377,6 +397,7 @@ namespace Blockiverse.UI
             events.Add((b, callback));
             b.RegisterCallback(callback);
             parent.Add(b);
+            return b;
         }
 
         void Select(Page next, int entry)
@@ -386,7 +407,6 @@ namespace Blockiverse.UI
             if (next != page) list.scrollOffset = Vector2.zero;
             page = next;
             index = entry;
-            topic = Topic.Main;
             connections = false;
             focus = 0;
             line = null;
@@ -397,14 +417,12 @@ namespace Blockiverse.UI
         bool awaitingReply;
         float replyDeadline;
 
-        void Send(int actor, NpcRequest request) => Send(actor, request, actor);
-
-        void Send(int target, NpcRequest request, int speaker)
+        void Send(int target, NpcRequest request)
         {
-            if (sync == null) return;
+            if (sync == null || !inPerson || target != focus || awaitingReply) return;
             wasAdultSolo = LiveAdult();
             StopSpeech();
-            pendingSpeaker = speaker;
+            pendingSpeaker = target;
             line = "Waiting for a reply…";
             awaitingReply = true;
             replyDeadline = Time.unscaledTime + ReplyTimeout;
@@ -414,8 +432,6 @@ namespace Blockiverse.UI
                 line = "Move closer and try again.";
             }
         }
-
-        void Command(string title, int actor, NpcRequest request) => Choice(options, title, () => Send(actor, request));
 
         void Draw()
         {
@@ -464,9 +480,7 @@ namespace Blockiverse.UI
             if (sync == null || world == null) return default;
             var camera = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (camera == null) return default;
-            // Open within reach, stay open a little farther, so the card does not
-            // close on the next frame after a selection at the edge of the ray.
-            float radius = focus != 0 ? NpcCatalog.PresenceRadius : NpcCatalog.Reach + .5f;
+            const float radius = NpcCatalog.Reach + .5f;
             float best = radius * radius;
             NpcView nearest = default;
             foreach (var a in sync.VisibleNpcs)
@@ -474,7 +488,7 @@ namespace Blockiverse.UI
                 if (a.Kind != kind || (focus != 0 && a.Id != focus)) continue;
                 var cell = a.InteractionCell;
                 float d = (new Vector3(cell.X + .5f, cell.Y + 1, cell.Z + .5f) - camera.transform.position).sqrMagnitude;
-                if (d >= best) continue;
+                if (d > best) continue;
                 nearest = a;
                 best = d;
             }
@@ -549,7 +563,7 @@ namespace Blockiverse.UI
             return name + "   •   " + Direction(feet);
         }
 
-        void Connections(NpcKind speaker, int actor)
+        void Connections(NpcKind speaker)
         {
             const int perPage = 3;
             var visible = new List<NpcGuide.Bond>();
@@ -580,15 +594,9 @@ namespace Blockiverse.UI
             {
                 var bond = visible[i];
                 int other = bond.a == slot ? bond.b : bond.a;
-                var subject = NpcCatalog.Residents[other];
                 string name = guide.people[other].name;
                 if (i > start) description.Append("\n\n");
                 description.Append(name).Append("  ·  ").Append(bond.title).Append("\n").Append(bond.text);
-                if (actor == 0 || string.IsNullOrEmpty(guide.Account(Record, speaker, subject))) continue;
-                Choice(options, "Ask about " + name.Split(' ')[0], () =>
-                {
-                    if (!PlayAccount(actor, speaker, subject, out line)) line = "Move closer and try again.";
-                });
             }
             body.text = description.ToString();
         }
@@ -602,14 +610,6 @@ namespace Blockiverse.UI
                 var bio = guide.people[person.ProfileIndex()];
                 Choice(list, Record.Knows(person) ? bio.name : bio.role,
                     () => Select(Page.People, k), k == index);
-                if (focus != 0 && k == index)
-                {
-                    var current = list.contentContainer[list.childCount - 1];
-                    current.schedule.Execute(() =>
-                    {
-                        if (current.panel != null && IsVisible && !inPerson) list.ScrollTo(current);
-                    });
-                }
             }
             for (int i = 0; i < NpcCatalog.SpeciesCount; i++)
             {
@@ -653,16 +653,6 @@ namespace Blockiverse.UI
                 Record.Feelings(kind).Description + "\n" + Where(kind);
             portrait.image = Resources.Load<Texture2D>("People/" + data.id);
             portrait.style.display = DisplayStyle.Flex;
-            if (near.Id != 0 && topic != Topic.Main)
-            {
-                Relationship(kind, near.Id);
-                return;
-            }
-            if (!connections && near.Id != 0)
-            {
-                Choice(options, "Talk", () => StartVoice(near.Id), true);
-                Go("Friendship", Topic.Friendship);
-            }
             Choice(options, connections ? "Biography" : "Connections", () =>
             {
                 CancelStory();
@@ -676,15 +666,12 @@ namespace Blockiverse.UI
             Choice(options, "Story", () => Select(Page.Tasks, (int)story));
             if (connections)
             {
-                Connections(kind, near.Id);
+                Connections(kind);
                 return;
             }
             body.text = data.bio + "\n\n" + data.look + "\n\n" + data.schedule + "\n\n" +
                 data.service + "\n\n" + data.tip + "\n\nGoal   " + data.wish;
-            VisitActions(kind, near.Id);
-            if (near.Id == 0) return;
-            NpcMenu.Services(kind, Record, near.Mine, menu);
-            OfferMenu(kind, near.Id);
+            body.text = RelationshipNotes(kind) + "\n\n" + body.text;
         }
 
         void Wildlife()
@@ -721,14 +708,9 @@ namespace Blockiverse.UI
             if (!kind.Domestic() || near.Id == 0) return;
             if (near.Young) body.text += "\n\nThis one is still growing.";
             if (near.Tamed && !near.Mine) { body.text += "\n\nCared for by another player."; return; }
-            if (!near.Fed) Command(kind == NpcKind.Tuftback ? "Feed grain" : "Feed berries", near.Id, NpcRequest.Feed);
-            else body.text += "\n\nFed today. Visit again after dawn.";
-            if (!near.Tamed) return;
-            Command("Follow", near.Id, NpcRequest.Follow);
-            Command("Stay", near.Id, NpcRequest.Stay);
-            Command("Set home", near.Id, NpcRequest.Home);
-            if (near.Ready) Command("Collect", near.Id, NpcRequest.Collect);
-            if (near.Fed && !near.Young) Command("Pair", near.Id, NpcRequest.Pair);
+            body.text += near.Fed ? "\n\nFed today. Visit again after dawn." :
+                "\n\nFeed with " + ItemName(NpcCatalog.Food(kind)) + " on two different days to earn trust.";
+            if (near.Tamed) body.text += near.Following ? " Following you." : " In your care.";
         }
 
         void Tasks()
@@ -766,8 +748,6 @@ namespace Blockiverse.UI
                 if (Record.Achieved(quest) && !joint)
                 {
                     text = "Return to " + person.name + ".\n" + Where(resident) + "\n\n" + text;
-                    var near = Nearby(resident);
-                    if (near.Id != 0) Command("Turn in", near.Id, NpcRequest.Quest);
                     Choice(options, person.name, () => Select(Page.People, (int)resident));
                 }
                 else if (world.Sites.TryFind(NpcQuestMarkers.Destination(quest), out var center))
@@ -785,13 +765,13 @@ namespace Blockiverse.UI
                     }
                     if (quest == NpcQuest.Beneath && sync != null && sync.SurveyPoint != default)
                         text += "\nSurvey point   " + Direction(sync.SurveyPoint);
-                    if (quest == NpcQuest.EmptyTable) Command("Recover pack", 0, NpcRequest.Table);
+                    if (quest == NpcQuest.EmptyTable) text += "\nPoint at the marked pack and press Trigger to recover it.";
                     if (quest == NpcQuest.Passage && (Record.trailProgress & 2) == 0)
-                        Command("Mark exit", 0, NpcRequest.MarkExit);
+                        text += "\nPoint at the dry exit with a Stout Pole in your Pack and press Trigger.";
                     if (quest == NpcQuest.Forge && !Record.Achieved(quest))
                     {
                         text += "\nHearth   " + NpcNavigation.Offset(center, 0, 0, -2);
-                        Command("Restore hearth", 0, NpcRequest.Restore);
+                        text += "\nBring four fired bricks and press Trigger at the marked hearth.";
                     }
                 }
             }

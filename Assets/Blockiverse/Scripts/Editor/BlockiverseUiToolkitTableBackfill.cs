@@ -504,7 +504,7 @@ namespace Blockiverse.Editor
                 "Private pilot settings for reviewing and forgetting conversation notes."),
             ("ui.generated.audio_feedback.creature_volume", "Creature Volume",
                 "Slider. Wildlife calls, warning sounds and hostile reactions."),
-            ("ui.journal.people", "People & Wildlife",
+            ("ui.journal.people", "Journal",
                 "Survival field guide, nearby conversations and animal care."),
             ("ui.generated.audio_feedback.ambience_volume", "Ambience Volume",
                 "Optional day, night, wind and cave background sound level."),

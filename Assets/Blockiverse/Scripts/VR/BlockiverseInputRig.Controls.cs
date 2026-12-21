@@ -53,6 +53,10 @@ namespace Blockiverse.VR
             if (!SingleControllerEnabled) actingHand = hand;
         }
 
+        internal void StrikeFeedback(Role hand, bool success) =>
+            GetHapticsForRole(hand)?.SendPattern(success
+                ? BlockiverseHapticPattern.Strike : BlockiverseHapticPattern.StrikeRefused);
+
         internal bool Teleporting(Role hand)
         {
             var mediator = hand == Role.Left ? leftMediator : rightMediator;

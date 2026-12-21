@@ -1,7 +1,6 @@
-using System.Linq;
+using System.Collections.Generic;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
-using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 
@@ -11,7 +10,6 @@ namespace Blockiverse.UI
     {
         NpcKnowledge knowledge;
         string lastStory;
-        bool asking;
         int storyPage;
         System.Guid visitIdentity;
         long selection, journalRevision;
@@ -43,9 +41,8 @@ namespace Blockiverse.UI
 
         void DrawQuestions(NpcKind kind, NpcView near)
         {
-            ResizeVisit(true);
-            // A redraw keeps the open turn. Only an answer, a cancellation or a new
-            // speaker starts another, so a refresh cannot invalidate the buttons.
+            foreach (var row in menu)
+                if (row.Request == NpcRequest.Talk) Offer(kind, row);
             if (pendingQuestion == null || pendingQuestion.Finished || questionSpeaker != kind)
             {
                 pendingQuestion?.Cancel();
@@ -54,43 +51,47 @@ namespace Blockiverse.UI
                 pendingQuestion = new NpcDialogueTurn(CurrentQuestion(kind));
             }
             var target = CurrentQuestion(kind);
-            var choices = knowledge.Choices(StoryContext(kind, near)).ToList();
-            // Three replies above three navigation buttons. Keep follow-ups next to
-            // the original question so the continuation is visible straight away.
-            const int perPage = 3;
-            int pages = Mathf.Max(1, (choices.Count + perPage - 1) / perPage);
-            storyPage = Mathf.Min(storyPage, pages - 1);
-            meetingTitle.text += $"    {storyPage + 1} / {pages}";
-            meetingText.text = line ?? (choices.Count == 0 ? "Let’s talk another time." : "What would you like to ask about?");
-            for (int i = storyPage * perPage; i < Mathf.Min(choices.Count, (storyPage + 1) * perPage); ++i)
+            var questions = new List<(string title, System.Action ask)>();
+            if (TopicsAvailable(kind))
+                foreach (var item in knowledge.Choices(StoryContext(kind, near)))
+                {
+                    var proposal = new NpcDialogueTurn.Proposal(target, item.id, NpcDialogueTurn.Gesture.Nod);
+                    questions.Add((Question(item.scene), () => AskStory(kind, proposal)));
+                }
+            foreach (var subject in NpcCatalog.Residents)
             {
-                var item = choices[i];
-                Choice(meetingActions, Question(item.scene), () => AskStory(kind,
-                    new NpcDialogueTurn.Proposal(target, item.id, NpcDialogueTurn.Gesture.Nod)));
+                if (string.IsNullOrEmpty(guide.Account(Record, kind, subject))) continue;
+                var name = guide.people[subject.ProfileIndex()].name.Split(' ')[0];
+                questions.Add(("Ask about " + name, () =>
+                {
+                    if (!PlayAccount(focus, kind, subject, out _)) line = "Move closer and try again.";
+                    else line = null;
+                }));
             }
-            if (pages > 1) Choice(meetingActions, "More topics", () => storyPage = (storyPage + 1) % pages);
-            Choice(meetingActions, "Back", () =>
+            const int perPage = 3;
+            int pages = Mathf.Max(1, (questions.Count + perPage - 1) / perPage);
+            storyPage = Mathf.Min(storyPage, pages - 1);
+            if (pages > 1) meetingTitle.text += $" · {storyPage + 1} / {pages}";
+            for (int i = storyPage * perPage; i < Mathf.Min(questions.Count, (storyPage + 1) * perPage); ++i)
             {
-                StopSpeech();
-                line = lastStory = null;
-                asking = false;
+                var choice = questions[i];
+                Choice(meetingRows, withinReach ? choice.title : "Move closer", choice.ask)
+                    .SetEnabled(withinReach && !awaitingReply);
+            }
+            if (pages > 1) Choice(meetingActions, "More topics", () =>
+            {
+                storyPage = (storyPage + 1) % pages;
+                meetingRows.scrollOffset = Vector2.zero;
             });
-            Choice(meetingActions, "Leave", Leave);
         }
 
         void AskStory(NpcKind kind, NpcDialogueTurn.Proposal question)
         {
-            if (!asking || !inPerson || !IsVisible || (NpcKind)index != kind) return;
+            if (visitSection != VisitSection.Talk || !inPerson || !IsVisible || (NpcKind)index != kind) return;
             StopSpeech();
             var near = Nearby(kind);
-            var viewer = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             line = "Move closer and try again.";
-            if (near.Id <= 0 || near.Id != focus || viewer == null || world.World == null) return;
-            var eye = viewer.transform.position;
-            var from = new BlockPosition(Mathf.FloorToInt(eye.x), Mathf.FloorToInt(eye.y), Mathf.FloorToInt(eye.z));
-            var to = NpcNavigation.Offset(near.InteractionCell, 0, 1, 0);
-            if (!NpcReach.Within(NpcReach.FeetFromEye(from), near.InteractionCell) ||
-                !NpcNavigation.Clear(world.World, world.Registry, from, to)) return;
+            if (!CanReach(near)) return;
 
             // Re-query at selection time. No trade, quest, relationship or other RPC.
             var selected = pendingQuestion.Read(CurrentQuestion(kind), question, knowledge, StoryContext(kind, near));

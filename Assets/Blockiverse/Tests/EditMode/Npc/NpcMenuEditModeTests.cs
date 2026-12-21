@@ -108,44 +108,130 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(ProfileRefusals(kind, request), Has.Member(result.Text));
         }
 
-        [Test]
-        public void PrivatePagesFallBackToFriendshipWithoutAnEligibleAdult()
+        static List<NpcMenuItem> Rows(Scene scene, K kind, bool adult = true, bool escorting = false,
+            ItemId held = default)
         {
-            foreach (var topic in new[] { NpcMenuTopic.Heart, NpcMenuTopic.Agreement, NpcMenuTopic.Circle, NpcMenuTopic.Plans })
-            {
-                Assert.That(NpcMenu.Resolve(topic, false), Is.EqualTo(NpcMenuTopic.Friendship));
-                Assert.That(NpcMenu.Resolve(topic, true), Is.EqualTo(topic));
-            }
-            var items = new List<NpcMenuItem>();
-            var scene = Build(K.Nell, Scenario.Dating);
-            NpcMenu.Topic(NpcMenuTopic.Friendship, K.Nell, scene.Profile, false, items);
-            Assert.That(items.Any(i => i.Navigates && i.Opens == NpcMenuTopic.Heart), Is.False);
-            items.Clear();
-            NpcMenu.Topic(NpcMenuTopic.Friendship, K.Nell, scene.Profile, true, items);
-            Assert.That(items.Any(i => i.Navigates && i.Opens == NpcMenuTopic.Heart), Is.True);
-            Assert.That(items[0].Label, Is.EqualTo(NpcMenuLabel.Back));
+            var rows = new List<NpcMenuItem>();
+            NpcMenu.Resident(kind, scene.Profile, adult, escorting, held, rows);
+            return rows;
         }
 
-        // Everything an eligible adult could reach from the biography page: the
-        // invitation, the services and every relationship page linked from Friendship.
-        static List<R> Offered(Scene scene, K kind)
+        static List<R> Offered(Scene scene, K kind) =>
+            Rows(scene, kind).Select(row => row.Request).Distinct().ToList();
+
+        [Test]
+        public void PrivateOffersAreAbsentForPlayersWhoAreNotVerifiedAdultSolo()
         {
-            var items = new List<NpcMenuItem>();
-            NpcMenu.Visit(kind, scene.Profile, true, true, items);
-            NpcMenu.Services(kind, scene.Profile, false, items);
-            var seen = new HashSet<NpcMenuTopic>();
-            var pages = new Queue<NpcMenuTopic>();
-            pages.Enqueue(NpcMenuTopic.Friendship);
-            while (pages.Count > 0)
+            foreach (var scenario in new[] { Scenario.Dating, Scenario.Group, Scenario.Proposal, Scenario.GroupVisit })
             {
-                var topic = NpcMenu.Resolve(pages.Dequeue(), true);
-                if (topic == NpcMenuTopic.Main || !seen.Add(topic)) continue;
-                int start = items.Count;
-                NpcMenu.Topic(topic, kind, scene.Profile, true, items);
-                for (int i = start; i < items.Count; i++)
-                    if (items[i].Navigates) pages.Enqueue(items[i].Opens);
+                var scene = Build(K.Nell, scenario);
+                var rows = Rows(scene, K.Nell, false);
+                Assert.That(rows.Any(r => r.Section is VisitSection.Feelings or VisitSection.Plans ||
+                    r.Request == R.JoinVisit), Is.False);
+                Assert.That(Rows(scene, K.Nell).Any(r => r.Section == VisitSection.Feelings), Is.True);
             }
-            return items.Where(i => !i.Navigates).Select(i => i.Request).Distinct().ToList();
+        }
+
+        [Test]
+        public void EveryRequestBelongsToACardOrAnExplicitWorldOrPackAction()
+        {
+            var seen = new HashSet<R>();
+            void Inspect(IEnumerable<NpcMenuItem> rows)
+            {
+                Assert.That(rows.Count(r => r.Section == VisitSection.Offers), Is.LessThanOrEqualTo(3));
+                foreach (var row in rows)
+                {
+                    Assert.That(row.Section, Is.EqualTo(Home(row.Request)), row.Request.ToString());
+                    if (row.Request is R.Consent or R.Insult or R.Leave)
+                        Assert.That(row.Confirm, Is.True, row.Request.ToString());
+                    seen.Add(row.Request);
+                }
+            }
+            foreach (var kind in NpcCatalog.Residents)
+            {
+                foreach (Scenario scenario in Enum.GetValues(typeof(Scenario)))
+                {
+                    if (scenario is Scenario.Group or Scenario.Proposal or Scenario.GroupVisit && !Groups(kind)) continue;
+                    var scene = Build(kind, scenario);
+                    Inspect(Rows(scene, kind));
+                }
+                var active = Build(kind, Scenario.Friend);
+                var profile = active.Profile;
+                var s = profile.Feelings(kind);
+                s.stage = Courtship.Attraction;
+                Inspect(Rows(active, kind));
+                s.stage = Courtship.Flirting;
+                Inspect(Rows(active, kind));
+                s.friendsOnly = true;
+                profile.stayingAtInn = true;
+                profile.completed |= 1 << (int)NpcQuest.Windows;
+                profile.completed |= (1 << (int)NpcQuest.Home) | (1 << (int)NpcQuest.Light);
+                Inspect(Rows(active, kind, escorting: kind == K.Kate));
+                s.affection = -44;
+                Inspect(Rows(active, kind));
+            }
+            var care = new List<NpcMenuItem>();
+            foreach (byte flags in new byte[] { 0, 3, 1 | 2 | 16 | 32 })
+            {
+                NpcMenu.Care(new NpcView(1, K.Tuftback, Center, NpcAction.Idle, 0, 0, 10, flags), true, care);
+                Inspect(care);
+            }
+            seen.UnionWith(new[] { R.Strike, R.EquipGuard, R.Table, R.Restore, R.MarkExit });
+            var missing = Enum.GetValues(typeof(R)).Cast<R>().Except(seen).ToArray();
+            Assert.That(missing, Is.Empty, string.Join(", ", missing));
+
+            static VisitSection Home(R r) => r switch
+            {
+                R.Talk => VisitSection.Talk,
+                R.Rumor or R.Home or R.Collect or R.Pair => VisitSection.More,
+                R.Appreciate or R.Remember or R.Confide => VisitSection.Kindness,
+                R.Gift or R.OfferHelp or R.Deliver or R.Promise => VisitSection.Help,
+                R.GiveSpace or R.Apologize or R.Clarify or R.Amends or R.Insult => VisitSection.Mend,
+                R.Friendly or R.Neutral or R.Attraction or R.Date or R.Flirt or R.Reassure or R.Leave or
+                R.Disclose or R.Exclusive or R.Open or R.Outing => VisitSection.Feelings,
+                R.Consent or R.CancelGroup or R.ProposeGroup or R.CancelVisit or R.Meal or R.Walk or R.Garden or
+                R.Celebrate or R.Excursion => VisitSection.Plans,
+                _ => VisitSection.Offers
+            };
+        }
+
+        [Test]
+        public void HeldOffersNameOneActionAndKeepDisplacedServicesUnderMore()
+        {
+            foreach (var kind in NpcCatalog.Residents)
+            {
+                var scene = Build(kind, Scenario.Friend);
+                var gift = ResidentProfile.For(kind).Gift;
+                var supply = NpcGoods.Supply(kind);
+                Assert.That(NpcMenu.HeldOffer(kind, scene.Profile, ItemId.None), Is.Null);
+                Assert.That(NpcMenu.HeldOffer(kind, scene.Profile, gift), Is.EqualTo(R.Gift));
+                Assert.That(NpcMenu.HeldOffer(kind, scene.Profile, supply),
+                    Is.EqualTo(supply == gift ? R.Gift : R.OfferHelp));
+                scene.Profile.Feelings(kind).promiseDue = scene.Sim.Day + 1;
+                var due = Rows(scene, kind, held: supply);
+                var offers = due.Where(x => x.Section == VisitSection.Offers).Select(x => x.Request).ToList();
+                Assert.That(offers[0], Is.EqualTo(R.Quest));
+                Assert.That(offers[1], Is.EqualTo(supply == gift ? R.Gift : R.Deliver));
+                Assert.That(offers.Count, Is.LessThanOrEqualTo(3));
+                if (kind == K.Mara)
+                    Assert.That(due.Single(x => x.Request == R.Supper).Section, Is.EqualTo(VisitSection.More));
+            }
+        }
+
+        [Test]
+        public void CareRequiresTheRightFoodAndKeepsOtherPlayersPetsReadOnly()
+        {
+            var rows = new List<NpcMenuItem>();
+            NpcView Animal(K kind, byte flags) => new(1, kind, Center, NpcAction.Idle, 0, 0, 10, flags);
+            NpcMenu.Care(Animal(K.Tuftback, 2), true, rows);
+            Assert.That(rows, Is.Empty);
+            NpcMenu.Care(Animal(K.Sailbill, 0), false, rows);
+            Assert.That(rows, Is.Empty);
+            NpcMenu.Care(Animal(K.Sailbill, 3), true, rows);
+            Assert.That(rows.Where(r => r.Section == VisitSection.Offers).Select(r => r.Request),
+                Is.EqualTo(new[] { R.Feed, R.Follow, R.Stay }));
+            NpcMenu.Care(Animal(K.Nell, 0), true, rows);
+            Assert.That(rows, Is.Empty);
         }
 
         // Refusals that follow from the profile alone. Daily limits count only for the

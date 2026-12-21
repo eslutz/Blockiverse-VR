@@ -167,6 +167,40 @@ namespace Blockiverse.UI
         // often enough to track a gesture, so subclasses call this when their gate flips.
         protected virtual bool AcceptsInputNow => true;
 
+        VisualElement inputSurface;
+        Vector3 defaultPanelSize, defaultPanelCenter;
+
+        // A screen may use a smaller framed area of its document. Derive the hit box
+        // from that area's UI Toolkit geometry, using the same transform as picking.
+        protected void SetInputSurface(VisualElement surface)
+        {
+            if (inputSurface == surface || panelCollider is not BoxCollider box) return;
+            if (inputSurface != null)
+            {
+                inputSurface.UnregisterCallback<GeometryChangedEvent>(FitInputSurface);
+                box.size = defaultPanelSize;
+                box.center = defaultPanelCenter;
+            }
+            inputSurface = surface;
+            if (surface == null) return;
+            defaultPanelSize = box.size;
+            defaultPanelCenter = box.center;
+            surface.RegisterCallback<GeometryChangedEvent>(FitInputSurface);
+            FitInputSurface(null);
+        }
+
+        void FitInputSurface(GeometryChangedEvent _)
+        {
+            if (inputSurface == null || panelCollider is not BoxCollider box) return;
+            var bounds = inputSurface.layout;
+            if (!(bounds.width > 0 && bounds.height > 0)) return;
+            var matrix = inputSurface.worldTransform;
+            var center = matrix.MultiplyPoint3x4(new Vector3(bounds.width * .5f, bounds.height * .5f));
+            var extent = matrix.MultiplyVector(new Vector3(bounds.width, bounds.height));
+            box.center = new Vector3(center.x, center.y, defaultPanelCenter.z);
+            box.size = new Vector3(Mathf.Abs(extent.x), Mathf.Abs(extent.y), defaultPanelSize.z);
+        }
+
         protected void RefreshInputCollider()
         {
             if (panelCollider != null)
@@ -418,6 +452,7 @@ namespace Blockiverse.UI
         {
             UnregisterIfRegistered();
             OnDetach();
+            SetInputSurface(null);
             screenRoot = null;
             IsBound = false;
         }

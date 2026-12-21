@@ -197,6 +197,9 @@ namespace Blockiverse.Npc
 
         // Supercover ray between cell centres. Check both sides of a corner:
         // a pair of touching walls cannot be used to reach through a diagonal.
+        public bool CanInteract(BlockPosition feet, BlockPosition target) =>
+            NpcReach.CanInteract(world, registry, feet, target);
+
         public bool Clear(BlockPosition from, BlockPosition to, bool light = false) =>
             Clear(world, registry, from, to, light);
 
@@ -350,6 +353,14 @@ namespace Blockiverse.Npc
     // Measured from the player's feet cell to the resident's interaction cell.
     public static class NpcReach
     {
+        // The card, pointer and host all use the player's feet for distance and
+        // the same line of sight, including seated and sleeping residents.
+        public static bool CanInteract(VoxelWorld world, BlockRegistry registry,
+            BlockPosition feet, BlockPosition interactionCell) =>
+            world != null && registry != null && Within(feet, interactionCell) &&
+            NpcNavigation.Clear(world, registry, NpcNavigation.Offset(feet, 0, 1, 0),
+                NpcNavigation.Offset(interactionCell, 0, 1, 0));
+
         public static bool Within(BlockPosition playerFeet, BlockPosition interactionCell, float radius = NpcCatalog.Reach) =>
             NpcNavigation.Distance2(playerFeet, interactionCell) <= radius * radius;
 

@@ -16,8 +16,7 @@ namespace Blockiverse.VR
     /// Each hand samples its own ray. A single Belt, a single mining job and
     /// host acknowledgements are shared between them.
     /// </summary>
-    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge,
-        INpcPointer, IInteractionAim
+    public sealed partial class BlockiverseCreativeInputBridge : MonoBehaviour, IBlockiverseCreativeInputBridge, IInteractionAim
     {
         [SerializeField] BlockiverseInputRig inputRig;
         [SerializeField] XRRayInteractor interactionRay;
@@ -44,7 +43,13 @@ namespace Blockiverse.VR
         int interactionRayDiscoveryCount;
         readonly Hand right = new(Role.Right), left = new(Role.Left);
         Hand For(Role hand) => hand == Role.Left ? left : right;
-        public InteractionAim ReadAim(Role hand) => For(hand).Aim;
+        public InteractionAim ReadAim(Role hand)
+        {
+            var aim = For(hand).Aim;
+            if (aim.Context.Actor is { } actor && actor.Id == resultActor && Time.unscaledTime < resultUntil)
+                aim.Response = resultText;
+            return aim;
+        }
         public XRRayInteractor RayFor(Role hand) => hand == Role.Left ? leftInteractionRay :
             rightInteractionRay != null || hasHandRays ? rightInteractionRay : interactionRay;
         public int InteractionRayDiscoveryCount => interactionRayDiscoveryCount;
@@ -52,7 +57,6 @@ namespace Blockiverse.VR
         public event Action<BlockPosition, float, float> MiningProgressChanged;
         public event Action MiningProgressCleared;
         public BlockPosition? HarvestTarget => swingCell ?? (mining ? miningTarget : right.Aim.Outline ?? left.Aim.Outline);
-        public NpcView? PointedNpc => right.Aim.Context.Actor ?? left.Aim.Context.Actor;
 
         public void Configure(BlockiverseInputRig rig, XRRayInteractor ray, CreativeInteractionController controller,
             MultiplayerSurvivalSync sync = null)
@@ -142,6 +146,11 @@ namespace Blockiverse.VR
             // The left hand must observe that result, including on the same frame.
             ReadHand(right, head, items);
             ReadHand(left, head, items);
+            if (population != null && BlockiverseRuntimeState.AllowWorldInput)
+            {
+                Attend(right.Aim);
+                Attend(left.Aim);
+            }
             TickMining();
             if (SwingEnabled && !mining && !tunnelling) TickSwing();
             else ResetSwings();
@@ -155,6 +164,12 @@ namespace Blockiverse.VR
                 survivalSync.CollectNearbyDrops(head.position, Time.unscaledTime);
             if (interactionController != null)
                 interactionController.ShowHandPreviews(right.Aim, left.Aim);
+        }
+
+        void Attend(in InteractionAim aim)
+        {
+            if (aim.Decision.Trigger == UseVerb.Visit && aim.Context.Actor is { } actor)
+                population.Attend(actor.Id, false, false);
         }
 
         void LateUpdate()

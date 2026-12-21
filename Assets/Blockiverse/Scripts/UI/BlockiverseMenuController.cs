@@ -30,17 +30,6 @@ namespace Blockiverse.UI
         readonly StickScroll scroll = new();
         internal StickScroll Scroll => scroll;
 
-        internal bool PointsAtResident(int actor) => HasLiveInputRig &&
-            (PointsAtResident(BlockiverseControllerRole.Left, actor) ||
-             PointsAtResident(BlockiverseControllerRole.Right, actor));
-
-        bool PointsAtResident(BlockiverseControllerRole hand, int actor)
-        {
-            return inputRig.TryGetInteractionRayPose(hand, out var origin, out var direction) &&
-                Physics.Raycast(origin, direction, out var hit, Blockiverse.Npc.NpcCatalog.Reach,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
-                hit.collider.TryGetComponent<NpcContactBody>(out var contact) && contact.View.Id == actor;
-        }
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal IWristInput WristInput => HasLiveInputRig ? inputRig as IWristInput : null;
         internal bool Flying => HasLiveInputRig && inputRig.CreativeFlightLocomotionActive;
@@ -892,13 +881,6 @@ namespace Blockiverse.UI
 
         internal bool VisitActive { get; private set; }
 
-        internal void SetVisitActive(bool visiting)
-        {
-            if (VisitActive == visiting || !IsActiveScreen(MenuActions.PeopleScreen)) return;
-            VisitActive = visiting;
-            ApplyRouterState();
-        }
-
         Pose titleMenuPose;
         bool hasTitleMenuPose;
 
@@ -952,7 +934,7 @@ namespace Blockiverse.UI
         {
             if (WristInput is { OneController: true, TurnHand: BlockiverseControllerRole.Right })
                 Controls?.Coach.Did(Lesson.Menu);
-            router.PopScreen();
+            router.PopScreen(closeDialogs: true);
         }
 
         public void CloseInventoryScreen() => ClosePlayerPanel();

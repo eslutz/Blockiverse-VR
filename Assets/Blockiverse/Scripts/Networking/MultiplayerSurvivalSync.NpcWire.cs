@@ -290,7 +290,7 @@ namespace Blockiverse.Networking
             if (accepted > 1 || unchecked((int)(serial - lastNpcReply)) <= 0 || unchecked((int)(nextNpcRequest - serial)) < 0 ||
                 !SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref r, MaxNpcLine, out string line) || r.Position != r.Length) return;
             lastNpcReply = serial;
-            NpcRequestFinished?.Invoke(serial, accepted == 1);
+            NpcRequestFinished?.Invoke(serial, accepted == 1, line);
             // Older replies cannot be attributed to the newest interlocutor.
             if (serial == nextNpcRequest)
                 NpcFeedback?.Invoke(NpcResult.FromText(accepted == 1, line, lastRequestedActor));

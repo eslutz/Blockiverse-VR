@@ -75,11 +75,25 @@ namespace Blockiverse.UI
 
         internal void ConfigureCaption(Transform head)
         {
+            abovePanel = false;
             Configure(head, 1f, 0f, -.285f, 16f);
             followYawThresholdDegrees = 12f;
             followDistanceThresholdMeters = .24f;
             followSmoothingSeconds = .14f;
             SetPlacementMode(BlockiversePanelPlacementMode.LazyFollow);
+        }
+
+        bool abovePanel;
+
+        // Put passive text above the controls while a panel occupies the lower view.
+        // Both poses follow the headset with the same angular and distance thresholds.
+        internal void PlaceCaptions(bool above)
+        {
+            if (abovePanel == above) return;
+            abovePanel = above;
+            verticalOffsetMeters = above ? .245f : -.285f;
+            pitchDegrees = above ? -14f : 16f;
+            Recenter();
         }
 
         internal bool ShouldDismiss(float deltaTime)

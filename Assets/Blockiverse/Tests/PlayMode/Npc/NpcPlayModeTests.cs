@@ -134,14 +134,16 @@ namespace Blockiverse.Tests.PlayMode
         static void Click(VisualElement root, string label)
         {
             var button = root.Query<Button>().ToList().FirstOrDefault(b => b.text == label);
-            Assert.That(button, Is.Not.Null, label);
+            Assert.That(button, Is.Not.Null, label + " among " +
+                string.Join(" | ", root.Query<Button>().ToList().Select(x => x.text)));
+            Assert.That(button.enabledInHierarchy, Is.True, label);
             using var evt = ClickEvent.GetPooled();
             evt.target = button;
             button.SendEvent(evt);
         }
 
         [UnityTest]
-        public IEnumerator NewSurvivalWorldSupportsAConversationAnErrandAndAPausedTrade()
+        public IEnumerator NewSurvivalWorldSupportsAConversationAnErrandAndALiveTrade()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
@@ -155,6 +157,35 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(journal, Is.Not.Null);
             bool dark = comfort.DarkJournal;
             bool enabled = rig.CharacterController.enabled;
+            NpcResult lastReply = default;
+            void Receive(NpcResult result) => lastReply = result;
+            sync.NpcFeedback += Receive;
+
+            void Choose(NpcRequest request, string expected)
+            {
+                var rows = journal.Root.Q<ScrollView>("bv-visit-rows");
+                var action = rows.Q<Button>("bv-offer-" + request);
+                Assert.That(action, Is.Not.Null, expected);
+                Assert.That(action.text, Does.Contain(expected), request.ToString());
+                Click(rows, action.text);
+            }
+
+            IEnumerator AskAbout(string subject)
+            {
+                for (int pageNumber = 0; pageNumber < 10; pageNumber++)
+                {
+                    if (journal.Root.Q("bv-visit-rows").Query<Button>().ToList().Any(b => b.text == subject))
+                    {
+                        Click(journal.Root, subject);
+                        yield return null;
+                        yield break;
+                    }
+                    Click(journal.Root, "More topics");
+                    yield return null;
+                    yield return null;
+                }
+                Assert.Fail(subject + " was not on any Talk page.");
+            }
             try
             {
                 menu.ShowTitleScreen();
@@ -202,17 +233,14 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rig.PanelOwnsInput, Is.True);
                 var panelInput = Find<PanelInputConfiguration>();
                 Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
-                    "A visit limits UI Toolkit panel input to the card's layer.");
+                    "All panels share a single input layer.");
                 FieldJournalPlayModeTests.CapturePanel("NPC-00-Meeting", journal);
-                Click(journal.Root, "Journal");
-                yield return null;
-                yield return null;
-                Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.False);
-            Assert.That(rig.PanelOwnsInput, Is.True);
-            Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
-                "A visit and a journal share one panel input policy.");
-                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
-                Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
+                var home = journal.Root.Q<ScrollView>("bv-visit-rows");
+                Assert.That(home.Q<Button>("bv-offer-Quest").text, Does.Contain("6 × Glowwick"));
+                Assert.That(home.Q<Button>("bv-offer-Quest").text, Does.Contain(NpcSimulation.Objective(NpcQuest.Sundown)));
+                Assert.That(journal.Root.Q("bv-visit").Query<Button>().ToList().Any(b => b.text == "Journal"), Is.False);
+                Assert.That(home.contentContainer.layout.height, Is.LessThanOrEqualTo(home.contentViewport.layout.height + 1),
+                    "Both of Nell's one-press offers must fit without scrolling.");
                 var presenter = Find<NpcWorldPresenter>();
                 var source = presenter.GetComponentsInChildren<AudioSource>(true)
                     .Single(x => x.name == "Resident dialogue");
@@ -235,10 +263,13 @@ namespace Blockiverse.Tests.PlayMode
                     }
                     Assert.That(shape, Is.GreaterThanOrEqualTo(10), "Nell should round or spread her lips in the greeting.");
                 }
-                var caption = presenter.GetComponentsInChildren<Canvas>(true)
-                    .SingleOrDefault(x => x.name == "Resident caption");
-                Assert.That(caption, Is.Not.Null, "A real, close-range greeting should start a local reading.");
-                Assert.That(caption.gameObject.activeSelf, Is.True);
+                Assert.That(presenter.GetComponentsInChildren<Canvas>(true)
+                    .Any(x => x.name == "Resident caption"), Is.False, "Speech uses the shared caption line.");
+                var caption = Find<StatusToastController>();
+                Assert.That(caption.CurrentCaption, Does.StartWith("Nell"));
+                var words = caption.CurrentCaption;
+                caption.ShowTimedStatus("Pack full");
+                Assert.That(caption.CurrentCaption, Is.EqualTo(words));
                 var settings = Find<BlockiverseFeedbackSettings>();
                 if (settings != null)
                 {
@@ -248,11 +279,11 @@ namespace Blockiverse.Tests.PlayMode
                     {
                         settings.NpcDialogueVolume = 0;
                         yield return null;
-                        Assert.That(caption.gameObject.activeSelf, Is.True);
+                        Assert.That(caption.CurrentCaption, Is.Not.Empty);
                         Assert.That(source.volume, Is.Zero);
                         settings.CaptionPercent = 0;
                         yield return null;
-                        Assert.That(caption.gameObject.activeSelf, Is.False);
+                        Assert.That(caption.CurrentCaption, Is.Empty);
                     }
                     finally
                     {
@@ -260,23 +291,12 @@ namespace Blockiverse.Tests.PlayMode
                         settings.NpcDialogueVolume = oldVolume;
                     }
                 }
-                FieldJournalPlayModeTests.CapturePanel("NPC-01-Nell", journal);
-                var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
-                Assert.That(notes.contentViewport.layout.height, Is.GreaterThan(150f));
-                Assert.That(journal.Root.Q("bv-npc-actions").Q<Button>().text, Is.EqualTo("Talk"));
-                Click(journal.Root, "Down");
-                yield return null;
-                Assert.That(notes.scrollOffset.y, Is.GreaterThan(20f));
-                Click(journal.Root, "Up");
-                yield return null;
-                Assert.That(notes.scrollOffset.y, Is.LessThan(2f));
-                long pausedSample = sync.ActorSample;
                 long viewRevision = sync.LocalViewRevision;
-                Click(journal.Root, "Accept task");
+                Choose(NpcRequest.Quest, "Accept task");
                 yield return null;
-                Assert.That(sync.ActorSample, Is.EqualTo(pausedSample), "The journal must not advance the world.");
+                Assert.That(menu.Router.IsGamePaused, Is.False);
                 Assert.That(sync.LocalViewRevision, Is.GreaterThan(viewRevision),
-                    "A local request republishes nearby speakers even while the world is paused.");
+                    "A live task request republishes nearby speakers.");
                 Assert.That(sync.Journal.Started(NpcQuest.Sundown), Is.True);
                 Assert.That(source.clip, Is.Not.Null, "Accepting the task has its own voice line.");
                 Assert.That(source.clip, Is.Not.EqualTo(greeting), "A quest has its own line.");
@@ -287,9 +307,35 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(greeting.UnloadAudioData(), Is.True);
                 // Barlow has no arrow glyphs. Keep the exchange legible in the button and reply.
                 Assert.That(NpcGoods.Offer(NpcKind.Nell), Is.EqualTo("1 × Resin Knot for 3 × Glowwick"));
-                Click(journal.Root, NpcGoods.Offer(NpcKind.Nell));
+                Choose(NpcRequest.Trade, NpcGoods.Offer(NpcKind.Nell));
                 yield return null;
                 Assert.That(sync.LocalInventory.CountOf(ItemId.Glowwick), Is.EqualTo(wicks + 3));
+                Click(journal.Root, "Leave");
+                yield return null;
+                Assert.That(menu.Router.AllowWorldInput, Is.True);
+                Assert.That(sync.Journal.Feelings(NpcKind.Nell).friendsOnly, Is.False, "Leave is local navigation.");
+                menu.OnMenuPressed();
+                menu.DispatchAction(MenuActions.MenuJournal);
+                yield return null;
+                yield return null;
+                Assert.That(menu.Router.IsGamePaused, Is.False);
+                Assert.That(journal.Root.ClassListContains("npc-meeting"), Is.False);
+                Assert.That(rig.PanelOwnsInput, Is.True);
+                Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
+                    "A visit and a journal share one panel input policy.");
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
+                Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
+                Assert.That(journal.Root.Q("bv-npc-actions").Query<Button>().ToList().Select(b => b.text),
+                    Is.EquivalentTo(new[] { "Connections", "Story" }));
+                FieldJournalPlayModeTests.CapturePanel("NPC-01-Nell", journal);
+                var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
+                Assert.That(notes.contentViewport.layout.height, Is.GreaterThan(150f));
+                Click(journal.Root, "Down");
+                yield return null;
+                Assert.That(notes.scrollOffset.y, Is.GreaterThan(20f));
+                Click(journal.Root, "Up");
+                yield return null;
+                Assert.That(notes.scrollOffset.y, Is.LessThan(2f));
                 Click(journal.Root, "Tasks");
                 yield return null;
                 yield return null;
@@ -358,9 +404,12 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("Brine"));
                 FieldJournalPlayModeTests.CapturePanel("NPC-08-Guide-Garden", journal);
-                Click(journal.Root, "Gear");
+                Assert.That(journal.Root.Q("bv-npc-tabs").Query<Button>().ToList()
+                    .Select(x => x.text), Does.Not.Contain("Gear"));
+                query.value = "bronze guard";
                 yield return null;
                 yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.Contain("Wear"));
                 FieldJournalPlayModeTests.CapturePanel("NPC-04-Gear", journal);
                 menu.ClosePeopleScreen();
                 yield return null;
@@ -390,16 +439,16 @@ namespace Blockiverse.Tests.PlayMode
                 menu.DispatchAction(MenuActions.ErrorClose);
                 Assert.That(rig.PanelOwnsInput, Is.True);
                 Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
-                Click(journal.Root, "Ask");
+                Click(journal.Root, "Talk");
                 yield return null;
                 yield return null;
                 Click(journal.Root, "Your past");
                 yield return null;
                 yield return null;
-                Assert.That(journal.Root.ClassListContains("npc-asking"), Is.True);
-                Assert.That(journal.Root.ClassListContains("npc-reading"), Is.True);
-                var questions = journal.Root.Q("bv-visit-actions").Query<Button>().ToList();
-                Assert.That(questions.Count, Is.InRange(4, 6));
+                Assert.That(journal.Root.Q<Label>("bv-visit-title").text, Does.Contain("Talk"));
+                var questions = journal.Root.Q("bv-visit-rows").Query<Button>().ToList();
+                Assert.That(questions.Count, Is.InRange(2, 4));
+                Assert.That(questions[0].text, Is.EqualTo("Chat"));
                 foreach (var option in questions)
                 {
                     Assert.That(option.worldBound.width, Is.GreaterThan(0), option.text);
@@ -415,21 +464,16 @@ namespace Blockiverse.Tests.PlayMode
                 Click(journal.Root.Q("bv-visit-actions"), "Back");
                 yield return null;
                 yield return null;
-                Assert.That(journal.Root.ClassListContains("npc-asking"), Is.False);
-                Click(journal.Root, "Journal");
-                yield return null;
-                Click(journal.Root, "Story");
-                yield return null;
-                Assert.That(journal.Root.Q<Label>("bv-npc-body").text, Does.StartWith("Return to Nell Alder."));
-                Click(journal.Root, "Turn in");
+                Assert.That(journal.Root.Q<Button>("bv-offer-Quest").text, Does.StartWith("Turn in"));
+                Choose(NpcRequest.Quest, "Turn in");
                 yield return null;
                 Assert.That(sync.Journal.Done(NpcQuest.Sundown), Is.True);
-                var thanks = journal.Root.Q<Label>("bv-npc-reply").text.Split('\n')[0];
+                var thanks = lastReply.Spoken;
                 Assert.That(thanks, Does.StartWith("See those three lights?"));
                 var rewardLine = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(NpcKind.Nell, thanks));
                 Assert.That(rewardLine, Is.Not.Null);
                 Assert.That(source.clip, Is.SameAs(rewardLine), "Turning in a task speaks the actual reward line.");
-                Assert.That(caption.gameObject.activeSelf, Is.True);
+                Assert.That(caption.CurrentCaption, Does.StartWith("Nell"));
                 menu.ClosePeopleScreen();
                 yield return null;
                 Assert.That(sync.LocalInventory.CountOf(ItemId.Glowwick), Is.EqualTo(wicks + 9));
@@ -491,17 +535,16 @@ namespace Blockiverse.Tests.PlayMode
                     sync.InspectNpc(person.id);
                     yield return null;
                     yield return null;
-                    Click(journal.Root, "Journal");
-                    yield return null;
+                var service = host == NpcKind.Mara ? NpcRequest.Supper : NpcRequest.Provisions;
 
                     var offer = NpcGoods.InnBundle(host, sync.Journal);
                     var bag = sync.LocalInventory;
                     int ingredients = bag.CountOf(offer.Cost);
                     if (ingredients != 0) Assert.That(bag.Remove(offer.Cost, ingredients), Is.True);
-                    Click(journal.Root, offer.Label);
+                Choose(service, offer.Label);
                     yield return null;
                     yield return null;
-                    var reply = journal.Root.Q<Label>("bv-npc-reply").text;
+                var reply = lastReply.Text;
                     Assert.That(reply, Does.EndWith("\n" + offer.Label));
                     var quote = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, reply.Split('\n')[0]));
                     Assert.That(quote, Is.Not.Null);
@@ -510,11 +553,11 @@ namespace Blockiverse.Tests.PlayMode
 
                     int before = bag.CountOf(offer.Goods);
                     Assert.That(bag.TryAddAll(new ItemStack(offer.Cost, offer.Count)), Is.True);
-                    Click(journal.Root, offer.Label);
+                Choose(service, offer.Label);
                     yield return null;
                     Assert.That(bag.CountOf(offer.Goods), Is.EqualTo(before + offer.Quantity));
                     Assert.That(bag.CountOf(offer.Cost), Is.Zero);
-                    var served = journal.Root.Q<Label>("bv-npc-reply").text.Split('\n')[0];
+                var served = lastReply.Spoken;
                     var receipt = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, served));
                     Assert.That(receipt, Is.Not.Null.And.Not.SameAs(quote));
                     Assert.That(source.clip, Is.SameAs(receipt));
@@ -525,25 +568,21 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(sync.Journal.Knows(NpcKind.Nell) && sync.Journal.Knows(host), Is.True);
                     var original = sync.Journal.seen;
                     foreach (var neighbor in NpcCatalog.Residents) sync.Journal.seen |= 1UL << (int)neighbor;
-                    Click(journal.Root, "Connections");
+                Click(journal.Root, "Talk");
                     yield return null;
                     yield return null;
                     string beforeAccount = JsonUtility.ToJson(sync.Journal);
-                    Click(journal.Root, "Ask about Nell");
+                yield return AskAbout("Ask about Nell");
                     yield return null;
                     yield return null;
                     string account = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Nell);
-                    Assert.That(journal.Root.Q<Label>("bv-npc-reply").text, Is.EqualTo(account));
+                Assert.That(presenter.Speech.Text, Is.EqualTo(account));
                     Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, account))));
                     FieldJournalPlayModeTests.CapturePanel("NPC-10-Connections-" + host, journal);
-                    Click(journal.Root, "More  1/3");
-                    yield return null;
-                    Click(journal.Root, "More  2/3");
-                    yield return null;
-                    Click(journal.Root, "Ask about Ben");
+                yield return AskAbout("Ask about Ben");
                     yield return null;
                     string last = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Ben);
-                    Assert.That(journal.Root.Q<Label>("bv-npc-reply").text, Is.EqualTo(last));
+                Assert.That(presenter.Speech.Text, Is.EqualTo(last));
                     Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, last))));
                     Assert.That(JsonUtility.ToJson(sync.Journal), Is.EqualTo(beforeAccount));
                     sync.Journal.seen = original;
@@ -553,6 +592,7 @@ namespace Blockiverse.Tests.PlayMode
             }
             finally
             {
+                sync.NpcFeedback -= Receive;
                 comfort.DarkJournal = dark;
                 rig.CharacterController.enabled = enabled;
             }

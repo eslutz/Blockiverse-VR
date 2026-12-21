@@ -74,7 +74,8 @@ namespace Blockiverse.Networking
             }
             if (c.Actor is { } actor)
             {
-                c.OutsideReach = !NpcReach.Within(feet, actor.InteractionCell);
+                c.OutsideReach = !NpcReach.CanInteract(worldManager.World, worldManager.Registry,
+                    feet, actor.InteractionCell);
                 c.DistanceSquared = NpcNavigation.Distance2(feet, actor.Feet);
                 c.CoolingDown = ResolveWorldTick() < (population?.Profile(LocalProfile)?.nextStrike ?? nextPredictedStrike);
                 c.Fleeing = actor.Action is NpcAction.Cower or NpcAction.Recoil;
