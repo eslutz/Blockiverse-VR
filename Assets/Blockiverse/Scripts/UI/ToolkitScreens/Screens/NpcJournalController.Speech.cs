@@ -67,7 +67,7 @@ namespace Blockiverse.UI
                 NpcMood.Hurt or NpcMood.Angry => "still",
                 _ => result.Accepted ? "nod" : "shrug"
             };
-            if (presenter.PlayLine(result.Actor, kind, result.Line, mood, gesture)) talking = presenter;
+            if (presenter.PlayLine(result.Actor, kind, result.Spoken, mood, gesture)) talking = presenter;
         }
 
 #if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)

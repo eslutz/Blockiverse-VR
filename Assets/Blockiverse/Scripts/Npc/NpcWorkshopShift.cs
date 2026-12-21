@@ -2,6 +2,7 @@ using System;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcQuestMarkers;
 using I = Blockiverse.Survival.ItemId;
 using K = Blockiverse.Npc.NpcKind;
 using S = Blockiverse.WorldGen.SettlementFurnishings;
@@ -36,10 +37,6 @@ namespace Blockiverse.Npc
 
     public sealed partial class NpcSimulation
     {
-        // Player station slots have priority. An interrupted NPC batch keeps
-        // its own reserved ingredients until the same post is usable again.
-        public Func<BlockPosition, bool> StationInUse { get; set; }
-
         // Optional host observation only. No new network fields or player HUD.
         public event Action<long, K, string, BlockPosition> DutyChanged;
 
@@ -154,7 +151,7 @@ namespace Blockiverse.Npc
                 a.kind.Worker() && phase is >= .255f and < .30f ||
                 job.Completed == 1 && phase < (a.kind == K.Lamptender ? .48f : .34f))
                 return false;
-            var post = job.Trade.Post;
+            var post = job.Job.Post;
             if (!post.Locate(sites, out var target) || !world.Contains(target)) return false;
             if (now < job.RetryWork)
             {

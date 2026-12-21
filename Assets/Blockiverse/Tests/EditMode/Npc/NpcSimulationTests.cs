@@ -373,13 +373,13 @@ namespace Blockiverse.Tests.EditMode
         public void ConversationsVaryWithoutIncreasingTrustForRepeatClicks(NpcKind kind)
         {
             Start(Actor(kind));
-            var lines = Enumerable.Range(0, 3).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Line).ToList();
+            var lines = Enumerable.Range(0, 3).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Text).ToList();
             Assert.That(lines.Distinct().Count(), Is.EqualTo(3));
             var profile = simulation.Profile(Owner);
             Assert.That(profile.Feelings(kind).trust, Is.Zero);
             profile.accepted = profile.objectives = profile.completed = 1 << (int)kind;
             // Four turns: the fourth closes the cycle, and the next opens with the quest news.
-            var after = Enumerable.Range(0, 2).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Line).ToList();
+            var after = Enumerable.Range(0, 2).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Text).ToList();
             Assert.That(after.Except(lines), Is.Not.Empty);
         }
 

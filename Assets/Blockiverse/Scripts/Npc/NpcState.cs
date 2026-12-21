@@ -345,21 +345,42 @@ namespace Blockiverse.Npc
         }
     }
 
+    // A reply keeps what the resident says apart from the system text the journal adds (#37).
     public readonly struct NpcResult
     {
+        // The shared bound for a reply on the wire, and so for every authored line.
+        public const int MaxText = 300;
+
         public readonly bool Accepted, InventoryChanged;
         public readonly int Actor;
-        public readonly string Line;
+        // Said aloud: the caption, and the key of the recorded clip. Never holds a line break.
+        public readonly string Spoken;
+        // Journal-only text such as an objective, a price, a route or a received item.
+        // Never captioned or voiced. Null when the reply has none.
+        public readonly string Detail;
 
-        public NpcResult(bool accepted, string line, bool inventoryChanged = false, int actor = 0)
+        // The journal page: the spoken line, then any detail on the next line.
+        public string Text => Detail == null ? Spoken : Spoken + "\n" + Detail;
+
+        public NpcResult(bool accepted, string spoken, bool inventoryChanged = false, int actor = 0, string detail = null)
         {
             Actor = actor;
             Accepted = accepted;
-            Line = line;
+            Spoken = spoken;
+            Detail = detail;
             InventoryChanged = inventoryChanged;
         }
 
-        public static NpcResult No(string message) => new(false, message);
-        public static NpcResult Yes(string message, bool bag = false) => new(true, message, bag);
+        public static NpcResult No(string spoken, string detail = null) => new(false, spoken, detail: detail);
+        public static NpcResult Yes(string spoken, bool bag = false, string detail = null) => new(true, spoken, bag, detail: detail);
+
+        // The reply message carries Text. Spoken never holds a line break,
+        // so the first one is where the detail starts.
+        public static NpcResult FromText(bool accepted, string text, int actor)
+        {
+            int split = text?.IndexOf('\n') ?? -1;
+            return split < 0 ? new NpcResult(accepted, text, actor: actor)
+                : new NpcResult(accepted, text.Substring(0, split), actor: actor, detail: text.Substring(split + 1));
+        }
     }
 }

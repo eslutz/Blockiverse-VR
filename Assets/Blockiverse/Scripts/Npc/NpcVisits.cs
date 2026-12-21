@@ -2,6 +2,7 @@ using System;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcQuestMarkers;
 
 namespace Blockiverse.Npc
 {
@@ -98,7 +99,7 @@ namespace Blockiverse.Npc
                 guest.nextDecision = guest.nextMove = now;
                 guest.talkUntil = 0;
             }
-            return NpcResult.Yes(line + "\n" + visit.Title + "  " + visit.At);
+            return NpcResult.Yes(line, detail: visit.Title + "  " + visit.At);
         }
 
         BlockPosition MeetAt(NpcActor host, NpcRequest activity)

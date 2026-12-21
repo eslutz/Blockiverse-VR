@@ -73,6 +73,8 @@ namespace Blockiverse.UI
         bool connections, dirty;
         int connectionPage;
         string line;
+        // The last reply's journal text and its spoken part. The meeting card shows only what was said.
+        string replyText, replySpoken;
         NpcGuide guide;
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
@@ -288,7 +290,8 @@ namespace Blockiverse.UI
         {
             if (result.Actor != 0 && result.Actor != pendingSpeaker) return;
             awaitingReply = false;
-            line = result.Line;
+            line = replyText = result.Text;
+            replySpoken = result.Spoken;
             if (result.Actor > 0)
             {
                 PlayAuthored(result);
@@ -540,7 +543,7 @@ namespace Blockiverse.UI
             }
             var sites = world?.Sites;
             bool harbour = sites != null && sites.HasTown(WorldSites.Reedwater);
-            string site = NpcSimulation.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
+            string site = NpcWhereabouts.DailySite(kind, world?.WorldTimeClock?.NormalizedTime ?? .25f, harbour,
                 world?.WorldTimeClock?.TotalElapsedTicks ?? 0);
             if (sites == null || !sites.TryFind(site, out var feet)) return guide.people[kind.ProfileIndex()].location;
             string name = site switch
@@ -774,16 +777,16 @@ namespace Blockiverse.UI
                     if (near.Id != 0) Command("Turn in", near.Id, NpcRequest.Quest);
                     Choice(options, person.name, () => Select(Page.People, (int)resident));
                 }
-                else if (world.Sites.TryFind(NpcSimulation.Destination(quest), out var center))
+                else if (world.Sites.TryFind(NpcQuestMarkers.Destination(quest), out var center))
                 {
                     text += "\n\nDestination  ·  " + Direction(center);
-                    if (NpcSimulation.HasLightPath(quest))
+                    if (NpcQuestMarkers.HasLightPath(quest))
                     {
                         text += "\nPlace a light below each gold diamond.";
                         for (int i = 0; i < NpcSimulation.LightPathCount; i++)
                         {
-                            var marker = NpcSimulation.Marker(center, quest, i);
-                            text += "\nLight " + (i + 1) + "  ·  " + (NpcSimulation.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
+                            var marker = NpcQuestMarkers.Marker(center, quest, i);
+                            text += "\nLight " + (i + 1) + "  ·  " + (NpcQuestMarkers.MarkerLit(world.World, marker, quest == NpcQuest.Windows ? 0 : 1) ? "Lit" :
                                 Direction(marker));
                         }
                     }

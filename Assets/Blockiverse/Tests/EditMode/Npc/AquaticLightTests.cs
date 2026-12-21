@@ -39,7 +39,7 @@ namespace Blockiverse.Tests.EditMode
                 {
                     var player = new NpcPlayer("diver", Up(bed.Floor), new Inventory(), 0);
                     var result = sim.Tend(player, bed.Floor);
-                    Assert.That(result.Accepted, Is.True, bed.kind + " " + result.Line);
+                    Assert.That(result.Accepted, Is.True, bed.kind + " " + result.Text);
                 }
 
                 var harvested = sim.Save();

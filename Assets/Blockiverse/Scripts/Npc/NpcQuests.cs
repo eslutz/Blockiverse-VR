@@ -3,6 +3,8 @@ using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcQuestMarkers;
+using static Blockiverse.Npc.NpcWhereabouts;
 
 namespace Blockiverse.Npc
 {
@@ -32,61 +34,7 @@ namespace Blockiverse.Npc
             _ => throw new ArgumentOutOfRangeException(nameof(quest))
         };
 
-        public static BlockPosition Marker(BlockPosition center, NpcQuest quest, int index) =>
-            // Two front sills and the back window. Keep the entrance and
-            // the two market walks clear, including after the lamps are lit.
-            quest == NpcQuest.Windows ? Offset(center, index == 0 ? -2 : 2, 0, index == 2 ? 8 : 0) :
-            quest == NpcQuest.Passage ? Offset(center, 0, 0, 3 * (index - 1)) :
-            quest == NpcQuest.Lanterns ? Offset(center, 5 * (index - 1), 0, 3) :
-            quest == NpcQuest.Rescue ? Offset(center, -4 + index * 4, 0, 4) :
-            Offset(center, -4 + index * 4, 0, -3);
-
-        public static string Destination(NpcQuest quest) => quest switch
-        {
-            NpcQuest.EmptyTable => WorldSites.LostPack,
-            NpcQuest.Windows => WorldSites.Inn,
-            NpcQuest.Waterline => WorldSites.Landing,
-            NpcQuest.Passage => WorldSites.Dock,
-            NpcQuest.Sundown => WorldSites.Shelter,
-            NpcQuest.Lanterns or NpcQuest.Home => WorldSites.Village,
-            NpcQuest.Forge or NpcQuest.Beneath or NpcQuest.Light or NpcQuest.Rescue => WorldSites.Kiln,
-            _ => throw new ArgumentOutOfRangeException(nameof(quest))
-        };
-
-        public static bool HasLightPath(NpcQuest quest) =>
-            quest == NpcQuest.Lanterns || quest == NpcQuest.Sundown || quest == NpcQuest.Rescue ||
-            quest == NpcQuest.Windows || quest == NpcQuest.Passage;
-
-        // Generated lamps and carried light never substitute for the three placed path lights.
-        public static bool MarkerLit(VoxelWorld world, BlockPosition marker, int radius = 1,
-            System.Collections.Generic.IReadOnlyList<GardenView> visibleBeds = null)
-        {
-            if (visibleBeds != null)
-                for (int i = 0; i < visibleBeds.Count; i++)
-                {
-                    var bed = visibleBeds[i];
-                    if (bed.Kind == GardenKind.WaterproofStakeLamp && StakeAt(GardenCatalog.Up(bed.Floor), marker, radius))
-                        return true;
-                }
-            for (int x = -radius; x <= radius; x++)
-            for (int z = -radius; z <= radius; z++)
-            for (int y = -1; y <= 2; y++)
-            {
-                var at = Offset(marker, x, y, z);
-                if (!world.Contains(at) || !world.HasBlockChange(at)) continue;
-                var b = world.GetBlock(at);
-                if (b != BlockRegistry.Glowwick && b != BlockRegistry.LumenLamp &&
-                    b != BlockRegistry.Campfire && b != BlockRegistry.SparkFlare) continue;
-                if (b == BlockRegistry.Glowwick && at.Y + 1 < world.Bounds.Height &&
-                    FluidBlocks.IsFluid(world.GetBlock(Offset(at, 0, 1, 0)))) continue;
-                return true;
-            }
-            return false;
-        }
-
-        static bool StakeAt(BlockPosition p, BlockPosition marker, int radius) =>
-            Math.Abs(p.X - marker.X) <= radius && Math.Abs(p.Z - marker.Z) <= radius &&
-            p.Y >= marker.Y - 1 && p.Y <= marker.Y + 2;
+        // Marker, Destination, HasLightPath, MarkerLit and StakeAt live in NpcQuestMarkers.
 
         bool ThreeLights(BlockPosition center, NpcQuest quest)
         {
@@ -262,8 +210,8 @@ namespace Blockiverse.Npc
                     if (!landmark.IsTown && landmark.Id != WorldSites.SurveyCellar) news.Add(landmark);
                 if (news.Count == 0) return NpcResult.No("Quiet night. No news yet.");
                 var site = news[(day + (p.Done(NpcQuest.EmptyTable) ? 1 : 0)) % news.Count];
-                return NpcResult.Yes("Check the route board. Someone’s been out exploring.\n" +
-                    WorldSites.Describe(site.Id, player.Feet, site.Feet) + ".");
+                return NpcResult.Yes("Check the route board. Someone’s been out exploring.",
+                    detail: WorldSites.Describe(site.Id, player.Feet, site.Feet) + ".");
             }
             if (a.kind == NpcKind.Owen && request == NpcRequest.RestAtInn)
             {
@@ -271,9 +219,10 @@ namespace Blockiverse.Npc
                 if (!sites.TryInnBed(out var bed) || !WorldSites.UsableBed(world, bed))
                     return NpcResult.No("Check the bed by the back window. It needs a bedroll and room to stand.");
                 if (ReservedInnBed(bed, p.key) || ResidentUsing(bed) || PlayerUsing?.Invoke(bed) == true)
-                    return NpcResult.No(NpcLines.Unavailable(a.kind) + "\nThe room is taken. Try again when the bed is free.");
+                    return NpcResult.No(NpcLines.Unavailable(a.kind), detail: "The room is taken. Try again when the bed is free.");
                 p.stayingAtInn = true;
-                return NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.\nRespawn at Bedroll now favors the inn. Check out with Owen to change back.");
+                return NpcResult.Yes("The room by the back window is yours. I’ll keep the lamp on.",
+                    detail: "Respawn at Bedroll now favors the inn. Check out with Owen to change back.");
             }
             if (request == NpcRequest.Trade)
             {
@@ -284,7 +233,7 @@ namespace Blockiverse.Npc
             if (request == NpcRequest.Mend && a.kind == NpcKind.Bram)
             {
                 if (!a.workbench.Equipped() || !ReachableMendBench(a.Feet))
-                    return NpcResult.No(NpcLines.Unavailable(a.kind) + "\nMeet Bram at a Mend Bench with room to stand beside it.");
+                    return NpcResult.No(NpcLines.Unavailable(a.kind), detail: "Meet Bram at a Mend Bench with room to stand beside it.");
                 var repair = MendBenchRepair.TryRepair(ItemRegistry.Default, player.Bag, player.EquippedSlot, CraftingStation.MendBench);
                 if (repair.Succeeded) state.Apply(a.kind, Deed.Craft, day);
                 return repair.Succeeded ? NpcResult.Yes("Good as a new morning.", true) :
@@ -367,16 +316,16 @@ namespace Blockiverse.Npc
             if (p.Done(quest)) return NpcResult.Yes(NpcLines.DoneAlready(kind));
             if (quest == NpcQuest.Lanterns && (!p.Done(NpcQuest.Home) || !p.Done(NpcQuest.Light)))
                 return NpcResult.No("Help us both with our own work first.");
-            string request = (quest == NpcQuest.Lanterns
+            string request = quest == NpcQuest.Lanterns
                 ? "Light the garden path for us. We’ll meet you there this evening."
-                : NpcLines.Quest(kind)) + "\n" + Objective(quest);
+                : NpcLines.Quest(kind);
             if (!p.Started(quest))
             {
                 p.accepted |= 1 << (int)quest;
-                return NpcResult.Yes(request);
+                return NpcResult.Yes(request, detail: Objective(quest));
             }
             Observe(player, p);
-            if (!p.Achieved(quest)) return NpcResult.No(request);
+            if (!p.Achieved(quest)) return NpcResult.No(request, detail: Objective(quest));
             if (quest == NpcQuest.Lanterns && !AtGardenMeeting(player.Feet))
                 return NpcResult.No("Meet us in the village garden this evening.");
             if (quest == NpcQuest.Windows && !AtLitInn(player.Feet)) return NpcResult.No("Meet me at the lit inn after dark.");
@@ -396,7 +345,8 @@ namespace Blockiverse.Npc
                 return NpcResult.Yes(Thanks(quest), true);
             }
             p.Feelings(kind).Apply(kind, Deed.Quest, day);
-            return NpcResult.Yes(Thanks(quest) + "\nReceived " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".", true);
+            return NpcResult.Yes(Thanks(quest), true,
+                detail: "Received " + gift.Count + " × " + ItemRegistry.Default.Get(gift.ItemId).Name + ".");
         }
     }
 }

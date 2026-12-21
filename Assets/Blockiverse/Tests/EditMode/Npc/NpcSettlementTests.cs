@@ -205,7 +205,7 @@ namespace Blockiverse.Tests.EditMode
             {
                 var person = sim.Actors.Single(n => n.kind == kind);
                 var result = sim.Request(At(person.Feet), person.id, request);
-                Assert.That(result.Accepted, Is.True, kind + " " + result.Line);
+                Assert.That(result.Accepted, Is.True, kind + " " + result.Text);
                 return result;
             }
             void Complete(NpcKind kind, ItemId reward, int amount)
@@ -221,7 +221,7 @@ namespace Blockiverse.Tests.EditMode
             foreach (var resident in residents)
             {
                 Ask(resident, NpcRequest.Talk);
-                Assert.That(Ask(resident).Line, Does.Contain(NpcSimulation.Objective(ResidentProfile.For(resident).Quest)));
+                Assert.That(Ask(resident).Text, Does.Contain(NpcSimulation.Objective(ResidentProfile.For(resident).Quest)));
             }
             Assert.That(sim.Request(At(inn), 0, NpcRequest.Table).Accepted, Is.False);
             var owen = sim.Actors.Single(a => a.kind == NpcKind.Owen);
@@ -235,10 +235,10 @@ namespace Blockiverse.Tests.EditMode
 
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
-                var window = NpcSimulation.Marker(inn, NpcQuest.Windows, i);
+                var window = NpcQuestMarkers.Marker(inn, NpcQuest.Windows, i);
                 Assert.That(nav.Walkable(window), Is.True, window.ToString());
                 Assert.That(world.GetBlock(Offset(window, 0, 1, i == 2 ? -1 : 1)), Is.EqualTo(BlockRegistry.ClearpaneGlass));
-                Assert.That(NpcSimulation.MarkerLit(world, window, 0), Is.False);
+                Assert.That(NpcQuestMarkers.MarkerLit(world, window, 0), Is.False);
                 world.SetBlock(window, BlockRegistry.LumenLamp);
             }
             Assert.That(nav.Walkable(inn), Is.True);
@@ -256,12 +256,12 @@ namespace Blockiverse.Tests.EditMode
             sim.PlayerUsing = position => position == bed;
             var occupied = sim.Request(At(owen.Feet), owen.id, NpcRequest.RestAtInn);
             Assert.That(occupied.Accepted, Is.False);
-            Assert.That(occupied.Line, Does.Contain("room is taken"));
+            Assert.That(occupied.Detail, Does.Contain("room is taken"));
             Assert.That(sim.Profile(key).stayingAtInn, Is.False);
-            var path = NpcWorldPresenter.RecordingPath(NpcKind.Owen, occupied.Line.Split('\n')[0]);
+            var path = NpcWorldPresenter.RecordingPath(NpcKind.Owen, occupied.Spoken);
             var mood = NpcMood.Calm;
             string gesture = "";
-            Assert.That(NpcWorldPresenter.TryDirection(path, ref mood, ref gesture), Is.True, occupied.Line);
+            Assert.That(NpcWorldPresenter.TryDirection(path, ref mood, ref gesture), Is.True, occupied.Text);
             sim.PlayerUsing = null;
             Assert.That(Ask(NpcKind.Owen, NpcRequest.RestAtInn).InventoryChanged, Is.False);
             var booking = sim.Save();
@@ -281,18 +281,18 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Request(At(dock), 0, NpcRequest.MarkExit).Accepted, Is.True);
             Assert.That(sim.Request(At(dock), 0, NpcRequest.MarkExit).Accepted, Is.False);
             // Include a fixture on top of a solid bank instead of three ordinary voxels.
-            var stake = NpcSimulation.Marker(dock, NpcQuest.Passage, 1);
+            var stake = NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 1);
             if (!bag.GetSlot(0).IsEmpty) bag.SetSlot(14, bag.GetSlot(0));
             bag.SetSlot(0, new ItemStack(ItemId.WaterproofStakeLamp, 1));
             var place = sim.Tend(At(stake), Offset(stake, 0, -1, 0));
-            Assert.That(place.Accepted, Is.True, place.Line);
+            Assert.That(place.Accepted, Is.True, place.Text);
             var views = new System.Collections.Generic.List<GardenView>();
             sim.NearbyBeds(dock, views);
-            Assert.That(NpcSimulation.MarkerLit(world, stake, 1, views), Is.True);
-            world.SetBlock(NpcSimulation.Marker(dock, NpcQuest.Passage, 0), BlockRegistry.Glowwick);
+            Assert.That(NpcQuestMarkers.MarkerLit(world, stake, 1, views), Is.True);
+            world.SetBlock(NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 0), BlockRegistry.Glowwick);
             Visit(dock, .21f);
             Assert.That(sim.Profile(key).Achieved(NpcQuest.Passage), Is.False);
-            world.SetBlock(NpcSimulation.Marker(dock, NpcQuest.Passage, 2), BlockRegistry.LumenLamp);
+            world.SetBlock(NpcQuestMarkers.Marker(dock, NpcQuest.Passage, 2), BlockRegistry.LumenLamp);
             Visit(dock, .22f);
             Complete(NpcKind.Ben, ItemId.WaterproofStakeLamp, 3);
 
@@ -303,12 +303,12 @@ namespace Blockiverse.Tests.EditMode
             if (!bag.GetSlot(0).IsEmpty) bag.SetSlot(15, bag.GetSlot(0));
             bag.SetSlot(0, ItemStack.Empty);
             var gather = sim.Tend(At(landing), wild.Floor);
-            Assert.That(gather.Accepted, Is.True, gather.Line);
+            Assert.That(gather.Accepted, Is.True, gather.Text);
             Assert.That(bag.Remove(ItemId.BrookRibbon, 1), Is.True);
             if (!bag.GetSlot(0).IsEmpty) bag.SetSlot(16, bag.GetSlot(0));
             bag.SetSlot(0, new ItemStack(ItemId.BrookRibbon, 1));
             var plant = sim.Tend(At(landing), garden);
-            Assert.That(plant.Accepted, Is.True, plant.Line);
+            Assert.That(plant.Accepted, Is.True, plant.Text);
             bag.SetSlot(0, new ItemStack(ItemId.GardenCompost, GardenCatalog.Mature));
             for (int stage = 0; stage < GardenCatalog.Mature; stage++)
             {
@@ -348,14 +348,14 @@ namespace Blockiverse.Tests.EditMode
             void Ask(NpcActor actor, NpcRequest action = NpcRequest.Quest, bool accepted = true)
             {
                 var result = sim.Request(new NpcPlayer(key, actor.Feet, bag), actor.id, action);
-                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} – {result.Line}");
+                Assert.That(result.Accepted, Is.EqualTo(accepted), $"{actor.kind} {action} – {result.Text}");
             }
             void LightTrail(BlockPosition origin, NpcQuest quest)
             {
                 for (int i = 0; i < NpcSimulation.LightPathCount; ++i)
                 {
-                    var marker = NpcSimulation.Marker(origin, quest, i);
-                    Assert.That(NpcSimulation.MarkerLit(world, marker), Is.False);
+                    var marker = NpcQuestMarkers.Marker(origin, quest, i);
+                    Assert.That(NpcQuestMarkers.MarkerLit(world, marker), Is.False);
                     world.SetBlock(marker, BlockRegistry.LumenLamp);
                 }
             }
@@ -433,15 +433,15 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(preset.Sites.Trails.SelectMany(r => r), Is.EqualTo(sites.Trails.SelectMany(r => r)));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
-                var marker = NpcSimulation.Marker(camp, NpcQuest.Sundown, i);
+                var marker = NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i);
                 Assert.That(a.GetBlock(marker), Is.EqualTo(b.GetBlock(marker)));
-                Assert.That(NpcSimulation.MarkerLit(a, marker), Is.False);
+                Assert.That(NpcQuestMarkers.MarkerLit(a, marker), Is.False);
                 a.SetBlock(marker, BlockRegistry.Glowwick);
-                Assert.That(NpcSimulation.MarkerLit(a, marker), Is.True);
+                Assert.That(NpcQuestMarkers.MarkerLit(a, marker), Is.True);
                 a.SetBlock(Offset(marker, 0, 1, 0), BlockRegistry.Freshwater);
-                Assert.That(NpcSimulation.MarkerLit(a, marker), Is.False);
+                Assert.That(NpcQuestMarkers.MarkerLit(a, marker), Is.False);
                 a.SetBlock(marker, BlockRegistry.LumenLamp);
-                Assert.That(NpcSimulation.MarkerLit(a, marker), Is.True);
+                Assert.That(NpcQuestMarkers.MarkerLit(a, marker), Is.True);
             }
         }
 

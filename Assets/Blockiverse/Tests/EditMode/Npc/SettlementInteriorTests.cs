@@ -71,11 +71,11 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sites.TryFind(WorldSites.Inn, out var inn));
             for (int i = 0; i < NpcSimulation.LightPathCount; i++)
             {
-                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(village, NpcQuest.Lanterns, i)),
+                Assert.That(NpcQuestMarkers.MarkerLit(world, NpcQuestMarkers.Marker(village, NpcQuest.Lanterns, i)),
                     Is.False, $"House lighting counted for garden lantern {i}");
-                Assert.That(NpcSimulation.MarkerLit(world, NpcSimulation.Marker(camp, NpcQuest.Sundown, i)),
+                Assert.That(NpcQuestMarkers.MarkerLit(world, NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, i)),
                     Is.False, $"Lodge lighting counted for camp marker {i}");
-                var sill = NpcSimulation.Marker(inn, NpcQuest.Windows, i);
+                var sill = NpcQuestMarkers.Marker(inn, NpcQuest.Windows, i);
                 Assert.That(nav.Walkable(sill), Is.True, $"Lantern position at {sill}");
                 Assert.That(world.GetBlock(Offset(sill, 0, 1, i == 2 ? -1 : 1)), Is.EqualTo(B.ClearpaneGlass));
             }

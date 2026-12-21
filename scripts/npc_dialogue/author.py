@@ -187,7 +187,9 @@ def stock():
                 speakers = ("Kate",)
             speakers = SPOKEN_BY.get(member, speakers)
             continuation = speakers if row.rstrip().endswith(":") else ()
-            for literal in re.findall(r'"(?:[^"\\]|\\.)*"', row):
+            # NpcResult keeps journal-only text in its `detail:` argument. It
+            # is never voiced, so nothing after that label enters the script.
+            for literal in re.findall(r'"(?:[^"\\]|\\.)*"', row.partition("detail:")[0]):
                 words = json.loads(literal).partition("\n")[0]
                 if len(words) < 3 or not words[0].isalpha():
                     continue

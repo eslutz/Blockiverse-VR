@@ -51,7 +51,8 @@ namespace Blockiverse.Networking
             worldManager != null && worldManager.GameMode == WorldGameMode.Survival && worldManager.World != null;
 
         // Shared by the reply writer and reader. Longer lines are cut on the host.
-        const int MaxNpcLine = 300;
+        // The reply carries NpcResult.Text, unchanged since before the Spoken/Detail split.
+        const int MaxNpcLine = NpcResult.MaxText;
 
         void SendNpcSnapshot(ulong client, NpcPlayer player, bool empty = false)
         {
@@ -258,7 +259,7 @@ namespace Blockiverse.Networking
                 (npcSequences.TryGetValue(client, out uint last) && unchecked((int)(serial - last)) <= 0)) return;
             npcSequences[client] = serial;
             var result = ProcessNpcRequest(client, id, (NpcRequest)kind);
-            string line = result.Line ?? string.Empty;
+            string line = result.Text ?? string.Empty;
             if (line.Length > MaxNpcLine) line = line.Substring(0, MaxNpcLine);
             using var w = new FastBufferWriter(16 + 4 * MaxNpcLine, Allocator.Temp);
             w.WriteValueSafe(serial);
@@ -289,7 +290,7 @@ namespace Blockiverse.Networking
             lastNpcReply = serial;
             // Older replies cannot be attributed to the newest interlocutor.
             if (serial == nextNpcRequest)
-                NpcFeedback?.Invoke(new NpcResult(accepted == 1, line, actor: lastRequestedActor));
+                NpcFeedback?.Invoke(NpcResult.FromText(accepted == 1, line, lastRequestedActor));
         }
 
         void SendNpcDamage(ulong client, int amount)

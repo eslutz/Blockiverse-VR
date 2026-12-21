@@ -80,10 +80,10 @@ namespace Blockiverse.Tests.EditMode
                 // A fresh scene for each request, so one answer never changes the next.
                 var result = Build(kind, scenario).Ask(kind, request);
                 if (result.Accepted) accepted++;
-                bool profile = !result.Accepted && ProfileRefusals(kind, request).Contains(result.Line);
+                bool profile = !result.Accepted && ProfileRefusals(kind, request).Contains(result.Text);
                 bool known = KnownGaps.Contains((kind, request, scenario));
-                if (profile && !known) failures.Add($"{request}: {result.Line}");
-                if (known && !profile) failures.Add($"{request} is listed as a known gap but answered: {result.Line}");
+                if (profile && !known) failures.Add($"{request}: {result.Text}");
+                if (known && !profile) failures.Add($"{request} is listed as a known gap but answered: {result.Text}");
             }
             foreach (var gap in KnownGaps)
                 if (gap.kind == kind && gap.scenario == scenario && !offered.Contains(gap.request))
@@ -105,8 +105,8 @@ namespace Blockiverse.Tests.EditMode
             var scene = Build(kind, scenario);
             Assert.That(Offered(scene, kind), Has.No.Member(request));
             var result = Build(kind, scenario).Ask(kind, request);
-            Assert.That(result.Accepted, Is.False, result.Line);
-            Assert.That(ProfileRefusals(kind, request), Has.Member(result.Line));
+            Assert.That(result.Accepted, Is.False, result.Text);
+            Assert.That(ProfileRefusals(kind, request), Has.Member(result.Text));
         }
 
         [Test]
@@ -202,13 +202,13 @@ namespace Blockiverse.Tests.EditMode
         {
             var items = new HashSet<ItemId>
             {
-                ResidentProfile.For(kind).Gift, NpcSimulation.Supply(kind), ItemId.ReedFiber, ItemId.Flatbread,
+                ResidentProfile.For(kind).Gift, NpcGoods.Supply(kind), ItemId.ReedFiber, ItemId.Flatbread,
                 ItemId.GrainBundle, ItemId.BerryCluster
             };
             foreach (int price in new[] { -1, 0, 1 })
             {
-                items.Add(NpcSimulation.Bundle(kind, price).Cost);
-                items.Add(NpcSimulation.Bundle(kind, price, true).Cost);
+                items.Add(NpcGoods.Bundle(kind, price).Cost);
+                items.Add(NpcGoods.Bundle(kind, price, true).Cost);
             }
             foreach (var item in items) bag.Add(new ItemStack(item, 12));
         }
@@ -280,7 +280,7 @@ namespace Blockiverse.Tests.EditMode
                     if (scenario == Scenario.GroupVisit)
                     {
                         var meal = scene.Ask(kind, R.Meal);
-                        Assert.That(meal.Accepted, Is.True, meal.Line);
+                        Assert.That(meal.Accepted, Is.True, meal.Text);
                         Assert.That(p.visit.Includes(kind), Is.True);
                     }
                     break;

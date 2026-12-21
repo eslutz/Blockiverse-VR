@@ -23,12 +23,12 @@ namespace Blockiverse.Tests.EditMode
             foreach (var quest in Quests)
             {
                 Assert.That(NpcSimulation.Objective(quest), Is.Not.Empty, quest.ToString());
-                Assert.That(NpcSimulation.Destination(quest), Is.Not.Empty, quest.ToString());
+                Assert.That(NpcQuestMarkers.Destination(quest), Is.Not.Empty, quest.ToString());
                 Assert.That(NpcSimulation.Thanks(quest), Is.Not.Empty, quest.ToString());
                 Assert.That(NpcSimulation.Reward(quest).Count, Is.GreaterThan(0), quest.ToString());
-                Assert.DoesNotThrow(() => NpcSimulation.HasLightPath(quest), quest.ToString());
+                Assert.DoesNotThrow(() => NpcQuestMarkers.HasLightPath(quest), quest.ToString());
                 for (int i = 0; i < NpcSimulation.LightPathCount; i++)
-                    Assert.DoesNotThrow(() => NpcSimulation.Marker(center, quest, i), quest.ToString());
+                    Assert.DoesNotThrow(() => NpcQuestMarkers.Marker(center, quest, i), quest.ToString());
             }
         }
 
@@ -37,7 +37,7 @@ namespace Blockiverse.Tests.EditMode
         {
             var unknown = (NpcQuest)(Quests.Max(q => (int)q) + 1);
             Assert.Throws<ArgumentOutOfRangeException>(() => NpcSimulation.Objective(unknown));
-            Assert.Throws<ArgumentOutOfRangeException>(() => NpcSimulation.Destination(unknown));
+            Assert.Throws<ArgumentOutOfRangeException>(() => NpcQuestMarkers.Destination(unknown));
             Assert.Throws<ArgumentOutOfRangeException>(() => NpcSimulation.Thanks(unknown));
             Assert.Throws<ArgumentOutOfRangeException>(() => NpcSimulation.Reward(unknown));
         }

@@ -309,7 +309,7 @@ namespace Blockiverse.Networking
             if (worldManager?.GameMode != WorldGameMode.Survival || request > NpcRequest.Last) return false;
             if (IsActiveClientOnly()) return SendNpcRequest(id, request);
             NpcResult result = ProcessNpcRequest(ResolveLocalClientId(), id, request);
-            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Line, result.InventoryChanged, id));
+            NpcFeedback?.Invoke(new NpcResult(result.Accepted, result.Spoken, result.InventoryChanged, id, result.Detail));
             return result.Accepted;
         }
 

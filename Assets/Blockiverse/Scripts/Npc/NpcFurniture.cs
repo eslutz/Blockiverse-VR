@@ -40,8 +40,6 @@ namespace Blockiverse.Npc
 
     public sealed partial class NpcSimulation
     {
-        public Func<BlockPosition, bool> PlayerUsing { get; set; }
-
         public bool ResidentUsing(BlockPosition place)
         {
             foreach (var a in actors)

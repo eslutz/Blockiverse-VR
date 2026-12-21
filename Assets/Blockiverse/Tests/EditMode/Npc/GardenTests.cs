@@ -61,7 +61,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Suitable(world, p, d, d.MinLight - 1), Is.False);
             Assert.That(Suitable(world, p, d, d.MaxLight + 1), Is.False);
             var result = sim.Tend(player, p);
-            Assert.That(result.Accepted, Is.True, result.Line);
+            Assert.That(result.Accepted, Is.True, result.Text);
             Assert.That(inventory.GetSlot(0).IsEmpty, Is.True);
             Assert.That(sim.Tend(player, p).Accepted, Is.False);
             inventory.SetSlot(0, new ItemStack(ItemId.GardenCompost, 3));

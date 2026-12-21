@@ -1,6 +1,7 @@
 using System;
 using Blockiverse.Voxel;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcWhereabouts;
 using K = Blockiverse.Npc.NpcKind;
 
 namespace Blockiverse.Npc

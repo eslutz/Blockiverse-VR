@@ -40,12 +40,12 @@ namespace Blockiverse.UI
         string MenuText(NpcKind kind, NpcMenuLabel label) => label switch
         {
             NpcMenuLabel.Rumors => "Rumors",
-            NpcMenuLabel.InnBundle => NpcSimulation.InnBundle(kind, Record).Label,
+            NpcMenuLabel.InnBundle => NpcGoods.InnBundle(kind, Record).Label,
             NpcMenuLabel.CheckOut => "Check out",
             NpcMenuLabel.StayAtInn => "Stay at inn",
             NpcMenuLabel.TurnIn => "Turn in",
             NpcMenuLabel.AcceptTask => "Accept task",
-            NpcMenuLabel.Trade => NpcSimulation.Offer(kind, Record),
+            NpcMenuLabel.Trade => NpcGoods.Offer(kind, Record),
             NpcMenuLabel.Mend => "Mend held item",
             NpcMenuLabel.GardenWalk => "Garden walk",
             NpcMenuLabel.EndTrip => "End trip",
@@ -57,7 +57,7 @@ namespace Blockiverse.UI
             NpcMenuLabel.Confidence => "A confidence",
             NpcMenuLabel.Gift => "Give " + ItemRegistry.Default.Get(ResidentProfile.For(kind).Gift).Name,
             NpcMenuLabel.HelpToday => "Help today",
-            NpcMenuLabel.Deliver => "Deliver " + ItemRegistry.Default.Get(NpcSimulation.Supply(kind)).Name,
+            NpcMenuLabel.Deliver => "Deliver " + ItemRegistry.Default.Get(NpcGoods.Supply(kind)).Name,
             NpcMenuLabel.Promise => "Promise delivery",
             NpcMenuLabel.GiveSpace => "Give space",
             NpcMenuLabel.Apologize => "Apologize",
@@ -120,7 +120,7 @@ namespace Blockiverse.UI
             bool adult = LiveAdult();
             topic = NpcMenu.Resolve(topic, adult);
             var gift = ItemRegistry.Default.Get(spec.Gift).Name;
-            var need = ItemRegistry.Default.Get(NpcSimulation.Supply(kind)).Name;
+            var need = ItemRegistry.Default.Get(NpcGoods.Supply(kind)).Name;
             body.text = "Mood   " + s.mood + "\n\n";
             switch (topic)
             {

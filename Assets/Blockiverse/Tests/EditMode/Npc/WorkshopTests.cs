@@ -239,7 +239,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Count(Job(K.Bram), I.FlintyShingle), Is.EqualTo(1));
             Assert.That(bag.GetSlot(0).Durability, Is.EqualTo(1));
             var repair = sim.Request(player, bram.id, NpcRequest.Mend);
-            Assert.That(repair.Accepted, Is.True, repair.Line);
+            Assert.That(repair.Accepted, Is.True, repair.Text);
             Assert.That(bag.GetSlot(0).ItemId, Is.EqualTo(I.FlintSickle));
             Assert.That(bag.GetSlot(0).Durability, Is.EqualTo(1 +
                 MendBenchRepair.RepairAmount(ItemRegistry.Default.Get(I.FlintSickle).MaxDurability)));

@@ -114,20 +114,20 @@ namespace Blockiverse.Tests.EditMode
             {
                 Assert.That(asleep.ContainsKey(kind), Is.True, $"{kind} never went to bed");
                 Assert.That(Chebyshev(asleep[kind], harbour), Is.LessThanOrEqualTo(14), $"{kind} slept at {asleep[kind]}");
-                Assert.That(NpcSimulation.HomeTown(kind, true), Is.EqualTo(WorldSites.Reedwater));
+                Assert.That(NpcWhereabouts.HomeTown(kind, true), Is.EqualTo(WorldSites.Reedwater));
             }
-            Assert.That(NpcSimulation.HomeTown(K.Tess, false), Is.EqualTo(WorldSites.Village));
+            Assert.That(NpcWhereabouts.HomeTown(K.Tess, false), Is.EqualTo(WorldSites.Village));
         }
 
         [Test]
         public void TheRoadWardenVisitsTheHarbourOnAlternateDays()
         {
             float patrol = .2f; // The middle stop of the morning patrol.
-            var even = NpcSimulation.DailySite(K.Kate, patrol, true, 0);
-            var odd = NpcSimulation.DailySite(K.Kate, patrol, true, WorldConstants.TicksPerDay);
+            var even = NpcWhereabouts.DailySite(K.Kate, patrol, true, 0);
+            var odd = NpcWhereabouts.DailySite(K.Kate, patrol, true, WorldConstants.TicksPerDay);
             Assert.That(new[] { even, odd }, Does.Contain(WorldSites.Reedwater));
             Assert.That(even, Is.Not.EqualTo(odd));
-            Assert.That(NpcSimulation.DailySite(K.Kate, patrol, false, WorldConstants.TicksPerDay), Is.Not.EqualTo(WorldSites.Reedwater));
+            Assert.That(NpcWhereabouts.DailySite(K.Kate, patrol, false, WorldConstants.TicksPerDay), Is.Not.EqualTo(WorldSites.Reedwater));
         }
 
         [Test]
@@ -148,10 +148,10 @@ namespace Blockiverse.Tests.EditMode
             player = new NpcPlayer("visitor", Offset(mara.Feet, 1, 0, 0), new Inventory());
             sim.Advance(2 * NpcSimulation.Period, .3f, new[] { player });
             var reply = sim.Request(player, mara.id, NpcRequest.Rumor);
-            Assert.That(reply.Accepted, Is.True, reply.Line);
-            Assert.That(reply.Line, Does.Contain("blocks").And.Not.Contain("_").And.Not.Contain("("));
+            Assert.That(reply.Accepted, Is.True, reply.Text);
+            Assert.That(reply.Text, Does.Contain("blocks").And.Not.Contain("_").And.Not.Contain("("));
             foreach (string town in WorldSites.TownIds)
-                Assert.That(reply.Line, Does.Not.Contain(WorldSites.TownName(town)));
+                Assert.That(reply.Text, Does.Not.Contain(WorldSites.TownName(town)));
         }
     }
 }

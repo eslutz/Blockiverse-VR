@@ -133,7 +133,7 @@ namespace Blockiverse.Tests.PlayMode
                     var person = residents[visit];
                     if (mode == "cast" && person != NpcKind.Nell)
                     {
-                        string place = NpcSimulation.DailySite(person, world.WorldTimeClock.NormalizedTime);
+                        string place = NpcWhereabouts.DailySite(person, world.WorldTimeClock.NormalizedTime);
                         Assert.That(world.Sites.TryFind(place, out var stop), Is.True, place);
                         origin.MoveCameraToWorldLocation(new Vector3(stop.X + .5f, stop.Y + 1.6f, stop.Z + .5f));
                         BlockiverseRigPlacement.NotifyRelocation(rig.transform);

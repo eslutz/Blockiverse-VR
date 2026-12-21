@@ -2,57 +2,14 @@ using System;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcWhereabouts;
 
 namespace Blockiverse.Npc
 {
     public sealed partial class NpcSimulation
     {
-        static bool GardenHours(float time) => time >= .44f && time < .61f;
-        static bool RestHours(float time) => time >= .62f || time < WorldConstants.DayStartNormalizedTime;
-        // Allow time for the whole crossing. Begin the trip to the lodge
-        // before dawn so Kate can meet Nell on the morning rounds.
-        // The clock decides the road warden's alternate days, so the journal can
-        // predict them from the world tick without the host's NPC day counter.
-        static bool HarbourPatrol(bool harbour, long tick) =>
-            harbour && (tick / WorldConstants.TicksPerDay & 1) == 1;
-
-        // The town each resident works in and is known by. Some sleep elsewhere:
-        // Iri rooms in Glassway. Small worlds have no harbour town.
-        public static string HomeTown(NpcKind kind, bool harbour) => kind switch
-        {
-            NpcKind.Nell or NpcKind.Kate or NpcKind.Lamptender => WorldSites.Shelter,
-            NpcKind.Della or NpcKind.Caretaker or NpcKind.Baker => WorldSites.Village,
-            NpcKind.Tess or NpcKind.Ben or NpcKind.Pondkeeper => harbour ? WorldSites.Reedwater :
-                kind == NpcKind.Ben ? WorldSites.Market : WorldSites.Village,
-            NpcKind.Iri or NpcKind.Mason or NpcKind.Salvager or NpcKind.Archivist => WorldSites.Kiln,
-            _ => WorldSites.Market
-        };
-
-        static int PatrolStop(float time) => time switch
-        {
-            < .12f => 0, < .23f => 1, < .40f => 2, < .52f => 1,
-            < .65f => 0, < .76f => 1, < .87f => 2, < .95f => 1, _ => 0
-        };
-
-        // Beyond the replicated area the field journal can suggest a destination
-        // without needing actor positions from the other side of the world.
-        public static string DailySite(NpcKind kind, float time, bool harbour = false, long tick = 0) => kind switch
-        {
-            NpcKind.Nell => WorldSites.Shelter,
-            NpcKind.Della => WorldSites.Village,
-            NpcKind.Mara => WorldSites.Inn,
-            NpcKind.Owen => time >= .1f && time < .21f ? WorldSites.Market : WorldSites.Inn,
-            NpcKind.Ben => time < .31f || harbour && RestHours(time) ? WorldSites.Landing : WorldSites.Dock,
-            NpcKind.Tess => WorldSites.Landing,
-            NpcKind.Clara when GardenHours(time) => WorldSites.Village,
-            NpcKind.Iri when !RestHours(time) => WorldSites.Kiln,
-            NpcKind.Kate => PatrolStop(time) switch
-            {
-                0 => WorldSites.Shelter, 1 => HarbourPatrol(harbour, tick) ? WorldSites.Reedwater : WorldSites.Village,
-                _ => WorldSites.Market
-            },
-            _ => WorldSites.Market
-        };
+        // Clock-only helpers (GardenHours, RestHours, HarbourPatrol, PatrolStop),
+        // HomeTown and DailySite live in NpcWhereabouts.
 
         // Short-lived attention only. Never serialize a conversation lock or
         // send a second gameplay request just to keep a resident facing the player.

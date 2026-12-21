@@ -75,7 +75,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(bag.CountOf(ItemId.ResinKnot), Is.EqualTo(1));
                 Assert.That(client.TryInteractNpc(1, NpcRequest.Talk), Is.True);
                 yield return WaitFor(() => answers.Count == 2, "Missing conversation response.");
-                Assert.That(answers[1].Accepted, Is.True, answers[1].Line);
+                Assert.That(answers[1].Accepted, Is.True, answers[1].Text);
                 yield return WaitFor(() =>
                 {
                     Step();
@@ -115,7 +115,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     Step();
                     return answers.Count == 4 && !client.Journal.stayingAtInn;
                 }, "Checking out must return the room key on both sides.");
-                Assert.That(answers[3].Accepted, Is.True, answers[3].Line);
+                Assert.That(answers[3].Accepted, Is.True, answers[3].Text);
                 Assert.That(server.ExportPopulation().players.Any(p => p.stayingAtInn), Is.False);
                 Assert.That(client.Journal.Done(NpcQuest.Windows), Is.True);
 

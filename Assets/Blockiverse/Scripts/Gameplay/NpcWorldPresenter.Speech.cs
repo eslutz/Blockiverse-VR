@@ -103,7 +103,8 @@ namespace Blockiverse.Gameplay
             // Bind this frame's speaker even when opening the panel paused time.
             if (!isActiveAndEnabled || !kind.Named() || !SyncViews() || !actors.TryGetValue(id, out var actor) ||
                 actor.state.Kind != kind || string.IsNullOrWhiteSpace(line)) return false;
-            var words = line.Split('\n')[0].Trim();
+            // Callers pass only spoken words (NpcResult.Spoken), never journal detail.
+            var words = line.Trim();
             string file = RecordingPath(kind, words);
             if (generated == null && !TryDirection(file, ref mood, ref gesture)) return false;
             StopLine();

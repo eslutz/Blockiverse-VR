@@ -1,6 +1,7 @@
 using System;
 using Blockiverse.Survival;
 using static Blockiverse.Npc.NpcNavigation;
+using static Blockiverse.Npc.NpcWhereabouts;
 
 namespace Blockiverse.Npc
 {

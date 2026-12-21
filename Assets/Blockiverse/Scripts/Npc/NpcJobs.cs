@@ -8,7 +8,7 @@ namespace Blockiverse.Npc
 {
     // Staff implements are real inventory items, but cannot be found in a
     // player bag, a creative palette, drop table, public crate or trade offer.
-    internal static class NpcTrades
+    internal static class NpcJobs
     {
         static readonly I Tongs = new("glass_tongs"), Map = new("survey_map"),
             Journal = new("field_journal"), Pencil = new("graphite_pencil"),
@@ -29,13 +29,13 @@ namespace Blockiverse.Npc
             return items;
         }
 
-        public sealed class Trade
+        public sealed class Job
         {
             public readonly S.Post Post;
             public readonly I[] Kit;
             public readonly CraftingRecipe Product;
 
-            public Trade(S.Post post, I product, params I[] kit)
+            public Job(S.Post post, I product, params I[] kit)
             {
                 Post = post;
                 Kit = kit;
@@ -45,11 +45,11 @@ namespace Blockiverse.Npc
 
         // Each job has a designated work surface and reusable tools. Consumables
         // are calculated from the live recipe book, never from a shop's prices.
-        static readonly Trade[] Jobs = CreateJobs();
+        static readonly Job[] Jobs = CreateJobs();
 
-        static Trade[] CreateJobs()
+        static Job[] CreateJobs()
         {
-            var jobs = new Trade[NpcCatalog.SpeciesCount];
+            var jobs = new Job[NpcCatalog.SpeciesCount];
             jobs[(int)K.Nell] = new(S.WickTable, I.Glowwick, I.LumenLamp);
             jobs[(int)K.Bram] = new(S.Workshop, I.None, I.FlintMallet);
             jobs[(int)K.Iri] = new(S.DrawingTable, I.RouteBoard, Map, Pencil, I.SparkFlare, I.LumenLamp);
@@ -74,6 +74,6 @@ namespace Blockiverse.Npc
             return jobs;
         }
 
-        public static Trade For(K kind) => Jobs[(int)kind];
+        public static Job For(K kind) => Jobs[(int)kind];
     }
 }

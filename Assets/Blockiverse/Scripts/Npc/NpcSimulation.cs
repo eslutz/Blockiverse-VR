@@ -47,13 +47,7 @@ namespace Blockiverse.Npc
         public event Action<NpcPlayer, float> Damage;
         public event Action<string> ProfileChanged;
         public event Action<NpcPlayer, ItemStack, BlockPosition> Drop;
-        public Func<NpcPlayer, BlockPosition, bool> RestoreKiln { get; set; }
-        public Func<BlockPosition, bool> OpenEntrance { get; set; }
-
-        bool CanOpenEntrance(BlockPosition p) =>
-            OpenEntrance != null && sites.IsPublicEntrance(p) &&
-            world.GetBlock(p) == BlockRegistry.Doorleaf &&
-            world.GetBlock(Offset(p, 0, 1, 0)) == BlockRegistry.DoorleafUpper;
+        // Optional host hooks (RestoreKiln, OpenEntrance, PlayerUsing, StationInUse) live in NpcSimulation.Hooks.cs.
 
         public NpcSimulation(VoxelWorld world, BlockRegistry blocks, WorldSites sites, BlockPosition spawn,
             INpcEnvironment environment, NpcSave save = null)
@@ -433,7 +427,7 @@ namespace Blockiverse.Npc
             Add(NpcKind.Owen, Offset(inn, -1, 0, 5));
             Add(NpcKind.Tess, landing);
             Add(NpcKind.Ben, harbour ? Offset(landing, 2, 0, -1) : dock);
-            // One post per trade. The landing, dock and kiln have their own
+            // One post per job. The landing, dock and kiln have their own
             // duties so the main street is never populated by a row of clones.
             Add(NpcKind.Lamptender, Offset(camp, 3, 0, -3));
             Add(NpcKind.Caretaker, Offset(village, 6, 0, 0));

@@ -62,7 +62,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(nell.action, Is.EqualTo(NpcAction.Sleep));
             bed = RestPlace.At(nell.Feet, nell.furniture & 15);
             Until("check_lights");
-            Assert.That(nell.Feet, Is.EqualTo(NpcSimulation.Marker(camp, NpcQuest.Sundown, 1)));
+            Assert.That(nell.Feet, Is.EqualTo(NpcQuestMarkers.Marker(camp, NpcQuest.Sundown, 1)));
         }
 
         void Advance(float phase = .08f)

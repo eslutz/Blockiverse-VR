@@ -103,7 +103,7 @@ At night a player can use a free bed. Each client has one claim. Living, fully j
 
 The [furnishing pass](../../Assets/Blockiverse/Scripts/WorldGen/SettlementFurnishings.cs) adds equipment and sleeping porches to fresh Survival worlds as tracked edits. Saves and late joiners replay those edits. Removing a station leaves a vacancy. Replacing it at the same post reopens the job. A resident has to reach a free side of the station before starting work.
 
-Each person carries [a private kit and materials](../../Assets/Blockiverse/Scripts/Npc/NpcTrades.cs) for their trade. The host starts producers with two batches of supplies from the recipe book. At dawn it dispatches finished stock and tops up the materials once. Public offers and quest rewards keep their existing prices and quantities. Staff never withdraw materials from player bags, station slots or public storage. The host saves the kit, material counts, wear, delivery day, completed batches, handoff status and active glass firing with the actor.
+Each person carries [a private kit and materials](../../Assets/Blockiverse/Scripts/Npc/NpcJobs.cs) for their job. The host starts producers with two batches of supplies from the recipe book. At dawn it dispatches finished stock and tops up the materials once. Public offers and quest rewards keep their existing prices and quantities. Staff never withdraw materials from player bags, station slots or public storage. The host saves the kit, material counts, wear, delivery day, completed batches, handoff status and active glass firing with the actor.
 
 | Resident or trade | Work and equipment |
 | --- | --- |
@@ -174,7 +174,7 @@ Caretakers, artisans, salvagers, lamptenders, porters, bakers, pondkeepers, netm
 
 Each of the 45 permanent connections has a first-person account from each resident. **People → Connections** reveals the connection after both introductions. **Ask about** requires a non-hostile speaker within three blocks and a clear line of sight. These stories never change a friendship, quest, reward or memory. Private voice questions about a named relationship use the same recording and checks.
 
-All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip and keeps any objective detail after the newline in the Journal. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
+All ten residents have distinct local synthetic recordings. The game resolves the resident and exact spoken text to a bundled clip. A reply keeps its spoken line and its journal-only detail (an objective, a price or a received item) in separate fields, and the Journal shows the detail beneath the line. Eye contact, a gesture, an expression and the speech envelope accompany positional playback. **NPC Caption Bubbles** defaults on and **NPC Dialogue Volume** is independent. Each listener hears only their own conversation.
 
 Use the [offline recording and review tools](../../scripts/npc_dialogue/README.md) to regenerate the line manifest, review alternatives and check each WAV. For a private conversation, the PC can synthesize the approved sentence with the same local cast and independently transcribe it before releasing the buffer. The optional provider voice route is a separate casting test.
 
