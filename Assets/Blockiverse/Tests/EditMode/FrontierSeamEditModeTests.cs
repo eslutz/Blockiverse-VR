@@ -1,10 +1,12 @@
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Blockiverse.Tests.EditMode
 {
@@ -354,6 +356,98 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
             world.UnloadFrontierColumn(-1, 0);
             Assert.That(edits.Redo(world), Is.EqualTo(WorldEditResult.OutOfBounds));
+        }
+
+        [Test]
+        public void ASightRayThroughAnUnloadedColumnIsBlocked()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // Both ends are loaded; the corner cell (-1, 70, 16) is in column (-1, 1), which is not.
+            bool clear = true;
+            Assert.DoesNotThrow(() => clear = NpcNavigation.Clear(world, BlockRegistry.CreateDefault(),
+                new BlockPosition(-1, 70, 15), new BlockPosition(0, 70, 16)));
+            Assert.That(clear, Is.False);
+        }
+
+        [Test]
+        public void AStreamCutOffWhileItsColumnWasUnloadedDrainsWhenItReturns()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(-2, 0);
+            // A tracked basin floor, walled on every side, running across both columns.
+            for (int x = -32; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 19, z), BlockRegistry.MeadowTurf);
+            var source = new BlockPosition(-15, 20, 8);
+            world.SetBlock(source, BlockRegistry.Freshwater);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            long tick = 0;
+            for (int i = 0; i < 60; i++) fluid.Tick(world, tick += 5);
+            var fed = new BlockPosition(-18, 20, 8);
+            Assert.That(FluidBlocks.IsFlow(world.GetBlock(fed)), Is.True, "the stream reaches column (-2, 0)");
+
+            // Away: the far column unloads, and its inlet is removed and sealed next door.
+            world.UnloadFrontierColumn(-2, 0);
+            world.SetBlock(source, BlockRegistry.Air);
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(-16, 20, z), BlockRegistry.MeadowTurf);
+            for (int i = 0; i < 60; i++) fluid.Tick(world, tick += 5);
+
+            world.LoadFrontierColumn(-2, 0);
+            world.ReapplyChanges(-2, 0);
+            Assert.That(FluidBlocks.IsFlow(world.GetBlock(fed)), Is.True, "the stranded water came back with the column");
+            fluid.TrackFrontierColumn(world, -2, 0);
+            for (int i = 0; i < 120; i++) fluid.Tick(world, tick += 5);
+            Assert.That(world.GetBlock(fed), Is.EqualTo(BlockRegistry.Air), "with no source left it drains");
+        }
+
+        [Test]
+        public void UnloadingAColumnFreesItsEmitterBuckets()
+        {
+            var world = CoreWorld();
+            var index = new VoxelEmitterIndex(world, BlockRegistry.CreateDefault());
+            int baseline = index.BucketCount;
+            world.LoadFrontierColumn(-1, 0);
+            world.SetBlock(new BlockPosition(-8, 20, 8), BlockRegistry.Glowwick, trackChange: false);
+            index.LoadColumn(-1, 0);
+            Assert.That(index.BucketCount, Is.EqualTo(baseline + 1));
+
+            world.UnloadFrontierColumn(-1, 0);
+            index.UnloadColumn(-1, 0);
+            Assert.That(index.BucketCount, Is.EqualTo(baseline), "the bucket is released, not just emptied");
+        }
+
+        [Test]
+        public void ARestoredFrontierMirrorIsRegisteredWhenItsColumnLoads()
+        {
+            var world = CoreWorld();
+            var host = new GameObject("Frontier Mirror Manager");
+            try
+            {
+                var mirrors = host.AddComponent<BlockiverseMirrorSurfaceManager>();
+                mirrors.Configure(world, BlockRegistry.CreateDefault());
+                var pane = new BlockPosition(-8, 20, 8);
+                world.RecordUnloadedChange(pane, BlockRegistry.MirrorPane);
+                world.LoadFrontierColumn(-1, 0);
+                world.ReapplyChanges(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(0), "no event announced it");
+
+                mirrors.LoadColumn(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(1));
+                mirrors.UnloadColumn(-1, 0);
+                Assert.That(mirrors.MirrorCount, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
         }
     }
 }

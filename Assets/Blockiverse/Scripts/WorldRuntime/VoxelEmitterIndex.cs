@@ -32,6 +32,9 @@ namespace Blockiverse.Gameplay
 
         public int Count { get; private set; }
 
+        /// <summary>Chunk buckets currently allocated; for tests that unloading frees them.</summary>
+        public int BucketCount => buckets.Count;
+
         /// <summary>ADR 0013: indexes the emitters of a newly loaded frontier column.</summary>
         public void LoadColumn(int chunkX, int chunkZ)
         {
@@ -50,9 +53,22 @@ namespace Blockiverse.Gameplay
         /// <summary>ADR 0013: forgets the emitters of a frontier column that was dropped.</summary>
         public void UnloadColumn(int chunkX, int chunkZ)
         {
+            // Visit only the buckets the column covers, and drop emptied ones, so the index
+            // follows loaded terrain rather than everything ever explored.
             int x0 = chunkX * 16, z0 = chunkZ * 16;
-            foreach (var bucket in buckets.Values)
+            // The column may already be gone, so compute keys without the world's bounds check.
+            ChunkCoordinate low = ChunkCoordinate.FromBlockPosition(new BlockPosition(x0, 0, z0), world.ChunkSize);
+            ChunkCoordinate high = ChunkCoordinate.FromBlockPosition(
+                new BlockPosition(x0 + 15, world.Bounds.Height - 1, z0 + 15), world.ChunkSize);
+            for (int cy = low.Y; cy <= high.Y; cy++)
+            for (int cz = low.Z; cz <= high.Z; cz++)
+            for (int cx = low.X; cx <= high.X; cx++)
+            {
+                var key = new ChunkCoordinate(cx, cy, cz);
+                if (!buckets.TryGetValue(key, out var bucket)) continue;
                 Count -= bucket.RemoveAll(p => p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16);
+                if (bucket.Count == 0) buckets.Remove(key);
+            }
         }
 
         public void Rebuild()

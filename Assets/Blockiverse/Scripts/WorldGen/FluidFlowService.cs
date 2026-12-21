@@ -152,11 +152,15 @@ namespace Blockiverse.WorldGen
         {
             var cells = new List<BlockPosition>();
             world.CollectColumnBlockPositions(chunkX, chunkZ, FluidIds, cells);
-            WakeFrontierBorder(world, chunkX, chunkZ);
+            // Levels cached before the column unloaded may describe support that is gone now
+            // (an inlet removed next door while it was away). Rebuild them from what feeds the
+            // column today: its own sources, plus the fluid on its loaded neighbours' edges.
+            ForgetColumnLevels(chunkX, chunkZ);
+            var queue = new Queue<BlockPosition>();
+            WakeFrontierBorder(world, chunkX, chunkZ, queue);
             if (cells.Count == 0) return;
             var sources = new List<BlockPosition>();
             var flowCells = new List<BlockPosition>();
-            var queue = new Queue<BlockPosition>();
             foreach (var cell in cells)
             {
                 if (FluidBlocks.IsSource(world.GetBlock(cell)))
@@ -174,23 +178,39 @@ namespace Blockiverse.WorldGen
         // A fluid cell next to an unloaded column treats it as closed and goes dormant. When the
         // column loads, wake the fluid along its frontier neighbours' facing edges so a stream
         // that can now enter it does. Core cells stay asleep: the seam is a wall (SimSees).
-        void WakeFrontierBorder(VoxelWorld world, int chunkX, int chunkZ)
+        readonly List<BlockPosition> staleLevels = new();
+
+        void ForgetColumnLevels(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX * 16, z0 = chunkZ * 16;
+            staleLevels.Clear();
+            foreach (var p in flowLevels.Keys)
+                if (p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16) staleLevels.Add(p);
+            foreach (var p in staleLevels) flowLevels.Remove(p);
+            staleLevels.Clear();
+        }
+
+        void WakeFrontierBorder(VoxelWorld world, int chunkX, int chunkZ, Queue<BlockPosition> feeders)
         {
             const int Edge = 16;
             int x0 = chunkX * Edge, z0 = chunkZ * Edge;
             for (int i = 0; i < Edge; i++)
             for (int y = 0; y < world.Bounds.Height; y++)
             {
-                WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i));
-                WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i));
-                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1));
-                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge));
+                WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i), feeders);
+                WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i), feeders);
+                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1), feeders);
+                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge), feeders);
             }
         }
 
-        void WakeBorderCell(VoxelWorld world, BlockPosition cell)
+        void WakeBorderCell(VoxelWorld world, BlockPosition cell, Queue<BlockPosition> feeders)
         {
-            if (!world.Bounds.Contains(cell)) Activate(world, cell);
+            if (world.Bounds.Contains(cell) || !world.Contains(cell)) return;
+            Activate(world, cell);
+            BlockId block = world.GetBlock(cell);
+            if (FluidBlocks.IsSource(block) || (FluidBlocks.IsFlow(block) && flowLevels.ContainsKey(cell)))
+                feeders.Enqueue(cell);
         }
 
         void Reconstruct(VoxelWorld world, List<BlockPosition> sources, List<BlockPosition> flowCells,

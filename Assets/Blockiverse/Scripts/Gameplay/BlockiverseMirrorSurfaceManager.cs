@@ -76,6 +76,30 @@ namespace Blockiverse.Gameplay
             scanScratch.Clear();
         }
 
+        /// <summary>ADR 0013: registers a frontier column's panes when it loads. Its saved edits
+        /// reapply without BlockChanged, so a restored pane would otherwise never reflect.</summary>
+        public void LoadColumn(int chunkX, int chunkZ)
+        {
+            if (world == null) return;
+            UnloadColumn(chunkX, chunkZ);
+            scanScratch.Clear();
+            world.CollectColumnBlockPositions(chunkX, chunkZ, mirrorBlockSet, scanScratch);
+            foreach (BlockPosition position in scanScratch)
+                mirrorPositions.Add(position);
+            scanScratch.Clear();
+            if (mirrorPositions.Count > 0) nextReselectTime = 0f;
+        }
+
+        /// <summary>Forgets a frontier column's panes before it unloads.</summary>
+        public void UnloadColumn(int chunkX, int chunkZ)
+        {
+            int x0 = chunkX * 16, z0 = chunkZ * 16;
+            if (hasActiveMirror && activeMirror.X >= x0 && activeMirror.X < x0 + 16 &&
+                activeMirror.Z >= z0 && activeMirror.Z < z0 + 16)
+                DeactivateMirror();
+            mirrorPositions.RemoveWhere(p => p.X >= x0 && p.X < x0 + 16 && p.Z >= z0 && p.Z < z0 + 16);
+        }
+
         void OnBlockChanged(BlockChange change)
         {
             if (change.PreviousBlock == BlockRegistry.MirrorPane)
