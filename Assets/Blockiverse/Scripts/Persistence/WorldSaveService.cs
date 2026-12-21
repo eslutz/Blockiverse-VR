@@ -536,8 +536,8 @@ namespace Blockiverse.Persistence
             if (hasSpawnPosition && !world.Bounds.Contains(spawnPosition))
                 throw new ArgumentException("Spawn position must be inside the world bounds.", nameof(extras));
 
-            if (extras?.Population != null && !extras.Population.IsValid(world.Bounds))
-                throw new InvalidDataException("Cannot save invalid population data.");
+            if (extras?.Population != null && !extras.Population.TryValidate(world.Bounds, out string populationError))
+                throw new InvalidDataException($"Cannot save invalid population data: {populationError}.");
             ValidateGroundItems(extras?.GroundItems, world.Bounds.Width, world.Bounds.Height, world.Bounds.Depth, worldTimeTicks);
             return new WorldSaveSnapshot(
                 path,
@@ -603,6 +603,7 @@ namespace Blockiverse.Persistence
                 BlockRegistryHash = blockHash,
                 ItemRegistryHash = itemHash,
                 Population = snapshot.Extras?.Population == null ? "empty" : "active",
+                PopulationCatalogHash = snapshot.Extras?.Population == null ? null : Npc.NpcCatalog.Fingerprint,
                 HasSpawnPosition = snapshot.HasSpawnPosition,
                 SpawnX = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.X : 0,
                 SpawnY = snapshot.HasSpawnPosition ? snapshot.SpawnPosition.Y : 0,
@@ -759,8 +760,13 @@ namespace Blockiverse.Persistence
             VxlwSimulationFile simulation = LoadSimulationFile(path);
             if (manifest.Population != "active" && manifest.Population != "empty")
                 return FailedLoad(path, "This world predates living settlements. Create a new world.");
-            if (manifest.Population == "active" && (simulation?.Population == null || !simulation.Population.IsValid(bounds)))
-                return FailedLoad(path, "World save is corrupt: missing or invalid population.");
+            if (manifest.Population == "active" && !string.IsNullOrEmpty(manifest.PopulationCatalogHash) &&
+                manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint)
+                return FailedLoad(path, "This world's residents were saved by a different version of the game. Create a new world.");
+            if (manifest.Population == "active" && simulation?.Population == null)
+                return FailedLoad(path, "World save is corrupt: missing population.");
+            if (manifest.Population == "active" && !simulation.Population.TryValidate(bounds, out string populationReason))
+                return FailedLoad(path, $"World save is corrupt: invalid population ({populationReason}).");
             VxlwStation[] stations = LoadStationFile(path);
             ValidateGroundItems(simulation?.GroundItems, manifest.Width, manifest.Height, manifest.Depth, environment?.WorldTimeTicks ?? 0);
 

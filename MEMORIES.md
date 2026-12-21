@@ -26,7 +26,7 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
 Use a fresh Small Survival seed 6401. Clients and servers need matching versions
-and protocol 9. Use host voxel routing. The optional navigation trial stays off.
+and protocol 9. Residents use host voxel routing only; the Behavior graph and NavMesh trial were removed on 2026-12-20.
 
 Ordinary Alpha uses authored Talk and Ask. No microphone, learned notes or
 enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks

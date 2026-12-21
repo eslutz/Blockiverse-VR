@@ -20,9 +20,12 @@ namespace Blockiverse.Networking
         readonly Dictionary<string, ulong> populationClients = new(StringComparer.Ordinal);
         readonly Dictionary<ulong, Vector3> previousHead = new();
         readonly HashSet<ulong> wetWicks = new();
+        readonly List<ulong> unobservedClients = new();
+        // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
+        static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
+        static readonly Unity.Profiling.ProfilerMarker PublishMarker = new("Blockiverse.Npc.Publish");
         VoxelWorld populationWorld;
         NpcSimulation population;
-        NpcDutyGraph dutyGraph;
         long populationTick = -1;
         NpcProfile journal;
 
@@ -46,7 +49,6 @@ namespace Blockiverse.Networking
 
         public void RestorePopulation(NpcSave saved)
         {
-            StopWalkHints();
             ResetRest();
             visibleNpcs.Clear();
             ResetGardens();
@@ -62,15 +64,12 @@ namespace Blockiverse.Networking
                 worldManager.Settings.SpawnPosition, worldManager, saved);
             SurveyPoint = population.Cellar;
             population.PlayerUsing = PlayerUsing;
-            if (!dutyGraph) dutyGraph = NpcDutyGraph.CreateForHost();
-            if (dutyGraph) population.ChooseDuty = dutyGraph.Evaluate;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
             population.Drop += OnHostEncounterDrop;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;
             population.StationInUse = PlayerStationInUse;
-            StartWalkHints();
         }
 
         bool PlayerStationInUse(BlockPosition position)
@@ -131,10 +130,16 @@ namespace Blockiverse.Networking
         void RefreshPopulation()
         {
             var context = worldManager;
-            if (context?.World == null || context.GameMode != WorldGameMode.Survival)
+            // The title screen keeps the last world's mode, but it never hosts a population.
+            if (context?.World == null || context.GameMode != WorldGameMode.Survival || BlockiverseRuntimeState.InTitleWorld)
             {
                 if (visibleNpcs.Count != 0) visibleNpcs.Clear();
                 if (localBeds.Count != 0) ResetGardens();
+                if (!IsActiveClientOnly())
+                {
+                    population = null;
+                    populationWorld = null;
+                }
                 return;
             }
             // Replicas only consume the host's snapshots. They need no local
@@ -146,6 +151,7 @@ namespace Blockiverse.Networking
             populationTick = clock.TotalElapsedTicks;
             npcPlayers.Clear();
             populationClients.Clear();
+            unobservedClients.Clear();
             var manager = ResolveNetworkManagerOrNull();
             bool hosting = manager != null && manager.IsListening && manager.IsServer;
             if (hosting)
@@ -159,7 +165,11 @@ namespace Blockiverse.Networking
             population.Wet = weather is WorldGen.WeatherState.LightRain or WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm;
             population.Storm = weather is WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm or
                 WorldGen.WeatherState.HeavySnow or WorldGen.WeatherState.Blizzard;
-            if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return;
+            bool advanced;
+            using (AdvanceMarker.Auto())
+                advanced = population.Advance(populationTick, clock.NormalizedTime, npcPlayers);
+            if (!advanced) return;
+            using var publishing = PublishMarker.Auto();
             for (int i = 0; i < npcPlayers.Count; i++)
             {
                 var player = npcPlayers[i];
@@ -173,6 +183,8 @@ namespace Blockiverse.Networking
                 }
                 else SendNpcSnapshot(populationClients[player.Key], player);
             }
+            foreach (ulong id in unobservedClients)
+                SendNpcSnapshot(id, new NpcPlayer(PopulationKey(id), default, GetInventory(id)), empty: true);
         }
 
         void CollectNearby(NpcPlayer player, List<NpcView> output)
@@ -185,7 +197,13 @@ namespace Blockiverse.Networking
 
         void ObserveClient(ulong id)
         {
-            if (!TryObserve(id, true, out var observation)) return;
+            if (!TryObserve(id, true, out var observation))
+            {
+                // A guest whose pose is stale still gets an empty sample, so their
+                // screen clears instead of holding the last actors frozen in place.
+                if (id != ResolveLocalClientId()) unobservedClients.Add(id);
+                return;
+            }
             npcPlayers.Add(observation);
             populationClients[observation.Key] = id;
         }

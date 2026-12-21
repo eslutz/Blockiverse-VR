@@ -25,6 +25,7 @@ namespace Blockiverse.Persistence
         public string BlockRegistryHash;
         public string ItemRegistryHash;
         public string Population;
+        public string PopulationCatalogHash;
         public bool HasSpawnPosition;
         public int SpawnX;
         public int SpawnY;

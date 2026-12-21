@@ -50,6 +50,21 @@ namespace Blockiverse.Npc
             return false;
         }
 
+        // True when any actor's body is in the cell: feet, the cell it interacts
+        // from, and every cell its height reaches. Placement and door closing use
+        // this so a block is never committed into a creature or resident.
+        public bool ActorOccupies(BlockPosition cell)
+        {
+            foreach (var a in actors)
+            {
+                if (a.Feet == cell || a.InteractionCell == cell) return true;
+                if (cell.X != a.x || cell.Z != a.z || cell.Y <= a.y) continue;
+                float height = NpcCatalog.Get(a.kind).Height * (a.young ? .62f : 1);
+                if (cell.Y < a.y + Math.Max(1, (int)Math.Ceiling(height))) return true;
+            }
+            return false;
+        }
+
         public bool ReservedInnBed(BlockPosition p, string visitorKey = null)
         {
             if (sites.TryInnBed(out var guest) && p == guest)
@@ -134,7 +149,7 @@ namespace Blockiverse.Npc
                 if (!rest) a.facing = (byte)Facing(choice, spot);
             }
             a.furniture = (byte)(side | surface << 4);
-            RecordDuty(a, rest ? "sleep" : "meal", choice);
+            RecordDuty(a, rest ? DutyReason.Sleep : DutyReason.Meal, choice);
             a.nextMove = now + 16;
             return true;
         }

@@ -931,7 +931,6 @@ namespace Blockiverse.Networking
         void OnEnable()
         {
             ResolveReferences();
-            StartWalkHints();
             SubscribeNetworkCallbacks();
             RefreshStationClockSubscription();
             RefreshLocalInventoryReference();
@@ -941,7 +940,6 @@ namespace Blockiverse.Networking
         {
             if (LocalResting) LeaveFurniture();
             ResetRest();
-            StopWalkHints();
             UnsubscribeNetworkCallbacks();
             UnsubscribeStationClock();
         }
@@ -1045,12 +1043,6 @@ namespace Blockiverse.Networking
 
         void OnDestroy()
         {
-            if (dutyGraph)
-            {
-                dutyGraph.End();
-                if (Application.isPlaying) Destroy(dutyGraph);
-                else DestroyImmediate(dutyGraph);
-            }
             var assigned = worldManager;
             if (assigned != null)
                 assigned.ReleaseLootRecipient(this);
@@ -2756,7 +2748,10 @@ namespace Blockiverse.Networking
         {
             result = default;
 
-            if (!IsBlockOccupiedByPlayer(targetPosition, clientId, requesterCrouching))
+            // Residents and creatures block placement as players do. Without this the
+            // simulation removes a swimmer or flier inside the new block, or relocates a resident.
+            if (!IsBlockOccupiedByPlayer(targetPosition, clientId, requesterCrouching) &&
+                population?.ActorOccupies(targetPosition) != true)
                 return false;
 
             result = SurvivalCommandResult.Reject(

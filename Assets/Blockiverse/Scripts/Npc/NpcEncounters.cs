@@ -154,9 +154,9 @@ namespace Blockiverse.Npc
                 a.darkSince = -1;
                 a.action = NpcAction.Hesitate;
                 // A steady lamp can surround its entire pool with a ring of
-                // level five. Only a retreat already in progress may finish
-                // that final step, and only into actual adjacent darkness.
-                if (paused && a.fleeing && now >= a.nextMove)
+                // level five. A paused creature may take one step, and only into
+                // actual adjacent darkness, so the hold can never last forever.
+                if (paused && now >= a.nextMove)
                 {
                     var motion = a.kind.Motion();
                     var shade = a.Feet;

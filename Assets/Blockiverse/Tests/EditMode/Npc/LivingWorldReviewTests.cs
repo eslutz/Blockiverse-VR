@@ -204,9 +204,13 @@ namespace Blockiverse.Tests.EditMode
 
         void NextDay()
         {
+            // Deadlines only run while their player is in the world.
             int before = sim.Day;
-            sim.Advance(tick += 20, .8f, Array.Empty<NpcPlayer>());
-            sim.Advance(tick += 20, .25f, Array.Empty<NpcPlayer>());
+            // Keep the cast on their marks, as Visit does.
+            var present = new[] { new NpcPlayer(Key, center, bag) };
+            foreach (var a in sim.Actors) a.nextDecision = tick + 100;
+            sim.Advance(tick += 20, .8f, present);
+            sim.Advance(tick += 20, .25f, present);
             Assert.That(sim.Day, Is.EqualTo(before + 1));
         }
 

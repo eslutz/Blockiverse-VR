@@ -156,13 +156,13 @@ The camera records 1280 × 720 at 30 fps. Each shot writes interleaved stereo fl
 
 Unity 6000.7.0f1 passed 2,485 EditMode and 347 PlayMode tests with graphics and the Meta XR Simulator. All ten test assemblies were discovered. The three-player sleep check covered a late arrival, an early wake and equal tick counts and weather at dawn. The workshop checks covered all 20 resident and worker roles, an interrupted glass firing across a save, a missing repair station and finite supplies. The held inventory preview now initializes the renderer before sampling pixels. The campfire flame remains visible above the collision surface of the logs.
 
-The first development APK caught an Android phone vibration permission from Unity Behavior’s App UI dependency. The bootstrapper now excludes it. All 2,486 EditMode tests passed with the extra permission case. An isolated build with the pinned Meta package files and local editor integrations excluded produced an ARM64 development APK. Its v2 signature, four-byte alignment and all 21 URP resources passed verification. The final permissions were `INTERNET` and `ACCESS_NETWORK_STATE`. These checks do not measure on-device performance.
+The first development APK caught an Android phone vibration permission from App UI, then a dependency of Unity Behavior. Both packages were removed on 2026-12-20. All 2,486 EditMode tests passed with the extra permission case. An isolated build with the pinned Meta package files and local editor integrations excluded produced an ARM64 development APK. Its v2 signature, four-byte alignment and all 21 URP resources passed verification. The final permissions were `INTERNET` and `ACCESS_NETWORK_STATE`. These checks do not measure on-device performance.
 
 The offline checks passed 95 dialogue tests, including an ephemeral HTTPS loopback with a fake provider, and 32 art tests. The generated Field Guide matched 349 entries and 141 recipes. The contextual comparison ran only in preview. No credits were used.
 
 For Linux, use a fresh build output directory. Meta’s build hook tries to copy `RuntimeActionBindings.json` without overwriting a previous copy. Check the reported error count even if the editor exits successfully.
 
-The dedicated server keeps Unity Behavior and excludes App UI’s desktop runtime, preloaded settings and GTK library. With networking disabled, the new player mounted read-only in a local container started, saved a fresh world, stopped, reloaded the world and stopped cleanly. Check the startup logs for missing scripts, mismatched settings and native library errors on both runs. A successful save alone missed those issues during development.
+The dedicated server no longer carries Unity Behavior or App UI. With networking disabled, the new player mounted read-only in a local container started, saved a fresh world, stopped, reloaded the world and stopped cleanly. Check the startup logs for missing scripts, mismatched settings and native library errors on both runs. A successful save alone missed those issues during development.
 
 ## Local findings on 2026-12-16
 

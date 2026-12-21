@@ -157,6 +157,9 @@ namespace Blockiverse.Npc
         // A pending hit or target is never replayed after a save/reconnect.
         [NonSerialized] public long nextMove, nextDecision, warningEnd, darkSince = -1, memoryUntil, nextCall, lastMoved;
         [NonSerialized] public long guardResumeTick;
+        // How long a Talk pose holds after a conversation. Separate from restUntil,
+        // which is Kate's post-escort cooldown and is saved.
+        [NonSerialized] public long talkUntil;
         [NonSerialized] public string target, activityPlayer;
         [NonSerialized] public long activityUntil;
         [NonSerialized] public NpcRequest activity;
@@ -190,7 +193,7 @@ namespace Blockiverse.Npc
             actor.activityUntil = 0;
             actor.activity = default;
             actor.nextMove = actor.nextDecision = actor.warningEnd = actor.memoryUntil = 0;
-            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.stuck = 0;
+            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.talkUntil = actor.stuck = 0;
             actor.darkSince = -1;
             actor.intent = actor.lastSeen = default;
             actor.failedPlace = default;
@@ -222,11 +225,21 @@ namespace Blockiverse.Npc
             return copy;
         }
 
-        public bool IsValid(WorldBounds bounds)
+        public bool IsValid(WorldBounds bounds) => TryValidate(bounds, out _);
+
+        static bool Fail(out string reason, string why)
         {
+            reason = why;
+            return false;
+        }
+
+        // Says which part failed, so a rejected save or load can report it.
+        public bool TryValidate(WorldBounds bounds, out string reason)
+        {
+            reason = null;
             if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > 128 ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
-                !(phase >= 0 && phase < 1) || nextSpawn < 0) return false;
+                !(phase >= 0 && phase < 1) || nextSpawn < 0) return Fail(out reason, "invalid header, caps or garden plots");
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
@@ -236,12 +249,12 @@ namespace Blockiverse.Npc
                     p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount ||
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
                     (p.completed & ~p.accepted) != 0 || !bounds.Contains(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
-                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return false;
+                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
             }
             foreach (var bed in gardens)
             {
                 bool recordsPlanter = !bed.wild && bed.kind == GardenKind.BrookRibbon;
-                if (recordsPlanter ? !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return false;
+                if (recordsPlanter ? !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return Fail(out reason, "a garden records an unknown planter");
             }
             var ids = new HashSet<int>();
             int cast = 0, hostiles = 0, pets = 0, pasture = 0;
@@ -257,19 +270,19 @@ namespace Blockiverse.Npc
                     a.dueDay < -1 || a.dueDay > day + 1 || (a.dueDay != -1 && (!a.Tamed || a.young)) ||
                     (a.young && (!a.Tamed || a.birthDay < 0)) || (a.feeds != 0 && string.IsNullOrEmpty(a.owner)) ||
                     a.hp < 0 || a.hp > NpcCatalog.Get(a.kind).Health || a.feeds < 0 || a.feeds > 2 ||
-                    (!string.IsNullOrEmpty(a.owner) && (!keys.Contains(a.owner) || (!a.kind.Domestic() && a.kind != NpcKind.Kate)))) return false;
+                    (!string.IsNullOrEmpty(a.owner) && (!keys.Contains(a.owner) || (!a.kind.Domestic() && a.kind != NpcKind.Kate)))) return Fail(out reason, $"invalid actor {a?.id} ({(a == null ? "null" : a.kind.ToString())})");
                 if (a.kind.Named())
                 {
                     int bit = 1 << a.kind.ProfileIndex();
-                    if ((cast & bit) != 0) return false;
+                    if ((cast & bit) != 0) return Fail(out reason, $"two {a.kind} residents");
                     cast |= bit;
                 }
-                if (a.pasture && (a.kind != NpcKind.Tuftback || a.young || ++pasture > 2)) return false;
-                if (a.kind.Hostile() && (++hostiles > NpcCatalog.MaxHostiles || a.hp == 0)) return false;
+                if (a.pasture && (a.kind != NpcKind.Tuftback || a.young || ++pasture > 2)) return Fail(out reason, "too many or invalid pasture animals");
+                if (a.kind.Hostile() && (++hostiles > NpcCatalog.MaxHostiles || a.hp == 0)) return Fail(out reason, "too many or dead hostiles");
                 if (a.Tamed)
                 {
                     pets += a.dueDay >= 0 ? 2 : 1;
-                    if (pets > NpcCatalog.MaxPets) return false;
+                    if (pets > NpcCatalog.MaxPets) return Fail(out reason, "too many pets");
                 }
             }
             return true;

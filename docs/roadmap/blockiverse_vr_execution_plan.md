@@ -2237,8 +2237,8 @@ Quest readability and comfort validation passes.
 
 The [living settlements milestone](../rulesets/voxel_living_settlements_ruleset.md)
 covers daily work for ten residents and ten trades, shared furniture, group sleep,
-animal routines and light-sensitive encounters. The host runs Unity Behavior for
-residents and validates actions against the live world. Gameplay works offline.
+animal routines and light-sensitive encounters. The host decides for
+residents in plain C# and validates actions against the live world. Gameplay works offline.
 Start with [Nell's workday](../testing/resident-workday.md) and use the same
 [three scenarios and scorecard](../testing/resident-benchmark.md) throughout.
 
@@ -2262,8 +2262,7 @@ The proposed app suffixes are `.openaipilot` (USB 8749) and
 Leave older Voice and Realtime installations, profiles and tunnels alone.
 
 Before release, [check the workshops, distant lights and sleep on Quest](../testing/living-settlements.md#workshop-night-and-furniture-checks)
-and measure the optional Unity AI Navigation trial against voxel routing. Keep
-the trial off by default until it matches route reliability and fits the frame budget.
+and follow [the NPC plan](../proposals/npc-review/plan.md) for the next steps.
 Broader difficulty settings, status effects, biomes and dungeons remain future work.
 
 ### Deliverable

@@ -7,8 +7,9 @@ using UnityEngine.XR.OpenXR;
 
 namespace Blockiverse.Editor
 {
-    // OpenXRBuildProcessor and AppUIBuildSetup (both order 0) preload client
-    // settings whose script types cannot deserialize in a dedicated Linux player.
+    // OpenXRBuildProcessor (order 0) preloads client settings whose script types
+    // cannot deserialize in a dedicated Linux player. The App UI check stays in
+    // case a future package brings that dependency back.
     internal sealed class BlockiverseServerPreloadedAssets : IPreprocessBuildWithReport
     {
         public int callbackOrder => 100;

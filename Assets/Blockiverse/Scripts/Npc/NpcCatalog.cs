@@ -68,6 +68,32 @@ namespace Blockiverse.Npc
         public const int MaxHostiles = 8;
         public const int MaxPets = 8;
         public const int MaxActors = 64;
+
+        // Saves store kinds, actions, quests, requests and deeds as ordinals. Any
+        // change to those lists changes this value, so a load can say plainly that
+        // the world was saved with a different cast instead of calling it corrupt.
+        public static string Fingerprint { get; } = ComputeFingerprint();
+
+        static string ComputeFingerprint()
+        {
+            string text = string.Join("|", Enum.GetNames(typeof(NpcKind))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcAction))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcQuest))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(NpcRequest))) + "/" +
+                string.Join("|", Enum.GetNames(typeof(Deed)));
+            ulong hash = 14695981039346656037UL;
+            foreach (char c in text)
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            return hash.ToString("x16");
+        }
+        // Players see actors out to ViewRadius blocks (the presenter's cull).
+        // Anything that moves an actor without walking it, or removes it, must
+        // happen beyond UnseenRadius, which leaves a margin for relocation.
+        public const int ViewRadius = 42;
+        public const int UnseenRadius = 48;
         public const int Dark = 4;
         public const int Repel = 6;
         public const int DarkRecovery = 2 * WorldConstants.TicksPerSecond;

@@ -96,8 +96,11 @@ namespace Blockiverse.Gameplay
             thinking = waiting;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
+
         void LateUpdate()
         {
+            using var marker = PoseMarker.Auto();
             if (!SyncViews()) return;
             if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
             AnimateSpeaker();
@@ -105,13 +108,17 @@ namespace Blockiverse.Gameplay
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
-                if (actor.nextPose <= clock && entry.Key != speaker)
+                if (entry.Key != speaker)
                 {
-                    float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
-                    actor.rig.Animate(clock, Mathf.Max(interval, Time.deltaTime));
+                    actor.rig.Move(clock, Time.deltaTime);
                     if (actor.audible && actor.rig.StepContact && audioField != null &&
                         (actor.rig.Root.position - viewer.transform.position).sqrMagnitude < 100)
                         audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
+                }
+                if (actor.nextPose <= clock && entry.Key != speaker)
+                {
+                    float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
+                    actor.rig.PoseBody(clock, Mathf.Max(interval, Time.deltaTime));
                     if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
                     {
                         var mood = sync.Journal.Feelings(actor.state.Kind).mood;
@@ -132,6 +139,15 @@ namespace Blockiverse.Gameplay
             }
             gardens?.Sway(clock);
             shadows?.Draw();
+        }
+
+        // A one-metre dead band at the 8 m and 20 m tiers stops a rig that stands
+        // on a boundary from swapping meshes back and forth.
+        public static int DetailLevel(float distanceSquared, int current)
+        {
+            float near = current == 0 ? 9 : current > 0 ? 7 : 8;
+            float far = current == 2 ? 19 : current == 1 ? 21 : 20;
+            return distanceSquared <= near * near ? 0 : distanceSquared <= far * far ? 1 : 2;
         }
 
         void Refresh(long sample)
@@ -158,9 +174,10 @@ namespace Blockiverse.Gameplay
                 var state = views[i];
                 Vector3 center = new(state.Feet.X + .5f, state.Feet.Y + .8f, state.Feet.Z + .5f);
                 float d = (center - eye).sqrMagnitude;
-                if (d > 42 * 42) continue;
-                int lod = d <= 8 * 8 ? 0 : d <= 20 * 20 ? 1 : 2;
-                if (!actors.TryGetValue(state.Id, out var actor))
+                if (d > NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
+                bool known = actors.TryGetValue(state.Id, out var actor);
+                int lod = DetailLevel(d, known && actor.state.Id == state.Id ? actor.lod : -1);
+                if (!known)
                 {
                     actor = pool.Count != 0 ? pool.Pop() : new Actor { rig = new NpcRig(transform) };
                     if (actor.body == null) actor.body = NpcContactBody.Attach(actor.rig.Root);
@@ -181,6 +198,8 @@ namespace Blockiverse.Gameplay
                     }
                     actor.rig.SetModel(model);
                     actor.lod = lod;
+                    // SetModel returns the joints to the bind pose. Pose on this frame.
+                    actor.nextPose = 0;
                 }
                 if (!state.Kind.Named())
                 {

@@ -199,9 +199,6 @@ namespace Blockiverse.Editor
                     target = BuildTarget.StandaloneLinux64,
                     targetGroup = BuildTargetGroup.Standalone,
                     subtarget = (int)StandaloneBuildSubtarget.Server,
-                    // Behavior's graph editor depends on App UI. The headless
-                    // player only needs the graph runtime, which has no GTK dependency.
-                    extraScriptingDefines = new[] { "APP_UI_EDITOR_ONLY" },
                     options = BuildOptions.None
                 };
 
@@ -236,8 +233,8 @@ namespace Blockiverse.Editor
         {
             string data = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)),
                 Path.GetFileNameWithoutExtension(outputPath) + "_Data");
-            // The App UI native preload has no assembly define constraint.
-            // Remove only the desktop library staged in this server output.
+            // App UI left with Unity Behavior. Fail if a new dependency brings it back,
+            // and drop its desktop library if one is staged anyway.
             if (File.Exists(Path.Combine(data, "Managed", "Unity.AppUI.dll")))
                 throw new BuildFailedException("The headless server must not initialize Unity App UI.");
             string desktopUi = Path.Combine(data, "Plugins", "x86_64", "libAppUINativePlugin.so");

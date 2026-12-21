@@ -50,14 +50,17 @@ namespace Blockiverse.Networking
             (chunkAuthoritySync == null || chunkAuthoritySync.HasHostGenerationSnapshotForSession) &&
             worldManager != null && worldManager.GameMode == WorldGameMode.Survival && worldManager.World != null;
 
-        void SendNpcSnapshot(ulong client, NpcPlayer player)
+        // Shared by the reply writer and reader. Longer lines are cut on the host.
+        const int MaxNpcLine = 300;
+
+        void SendNpcSnapshot(ulong client, NpcPlayer player, bool empty = false)
         {
             if (!CanShareInventoryWith(client)) return;
             var p = population.Profile(player.Key);
             if (p == null) return;
-            if (populationTick % 20 < NpcSimulation.Period) SendGardens(client, player);
+            if (!empty && populationTick % 20 < NpcSimulation.Period) SendGardens(client, player);
             npcBuffer.Clear();
-            CollectNearby(player, npcBuffer);
+            if (!empty) CollectNearby(player, npcBuffer);
             // A complete single datagram view repairs a dropped datagram on the next tick.
             // Each recipient sees only their own progress and relative ownership flags.
             using var w = new FastBufferWriter(HeaderBytes + ViewBytes * npcBuffer.Count, Allocator.Temp);
@@ -134,7 +137,11 @@ namespace Blockiverse.Networking
             if (!world.Bounds.Contains(survey) || !NpcCatalog.ValidDiscovery(seen) ||
                 ((accepted | objectives) & ~NpcCatalog.QuestMask) != 0 || (completed & ~accepted) != 0 ||
                 room > 1 || (room != 0 && (completed & (1 << (int)NpcQuest.Windows)) == 0) ||
-                garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3) return;
+                garden > 7 || body > Survival.Inventory.DefaultSlotCount || trail > 3)
+            {
+                RejectNpcSnapshot("journal header");
+                return;
+            }
             var p = pendingJournal;
             p.seen = seen;
             p.accepted = accepted;
@@ -155,7 +162,11 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte mood);
                 r.ReadByteSafe(out byte social);
                 if (trust > 100 || affection > 200 || respect > 100 || mood > (byte)NpcMood.Playful ||
-                    social > 127 || (social & 7) > 5 || (social & 96) == 96 || ((social & 32) != 0 && (social & 8) == 0)) return;
+                    social > 127 || (social & 7) > 5 || (social & 96) == 96 || ((social & 32) != 0 && (social & 8) == 0))
+                {
+                    RejectNpcSnapshot("relationship " + i);
+                    return;
+                }
                 var state = p.relationships[i];
                 state.trust = trust;
                 state.affection = affection - 100;
@@ -173,7 +184,11 @@ namespace Blockiverse.Networking
                     old.givingSpace != state.givingSpace || old.RespectedSpace != state.RespectedSpace;
             }
             r.ReadByteSafe(out byte count);
-            if (count > NpcCatalog.MaxActors || r.Length - r.Position != ViewBytes * count) return;
+            if (count > NpcCatalog.MaxActors || r.Length - r.Position != ViewBytes * count)
+            {
+                RejectNpcSnapshot("actor count " + count);
+                return;
+            }
             npcBuffer.Clear();
             npcIds.Clear();
             for (int i = 0; i < count; i++)
@@ -194,7 +209,11 @@ namespace Blockiverse.Networking
                 if (id <= 0 || !npcIds.Add(id) || !world.Bounds.Contains(feet) || kind >= NpcCatalog.SpeciesCount ||
                     action > (int)NpcAction.Sleep || !RestPlace.Valid(furniture, (NpcKind)kind) ||
                     facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health ||
-                    !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags)) return;
+                    !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags))
+                {
+                    RejectNpcSnapshot($"actor {id} kind {kind} action {action}");
+                    return;
+                }
                 npcBuffer.Add(new NpcView(id, (NpcKind)kind, feet, (NpcAction)action, facing, variant, hp, flags, light, furniture));
             }
             lastNpcSnapshot = tick;
@@ -239,11 +258,25 @@ namespace Blockiverse.Networking
                 (npcSequences.TryGetValue(client, out uint last) && unchecked((int)(serial - last)) <= 0)) return;
             npcSequences[client] = serial;
             var result = ProcessNpcRequest(client, id, (NpcRequest)kind);
-            using var w = new FastBufferWriter(640, Allocator.Temp);
+            string line = result.Line ?? string.Empty;
+            if (line.Length > MaxNpcLine) line = line.Substring(0, MaxNpcLine);
+            using var w = new FastBufferWriter(16 + 4 * MaxNpcLine, Allocator.Temp);
             w.WriteValueSafe(serial);
             w.WriteByteSafe((byte)(result.Accepted ? 1 : 0));
-            w.WriteValueSafe(result.Line);
+            w.WriteValueSafe(line);
             ResolveNetworkManager().CustomMessagingManager.SendNamedMessage(ReplyMessage, client, w);
+        }
+
+        bool npcRejectionLogged;
+
+        // Every rejection keeps the previous view. Say so once per session, so a
+        // guest whose residents stop moving leaves a trace in the log.
+        void RejectNpcSnapshot(string stage)
+        {
+            if (npcRejectionLogged) return;
+            npcRejectionLogged = true;
+            Core.BlockiverseLog.Warning(Core.BlockiverseLogCategory.Networking,
+                $"Ignored a population snapshot from the host: invalid {stage}.", this);
         }
 
         void ReceiveNpcReply(ulong sender, FastBufferReader r)
@@ -252,7 +285,7 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out uint serial);
             r.ReadByteSafe(out byte accepted);
             if (accepted > 1 || unchecked((int)(serial - lastNpcReply)) <= 0 || unchecked((int)(nextNpcRequest - serial)) < 0 ||
-                !SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref r, 300, out string line) || r.Position != r.Length) return;
+                !SurvivalSyncWireCodec.TryReadBoundedNetworkString(ref r, MaxNpcLine, out string line) || r.Position != r.Length) return;
             lastNpcReply = serial;
             // Older replies cannot be attributed to the newest interlocutor.
             if (serial == nextNpcRequest)

@@ -51,7 +51,7 @@ The seed picks a site and its elevation. [SettlementBuilding](../../Assets/Block
 3. Keep entrances, work fixtures and the inn bedroll in the same cells across variants. Keep the regeneration shell compatible with saved terrain. Apply each new exterior and room in the fresh-world pass before placing the outdoor furnishings. The catalog checks all layouts and reserves the widest lot. It rejects incomplete or disconnected rooms, overlapping lots and lots outside the graded site.
 4. Add independent room and workstation expectations in `SettlementInteriorTests`. Check at least one compact world. The test walks the resulting blocks and checks the floor, walls, roof, doors, furniture and access on both sides of every entrance.
 
-The host runs one [Unity Behavior](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-behavior) graph on resident decision ticks. The graph first requests a break, then a shift. When both decline, the regular route or encounter takes over. Conversation, visits, an escort or a nearby threat can interrupt work. The engine-free fallback makes the same requests. Rebuild the asset with **Blockiverse → Rebuild resident duties**. The editor builder targets Behavior 1.0.17's serialized module format. Keep the graph parity test with any package upgrade.
+On each resident decision tick the host first requests a break, then a shift. When both decline, the regular route or encounter takes over. Conversation, visits, an escort or a nearby threat can interrupt work. The decision order is plain engine-free C# in `NpcDutyRequest`, so the dedicated server and EditMode tests run the same code. Every duty carries a reason from `DutyReason`, which the journal and tests read.
 
 Residents finish the journey home before choosing a bed. Most sleep from phase 0.62 until morning. Mara and Owen work late, the lamptender closes after dusk and Kate keeps watch. Short breaks at 0.35–0.39 and 0.414–0.44 let people sit at a table. A worker may approach a bench, stool, bedroll or wooden bed near their route regardless of who built it. The approach must be walkable, the whole fixture clear and neither player nor resident already using it. Reserve the guest bedroll for the inn guest. Removing furniture cancels the claim. An inaccessible choice is retried after another route has had a chance.
 
@@ -195,19 +195,6 @@ Ten cultivars include both saplings. The 18 underwater plants occupy fluid cells
 
 A compact island can lack a meadow, wetland or high ground. Each pond has a short gravel strand with flint and pebbles. Look for berry bushes and resin on the freshwater bank, shells at the brine pool and packed snow at the alpine pool. These occupy the bank outside the teaching beds. When the vein pass places fewer than 64 Rosycopper blocks, a seam follows the gravel four or five blocks below the bank surface, within the configured depth band. A tuning profile that disables copper stays disabled. This preserves the Flint Pickaxe requirement and the kiln and forge sequence. A Brushbean and a Copperroot at the Prep Board provide Raw Morsel independently of Owen’s offer.
 
-## Optional camp and inn navigation trial
-
-The host can try Unity AI Navigation for short resident and worker walks. In Play mode,
-open the MultiplayerSurvivalSync component menu and select **NPCs → Toggle camp and inn navigation trial**.
-Development player harnesses can call `EnableNavigationTrial(true)`. Leave the trial disabled by
-default while comparing route quality and frame time on Quest. Dedicated servers retain voxel routing.
-
-The camp and inn each get one flat 15 × 15 patch from the walkable voxel floor. The host
-allows two path queries per NPC update. Each proposed move must be a single free cardinal
-step toward the goal and pass the live voxel, clearance, occupancy and reservation checks.
-Editing the floor, foot space or head space retires that patch until the next trial. The
-existing voxel search handles all other moves. No surface is saved or sent to joining players.
-
 ## Light and encounters
 
 Read sky access, the day curve, moon and weather, occlusion, the voxel emitter index and the verified location of a light in a tracked hand. These checks do not depend on how many lights the camera renders. Open daylight always reaches at least six. Brightness falls with distance. Walls stop direct rays. A wet glowwick ceases to emit until clear of the fluid. Lumen lamps continue underwater.
@@ -215,7 +202,7 @@ Read sky access, the day curve, moon and weather, occlusion, the voxel emitter i
 | Local light | Decision |
 | --- | --- |
 | 0–4 | Dark. Eligible for a natural spawn or a hunt. |
-| 5 | Hesitate and cancel a pending strike. After pausing, a fleeing creature can finish one step directly into adjacent darkness. |
+| 5 | Hesitate and cancel a pending strike. After pausing, the creature can take one step directly into adjacent darkness. |
 | 6–15 | Recoil, cancel targeting and run for reachable shade. Stay unharmed. |
 
 Spawning checks natural sites, cave samples and night surface positions. Reject exposed daytime terrain, bright cells, occupied space, nearby construction, the first 16 blocks around spawn, settlement margins and locations within 12 blocks of a player. Avoid creating an actor in a player's forward view. Cap hostiles at eight globally and reject spawns that would bring a player's local cluster above three. Suppress targeting at the landing, in settlements and during entry or respawn grace.
@@ -264,7 +251,7 @@ separates selecting an action from finding a route. We use that split so a
 resident can keep a work goal while the next step changes after a block edit.
 The dialogue flow follows the separation of authored lines, choices and
 presentation described by [Game Dev Beginner](https://gamedevbeginner.com/dialogue-systems-in-unity/).
-Unity Behavior and the existing journal cover those jobs without another NPC plugin.
+Plain C# decisions and the existing journal cover those jobs without an NPC plugin.
 
 The [Red Blob Games pathfinding guide](https://www.redblobgames.com/pathfinding/a-star/introduction.html) explains the difference between searching for a known destination and comparing paths by their costs. This maps well to a known workplace versus an unknown refuge. The utility of keeping intent, movement and presentation separate is illustrated by [Craig Reynolds’ steering paper](https://www.red3d.com/cwr/steer/gdc99/). Here the voxel solver handles locomotion, and the client animates the result.
 

@@ -71,11 +71,11 @@ namespace Blockiverse.Npc
             if (a.id == listener && now < attentiveUntil && Distance2(a.Feet, attention) <= 16)
             {
                 a.action = NpcAction.Talk;
-                RecordDuty(a, "conversation", attention);
+                RecordDuty(a, DutyReason.Conversation, attention);
                 a.facing = (byte)Facing(a.Feet, attention, a.facing);
                 return;
             }
-            if (a.action == NpcAction.Talk && a.restUntil > now) return;
+            if (a.action == NpcAction.Talk && a.talkUntil > now) return;
             if (VisitRoutine(a, near)) return;
             if (a.kind == NpcKind.Kate && Patrol(a)) return;
             if (now < a.nextMove) return;
@@ -83,6 +83,16 @@ namespace Blockiverse.Npc
             bool rest = RestHours(phase);
             if (a.kind == NpcKind.Mara) rest = phase >= .02f && phase < .31f;
             if (a.kind == NpcKind.Owen) rest = phase < .1f;
+            // Everyone but the road warden goes to their rest place in a storm,
+            // so the shelter label always matches somewhere indoors.
+            bool sheltering = Storm && a.kind != NpcKind.Kate;
+            // Shelter indoors without going to bed: furniture still follows the clock.
+            bool sleepHours = rest;
+            if (sheltering)
+            {
+                rest = true;
+                evening = false;
+            }
             int turn = ((int)(phase * 48) + a.id) % 4;
             BlockPosition destination = a.Home;
             NpcAction atWork = NpcAction.Watch;
@@ -119,8 +129,7 @@ namespace Blockiverse.Npc
                         evening ? Offset(inn, -1, 0, 0) : Offset(inn, -1, 0, rest ? 4 : 5);
                     break;
                 case NpcKind.Tess:
-                    destination = rest ? Offset(village, 6, 0, -5) :
-                        Offset(landing, Storm ? 0 : turn - 1, 0, 0);
+                    destination = rest ? Offset(village, 6, 0, -5) : Offset(landing, turn - 1, 0, 0);
                     break;
                 case NpcKind.Ben:
                     destination = rest ? Offset(market, 10, 0, -9) :
@@ -136,16 +145,16 @@ namespace Blockiverse.Npc
                     {
                         destination = NearestSafe(a.Feet);
                         atWork = NpcAction.Warn;
-                        RecordDuty(a, "threat", destination);
+                        RecordDuty(a, DutyReason.Threat, destination);
                         break;
                     }
             }
             if (atWork != NpcAction.Warn)
             {
                 if (!rest && a.kind == NpcKind.Nell && GreetKate(a)) return;
-                var request = new DutyRequest(this, a, rest, evening, destination);
-                if (ChooseDuty?.Invoke(request) ?? request.Resolve()) return;
-                RecordDuty(a, Storm ? "weather_shelter" : rest ? "evening" : "routine", destination);
+                var request = new DutyRequest(this, a, sleepHours, evening, destination);
+                if (request.Resolve()) return;
+                RecordDuty(a, sheltering ? DutyReason.WeatherShelter : rest ? DutyReason.Evening : DutyReason.Routine, destination);
             }
             if (a.kind.Worker())
             {
@@ -153,14 +162,14 @@ namespace Blockiverse.Npc
                 return;
             }
             // Offscreen schedule catch-up never moves a person into or out of view.
-            if (!near && !NearAny(destination, 42) && Distance2(a.Feet, destination) > 9)
+            if (!near && !NearAny(destination, NpcCatalog.UnseenRadius) && Distance2(a.Feet, destination) > 9)
                 Relocate(a, destination, 3);
             if (Distance2(a.Feet, destination) > 0)
             {
                 if (a.kind.Named() && atWork != NpcAction.Warn && Distance2(a.Feet, destination) > 4 &&
                     Commute(a, destination)) return;
                 var next = a.kind.Named() ? RoadWaypoint(a.Feet, destination) : destination;
-                if (Move(a, next, NpcAction.Walk, 10)) return;
+                if (Move(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn)) return;
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
@@ -177,7 +186,8 @@ namespace Blockiverse.Npc
                     break;
                 }
             }
-            a.nextMove = now + 20 + a.id % 12;
+            a.nextMove = now + (searchRefused ? Period : 20 + a.id % 12);
+            searchRefused = false;
         }
 
         // A short local search cannot see a distant bridge around a bend. Aim a

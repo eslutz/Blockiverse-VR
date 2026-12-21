@@ -40,10 +40,7 @@ namespace Blockiverse.Networking
             bool Occupied(BlockPosition at)
             {
                 if (IsBlockOccupiedByPlayer(at, clientId, false)) return true;
-                if (population == null) return false;
-                foreach (var actor in population.Actors)
-                    if (actor.Feet == at || actor.InteractionCell == at) return true;
-                return false;
+                return population != null && population.ActorOccupies(at);
             }
             if (!Furniture.IsDoor(block) || (open ? 1 : 0) != expectedOpen || blocked ||
                 !ResolveChunkAuthoritySync().TrySubmitMutation(

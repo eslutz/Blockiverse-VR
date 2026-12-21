@@ -25,7 +25,7 @@ namespace Blockiverse.Npc
             {
                 if (!a.kind.Animal() || a.Tamed) continue;
                 count++;
-                if (Distance2(a.Feet, player.Feet) >= 42 * 42) continue;
+                if (Distance2(a.Feet, player.Feet) >= NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
                 near++;
                 if (a.kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird) ground++;
                 else if (a.kind.Motion() == NpcMotion.Fly) sky++;

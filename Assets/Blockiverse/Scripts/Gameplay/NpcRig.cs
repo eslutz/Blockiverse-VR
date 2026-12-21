@@ -163,6 +163,16 @@ namespace Blockiverse.Gameplay
 
         public void Animate(float time, float delta)
         {
+            Move(time, delta);
+            PoseBody(time, delta);
+        }
+
+        bool movePads, moveWalking;
+
+        // Root motion, stride and the footfall contact run every rendered frame,
+        // so distant villagers glide instead of stepping at the pose rate.
+        public void Move(float time, float delta)
+        {
             float t = Mathf.Clamp01((time - movedAt) / moveTime);
             float lift = from == to ? 0 : Mathf.Sin(t * Mathf.PI);
             bool flying = view.Kind.Motion() == NpcMotion.Fly;
@@ -215,10 +225,17 @@ namespace Blockiverse.Gameplay
             else if (view.Kind.Named() || view.Kind.Worker()) point.y += lift * .035f;
             float speed = flying ? 205 : pads ? 275 : 540;
             Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * speed));
+            movePads = pads;
+            moveWalking = moving || pads && strideWeight > 0;
+        }
+
+        // Joint posing can run below the frame rate for distant rigs.
+        public void PoseBody(float time, float delta)
+        {
             bool unfolding = time < unfoldUntil;
-            posingTravel = pads;
+            posingTravel = movePads;
             Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + view.Id * 1.73f,
-                unfolding ? unfoldUntil - time : time - actedAt, moving || pads && strideWeight > 0);
+                unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;
             AnimateGrips(delta);
             AnimateImplements(time - actedAt);

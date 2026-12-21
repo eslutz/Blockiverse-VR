@@ -69,6 +69,8 @@ namespace Blockiverse.Npc
         public long RetryWork;
         public int FailedSide;
         public bool SkipInspection;
+        // Nell is on her lantern round, and a blocked entrance forced a detour.
+        public bool CheckingLights, Detouring;
         public long LastWork = -1;
         public bool Firing => kiln?.IsActive == true;
 
@@ -154,7 +156,7 @@ namespace Blockiverse.Npc
             CheckedPath = GreetedKate = false;
             RetryWork = 0;
             FailedSide = 0;
-            SkipInspection = false;
+            SkipInspection = CheckingLights = Detouring = false;
             Duty = WorkerBlocker = null;
             LastWork = -1;
             void Fill(I id, int amount)
@@ -208,14 +210,24 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        public bool Work(CraftingStation station, int ticks)
+        public enum WorkOutcome { Working, NoSupplies, OutputFull }
+
+        public WorkOutcome Work(CraftingStation station, int ticks) =>
+            TryWork(station, ticks, out bool full) ? WorkOutcome.Working : full ? WorkOutcome.OutputFull : WorkOutcome.NoSupplies;
+
+        bool TryWork(CraftingStation station, int ticks, out bool full)
         {
+            full = false;
             if (Completed >= 2 || !Equipped()) return false;
             if (kind == K.Clara)
             {
                 if (station != CraftingStation.ClayKiln || !Firing && !LoadKiln()) return false;
                 var reserved = kiln.ActiveRecipe.Output;
-                if (Stock.GetAvailableCapacity(reserved) < reserved.Count) return false;
+                if (Stock.GetAvailableCapacity(reserved) < reserved.Count)
+                {
+                    full = true;
+                    return false;
+                }
                 kiln.Tick(ticks);
                 if (kiln.IsActive) return true;
                 var output = kiln.CollectOutput();

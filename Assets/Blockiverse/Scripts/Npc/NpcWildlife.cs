@@ -15,6 +15,10 @@ namespace Blockiverse.Npc
                 var a = actors[i];
                 if (!a.kind.Domestic()) continue;
                 if (a.young && day - a.birthDay >= 2) a.young = false;
+                // Taming progress waits for an absent player. Keep a stale day stale,
+                // so this never reads as "fed today".
+                if (!a.Tamed && !string.IsNullOrEmpty(a.owner) && !Present(a.owner) && a.fedDay >= 0 && a.fedDay < day - 1)
+                    a.fedDay++;
                 if (!a.Tamed && day - a.fedDay > 3) { a.owner = null; a.feeds = 0; }
                 if (!a.Tamed || a.dueDay < 0 || day < a.dueDay || CountPets(false) >= NpcCatalog.MaxPets) continue;
                 var child = Add(a.kind, a.Home, 4);
@@ -30,14 +34,25 @@ namespace Blockiverse.Npc
             }
             foreach (var p in profiles.Values)
             {
+                bool away = !Present(p.key);
                 for (int i = 0; i < p.relationships.Length; i++)
                 {
                     var kind = NpcCatalog.Residents[i];
+                    // A promise only runs while its player is in the world. Otherwise a
+                    // dedicated server breaks it overnight with nobody connected.
+                    if (away && p.relationships[i].promiseDue >= 0) p.relationships[i].promiseDue++;
                     p.relationships[i].AdvanceDay(kind, day);
                     Reconsider(p, kind);
                 }
                 ProfileChanged?.Invoke(p.key);
             }
+        }
+
+        bool Present(string key)
+        {
+            for (int i = 0; i < players.Count; i++)
+                if (players[i].Key == key) return true;
+            return false;
         }
 
         int CountPets(bool includePending)

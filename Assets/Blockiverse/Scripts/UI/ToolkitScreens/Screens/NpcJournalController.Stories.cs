@@ -16,6 +16,7 @@ namespace Blockiverse.UI
         System.Guid visitIdentity;
         long selection, journalRevision;
         NpcDialogueTurn pendingQuestion;
+        NpcKind questionSpeaker;
 
         NpcDialogueTurn.Identity CurrentQuestion(NpcKind speaker) =>
             new(Application.identifier, Record.key ?? "local", visitIdentity, focus, speaker,
@@ -43,10 +44,16 @@ namespace Blockiverse.UI
         void DrawQuestions(NpcKind kind, NpcView near)
         {
             ResizeVisit(true);
-            pendingQuestion?.Cancel();
-            selection++;
+            // A redraw keeps the open turn. Only an answer, a cancellation or a new
+            // speaker starts another, so a refresh cannot invalidate the buttons.
+            if (pendingQuestion == null || pendingQuestion.Finished || questionSpeaker != kind)
+            {
+                pendingQuestion?.Cancel();
+                selection++;
+                questionSpeaker = kind;
+                pendingQuestion = new NpcDialogueTurn(CurrentQuestion(kind));
+            }
             var target = CurrentQuestion(kind);
-            pendingQuestion = new NpcDialogueTurn(target);
             var choices = knowledge.Choices(StoryContext(kind, near)).ToList();
             // Three replies above three navigation buttons. Keep follow-ups next to
             // the original question so the continuation is visible straight away.

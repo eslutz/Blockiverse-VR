@@ -282,7 +282,7 @@ namespace Blockiverse.Npc
             {
                 if (request == NpcRequest.Invite)
                 {
-                    if (state.Standing < Bond.Friendly || a.restUntil > now && a.action != NpcAction.Talk ||
+                    if (state.Standing < Bond.Friendly || a.restUntil > now ||
                         !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
                         return NpcResult.No("I go out with friends once a day. Let me get some rest first.");
                     a.owner = player.Key;
@@ -303,7 +303,7 @@ namespace Blockiverse.Npc
             state.met = true;
             a.action = NpcAction.Talk;
             a.facing = (byte)Facing(a.Feet, player.Feet);
-            a.restUntil = Math.Max(a.restUntil, now + 60);
+            a.talkUntil = now + 60;
             return Speak(a.kind, p, EligibleSolo(player));
         }
 

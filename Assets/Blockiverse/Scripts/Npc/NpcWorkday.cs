@@ -149,7 +149,7 @@ namespace Blockiverse.Npc
             }
             reservations[goal] = a.id;
             a.intent = goal;
-            if (!near && !NearAny(goal, 42) && Distance2(a.Feet, goal) > 9)
+            if (!near && !NearAny(goal, NpcCatalog.UnseenRadius) && Distance2(a.Feet, goal) > 9)
                 Relocate(a, goal, 0);
 
             if (a.Feet != goal)

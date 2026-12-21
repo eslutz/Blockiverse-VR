@@ -27,6 +27,8 @@ namespace Blockiverse.Npc
         readonly Func<BlockPosition, int> lightProbe;
         IReadOnlyList<NpcPlayer> players = Array.Empty<NpcPlayer>();
         int nextId = 1, day, searches;
+        const int MaxSearches = 14;
+        bool searchRefused;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
@@ -209,7 +211,7 @@ namespace Blockiverse.Npc
                 for (int i = actors.Count - 1; i >= 0; i--)
                 {
                     var animal = actors[i];
-                    if (animal.kind.Animal() && !animal.pasture && animal.feeds == 0 && !NearAny(animal.Feet, 42))
+                    if (animal.kind.Animal() && !animal.pasture && animal.feeds == 0 && !NearAny(animal.Feet, NpcCatalog.UnseenRadius))
                         actors.RemoveAt(i);
                 }
             }
@@ -250,7 +252,7 @@ namespace Blockiverse.Npc
             {
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
-                bool near = NearAny(a.Feet, 42);
+                bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
                 bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null);
@@ -384,7 +386,11 @@ namespace Blockiverse.Npc
 
         bool Relocate(NpcActor a, BlockPosition at, int radius)
         {
-            if (!nav.FindFloor(at, radius, out var p, occupied)) return false;
+            // In view, prefer a cell a body could plausibly reach: up one, a short
+            // fall, or a neighbour one or two real steps away. Only an unseen actor
+            // may jump to any floor in the box.
+            if ((!NearAny(at, NpcCatalog.UnseenRadius) || !nav.FindConnectedFloor(at, out var p, occupied)) &&
+                !nav.FindFloor(at, radius, out p, occupied)) return false;
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -414,21 +420,31 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false)
+        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false)
         {
+            searchRefused = false;
             if (now < a.nextMove || (!escape && a.Feet == goal)) return false;
             if (escape && ContinueRetreat(a, duration)) return true;
             a.retreat = default;
-            if (searches >= 14 && !a.kind.Hostile()) return false;
-            searches++;
+            // Hostiles have their own cap and always search. Everyone else shares
+            // MaxSearches per step, except a person fleeing a threat. A refused
+            // search retries on the next step instead of idling.
+            if (!a.kind.Hostile() && !urgent)
+            {
+                if (searches >= MaxSearches)
+                {
+                    searchRefused = true;
+                    return false;
+                }
+                searches++;
+            }
             // A trapped creature still tests nearby openings on every attempt.
             // Stagger the larger searches until one finds a way out. Checking
             // the light on the creature itself is never throttled.
             bool waiting = escape && a.action == NpcAction.Cower && a.stuck > 0;
             int budget = !escape ? 84 : waiting && ((a.stuck + a.id) & 3) != 0 ? 18 : 144;
             var walk = a.kind.Named() || a.kind.Worker() ? residentNav : nav;
-            if ((escape || action != NpcAction.Walk || !TryWalkHint(a, goal, out var next)) &&
-                !walk.Next(a.Feet, goal, out next, occupied, escape ? lightProbe : null, budget,
+            if (!walk.Next(a.Feet, goal, out var next, occupied, escape ? lightProbe : null, budget,
                 escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;
