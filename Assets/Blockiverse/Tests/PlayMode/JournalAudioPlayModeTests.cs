@@ -174,11 +174,11 @@ namespace Blockiverse.Tests.PlayMode
 
                 menu.OpenCraftingScreen();
                 Expect();
-                crafting.TogglePin();
+                crafting.TogglePin(ItemId.WorkPlank);
                 Expect("ui_pin");
-                crafting.TogglePin();
+                crafting.TogglePin(ItemId.WorkPlank);
                 Expect("ui_unpin");
-                Send(crafting.Root.Q("bv-page-next"), ClickEvent.GetPooled());
+                Send(crafting.Root.Q("bv-ready-only"), NavigationSubmitEvent.GetPooled());
                 Expect("ui_page");
                 Send(crafting.Root.Q<Button>("bv-tab-items"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_open");

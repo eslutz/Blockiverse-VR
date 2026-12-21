@@ -173,6 +173,34 @@ namespace Blockiverse.Tests.EditMode
                 controller.CycleCategory();
 
             Assert.That(root.Q<Label>("bv-category-value").text, Is.EqualTo("Terrain"));
+            controller.PreviousCategory();
+            Assert.That(root.Q<Label>("bv-category-value").text, Is.Not.EqualTo("Terrain"));
+            controller.CycleCategory();
+            Assert.That(root.Q<Label>("bv-category-value").text, Is.EqualTo("Terrain"));
+        }
+
+        [Test]
+        public void BeltKeepsTheTenLatestUniquePicksAndRestoresOnlyAvailableBlocks()
+        {
+            var hotbar = CreateRoot("Creative Hotbar").AddComponent<CreativeHotbar>();
+            hotbar.ConfigureFromDefaultCatalog(null);
+            Assert.That(hotbar.Recent, Has.Count.EqualTo(10));
+            Assert.That(hotbar.Recent, Does.Contain(BlockRegistry.WorkPlank));
+            for (int i = 0; i < 15; i++) Assert.That(hotbar.SelectBlock(hotbar.BlockIds[i]), Is.True);
+            hotbar.SelectBlock(hotbar.BlockIds[8]);
+            var copy = new List<BlockId>(hotbar.Recent);
+            Assert.That(copy.Count, Is.EqualTo(10));
+            CollectionAssert.AllItemsAreUnique(copy);
+            Assert.That(copy[0], Is.EqualTo(hotbar.BlockIds[8]));
+            Assert.That(copy[1], Is.EqualTo(hotbar.BlockIds[14]));
+            string saved = hotbar.SaveRecent();
+            hotbar.LoadRecent("missing,," + saved + "," + saved);
+            Assert.That(hotbar.Recent, Is.EqualTo(copy));
+            hotbar.StepRecent(-1);
+            Assert.That(hotbar.SelectedBlockId, Is.EqualTo(copy[9]));
+            hotbar.StepRecent(1);
+            Assert.That(hotbar.SelectedBlockId, Is.EqualTo(copy[0]));
+            Assert.That(hotbar.SaveRecent(), Is.EqualTo(saved), "Cycling cannot reorder its own ring.");
         }
 
         [Test]

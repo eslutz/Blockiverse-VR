@@ -119,6 +119,7 @@ namespace Blockiverse.Tests.PlayMode
                 ""controls"": [
                     {""name"":""triggerPressed"", ""layout"":""Button""},
                 {""name"":""thumbstickClicked"", ""layout"":""Button""},
+                    {""name"":""thumbstick"", ""layout"":""Stick""},
                 {""name"":""gripPressed"", ""layout"":""Button""}
                 ]
             }");

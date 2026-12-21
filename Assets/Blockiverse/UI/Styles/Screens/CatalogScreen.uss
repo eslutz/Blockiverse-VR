@@ -25,15 +25,14 @@
     align-items: center;
 }
 
-/* Fixed-width cycle button so the category name column stays put while its text changes. */
 .cat-category-button {
-    width: 260px;
+    width: 96px;
     flex-shrink: 0;
 }
 
 .cat-category-value {
     flex-grow: 1;
-    margin-left: var(--hs-space-3);
+    -unity-text-align: middle-center;
 }
 
 /* 3x4 pick grid. Unused entries are visibility-hidden by the controller, never collapsed, so

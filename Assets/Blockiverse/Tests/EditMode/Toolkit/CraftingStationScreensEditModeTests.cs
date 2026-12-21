@@ -12,13 +12,6 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // Screen-level mirror of SurvivalCraftingPanelEditModeTests (matrix row 16): the same
-    // paging and availability-marker behaviours observed through the UI Toolkit document,
-    // plus the host-authoritative submit contract (accepted-or-pending is UI success, the
-    // CraftingChanged domain event fires only on Accepted). UIDocument builds no tree in
-    // EditMode, so documents are instantiated directly and attached via AttachForTest;
-    // interactions drive the controller's public seams (TryCraftVisibleIndex,
-    // ShowNextRecipePage, …) because ClickEvent dispatch needs a live panel.
     public sealed class CraftingScreenEditModeTests
     {
         const string DocumentPath = "Assets/Blockiverse/UI/Documents/CraftingScreen.uxml";
@@ -51,17 +44,6 @@ namespace Blockiverse.Tests.EditMode
             return controller;
         }
 
-        static List<string> RowTexts(VisualElement root)
-        {
-            var texts = new List<string>(CraftingScreenController.RecipeRowCount);
-            for (int i = 1; i <= CraftingScreenController.RecipeRowCount; i++)
-                texts.Add(root.Q<Label>($"bv-recipe-label-{i}").text ?? string.Empty);
-            return texts;
-        }
-
-        static string RowTextContaining(VisualElement root, string fragment) =>
-            RowTexts(root).First(text => text.Contains(fragment));
-
         [Test]
         public void AttachBindsEveryElementAndAnEmptyTreeRefusesToBind()
         {
@@ -91,68 +73,74 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
-        // Oracle mirror 1: PagingExposesRecipesBeyondGeneratedVisibleRowsAndCraftsVisiblePageSelection.
-        // Same recipe book, same five-row page size, same craft-by-visible-index semantics.
         [Test]
-        public void PagingExposesRecipesBeyondVisibleRowsAndCraftsVisiblePageSelection()
+        public void CanMakeNowFindsARecipeWithoutAnyPagingAndShowsAllRecipesOnRequest()
         {
-            CraftingScreenController controller = CreateAttachedController(out VisualElement root);
-            ItemRegistry registry = ItemRegistry.CreateDefault();
-            CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(registry);
-            Inventory inventory = new(registry);
+            var controller = CreateAttachedController(out var root);
+            var inventory = new Inventory();
             inventory.SetSlot(0, new ItemStack(ItemId.WorkPlank, 8));
             inventory.SetSlot(1, new ItemStack(ItemId.FiberCord, 2));
-
-            controller.Bind(recipeBook, inventory, registry, CraftingStation.None);
-
-            Assert.That(root.Q<Label>("bv-crafting-status").text, Is.EqualTo("Ready"),
-                "Bind writes the ready status — a do-nothing controller leaves it blank.");
-            Assert.That(root.Q<Label>("bv-page-label").text, Does.StartWith("1/"));
-            Assert.That(RowTexts(root).Any(text => text.Contains("Work Plank")), Is.True);
-            Assert.That(RowTexts(root).Any(text => text.Contains("Build Table")), Is.False,
-                "Build Table sits beyond the five visible rows until the page turns.");
-
-            controller.ShowNextRecipePage();
-
-            Assert.That(root.Q<Label>("bv-page-label").text, Does.StartWith("2/"));
-            Assert.That(RowTexts(root).Any(text => text.Contains("Build Table")), Is.True);
-
-            CraftingResult result = controller.TryCraftVisibleIndex(2);
-
-            Assert.That(result.Succeeded, Is.True);
+            var book = CraftingRecipeBook.Default;
+            controller.Bind(book, inventory);
+            Assert.That(root.Q<Label>("bv-crafting-status").text, Is.EqualTo("Ready"));
+            Assert.That(root.Q("bv-page-next"), Is.Null);
+            Assert.That(root.Q<ListView>("bv-recipes"), Is.Not.Null);
+            var rows = controller.VisibleRecipes;
+            Assert.That(rows.Any(r => r.Output.ItemId == ItemId.BuildTable), Is.True);
+            Assert.That(rows.All(r => controller.CanCraft(r.Output.ItemId)), Is.True);
+            int ready = rows.Count;
+            controller.Filter(null, false);
+            Assert.That(rows.Count, Is.EqualTo(book.All.Count));
+            Assert.That(rows.Take(ready).All(r => controller.CanCraft(r.Output.ItemId)), Is.True);
+            Assert.That(rows.Skip(ready).Any(r => controller.CanCraft(r.Output.ItemId)), Is.False);
+            Assert.That(controller.TryCraftByOutput(ItemId.BuildTable).Succeeded, Is.True);
             Assert.That(inventory.CountOf(ItemId.BuildTable), Is.EqualTo(1));
         }
 
-        // Oracle mirror 2: RecipeLabelsIncludeAvailabilityMarkers — the ✗/✓/! prefixes are
-        // byte-parity with the uGUI rows; Storage Crate lives on page two at five rows/page.
         [Test]
-        public void RecipeLabelsIncludeAvailabilityMarkers()
+        public void FiltersCoverTheBookAndTimedRecipesStayReferenceOnly()
         {
-            CraftingScreenController controller = CreateAttachedController(out VisualElement root);
-            ItemRegistry registry = ItemRegistry.CreateDefault();
-            CraftingRecipeBook recipeBook = CraftingRecipeBook.CreateDefault(registry);
-            Inventory inventory = new(registry);
+            var controller = CreateAttachedController(out var root);
+            var book = CraftingRecipeBook.Default;
+            controller.Bind(book, new Inventory());
+            Assert.That(root.Query<Button>(className: "craft-category").ToList(), Has.Count.EqualTo(7));
+            var visited = new HashSet<ItemId>();
+            foreach (var station in book.All.Select(r => r.RequiredStation).Distinct())
+            {
+                controller.Filter(station, false);
+                foreach (var recipe in controller.VisibleRecipes)
+                {
+                    Assert.That(recipe.RequiredStation, Is.EqualTo(station));
+                    Assert.That(visited.Add(recipe.Output.ItemId), Is.True);
+                }
+            }
+            Assert.That(visited.Count, Is.EqualTo(book.All.Count));
+            controller.SetAvailableStations(CraftingStationSet.Of(CraftingStation.ClayKiln));
+            Assert.That(controller.CanCraft(ItemId.FiredBrick), Is.False);
+            controller.TogglePin(ItemId.FiredBrick);
+            controller.Filter(CraftingStation.None, true);
+            Assert.That(controller.VisibleRecipes[0].Output.ItemId, Is.EqualTo(ItemId.FiredBrick));
+        }
 
-            controller.Bind(recipeBook, inventory, registry, CraftingStation.None);
-
-            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("✗ "));
-
-            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
-            controller.Refresh();
-
-            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("✓ "));
-
-            inventory.SetSlot(0, new ItemStack(ItemId.WorkPlank, 12));
-            inventory.SetSlot(1, new ItemStack(ItemId.StoutPole, 2));
-            controller.Refresh();
-            controller.ShowNextRecipePage();
-
-            Assert.That(RowTextContaining(root, "Storage Crate"), Does.StartWith("! "),
-                "A station-gated recipe out of reach carries the wrong-station marker.");
-
-            controller.SetAvailableStations(CraftingStationSet.Of(CraftingStation.BuildTable));
-
-            Assert.That(RowTextContaining(root, "Storage Crate"), Does.StartWith("✓ "));
+        [Test]
+        public void RepairFollowsTheBeltAndDoesNotConsumeMaterialsDuringPreview()
+        {
+            var controller = CreateAttachedController(out var root);
+            var bag = new Inventory();
+            var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(5);
+            var material = MendBenchRepair.RepairMaterialForTier(ItemRegistry.Default.Get(tool.ItemId).ToolTier);
+            bag.SetSlot(0, tool);
+            bag.SetSlot(12, new ItemStack(material, 1));
+            controller.Bind(CraftingRecipeBook.Default, bag);
+            Assert.That(root.Q("bv-repair-row").style.display.value, Is.EqualTo(DisplayStyle.None));
+            controller.SetAvailableStations(CraftingStationSet.Of(CraftingStation.MendBench));
+            Assert.That(root.Q("bv-repair-row").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q<Button>("bv-repair").enabledSelf, Is.True);
+            Assert.That(bag.CountOf(material), Is.EqualTo(1));
+            Assert.That(controller.TryRepairHeldTool(), Is.True);
+            Assert.That(bag.GetSlot(0).Durability, Is.GreaterThan(5));
+            Assert.That(bag.CountOf(material), Is.Zero);
+            Assert.That(root.Q<Button>("bv-repair").enabledSelf, Is.False);
         }
 
         [Test]
@@ -165,44 +153,38 @@ namespace Blockiverse.Tests.EditMode
                 inventory.SetSlot(i, new ItemStack(ItemId.Graystone, 1));
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 2));
             screen.Bind(CraftingRecipeBook.CreateDefault(registry), inventory, registry, CraftingStation.None);
-            screen.SelectRecipe(0);
-            Button craft = root.Q<Button>("bv-craft");
-            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("! "));
-            Assert.That(craft.enabledSelf, Is.False);
+            Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.False);
             Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(2), "Preview spent materials.");
-            Assert.That(root.Q<Label>("bv-crafting-status").style.visibility.value, Is.EqualTo(Visibility.Hidden));
+            Assert.That(screen.VisibleRecipes.Any(r => r.Output.ItemId == ItemId.WorkPlank), Is.False);
 
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             screen.Refresh();
-            Assert.That(RowTextContaining(root, "Work Plank"), Does.StartWith("✓ "));
-            Assert.That(craft.enabledSelf, Is.True);
+            Assert.That(screen.VisibleRecipes.Any(r => r.Output.ItemId == ItemId.WorkPlank), Is.True);
+            Assert.That(screen.CanCraft(ItemId.WorkPlank), Is.True);
             Assert.That(inventory.GetSlot(0).Count, Is.EqualTo(1));
         }
 
         [Test]
-        public void PagingClearsThePreviousRecipeOutcomeWithoutLosingThePin()
+        public void FilteringClearsReceiptsWithoutLosingThePin()
         {
             var controller = CreateAttachedController(out VisualElement root);
             var inventory = new Inventory(ItemRegistry.Default);
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             controller.Bind(CraftingRecipeBook.Default, inventory);
             var receipt = root.Q<Label>("bv-crafting-status");
-            controller.SelectRecipe(4);
-            controller.TogglePin();
-            var pin = root.Q<Button>("bv-pin-recipe");
-            Assert.That(pin.text, Is.EqualTo("Unpin"));
+            controller.TogglePin(ItemId.Glowwick);
+            Assert.That(controller.VisibleRecipes[0].Output.ItemId, Is.EqualTo(ItemId.Glowwick));
             Assert.That(controller.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.True);
             Assert.That(receipt.ClassListContains("hs-status--confirmed"), Is.True);
-            controller.ShowNextRecipePage();
+            controller.Filter(CraftingStation.BuildTable, false);
             Assert.That(receipt.text, Is.Empty);
             Assert.That(receipt.ClassListContains("hs-status--confirmed"), Is.False);
             Assert.That(controller.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
             Assert.That(receipt.ClassListContains("hs-status--refused"), Is.True);
-            controller.ShowPreviousRecipePage();
+            controller.Filter(null, true);
             Assert.That(receipt.text, Is.Empty);
             Assert.That(receipt.ClassListContains("hs-status--refused"), Is.False);
-            controller.SelectRecipe(4);
-            Assert.That(pin.text, Is.EqualTo("Unpin"));
+            Assert.That(controller.VisibleRecipes[0].Output.ItemId, Is.EqualTo(ItemId.Glowwick));
             Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
         }
 

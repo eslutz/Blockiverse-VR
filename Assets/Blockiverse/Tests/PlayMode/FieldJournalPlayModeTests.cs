@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.MetaPlatform;
@@ -383,11 +384,15 @@ namespace Blockiverse.Tests.PlayMode
                     CapturePanel(theme + "-Crate", crate);
                     menu.CloseStationCrateScreen();
                     menu.OpenCraftingScreen();
-                    crafting.SelectRecipe(4);
+                crafting.Filter(null, false);
+                for (int frame = 0; frame < 12 && crafting.Root.Q("bv-pin-" + ItemId.Glowwick.Value) == null; ++frame)
+                    yield return null;
                     yield return null;
                     yield return null;
                     Assert.That(crafting.Root.ClassListContains("journal-dark"), Is.EqualTo(useDark));
-                    Assert.That(crafting.Root.Q<Label>("bv-output-title").text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.Glowwick).Name));
+                Assert.That(crafting.Root.Q<Button>("bv-pin-" + ItemId.Glowwick.Value).text, Is.EqualTo("Unpin"));
+                Assert.That(crafting.Root.Q("bv-recipe-" + ItemId.Glowwick.Value).Query<Label>().ToList()
+                    .Any(label => label.text.Contains(ItemRegistry.Default.Get(ItemId.Glowwick).Name)), Is.True);
                     CapturePanel(theme + "-Crafting", crafting);
                     menu.CloseCraftingScreen();
                     menu.OnMenuPressed();
@@ -789,7 +794,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(journal.IsVisible && journal.AcceptsInput && !BlockiverseRuntimeState.AllowWorldInput, Is.True);
                 var title = journal.Root.Q<Label>("bv-crafting-title");
                 Assert.That(title.text, Is.EqualTo(BlockiverseLocalization.DisplayName(CraftingStation.BuildTable)));
-                journal.TogglePin();
+                string id = ItemId.StorageCrate.Value;
+                for (int frame = 0; frame < 12 && journal.Root.Q("bv-pin-" + id) == null; ++frame) yield return null;
+                Dispatch(journal.Root.Q<Button>("bv-pin-" + id), NavigationSubmitEvent.GetPooled());
                 Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.StorageCrate));
                 manager.World.SetBlock(table, BlockRegistry.Air);
                 var stale = sync.TrySubmitCraft(ItemId.StorageCrate, CraftingStation.BuildTable, out _);
@@ -797,11 +804,14 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(stale.CraftingFailureReason, Is.EqualTo(CraftingFailureReason.MissingStation));
                 Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(12));
                 yield return new WaitForSecondsRealtime(0.65f);
-                Assert.That(title.text, Is.EqualTo(BlockiverseLocalization.DisplayName(CraftingStation.None)));
-                Assert.That(journal.Root.Q<Button>("bv-craft").enabledSelf, Is.False);
+                Assert.That(title.text, Is.EqualTo("Pack"));
+                Assert.That(journal.Root.Q<Button>("bv-craft-" + id).style.display.value, Is.EqualTo(DisplayStyle.None));
                 manager.World.SetBlock(table, BlockRegistry.BuildTable);
                 yield return new WaitForSecondsRealtime(0.65f);
-                Assert.That(journal.TryCraftByOutput(ItemId.StorageCrate).Succeeded, Is.True);
+                var make = journal.Root.Q<Button>("bv-craft-" + id);
+                Assert.That(make.enabledSelf, Is.True);
+                Dispatch(make, NavigationSubmitEvent.GetPooled());
+                yield return null;
                 Assert.That(sync.RecipePin.HasPin, Is.False);
                 Assert.That(sync.LocalInventory.CountOf(ItemId.StorageCrate), Is.EqualTo(1));
                 menu.CloseCraftingScreen();

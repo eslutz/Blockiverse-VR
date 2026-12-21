@@ -95,25 +95,22 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                 return HotbarStripController.PinSummary(sync.LocalInventory, recipe, ItemRegistry.Default);
             }
 
-            crafting.SelectRecipe(0);
             Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.Zero);
-            crafting.TogglePin();
+            crafting.TogglePin(ItemId.WorkPlank);
             Assert.That(Summary(), Does.Contain(ItemRegistry.Default.Get(ItemId.BranchwoodLog).Name));
-            Assert.That(crafting.Root.Q<Button>("bv-craft").enabledSelf, Is.False);
-            crafting.CraftSelected();
+            Assert.That(crafting.CanCraft(ItemId.WorkPlank), Is.False);
+            Assert.That(crafting.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.False);
             Assert.That(sync.RecipePin.HasPin, Is.True);
 
-            crafting.SelectRecipe(4);
-            crafting.TogglePin();
+            crafting.TogglePin(ItemId.Glowwick);
             Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.Glowwick));
             Assert.That(Summary(), Is.Not.Empty);
-            crafting.SelectRecipe(0);
-            crafting.TogglePin();
+            crafting.TogglePin(ItemId.WorkPlank);
             sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
             crafting.Refresh();
             Assert.That(Summary(), Is.EqualTo(UiText.Get("ui.wrist.ready")));
-            Assert.That(crafting.Root.Q<Button>("bv-craft").enabledSelf, Is.True);
-            crafting.CraftSelected();
+            Assert.That(crafting.CanCraft(ItemId.WorkPlank), Is.True);
+            Assert.That(crafting.TryCraftByOutput(ItemId.WorkPlank).Succeeded, Is.True);
             Assert.That(sync.LocalInventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
             Assert.That(sync.RecipePin.HasPin, Is.False);
         }

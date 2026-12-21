@@ -69,6 +69,22 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
             yield return PointAndClick(inventory, inventory.Root.Q("bv-tab-craft"));
             yield return Until(() => craft.AcceptsInput, () => "Craft after Trigger on its tab");
+            yield return PointAndClick(craft, craft.Root.Q("bv-ready-only"));
+            var list = craft.Root.Q<ListView>("bv-recipes");
+            yield return Until(() => list.itemsSource.Count > 10 && list.Q<ScrollView>().verticalScroller.highValue > 0f,
+                () => "the full list of recipes to lay out");
+            var recipe = craft.VisibleRecipes[0].Output.ItemId;
+            yield return PointAndClick(craft, list.Q<Button>("bv-pin-" + recipe.Value));
+            Assert.That(player.Sync.RecipePin.PinnedOutputId, Is.EqualTo(recipe));
+            Assert.That(craft.VisibleRecipes[0].Output.ItemId, Is.EqualTo(recipe));
+
+            var turn = rig.ActiveTurnHand == player.PressingHand ? player.Device : other;
+            var axis = turn.GetChildControl<StickControl>("thumbstick");
+            var scroll = list.Q<ScrollView>();
+            InputState.Change(axis, Vector2.down);
+            yield return Until(() => scroll.scrollOffset.y > 30f, () => "the turn stick to scroll the list under either ray");
+            InputState.Change(axis, Vector2.zero);
+            Assert.That(rig.ScrollOwnsStick, Is.True);
             yield return PointAndClick(craft, craft.Root.Q("bv-tab-items"));
             yield return Until(() => inventory.AcceptsInput, () => "Items after Trigger on its tab");
             yield return PointAndClick(inventory, inventory.Root.Q("bv-close"));
@@ -79,7 +95,6 @@ namespace Blockiverse.Tests.PlayMode
 
             // The pose-free shortcut uses the same panel, collider, actions and dot.
             yield return Aim(player, idle, Vector3.back);
-            var turn = rig.ActiveTurnHand == player.PressingHand ? player.Device : other;
             var stick = turn.GetChildControl<ButtonControl>("thumbstickClicked");
             Press(stick);
             yield return null;

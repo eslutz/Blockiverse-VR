@@ -32,6 +32,19 @@ namespace Blockiverse.Editor
         // key → (english, translator comment)
         static readonly (string key, string english, string comment)[] Entries =
         {
+            ("ui.craft.all", "All", "Quest craft · all"),
+            ("ui.craft.hand", "Hand", "Quest craft · hand"),
+            ("ui.craft.table", "Table", "Quest craft · table"),
+            ("ui.craft.prep", "Prep", "Quest craft · prep"),
+            ("ui.craft.fire", "Fire", "Quest craft · fire"),
+            ("ui.craft.kiln", "Kiln", "Quest craft · kiln"),
+            ("ui.craft.forge", "Forge", "Quest craft · forge"),
+            ("ui.craft.ready", "Can make now", "Quest craft · ready"),
+            ("ui.craft.every", "All recipes", "Quest craft · every"),
+            ("ui.craft.at", "At {0}", "Quest craft · at"),
+            ("ui.craft.counts", "Materials  ·  Have / Need", "Quest craft · counts"),
+            ("ui.craft.none", "Nothing to make here yet. Turn off Can make now to see the materials you need.", "Quest craft · none"),
+            ("ui.craft.mend", "{0} · {1} {2}/1", "Quest craft · mend"),
             ("ui.pack.all", "All", "Quest pack · all"),
             ("ui.pack.amount", "Amount", "Quest pack · amount"),
             ("ui.pack.put_here", "Trigger to put here", "Quest pack · put here"),

@@ -3635,6 +3635,71 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433937621023
+  - m_Id: 43781549496025088
+    m_Key: ui.craft.all
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296000
+  - m_Id: 43781549537968128
+    m_Key: ui.craft.at
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296001
+  - m_Id: 43781549537968129
+    m_Key: ui.craft.counts
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296002
+  - m_Id: 43781549537968130
+    m_Key: ui.craft.every
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296003
+  - m_Id: 43781549537968131
+    m_Key: ui.craft.fire
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296004
+  - m_Id: 43781549537968132
+    m_Key: ui.craft.forge
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296005
+  - m_Id: 43781549537968133
+    m_Key: ui.craft.hand
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296006
+  - m_Id: 43781549537968134
+    m_Key: ui.craft.kiln
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296007
+  - m_Id: 43781549537968135
+    m_Key: ui.craft.mend
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296008
+  - m_Id: 43781549537968136
+    m_Key: ui.craft.none
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296009
+  - m_Id: 43781549537968137
+    m_Key: ui.craft.prep
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296010
+  - m_Id: 43781549537968138
+    m_Key: ui.craft.ready
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296011
+  - m_Id: 43781549537968139
+    m_Key: ui.craft.table
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434103296012
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -6542,3 +6607,55 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest value \xB7 survival command failure drop protected"
+    - rid: 7453110434103296000
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 all"
+    - rid: 7453110434103296001
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 at"
+    - rid: 7453110434103296002
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 counts"
+    - rid: 7453110434103296003
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 every"
+    - rid: 7453110434103296004
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 fire"
+    - rid: 7453110434103296005
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 forge"
+    - rid: 7453110434103296006
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 hand"
+    - rid: 7453110434103296007
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 kiln"
+    - rid: 7453110434103296008
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 mend"
+    - rid: 7453110434103296009
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 none"
+    - rid: 7453110434103296010
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 prep"
+    - rid: 7453110434103296011
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 ready"
+    - rid: 7453110434103296012
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest craft \xB7 table"

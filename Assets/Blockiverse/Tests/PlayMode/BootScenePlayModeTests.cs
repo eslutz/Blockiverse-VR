@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Survival;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -65,12 +66,18 @@ namespace Blockiverse.Tests.PlayMode
             // not an "opened" signal. It therefore holds nothing until it is shown.
             inventoryScreen.SetVisible(true, true);
 
-            AssertScreenRendersText(inventoryScreen, "Hotbar 1 /");
+            AssertScreenRendersText(inventoryScreen, "Belt 1 /");
             Assert.That(inventoryScreen.Root.Q<Label>("bv-slot-name").text, Is.Empty);
             Assert.That(inventoryScreen.Root.Q<Button>("bv-pack-slot-10"), Is.Not.Null);
+            inventoryScreen.SetVisible(false, false);
+            craftingScreen.SetVisible(true, true);
+            craftingScreen.Filter(CraftingStation.None, false);
+            for (int frame = 0; frame < 12 && craftingScreen.Root.Q("bv-pin-" + ItemId.WorkPlank.Value) == null; ++frame)
+                yield return null;
             AssertScreenRendersText(craftingScreen, "Work Plank");
-            AssertScreenRendersText(craftingScreen, "x6");
-            Assert.That(craftingScreen.Root.Q<Button>("bv-pin-recipe").text, Is.EqualTo("Pin"));
+            AssertScreenRendersText(craftingScreen, "×6");
+            Assert.That(craftingScreen.Root.Q<Button>("bv-pin-" + ItemId.WorkPlank.Value).text, Is.EqualTo("Pin"));
+            craftingScreen.SetVisible(false, false);
             Assert.That(hud.Root.Q("bv-vitals"), Is.Not.Null);
             Assert.That(hud.Root.Q("bv-meter-3"), Is.Not.Null);
             Assert.That(hud.Root.Q("bv-pin"), Is.Not.Null);

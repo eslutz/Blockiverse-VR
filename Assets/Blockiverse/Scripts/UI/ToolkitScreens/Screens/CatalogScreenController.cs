@@ -12,11 +12,7 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of BlockiverseCatalogBrowserPanel (matrix row 17): cycle through catalog
-    // categories, page through a 3x4 grid of the category's blocks, or search the whole catalog
-    // by display name. Picking an entry selects that block in the scene's CreativeHotbar — the
-    // same consumer the uGUI panel feeds, and the source CreativeInteractionController reads for
-    // placement. Entry picks use the hotbar's slot cue. The screen owns paging and visibility.
+    // Category arrows and search share a 3 x 4 grid. A pick goes straight to the Creative Belt.
     [UiToolkitScreen(MenuActions.CatalogScreen, "Assets/Blockiverse/UI/Documents/CatalogScreen.uxml",
         1000, 760, UiToolkitPlacementProfile.Menu)]
     public sealed class CatalogScreenController : UiToolkitScreenController
@@ -46,7 +42,7 @@ namespace Blockiverse.UI
         // active filter; the field itself stays the source of truth at Refresh time.
         string searchText = string.Empty;
 
-        Button categoryButton;
+        Button previousCategory, nextCategory;
         Label categoryValueLabel;
         TextField searchField;
         Button previousPageButton;
@@ -55,7 +51,6 @@ namespace Blockiverse.UI
         Button closeButton;
         readonly Button[] entryButtons = new Button[EntryCount];
 
-        EventCallback<ClickEvent> categoryClickCallback;
         EventCallback<ClickEvent> previousPageClickCallback;
         EventCallback<ClickEvent> nextPageClickCallback;
         EventCallback<ClickEvent> closeClickCallback;
@@ -83,7 +78,8 @@ namespace Blockiverse.UI
         {
             bool allFound = true;
 
-            categoryButton = Require<Button>(root, "bv-category", ref allFound);
+            previousCategory = Require<Button>(root, "bv-category-previous", ref allFound);
+            nextCategory = Require<Button>(root, "bv-category-next", ref allFound);
             categoryValueLabel = Require<Label>(root, "bv-category-value", ref allFound);
             searchField = Require<TextField>(root, "bv-search", ref allFound);
             previousPageButton = Require<Button>(root, "bv-page-previous", ref allFound);
@@ -115,11 +111,11 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
-            categoryClickCallback = _ => { PlayPageCue(); CycleCategory(); };
             previousPageClickCallback = _ => { PlayPageCue(); PreviousPage(); };
             nextPageClickCallback = _ => { PlayPageCue(); NextPage(); };
             closeClickCallback = _ => SubmitClose();
-            categoryButton?.RegisterCallback(categoryClickCallback);
+            if (previousCategory != null) previousCategory.clicked += PreviousCategory;
+            if (nextCategory != null) nextCategory.clicked += CycleCategory;
             previousPageButton?.RegisterCallback(previousPageClickCallback);
             nextPageButton?.RegisterCallback(nextPageClickCallback);
             closeButton?.RegisterCallback(closeClickCallback);
@@ -142,15 +138,14 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
-            if (categoryClickCallback != null)
-                categoryButton?.UnregisterCallback(categoryClickCallback);
+            if (previousCategory != null) previousCategory.clicked -= PreviousCategory;
+            if (nextCategory != null) nextCategory.clicked -= CycleCategory;
             if (previousPageClickCallback != null)
                 previousPageButton?.UnregisterCallback(previousPageClickCallback);
             if (nextPageClickCallback != null)
                 nextPageButton?.UnregisterCallback(nextPageClickCallback);
             if (closeClickCallback != null)
                 closeButton?.UnregisterCallback(closeClickCallback);
-            categoryClickCallback = null;
             previousPageClickCallback = null;
             nextPageClickCallback = null;
             closeClickCallback = null;
@@ -173,7 +168,7 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            categoryButton = null;
+            previousCategory = nextCategory = null;
             categoryValueLabel = null;
             searchField = null;
             previousPageButton = null;
@@ -187,9 +182,13 @@ namespace Blockiverse.UI
 
         // ── Public handler seams (also the click targets) ─────────────────────
 
-        public void CycleCategory()
+        public void CycleCategory() => StepCategory(1);
+        public void PreviousCategory() => StepCategory(-1);
+
+        void StepCategory(int direction)
         {
-            categoryIndex = (categoryIndex + 1) % Categories.Length;
+            PlayPageCue();
+            categoryIndex = (categoryIndex + direction + Categories.Length) % Categories.Length;
             pageIndex = 0;
             searchText = string.Empty;
             searchField?.SetValueWithoutNotify(string.Empty);
@@ -226,7 +225,7 @@ namespace Blockiverse.UI
             if (hotbar == null)
                 return;
 
-            hotbar.SelectBlock(pageBlocks[entryIndex]);
+            if (hotbar.SelectBlock(pageBlocks[entryIndex])) Refresh();
         }
 
         public void SubmitClose()
@@ -262,6 +261,8 @@ namespace Blockiverse.UI
                 // positions never reflow (the uGUI grid was absolutely positioned).
                 entry.style.visibility = hasEntry ? Visibility.Visible : Visibility.Hidden;
                 entry.text = hasEntry ? registry.Get(pageBlocks[i]).Name : string.Empty;
+                entry.EnableInClassList("hs-button--selected",
+                    hasEntry && hotbar != null && hotbar.SelectedBlockId == pageBlocks[i]);
             }
 
             bool searching = !string.IsNullOrWhiteSpace(CurrentSearchText());

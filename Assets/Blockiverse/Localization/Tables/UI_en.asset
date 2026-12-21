@@ -3026,6 +3026,60 @@ MonoBehaviour:
     m_Localized: Reserved for its owner
     m_Metadata:
       m_Items: []
+  - m_Id: 43781549496025088
+    m_Localized: All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968128
+    m_Localized: At {0}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43781549537968129
+    m_Localized: "Materials  \xB7  Have / Need"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968130
+    m_Localized: All recipes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968131
+    m_Localized: Fire
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968132
+    m_Localized: Forge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968133
+    m_Localized: Hand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968134
+    m_Localized: Kiln
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968135
+    m_Localized: "{0} \xB7 {1} {2}/1"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43781549537968136
+    m_Localized: Nothing to make here yet. Turn off Can make now to see the materials you need.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968137
+    m_Localized: Prep
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968138
+    m_Localized: Can make now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43781549537968139
+    m_Localized: Table
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -3089,3 +3143,5 @@ MonoBehaviour:
         - id: 43778899224379405
         - id: 43778899224379409
         - id: 43778899224379416
+        - id: 43781549537968128
+        - id: 43781549537968135
