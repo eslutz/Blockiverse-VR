@@ -159,7 +159,7 @@ namespace Blockiverse.WorldGen
             return world;
         }
 
-        static SurvivalResourceTuning CreateResourceTuning(int seed)
+        internal static SurvivalResourceTuning CreateResourceTuning(int seed)
         {
             return seed == EasterEggSeed
                 ? SurvivalResourceTuning.CreateResourceRich()
@@ -274,21 +274,24 @@ namespace Blockiverse.WorldGen
                 {
                     int surfaceY = surfaceHeights[SurfaceIndex(x, z)];
                     TerrainBiome biome = biomeMap[SurfaceIndex(x, z)];
-                    int subsoilDepth = 3 + (int)(Hash(settings.Seed, x, 0, z, salt: 999) % 4u);
+                    int subsoilDepth = SubsoilDepth(settings.Seed, x, z);
 
                     for (int y = 0; y <= surfaceY; y++)
                     {
-                        BlockId block = SelectTerrainBlock(y, surfaceY, subsoilDepth, biome, x, z);
+                        BlockId block = TerrainBlock(settings.Seed, y, surfaceY, subsoilDepth, biome, x, z);
                         world.SetBlock(new BlockPosition(x, y, z), block, trackChange: false);
                     }
 
-                    BlockId surfaceBlock = SelectSurfaceBlock(biome, x, z);
+                    BlockId surfaceBlock = SurfaceBlock(settings.Seed, biome, x, z);
                     world.SetBlock(new BlockPosition(x, surfaceY, z), surfaceBlock, trackChange: false);
                 }
             }
         }
 
-        BlockId SelectTerrainBlock(int y, int surfaceY, int subsoilDepth, TerrainBiome biome, int x, int z)
+        // Shared with FrontierGenerator: a column's fill is a pure function of the seed.
+        internal static int SubsoilDepth(int seed, int x, int z) => 3 + (int)(Hash(seed, x, 0, z, salt: 999) % 4u);
+
+        internal static BlockId TerrainBlock(int seed, int y, int surfaceY, int subsoilDepth, TerrainBiome biome, int x, int z)
         {
             // Canonical depth bands: Deepmantle bedrock, a Worldroot mantle above it, then the
             // stone column with low-frequency strata patches.
@@ -301,14 +304,14 @@ namespace Blockiverse.WorldGen
             if (y >= surfaceY - subsoilDepth)
                 return SelectSubsoilBlock(biome);
 
-            return SelectStoneBlock(y, x, z);
+            return StoneBlock(seed, y, x, z);
         }
 
         // Strata patches over the Graystone base, in 8³ cells so veins of slate/limestone/
         // granite/basalt read as coherent pockets rather than noise.
-        BlockId SelectStoneBlock(int y, int x, int z)
+        static BlockId StoneBlock(int seed, int y, int x, int z)
         {
-            uint roll = Hash(settings.Seed, x >> 3, y >> 3, z >> 3, salt: 2657) % 1000u;
+            uint roll = Hash(seed, x >> 3, y >> 3, z >> 3, salt: 2657) % 1000u;
 
             if (roll < 90)
                 return y < 64 ? BlockRegistry.DarkSlate : BlockRegistry.WhiteLimestone;
@@ -333,20 +336,20 @@ namespace Blockiverse.WorldGen
             };
         }
 
-        BlockId SelectSurfaceBlock(TerrainBiome biome, int x, int z)
+        internal static BlockId SurfaceBlock(int seed, TerrainBiome biome, int x, int z)
         {
             switch (biome)
             {
                 case TerrainBiome.Highlands:
                 {
                     // Scree patches over bare rock.
-                    uint roll = Hash(settings.Seed, x, 0, z, salt: 2741) % 100u;
+                    uint roll = Hash(seed, x, 0, z, salt: 2741) % 100u;
                     return roll < 15 ? BlockRegistry.ShingleGravel : BlockRegistry.Graystone;
                 }
                 case TerrainBiome.Tundra:
                 {
                     // Mostly snow-covered turf with packed-snow drifts and rare frostglass sheets.
-                    uint roll = Hash(settings.Seed, x, 0, z, salt: 2837) % 100u;
+                    uint roll = Hash(seed, x, 0, z, salt: 2837) % 100u;
                     if (roll < 35) return BlockRegistry.Snowpack;
                     if (roll < 41) return BlockRegistry.Frostglass;
                     return BlockRegistry.SnowcapTurf;
@@ -360,7 +363,7 @@ namespace Blockiverse.WorldGen
                 case TerrainBiome.Wetland:
                 {
                     // Silt flats threaded through the wet ground.
-                    uint roll = Hash(settings.Seed, x, 0, z, salt: 2903) % 100u;
+                    uint roll = Hash(seed, x, 0, z, salt: 2903) % 100u;
                     return roll < 40 ? BlockRegistry.RiverSilt : BlockRegistry.Claybed;
                 }
                 default:
@@ -912,7 +915,7 @@ namespace Blockiverse.WorldGen
         BlockId SpawnSurface(TerrainBiome biome, int x, int z)
         {
             // Keep the local material and its footstep sound without putting ice under a new player.
-            BlockId surface = SelectSurfaceBlock(biome, x, z);
+            BlockId surface = SurfaceBlock(settings.Seed, biome, x, z);
             return surface == BlockRegistry.Frostglass ? BlockRegistry.SnowcapTurf : surface;
         }
 

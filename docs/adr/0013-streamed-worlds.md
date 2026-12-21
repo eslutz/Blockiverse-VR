@@ -42,5 +42,5 @@ Replace fixed-size worlds with streamed worlds, in this order. Each step lands w
 | Step | State |
 | --- | --- |
 | 1. Chunked storage | Done: 16³ palette chunks behind the unchanged API, identical `CollectBlockPositions` order |
-| 2. Frontier generator | Next |
+| 2. Frontier generator | Done: `FrontierGenerator` builds a chunk column from the seed. Underground it matches the core block for block; trees are planted per chunk; structures, plants and ground cover stay in the core |
 | 3–8 | Not started |

@@ -15,7 +15,7 @@ namespace Blockiverse.WorldGen
         const int ShuffleSalt = 5749;
         const int MaxSpacing = 12;
 
-        static (int min, int max, int spacing) Profile(TerrainBiome biome) => biome switch
+        internal static (int min, int max, int spacing) Profile(TerrainBiome biome) => biome switch
         {
             TerrainBiome.Meadow => (2, 5, 6),
             TerrainBiome.Pinewild => (8, 16, 5),
