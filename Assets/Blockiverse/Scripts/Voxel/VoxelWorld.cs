@@ -520,6 +520,25 @@ namespace Blockiverse.Voxel
 
         public bool HasBlockChange(BlockPosition position) => changedBlocks.ContainsKey(position);
 
+        /// <summary>The block a position holds as far as this world knows without loading it: the
+        /// live block when loaded, otherwise its recorded edit. False for an unloaded cell nobody
+        /// edited (ADR 0013), whose block only regeneration can tell.</summary>
+        public bool TryGetKnownBlock(BlockPosition position, out BlockId block)
+        {
+            if (Contains(position))
+            {
+                block = GetBlock(position);
+                return true;
+            }
+            if (changedBlocks.TryGetValue(position, out var change) && change.NewBlock != UnknownBlock)
+            {
+                block = change.NewBlock;
+                return true;
+            }
+            block = BlockRegistry.Air;
+            return false;
+        }
+
         public void ClearChangedBlocks()
         {
             changedBlocks.Clear();

@@ -777,7 +777,9 @@ namespace Blockiverse.Gameplay
                 // a death cache even if the old writer omitted its empty slots.
                 var slots = items as IReadOnlyList<ItemStack> ??
                     (items != null ? new List<ItemStack>(items) : Array.Empty<ItemStack>());
-                BlockId block = World != null && World.Contains(position) ? World.GetBlock(position) : BlockRegistry.Air;
+                // ADR 0013: a frontier container's column is not loaded yet, but every frontier
+                // container was placed by a player, so its block is in the recorded edits.
+                BlockId block = World != null && World.TryGetKnownBlock(position, out BlockId known) ? known : BlockRegistry.Air;
                 int capacity = ContainerInventoryStore.SlotCountFor(block);
                 if (capacity == 0)
                     capacity = ContainerInventoryStore.DefaultContainerSlotCount;

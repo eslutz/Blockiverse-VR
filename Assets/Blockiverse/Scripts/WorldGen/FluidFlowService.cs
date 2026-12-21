@@ -152,6 +152,7 @@ namespace Blockiverse.WorldGen
         {
             var cells = new List<BlockPosition>();
             world.CollectColumnBlockPositions(chunkX, chunkZ, FluidIds, cells);
+            WakeFrontierBorder(world, chunkX, chunkZ);
             if (cells.Count == 0) return;
             var sources = new List<BlockPosition>();
             var flowCells = new List<BlockPosition>();
@@ -168,6 +169,28 @@ namespace Blockiverse.WorldGen
             Reconstruct(world, sources, flowCells, queue);
             foreach (BlockPosition cell in flowCells)
                 world.NotifyFlowLevelChanged(cell);
+        }
+
+        // A fluid cell next to an unloaded column treats it as closed and goes dormant. When the
+        // column loads, wake the fluid along its frontier neighbours' facing edges so a stream
+        // that can now enter it does. Core cells stay asleep: the seam is a wall (SimSees).
+        void WakeFrontierBorder(VoxelWorld world, int chunkX, int chunkZ)
+        {
+            const int Edge = 16;
+            int x0 = chunkX * Edge, z0 = chunkZ * Edge;
+            for (int i = 0; i < Edge; i++)
+            for (int y = 0; y < world.Bounds.Height; y++)
+            {
+                WakeBorderCell(world, new BlockPosition(x0 - 1, y, z0 + i));
+                WakeBorderCell(world, new BlockPosition(x0 + Edge, y, z0 + i));
+                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 - 1));
+                WakeBorderCell(world, new BlockPosition(x0 + i, y, z0 + Edge));
+            }
+        }
+
+        void WakeBorderCell(VoxelWorld world, BlockPosition cell)
+        {
+            if (!world.Bounds.Contains(cell)) Activate(world, cell);
         }
 
         void Reconstruct(VoxelWorld world, List<BlockPosition> sources, List<BlockPosition> flowCells,
@@ -354,7 +377,8 @@ namespace Blockiverse.WorldGen
 
             void TryDetach(BlockPosition next)
             {
-                if (!flowLevels.TryGetValue(next, out int level) ||
+                // A cached level can outlive its column (ADR 0013); an unloaded cell is paused.
+                if (!flowLevels.TryGetValue(next, out int level) || !Reach(world, next) ||
                     world.GetBlock(next) != FluidBlocks.FlowOf(family) ||
                     HasSupport(world, family, next, level)) return;
                 flowLevels.Remove(next);

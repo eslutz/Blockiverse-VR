@@ -248,5 +248,75 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(edits.Fill(world, new BlockPosition(-1, 10, 15), new BlockPosition(0, 10, 16), BlockRegistry.MeadowTurf),
                 Is.EqualTo(WorldEditResult.Success));
         }
+
+        [Test]
+        public void ASourceBesideALoadingColumnWakesAndFlowsIntoIt()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // A source at the east edge of column (-1, 0), walled in on every side but the west,
+            // where column (-2, 0) is not loaded yet.
+            var source = new BlockPosition(-16, 20, 8);
+            foreach (var wall in new[] { new BlockPosition(-16, 19, 8), new BlockPosition(-15, 20, 8),
+                         new BlockPosition(-16, 20, 7), new BlockPosition(-16, 20, 9) })
+                world.SetBlock(wall, BlockRegistry.MeadowTurf, trackChange: false);
+            world.SetBlock(source, BlockRegistry.Freshwater, trackChange: false);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 50; tick += 5) fluid.Tick(world, tick);
+            Assert.That(fluid.ActiveCellCount, Is.EqualTo(0), "dormant against the unloaded column");
+
+            // The column loads silently (no change events), as streaming does.
+            world.LoadFrontierColumn(-2, 0);
+            var west = new BlockPosition(-17, 20, 8);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            for (long tick = 55; tick <= 150; tick += 5) fluid.Tick(world, tick);
+            Assert.That(FluidBlocks.IsFluid(world.GetBlock(west)), Is.True, "loading the column wakes it");
+        }
+
+        [Test]
+        public void DrainingBesideAnUnloadedColumnDoesNotReadIt()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            world.LoadFrontierColumn(-2, 0);
+            for (int x = -32; x < 0; x++)
+            for (int z = 0; z < 16; z++)
+                world.SetBlock(new BlockPosition(x, 19, z), BlockRegistry.MeadowTurf, trackChange: false);
+            var source = new BlockPosition(-14, 20, 8);
+            world.SetBlock(source, BlockRegistry.Freshwater, trackChange: false);
+
+            var fluid = new FluidFlowService();
+            fluid.Configure(world, Seed);
+            fluid.TrackFrontierColumn(world, -1, 0);
+            fluid.TrackFrontierColumn(world, -2, 0);
+            world.BlockChanged += c => fluid.OnBlockChanged(world, c);
+            for (long tick = 5; tick <= 200; tick += 5) fluid.Tick(world, tick);
+            Assert.That(FluidBlocks.IsFluid(world.GetBlock(new BlockPosition(-17, 20, 8))), Is.True,
+                "the stream crosses into column (-2, 0)");
+
+            // The far column unloads with cached levels; then the source is taken away.
+            world.UnloadFrontierColumn(-2, 0);
+            Assert.DoesNotThrow(() =>
+            {
+                world.SetBlock(source, BlockRegistry.Air);
+                for (long tick = 205; tick <= 400; tick += 5) fluid.Tick(world, tick);
+            });
+        }
+
+        [Test]
+        public void AnUnloadedContainerIsKnownByItsRecordedBlock()
+        {
+            var world = CoreWorld();
+            var basket = new BlockPosition(-8, 20, 8);
+            world.RecordUnloadedChange(basket, BlockRegistry.ReedBasket);
+            Assert.That(world.TryGetKnownBlock(basket, out var block), Is.True);
+            Assert.That(block, Is.EqualTo(BlockRegistry.ReedBasket));
+            Assert.That(ContainerInventoryStore.SlotCountFor(block), Is.EqualTo(8));
+            Assert.That(world.TryGetKnownBlock(new BlockPosition(-8, 21, 8), out _), Is.False);
+        }
     }
 }

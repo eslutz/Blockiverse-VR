@@ -994,5 +994,36 @@ namespace Blockiverse.Tests.EditMode
                 Object.DestroyImmediate(host);
             }
         }
+
+        [Test]
+        public void AFrontierColumnsRestoredEmittersGetRuntimeLights()
+        {
+            // ADR 0013: saved edits reapply without BlockChanged, so the column hook indexes them.
+            BlockRegistry registry = BlockRegistry.CreateDefault();
+            var world = new VoxelWorld(new WorldBounds(32, 32, 32), chunkSize: 16, seed: 7);
+            var host = new GameObject("Frontier Glowwick Light Manager");
+            try
+            {
+                GlowwickLightManager manager = host.AddComponent<GlowwickLightManager>();
+                manager.Configure(world, registry);
+                var lamp = new BlockPosition(-8, 10, 8);
+                world.RecordUnloadedChange(lamp, BlockRegistry.Glowwick);
+                world.LoadFrontierColumn(-1, 0);
+                world.ReapplyChanges(-1, 0);
+                Assert.That(manager.IsTrackingEmitter(lamp), Is.False, "no event announced it");
+
+                manager.LoadColumn(-1, 0);
+                Assert.That(manager.IsTrackingEmitter(lamp), Is.True);
+
+                manager.UnloadColumn(-1, 0);
+                world.UnloadFrontierColumn(-1, 0);
+                Assert.That(manager.IsTrackingEmitter(lamp), Is.False);
+                Assert.That(manager.TryGetLight(lamp, out _), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
     }
 }

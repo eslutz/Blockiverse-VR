@@ -320,10 +320,14 @@ namespace Blockiverse.Gameplay
         {
             if (worldRenderer != null)
                 worldRenderer.FrontierColumnLoaded(chunkX, chunkZ);
+            if (glowwickLightManager != null)
+                glowwickLightManager.LoadColumn(chunkX, chunkZ);
         }
 
         public void FrontierColumnUnloaded(int chunkX, int chunkZ)
         {
+            if (glowwickLightManager != null)
+                glowwickLightManager.UnloadColumn(chunkX, chunkZ);
             if (worldRenderer != null)
                 worldRenderer.FrontierColumnUnloaded(chunkX, chunkZ);
         }

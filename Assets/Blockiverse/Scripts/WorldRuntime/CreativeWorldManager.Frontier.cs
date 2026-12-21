@@ -71,7 +71,15 @@ namespace Blockiverse.Gameplay
             farmingService?.TrackFrontierColumn(World, chunkX, chunkZ);
             vegetationService?.TrackFrontierColumn(World, chunkX, chunkZ);
             fluidFlowService?.TrackFrontierColumn(World, chunkX, chunkZ);
+            FrontierColumnReady?.Invoke(chunkX, chunkZ);
         }
+
+        /// <summary>A frontier column has loaded with its saved edits reapplied. Those edits
+        /// arrive without BlockChanged, so anything indexing blocks by event rescans it here.</summary>
+        public event System.Action<int, int> FrontierColumnReady;
+
+        /// <summary>A frontier column is about to stop being readable.</summary>
+        public event System.Action<int, int> FrontierColumnReleased;
 
         void OnFrontierColumnUnloaded(int chunkX, int chunkZ)
         {
@@ -79,6 +87,7 @@ namespace Blockiverse.Gameplay
             SkyLight?.UnloadColumn(chunkX, chunkZ);
             emitters?.UnloadColumn(chunkX, chunkZ);
             Presentation?.FrontierColumnUnloaded(chunkX, chunkZ);
+            FrontierColumnReleased?.Invoke(chunkX, chunkZ);
         }
 
         readonly List<Vector3> frontierHeads = new();
