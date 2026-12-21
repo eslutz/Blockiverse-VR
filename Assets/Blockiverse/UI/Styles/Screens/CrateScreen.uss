@@ -1,54 +1,23 @@
-.hs-screen__header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.crate-pager {
-    flex-direction: row;
-    align-items: center;
-    display: none;
-}
-
-.crate-page {
-    min-width: 76px;
-}
-
-.crate-page-label {
-    min-width: 142px;
-    -unity-text-align: middle-center;
-}
-
-.crate-grid {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: center;
-    flex-grow: 1;
-}
-
-.hs-slot.crate-slot {
-    width: 106px;
-    height: 106px;
-    border-radius: 53px;
-    margin: 10px 16px;
-}
-
-.crate-deposit {
-    margin-left: var(--hs-space-3);
+.crate-list {
+    height: 288px;
+    flex-grow: 0;
     flex-shrink: 0;
+    margin: 0 -15px 0 0;
 }
-
-.crate-status {
-    flex-grow: 1;
-    flex-shrink: 1;
-    white-space: normal;
+.crate-list .unity-scroll-view__vertical-scroller {
+    width: 12px;
+    min-width: 12px;
+    margin: 0;
+    padding: 0;
 }
-
-.crate-instructions {
+.crate-list .unity-scroll-view__vertical-scroller .unity-base-slider__dragger {
+    width: 10px;
+}
+.crate-divider {
+    border-top-width: 2px;
+    border-color: var(--hs-line);
+}
+.crate-footer {
+    height: 38px;
     justify-content: center;
-    height: 54px;
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
 }

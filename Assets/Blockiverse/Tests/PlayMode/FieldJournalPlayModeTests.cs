@@ -345,14 +345,16 @@ namespace Blockiverse.Tests.PlayMode
                         "The belt retained the closed menu's ray highlight.");
                     var wear = bag.Root.Q<Label>("bv-item-count");
                     Assert.That(wear.text, Is.EqualTo("Durability 90 / 90"));
-                    Assert.That(InPanel(wear, bag.Root).Overlaps(InPanel(bag.Root.Q("bv-hold-use"), bag.Root)), Is.False);
+                Assert.That(InPanel(wear, bag.Root).Overlaps(InPanel(bag.Root.Q("bv-drop-one"), bag.Root)), Is.False);
+                VerifyPackGrid(bag.Root, "bv-slot-");
                     CapturePanel(theme + "-Inventory", bag);
-                    bag.ClickSlot(InventoryScreenController.SlotElementCount);
+                bag.ClickSlot(Inventory.DefaultHotbarSlotCount);
                     var source = bag.Root.Q("bv-pack-slot-1");
                     Dispatch(source, PointerEnterEvent.GetPooled());
-                    Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.StoutPole).Name));
+                Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Does.StartWith(ItemRegistry.Default.Get(ItemId.StoutPole).Name));
+                Assert.That(bag.Root.Q<Label>("bv-slot-name").text, Does.Contain("Move to Belt"));
                     yield return null;
-                    CapturePanel(theme + "-Swap", bag);
+                CapturePanel(theme + "-PackSelect", bag);
                     Dispatch(source, PointerLeaveEvent.GetPooled());
                     var belt = bag.Root.Q("bv-slot-6");
                     Dispatch(belt, PointerEnterEvent.GetPooled());
@@ -943,6 +945,97 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DualPurposeStacksGoOnlyToTheChosenWellAtTheChosenAmount()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            var manager = Find<CreativeWorldManager>();
+            var sync = Find<MultiplayerSurvivalSync>();
+            var panel = Find<StationScreenController>();
+            var head = new GameObject("Station user");
+            try
+            {
+                menu.EnterGameplay();
+                manager.SetGameMode(WorldGameMode.Survival);
+                sync.SetMode(PlayerModeState.Survival);
+                sync.ConfigureLocalTrackedHead(head.transform);
+                int x = 4;
+                foreach (var (block, station, item) in new[]
+                {
+                    (BlockRegistry.ClayKiln, CraftingStation.ClayKiln, ItemId.ResinKnot),
+                    (BlockRegistry.BellowsForge, CraftingStation.BellowsForge, ItemId.Embercoal)
+                })
+                {
+                    var at = new BlockPosition(x++, manager.World.Bounds.Height - 3, 5);
+                    manager.World.SetBlock(at, block);
+                    head.transform.position = new Vector3(at.X + .5f, at.Y + 1, 4);
+                    var inventory = new Inventory();
+                    inventory.SetSlot(0, new ItemStack(item, 15));
+                    inventory.SetSlot(43, new ItemStack(item, 15));
+                    sync.RestoreLocalInventory(inventory, 0);
+                    Assert.That(sync.TrySubmitUse(at, default, out _).Accepted, Is.True);
+                    yield return null;
+                    yield return null;
+                    var model = sync.GetOrCreateStationModel(at, station);
+                    var root = panel.Root;
+                    var source = root.Q("bv-pack-slot-34");
+                    var fuel = root.Q("bv-station-fuel");
+                    var input = root.Q("bv-station-input-1");
+                    Assert.That(root.Q("bv-amount-all").ClassListContains("hs-button--selected"), Is.True);
+                    Dispatch(source, ClickEvent.GetPooled());
+                    Assert.That(model.GetInput(0).IsEmpty && model.Fuel.IsEmpty, Is.True);
+                    Assert.That(input.ClassListContains("pack-slot--destination"), Is.True);
+                    Assert.That(fuel.ClassListContains("pack-slot--destination"), Is.True);
+                    yield return null;
+                    CapturePanel("Choice-" + station, panel);
+                    Dispatch(root.Q("bv-station-title"), ClickEvent.GetPooled());
+                    Assert.That(input.ClassListContains("pack-slot--destination"), Is.False);
+                    Dispatch(root.Q("bv-amount-ten"), NavigationSubmitEvent.GetPooled());
+                    Dispatch(source, ClickEvent.GetPooled());
+                    Dispatch(fuel, ClickEvent.GetPooled());
+                    Assert.That(model.Fuel.Count, Is.EqualTo(10));
+                    Assert.That(sync.LocalInventory.GetSlot(43).Count, Is.EqualTo(5));
+                    Assert.That(sync.EquippedItem.Count, Is.EqualTo(15));
+                    Dispatch(root.Q("bv-amount-one"), NavigationSubmitEvent.GetPooled());
+                    Dispatch(source, ClickEvent.GetPooled());
+                    Dispatch(input, ClickEvent.GetPooled());
+                    Assert.That(model.GetInput(0), Is.EqualTo(new ItemStack(item, 1)));
+                    Assert.That(sync.LocalInventory.GetSlot(43).Count, Is.EqualTo(4));
+                    Dispatch(input, ClickEvent.GetPooled());
+                    Dispatch(fuel, ClickEvent.GetPooled());
+                    Assert.That(model.GetInput(0).IsEmpty && model.Fuel.IsEmpty, Is.True);
+                    Assert.That(sync.LocalInventory.CountOf(item), Is.EqualTo(30));
+                    menu.CloseStationCrateScreen();
+                    yield return null;
+                }
+            }
+            finally
+            {
+                menu.ShowTitleScreen();
+                sync.ConfigureLocalTrackedHead(null);
+                Object.Destroy(head);
+            }
+        }
+
+        static void VerifyPackGrid(VisualElement root, string belt)
+        {
+            var first = InPanel(root.Q("bv-pack-slot-1"), root);
+            var next = InPanel(root.Q("bv-pack-slot-2"), root);
+            var last = InPanel(root.Q("bv-pack-slot-34"), root);
+            var beltFirst = InPanel(root.Q(belt + "1"), root);
+            var beltLast = InPanel(root.Q(belt + "10"), root);
+            Assert.That(first.width, Is.EqualTo(84f).Within(1));
+            Assert.That(first.height, Is.EqualTo(84f).Within(1));
+            Assert.That(next.xMin - first.xMax, Is.EqualTo(12f).Within(1));
+            Assert.That(last.yMin - first.yMin, Is.EqualTo(288f).Within(1));
+            Assert.That(last.yMax, Is.LessThan(beltFirst.yMin));
+            Assert.That(beltLast.xMax, Is.LessThanOrEqualTo(root.layout.width));
+            Assert.That(beltLast.yMax, Is.LessThan(root.layout.height));
+            Assert.That(beltLast.xMin - beltFirst.xMin, Is.EqualTo(9 * 96f).Within(1));
+        }
+
+        [UnityTest]
         public IEnumerator UsingWorldStorageRoutesTheLiveScreenAndReleasesItsModel()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
@@ -973,7 +1066,7 @@ namespace Blockiverse.Tests.PlayMode
                 sync.ConfigureLocalTrackedHead(tracked.transform);
                 manager.World.SetBlock(target, BlockRegistry.StorageCrate);
                 manager.World.SetBlock(other, BlockRegistry.ClayKiln);
-                var cache = new Inventory(ItemRegistry.Default, Inventory.DefaultSlotCount, 0);
+            var cache = new Inventory(ItemRegistry.Default, ContainerInventoryStore.DefaultContainerSlotCount, 0);
                 manager.GetOrCreateContainerStore().Set(target, cache);
                 var held = new ItemStack(ItemId.ClayLump, 2);
                 var last = ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe).WithDurability(2);
@@ -983,7 +1076,7 @@ namespace Blockiverse.Tests.PlayMode
                     string theme = dark ? "Dark" : "Light";
                     cache.SetSlot(cache.SlotCount - 1, last);
                     var supplies = new Inventory(ItemRegistry.Default);
-                    supplies.SetSlot(0, held);
+                    supplies.SetSlot(43, held);
                     supplies.SetSlot(2, new ItemStack(ItemId.Embercoal, 2));
                     sync.RestoreLocalInventory(supplies, 2);
                     SurvivalCommandResult opened = sync.TrySubmitUse(target, other, out _);
@@ -996,31 +1089,27 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     Assert.That(menu.IsActiveScreen(MenuActions.StationCrateScreen) && crate.IsOpenAt(target), Is.True);
                     Assert.That(crate.IsVisible && crate.AcceptsInput && !BlockiverseRuntimeState.AllowWorldInput, Is.True);
-                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Storage"));
-                    Assert.That(crate.Root.Q("bv-page-row").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo(BlockRegistry.Default.Get(BlockRegistry.StorageCrate).Name));
+                    Assert.That(crate.Root.Q("bv-page-row"), Is.Null);
                     Assert.That(crate.Root.Q("bv-transfer-slot-3").ClassListContains("hs-button--selected"), Is.True);
-                    Dispatch(crate.Root.Q("bv-transfer-slot-1"), ClickEvent.GetPooled());
-                    Assert.That(sync.EquippedItem, Is.EqualTo(held));
-                    Assert.That(crate.Root.Q("bv-transfer-slot-1").ClassListContains("hs-button--selected"), Is.True);
-                    Dispatch(crate.Root.Q<Button>("bv-deposit"), ClickEvent.GetPooled());
+                    VerifyPackGrid(crate.Root, "bv-transfer-slot-");
+                    Dispatch(crate.Root.Q("bv-pack-slot-34"), ClickEvent.GetPooled());
+                    Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);
                     Assert.That(cache.GetSlot(0), Is.EqualTo(held));
-                    Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                    Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(2));
+                    Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.Embercoal));
                     Assert.That(sync.SharedCrateInventory.GetSlot(0).IsEmpty, Is.True);
                     Dispatch(crate.Root.Q("bv-crate-slot-1"), PointerEnterEvent.GetPooled());
                     Assert.That(crate.Root.Q<Label>("bv-slot-name").text, Is.Not.Empty);
-                    for (int page = 0; page < 3; page++)
-                        Dispatch(crate.Root.Q("bv-page-next"), ClickEvent.GetPooled());
+                    Dispatch(crate.Root.Q("bv-crate-slot-1"), PointerLeaveEvent.GetPooled());
                     yield return null;
-                    yield return null;
-                    Assert.That(crate.Root.Q<Label>("bv-slot-name").text, Is.Empty);
-                    Assert.That(crate.Root.Q<Button>("bv-page-next").enabledSelf, Is.False);
-                    Assert.That(crate.Root.Q<Button>("bv-crate-slot-9").resolvedStyle.visibility, Is.EqualTo(Visibility.Hidden));
-                    Assert.That(InPanel(crate.Root.Q("bv-page-row"), crate.Root)
-                        .Overlaps(InPanel(crate.Root.Q("bv-close"), crate.Root)), Is.False);
+                    var lastBox = InPanel(crate.Root.Q("bv-crate-slot-24"), crate.Root);
+                    Assert.That(lastBox.yMax, Is.LessThanOrEqualTo(InPanel(crate.Root.Q("bv-store"), crate.Root).yMin));
+                    Assert.That(crate.Root.Q<ScrollView>("bv-storage-list").verticalScroller.highValue, Is.LessThanOrEqualTo(1f));
                     CapturePanel(theme + "-Storage", crate);
-                    Dispatch(crate.Root.Q("bv-crate-slot-8"), ClickEvent.GetPooled());
+                    Dispatch(crate.Root.Q("bv-crate-slot-24"), ClickEvent.GetPooled());
                     Assert.That(cache.GetSlot(cache.SlotCount - 1).IsEmpty, Is.True);
-                    Assert.That(sync.EquippedItem, Is.EqualTo(last));
+                    Assert.That(sync.LocalInventory.GetSlot(0), Is.EqualTo(last));
                     Dispatch(crate.Root.Q("bv-close"), ClickEvent.GetPooled());
                     Assert.That(crate.IsOpenAt(target), Is.False);
                     Assert.That(sync.TrySubmitContainerWithdraw(target, 0, held, out _).Accepted, Is.False);
@@ -1029,10 +1118,11 @@ namespace Blockiverse.Tests.PlayMode
                     menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                     yield return null;
                     Assert.That(crate.Root.Q<Label>("bv-title").text, Is.EqualTo("Shared Crate"));
-                    Assert.That(crate.Root.Q("bv-page-row").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    Assert.That(crate.Root.Q("bv-crate-slot-13").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                     menu.CloseStationCrateScreen();
 
                     sync.LocalInventory.SetSlot(0, ItemStack.Empty);
+                    sync.SetSelectedHotbarSlot(0);
                     Assert.That(sync.TrySubmitUse(target, other, out _).Accepted, Is.True);
                     Dispatch(crate.Root.Q("bv-crate-slot-1"), ClickEvent.GetPooled());
                     Assert.That(sync.EquippedItem, Is.EqualTo(held));
@@ -1040,46 +1130,47 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(sync.TrySubmitUse(other, target, out _).Accepted, Is.True);
                     yield return null;
                     Assert.That(station.IsVisible && station.IsOpenAt(other) && station.AcceptsInput, Is.True);
-                    Dispatch(station.Root.Q("bv-station-add-input"), ClickEvent.GetPooled());
-                    Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
-                    Dispatch(station.Root.Q("bv-station-withdraw-input"), ClickEvent.GetPooled());
+                    VerifyPackGrid(station.Root, "bv-transfer-slot-");
+                    Dispatch(station.Root.Q("bv-transfer-slot-1"), ClickEvent.GetPooled());
+                    Assert.That(sync.EquippedItem.IsEmpty, Is.True, "Default amount transfers the whole stack.");
+                    Dispatch(station.Root.Q("bv-station-input-1"), ClickEvent.GetPooled());
                     Assert.That(sync.EquippedItem, Is.EqualTo(held));
                     // Identical IDs with distinct contents must respect the pointed input slot.
                     var tagged = new Inventory();
-                    tagged.SetSlot(0, new ItemStack(ItemId.WorkPlank, 1, ItemId.ClayLump));
-                    tagged.SetSlot(1, new ItemStack(ItemId.WorkPlank, 1, ItemId.StoneRubble));
+                    tagged.SetSlot(0, new ItemStack(ItemId.ClayLump, 1, ItemId.WorkPlank));
+                    tagged.SetSlot(1, new ItemStack(ItemId.ClayLump, 1, ItemId.StoneRubble));
                     sync.RestoreLocalInventory(tagged, 0);
-                    Dispatch(station.Root.Q("bv-station-add-input"), ClickEvent.GetPooled());
                     Dispatch(station.Root.Q("bv-transfer-slot-2"), ClickEvent.GetPooled());
-                    Dispatch(station.Root.Q("bv-station-add-input"), ClickEvent.GetPooled());
-                    Dispatch(station.Root.Q("bv-station-input-2"), ClickEvent.GetPooled());
+                    Assert.That(sync.EquippedItem, Is.EqualTo(tagged.GetSlot(0)), "Same item, different stack.");
+                    Dispatch(station.Root.Q("bv-transfer-slot-1"), ClickEvent.GetPooled());
+                    Dispatch(station.Root.Q("bv-station-input-1"), ClickEvent.GetPooled());
                     Assert.That(sync.LocalInventory.GetSlot(0), Is.EqualTo(tagged.GetSlot(1)));
-                    Dispatch(station.Root.Q("bv-station-withdraw-input"), ClickEvent.GetPooled());
+                    Dispatch(station.Root.Q("bv-station-input-2"), ClickEvent.GetPooled());
                     Assert.That(sync.LocalInventory.GetSlot(1), Is.EqualTo(tagged.GetSlot(0)));
                     SeedSlots(supplies);
                     supplies.SetSlot(0, new ItemStack(ItemId.ClearpaneGlass, 2));
                     supplies.SetSlot(1, new ItemStack(ItemId.PaletinBar, 3));
                     supplies.SetSlot(2, new ItemStack(ItemId.Embercoal, 2));
                     sync.RestoreLocalInventory(supplies, 0);
+                    Dispatch(station.Root.Q("bv-amount-one"), NavigationSubmitEvent.GetPooled());
+                    Assert.That(station.Root.Q("bv-amount-one").ClassListContains("hs-button--selected"), Is.True);
                     for (int slot = 1; slot <= 3; slot++)
                     {
                         var button = station.Root.Q<Button>("bv-transfer-slot-" + slot);
                         Dispatch(button, PointerEnterEvent.GetPooled());
                         Assert.That(station.Root.Q<Label>("bv-slot-name").text,
-                            Is.EqualTo(ItemRegistry.Default.Get(supplies.GetSlot(slot - 1).ItemId).Name));
+                            Does.StartWith(ItemRegistry.Default.Get(supplies.GetSlot(slot - 1).ItemId).Name));
                         Dispatch(button, ClickEvent.GetPooled());
                         Dispatch(button, PointerLeaveEvent.GetPooled());
-                        Assert.That(button.ClassListContains("hs-button--selected"), Is.True);
+                        Assert.That(button.ClassListContains("hs-button--selected"), Is.EqualTo(slot == 1));
                         Assert.That(station.Root.Q<Label>("bv-slot-name").text, Is.Empty);
-                        Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(slot - 1));
-                        string action = slot < 3 ? "bv-station-add-input" : "bv-station-add-fuel";
-                        Dispatch(station.Root.Q(action), ClickEvent.GetPooled());
-                        Assert.That(sync.EquippedItem.Count, Is.EqualTo(supplies.GetSlot(slot - 1).Count - 1));
+                        Assert.That(sync.SelectedHotbarSlotIndex, Is.Zero);
+                        Assert.That(sync.LocalInventory.GetSlot(slot - 1).Count, Is.EqualTo(supplies.GetSlot(slot - 1).Count - 1));
                         if (slot == 2)
                         {
                             Dispatch(station.Root.Q("bv-station-input-2"), ClickEvent.GetPooled());
-                            Assert.That(sync.EquippedItem.Count, Is.EqualTo(3));
-                            Dispatch(station.Root.Q(action), ClickEvent.GetPooled());
+                            Assert.That(sync.LocalInventory.GetSlot(1).Count, Is.EqualTo(3));
+                            Dispatch(button, ClickEvent.GetPooled());
                         }
                     }
                     sync.TickStations(SmeltingModel.TicksPerSecond * 5);
@@ -1093,15 +1184,15 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.MirrorPane));
                     Assert.That(station.Root.Q("bv-station-progress").style.width.value.value, Is.InRange(40f, 69f));
                     Assert.That(station.Root.Q<Label>("bv-station-progress-label").text, Does.Contain("Smelting"));
-                    Assert.That(station.Root.Q<Button>("bv-station-collect").enabledSelf, Is.False);
+                    Assert.That(station.Root.Q<Button>("bv-station-output").enabledSelf, Is.False);
                     CapturePanel(theme + "-MirrorPane", station);
                     sync.TickStations(12 * SmeltingModel.TicksPerSecond);
                     yield return null;
                     Assert.That(station.Root.Q("bv-station-progress").style.width.value.value, Is.EqualTo(100));
-                    Assert.That(station.Root.Q<Button>("bv-station-collect").enabledSelf, Is.True);
+                    Assert.That(station.Root.Q<Button>("bv-station-output").enabledSelf, Is.True);
                     Dispatch(station.Root.Q("bv-station-output"), PointerEnterEvent.GetPooled());
-                    Assert.That(station.Root.Q<Label>("bv-slot-name").text, Is.EqualTo("Mirror Pane"));
-                    Dispatch(station.Root.Q("bv-station-collect"), ClickEvent.GetPooled());
+                    Assert.That(station.Root.Q<Label>("bv-slot-name").text, Does.StartWith("Mirror Pane"));
+                    Dispatch(station.Root.Q("bv-station-output"), ClickEvent.GetPooled());
                     Assert.That(sync.LocalInventory.CountOf(ItemId.MirrorPane), Is.EqualTo(1));
                     Assert.That(sync.RecipePin.PinnedOutputId.IsNone, Is.True);
                     Assert.That(station.Root.Q<Label>("bv-slot-name").text, Is.Empty);

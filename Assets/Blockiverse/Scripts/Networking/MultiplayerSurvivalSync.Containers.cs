@@ -35,8 +35,9 @@ namespace Blockiverse.Networking
         readonly List<ulong> staleObservers = new();
         StorageVisit<Inventory> localContainer;
 
-        public bool ViewingToolRack => localContainer.Model != null &&
-            HasContainerBlock(localContainer.Position) && worldManager.World.GetBlock(localContainer.Position) == BlockRegistry.ToolRack;
+        public BlockId? OpenContainerBlock => localContainer.Model != null && HasContainerBlock(localContainer.Position)
+            ? worldManager.World.GetBlock(localContainer.Position) : null;
+        public bool ViewingToolRack => OpenContainerBlock == BlockRegistry.ToolRack;
 
         public event Action ContainerChanged;
         public event Action<BlockPosition> ContainerRemoved;

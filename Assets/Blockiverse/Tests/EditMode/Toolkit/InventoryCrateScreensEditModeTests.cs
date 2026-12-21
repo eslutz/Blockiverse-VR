@@ -137,14 +137,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(root.Q<Label>("bv-slot-1-label").text,
                 Is.EqualTo("x12"));
             Assert.That(root.Q<Label>("bv-slot-2-label").text, Is.Empty);
-            Assert.That(root.Q<Label>("bv-pack-slot-1-label").text,
-                Is.EqualTo("x1"));
-
-            // Literal English pins the copy contract, not just internal consistency — a
-            // do-nothing controller (or a broken table) cannot pass both assertions.
-            Assert.That(root.Q<Label>("bv-hotbar-label").text, Is.EqualTo("Hotbar 2 / 2"));
-            Assert.That(root.Q<Label>("bv-hotbar-label").text,
-                Is.EqualTo(UiText.Format("ui.status.inventory.hotbar", 2, 2)));
+            Assert.That(root.Q<Label>("bv-pack-slot-1-label").text, Is.EqualTo("x1"));
+            Assert.That(root.Q<Label>("bv-hotbar-label").text, Is.EqualTo("Belt 2 / 2"));
         }
 
         [Test]
@@ -159,52 +153,42 @@ namespace Blockiverse.Tests.EditMode
             Label detail = root.Q<Label>("bv-item-count");
             Assert.That(detail.text, Is.EqualTo("Durability 64 / 90"));
             Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
-            controller.ClickSlot(InventoryScreenController.SlotElementCount);
+            controller.ClickSlot(Inventory.DefaultHotbarSlotCount);
             Assert.That(detail.text, Is.EqualTo("Durability 11 / 48"));
             inventory.SetSlot(10, inventory.GetSlot(10).WithDurability(9));
             controller.Refresh();
             Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
-            controller.SwapSelected();
+            controller.ClickSlot(10);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(1));
             Assert.That(detail.text, Is.EqualTo("Durability 9 / 48"));
-            inventory.SetSlot(0, new ItemStack(ItemId.FieldBandage, 3));
+            inventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 3));
             controller.Refresh();
             Assert.That(detail.text, Is.EqualTo("x3"));
-            inventory.ClearSlot(0);
+            inventory.ClearSlot(1);
             controller.Refresh();
             Assert.That(detail.text, Is.Empty);
             Assert.That(root.Q<Label>("bv-slot-name").text, Is.Empty);
         }
 
         [Test]
-        public void PagesThroughAllDefaultInventorySlots()
+        public void TheLastBackpackSlotIsAddressableOnTheSamePageAsTheBelt()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
-            inventory.SetSlot(42, new ItemStack(ItemId.FieldBandage, 2));
+            inventory.SetSlot(43, new ItemStack(ItemId.FieldBandage, 2));
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
 
             controller.Bind(inventory, itemRegistry);
-
-            Assert.That(root.Q<Label>("bv-page-label").text, Is.EqualTo("Slots 11-20 / 44"));
-            Assert.That(root.Q<Button>("bv-prev-page").enabledSelf, Is.False);
-
-            controller.ShowNextPage();
-            controller.ShowNextPage();
-            controller.ShowNextPage();
-
-            Assert.That(controller.FirstVisibleSlotIndex, Is.EqualTo(40));
-            Assert.That(root.Q<Label>("bv-page-label").text, Is.EqualTo("Slots 41-44 / 44"));
-            Assert.That(root.Q<Label>("bv-pack-slot-3-label").text,
-                Is.EqualTo("x2"));
-            Assert.That(root.Q<Button>("bv-next-page").enabledSelf, Is.False);
-
-            // Clamp: paging past the end stays on the last page (uGUI ClampFirstVisibleSlot).
-            controller.ShowNextPage();
-            Assert.That(controller.FirstVisibleSlotIndex, Is.EqualTo(40));
+            Assert.That(root.Q<Label>("bv-pack-slot-34-label").text, Is.EqualTo("x2"));
+            Assert.That(root.Q("bv-next-page"), Is.Null);
+            Assert.That(root.Query<Button>(className: "pack-slot").ToList(), Has.Count.EqualTo(44));
+            controller.ClickSlot(43);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(43));
+            Assert.That(inventory.GetSlot(43).Count, Is.EqualTo(2));
         }
 
         [Test]
-        public void SelectsTenthHotbarSlotFromFirstPage()
+        public void SelectsTenthBeltSlot()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
@@ -215,24 +199,26 @@ namespace Blockiverse.Tests.EditMode
 
             Assert.That(controller.SelectedHotbarSlotIndex, Is.EqualTo(9));
             Assert.That(root.Q<Label>("bv-hotbar-label").text,
-                Is.EqualTo(UiText.Format("ui.status.inventory.hotbar", 10, 10)));
+                Is.EqualTo(UiText.Format("ui.pack.belt", 10, 10)));
         }
 
         [Test]
-        public void SwapsPagedBackpackSlotIntoSelectedHotbarSlot()
+        public void RepeatingTheSelectionSwapsWithTheHeldStackWhenTheBeltIsFull()
         {
             ItemRegistry itemRegistry = ItemRegistry.CreateDefault();
             var inventory = new Inventory(itemRegistry);
             inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
+            for (int i = 1; i < 10; ++i)
+                inventory.SetSlot(i, new ItemStack(ItemId.WorkPlank, 1));
             inventory.SetSlot(10, new ItemStack(ItemId.FieldBandage, 2));
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
 
             controller.Bind(inventory, itemRegistry, targetSelectedHotbarSlotIndex: 0);
-            controller.ClickSlot(InventoryScreenController.SlotElementCount);
+            controller.ClickSlot(Inventory.DefaultHotbarSlotCount);
             Assert.That(inventory.GetSlot(0).ItemId, Is.EqualTo(ItemId.BranchwoodLog),
                 "Choosing a source only previews it.");
-            Assert.That(root.Q<Button>("bv-swap").text, Is.EqualTo("Swap with slot 1"));
-            controller.SwapSelected();
+            Assert.That(root.Q("bv-swap"), Is.Null);
+            controller.ClickSlot(10);
             Assert.That(inventory.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.FieldBandage, 2)));
             Assert.That(inventory.GetSlot(10), Is.EqualTo(new ItemStack(ItemId.BranchwoodLog, 1)));
             Assert.That(root.Q<Label>("bv-pack-slot-1-label").text,
@@ -328,28 +314,37 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void BackPackSelectionUsesTheLiveCommandAndConsumesTheSelectedItemOnce()
+        public void EatOrUseFromTheBackpackDoesNotDisplaceTheHeldTool()
         {
             var sync = CreateSurvivalSync();
             InventoryScreenController controller = CreateAttachedController(out VisualElement root);
             controller.ConfigureSurvivalSync(sync);
             controller.Bind(sync.LocalInventory);
+            var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe);
+            sync.LocalInventory.SetSlot(2, tool);
             sync.LocalInventory.SetSlot(11, new ItemStack(ItemId.FieldBandage, 2));
             controller.ClickSlot(2);
             Assert.That(root.Q<Button>("bv-slot-3").ClassListContains("hs-button--selected"), Is.True);
-            Assert.That(root.Q<Button>("bv-drop-one").enabledSelf, Is.False);
-            controller.ClickSlot(InventoryScreenController.SlotElementCount + 1);
-            controller.SwapSelected();
-            Assert.That(sync.LastCommandResult.CommandKind, Is.EqualTo(SurvivalCommandKind.SwapSlots));
-            Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage));
+            controller.ClickSlot(11);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(11));
+            Assert.That(sync.EquippedItem, Is.EqualTo(tool));
             Assert.That(root.Q<Button>("bv-drop-one").enabledSelf, Is.True);
-            Assert.That(root.Q<Button>("bv-hold-use").text, Is.EqualTo("Use"));
+            Assert.That(root.Q<Button>("bv-consume").text, Is.EqualTo("Use"));
             int consumed = 0;
             sync.ConsumableConsumed += _ => consumed++;
-            controller.HoldOrUseSelected();
+            controller.UseSelected();
             Assert.That(consumed, Is.EqualTo(1));
-            Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
+            Assert.That(sync.EquippedItem, Is.EqualTo(tool));
+            Assert.That(sync.LocalInventory.GetSlot(11).Count, Is.EqualTo(1));
+            controller.ClickSlot(11);
+            Assert.That(sync.LastCommandResult.CommandKind, Is.EqualTo(SurvivalCommandKind.SwapSlots));
+            Assert.That(sync.SelectedHotbarSlotIndex, Is.Zero, "The first free Belt slot receives the stack.");
+            Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage));
+            Assert.That(sync.LocalInventory.GetSlot(2), Is.EqualTo(tool));
             Assert.That(sync.LocalInventory.GetSlot(11).IsEmpty, Is.True);
+            controller.ClickSlot(43);
+            sync.SetSelectedHotbarSlot(2);
+            Assert.That(controller.SelectedSlotIndex, Is.EqualTo(2), "X/Y move the footer back to the Belt.");
         }
 
         [Test]
@@ -519,8 +514,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo(UiText.Get("ui.generated.crate.title")));
             Assert.That(root.Q<Label>("bv-title").text, Is.Not.Empty,
                 "A do-nothing controller would leave the title blank.");
-            Assert.That(root.Q<Button>("bv-deposit").text, Is.EqualTo(UiText.Get("ui.generated.crate.deposit")));
-            Assert.That(root.Q<Button>("bv-deposit").text, Is.Not.Empty);
+            Assert.That(root.Q("bv-deposit"), Is.Null);
+            Assert.That(root.Q<Label>("bv-store").text, Does.Contain(root.Q<Label>("bv-title").text));
 
             bool previous = LogAssert.ignoreFailingMessages;
             LogAssert.ignoreFailingMessages = true;
@@ -554,18 +549,19 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void DepositHeldMovesTheWholeStackAndReportsSuccess()
+        public void DepositFromTheBackpackMovesTheWholeStackAndReportsSuccess()
         {
             MultiplayerSurvivalSync sync = CreateSurvivalSync();
             var held = new ItemStack(ItemId.BranchwoodLog, 5);
-            sync.LocalInventory.SetSlot(0, held);
-            sync.SetSelectedHotbarSlot(0);
+            sync.LocalInventory.SetSlot(43, held);
+            sync.SetSelectedHotbarSlot(2);
             CrateScreenController controller = CreateAttachedController(out VisualElement root);
             controller.Bind(sync);
             int crateChangedCount = 0;
             controller.CrateChanged += () => crateChangedCount++;
 
-            SurvivalCommandResult result = controller.DepositHeld();
+            SurvivalCommandResult result = controller.DepositSlot(43);
+            Assert.That(sync.SelectedHotbarSlotIndex, Is.EqualTo(2));
 
             Assert.That(result.Accepted, Is.True, result.FailureReason.ToString());
             Assert.That(sync.SharedCrateInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(5));
@@ -590,12 +586,12 @@ namespace Blockiverse.Tests.EditMode
             int crateChangedCount = 0;
             controller.CrateChanged += () => crateChangedCount++;
 
-            SurvivalCommandResult result = controller.DepositHeld();
+            SurvivalCommandResult result = controller.DepositSlot(0);
 
             Assert.That(result.Accepted, Is.False);
             Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InvalidTransfer));
             Assert.That(crateChangedCount, Is.EqualTo(0));
-            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Get("ui.status.crate.nothing_held")));
+            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo(UiText.Get("ui.pack.empty")));
         }
 
         [Test]
@@ -649,7 +645,7 @@ namespace Blockiverse.Tests.EditMode
             int crateChangedCount = 0;
             controller.CrateChanged += () => crateChangedCount++;
 
-            SurvivalCommandResult result = controller.DepositHeld();
+            SurvivalCommandResult result = controller.DepositSlot(0);
 
             Assert.That(result.Accepted, Is.False);
             Assert.That(result.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.InventoryFull));
@@ -701,8 +697,8 @@ namespace Blockiverse.Tests.EditMode
             controller.ConfigureFeedback(audioCuePlayer, haptics);
             controller.Bind(sync);
 
-            controller.DepositHeld();
-            controller.DepositHeld();
+            controller.DepositSlot(0);
+            controller.DepositSlot(0);
 
             // First deposit succeeds (UiSwap); the hand is then empty, so the second is
             // refused before submission (ToolWrong).
@@ -757,30 +753,25 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void ElementCountMatchesTheAuthoritativeSharedCrateSlotCount()
+        public void SharedCrateStartsAtItsOwnSizeAndExpandsForLargerPhysicalContainers()
         {
-            // The regression this guards: CrateSlotElementCount was hard-coded to 4 while the
-            // real shared crate (MultiplayerSurvivalSync's authoritative SharedCrateInventory)
-            // has always had 12. Deposits into slots 4-11 were stored, valid, and permanently
-            // unreachable through the only crate UI (Codex review, PR #344). Tying the constant
-            // to the REAL inventory's SlotCount, rather than to a second hard-coded number, means
-            // this cannot silently drift out of sync again in either direction.
-            MultiplayerSurvivalSync sync = CreateSurvivalSync();
-
-            Assert.That(CrateScreenController.CrateSlotElementCount,
-                Is.EqualTo(sync.SharedCrateInventory.SlotCount));
+            var sync = CreateSurvivalSync();
+            var screen = CreateAttachedController(out var root);
+            screen.Bind(sync);
+            Assert.That(root.Q("bv-crate-slot-13"), Is.Null);
+            var locker = new Inventory(ItemRegistry.Default, 48, 0);
+            locker.SetSlot(47, new ItemStack(ItemId.FieldBandage, 3));
+            screen.OpenContainer(sync, default, locker);
+            Assert.That(root.Q<Label>("bv-crate-slot-48-label").text, Is.EqualTo("x3"));
+            Assert.That(root.Q("bv-page-next"), Is.Null);
         }
 
         [Test]
-        public void EveryDeclaredSlotButtonExistsInTheDocumentAndIsWired()
+        public void TheSharedCrateShowsTwelveSlotsAndTheEntirePack()
         {
-            // Require<Button> fails allFound for any missing element, so this is what would have
-            // caught the mismatch immediately: CrateSlotElementCount at 12 against a UXML that
-            // still only declared bv-crate-slot-1..4 would fail attachment outright, loudly,
-            // rather than leaving slots quietly unreachable.
             CrateScreenController controller = CreateAttachedController(out VisualElement root);
 
-            for (int i = 1; i <= CrateScreenController.CrateSlotElementCount; i++)
+            for (int i = 1; i <= Inventory.SharedCrateSlotCount; i++)
             {
                 Assert.That(root.Q<Button>("bv-crate-slot-" + i), Is.Not.Null,
                     $"bv-crate-slot-{i} is missing from CrateScreen.uxml.");
@@ -801,7 +792,7 @@ namespace Blockiverse.Tests.EditMode
             sync.SharedCrateInventory.SetSlot(0, first);
             CrateScreenController screen = CreateAttachedController(out VisualElement root);
             screen.Bind(sync);
-            Assert.That(screen.DepositHeld().Accepted, Is.True);
+            Assert.That(screen.DepositSlot(3).Accepted, Is.True);
             Assert.That(sync.LocalInventory.GetSlot(0), Is.EqualTo(first));
             Assert.That(sync.LocalInventory.GetSlot(3).IsEmpty, Is.True);
             Assert.That(sync.SharedCrateInventory.GetSlot(1), Is.EqualTo(other));

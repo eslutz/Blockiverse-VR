@@ -4272,7 +4272,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             CrateScreenController cratePanel = CreateDetachedScreen<CrateScreenController>("Test Crate Screen");
             cratePanel.Bind(hostSurvivalSync, itemRegistry);
 
-            cratePanel.DepositHeld();
+            cratePanel.DepositSlot(hostSurvivalSync.SelectedHotbarSlotIndex);
             Assert.That(hostSurvivalSync.SharedCrateInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1),
                 "Crate screen deposit should move the held item into the shared crate.");
             Assert.That(hostSurvivalSync.LocalInventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(0));

@@ -158,14 +158,14 @@ namespace Blockiverse.Tests.PlayMode
                 Expect();
                 Send(slot, ClickEvent.GetPooled());
                 Expect("ui_slot");
-                Send(bag.Root.Q("bv-drop-one"), ClickEvent.GetPooled());
+                Send(bag.Root.Q("bv-drop-one"), NavigationSubmitEvent.GetPooled());
                 Expect("ui_swap");
-                Send(bag.Root.Q("bv-close"), ClickEvent.GetPooled());
+                Send(bag.Root.Q("bv-close"), NavigationSubmitEvent.GetPooled());
                 Expect("inventory_close");
 
                 menu.Router.PushScreen(new ScreenRoute(MenuActions.StationCrateScreen));
                 Expect("container_open");
-                Send(crate.Root.Q("bv-deposit"), ClickEvent.GetPooled());
+                Send(crate.Root.Q("bv-transfer-slot-1"), ClickEvent.GetPooled());
                 Expect("ui_swap");
                 Send(crate.Root.Q("bv-crate-slot-1"), ClickEvent.GetPooled());
                 Expect("ui_swap");

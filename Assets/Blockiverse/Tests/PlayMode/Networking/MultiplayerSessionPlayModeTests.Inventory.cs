@@ -162,7 +162,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                     IsClose(at, head.transform.position), "The host never saw the guest approach.");
                 yield return WaitFor(() => guestWorld.World.GetBlock(target) == BlockRegistry.DeepLocker,
                     "The placed locker did not replicate.");
-                var backing = new Inventory(ItemRegistry.Default, Inventory.DefaultSlotCount, 0);
+                var backing = new Inventory(ItemRegistry.Default, ContainerInventoryStore.SlotCountFor(BlockRegistry.DeepLocker), 0);
                 var stack = new ItemStack(ItemId.WorkPlank, 3, ItemId.ClayLump);
                 int last = backing.SlotCount - 1;
                 backing.SetSlot(last, stack);

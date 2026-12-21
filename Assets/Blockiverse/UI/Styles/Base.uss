@@ -540,28 +540,6 @@
     justify-content: flex-end;
 }
 
-.transfer-bar, .transfer-caption {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.transfer-bar {
-    justify-content: space-between;
-    padding: 10px 0;
-}
-
-.transfer-caption {
-    height: 58px;
-    border-top-width: 2px;
-    border-top-color: var(--hs-line);
-    margin-top: 8px;
-}
-
-.hs-slot.transfer-slot {
-    width: 78px;
-    height: 78px;
-}
 
 .journal-name-cell {
     flex-grow: 1;
@@ -783,4 +761,77 @@
     min-width: 120px;
     min-height: 68px;
     padding: 4px 12px;
+}
+
+/* Inventory slots have one pitch across the three Pack surfaces. Each row is
+   10 x (84 + 12), including a 6 px inset at either edge. */
+.hs-screen.pack-screen {
+    padding: 12px 18px;
+    justify-content: space-between;
+}
+.pack-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 6px;
+}
+.pack-heading {
+    height: 80px;
+    border-bottom-width: 2px;
+    border-color: var(--hs-line);
+}
+.pack-title {
+    font-size: var(--hs-type-heading);
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+.pack-close { min-width: 132px; }
+.pack-notes {
+    height: 36px;
+}
+.pack-tag {
+    color: var(--hs-accent);
+    font-size: 23px;
+    -unity-font-definition: url("/Assets/Blockiverse/UI/Fonts/Barlow-SemiBold.ttf");
+}
+.pack-grid {
+    width: 960px;
+    flex-direction: row;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+}
+.pack-grid--bag { height: 384px; }
+.pack-grid--belt {
+    height: 96px;
+    border-radius: 18px;
+    background-color: var(--hs-shadow);
+}
+.hs-slot.pack-slot {
+    width: 84px;
+    height: 84px;
+    margin: 6px;
+}
+.pack-grid--belt .pack-slot {
+    border-radius: 18px;
+}
+.pack-slot.pack-slot--worn {
+    border-bottom-color: var(--hs-moss);
+    border-bottom-width: 7px;
+}
+.pack-slot.pack-slot--destination {
+    border-color: var(--hs-accent);
+    border-width: 4px;
+    background-color: var(--hs-hover);
+}
+.hs-slot-name.pack-tip {
+    padding: 0;
+    font-size: 23px;
+}
+.hs-screen.transfer-screen {
+    border-color: var(--hs-accent);
+    border-bottom-color: var(--hs-shadow);
+}
+.transfer-screen .pack-title {
+    color: var(--hs-accent);
 }

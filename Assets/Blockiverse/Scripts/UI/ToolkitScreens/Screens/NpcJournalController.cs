@@ -65,7 +65,7 @@ namespace Blockiverse.UI
         1100, 780, UiToolkitPlacementProfile.Menu)]
     public sealed partial class NpcJournalController : UiToolkitScreenController
     {
-        enum Page { People, Wildlife, Tasks, Gear, Memories, Guide }
+        enum Page { People, Wildlife, Tasks, Memories, Guide }
         Page page;
         int index, focus, nearbyId;
         long observed;
@@ -399,10 +399,6 @@ namespace Blockiverse.UI
 
         void Send(int actor, NpcRequest request) => Send(actor, request, actor);
 
-        // Guard requests carry an inventory slot in the actor field. Keep it out of
-        // pendingSpeaker, so a resident whose id equals the slot is never matched.
-        void SendGear(int slot) => Send(slot, NpcRequest.EquipGuard, 0);
-
         void Send(int target, NpcRequest request, int speaker)
         {
             if (sync == null) return;
@@ -448,7 +444,6 @@ namespace Blockiverse.UI
             Choice(tabs, "People", () => Select(Page.People, (int)NpcCatalog.Residents[0]), page == Page.People);
             Choice(tabs, "Wildlife", () => Select(Page.Wildlife, (int)NpcKind.Tuftback), page == Page.Wildlife);
             Choice(tabs, "Tasks", () => Select(Page.Tasks, 0), page == Page.Tasks);
-            Choice(tabs, "Gear", () => Select(Page.Gear, 0), page == Page.Gear);
             Choice(tabs, "Guide", OpenGuide, page == Page.Guide);
             portrait.image = null;
             portrait.style.display = DisplayStyle.None;
@@ -458,7 +453,6 @@ namespace Blockiverse.UI
                 case Page.People: People(); break;
                 case Page.Wildlife: Wildlife(); break;
                 case Page.Tasks: Tasks(); break;
-                case Page.Gear: Gear(); break;
                 case Page.Guide: DrawGuide(); break;
             }
             reply.style.display = string.IsNullOrWhiteSpace(reply.text) ? DisplayStyle.None : DisplayStyle.Flex;
@@ -804,29 +798,5 @@ namespace Blockiverse.UI
             body.text = text;
         }
 
-        void Gear()
-        {
-            heading.text = "Field gear";
-            caption.text = "STRIKERS   •   BODY GUARD";
-            body.text = "Craft Reedwood gear at a build table. Bronze and Deepsteel use the bellows forge. Repair worn gear with Bram or at a mend bench.\n\n" +
-                "Select a striker in your hotbar. Point and press the trigger, or make contact in Swing mode. Only hostile creatures can be targeted.\n\n" +
-                "Choose a guard on the left. It stays in your pack and protects you while you carry a light.";
-            if (sync == null) return;
-            var bag = sync.LocalInventory;
-            if (bag == null) return;
-            bool any = false;
-            for (int i = 0; i < bag.SlotCount; i++)
-            {
-                var stack = bag.GetSlot(i);
-                int guard = FieldGear.GuardPercent(stack.ItemId);
-                if (guard == 0) continue;
-                int slot = i;
-                any = true;
-                Choice(list, ItemRegistry.Default.Get(stack.ItemId).Name + "\n" + guard + "%  ·  " + stack.Durability,
-                    () => SendGear(slot), Record.bodySlot == slot);
-            }
-            if (!any) caption.text = "No guard in your pack";
-            if (Record.bodySlot >= 0) Choice(options, "Remove guard", () => SendGear(-1));
-        }
     }
 }

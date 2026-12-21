@@ -2894,6 +2894,138 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110224232382464
+  - m_Id: 43778899157270528
+    m_Localized: Press again to move to your Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379392
+    m_Localized: All
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379393
+    m_Localized: Amount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379394
+    m_Localized: Belt {0} / {1}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379395
+    m_Localized: Cancel selection
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379396
+    m_Localized: Choose Input or Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379397
+    m_Localized: Trigger to add a stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379398
+    m_Localized: Drop 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379399
+    m_Localized: Eat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379400
+    m_Localized: Empty slot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379401
+    m_Localized: Equip
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379402
+    m_Localized: Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379403
+    m_Localized: Input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379404
+    m_Localized: Select a stack to see its actions
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379405
+    m_Localized: "{0} \xB7 {1}"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379406
+    m_Localized: Add to Fuel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379407
+    m_Localized: Add to Input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379408
+    m_Localized: Output
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379409
+    m_Localized: "Guard \xB7 {0}% less damage"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379410
+    m_Localized: "Fuel \xB7 Trigger to put here"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379411
+    m_Localized: Trigger to put here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379412
+    m_Localized: "Input \xB7 Trigger to put here"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379413
+    m_Localized: Remove
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379414
+    m_Localized: Select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379415
+    m_Localized: Store stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379416
+    m_Localized: Trigger to store in {0}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43778899224379417
+    m_Localized: Take stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379418
+    m_Localized: Trigger to take a stack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379419
+    m_Localized: Move to Belt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379420
+    m_Localized: Cannot use here
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899224379421
+    m_Localized: Wear
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43778899228573696
+    m_Localized: Reserved for its owner
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -2953,3 +3085,7 @@ MonoBehaviour:
         - id: 43771626527735822
         - id: 43771626527735827
         - id: 43771626527735829
+        - id: 43778899224379394
+        - id: 43778899224379405
+        - id: 43778899224379409
+        - id: 43778899224379416

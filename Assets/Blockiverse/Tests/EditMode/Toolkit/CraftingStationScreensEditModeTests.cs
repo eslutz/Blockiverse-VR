@@ -265,6 +265,28 @@ namespace Blockiverse.Tests.EditMode
     {
         const string DocumentPath = "Assets/Blockiverse/UI/Documents/StationScreen.uxml";
 
+        [Test]
+        public void WellsComeFromTimedIngredientsAndFuelsForTheCurrentStation()
+        {
+            const CraftingStation kiln = CraftingStation.ClayKiln, forge = CraftingStation.BellowsForge;
+            Assert.That(StationTransfer.Destinations(kiln, ItemId.ResinKnot), Is.EqualTo(StationWell.Either));
+            Assert.That(StationTransfer.Destinations(forge, ItemId.Embercoal), Is.EqualTo(StationWell.Either));
+            Assert.That(StationTransfer.Destinations(kiln, ItemId.Embercoal), Is.EqualTo(StationWell.Fuel));
+            Assert.That(StationTransfer.Destinations(forge, ItemId.ResinKnot), Is.EqualTo(StationWell.Fuel));
+            Assert.That(StationTransfer.Destinations(forge, ItemId.RawRustcore), Is.EqualTo(StationWell.Input));
+            Assert.That(StationTransfer.Destinations(kiln, ItemId.RawRustcore), Is.EqualTo(StationWell.None));
+            Assert.That(StationTransfer.Destinations(kiln, ItemId.None), Is.EqualTo(StationWell.None));
+            Assert.That(StationTransfer.Destinations(kiln, ItemId.FlintPickaxe), Is.EqualTo(StationWell.None));
+            Assert.That(StationTransfer.Destinations(CraftingStation.BuildTable, ItemId.WorkPlank), Is.EqualTo(StationWell.None));
+            foreach (var recipe in CraftingRecipeBook.Default.All)
+            {
+                if (recipe.TimeTicks <= 0) continue;
+                foreach (var ingredient in recipe.AggregatedIngredients)
+                    Assert.That(StationTransfer.Destinations(recipe.RequiredStation, ingredient.ItemId) & StationWell.Input,
+                        Is.EqualTo(StationWell.Input), ingredient.ItemId.Value);
+            }
+        }
+
         readonly List<GameObject> objectsToDestroy = new();
 
         [TearDown]

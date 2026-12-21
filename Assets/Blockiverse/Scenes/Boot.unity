@@ -3993,7 +3993,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 9.68, y: 7.28, z: 0.01}
+  m_Size: {x: 10, y: 10, z: 0.01}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2099557715
 MonoBehaviour:
@@ -4013,8 +4013,8 @@ MonoBehaviour:
   m_SortingOrder: 0
   m_Position: 0
   m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 968
-  m_WorldSpaceHeight: 728
+  m_WorldSpaceWidth: 1000
+  m_WorldSpaceHeight: 1000
   m_PivotReferenceSize: 1
   m_Pivot: 0
   m_WorldSpaceCollider: {fileID: 0}

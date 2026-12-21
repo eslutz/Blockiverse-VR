@@ -1,51 +1,17 @@
-/*
- * Smelting station screen — layout only. Every colour, spacing step, font size and focus
- * treatment resolves from Tokens.uss through Base.uss; this sheet arranges the Hearthstone
- * pieces for a 1000x760 panel and adds nothing to the design system.
- */
-
-#bv-station-header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
-
-#bv-station-title {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
-
-#bv-station-close {
-    flex-shrink: 0;
-    margin-left: var(--hs-space-3);
-}
-
-.station-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
+.station-wells { height: 150px; }
+.station-stack { flex-direction: row; }
 .station-group {
     align-items: center;
-    flex-grow: 1;
-    padding: var(--hs-space-2) 0;
+    justify-content: center;
+    width: 268px;
+    height: 146px;
+    background-color: var(--hs-chip);
+    border-radius: var(--hs-radius);
 }
-
-.hs-slot.station-slot {
-    width: 104px;
-    height: 104px;
-    border-radius: 52px;
-    margin: 8px;
-}
-
-.station-progress {
-    height: 82px;
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
-}
+.station-input { width: 358px; }
+.station-group .hs-body { font-size: 23px; }
+.station-wells .station-group { min-width: 280px; }
+.station-progress { height: 72px; }
 
 .station-track {
     background-color: var(--hs-line);
@@ -62,20 +28,14 @@
     background-color: var(--hs-accent);
 }
 
-.station-command-row {
-    flex-direction: row;
+.station-track { margin-right: 16px; }
+.station-footer {
+    height: 80px;
+    border-top-width: 2px;
+    border-top-color: var(--hs-line);
 }
-
-.station-command {
-    flex-grow: 1;
-    flex-shrink: 1;
-    margin-right: var(--hs-space-3);
-}
-
-.station-command--last {
-    margin-right: 0;
-}
-
-#bv-station-status {
-    flex-grow: 1;
+.station-status { flex-grow: 1; flex-basis: 0; }
+.station-amount {
+    width: 112px;
+    margin: 0 0 0 12px;
 }
