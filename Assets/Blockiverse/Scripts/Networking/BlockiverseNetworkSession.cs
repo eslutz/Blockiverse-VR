@@ -19,8 +19,8 @@ namespace Blockiverse.Networking
     [RequireComponent(typeof(UnityTransport))]
     public sealed class BlockiverseNetworkSession : MonoBehaviour
     {
-        // Version 7 adds authoritative population, encounter and journal messages.
-        public const int ApprovalPayloadProtocolVersion = 9;
+        // Version 10 adds a collection command with a protected empty Belt slot.
+        public const int ApprovalPayloadProtocolVersion = 10;
         public const int ForcedHostShutdownPreparationFailureThreshold = 2;
         const string ApprovalPayloadRulesetVersion = "voxel-networking-1";
         const string ApprovalPayloadSessionMode = "lan_host_authoritative";
