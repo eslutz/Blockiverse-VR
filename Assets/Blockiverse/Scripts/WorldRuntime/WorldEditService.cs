@@ -258,9 +258,18 @@ namespace Blockiverse.Gameplay
             return (max.X - min.X + 1) * (max.Y - min.Y + 1) * (max.Z - min.Z + 1);
         }
 
+        // ADR 0013: in a streamed world two loaded corners say nothing about the columns between
+        // them, so check one cell in every column the region crosses. Columns are 16 blocks wide.
         static bool ContainedInWorld(VoxelWorld world, BlockPosition min, BlockPosition max)
         {
-            return world.Contains(min) && world.Contains(max);
+            if (!world.Contains(min) || !world.Contains(max)) return false;
+            for (int cz = min.Z >> 4; cz <= max.Z >> 4; cz++)
+            for (int cx = min.X >> 4; cx <= max.X >> 4; cx++)
+            {
+                var probe = new BlockPosition(Math.Max(min.X, cx << 4), min.Y, Math.Max(min.Z, cz << 4));
+                if (!world.Contains(probe)) return false;
+            }
+            return true;
         }
     }
 }

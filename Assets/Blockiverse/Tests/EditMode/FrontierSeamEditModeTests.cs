@@ -210,5 +210,43 @@ namespace Blockiverse.Tests.EditMode
                 Is.Not.EqualTo(VoxelLightSampler.SampleAirLight(client, BlockRegistry.Default, nook)),
                 "presentation light still sees what is loaded; only the simulation is seam-stable");
         }
+
+        [Test]
+        public void AFelledFrontierTreesCanopyDecays()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var log = new BlockPosition(-8, 20, 8);
+            var leaf = new BlockPosition(-7, 21, 8);
+            world.SetBlock(log, BlockRegistry.BranchwoodLog, trackChange: false);
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+
+            var vegetation = new VegetationService();
+            vegetation.TickLeafDecay(world, 120); // seeds the core; this leaf is in the frontier
+            world.SetBlock(log, BlockRegistry.Air, trackChange: false);
+            vegetation.MarkLeafDecayCandidates(world, log);
+            vegetation.TickLeafDecay(world, 120);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Air), "felling marks the frontier canopy");
+
+            // A canopy restored without its tree (the column reloaded after the felling).
+            world.SetBlock(leaf, BlockRegistry.Leafmoss, trackChange: false);
+            vegetation.TrackFrontierColumn(world, -1, 0);
+            vegetation.TickLeafDecay(world, 120);
+            Assert.That(world.GetBlock(leaf), Is.EqualTo(BlockRegistry.Air), "loading a column checks its leaves");
+        }
+
+        [Test]
+        public void ARegionEditRefusesASelectionThatCrossesAnUnloadedColumn()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var edits = new WorldEditService();
+            // Both corners are loaded; the cell (-1, 10, 16) is in column (-1, 1), which is not.
+            var result = edits.Fill(world, new BlockPosition(-1, 10, 15), new BlockPosition(0, 10, 16), BlockRegistry.MeadowTurf);
+            Assert.That(result, Is.EqualTo(WorldEditResult.OutOfBounds));
+            world.LoadFrontierColumn(-1, 1);
+            Assert.That(edits.Fill(world, new BlockPosition(-1, 10, 15), new BlockPosition(0, 10, 16), BlockRegistry.MeadowTurf),
+                Is.EqualTo(WorldEditResult.Success));
+        }
     }
 }

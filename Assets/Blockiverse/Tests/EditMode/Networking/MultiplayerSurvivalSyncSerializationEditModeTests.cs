@@ -1069,6 +1069,45 @@ namespace Blockiverse.Tests.Networking.EditMode
         }
 
         [Test]
+        public void HostKeepsAStationWhoseFrontierColumnIsUnloaded()
+        {
+            var worldObject = new GameObject("Paused Station World");
+            var syncObject = new GameObject("Paused Station Survival Sync");
+            // ADR 0013: a frontier station out of range is paused, not destroyed.
+            var stationPosition = new BlockPosition(-5, 1, 2);
+
+            try
+            {
+                BlockiverseRuntimeState.Reset();
+                CreativeWorldManager worldManager = worldObject.AddComponent<CreativeWorldManager>();
+                BlockRegistry registry = BlockRegistry.CreateDefault();
+                var settings = new WorldGenerationSettings(
+                    width: 6, height: 4, depth: 6, chunkSize: 2, seed: 47, groundHeight: 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                worldManager.InitializeGeneratedWorld(new GeneratedCreativeWorld(registry, settings, world, CreativeWorldGenerationPreset.FlatCreative));
+                worldManager.SetGameMode(WorldGameMode.Survival);
+
+                MultiplayerSurvivalSync sync = syncObject.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, worldManager);
+                Assert.That(world.Contains(stationPosition), Is.False);
+                sync.GetOrCreateStationModel(stationPosition, CraftingStation.ClayKiln);
+
+                int removalEvents = 0;
+                sync.StationRemoved += _ => removalEvents++;
+                sync.TickStations(1);
+
+                Assert.That(sync.ExportStationStates(), Has.Count.EqualTo(1));
+                Assert.That(removalEvents, Is.EqualTo(0));
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+                Object.DestroyImmediate(syncObject);
+                Object.DestroyImmediate(worldObject);
+            }
+        }
+
+        [Test]
         public void InventorySnapshotsUseFragmentedReliableDelivery()
         {
             FieldInfo field = typeof(MultiplayerSurvivalSync).GetField(

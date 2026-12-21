@@ -384,7 +384,13 @@ namespace Blockiverse.WorldGen
             foreach (BlockPosition pos in saplingScanScratch)
                 TrackSapling(pos);
             saplingScanScratch.Clear();
+            // The startup seed covers only the core, and a column's saved edits load without
+            // change events, so a canopy whose tree was felled before the column unloaded would
+            // otherwise never be checked again. Supported leaves drop out on the first check.
+            world.CollectColumnBlockPositions(chunkX, chunkZ, LeafBlocks, leafDecayCandidates);
         }
+
+        static readonly HashSet<BlockId> LeafBlocks = new() { BlockRegistry.Leafmoss };
 
         public void TrackSapling(BlockPosition position)
         {
@@ -611,19 +617,21 @@ namespace Blockiverse.WorldGen
         // may have just lost their last supporting log.
         public void MarkLeafDecayCandidates(VoxelWorld world, BlockPosition removedLogPosition)
         {
-            int x0 = Math.Max(0, removedLogPosition.X - LeafDecayMaxDistance);
-            int x1 = Math.Min(world.Bounds.Width - 1, removedLogPosition.X + LeafDecayMaxDistance);
+            // ADR 0013: the box is not clamped to the core, so a felled frontier tree marks its
+            // canopy too; SimSees keeps the search on the log's own side of the seam.
+            int x0 = removedLogPosition.X - LeafDecayMaxDistance;
+            int x1 = removedLogPosition.X + LeafDecayMaxDistance;
             int y0 = Math.Max(0, removedLogPosition.Y - LeafDecayMaxDistance);
             int y1 = Math.Min(world.Bounds.Height - 1, removedLogPosition.Y + LeafDecayMaxDistance);
-            int z0 = Math.Max(0, removedLogPosition.Z - LeafDecayMaxDistance);
-            int z1 = Math.Min(world.Bounds.Depth - 1, removedLogPosition.Z + LeafDecayMaxDistance);
+            int z0 = removedLogPosition.Z - LeafDecayMaxDistance;
+            int z1 = removedLogPosition.Z + LeafDecayMaxDistance;
 
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 var pos = new BlockPosition(x, y, z);
-                if (world.GetBlock(pos) == BlockRegistry.Leafmoss)
+                if (world.SimSees(removedLogPosition, pos) && world.GetBlock(pos) == BlockRegistry.Leafmoss)
                     leafDecayCandidates.Add(pos);
             }
         }
