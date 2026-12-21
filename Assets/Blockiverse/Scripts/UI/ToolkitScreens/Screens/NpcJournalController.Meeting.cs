@@ -1,6 +1,7 @@
 using Blockiverse.Npc;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {

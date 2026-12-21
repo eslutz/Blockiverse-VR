@@ -11,6 +11,7 @@ using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Topic = Blockiverse.Npc.NpcMenuTopic;
 
 namespace Blockiverse.UI
 {
@@ -118,6 +119,7 @@ namespace Blockiverse.UI
                 notes.verticalScrollerVisibility = ScrollerVisibility.Hidden;
                 reply.enableRichText = false;
                 guide ??= NpcGuide.Load();
+                WarmMemories();
             }
             return found && guide?.people?.Length == NpcCatalog.PeopleCount;
         }
@@ -252,6 +254,7 @@ namespace Blockiverse.UI
         // The private pilot and its settings compile away in ordinary players.
         partial void DrawMemories();
         partial void ResetMemoryView();
+        partial void WarmMemories();
         partial void ClearMemoryControls();
         partial void CancelStory();
         partial void BeginTalk(int actor, ref bool handled);
@@ -684,25 +687,8 @@ namespace Blockiverse.UI
                 data.service + "\n\n" + data.tip + "\n\nGoal   " + data.wish;
             VisitActions(kind, near.Id);
             if (near.Id == 0) return;
-            int id = near.Id;
-            if (kind == NpcKind.Mara) Command("Rumors", id, NpcRequest.Rumor);
-            if (kind is NpcKind.Mara or NpcKind.Owen)
-                Command(NpcSimulation.InnBundle(kind, Record).Label, id,
-                    kind == NpcKind.Mara ? NpcRequest.Supper : NpcRequest.Provisions);
-            if (kind == NpcKind.Owen && Record.Done(NpcQuest.Windows))
-                Command(Record.stayingAtInn ? "Check out" : "Stay at inn", id,
-                    Record.stayingAtInn ? NpcRequest.CheckOut : NpcRequest.RestAtInn);
-            if (!Record.Done(story))
-                Command(Record.Started(story) ? "Turn in" : "Accept task", id, NpcRequest.Quest);
-            Command(NpcSimulation.Offer(kind, Record), id, NpcRequest.Trade);
-            if (kind == NpcKind.Bram) Command("Mend held item", id, NpcRequest.Mend);
-            if ((kind == NpcKind.Clara || kind == NpcKind.Della) && Record.Done(NpcQuest.Home) &&
-                Record.Done(NpcQuest.Light) && !Record.Done(NpcQuest.Lanterns))
-                Command("Garden walk", id, NpcRequest.Together);
-            if (kind == NpcKind.Kate)
-            {
-                Command(near.Mine ? "End trip" : "Invite Kate", id, near.Mine ? NpcRequest.Dismiss : NpcRequest.Invite);
-            }
+            NpcMenu.Services(kind, Record, near.Mine, menu);
+            OfferMenu(kind, near.Id);
         }
 
         void Wildlife()

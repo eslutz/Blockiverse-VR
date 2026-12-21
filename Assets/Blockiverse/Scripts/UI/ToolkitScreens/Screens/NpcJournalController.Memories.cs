@@ -23,6 +23,13 @@ namespace Blockiverse.UI
             memoryActions = null;
         }
 
+        // Opening the vault can block on the platform keystore. Do it while the
+        // journal attaches, not on the first spoken turn or Memories page.
+        partial void WarmMemories()
+        {
+            _ = NpcMemoryBook.Local;
+        }
+
         partial void ResetMemoryView()
         {
             editing = false;
@@ -79,7 +86,14 @@ namespace Blockiverse.UI
             if (!book.Available)
             {
                 body.text = "The headset can’t read the encrypted notes. No notes will be sent or saved. " +
-                    "You can reset local storage by forgetting all notes.";
+                    "Try again after unlocking the headset, or reset local storage by forgetting all notes.";
+                // Re-read first. Forgetting everything is the last resort, not the only one.
+                Choice(options, "Try again", () =>
+                {
+                    bool loaded = book.Reload();
+                    ResetMemoryView();
+                    if (!loaded) line = "Still can’t read the notes. Nothing was changed.";
+                });
                 Choice(options, "Forget all", () => confirm = ForgetScope.All);
                 return;
             }

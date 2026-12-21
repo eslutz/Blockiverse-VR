@@ -76,28 +76,48 @@ namespace Blockiverse.UI
         public NpcMemoryBook(INpcMemoryVault vault)
         {
             this.vault = vault ?? throw new ArgumentNullException(nameof(vault));
+            book = Load(vault);
+        }
+
+        // Null when the vault cannot be read or holds anything unexpected. The book
+        // then stays closed: nothing is shared or saved until a read succeeds.
+        static Book Load(INpcMemoryVault vault)
+        {
             try
             {
                 string raw = vault.Read();
                 Book saved = raw == "" ? new Book() : JsonUtility.FromJson<Book>(raw);
-                if (saved?.pages == null || saved.pages.Count > NpcCatalog.PeopleCount) return;
+                if (saved?.pages == null || saved.pages.Count > NpcCatalog.PeopleCount) return null;
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var page in saved.pages)
                 {
                     if (page?.notes == null || page.notes.Count > MaxNotes || !seen.Add(page.resident) ||
-                        (page.edited >> page.notes.Count) != 0) return;
+                        (page.edited >> page.notes.Count) != 0) return null;
                     bool known = false;
                     foreach (var resident in NpcCatalog.Residents)
                         if (NpcCatalog.Get(resident).Id == page.resident) { known = true; break; }
-                    if (!known) return;
+                    if (!known) return null;
                     var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var fact in page.notes)
                         if (fact == null || !NpcMemory.Valid(fact.kind, fact.value) ||
-                            !keys.Add(fact.kind == "name" ? "name" : fact.kind + "/" + fact.value)) return;
+                            !keys.Add(fact.kind == "name" ? "name" : fact.kind + "/" + fact.value)) return null;
                 }
-                book = saved;
+                return saved;
             }
-            catch (Exception) { book = null; } // No plaintext fallback or private logging.
+            catch (Exception) { return null; } // No plaintext fallback or private logging.
+        }
+
+        // Read the vault again after a failure, for example once the headset is
+        // unlocked. Non-destructive: nothing is written or reset. The book stays
+        // closed unless the read succeeds; a reload starts a new revision.
+        public bool Reload()
+        {
+            if (Available) return true;
+            var loaded = Load(vault);
+            if (loaded == null) return false;
+            book = loaded;
+            Revision++;
+            return true;
         }
 
         static Page Find(Book source, NpcKind resident)
