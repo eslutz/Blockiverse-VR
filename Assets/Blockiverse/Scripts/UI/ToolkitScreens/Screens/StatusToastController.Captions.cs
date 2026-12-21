@@ -20,7 +20,7 @@ namespace Blockiverse.UI
         string lastUtterance;
         NpcKind lastSpeaker;
         CaptionRoll roll, transcript;
-        float transcriptStart, transcriptDuration;
+        float transcriptElapsed, transcriptDuration;
 
         public string CurrentCaption => words?.text ?? string.Empty;
 
@@ -63,7 +63,7 @@ namespace Blockiverse.UI
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             transcript = new CaptionRoll("You", text);
-            transcriptStart = Time.unscaledTime;
+            transcriptElapsed = 0;
             transcriptDuration = Mathf.Clamp(1f + text.Length / 15f, 2.2f, 14f);
         }
 
@@ -83,10 +83,12 @@ namespace Blockiverse.UI
                 roll = string.IsNullOrEmpty(speech.Text) ? null :
                     new CaptionRoll(NpcCatalog.Get(speech.Kind).Name, speech.Text);
             }
-            if (transcript != null && Time.unscaledTime >= transcriptStart + transcriptDuration)
+            // A buffered reply can arrive with the recognition. Keep the player’s words
+            // available on the card and do not spend their caption time under the resident.
+            if (transcript != null && roll == null && (transcriptElapsed += Time.unscaledDeltaTime) >= transcriptDuration)
                 transcript = null;
             var text = roll != null ? roll.At(speech.Progress) :
-                transcript?.At((Time.unscaledTime - transcriptStart) / transcriptDuration);
+                transcript?.At(transcriptElapsed / transcriptDuration);
             ShowWords(text, size);
         }
 

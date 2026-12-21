@@ -3309,6 +3309,8 @@ MonoBehaviour:
   wristOpenClip: {fileID: 8300000, guid: d17c61ae021f3cf109c73994ea46f580, type: 3}
   vitalHalfClip: {fileID: 8300000, guid: b0423f2d55ea1fb679fe1c0a411203ee, type: 3}
   vitalQuarterClip: {fileID: 8300000, guid: 231c49afec4b122d1065c798b1f2f3a6, type: 3}
+  listenStartClip: {fileID: 8300000, guid: 7ea87cba76b93a9be12a98d21eb12cbe, type: 3}
+  listenStopClip: {fileID: 8300000, guid: e0d52e95442fd01d7f89a8731d3af3b6, type: 3}
   footstepClips:
   - {fileID: 8300000, guid: 114121f168f9c2ccca2b6733ffb1a819, type: 3}
   - {fileID: 8300000, guid: c9600d0492fe0e9207fbc2e0e51eeb99, type: 3}
@@ -3664,7 +3666,7 @@ MonoBehaviour:
       m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: dea842c1-607b-4ce6-ae41-f2cc6e83c827
+      m_Id: 9e2e007e-6423-4c13-9010-646c60b7c282
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3679,7 +3681,7 @@ MonoBehaviour:
       m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: fc73ed13-9ca6-41a9-a52f-a9911a3f39fe
+      m_Id: e60b3e88-36ec-4685-b4ff-2ee9a5e443d9
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3711,7 +3713,7 @@ MonoBehaviour:
       m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: dea842c1-607b-4ce6-ae41-f2cc6e83c827
+      m_Id: 9e2e007e-6423-4c13-9010-646c60b7c282
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3726,7 +3728,7 @@ MonoBehaviour:
       m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: fc73ed13-9ca6-41a9-a52f-a9911a3f39fe
+      m_Id: e60b3e88-36ec-4685-b4ff-2ee9a5e443d9
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3820,7 +3822,7 @@ MonoBehaviour:
       m_Name: Up
       m_Type: 1
       m_ExpectedControlType: 
-      m_Id: e015a4cc-988a-43b6-a8d8-db748e847035
+      m_Id: 20badc5d-4612-4fa5-b106-30ed51d244f6
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3830,7 +3832,7 @@ MonoBehaviour:
       m_Name: Up Value
       m_Type: 0
       m_ExpectedControlType: Axis
-      m_Id: 239f3488-3758-40a6-844b-29e13bc09598
+      m_Id: d029158f-b67b-4636-a9ee-08e702a68231
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []

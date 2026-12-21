@@ -16,6 +16,8 @@ JOURNAL = {
     "ui_swap": ("A", "swap", "Move, exchange, transfer or drop a stack"),
     "ui_pin": ("A", "pin", "Pin or replace a recipe"),
     "ui_unpin": ("A", "unpin", "Remove a recipe pin"),
+    "listen_start": ("A", "listen_start", "A held press starts recording"),
+    "listen_stop": ("A", "listen_stop", "Recording has stopped"),
     "wrist_open": ("A", "wrist", "Set down the wrist menu"),
     "vital_half": ("A", "half", "Health, food, water or stamina falls to half"),
     "vital_quarter": ("A", "quarter", "Health, food, water or stamina falls to a quarter"),

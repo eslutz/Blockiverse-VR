@@ -38,16 +38,6 @@ namespace Blockiverse.Gameplay
             return Mathf.Clamp((int)(1000L * dialogue.timeSamples / dialogue.clip.frequency) - 100, 0, 18000);
         }
 
-        public float[] SpeechReference(int actor, out int rate)
-        {
-            rate = 0;
-            var clip = actor == speaker && dialogue != null ? dialogue.clip : null;
-            if (clip == null || clip.channels != 1 || clip.samples > 20 * clip.frequency) return null;
-            rate = clip.frequency;
-            var samples = new float[clip.samples];
-            return clip.GetData(samples, 0) ? samples : null;
-        }
-
         public static string RecordingPath(NpcKind kind, string words)
         {
             using var sha = SHA256.Create();
@@ -150,18 +140,12 @@ namespace Blockiverse.Gameplay
 
         NpcMouthPose Mouth(float delta)
         {
-            if (dialogue == null || dialogue.clip == null) return new NpcMouthPose(-1);
-            if (motion != null) return dialogue.isPlaying ? motion.At(dialogue.timeSamples) : default;
-            float target = 0;
-            if (dialogue.isPlaying)
-            {
-                var clip = dialogue.clip;
-                int offset = Mathf.Clamp(dialogue.timeSamples, 0, Mathf.Max(clip.samples - amplitude.Length, 0));
-                if (clip.loadState == AudioDataLoadState.Loaded && clip.GetData(amplitude, offset))
-                {
-                    target = SpeechLevel(amplitude);
-                }
-            }
+            if (dialogue == null || dialogue.clip == null || !dialogue.isPlaying) return NpcMouthPose.Rest;
+            if (motion != null) return motion.At(dialogue.timeSamples);
+            var clip = dialogue.clip;
+            int offset = Mathf.Clamp(dialogue.timeSamples, 0, Mathf.Max(clip.samples - amplitude.Length, 0));
+            float target = clip.loadState == AudioDataLoadState.Loaded && clip.GetData(amplitude, offset)
+                ? SpeechLevel(amplitude) : 0f;
             envelope = FollowSpeech(envelope, target, delta);
             return new NpcMouthPose(envelope);
         }

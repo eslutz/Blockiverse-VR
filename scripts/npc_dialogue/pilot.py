@@ -98,8 +98,8 @@ def _enable_cuda(folder):
             "CUDAExecutionProvider" in ort.get_available_providers())
 
 
-def load_cast():
-    root = PROJECT / ".tmp/voice-workshop"
+def load_cast(root=None):
+    root = root or PROJECT / ".tmp/voice-workshop"
     if not (root / "check/model.bin").is_file():
         raise PilotError("The offline cast and recognizer are missing from this PC.")
     sys.path[:0] = [str(root / "lib"), str(root / "check/lib")]

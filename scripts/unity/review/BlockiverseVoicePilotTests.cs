@@ -21,21 +21,9 @@ using Object = UnityEngine.Object;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    // Optional. Install only in the isolated desktop PlayMode test project.
-    // The probe PC accepts a single known synthetic clip and no real profile.
-    public sealed class BlockiverseVoicePilotTests : BootScenePlayModeFixture
+    // The optional exchange uses the same tracked rays and UI Toolkit dispatch as the game.
+    public sealed partial class NpcVisitCardRayClickPlayModeTests
     {
-        static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
-
-        static void Click(VisualElement root, string label)
-        {
-            var button = root.Query<Button>().ToList().FirstOrDefault(b => b.text == label);
-            Assert.That(button, Is.Not.Null, label);
-            using var evt = ClickEvent.GetPooled();
-            evt.target = button;
-            button.SendEvent(evt);
-        }
-
 
         static AudioClip FixtureAudio(byte[] samples)
         {
@@ -54,8 +42,11 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(passed(), Is.True, failure);
         }
 
-        [UnityTest]
-        public IEnumerator JournalChecksThePCAndPlaysAnApprovedSyntheticTurn()
+        [UnityTest, Timeout(600000)]
+        public IEnumerator BlockiverseVoicePilotTestsJournalPlaysAnApprovedSyntheticTurn() =>
+            WithTrackedHands(false, BlockiverseControllerRole.Right, true, ProbeVisit);
+
+        IEnumerator ProbeVisit(CardVisit player, UnityEngine.InputSystem.XR.XRController second)
         {
             string folder = Environment.GetEnvironmentVariable("BLOCKIVERSE_SYNTHETIC_PROBE");
             if (string.IsNullOrEmpty(folder)) Assert.Ignore("Requires an explicitly started synthetic probe.");
@@ -72,8 +63,6 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(digest == File.ReadAllText(Path.Combine(folder, "fixture.sha256")).Trim(), Is.True);
             int captures = 0;
             var originalPolicy = BlockiverseMetaSocialPolicy.IsEntitledAdultCallback;
-            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
-            yield return null;
             var menu = Find<BlockiverseMenuController>();
             var world = Find<CreativeWorldManager>();
             var sync = Find<MultiplayerSurvivalSync>();
@@ -81,31 +70,9 @@ namespace Blockiverse.Tests.PlayMode
             var origin = rig.GetComponent<XROrigin>();
             var journal = Find<NpcJournalController>();
             Assert.That(journal, Is.Not.Null);
-            bool enabled = rig.CharacterController.enabled;
             try
             {
-                menu.ShowTitleScreen();
-                menu.DispatchAction(MenuActions.TitleNewWorld);
-                yield return null;
-                var create = Find<NewWorldScreenController>().Root;
-                create.Q<TextField>("bv-name-field").value = "Synthetic pilot fixture";
-                create.Q<TextField>("bv-seed-field").value = "6401";
-                menu.DispatchAction(MenuActions.NewWorldCreate);
-                double deadline = Time.realtimeSinceStartupAsDouble + 60;
-                while ((!BlockiverseRuntimeState.AllowWorldInput || rig.LocomotionSuppressed) &&
-                       Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-                Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
-                Assert.That(world.GameMode, Is.EqualTo(WorldGameMode.Survival));
-                Assert.That(world.Sites, Is.Not.Null);
-                Assert.That(world.Sites.TryFind(WorldSites.Shelter, out var camp), Is.True);
-                Assert.That(Find<VoxelWorldRenderer>().EmitterIndex, Is.SameAs(world.Emitters));
-                var transition = rig.GetComponent<BlockiverseComfortTransition>();
-                while (transition != null && transition.IsTransitioning &&
-                       Time.realtimeSinceStartupAsDouble < deadline) yield return null;
-                rig.CharacterController.enabled = false;
-                origin.MoveCameraToWorldLocation(new Vector3(camp.X + .5f, camp.Y + 1.6f, camp.Z + .5f));
-                BlockiverseRigPlacement.NotifyRelocation(rig.transform);
-                deadline = Time.realtimeSinceStartupAsDouble + 8;
+                double deadline = Time.realtimeSinceStartupAsDouble + 8;
                 while ((!sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell) || Find<NpcWorldPresenter>().VisibleCount == 0) &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 var nell = sync.VisibleNpcs.FirstOrDefault(n => n.Kind == NpcKind.Nell);
@@ -120,7 +87,33 @@ namespace Blockiverse.Tests.PlayMode
                 var presenter = Find<NpcWorldPresenter>();
                 var root = journal.Root;
                 bool Has(string text) => root.Query<Button>().ToList().Any(b => b.text == text);
-                string Body() => root.Q<Label>("bv-visit-text").text;
+                string Body() => string.Join(" ", root.Q("bv-visit-rows").Query<Label>().ToList().Select(b => b.text));
+                IEnumerator PressOption(string label)
+                {
+                    var action = root.Q("bv-visit-actions").Query<Button>().ToList().First(b => b.text == label);
+                    yield return PointAndClick(player, journal, action);
+                }
+                IEnumerator Speak()
+                {
+                    yield return Until(() => root.Q("bv-hold-to-talk") != null, 6, "Speak did not become ready.");
+                    yield return null;
+                    yield return null;
+                    var speak = root.Q("bv-hold-to-talk");
+                    Vector3 from = player.Head.position - .15f * Vector3.up;
+                    Vector3 point = CentreInWorld(journal, speak);
+                    yield return Aim(player, from, (point - from).normalized);
+                    Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
+                    Assert.That(hit.collider, Is.SameAs(player.Card));
+                    PointerRendering.AssertVisible(player.Head, GameObject.Find("Right pointer hit"), point);
+                    Press(player.Trigger);
+                    yield return null;
+                    yield return null;
+                    Assert.That(root.ClassListContains("npc-listening"), Is.True);
+                    Release(player.Trigger);
+                    yield return null;
+                    yield return null;
+                    Assert.That(root.ClassListContains("npc-listening"), Is.False);
+                }
                 var book = NpcMemoryBook.Local;
                 Assert.That(book.Enabled && NpcCatalog.Residents.All(r => book.Share(r).Length == 0), Is.True);
                 var residents = mode == "cast" ? NpcCatalog.Residents.ToArray() : mode == "rehearsal"
@@ -157,7 +150,7 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(presenter.GetComponentsInChildren<AudioSource>(true).Any(a =>
                             a.clip != null && a.name == "Resident dialogue" && a.clip.name != "Private reply"),
                             Is.True, "A recorded greeting must bind the current speaker immediately at " + person);
-                    Click(root, "Talk");
+                    yield return PressOption("Speak");
                     yield return null;
                     yield return Until(() => Has("I agree") || Body().StartsWith("The pilot PC") ||
                         Body().StartsWith("No live turns"), 9, "PC preflight was not drawn.");
@@ -168,11 +161,12 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(Has("I agree"), Is.False);
                         Assert.That(Body(), Does.StartWith(mode == "spent" ? "No live turns" : "The pilot PC"));
                         Assert.That(Has("Talk offline"), Is.True);
-                        Click(root, "Talk offline");
+                        yield return PressOption("Talk offline");
                         yield return null;
                         Assert.That(book.Review(NpcKind.Nell), Is.Empty);
-                        Assert.That(presenter.GetComponentsInChildren<AudioSource>(true).Any(a =>
-                            a.clip != null && a.name == "Resident dialogue" && a.clip.name != "Private reply"), Is.True);
+                        yield return Until(() => root.Q<Button>("bv-offer-Talk") != null, 2, "Authored Talk missing.");
+                        yield return PointAndClick(player, journal, "bv-offer-Talk");
+                        Assert.That(presenter.Speech.Text, Is.Not.Null);
                         break;
                     }
                     Assert.That(Has("I agree"), Is.True, "HTTPS preflight failed.");
@@ -180,22 +174,21 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(Body(), Does.Contain(live ? "audio to OpenAI" : "voice locally"));
                     yield return null;
                     if (visit == 0) FieldJournalPlayModeTests.CapturePanel("Pilot-consent-" + mode, journal);
-                    Click(root, "I agree");
+                    yield return PressOption("I agree");
                     yield return null;
-                    yield return null;
-                    Assert.That(root.Q<VisualElement>("bv-visit").resolvedStyle.display, Is.EqualTo(DisplayStyle.None),
-                        "Conversation status must not obscure the speaker.");
-                    Assert.That(root.Q<Button>("bv-hold-to-talk"), Is.Null);
+                    Assert.That(root.Q<VisualElement>("bv-visit").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+                    Assert.That(player.Card.enabled && journal.AcceptsInput && rig.PanelOwnsInput, Is.True);
                     Assert.That(menu.Router.IsGamePaused, Is.False);
-                    Assert.That(rig.InConversation, Is.True);
-                    Assert.That(root.Q("bv-content").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                    yield return Until(() => captures == before + 1, 3, "Consent did not start the microphone.");
+                    Assert.That(captures, Is.EqualTo(before), "Consent alone cannot open the microphone.");
+                    yield return Speak();
+                    Assert.That(captures, Is.EqualTo(before + 1));
                     double start = Time.realtimeSinceStartupAsDouble;
                     yield return null;
                     yield return null;
                     AudioSource Speaker() => presenter.GetComponentsInChildren<AudioSource>(true)
                         .FirstOrDefault(x => x.name == "Resident dialogue" && x.clip != null && x.clip.name == "Private reply");
-                    yield return Until(() => Speaker() != null || Has("Talk"), 55, "No voice response or fallback.");
+                    yield return Until(() => Speaker() != null || Has("Talk offline") || !Has("Mute"), 55,
+                        "No voice response or fallback.");
                     var source = Speaker();
                     Assert.That(source, Is.Not.Null, "Unable to play the live response. Review the safe stage report.");
                     Assert.That(source.spatialBlend, Is.Positive);
@@ -248,7 +241,11 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(captures, Is.EqualTo(before + 1), "Mic restarted while a reply was playing.");
                         if (mode == "rehearsal" && visit == 0)
                         {
-                            yield return Until(() => captures == 2, reply.length + 2, "Mic did not automatically rearm.");
+                            yield return Until(() => root.Q("bv-hold-to-talk") != null, reply.length + 3,
+                                "The second turn did not become ready.");
+                            Assert.That(captures, Is.EqualTo(1), "The microphone must wait for a new hold.");
+                            yield return Speak();
+                            Assert.That(captures, Is.EqualTo(2));
                             yield return Until(() => Speaker() != null && Speaker().clip != reply, 55,
                                 "No second reply in the same session.");
                             Assert.That(menu.Router.IsGamePaused, Is.False);
@@ -266,7 +263,7 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(root.Q<Button>("bv-hold-to-talk"), Is.Null);
                     menu.ClosePeopleScreen();
                     yield return null;
-                    Assert.That(rig.InConversation, Is.False);
+                    Assert.That(rig.PanelOwnsInput, Is.False);
                     BlockiverseMetaSocialPolicy.IsEntitledAdultCallback = () => true;
                 }
             }
@@ -274,7 +271,6 @@ namespace Blockiverse.Tests.PlayMode
             {
                 BlockiverseMetaSocialPolicy.IsEntitledAdultCallback = originalPolicy;
                 menu.ClosePeopleScreen();
-                rig.CharacterController.enabled = enabled;
                 NpcMemoryBook.Local.ClearAll();
             }
         }

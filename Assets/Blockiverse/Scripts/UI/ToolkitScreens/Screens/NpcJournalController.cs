@@ -319,6 +319,13 @@ namespace Blockiverse.UI
         {
             if (!IsVisible) return;
             VoiceUpdate();
+#if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
+            if (page == Page.Memories && MenuController?.CanViewNpcMemories() != true)
+            {
+                Leave();
+                return;
+            }
+#endif
             if (sync != null && wasAdultSolo != LiveAdult())
             {
                 wasAdultSolo = LiveAdult();
@@ -351,7 +358,11 @@ namespace Blockiverse.UI
                 dirty = true;
             }
             // Rebuilding the buttons under a held trigger loses the click. Wait for release.
-            if (dirty && MenuController?.IsUiPressHeld != true && (!inPerson || AcceptsInput)) Draw();
+            bool pressing = MenuController?.IsUiPressHeld == true;
+#if UNITY_EDITOR || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
+            pressing |= hold?.Holding == true;
+#endif
+            if (dirty && !pressing && (!inPerson || AcceptsInput)) Draw();
             if (inPerson) return;
             if (notes == null) return;
             float rest = notes.contentContainer.layout.height - notes.contentViewport.layout.height;
@@ -451,6 +462,11 @@ namespace Blockiverse.UI
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
             if (page == Page.Memories)
             {
+                if (MenuController == null || !MenuController.CanViewNpcMemories())
+                {
+                    Leave();
+                    return;
+                }
                 reply.style.display = DisplayStyle.Flex;
                 options.RemoveFromClassList("npc-services");
                 DrawMemories();

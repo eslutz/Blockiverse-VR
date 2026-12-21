@@ -389,6 +389,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RecognizedWordsCanOnlyAddAPlainPlayerCaption()
+        {
+            string With(string words) => Turn().Insert(1, "\"heard\":\"" + words + "\",");
+            string words = "What time is it? <b>Clock</b>";
+            Assert.That(NpcTurnReply.TryRead(With(words), NpcKind.Nell, out var reply), Is.True);
+            Assert.That(reply.Heard, Is.EqualTo(words));
+            Assert.That(reply.Line, Is.EqualTo("Keep a lantern handy."));
+            Assert.That(reply.NeedsConfirmation, Is.True);
+            foreach (string bad in new[] { "", " ", "wrong\\nline", "a\\u202eb", new string('x', 521) })
+                Assert.That(NpcTurnReply.TryRead(With(bad), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Replace("handy!", "nearby!"), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Insert(1, "\"heard\":\"again\","), NpcKind.Nell, out _), Is.False);
+            Assert.That(NpcTurnReply.TryRead(With(words).Insert(1, "\"grant\":\"gold\","), NpcKind.Nell, out _), Is.False);
+        }
+
+        [Test]
         public void BufferedTurnChecksGestureIntentTranscriptAndIdentityBeforeGivingOutSamples()
         {
             string turn = Turn();

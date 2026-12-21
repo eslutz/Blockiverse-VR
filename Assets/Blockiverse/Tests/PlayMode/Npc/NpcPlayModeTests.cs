@@ -859,6 +859,13 @@ namespace Blockiverse.Tests.PlayMode
                             Assert.That(rig.Skin.GetBlendShapeWeight(3), Is.Positive);
                             for (int iShape = 4; iShape < 9; ++iShape)
                                 Assert.That(rig.Skin.GetBlendShapeWeight(iShape), Is.Zero);
+                            foreach (var (listening, thinking) in new[] { (false, false), (true, false), (false, true) })
+                            {
+                                rig.Attend(kind, rig.HeadPosition + Vector3.forward, 2.5f, .4f,
+                                    NpcMood.Playful, listening, thinking, .02f);
+                                for (int shape = 4; shape < 9; ++shape)
+                                    Assert.That(rig.Skin.GetBlendShapeWeight(shape), Is.Zero, $"{kind} silent shape {shape}");
+                            }
                         }
                         var p = new BlockPosition(5 + i, 1, 3);
                         rig.UpdateView(new NpcView(1, kind, p, NpcAction.Walk, 0, style, 0, 0), 2);

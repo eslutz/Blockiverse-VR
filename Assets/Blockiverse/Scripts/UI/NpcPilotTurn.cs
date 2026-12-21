@@ -106,7 +106,7 @@ namespace Blockiverse.UI
     {
         public const int Frequency = NpcSpeechMotion.Frequency;
         public const int MaxPayload = 1160000;
-        public string Line, Emotion, Gesture, MemoryKind, MemoryValue, Mouth;
+        public string Line, Emotion, Gesture, MemoryKind, MemoryValue, Mouth, Heard;
         public bool Clear;
         public SpokenIntent Intent;
         public NpcKind? About;
@@ -137,10 +137,10 @@ namespace Blockiverse.UI
                 using var reader = new JsonTextReader(new StringReader(json))
                     { MaxDepth = 2, DateParseHandling = DateParseHandling.None };
                 if (!reader.Read() || reader.TokenType != JsonToken.StartObject) return false;
-                var fields = new Dictionary<string, string>(11, StringComparer.Ordinal);
+                var fields = new Dictionary<string, string>(12, StringComparer.Ordinal);
                 while (reader.Read() && reader.TokenType != JsonToken.EndObject)
                 {
-                    if (reader.TokenType != JsonToken.PropertyName || fields.Count >= 11) return false;
+                    if (reader.TokenType != JsonToken.PropertyName || fields.Count >= 12) return false;
                     string name = (string)reader.Value;
                     if (!reader.Read() || reader.TokenType != JsonToken.String ||
                         !fields.TryAdd(name, (string)reader.Value)) return false;
@@ -148,6 +148,14 @@ namespace Blockiverse.UI
                 if (reader.TokenType != JsonToken.EndObject || reader.Read()) return false;
                 string Field(string name) => fields.TryGetValue(name, out var v) ? v : null;
                 if (Field("character") != NpcCatalog.Get(expected).Id) return false;
+                // Recognition is display-only. Never parse it as dialogue, an intent or a note.
+                string heard = Field("heard");
+                if (heard != null)
+                {
+                    if (string.IsNullOrWhiteSpace(heard) || heard.Length > 520 ||
+                        Regex.IsMatch(heard, @"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]")) return false;
+                    fields.Remove("heard");
+                }
                 // A relationship answer may only identify an authored clip. It
                 // cannot carry even an optional intent, memory or audio buffer.
                 if (fields.Count == 2 && Field("about") is string subject)
@@ -155,7 +163,7 @@ namespace Blockiverse.UI
                     foreach (var other in NpcCatalog.Residents)
                         if (other != expected && NpcCatalog.Get(other).Id == subject)
                         {
-                            reply = new NpcTurnReply { About = other };
+                            reply = new NpcTurnReply { About = other, Heard = heard };
                             return true;
                         }
                     return false;
@@ -199,7 +207,7 @@ namespace Blockiverse.UI
                 bool clear = certainty == "clear";
                 reply = new NpcTurnReply
                 {
-                    Line = line, Emotion = emotion, Gesture = gesture, Clear = clear, Samples = samples, Mouth = mouth,
+                    Line = line, Emotion = emotion, Gesture = gesture, Clear = clear, Samples = samples, Mouth = mouth, Heard = heard,
                     Intent = clear ? intent.Value : SpokenIntent.Neutral,
                     MemoryKind = clear ? kind : "none", MemoryValue = clear ? value : ""
                 };

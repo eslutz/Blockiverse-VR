@@ -120,7 +120,7 @@ def heard_prefix(last, milliseconds):
     return last[1][:stop]
 
 
-def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False, review=None, history=None):
+def converse(identity, data, ledger, provider, local_voice=None, *, local_input=False, review=None, history=None, captions=False):
     started = time.monotonic()
     character, context, pcm = data
     context = dict(context)
@@ -159,8 +159,10 @@ def converse(identity, data, ledger, provider, local_voice=None, *, local_input=
     recognized = time.monotonic()
     result = proposal(provider.respond(body, deadline), context, heard, character)
     generated = time.monotonic()
-    # A known relationship uses a pre-reviewed clip on the headset. Only
-    # two IDs cross the wire. There is no generated dialogue or state change.
+    # Older clients require an exact field set. Only an opted-in headset receives
+    # the player's recognized words for display. A known account remains an ID lookup.
+    if captions:
+        result = dict(result, heard=heard)
     if "about" in result:
         if review:
             review(character, heard, ACCOUNTS[character][result["about"]][0], "none",
@@ -297,6 +299,7 @@ def application(ledger, invites, provider, *, local_voice=None, local_input=Fals
                         local_input=local_input,
                         review=env.get("blockiverse.review"),
                         history=env.get("blockiverse.history"),
+                    captions=env.get("HTTP_X_BLOCKIVERSE_CAPTIONS") == "player",
                     )
                     return finish("200 OK", reply, ledger.availability(mode, identity))
                 deadline = ledger.reserve("story", identity)

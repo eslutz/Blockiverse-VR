@@ -67,7 +67,9 @@ namespace Blockiverse.Gameplay
         EmberPop,
         WristOpen,
         VitalHalf,
-        VitalQuarter
+        VitalQuarter,
+        ListenStart,
+        ListenStop
     }
 
     /// <summary>
@@ -122,6 +124,8 @@ namespace Blockiverse.Gameplay
         [SerializeField] AudioClip wristOpenClip;
         [SerializeField] AudioClip vitalHalfClip;
         [SerializeField] AudioClip vitalQuarterClip;
+        [SerializeField] AudioClip listenStartClip;
+        [SerializeField] AudioClip listenStopClip;
         [SerializeField] AudioClip[] footstepClips = Array.Empty<AudioClip>();
         [SerializeField] AudioClip inventoryOpenClip;
         [SerializeField] AudioClip inventoryCloseClip;
@@ -315,6 +319,12 @@ namespace Blockiverse.Gameplay
                     break;
                 case BlockiverseAudioCue.VitalHalf:
                     vitalHalfClip = clip;
+                    break;
+                case BlockiverseAudioCue.ListenStart:
+                    listenStartClip = clip;
+                    break;
+                case BlockiverseAudioCue.ListenStop:
+                    listenStopClip = clip;
                     break;
                 case BlockiverseAudioCue.VitalQuarter:
                     vitalQuarterClip = clip;
@@ -747,6 +757,8 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiUnpin => uiUnpinClip,
                 BlockiverseAudioCue.WristOpen => wristOpenClip,
                 BlockiverseAudioCue.VitalHalf => vitalHalfClip,
+                BlockiverseAudioCue.ListenStart => listenStartClip,
+                BlockiverseAudioCue.ListenStop => listenStopClip,
                 BlockiverseAudioCue.VitalQuarter => vitalQuarterClip,
                 BlockiverseAudioCue.InventoryOpen => inventoryOpenClip,
                 BlockiverseAudioCue.InventoryClose => inventoryCloseClip,
@@ -806,6 +818,8 @@ namespace Blockiverse.Gameplay
                 BlockiverseAudioCue.UiUnpin or
                 BlockiverseAudioCue.WristOpen or
                 BlockiverseAudioCue.VitalHalf or
+                BlockiverseAudioCue.ListenStart or
+                BlockiverseAudioCue.ListenStop or
                 BlockiverseAudioCue.VitalQuarter or
                 BlockiverseAudioCue.InventoryOpen or
                 BlockiverseAudioCue.InventoryClose or

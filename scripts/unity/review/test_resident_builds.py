@@ -228,6 +228,7 @@ class ResidentBuildTests(unittest.TestCase):
             (check.METADATA, b"https://127.0.0.1:8746/v1/talk"),
             (check.METADATA, b"https://api.openai.com"),
             (check.METADATA, b"NpcDuplexBuffer"),
+            (check.METADATA, b"NpcHoldRecording"),
             ("assets/story-invite.json", b"{}"),
             ("assets/.env.npc-voice.local", b"fixture"),
             ("assets/pilot.sqlite3", b"fixture"),

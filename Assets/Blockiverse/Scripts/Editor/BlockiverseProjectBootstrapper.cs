@@ -230,6 +230,8 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             (BlockiverseAudioCue.WristOpen, "wrist_open"),
             (BlockiverseAudioCue.VitalHalf, "vital_half"),
             (BlockiverseAudioCue.VitalQuarter, "vital_quarter"),
+            (BlockiverseAudioCue.ListenStart, "listen_start"),
+            (BlockiverseAudioCue.ListenStop, "listen_stop"),
             (BlockiverseAudioCue.InventoryOpen, "inventory_open"),
             (BlockiverseAudioCue.InventoryClose, "inventory_close"),
             (BlockiverseAudioCue.CraftSuccess, "craft_success"),

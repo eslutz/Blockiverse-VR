@@ -119,6 +119,19 @@ namespace Blockiverse.VR
             ? PressedOn(UiHand)
             : PressedOn(BlockiverseControllerRole.Left) || PressedOn(BlockiverseControllerRole.Right);
 
+        // UI Toolkit pointer IDs are independent of XRI device IDs. A held control keeps
+        // its originating tracked hand until a physical release or loss of tracking.
+        public bool TryReadUiPress(BlockiverseControllerRole hand, out bool held)
+        {
+            held = false;
+            if (InputSuspended || !isActiveAndEnabled || (SingleControllerEnabled && UiHand != hand) ||
+                !IsTrackedOrUnconfigured(hand) ||
+                !TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var action) ||
+                !action.enabled) return false;
+            held = action.IsPressed();
+            return true;
+        }
+
         bool PressedOn(BlockiverseControllerRole hand) =>
             IsTrackedOrUnconfigured(hand) &&
             TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var press) &&

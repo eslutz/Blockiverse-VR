@@ -313,6 +313,8 @@ SPECS = {
     "swap": (141, 159, -23.4),
     "pin": (143, 167, -23.3),
     "unpin": (129, 141, -24.6),
+    "listen_start": (148, 148, -27.0),
+    "listen_stop": (148, 148, -27.0),
     "wrist": (162, 162, -29.0),
     "half": (294, 294, -24.8),
     "quarter": (412, 412, -22.8),
@@ -472,6 +474,11 @@ def journal(key, v):
             chime(47, 69, 0.66, 19, "glass")
         else:
             paper(32, 68, 0.13)
+    elif key in ("listen_start", "listen_stop"):
+        # A rising or falling fourth. Keep the onset brief and stop clear of speech.
+        for at, pitch in zip((0, 48), (72, 77) if key == "listen_start" else (77, 72)):
+            chime(at, pitch, 0.68, 17, "tine")
+            hit(at, 584, 0.34, 6, "peg", 0.13)
     elif key == "wrist":
         # A small paper fan settling onto a wooden cuff.
         paper(0, 71, 0.22)

@@ -23,7 +23,7 @@ PAYLOAD = DATA + "data.unity3d"
 INDEX = "globalgamemanagers"
 METADATA = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 VAULT = b"dev.blockiverse.pilot.ResidentVault"
-PRIVATE_SCRIPTS = (b"NpcMemoryBook", b"NpcStoryInvite", b"NpcSpeechGate", b"NpcDuplexBuffer")
+PRIVATE_SCRIPTS = (b"NpcMemoryBook", b"NpcStoryInvite", b"NpcSpeechGate", b"NpcDuplexBuffer", b"NpcHoldRecording")
 PRIVATE_DATA = (
     b"dev.blockiverse.pilot.", b"dev/blockiverse/pilot/", b"story-invite.json",
     b".npc-alpha.json", b"127.0.0.1:874", b"api.openai.com", b"OpenAI sharing",

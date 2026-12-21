@@ -8,6 +8,8 @@ import argparse
 import hashlib
 import os
 import secrets
+import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -277,7 +279,23 @@ def temporary_fixture(checkout):
                 meta.unlink()
 
 
-def run(case, checkout, tag):
+def offline_listener(folder):
+    """Use a disposable loopback pin without opening the operator's enrolled profile."""
+    openssl = os.environ.get("BLOCKIVERSE_TEST_OPENSSL") or shutil.which("openssl")
+    if not openssl:
+        raise ValueError("Set BLOCKIVERSE_TEST_OPENSSL for the offline TLS fixture.")
+    chain, key = folder / "relay.pem", folder / "relay-key.pem"
+    subprocess.run(
+        [openssl, "req", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "1",
+         "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+         "-keyout", str(key), "-out", str(chain)],
+        check=True, capture_output=True, timeout=30,
+    )
+    der = ssl.PEM_cert_to_DER_cert(chain.read_text(encoding="ascii"))
+    return pilot.settings(folder), hashlib.sha256(der).hexdigest()
+
+
+def run(case, checkout, tag, cast_root=None):
     if not tag.isalnum() or len(tag) > 48:
         raise ValueError("Use an alphanumeric test identifier.")
     source = pilot.PROJECT / "scripts/unity/review/BlockiverseVoicePilotTests.cs"
@@ -293,9 +311,8 @@ def run(case, checkout, tag):
     if (checkout / "Temp/UnityLockfile").exists():
         raise ValueError("Close the isolated test editor.")
     folder = pilot.home()
-    invitation = pilot.config(folder)
     live = case == "live-nell"
-    cast = pilot.load_cast()
+    cast = pilot.load_cast(cast_root)
     question = synthetic_question(
         cast,
         "Please remember that I like gardening. What do you do here?"
@@ -310,6 +327,10 @@ def run(case, checkout, tag):
         raise ValueError("Select a new run identifier.")
     with tempfile.TemporaryDirectory(prefix="blockiverse-voice-") as tmp:
         root = Path(tmp)
+        if live:
+            settings, fingerprint = pilot.settings(folder), pilot.config(folder)["certificateSha256"]
+        else:
+            settings, fingerprint = offline_listener(root)
         if live:
             os.environ.pop("BLOCKIVERSE_VOICE_KEY_FILE", None)
             sys.path.insert(0, str(folder / "dependencies"))
@@ -352,10 +373,10 @@ def run(case, checkout, tag):
             local_input=not live,
         )
         with relay.listener(
-            adapter.guard(app, live), pilot.settings(folder), 0
+            adapter.guard(app, live), settings, 0
         ) as server:
             port = server.server_port
-            pin = invitation["certificateSha256"] if case != "untrusted" else "0" * 64
+            pin = fingerprint if case != "untrusted" else "0" * 64
             (root / "probe.json").write_bytes(
                 provider.encode(
                     {
@@ -445,6 +466,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--tag", required=True)
+    parser.add_argument("--cast-root", type=Path, help="Use the staged local speech workshop for an offline test.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--offline",
@@ -458,11 +480,13 @@ if __name__ == "__main__":
     )
     modes.add_argument("--live-nell", action="store_true")
     args = parser.parse_args()
+    if args.cast_root and args.live_nell:
+        parser.error("--cast-root is only for offline checks.")
     checkout = args.checkout.resolve(strict=True)
     if args.stage_offline:
         if args.live_nell:
             parser.error("Temporary staging is only for offline simulator checks.")
         with temporary_fixture(checkout):
-            run(args.offline, checkout, args.tag)
+            run(args.offline, checkout, args.tag, args.cast_root)
     else:
-        run("live-nell" if args.live_nell else args.offline, checkout, args.tag)
+        run("live-nell" if args.live_nell else args.offline, checkout, args.tag, args.cast_root)

@@ -13,6 +13,7 @@ namespace Blockiverse.Core
         bool CanStartFlight { get; }
         void SetFlight(bool enabled);
         bool PanelOwnsInput { get; set; }
+        bool TryReadUiPress(BlockiverseControllerRole hand, out bool held);
         bool BeltAvailable { get; set; }
         bool ScrollOwnsStick { get; set; }
         Vector2 ScrollAxis { get; }

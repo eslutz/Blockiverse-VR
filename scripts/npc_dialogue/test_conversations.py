@@ -231,6 +231,21 @@ class TestPilot(unittest.TestCase):
         self.now += 31
         return results[0][0], api.decode(body) if body else None
 
+    def test_playback_transcript_and_requested_player_caption_are_distinct(self):
+        status, reply = self.send(mic_query())
+        self.assertEqual(status, 200)
+        self.assertNotIn("heard", reply)
+        status, reply = self.send(mic_query(), HTTP_X_BLOCKIVERSE_CAPTIONS="player")
+        self.assertEqual(status, 200)
+        self.assertEqual(reply["heard"], self.remote.transcribe.return_value)
+        self.assertEqual(reply["transcript"], LINE)
+        self.remote.transcribe.return_value = "How did you meet Della?"
+        self.remote.respond.return_value = answer(line="", about="della_fen")
+        self.assertEqual(
+            self.send(mic_query("clara_vale"), HTTP_X_BLOCKIVERSE_CAPTIONS="player"),
+            (200, {"character": "clara_vale", "about": "della_fen", "heard": "How did you meet Della?"}),
+        )
+
     def test_nell_then_complete_cast_no_private_leakage(self):
         order = ["nell_alder", *(k for k in chat.PEOPLE if k != "nell_alder")]
         self.assertEqual(len(order), 10)

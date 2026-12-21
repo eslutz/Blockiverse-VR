@@ -26,8 +26,14 @@ namespace Blockiverse.Tests.PlayMode
             var target = RenderTexture.GetTemporary(side, side, 24);
             var pixels = new Texture2D(side, side, TextureFormat.RGB24, false);
             var camera = eye.AddComponent<Camera>();
+            // With both controllers on the same target, hiding just one leaves the
+            // other dot in the baseline. Isolate this renderer in both samples.
+            var peer = GameObject.Find(dot.name == "Left pointer hit" ? "Right pointer hit" : "Left pointer hit")
+                ?.GetComponent<Renderer>();
+            bool peerEnabled = peer != null && peer.enabled;
             try
             {
+                if (peerEnabled) peer.enabled = false;
                 camera.enabled = false;
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
                 Vector3 toHit = point - observer.position;
@@ -67,6 +73,7 @@ namespace Blockiverse.Tests.PlayMode
             finally
             {
                 surface.enabled = true;
+                if (peerEnabled) peer.enabled = true;
                 camera.targetTexture = null;
                 RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(target);
