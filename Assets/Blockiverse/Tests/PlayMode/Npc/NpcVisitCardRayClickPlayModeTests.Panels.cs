@@ -1,6 +1,8 @@
 using System.Collections;
 using Blockiverse.Core;
 using Blockiverse.UI;
+using Blockiverse.Gameplay;
+using Blockiverse.Voxel;
 using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
@@ -35,7 +37,6 @@ namespace Blockiverse.Tests.PlayMode
             var originalHand = rig.ActingHand;
             var originalSlot = player.Sync.SelectedHotbarSlotIndex;
             int slot = (originalSlot + 4) % 10;
-            GameObject cursor = null;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
             var idle = head.position + forward * new Vector3(0f, -.38f, .19f);
             yield return Aim(player, idle, -head.up);
@@ -58,23 +59,23 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
             Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
             Assert.That(player.Ray.raycastMask.value & BlockiverseProject.PanelLayerMask, Is.Not.Zero);
-            yield return PointAndClick(wrist, wrist.Root.Q("bv-hotbar-slot-" + slot), true);
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-hotbar-slot-" + slot), true);
             Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(slot));
             Assert.That(wrist.IsWristMenuOpen, Is.True);
-            yield return PointAndClick(wrist, wrist.Root.Q("bv-tile-0"));
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-tile-0"));
             yield return Until(() => inventory.AcceptsInput, () => "Pack after Trigger on the first tile");
             Assert.That(wrist.IsWristMenuOpen, Is.False);
             Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.False);
             Assert.That(player.Ray.raycastMask.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
             Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
-            yield return PointAndClick(inventory, inventory.Root.Q("bv-tab-craft"));
+            yield return PointAndClick(player, inventory, inventory.Root.Q("bv-tab-craft"));
             yield return Until(() => craft.AcceptsInput, () => "Craft after Trigger on its tab");
-            yield return PointAndClick(craft, craft.Root.Q("bv-ready-only"));
+            yield return PointAndClick(player, craft, craft.Root.Q("bv-ready-only"));
             var list = craft.Root.Q<ListView>("bv-recipes");
             yield return Until(() => list.itemsSource.Count > 10 && list.Q<ScrollView>().verticalScroller.highValue > 0f,
                 () => "the full list of recipes to lay out");
             var recipe = craft.VisibleRecipes[0].Output.ItemId;
-            yield return PointAndClick(craft, list.Q<Button>("bv-pin-" + recipe.Value));
+            yield return PointAndClick(player, craft, list.Q<Button>("bv-pin-" + recipe.Value));
             Assert.That(player.Sync.RecipePin.PinnedOutputId, Is.EqualTo(recipe));
             Assert.That(craft.VisibleRecipes[0].Output.ItemId, Is.EqualTo(recipe));
 
@@ -85,9 +86,9 @@ namespace Blockiverse.Tests.PlayMode
             yield return Until(() => scroll.scrollOffset.y > 30f, () => "the turn stick to scroll the list under either ray");
             InputState.Change(axis, Vector2.zero);
             Assert.That(rig.ScrollOwnsStick, Is.True);
-            yield return PointAndClick(craft, craft.Root.Q("bv-tab-items"));
+            yield return PointAndClick(player, craft, craft.Root.Q("bv-tab-items"));
             yield return Until(() => inventory.AcceptsInput, () => "Items after Trigger on its tab");
-            yield return PointAndClick(inventory, inventory.Root.Q("bv-close"));
+            yield return PointAndClick(player, inventory, inventory.Root.Q("bv-close"));
             yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "world input after Close");
             Assert.That(rig.ActingHand, Is.EqualTo(originalHand), "Panel clicks must not transfer the held tool.");
             Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(slot));
@@ -102,7 +103,7 @@ namespace Blockiverse.Tests.PlayMode
             Release(stick);
             yield return Until(() => wrist.IsWristMenuOpen, () => "the wrist menu from a turn-stick click");
             Assert.That(Vector3.Distance(head.position, wrist.transform.position), Is.EqualTo(1f).Within(.01f));
-            yield return PointAndClick(wrist, wrist.Root.Q("bv-hotbar-slot-" + originalSlot));
+            yield return PointAndClick(player, wrist, wrist.Root.Q("bv-hotbar-slot-" + originalSlot));
             Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot));
             Press(stick);
             yield return null;
@@ -111,45 +112,150 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(wrist.IsWristMenuOpen, Is.False);
             Assert.That(wrist.GetComponent<Collider>().enabled, Is.False);
+        }
 
-            IEnumerator PointAndClick(Component panel, VisualElement target, bool checkGrip = false)
+        [UnityTest, Timeout(300000)]
+        public IEnumerator CreativeToolsUseBothLiveRaysAndCancelWithoutEditing() =>
+            WithTrackedHands(false, Role.Right, true, CreativeTools, creative: true);
+
+        IEnumerator CreativeTools(CardVisit right, XRController other)
+        {
+            var rig = right.Rig;
+            var menu = right.Menu;
+            var tools = Find<CreativeToolsScreenController>();
+            var manager = Find<CreativeWorldManager>();
+            var blocks = manager.World;
+            var interaction = Find<CreativeInteractionController>();
+            var bridge = Find<BlockiverseCreativeInputBridge>();
+            var head = right.Head;
+            var left = new CardVisit
             {
-                Assert.That(target, Is.Not.Null);
-                yield return null;
-                yield return null;
-                yield return Until(() => target.panel != null && target.layout.width > 0f && target.layout.height > 0f,
-                    () => target.name + " to have a layout");
-                Physics.SyncTransforms();
-                Vector3 point = CentreInWorld(panel, target);
-                var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
-                yield return Aim(player, origin, (point - origin).normalized);
-                Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var hit), Is.True, target.name);
-                Assert.That(hit.collider, Is.SameAs(panel.GetComponent<Collider>()), target.name);
-                Assert.That(Vector3.Distance(hit.point, point), Is.LessThan(.01f), target.name);
-                var dot = GameObject.Find(player.PressingHand + " pointer hit");
-                if (cursor != null) Assert.That(dot, Is.SameAs(cursor));
-                cursor = dot;
-                PointerRendering.AssertVisible(head, dot, hit.point);
-                Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
-                if (checkGrip)
-                {
-                    var grip = player.Device.GetChildControl<ButtonControl>("gripPressed");
-                    Press(grip);
-                    yield return null;
-                    yield return null;
-                    Release(grip);
-                    yield return null;
-                    Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot), "Grip must not click UI.");
-                }
+                PressingHand = Role.Left, Device = other, Head = head,
+                Hand = rig.LeftInteractionRay.GetComponentInParent<BlockiverseControllerAnchor>().transform,
+                Trigger = other.GetChildControl<ButtonControl>("triggerPressed"),
+                Ray = rig.LeftInteractionRay, Rig = rig, Sync = right.Sync, PanelInput = right.PanelInput
+            };
+            // Two material samples in front of the player. Rebuild the actual chunk collider.
+            var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
+            var centre = head.position + forward * new Vector3(0, -.24f, 2.8f);
+            var first = CreativeInteractionController.ToBlockPosition(centre - forward * Vector3.right * .75f);
+            var last = CreativeInteractionController.ToBlockPosition(centre + forward * Vector3.right * .75f);
+            blocks.SetBlock(first, BlockRegistry.Graystone);
+            blocks.SetBlock(last, BlockRegistry.WorkPlank);
+            manager.Presentation.RebuildSpawnRegion(first);
+            yield return null;
+            Physics.SyncTransforms();
+            menu.OnMenuPressed();
+            menu.DispatchAction(MenuActions.PauseCreativeTools);
+            yield return Until(() => tools.AcceptsInput, () => "Creative Tools");
+            Assert.That(BlockiverseRuntimeState.IsGamePaused, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.False);
+            bool flying = rig.CreativeFlightLocomotionActive;
+            yield return PointAndClick(left, tools, tools.Root.Q("bv-fly"));
+            Assert.That(rig.CreativeFlightLocomotionActive, Is.EqualTo(!flying));
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-fly"));
+            Assert.That(rig.CreativeFlightLocomotionActive, Is.EqualTo(flying));
+
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-select-region"));
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.FirstCorner));
+            yield return Choose(left, first, CreativeTool.FirstCorner);
+            Assert.That(interaction.FirstCorner, Is.EqualTo(first));
+            Assert.That(rig.ActingHand, Is.EqualTo(Role.Left));
+            yield return Choose(right, last, CreativeTool.SecondCorner);
+            Assert.That(rig.ActingHand, Is.EqualTo(Role.Right));
+            yield return Until(() => tools.AcceptsInput, () => "Tools reopening after the second corner");
+            Assert.That(tools.Root.Q<Button>("bv-copy").enabledSelf, Is.True);
+            Assert.That(GameObject.Find("Region bounds"), Is.Not.Null);
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-copy"));
+            Assert.That(tools.HasWorldEditClipboard, Is.True);
+
+            yield return PointAndClick(left, tools, tools.Root.Q("bv-paste"));
+            Assert.That(interaction.ArmedTool, Is.EqualTo(CreativeTool.Paste));
+            menu.OnMenuPressed();
+            yield return null;
+            Assert.That(interaction.ToolArmed, Is.False);
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+            Assert.That(blocks.GetBlock(first), Is.EqualTo(BlockRegistry.Graystone));
+            Assert.That(blocks.GetBlock(last), Is.EqualTo(BlockRegistry.WorkPlank));
+            Assert.That(tools.WorldEditUndoCount, Is.Zero);
+
+            menu.DispatchAction(MenuActions.PauseCreativeTools);
+            yield return Until(() => tools.AcceptsInput, () => "Tools for Pick");
+            yield return PointAndClick(right, tools, tools.Root.Q("bv-pick"));
+            yield return Choose(left, last, CreativeTool.Pick);
+            Assert.That(Find<CreativeHotbar>().SelectedBlockId, Is.EqualTo(BlockRegistry.WorkPlank));
+            Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
+
+            IEnumerator Choose(CardVisit player, BlockPosition cell, CreativeTool tool)
+            {
+                var from = head.position + forward * new Vector3(0, -.2f, .12f);
+                var target = new Vector3(cell.X + .5f, cell.Y + .5f, cell.Z + .5f);
+                yield return Aim(player, from, (target - from).normalized);
+                var aim = bridge.ReadAim(player.PressingHand);
+                Assert.That(aim.Tool, Is.EqualTo(tool));
+                Assert.That(aim.Outline, Is.EqualTo(cell));
+                Assert.That(aim.HitPoint.HasValue, Is.True);
+                PointerRendering.AssertVisible(head, player.Cursor, aim.HitPoint.Value);
                 Press(player.Trigger);
                 yield return null;
                 yield return null;
-                Assert.That(player.Ray.uiPressInput.ReadIsPerformed(), Is.True, target.name);
                 Release(player.Trigger);
                 yield return null;
                 yield return null;
-                yield return null;
             }
+        }
+
+        IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
+        {
+            var originalSlot = player.Sync.SelectedHotbarSlotIndex;
+            var head = player.Head;
+            var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
+            float side = player.PressingHand == Role.Left ? 1 : -1;
+            Assert.That(target, Is.Not.Null);
+            yield return null;
+            yield return null;
+            yield return Until(() => target.panel != null && target.layout.width > 0f && target.layout.height > 0f,
+                () => target.name + " to have a layout");
+            Physics.SyncTransforms();
+            Vector3 point = CentreInWorld(panel, target);
+            var origin = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
+            var before = head.position;
+            yield return Aim(player, origin, (point - origin).normalized);
+            var pivot = player.Ray.rayOriginTransform != null ? player.Ray.rayOriginTransform : player.Ray.transform;
+            var box = panel.GetComponent<Collider>();
+            string context = $"{target.name} ({player.PressingHand}) aimed at {point:F4}, " +
+                $"head {head.position:F4}, drift {head.position - before:F4}, " +
+                $"button drift {CentreInWorld(panel, target) - point:F4}, " +
+                $"expected ray {origin:F4} → {(point - origin).normalized:F4}, " +
+                $"actual {pivot.position:F4} → {pivot.forward:F4}, " +
+                $"panel {box.bounds}, mask {player.Ray.raycastMask.value}, " +
+                $"flying {player.Rig.CreativeFlightLocomotionActive}, grounded {player.Rig.CharacterController.isGrounded}";
+            Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var hit), Is.True, context);
+            Assert.That(hit.collider, Is.SameAs(box), context);
+            Assert.That(Vector3.Distance(hit.point, point), Is.LessThan(.01f), $"{context}, hit {hit.point:F4}.");
+            var dot = GameObject.Find(player.PressingHand + " pointer hit");
+            if (player.Cursor != null) Assert.That(dot, Is.SameAs(player.Cursor));
+            player.Cursor = dot;
+            PointerRendering.AssertVisible(head, dot, hit.point);
+            Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
+            if (checkGrip)
+            {
+                var grip = player.Device.GetChildControl<ButtonControl>("gripPressed");
+                Press(grip);
+                yield return null;
+                yield return null;
+                Release(grip);
+                yield return null;
+                Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(originalSlot), "Grip must not click UI.");
+            }
+            Press(player.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(player.Ray.uiPressInput.ReadIsPerformed(), Is.True, target.name);
+            Release(player.Trigger);
+            yield return null;
+            yield return null;
+            yield return null;
         }
     }
 }

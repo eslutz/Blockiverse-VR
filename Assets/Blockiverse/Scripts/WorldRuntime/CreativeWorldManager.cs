@@ -241,28 +241,6 @@ namespace Blockiverse.Gameplay
             weatherService.RestoreState(state, ticks: 0, GetWeatherSyncState().RngState);
         }
 
-        // ── Creative spawn helpers (A2 UI decoupling) ─────────────────────────
-        // These wrap Blockiverse.WorldGen services so Blockiverse.UI can invoke them through the
-        // Gameplay manager it already references, instead of taking a direct WorldGen asmdef ref.
-
-        // Places a procedurally-built standard tree at the given base position (tracked as an edit).
-        public void SpawnStandardTree(VoxelWorld world, BlockPosition basePos)
-        {
-            if (world == null)
-                return;
-
-            new VegetationService().PlaceCrownbranchTree(world, basePos, trackChange: true);
-        }
-
-        // Places a seeded structure at the given base position (tracked as an edit).
-        public void SpawnStructure(VoxelWorld world, BlockPosition basePos)
-        {
-            if (world == null)
-                return;
-
-            StructureService.PlaceStructureAt(world, basePos.X, basePos.Y, basePos.Z, world.Seed, trackChange: true);
-        }
-
         // Returns the highest solid surface Y at the given column, or a negative value if none.
         public int FindSurfaceY(VoxelWorld world, int x, int z)
         {

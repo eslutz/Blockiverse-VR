@@ -10,6 +10,8 @@ namespace Blockiverse.Core
 
     public interface IControllerContext
     {
+        bool CanStartFlight { get; }
+        void SetFlight(bool enabled);
         bool PanelOwnsInput { get; set; }
         bool BeltAvailable { get; set; }
         bool ScrollOwnsStick { get; set; }

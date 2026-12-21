@@ -15,14 +15,8 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of BlockiverseCreativeToolsPanel (matrix row 18; voxel_creative_ruleset
-    // §12): region selection (corner A/B from the cached aim) with fill/replace/delete/copy/
-    // paste through WorldEditService, region undo/redo, tree/ruin spawners, pick-block, and
-    // environment controls (time-of-day, day-cycle speed, weather). Region edits bypass the
-    // per-block authority channel, so everything that mutates the world stays hard-gated to
-    // offline creative worlds (matrix §4 item 1), and the time/weather controls are host-only
-    // during a network session — a refused slider is reverted BEFORE the refusal is reported.
-    // Like the uGUI panel, this screen plays no feedback cues of its own.
+    // Tools close before a world action. Each trigger resolves from the pressing controller's
+    // current target. Offline regions and host environment controls have separate authority.
     [UiToolkitScreen(MenuActions.CreativeToolsScreen, "Assets/Blockiverse/UI/Documents/CreativeToolsScreen.uxml",
         1140, 930, UiToolkitPlacementProfile.Menu)]
     public sealed class CreativeToolsScreenController : UiToolkitScreenController, IUiToolkitCreativeToolsScreen
@@ -31,7 +25,6 @@ namespace Blockiverse.UI
 
         static class Keys
         {
-            public const string InitialStatus = "ui.generated.creative_tools.initial_status";
             public const string Fill = "ui.generated.creative_tools.fill";
             public const string Replace = "ui.generated.creative_tools.replace";
             public const string Copy = "ui.generated.creative_tools.copy";
@@ -50,17 +43,7 @@ namespace Blockiverse.UI
             public const string EnvironmentHeading = "ui.generated.creative_tools.environment";
 
             public const string Weather = "ui.status.creative.weather";
-            public const string CornerA = "ui.status.creative.corner_a";
-            public const string CornerB = "ui.status.creative.corner_b";
-            public const string SetCornerAim = "ui.status.creative.set_corner_aim";
-            public const string SetCorner = "ui.status.creative.set_corner";
             public const string Corners = "ui.status.creative.corners";
-            public const string AimReplace = "ui.status.creative.aim_replace";
-            public const string ChoosePasteOrigin = "ui.status.creative.choose_paste_origin";
-            public const string SpawnedTree = "ui.status.creative.spawned_tree";
-            public const string SpawnedRuin = "ui.status.creative.spawned_ruin";
-            public const string AimPick = "ui.status.creative.aim_pick";
-            public const string Picked = "ui.status.creative.picked";
             public const string MissingCatalogBlock = "ui.status.creative.missing_catalog_block";
             public const string WeatherHostOnly = "ui.status.creative.weather_host_only";
             public const string TimeHostOnly = "ui.status.creative.time_host_only";
@@ -68,8 +51,6 @@ namespace Blockiverse.UI
             public const string NoWorld = "ui.status.creative.no_world";
             public const string CreativeOnly = "ui.status.creative.creative_only";
             public const string LanUnavailable = "ui.status.creative.lan_unavailable";
-            public const string AimGround = "ui.status.creative.aim_ground";
-            public const string NoRoomAbove = "ui.status.creative.no_room_above";
             public const string OperationDone = "ui.status.creative.operation_done";
             public const string VolumeLimit = "ui.status.creative.volume_limit";
             public const string OutOfBounds = "ui.status.creative.out_of_bounds";
@@ -94,11 +75,10 @@ namespace Blockiverse.UI
 
         BlockPosition? cornerA;
         BlockPosition? cornerB;
-        // The last block the interaction ray pointed at: pressing a panel button moves the ray
-        // over UI (clearing the live target), so actions use this cached aim instead.
-        BlockPosition? lastTarget;
         VoxelWorld trackedWorld;
-        Func<bool> networkSessionActiveProvider;
+        Func<bool> networkSessionActiveProvider, networkHostProvider;
+        bool wasFlying, couldFly, wasOnline, wasGuest;
+        bool? pendingUndo;
         // Survives tree rebuilds so a re-attach can re-render the last status; null means no
         // status was ever written and the attach seeds the uGUI panel's authored initial line.
         string statusMessage;
@@ -108,8 +88,8 @@ namespace Blockiverse.UI
         Label weatherLabel;
         Label regionHeadingLabel;
         Label environmentHeadingLabel;
-        Button setCornerAButton;
-        Button setCornerBButton;
+        Button selectButton, flyButton;
+        Label regionAccess, environmentAccess;
         Button pickButton;
         Button fillButton;
         Button replaceButton;
@@ -134,11 +114,12 @@ namespace Blockiverse.UI
         public int WorldEditUndoCount => editService.UndoCount;
         public bool HasWorldEditClipboard => editService.HasClipboard;
 
-        public void ConfigureNetworkSessionActiveProvider(Func<bool> provider)
+        public void ConfigureNetworkSessionActiveProvider(Func<bool> provider, Func<bool> host = null)
         {
             networkSessionActiveProvider = provider;
+            networkHostProvider = host;
+            RefreshAccess();
         }
-
         // Test seam mirroring the uGUI panel's Configure: injects the scene collaborators the
         // production panel resolves from the generated Boot scene.
         public void ConfigureCreativeTools(
@@ -161,8 +142,10 @@ namespace Blockiverse.UI
             weatherLabel = Require<Label>(root, "bv-weather", ref allFound);
             regionHeadingLabel = Require<Label>(root, "bv-region-heading", ref allFound);
             environmentHeadingLabel = Require<Label>(root, "bv-environment-heading", ref allFound);
-            setCornerAButton = Require<Button>(root, "bv-set-a", ref allFound);
-            setCornerBButton = Require<Button>(root, "bv-set-b", ref allFound);
+            selectButton = Require<Button>(root, "bv-select-region", ref allFound);
+            flyButton = Require<Button>(root, "bv-fly", ref allFound);
+            regionAccess = Require<Label>(root, "bv-region-access", ref allFound);
+            environmentAccess = Require<Label>(root, "bv-environment-access", ref allFound);
             pickButton = Require<Button>(root, "bv-pick", ref allFound);
             fillButton = Require<Button>(root, "bv-fill", ref allFound);
             replaceButton = Require<Button>(root, "bv-replace", ref allFound);
@@ -184,7 +167,7 @@ namespace Blockiverse.UI
             ResetWorldEditStateIfWorldChanged();
 
             if (statusLabel != null)
-                statusLabel.text = statusMessage ?? UiText.Get(Keys.InitialStatus);
+                statusLabel.text = statusMessage ?? UiText.Get("ui.tools.change");
             RefreshCornersLabel();
             RefreshEnvironmentControls();
 
@@ -194,8 +177,8 @@ namespace Blockiverse.UI
         protected override void OnRegisterCallbacks()
         {
             EnableSliderFeedback();
-            RegisterClick(setCornerAButton, SetCornerA);
-            RegisterClick(setCornerBButton, SetCornerB);
+            RegisterClick(selectButton, SelectRegion);
+            RegisterClick(flyButton, ToggleFlight, BlockiverseAudioCue.UiSetting);
             // The hotbar plays UiSlot when a pick succeeds.
             RegisterClick(pickButton, PickBlock, cue: null);
             RegisterClick(fillButton, FillRegion);
@@ -247,8 +230,8 @@ namespace Blockiverse.UI
             weatherLabel = null;
             regionHeadingLabel = null;
             environmentHeadingLabel = null;
-            setCornerAButton = null;
-            setCornerBButton = null;
+            selectButton = flyButton = null;
+            regionAccess = environmentAccess = null;
             pickButton = null;
             fillButton = null;
             replaceButton = null;
@@ -266,13 +249,77 @@ namespace Blockiverse.UI
             daySpeedSlider = null;
         }
 
+        protected override void OnShown()
+        {
+            ResolveReferences();
+            ResetWorldEditStateIfWorldChanged();
+            RefreshEnvironmentControls();
+            RefreshCornersLabel();
+            if (interactionController != null) interactionController.ShowRegion(cornerA, cornerB);
+        }
+
+        protected override void OnHidden()
+        {
+            if (interactionController != null) interactionController.ShowRegion(null, null);
+        }
+
         void Update()
         {
+            if (!IsVisible) return;
             ResetWorldEditStateIfWorldChanged();
+            if (wasFlying != Flying || couldFly != CanFly ||
+                wasOnline != NetworkSessionActive() || wasGuest != Guest) RefreshAccess();
+            if (pendingUndo is bool undo && !editService.History.Waiting)
+            {
+                pendingUndo = null;
+                ReportEdit(UiText.Get(undo ? Keys.Undo : Keys.Redo),
+                    editService.History.LastReplayAccepted ? WorldEditResult.Success : WorldEditResult.Conflict);
+            }
+        }
 
-            BlockPosition? target = interactionController != null ? interactionController.CurrentTarget : null;
-            if (target.HasValue)
-                lastTarget = target;
+        bool Flying => MenuController != null && MenuController.Flying;
+        bool CanFly => MenuController != null && MenuController.Controls is { CanStartFlight: true };
+        bool Guest => NetworkSessionActive() && !(networkHostProvider?.Invoke() ??
+            (MenuController != null && MenuController.BoundNetwork != null
+                ? MenuController.BoundNetwork.CurrentMode == NetworkSessionMode.Host
+                : NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer));
+
+        void ToggleFlight()
+        {
+            if (CanFly || Flying) MenuController.Controls.SetFlight(!Flying);
+            RefreshAccess();
+        }
+
+        void RefreshAccess()
+        {
+            wasOnline = NetworkSessionActive();
+            wasGuest = Guest;
+            wasFlying = Flying;
+            couldFly = CanFly;
+            if (flyButton != null)
+            {
+                flyButton.text = UiText.Get(wasFlying ? "ui.tools.land" : "ui.tools.fly");
+                flyButton.SetEnabled(wasFlying || couldFly);
+                flyButton.EnableInClassList("hs-button--selected", wasFlying);
+            }
+            if (selectButton != null) selectButton.text = UiText.Get("ui.tools.select");
+            if (regionAccess != null) regionAccess.text = wasOnline ? UiText.Get("ui.tools.offline") : string.Empty;
+            if (environmentAccess != null) environmentAccess.text = wasGuest ? UiText.Get("ui.tools.host") : string.Empty;
+            selectButton?.SetEnabled(!wasOnline);
+            bool selected = !wasOnline && cornerA.HasValue && cornerB.HasValue;
+            fillButton?.SetEnabled(selected);
+            replaceButton?.SetEnabled(selected);
+            deleteButton?.SetEnabled(selected);
+            copyButton?.SetEnabled(selected);
+            pasteButton?.SetEnabled(!wasOnline && editService.HasClipboard);
+            spawnTreeButton?.SetEnabled(!wasOnline);
+            spawnRuinButton?.SetEnabled(!wasOnline);
+            timeOfDaySlider?.SetEnabled(!wasGuest);
+            daySpeedSlider?.SetEnabled(!wasGuest);
+            toggleCycleButton?.SetEnabled(!wasGuest);
+            cycleWeatherButton?.SetEnabled(!wasGuest);
+            undoButton?.SetEnabled(!editService.History.Waiting && editService.UndoCount > 0);
+            redoButton?.SetEnabled(!editService.History.Waiting && editService.RedoCount > 0);
         }
 
         // Cue rides the click, never the handler: the handlers are the seams tests drive
@@ -318,6 +365,8 @@ namespace Blockiverse.UI
         {
             if (worldManager == null)
                 worldManager = FindWorldComponent<CreativeWorldManager>();
+            ResetWorldEditStateIfWorldChanged();
+            RefreshAccess();
 
             WorldTimeClock clock = worldManager != null ? worldManager.WorldTimeClock : null;
             if (clock != null)
@@ -335,30 +384,76 @@ namespace Blockiverse.UI
             }
         }
 
-        // ── Region selection ──────────────────────────────────────────────────
+        public void SelectRegion() => Arm(CreativeTool.FirstCorner);
+        public void PickBlock() => Arm(CreativeTool.Pick);
+        public void PasteRegion() => Arm(CreativeTool.Paste);
+        public void SpawnTree() => Arm(CreativeTool.SpawnTree);
+        public void SpawnRuin() => Arm(CreativeTool.SpawnRuin);
 
-        public void SetCornerA()
+        void Arm(CreativeTool tool)
         {
-            cornerA = CaptureAim(UiText.Get(Keys.CornerA));
-            RefreshCornersLabel();
-        }
-
-        public void SetCornerB()
-        {
-            cornerB = CaptureAim(UiText.Get(Keys.CornerB));
-            RefreshCornersLabel();
-        }
-
-        BlockPosition? CaptureAim(string what)
-        {
-            if (!lastTarget.HasValue)
+            ResolveReferences();
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) || interactionController == null)
+                return;
+            if (tool == CreativeTool.Paste && !editService.HasClipboard)
             {
-                SetStatus(UiText.Format(Keys.SetCornerAim, what));
-                return null;
+                SetStatus(UiText.Get(Keys.NoClipboard));
+                return;
             }
+            interactionController.Arm(tool, point => Apply(tool, world, point));
+            if (MenuController != null) MenuController.TargetWorld(interactionController);
+        }
 
-            SetStatus(UiText.Format(Keys.SetCorner, what, lastTarget.Value.ToString()));
-            return lastTarget;
+        bool Apply(CreativeTool tool, VoxelWorld expected, BlockPosition point)
+        {
+            if (!CanEdit(out var world, requireOffline: tool != CreativeTool.Pick) ||
+                !ReferenceEquals(world, expected) || !world.Contains(point)) return false;
+
+            if (tool == CreativeTool.FirstCorner)
+            {
+                interactionController.Arm(CreativeTool.SecondCorner, end => FinishRegion(world, point, end), point);
+                return true;
+            }
+            if (tool == CreativeTool.Pick)
+            {
+                if (hotbar != null && hotbar.SelectBlock(world.GetBlock(point))) return true;
+                SetStatus(UiText.Get(Keys.MissingCatalogBlock));
+                Reopen();
+                return false;
+            }
+            bool paste = tool == CreativeTool.Paste;
+            bool tree = tool == CreativeTool.SpawnTree;
+            WorldEditResult result = paste
+                ? editService.Paste(world, point)
+                : editService.Spawn(world, point + new BlockPosition(0, 1, 0), tree);
+            ReportEdit(UiText.Get(paste ? Keys.Paste : tree
+                ? "ui.generated.creative_tools.spawn_tree" : "ui.generated.creative_tools.spawn_ruin"), result);
+            Reopen();
+            return result == WorldEditResult.Success;
+        }
+
+        bool FinishRegion(VoxelWorld expected, BlockPosition first, BlockPosition last)
+        {
+            if (!CanEdit(out var world) || !ReferenceEquals(world, expected)) return false;
+            if (!world.Contains(first) || !world.Contains(last))
+            {
+                SetStatus(UiText.Get("ui.tools.invalid"));
+                Reopen();
+                return false;
+            }
+            cornerA = first;
+            cornerB = last;
+            RefreshCornersLabel();
+            SetStatus(UiText.Get("ui.tools.selection"));
+            Reopen();
+            return true;
+        }
+
+        void Reopen()
+        {
+            RefreshAccess();
+            if (MenuController != null && MenuController.IsActiveScreen(MenuActions.GameplayHudScreen))
+                MenuController.OpenPlayerPanel(MenuActions.CreativeToolsScreen);
         }
 
         void RefreshCornersLabel()
@@ -375,62 +470,41 @@ namespace Blockiverse.UI
 
         public void FillRegion()
         {
-            if (!TryGetRegion(out BlockPosition min, out BlockPosition max) || !CanEdit(out VoxelWorld world))
+            if (!CanEdit(out VoxelWorld world) || !TryGetRegion(out BlockPosition min, out BlockPosition max))
                 return;
 
+            if (hotbar == null) return;
+            var selected = hotbar.SelectedBlockId;
             ConfirmThen(UiText.Get(Keys.Fill), () =>
-                ReportEdit(UiText.Get(Keys.Fill), editService.Fill(world, min, max, hotbar.SelectedBlockId)));
+                ReportEdit(UiText.Get(Keys.Fill), editService.Fill(world, min, max, selected)));
         }
 
         public void DeleteRegion()
         {
-            if (!TryGetRegion(out BlockPosition min, out BlockPosition max) || !CanEdit(out VoxelWorld world))
+            if (!CanEdit(out VoxelWorld world) || !TryGetRegion(out BlockPosition min, out BlockPosition max))
                 return;
 
             ConfirmThen(UiText.Get(Keys.CommonDelete), () =>
                 ReportEdit(UiText.Get(Keys.CommonDelete), editService.Delete(world, min, max)));
         }
 
-        // Replaces every block of the aimed-at type inside the region with the hotbar selection.
         public void ReplaceRegion()
         {
-            if (!TryGetRegion(out BlockPosition min, out BlockPosition max) || !CanEdit(out VoxelWorld world))
-                return;
-
-            if (!lastTarget.HasValue || !world.Contains(lastTarget.Value))
-            {
-                SetStatus(UiText.Get(Keys.AimReplace));
-                return;
-            }
-
-            BlockId targetType = world.GetBlock(lastTarget.Value);
-
-            ConfirmThen(UiText.Get(Keys.Replace), () =>
-                ReportEdit(UiText.Get(Keys.Replace), editService.Replace(world, min, max, targetType, hotbar.SelectedBlockId)));
+            if (!TryGetRegion(out var min, out var max) || !CanEdit(out var world) ||
+                hotbar == null || !world.Contains(cornerA.Value)) return;
+            BlockId source = world.GetBlock(cornerA.Value);
+            BlockId replacement = hotbar.SelectedBlockId;
+            var blocks = BlockRegistry.Default;
+            ConfirmThen(UiText.Format("ui.tools.replacing_with", blocks.Get(source).Name, blocks.Get(replacement).Name), () =>
+                ReportEdit(UiText.Get(Keys.Replace), editService.Replace(world, min, max, source, replacement)));
         }
 
         public void CopyRegion()
         {
-            if (!TryGetRegion(out BlockPosition min, out BlockPosition max) || !CanEdit(out VoxelWorld world))
+            if (!CanEdit(out VoxelWorld world) || !TryGetRegion(out BlockPosition min, out BlockPosition max))
                 return;
 
             ReportEdit(UiText.Get(Keys.Copy), editService.Copy(world, min, max));
-        }
-
-        // Pastes the clipboard with its min corner at corner A (or the current aim).
-        public void PasteRegion()
-        {
-            if (!CanEdit(out VoxelWorld world))
-                return;
-
-            BlockPosition? origin = cornerA ?? lastTarget;
-            if (!origin.HasValue)
-            {
-                SetStatus(UiText.Get(Keys.ChoosePasteOrigin));
-                return;
-            }
-
-            ReportEdit(UiText.Get(Keys.Paste), editService.Paste(world, origin.Value));
         }
 
         public void UndoEdit() => ReplayEdit(true);
@@ -440,51 +514,12 @@ namespace Blockiverse.UI
         {
             if (worldManager == null || worldManager.World == null ||
                 worldManager.GameMode != WorldGameMode.Creative) return;
+            if (pendingUndo.HasValue) return;
             var result = interactionController != null
                 ? interactionController.Replay(undo, fromTools: true, offline: !NetworkSessionActive())
                 : undo ? editService.Undo(worldManager.World) : editService.Redo(worldManager.World);
+            if (result == WorldEditResult.Pending) pendingUndo = undo;
             ReportEdit(UiText.Get(undo ? Keys.Undo : Keys.Redo), result);
-        }
-
-        // ── Spawners / pick block ─────────────────────────────────────────────
-
-        public void SpawnTree()
-        {
-            if (!CanEdit(out VoxelWorld world) || !TryGetAimAbove(world, out BlockPosition basePos))
-                return;
-
-            worldManager.SpawnStandardTree(world, basePos);
-            worldManager.Presentation?.RebuildDirty();
-            SetStatus(UiText.Format(Keys.SpawnedTree, basePos.ToString()));
-        }
-
-        public void SpawnRuin()
-        {
-            if (!CanEdit(out VoxelWorld world) || !TryGetAimAbove(world, out BlockPosition basePos))
-                return;
-
-            worldManager.SpawnStructure(world, basePos);
-            worldManager.Presentation?.RebuildDirty();
-            SetStatus(UiText.Format(Keys.SpawnedRuin, basePos.ToString()));
-        }
-
-        // Puts the aimed-at block into the hotbar selection (block picker).
-        public void PickBlock()
-        {
-            ResetWorldEditStateIfWorldChanged();
-
-            VoxelWorld world = worldManager != null ? worldManager.World : null;
-            if (world == null || hotbar == null || !lastTarget.HasValue || !world.Contains(lastTarget.Value))
-            {
-                SetStatus(UiText.Get(Keys.AimPick));
-                return;
-            }
-
-            BlockId picked = world.GetBlock(lastTarget.Value);
-            if (hotbar.SelectBlock(picked))
-                SetStatus(UiText.Format(Keys.Picked, picked.ToString()));
-            else
-                SetStatus(UiText.Get(Keys.MissingCatalogBlock));
         }
 
         // ── Environment controls ──────────────────────────────────────────────
@@ -494,7 +529,7 @@ namespace Blockiverse.UI
         // so the refused value is never left on screen (matrix §4 item 1).
         public void ApplyTimeOfDay(float value)
         {
-            if (NetworkSessionActive())
+            if (Guest)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -508,7 +543,7 @@ namespace Blockiverse.UI
 
         public void ApplyTimeScale(float value)
         {
-            if (NetworkSessionActive())
+            if (Guest)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -526,7 +561,7 @@ namespace Blockiverse.UI
             if (clock == null)
                 return;
 
-            if (NetworkSessionActive())
+            if (Guest)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -545,7 +580,7 @@ namespace Blockiverse.UI
             if (worldManager == null)
                 return;
 
-            if (NetworkSessionActive())
+            if (Guest)
             {
                 SetStatus(UiText.Get(Keys.WeatherHostOnly));
                 return;
@@ -565,11 +600,9 @@ namespace Blockiverse.UI
 
         // ── Shared gating/reporting ───────────────────────────────────────────
 
-        // Fill/Delete/Replace are destructive and confirm through the modal stack when the menu
-        // controller is reachable (the uGUI panel behaved identically, executing directly only
-        // in harnesses with no controller). The callback runs the operation only on accept.
         void ConfirmThen(string operationTitle, Action onAccepted)
         {
+            var expected = trackedWorld;
             BlockiverseMenuController controller = MenuController;
             if (controller != null)
             {
@@ -579,7 +612,7 @@ namespace Blockiverse.UI
                     UiText.Get(Keys.ConfirmCancel),
                     accepted =>
                     {
-                        if (accepted)
+                        if (accepted && CanEdit(out var world) && ReferenceEquals(expected, world))
                             onAccepted();
                     });
             }
@@ -609,7 +642,7 @@ namespace Blockiverse.UI
 
         // Region edits write directly to the world (no per-block authority round-trip), so they
         // are only legal in offline creative worlds (§12 permission gating).
-        bool CanEdit(out VoxelWorld world)
+        bool CanEdit(out VoxelWorld world, bool requireOffline = true)
         {
             ResetWorldEditStateIfWorldChanged();
             world = worldManager != null ? worldManager.World : null;
@@ -626,7 +659,7 @@ namespace Blockiverse.UI
                 return false;
             }
 
-            if (NetworkSessionActive())
+            if (requireOffline && NetworkSessionActive())
             {
                 SetStatus(UiText.Get(Keys.LanUnavailable));
                 return false;
@@ -635,7 +668,6 @@ namespace Blockiverse.UI
             return true;
         }
 
-        // Undo history, clipboard, corners and the cached aim never survive a world swap.
         void ResetWorldEditStateIfWorldChanged()
         {
             VoxelWorld currentWorld = worldManager != null ? worldManager.World : null;
@@ -648,7 +680,11 @@ namespace Blockiverse.UI
             previewEdits.Reset();
             cornerA = null;
             cornerB = null;
-            lastTarget = null;
+            pendingUndo = null;
+            statusMessage = null;
+            if (statusLabel != null) statusLabel.text = UiText.Get("ui.tools.change");
+            if (interactionController != null) interactionController.ShowRegion(null, null);
+            RefreshAccess();
             RefreshCornersLabel();
         }
 
@@ -657,31 +693,13 @@ namespace Blockiverse.UI
             if (networkSessionActiveProvider != null)
                 return networkSessionActiveProvider();
 
-            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
-        }
-
-        bool TryGetAimAbove(VoxelWorld world, out BlockPosition above)
-        {
-            above = default;
-
-            if (!lastTarget.HasValue || !world.Contains(lastTarget.Value))
-            {
-                SetStatus(UiText.Get(Keys.AimGround));
-                return false;
-            }
-
-            above = new BlockPosition(lastTarget.Value.X, lastTarget.Value.Y + 1, lastTarget.Value.Z);
-            if (!world.Contains(above))
-            {
-                SetStatus(UiText.Get(Keys.NoRoomAbove));
-                return false;
-            }
-
-            return true;
+            return MenuController != null && MenuController.InMultiplayerGameplay ||
+                NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
         }
 
         void ReportEdit(string operation, WorldEditResult result)
         {
+            RefreshAccess();
             if (result == WorldEditResult.Success)
             {
                 worldManager.Presentation?.RebuildDirty();
@@ -691,6 +709,8 @@ namespace Blockiverse.UI
 
             SetStatus(result switch
             {
+                WorldEditResult.Occupied => UiText.Get("ui.tools.no_space"),
+                WorldEditResult.IncompleteFixture => UiText.Get("ui.tools.whole"),
                 WorldEditResult.Pending => UiText.Get("ui.tools.wait_host"),
                 WorldEditResult.Conflict => UiText.Get("ui.tools.changed"),
                 WorldEditResult.VolumeLimitExceeded => UiText.Format(Keys.VolumeLimit, operation),

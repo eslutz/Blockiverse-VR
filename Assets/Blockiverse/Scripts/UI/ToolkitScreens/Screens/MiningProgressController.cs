@@ -113,7 +113,7 @@ namespace Blockiverse.UI
             ref readonly var c = ref aim.Context;
             ref readonly var old = ref previous.Context;
             refresh |= teaching != next || panel != activePanel || visiting != inVisit || IsShowingMiningProgress != mine ||
-                previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
+                previous.Tool != aim.Tool || previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
                 c.Garden?.Destination != old.Garden?.Destination || c.Garden?.Kind != old.Garden?.Kind ||

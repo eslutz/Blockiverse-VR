@@ -3080,6 +3080,79 @@ MonoBehaviour:
     m_Localized: Table
     m_Metadata:
       m_Items: []
+  - m_Id: 43784961356808192
+    m_Localized: Menu cancels
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751232
+    m_Localized: Select a region using two Trigger presses.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751233
+    m_Localized: Corner 1 of 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751234
+    m_Localized: Fly
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751235
+    m_Localized: Host only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751236
+    m_Localized: Choose two loaded corners.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751237
+    m_Localized: Stop flying
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751238
+    m_Localized: Move clear and check the space above the block.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751239
+    m_Localized: Offline only
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751240
+    m_Localized: "Paste \xB7 overwrite"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751241
+    m_Localized: Pick block
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751242
+    m_Localized: Replace {0} with {1}?
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43784961398751243
+    m_Localized: "Ruin \xB7 overwrite"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751244
+    m_Localized: Corner 2 of 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751245
+    m_Localized: Select region
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751246
+    m_Localized: "Replace uses the first corner\u2019s material."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751247
+    m_Localized: Plant tree
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43784961398751248
+    m_Localized: Include both parts of doors and beds.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -3145,3 +3218,4 @@ MonoBehaviour:
         - id: 43778899224379416
         - id: 43781549537968128
         - id: 43781549537968135
+        - id: 43784961398751242

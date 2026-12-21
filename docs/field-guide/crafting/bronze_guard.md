@@ -4,7 +4,7 @@
 
 **Bellows Forge**
 
-Body gear that reduces incoming NPC damage by 20% while equipped. Starts with 160 durability.
+Body gear that reduces incoming NPC damage by 20% while equipped. Starts with 160 durability. Select it in Pack and choose Wear. It stays in your Pack while you hold a light. Choose Remove to take it off. Ask Bram for repairs or use a Mend Bench.
 
 <!-- Game registry -->
 

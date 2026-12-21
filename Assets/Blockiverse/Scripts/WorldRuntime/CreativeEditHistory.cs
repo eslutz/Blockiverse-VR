@@ -21,12 +21,15 @@ namespace Blockiverse.Gameplay
         public int UndoCount => undo.Count;
         public int RedoCount => redo.Count;
         public bool Waiting => pendingUndo.HasValue;
+        public bool LastReplayAccepted { get; private set; }
+        public Func<BlockPosition, bool> Occupied { get; set; }
 
         public void Clear()
         {
             undo.Clear();
             redo.Clear();
             pendingUndo = null;
+            LastReplayAccepted = false;
         }
 
         public void RecordBlock(BlockChange change) => Add(new Edit(change, null));
@@ -52,7 +55,7 @@ namespace Blockiverse.Gameplay
             if (entry.Region != null)
             {
                 if (!allowRegions) return WorldEditResult.Unavailable;
-                result = WorldEditService.ReplayRegion(world, entry.Region, reverse);
+                result = WorldEditService.ReplayRegion(world, entry.Region, reverse, Occupied);
             }
             else
             {
@@ -72,6 +75,7 @@ namespace Blockiverse.Gameplay
         public void Acknowledge(bool accepted)
         {
             if (pendingUndo is not bool reverse) return;
+            LastReplayAccepted = accepted;
             pendingUndo = null;
             if (accepted) Complete(reverse);
         }

@@ -5,13 +5,24 @@ namespace Blockiverse.Gameplay
 {
     public sealed partial class CreativeInteractionController
     {
-        PlacementPreview leftGhost, rightFrame, leftFrame;
+        PlacementPreview leftGhost, rightFrame, leftFrame, regionFrame, otherRegion;
 
         public void ShowHandPreviews(in InteractionAim right, in InteractionAim left)
         {
             CurrentTarget = right.Outline ?? left.Outline;
             if (placementPreview == null) return;
-            if (!Blockiverse.Core.BlockiverseRuntimeState.AllowWorldInput)
+            bool live = Blockiverse.Core.BlockiverseRuntimeState.AllowWorldInput;
+            if (selectedFrom.HasValue && selectedTo.HasValue)
+                DrawRegion(ref regionFrame, selectedFrom.Value, selectedTo.Value);
+            else if (live && FirstCorner is { } start)
+            {
+                DrawRegion(ref regionFrame, start, right.Outline ?? left.Outline ?? start);
+                if (left.Outline.HasValue && right.Outline.HasValue && left.Outline != right.Outline)
+                    DrawRegion(ref otherRegion, start, left.Outline.Value);
+                else if (otherRegion != null) otherRegion.Hide();
+            }
+            else ClearRegionFrames();
+            if (!live)
             {
                 HidePreview();
                 return;
@@ -26,6 +37,21 @@ namespace Blockiverse.Gameplay
                 ShowGhost(leftGhost, left);
             }
             else if (leftGhost != null) leftGhost.Hide();
+        }
+
+        void ClearRegionFrames()
+        {
+            if (regionFrame != null && regionFrame.gameObject.activeSelf) regionFrame.Hide();
+            if (otherRegion != null && otherRegion.gameObject.activeSelf) otherRegion.Hide();
+        }
+
+        void DrawRegion(ref PlacementPreview frame, BlockPosition a, BlockPosition b)
+        {
+            if (frame == null) frame = placementPreview.Sibling("Region bounds");
+            frame.ShowAt(a, true, BlockRegistry.Air, default, highlightTarget: true);
+            var delta = new Vector3(b.X - a.X, b.Y - a.Y, b.Z - a.Z);
+            frame.transform.position += .5f * delta;
+            frame.transform.localScale += new Vector3(Mathf.Abs(delta.x), Mathf.Abs(delta.y), Mathf.Abs(delta.z));
         }
 
         void ShowFrame(ref PlacementPreview frame, BlockPosition? cell, string name)
@@ -57,6 +83,8 @@ namespace Blockiverse.Gameplay
 
         void ReleaseHandPreviews()
         {
+            Release(ref regionFrame);
+            Release(ref otherRegion);
             Release(ref leftFrame);
             Release(ref rightFrame);
             Release(ref leftGhost);

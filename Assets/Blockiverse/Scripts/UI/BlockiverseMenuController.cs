@@ -44,7 +44,24 @@ namespace Blockiverse.UI
         internal bool IsUiPressHeld => HasLiveInputRig && inputRig.IsUiPressHeld;
         internal IWristInput WristInput => HasLiveInputRig ? inputRig as IWristInput : null;
         internal bool Flying => HasLiveInputRig && inputRig.CreativeFlightLocomotionActive;
-        internal bool CanOpenTools => pauseCanOpenCreativeTools;
+        CreativeInteractionController toolOwner;
+
+        internal void TargetWorld(CreativeInteractionController controller)
+        {
+            toolOwner = controller;
+            if (IsActiveScreen(MenuActions.CreativeToolsScreen))
+                CloseCreativeToolsScreen();
+        }
+
+        bool CancelWorldTool()
+        {
+            bool active = toolOwner != null && toolOwner.ToolArmed;
+            if (active) toolOwner.CancelTool();
+            toolOwner = null;
+            return active;
+        }
+
+        internal bool CanOpenTools => InMultiplayerGameplay ? Creative : pauseCanOpenCreativeTools;
         internal void OpenFieldJournal() => OnNpcFocused(0);
         readonly BlockiverseRuntimeState.Publisher runtimeState = new();
         bool started;
@@ -258,7 +275,7 @@ namespace Blockiverse.UI
         {
             string pauseTitle = UiText.Get(InMultiplayerGameplay ? "ui.menu.live" : "ui.menu.paused");
             IReadOnlyList<MenuAction> actions = MenuActions.PauseMenu(
-                pauseCanOpenCreativeTools,
+                CanOpenTools,
                 showLan: InMultiplayerGameplay && QuestInvites.Platform?.Eligible == true,
                 creative: Creative, hasJournal: HasJournal);
             frontend?.SetActionMenu(MenuActions.PauseScreen, pauseTitle, actions);
@@ -559,6 +576,7 @@ namespace Blockiverse.UI
             string active = router.ActiveScreen.ScreenId;
             if (active == MenuActions.WorldLoadingScreen || active == MenuActions.DeathScreen)
                 return;
+            if (active == MenuActions.GameplayHudScreen && CancelWorldTool()) return;
             if (PlayerPanel(active)) Controls?.Coach.Did(Lesson.Menu);
             if (active == MenuActions.GameplayHudScreen)
                 OpenMenu();
@@ -684,7 +702,7 @@ namespace Blockiverse.UI
                     router.PopScreen();
                     break;
                 case MenuActions.PauseCreativeTools:
-                    if (!pauseCanOpenCreativeTools) break;
+                    if (!CanOpenTools) break;
                     ActionRequested?.Invoke(actionId);
                     frontend?.RefreshCreativeEnvironmentControls();
                     OpenPlayerPanel(MenuActions.CreativeToolsScreen);
@@ -842,6 +860,7 @@ namespace Blockiverse.UI
                 return;
 
             ResolveRuntimeReferences();
+            if (!router.AllowWorldInput || overlayPause) CancelWorldTool();
             if (!IsActiveScreen(MenuActions.PeopleScreen)) VisitActive = false;
             bool effectivePause = (router.IsGamePaused || overlayPause) && !IsMultiplayerSessionLive;
             runtimeState.Publish(effectivePause, router.AllowWorldInput && !overlayPause,

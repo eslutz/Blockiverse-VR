@@ -3923,7 +3923,7 @@
       "title": "Reedwood Striker",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "A weapon that deals 6 base damage. Starts with 48 durability.\n\nMakes Reedwood Striker ×1  ·  Instant\n\nIngredients\nWork Plank ×2\nFiber Cord ×1",
+      "body": "A weapon that deals 6 base damage. Starts with 48 durability. Select it on the Belt. Aim either controller at a hostile creature and press Trigger. With swing enabled, you can also strike with the hand holding the weapon. Ask Bram for repairs or use a Mend Bench.\n\nMakes Reedwood Striker ×1  ·  Instant\n\nIngredients\nWork Plank ×2\nFiber Cord ×1",
       "icon": "reedwood_striker",
       "actor": "",
       "related": [
@@ -3937,7 +3937,7 @@
       "title": "Reedwood Guard",
       "category": "Recipes",
       "subtitle": "Build Table",
-      "body": "Body gear that reduces incoming NPC damage by 10% while equipped. Starts with 48 durability.\n\nMakes Reedwood Guard ×1  ·  Instant\n\nIngredients\nWork Plank ×4\nFiber Cord ×2",
+      "body": "Body gear that reduces incoming NPC damage by 10% while equipped. Starts with 48 durability. Select it in Pack and choose Wear. It stays in your Pack while you hold a light. Choose Remove to take it off. Ask Bram for repairs or use a Mend Bench.\n\nMakes Reedwood Guard ×1  ·  Instant\n\nIngredients\nWork Plank ×4\nFiber Cord ×2",
       "icon": "reedwood_guard",
       "actor": "",
       "related": [
@@ -3951,7 +3951,7 @@
       "title": "Bronze Striker",
       "category": "Recipes",
       "subtitle": "Bellows Forge",
-      "body": "A weapon that deals 10 base damage. Starts with 160 durability.\n\nMakes Bronze Striker ×1  ·  Instant\n\nIngredients\nBronze Bar ×2\nFiber Cord ×1",
+      "body": "A weapon that deals 10 base damage. Starts with 160 durability. Select it on the Belt. Aim either controller at a hostile creature and press Trigger. With swing enabled, you can also strike with the hand holding the weapon. Ask Bram for repairs or use a Mend Bench.\n\nMakes Bronze Striker ×1  ·  Instant\n\nIngredients\nBronze Bar ×2\nFiber Cord ×1",
       "icon": "bronze_striker",
       "actor": "",
       "related": [
@@ -3965,7 +3965,7 @@
       "title": "Bronze Guard",
       "category": "Recipes",
       "subtitle": "Bellows Forge",
-      "body": "Body gear that reduces incoming NPC damage by 20% while equipped. Starts with 160 durability.\n\nMakes Bronze Guard ×1  ·  Instant\n\nIngredients\nBronze Bar ×4\nFiber Cord ×2",
+      "body": "Body gear that reduces incoming NPC damage by 20% while equipped. Starts with 160 durability. Select it in Pack and choose Wear. It stays in your Pack while you hold a light. Choose Remove to take it off. Ask Bram for repairs or use a Mend Bench.\n\nMakes Bronze Guard ×1  ·  Instant\n\nIngredients\nBronze Bar ×4\nFiber Cord ×2",
       "icon": "bronze_guard",
       "actor": "",
       "related": [
@@ -3979,7 +3979,7 @@
       "title": "Deepsteel Striker",
       "category": "Recipes",
       "subtitle": "Bellows Forge",
-      "body": "A weapon that deals 15 base damage. Starts with 480 durability.\n\nMakes Deepsteel Striker ×1  ·  Instant\n\nIngredients\nDeepsteel Bar ×2\nFiber Cord ×1",
+      "body": "A weapon that deals 15 base damage. Starts with 480 durability. Select it on the Belt. Aim either controller at a hostile creature and press Trigger. With swing enabled, you can also strike with the hand holding the weapon. Ask Bram for repairs or use a Mend Bench.\n\nMakes Deepsteel Striker ×1  ·  Instant\n\nIngredients\nDeepsteel Bar ×2\nFiber Cord ×1",
       "icon": "deepsteel_striker",
       "actor": "",
       "related": [
@@ -3993,7 +3993,7 @@
       "title": "Deepsteel Guard",
       "category": "Recipes",
       "subtitle": "Bellows Forge",
-      "body": "Body gear that reduces incoming NPC damage by 30% while equipped. Starts with 480 durability.\n\nMakes Deepsteel Guard ×1  ·  Instant\n\nIngredients\nDeepsteel Bar ×4\nFiber Cord ×2",
+      "body": "Body gear that reduces incoming NPC damage by 30% while equipped. Starts with 480 durability. Select it in Pack and choose Wear. It stays in your Pack while you hold a light. Choose Remove to take it off. Ask Bram for repairs or use a Mend Bench.\n\nMakes Deepsteel Guard ×1  ·  Instant\n\nIngredients\nDeepsteel Bar ×4\nFiber Cord ×2",
       "icon": "deepsteel_guard",
       "actor": "",
       "related": [

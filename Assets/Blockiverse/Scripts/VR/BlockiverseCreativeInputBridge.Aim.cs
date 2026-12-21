@@ -199,7 +199,8 @@ namespace Blockiverse.VR
             else
             {
                 c.Creative = true;
-                c.Armed = interactionController.ToolArmed;
+                aim.Tool = interactionController.ArmedTool;
+                c.Armed = aim.Tool != CreativeTool.None;
                 c.SelectedBlock = interactionController.SelectedBlock;
                 c.Target = target;
                 c.Placement = placement;

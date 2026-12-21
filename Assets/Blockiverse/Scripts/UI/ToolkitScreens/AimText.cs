@@ -118,6 +118,7 @@ namespace Blockiverse.UI
         public static string Target(in InteractionAim aim, string panel = null, bool visiting = false)
         {
             ref readonly var c = ref aim.Context;
+            if (aim.Tool != CreativeTool.None) return UiText.Get("ui.tools.cancel");
             if (aim.Contact.HasValue) return Block(c.Solid);
             if (c.PanelOpen)
             {
@@ -172,6 +173,17 @@ namespace Blockiverse.UI
         public static string Use(in InteractionAim aim)
         {
             var verb = aim.Decision.Trigger;
+            if (verb == UseVerb.ApplyTool)
+                return UiText.Get(aim.Tool switch
+                {
+                    CreativeTool.FirstCorner => "ui.tools.first",
+                    CreativeTool.SecondCorner => "ui.tools.second",
+                    CreativeTool.Pick => "ui.tools.pick",
+                    CreativeTool.Paste => "ui.tools.paste",
+                    CreativeTool.SpawnTree => "ui.tools.tree",
+                    CreativeTool.SpawnRuin => "ui.tools.ruin",
+                    _ => "ui.trigger.apply_tool"
+                });
             string text = Trigger(verb);
             if (verb == UseVerb.Place) return UiText.Format("ui.aim.place", Block(aim.Context.SelectedBlock));
             if (verb is UseVerb.Eat or UseVerb.Drink && (aim.Context.Block.HasValue || aim.Context.Actor.HasValue))

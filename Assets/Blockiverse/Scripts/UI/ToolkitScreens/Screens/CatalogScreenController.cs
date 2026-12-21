@@ -103,9 +103,19 @@ namespace Blockiverse.UI
             return allFound;
         }
 
-        protected override void OnShown() => PlayUiFeedback(BlockiverseAudioCue.InventoryOpen);
+        protected override void OnShown()
+        {
+            if (hotbar == null) hotbar = FindRigComponent<CreativeHotbar>();
+            if (hotbar != null) hotbar.SelectionChanged.AddListener(Refresh);
+            Refresh();
+            PlayUiFeedback(BlockiverseAudioCue.InventoryOpen);
+        }
 
-        protected override void OnHidden() => PlayUiFeedback(BlockiverseAudioCue.InventoryClose);
+        protected override void OnHidden()
+        {
+            if (hotbar != null) hotbar.SelectionChanged.RemoveListener(Refresh);
+            PlayUiFeedback(BlockiverseAudioCue.InventoryClose);
+        }
 
         void PlayPageCue() => PlayUiFeedback(BlockiverseAudioCue.UiPage);
 
@@ -225,7 +235,7 @@ namespace Blockiverse.UI
             if (hotbar == null)
                 return;
 
-            if (hotbar.SelectBlock(pageBlocks[entryIndex])) Refresh();
+            hotbar.SelectBlock(pageBlocks[entryIndex]);
         }
 
         public void SubmitClose()

@@ -1,8 +1,6 @@
-/*
- * Creative Tools — layout only. Every colour, spacing step, font size and focus treatment
- * resolves from Tokens.uss through Base.uss; this sheet arranges the Hearthstone pieces for a
- * 1000x760 panel and adds nothing to the design system.
- */
+#bv-corners { margin-top: 14px; }
+#bv-region-access, #bv-environment-access { color: var(--hs-accent); }
+#bv-tools-content .ctl-row { margin-top: 6px; }
 
 #bv-tools-header {
     flex-direction: row;
@@ -38,7 +36,9 @@
 }
 
 #bv-weather {
-    margin-top: var(--hs-space-2);
+    max-width: 530px;
+    white-space: normal;
+    -unity-text-align: middle-right;
 }
 
 #bv-status {

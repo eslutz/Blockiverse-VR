@@ -19,6 +19,7 @@ namespace Blockiverse.Gameplay
     {
         public UseContext Context;
         public UseDecision Decision;
+        public CreativeTool Tool;
         // The same resolved contact drives the reticle on every surface. Point
         // can also be a floating prompt when no pointer contact exists.
         public Vector3? HitPoint;

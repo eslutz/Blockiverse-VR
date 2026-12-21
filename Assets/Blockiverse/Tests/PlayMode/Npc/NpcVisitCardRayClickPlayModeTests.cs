@@ -9,6 +9,7 @@ using Blockiverse.Networking;
 using Blockiverse.Npc;
 using Blockiverse.UI;
 using Blockiverse.VR;
+using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
 using Unity.XR.CoreUtils;
@@ -47,6 +48,7 @@ namespace Blockiverse.Tests.PlayMode
             public Transform Head;
             public XRController Device;
             public ButtonControl Trigger;
+            public GameObject Cursor;
             public NpcView Resident;
             public bool Occluded;
             public GameObject Occluder;
@@ -109,7 +111,7 @@ namespace Blockiverse.Tests.PlayMode
             WithTrackedHands(occluded, pressing, dual);
 
         IEnumerator WithTrackedHands(bool occluded, Role pressing, bool dual,
-            Func<CardVisit, XRController, IEnumerator> exercise = null)
+            Func<CardVisit, XRController, IEnumerator> exercise = null, bool creative = false)
         {
             // The generic XRController layout has no trigger. Add only the control the rig's
             // UI Press action binds; with no pointer pose the ray keeps its measured grip-to-aim
@@ -279,22 +281,45 @@ namespace Blockiverse.Tests.PlayMode
                 menu.DispatchAction(MenuActions.TitleNewWorld);
                 yield return null;
                 var create = Find<NewWorldScreenController>().Root;
-                create.Q<TextField>("bv-name-field").value = "Visit card ray";
+                if (creative) Find<NewWorldScreenController>().CycleSelector(0, true);
+                create.Q<TextField>("bv-name-field").value = creative ? "Creative ray" : "Visit card ray";
                 create.Q<TextField>("bv-seed-field").value = "6401";
                 menu.DispatchAction(MenuActions.NewWorldCreate);
                 double deadline = Time.realtimeSinceStartupAsDouble + 60;
                 while ((!BlockiverseRuntimeState.AllowWorldInput || rig.LocomotionSuppressed) &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True,
-                    "Setup: the new survival world did not reach gameplay.");
-                Assert.That(world.Sites, Is.Not.Null, "Setup: the new world has no sites.");
-                Assert.That(world.Sites.TryFind(WorldSites.Shelter, out var camp), Is.True,
-                    "Setup: the new world has no shelter site.");
+                    "Setup: the new world did not reach gameplay.");
+                Assert.That(world.GameMode == WorldGameMode.Creative, Is.EqualTo(creative));
                 var transition = rig.GetComponent<BlockiverseComfortTransition>();
                 while (transition != null && transition.IsTransitioning &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 rig.CharacterController.enabled = false;
-                origin.MoveCameraToWorldLocation(new Vector3(camp.X + .5f, camp.Y + 1.6f, camp.Z + .5f));
+                if (creative)
+                {
+                    var bounds = world.World.Bounds;
+                    // The fixture exercises Fly on and off. Stand on solid ground while
+                    // measuring the world-space ray so gravity cannot carry the rig away.
+                    int x = bounds.Width / 2, z = bounds.Depth / 2, floor = bounds.Height - 7;
+                    var platform = new BlockPosition(x, floor, z);
+                    world.World.SetBlock(platform, BlockRegistry.Graystone);
+                    world.Presentation.RebuildSpawnRegion(platform);
+                    Physics.SyncTransforms();
+                    Assert.That(Physics.Raycast(new Vector3(x + .5f, floor + 2, z + .5f), Vector3.down,
+                        1.2f, BlockiverseProject.InteractionLayerMask), Is.True, "The test platform needs a cooked collider.");
+                    origin.MoveCameraToWorldLocation(new Vector3(x + .5f,
+                        floor + 1.01f + origin.CameraInOriginSpaceHeight, z + .5f));
+                    rig.CharacterController.enabled = true;
+                    yield return Until(() => rig.GravityProvider.isGrounded,
+                        () => $"a supported player at {platform}, head {origin.Camera.transform.position}");
+                }
+                else
+                {
+                    Assert.That(world.Sites, Is.Not.Null, "Setup: the new world has no sites.");
+                    Assert.That(world.Sites.TryFind(WorldSites.Shelter, out var camp), Is.True,
+                        "Setup: the new world has no shelter site.");
+                    origin.MoveCameraToWorldLocation(new Vector3(camp.X + .5f, camp.Y + 1.6f, camp.Z + .5f));
+                }
                 BlockiverseRigPlacement.NotifyRelocation(rig.transform);
 
                 if (persistence != null)

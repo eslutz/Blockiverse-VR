@@ -1,20 +1,4 @@
 <engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" editor-extension-mode="False">
-    <!--
-        Creative Tools screen (MenuActions.CreativeToolsScreen, migration matrix row 18;
-        voxel_creative_ruleset §12), UI Toolkit port of BlockiverseCreativeToolsPanel.
-        Structure only: presentation comes from Tokens.uss/Base.uss plus CreativeToolsScreen.uss.
-
-        Dynamic text carries no literal and no LocalizedString binding — a binding would rewrite
-        it behind the controller's back on locale change: the corners readout, the weather line,
-        the status footer (seeded at runtime from ui.generated.creative_tools.initial_status),
-        and the two section headings (their ui.generated.creative_tools.region_operations /
-        .environment keys do not exist yet, so CreativeToolsScreenController writes them at
-        runtime via UiText until the entries land centrally).
-
-        Button preview text tracks the English of the bound entries byte-for-byte — that is why
-        the undo/redo buttons read "Undo Edit"/"Redo Edit" rather than the uGUI panel's bare
-        authored labels: the key's English is the contract, the uGUI literal was bake-time text.
-    -->
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
         <engine:VisualElement name="bv-tools-header" class="hs-screen__header" picking-mode="Ignore">
             <engine:Label name="bv-title" text="Creative Tools" picking-mode="Ignore" class="hs-screen__title">
@@ -22,6 +6,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.creative_tools.title" />
                 </Bindings>
             </engine:Label>
+            <engine:Label name="bv-weather" picking-mode="Ignore" class="hs-secondary" />
             <engine:Button name="bv-close" text="Close" class="hs-button">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.common.close" />
@@ -30,30 +15,21 @@
         </engine:VisualElement>
 
         <engine:ScrollView name="bv-tools-content" class="hs-screen__content" mode="Vertical">
-            <engine:Label name="bv-corners" picking-mode="Ignore" class="hs-body hs-figures" />
-
             <engine:VisualElement name="bv-corner-row" class="ctl-row" picking-mode="Ignore">
-                <engine:Button name="bv-set-a" text="Set A" class="hs-button ctl-command">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.creative_tools.set_a" />
-                    </Bindings>
-                </engine:Button>
-                <engine:Button name="bv-set-b" text="Set B" class="hs-button ctl-command">
-                    <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.creative_tools.set_b" />
-                    </Bindings>
-                </engine:Button>
+                <engine:Button name="bv-fly" class="hs-button ctl-command" />
+                <engine:Button name="bv-select-region" class="hs-button ctl-command" />
                 <engine:Button name="bv-pick" text="Pick Block" class="hs-button ctl-command ctl-command--last">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.creative_tools.pick_block" />
                     </Bindings>
                 </engine:Button>
             </engine:VisualElement>
+            <engine:Label name="bv-corners" picking-mode="Ignore" class="hs-body hs-figures" />
 
             <engine:VisualElement class="journal-columns" picking-mode="Ignore">
                 <engine:VisualElement class="journal-column journal-column--first" picking-mode="Ignore">
                     <engine:Label name="bv-region-heading" picking-mode="Ignore" class="hs-heading" />
-
+                    <engine:Label name="bv-region-access" class="hs-caption" picking-mode="Ignore" />
                     <engine:VisualElement name="bv-region-row" class="ctl-row" picking-mode="Ignore">
                         <engine:Button name="bv-fill" text="Fill" class="hs-button ctl-command">
                             <Bindings>
@@ -113,7 +89,7 @@
                 </engine:VisualElement>
                 <engine:VisualElement class="journal-column" picking-mode="Ignore">
                     <engine:Label name="bv-environment-heading" picking-mode="Ignore" class="hs-heading" />
-
+                    <engine:Label name="bv-environment-access" class="hs-caption" picking-mode="Ignore" />
                     <engine:Label name="bv-time-of-day-label" text="Time of Day" picking-mode="Ignore" class="hs-secondary">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.generated.creative_tools.time_of_day" />
@@ -140,8 +116,6 @@
                             </Bindings>
                         </engine:Button>
                     </engine:VisualElement>
-
-                    <engine:Label name="bv-weather" picking-mode="Ignore" class="hs-secondary" />
                 </engine:VisualElement>
             </engine:VisualElement>
         </engine:ScrollView>

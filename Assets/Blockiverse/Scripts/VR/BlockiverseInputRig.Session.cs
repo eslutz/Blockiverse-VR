@@ -81,6 +81,15 @@ namespace Blockiverse.VR
             RefreshLocomotionProviderState();
         }
 
+        public bool CanStartFlight =>
+            TryGetComponent(out BlockiverseCreativeFlightController flight) && flight.CanStartFlight;
+
+        public void SetFlight(bool active)
+        {
+            if (TryGetComponent(out BlockiverseCreativeFlightController flight) && (!active || flight.CanStartFlight))
+                flight.SetFlightActive(active);
+        }
+
         public void RestoreCreativeFlight(bool flying)
         {
             if (TryGetComponent(out BlockiverseCreativeFlightController flight))

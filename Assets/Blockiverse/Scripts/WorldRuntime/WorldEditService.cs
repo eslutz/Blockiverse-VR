@@ -17,6 +17,7 @@ namespace Blockiverse.Gameplay
         Pending,
         Unavailable,
         Conflict,
+        Occupied,
     }
 
     public sealed class WorldEditService
@@ -163,14 +164,48 @@ namespace Blockiverse.Gameplay
             return ApplyRegion(world, changes);
         }
 
+        // Generate a single structure in an empty chunk first. The same generators used
+        // by the terrain supply its cells. Check the entire footprint before committing
+        // anything, so a clipped spawn or a split fixture cannot leave a partial edit.
+        public WorldEditResult Spawn(VoxelWorld world, BlockPosition origin, bool tree)
+        {
+            if (world == null) throw new ArgumentNullException(nameof(world));
+            var stamp = new VoxelWorld(new WorldBounds(16, 16, 16), 16, world.Seed);
+            var anchor = new BlockPosition(8, 0, 8);
+            if (tree)
+                new Blockiverse.WorldGen.VegetationService().PlaceCrownbranchTree(stamp, anchor, trackChange: true);
+            else
+                Blockiverse.WorldGen.StructureService.PlaceStructureAt(stamp, anchor.X, anchor.Y, anchor.Z,
+                    world.Seed, trackChange: true);
+
+            var changes = new List<BlockChange>();
+            foreach (var cell in stamp.GetChangedBlocks())
+            {
+                var pos = origin + new BlockPosition(cell.Position.X - anchor.X, cell.Position.Y,
+                    cell.Position.Z - anchor.Z);
+                if (!world.Contains(pos)) return WorldEditResult.OutOfBounds;
+                BlockId before = world.GetBlock(pos);
+                if (tree && before != BlockRegistry.Air)
+                {
+                    if (cell.NewBlock == BlockRegistry.Leafmoss) continue;
+                    return WorldEditResult.Occupied;
+                }
+                if (before != cell.NewBlock) changes.Add(new BlockChange(pos, before, cell.NewBlock));
+            }
+            return ApplyRegion(world, changes);
+        }
+
         public WorldEditResult Undo(VoxelWorld world) => History.Replay(world, true, null, true);
         public WorldEditResult Redo(VoxelWorld world) => History.Replay(world, false, null, true);
 
-        internal static WorldEditResult ReplayRegion(VoxelWorld world, BlockChange[] changes, bool undo)
+        internal static WorldEditResult ReplayRegion(VoxelWorld world, BlockChange[] changes, bool undo,
+            Func<BlockPosition, bool> occupied)
         {
             if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo)) return WorldEditResult.IncompleteFixture;
             // Check every cell first, so a conflict cannot leave a half-applied selection.
+            if (WouldEnclosePlayer(changes, undo, occupied)) return WorldEditResult.Occupied;
+
             foreach (var change in changes)
                 if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock))
                     return WorldEditResult.Conflict;
@@ -195,9 +230,26 @@ namespace Blockiverse.Gameplay
         {
             if (History.Waiting) return WorldEditResult.Pending;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
+            if (WouldEnclosePlayer(changes, false, History.Occupied)) return WorldEditResult.Occupied;
+            changes.RemoveAll(change => change.PreviousBlock == change.NewBlock);
+            if (changes.Count == 0) return WorldEditResult.Success;
             foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
             History.RecordRegion(changes.ToArray());
             return WorldEditResult.Success;
+        }
+
+        static bool WouldEnclosePlayer(IReadOnlyList<BlockChange> changes, bool undo,
+            Func<BlockPosition, bool> occupied)
+        {
+            if (occupied == null) return false;
+            for (int i = 0; i < changes.Count; ++i)
+            {
+                var cell = changes[i];
+                var next = undo ? cell.PreviousBlock : cell.NewBlock;
+                if (cell.PreviousBlock != cell.NewBlock && next != BlockRegistry.Air &&
+                    !BlockRegistry.Default.Get(next).IsPassable && occupied(cell.Position)) return true;
+            }
+            return false;
         }
 
         // ADR 0013: history can outlive a frontier column. Refuse to replay until every edited

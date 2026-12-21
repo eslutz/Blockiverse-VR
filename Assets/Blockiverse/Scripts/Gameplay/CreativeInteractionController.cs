@@ -73,13 +73,13 @@ namespace Blockiverse.Gameplay
 
         public void ConfigurePlayerOccupancy(Func<BlockPosition, bool> occupancyPredicate)
         {
-            playerOccupancyPredicate = occupancyPredicate;
+            playerOccupancyPredicate = Edits.History.Occupied = occupancyPredicate;
         }
 
         public void ReleasePlayerOccupancy(Func<BlockPosition, bool> occupancyPredicate)
         {
             if (playerOccupancyPredicate == occupancyPredicate)
-                playerOccupancyPredicate = null;
+                playerOccupancyPredicate = Edits.History.Occupied = null;
         }
 
         public void ResetEditHistory()

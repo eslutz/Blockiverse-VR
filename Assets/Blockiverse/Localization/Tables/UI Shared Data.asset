@@ -3700,6 +3700,96 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110434103296012
+  - m_Id: 43784961356808192
+    m_Key: ui.tools.cancel
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419072
+  - m_Id: 43784961398751232
+    m_Key: ui.tools.change
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419073
+  - m_Id: 43784961398751233
+    m_Key: ui.tools.first
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419074
+  - m_Id: 43784961398751234
+    m_Key: ui.tools.fly
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419075
+  - m_Id: 43784961398751235
+    m_Key: ui.tools.host
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419076
+  - m_Id: 43784961398751236
+    m_Key: ui.tools.invalid
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419077
+  - m_Id: 43784961398751237
+    m_Key: ui.tools.land
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419078
+  - m_Id: 43784961398751238
+    m_Key: ui.tools.no_space
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419079
+  - m_Id: 43784961398751239
+    m_Key: ui.tools.offline
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419080
+  - m_Id: 43784961398751240
+    m_Key: ui.tools.paste
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419081
+  - m_Id: 43784961398751241
+    m_Key: ui.tools.pick
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419082
+  - m_Id: 43784961398751242
+    m_Key: ui.tools.replacing_with
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419083
+  - m_Id: 43784961398751243
+    m_Key: ui.tools.ruin
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419084
+  - m_Id: 43784961398751244
+    m_Key: ui.tools.second
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419085
+  - m_Id: 43784961398751245
+    m_Key: ui.tools.select
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419086
+  - m_Id: 43784961398751246
+    m_Key: ui.tools.selection
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419087
+  - m_Id: 43784961398751247
+    m_Key: ui.tools.tree
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419088
+  - m_Id: 43784961398751248
+    m_Key: ui.tools.whole
+    m_Metadata:
+      m_Items:
+      - rid: 7453110434316419089
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -6659,3 +6749,75 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest craft \xB7 table"
+    - rid: 7453110434316419072
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 cancel"
+    - rid: 7453110434316419073
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 change"
+    - rid: 7453110434316419074
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 first"
+    - rid: 7453110434316419075
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 fly"
+    - rid: 7453110434316419076
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 host"
+    - rid: 7453110434316419077
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 invalid"
+    - rid: 7453110434316419078
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 land"
+    - rid: 7453110434316419079
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 no space"
+    - rid: 7453110434316419080
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 offline"
+    - rid: 7453110434316419081
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 paste"
+    - rid: 7453110434316419082
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 pick"
+    - rid: 7453110434316419083
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 replacing with"
+    - rid: 7453110434316419084
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 ruin"
+    - rid: 7453110434316419085
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 second"
+    - rid: 7453110434316419086
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 select"
+    - rid: 7453110434316419087
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 selection"
+    - rid: 7453110434316419088
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 tree"
+    - rid: 7453110434316419089
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest tools \xB7 whole"

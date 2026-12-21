@@ -2,7 +2,7 @@
 
 [Field guide](../README.md)
 
-Look for residents at their usual places and check your journal for their daily route. Turn caption bubbles on or off and adjust NPC Dialogue Volume in Settings. The English voices in this development build are generated locally. Friendship and personal quests work offline.
+Look for residents at their usual places and check your journal for their daily route. Adjust Captions and Voices in Settings. The English voices in this development build are generated locally. Friendship and personal quests work offline.
 
 - [Ben Tanner](ben_tanner.md) · Ferrywright · Man, 31 · 178 cm
 - [Bram Holt](bram_holt.md) · Mender · Man, 48 · 188 cm
