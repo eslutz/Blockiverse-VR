@@ -170,6 +170,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToUndo;
 
             BlockChange[] changes = undoHistory[undoHistory.Count - 1];
+            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo: true)) return WorldEditResult.IncompleteFixture;
             undoHistory.RemoveAt(undoHistory.Count - 1);
 
@@ -188,6 +189,7 @@ namespace Blockiverse.Gameplay
                 return WorldEditResult.NothingToRedo;
 
             BlockChange[] changes = redoHistory[redoHistory.Count - 1];
+            if (!AllLoaded(world, changes)) return WorldEditResult.OutOfBounds;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
             redoHistory.RemoveAt(redoHistory.Count - 1);
 
@@ -224,6 +226,15 @@ namespace Blockiverse.Gameplay
             foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
             PushUndo(changes);
             return WorldEditResult.Success;
+        }
+
+        // ADR 0013: history can outlive a frontier column. Refuse to replay until every edited
+        // cell is loaded again, and keep the entry so the player can try once they return.
+        static bool AllLoaded(VoxelWorld world, BlockChange[] changes)
+        {
+            foreach (var change in changes)
+                if (!world.Contains(change.Position)) return false;
+            return true;
         }
 
         static bool PreservesPairs(VoxelWorld world, IReadOnlyList<BlockChange> changes, bool undo)

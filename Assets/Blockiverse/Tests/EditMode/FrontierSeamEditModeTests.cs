@@ -318,5 +318,42 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(ContainerInventoryStore.SlotCountFor(block), Is.EqualTo(8));
             Assert.That(world.TryGetKnownBlock(new BlockPosition(-8, 21, 8), out _), Is.False);
         }
+
+        [Test]
+        public void ABedWhoseFootIsInAnUnloadedColumnLandsWithoutThrowing()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            // A bed at Z=15 has its foot at Z=16, in column (-1, 1), which this peer has not loaded.
+            var head = new BlockPosition(-8, 20, 15);
+            Assert.DoesNotThrow(() =>
+                world.ApplyPlayerEdit(new BlockChange(head, BlockRegistry.Air, BlockRegistry.WoodenBed), trackChange: false));
+            Assert.That(world.GetBlock(head), Is.EqualTo(BlockRegistry.WoodenBed));
+
+            world.LoadFrontierColumn(-1, 1);
+            world.ReapplyChanges(-1, 1);
+            Assert.That(world.GetBlock(new BlockPosition(-8, 20, 16)), Is.EqualTo(BlockRegistry.WoodenBedFoot),
+                "the foot waited for its column");
+        }
+
+        [Test]
+        public void UndoAfterItsColumnUnloadsWaitsInsteadOfThrowing()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-1, 0);
+            var edits = new WorldEditService();
+            var cell = new BlockPosition(-8, 20, 8);
+            Assert.That(edits.Fill(world, cell, cell, BlockRegistry.MeadowTurf), Is.EqualTo(WorldEditResult.Success));
+
+            world.UnloadFrontierColumn(-1, 0);
+            Assert.That(edits.Undo(world), Is.EqualTo(WorldEditResult.OutOfBounds));
+
+            world.LoadFrontierColumn(-1, 0);
+            world.ReapplyChanges(-1, 0);
+            Assert.That(edits.Undo(world), Is.EqualTo(WorldEditResult.Success), "the entry was kept");
+            Assert.That(world.GetBlock(cell), Is.EqualTo(BlockRegistry.Air));
+            world.UnloadFrontierColumn(-1, 0);
+            Assert.That(edits.Redo(world), Is.EqualTo(WorldEditResult.OutOfBounds));
+        }
     }
 }

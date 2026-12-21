@@ -390,6 +390,16 @@ namespace Blockiverse.Voxel
             bool paired = Furniture.TryPartner(edit.Position, edit.NewBlock, out var other, out var next);
             if (!paired)
                 paired = Furniture.TryPartner(edit.Position, edit.PreviousBlock, out other, out _);
+            // ADR 0013: a bed can straddle two frontier columns, and a peer may have loaded only
+            // the primary's. The companion then waits in the change log for its column, exactly
+            // as RecordUnloadedPlayerEdit does for the reverse arrangement.
+            if (paired && !Contains(other) && Bounds.WithinLimit(other))
+            {
+                bool written = WriteCell(edit.Position, edit.NewBlock, true, out var only);
+                RecordUnloadedChange(other, next);
+                if (written) BlockChanged?.Invoke(only);
+                return;
+            }
             if (paired) EnsureInBounds(other);
             bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange, out var change);
             BlockChange companion = default;

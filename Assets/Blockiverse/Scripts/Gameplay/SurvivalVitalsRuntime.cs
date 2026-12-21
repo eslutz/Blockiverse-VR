@@ -727,6 +727,15 @@ namespace Blockiverse.Gameplay
 
             bedrollPositions.Clear();
             world.CollectBlockPositions(BlockRegistry.Bedroll, bedrollPositions);
+            // ADR 0013: that scan covers only the core. Loaded frontier bedrolls are in the
+            // rest-place index, which follows streamed columns in and out.
+            var rest = world.RestPlaces();
+            while (rest.MoveNext())
+            {
+                BlockPosition place = rest.Current;
+                if (!world.Bounds.Contains(place) && world.GetBlock(place) == BlockRegistry.Bedroll)
+                    bedrollPositions.Add(place);
+            }
             if (bedrollPositions.Count == 0)
             {
                 spawnPosition = default;
