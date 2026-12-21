@@ -86,6 +86,9 @@ namespace Blockiverse.VR
 
         void CommandFinished(SurvivalCommandResult result, BlockPosition position)
         {
+            if (result.CommandKind is SurvivalCommandKind.PickupItem or SurvivalCommandKind.CollectItem &&
+                result.Accepted && inputRig != null)
+                inputRig.Coach.Collected = true;
             if (result.CommandKind == SurvivalCommandKind.HarvestResource && result.Accepted)
                 InteractionLearning.Mined();
             if (result.RequestId == tunnelRequest && tunnelRequest != 0)

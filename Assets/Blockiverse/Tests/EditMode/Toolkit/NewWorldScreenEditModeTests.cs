@@ -107,7 +107,7 @@ namespace Blockiverse.Tests.EditMode
 
             controller.ResetForNewWorld();
 
-            Assert.That(root.Q<TextField>("bv-name-field").value, Is.EqualTo("New World"));
+            Assert.That(root.Q<TextField>("bv-name-field").value, Is.EqualTo("World 1"));
             string seedText = root.Q<TextField>("bv-seed-field").value;
             Assert.That(ulong.TryParse(seedText, out _), Is.True,
                 "ResetForNewWorld randomizes a numeric seed into the field.");
@@ -116,6 +116,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(controller.Config.GameMode, Is.EqualTo("survival"));
             Assert.That(controller.Config.Difficulty, Is.EqualTo("normal"));
             Assert.That(controller.Config.WorldSize, Is.EqualTo("large"));
+            Assert.That(root.Q("bv-options").style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(root.Q("bv-seed-field").parent, Is.SameAs(root.Q("bv-options")));
+            Assert.That(root.Q("bv-row-game-mode").parent, Is.Not.SameAs(root.Q("bv-options")));
             Assert.That(controller.Config.WorldPreset, Is.EqualTo(WorldPresetIds.SurvivalTerrain));
 
             Assert.That(root.Q<Label>("bv-world-size-value"), Is.Null, "worlds stream; there is no size to pick");
@@ -188,7 +191,7 @@ namespace Blockiverse.Tests.EditMode
 
             controller.ResetForNewWorld();
 
-            Assert.That(root.Q<TextField>("bv-name-field").value, Is.EqualTo("New World"));
+            Assert.That(root.Q<TextField>("bv-name-field").value, Is.EqualTo("World 1"));
             Assert.That(controller.Config.GameMode, Is.EqualTo("survival"));
             Assert.That(controller.Config.Difficulty, Is.EqualTo("normal"));
             Assert.That(ulong.TryParse(root.Q<TextField>("bv-seed-field").value, out _), Is.True);

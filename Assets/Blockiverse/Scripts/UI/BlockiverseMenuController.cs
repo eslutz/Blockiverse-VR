@@ -103,8 +103,7 @@ namespace Blockiverse.UI
         public NewWorldConfig PendingNewWorldConfig => frontend?.PendingNewWorldConfig;
         public WorldSaveSummary? LatestSave { get; private set; }
         public WorldSaveSummary? PendingLoadSave => frontend?.PendingLoadSave;
-        public WorldSaveSummary? PendingDetailsSave => frontend?.PendingDetailsSave;
-        public string PendingDetailsRenameText => frontend?.PendingDetailsRenameText ?? string.Empty;
+        public string PendingRenameText => frontend?.PendingRenameText ?? string.Empty;
 
         public void RegisterFrontend(IBlockiverseMenuFrontend menuFrontend)
         {
@@ -227,9 +226,6 @@ namespace Blockiverse.UI
             RefreshPauseMenu();
 
             if (ChoosingMovement) ShowMovementChoices();
-
-            string worldDetailsTitle = BlockiverseLocalization.Text(BlockiverseLocalization.Keys.TitleWorldDetails);
-            frontend?.SetActionMenu(MenuActions.WorldDetailsScreen, worldDetailsTitle, MenuActions.WorldDetails);
         }
 
         void RefreshTitleMenu()
@@ -563,6 +559,7 @@ namespace Blockiverse.UI
             string active = router.ActiveScreen.ScreenId;
             if (active == MenuActions.WorldLoadingScreen || active == MenuActions.DeathScreen)
                 return;
+            if (PlayerPanel(active)) Controls?.Coach.Did(Lesson.Menu);
             if (active == MenuActions.GameplayHudScreen)
                 OpenMenu();
             else if (router.ScreenDepth > 1)
@@ -741,42 +738,28 @@ namespace Blockiverse.UI
                     break;
 
                 case MenuActions.LoadWorldLoad:
-                    ActionRequested?.Invoke(actionId);
+                case MenuActions.LoadWorldRename:
+                case MenuActions.LoadWorldDuplicate:
+                    if (PendingLoadSave.HasValue)
+                        ActionRequested?.Invoke(actionId);
                     break;
                 case MenuActions.LoadWorldCancel:
                     router.PopScreen();
                     break;
-                case MenuActions.LoadWorldDetails:
-                    if (PendingLoadSave.HasValue)
+                case MenuActions.LoadWorldDeleteRequested:
+                    if (PendingLoadSave is { } selected)
                     {
-                        frontend?.ShowWorldDetails(PendingLoadSave.Value);
-                        router.PushScreen(new ScreenRoute(MenuActions.WorldDetailsScreen, pauseGame: true));
-                    }
-                    break;
-
-                case MenuActions.WorldDetailsPlay:
-                case MenuActions.WorldDetailsRename:
-                case MenuActions.WorldDetailsDuplicate:
-                    if (PendingDetailsSave.HasValue)
-                        ActionRequested?.Invoke(actionId);
-                    break;
-                case MenuActions.WorldDetailsDeleteRequested:
-                    if (PendingDetailsSave.HasValue)
-                    {
-                        string worldName = PendingDetailsSave.Value.Name;
+                        string worldName = selected.Name;
                         RequestConfirm(
                             BlockiverseLocalization.Format(BlockiverseLocalization.Keys.WorldDetailsDeletePrompt, worldName),
                             BlockiverseLocalization.Text(BlockiverseLocalization.Keys.WorldDetailsDelete),
                             BlockiverseLocalization.Text(BlockiverseLocalization.Keys.ConfirmCancel),
                             accepted =>
                             {
-                                if (accepted)
+                                if (accepted && PendingLoadSave is { } current && current.SameSlot(selected))
                                     ActionRequested?.Invoke(actionId);
                             });
                     }
-                    break;
-                case MenuActions.WorldDetailsBack:
-                    router.PopScreen();
                     break;
 
 #if DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE
@@ -792,8 +775,10 @@ namespace Blockiverse.UI
                     break;
                 case MenuActions.SettingsClose:
                 case MenuActions.ControlsClose:
-                case MenuActions.CreativeToolsClose:
                     router.PopScreen();
+                    break;
+                case MenuActions.CreativeToolsClose:
+                    ClosePlayerPanel();
                     break;
 
                 case MenuActions.TexturesSettingsSelect:
@@ -831,7 +816,8 @@ namespace Blockiverse.UI
                     ActionRequested?.Invoke(actionId);
                     break;
                 case MenuActions.TitleNewWorld:
-                    frontend?.ResetNewWorldScreen();
+                    if (IsActiveScreen(MenuActions.LoadWorldScreen)) router.PopScreen();
+                    if (PendingNewWorldConfig == null) frontend?.ResetNewWorldScreen();
                     router.PushScreen(new ScreenRoute(MenuActions.NewWorldScreen, pauseGame: true));
                     break;
                 case MenuActions.TitleLoadWorld:
@@ -920,17 +906,8 @@ namespace Blockiverse.UI
 
         void OnHotbarPreviousPressed() => frontend?.CycleHotbarSlot(-1);
 
-        public void ShowWorldDetails(WorldSaveSummary save)
-        {
-            frontend?.ShowWorldDetails(save);
-            router.PushScreen(new ScreenRoute(MenuActions.WorldDetailsScreen, pauseGame: true));
-        }
-
-        public void CloseWorldDetails()
-        {
-            if (IsActiveScreen(MenuActions.WorldDetailsScreen))
-                router.PopScreen();
-        }
+        public void SelectSave(WorldSaveSummary save) => frontend?.SelectSave(save);
+        public void ClearNewWorldDraft() => frontend?.ClearNewWorldDraft();
 
         bool HasConfirmModalOpen()
         {
@@ -952,17 +929,24 @@ namespace Blockiverse.UI
         public void OpenInventoryScreen() => router.PushScreen(new ScreenRoute(MenuActions.InventoryScreen));
         public void OpenCraftingScreen() => router.PushScreen(new ScreenRoute(MenuActions.CraftingScreen));
         public void OpenCatalogScreen() => router.PushScreen(new ScreenRoute(MenuActions.CatalogScreen));
-        public void CloseInventoryScreen() => router.PopScreen();
-        public void CloseCraftingScreen() => router.PopScreen();
-        public void CloseCatalogScreen() => router.PopScreen();
+        void ClosePlayerPanel()
+        {
+            if (WristInput is { OneController: true, TurnHand: BlockiverseControllerRole.Right })
+                Controls?.Coach.Did(Lesson.Menu);
+            router.PopScreen();
+        }
+
+        public void CloseInventoryScreen() => ClosePlayerPanel();
+        public void CloseCraftingScreen() => ClosePlayerPanel();
+        public void CloseCatalogScreen() => ClosePlayerPanel();
         public void ClosePeopleScreen()
         {
-            if (IsActiveScreen(MenuActions.PeopleScreen)) router.PopScreen();
+            if (IsActiveScreen(MenuActions.PeopleScreen)) ClosePlayerPanel();
         }
         public void CloseStationCrateScreen()
         {
             if (IsActiveScreen(MenuActions.StationCrateScreen) || IsActiveScreen(MenuActions.StationMenuScreen))
-                router.PopScreen();
+                ClosePlayerPanel();
         }
 
         internal void EnterMultiplayerGameplay(BlockiverseNetworkSession session)

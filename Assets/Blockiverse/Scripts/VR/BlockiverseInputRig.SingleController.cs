@@ -107,6 +107,7 @@ namespace Blockiverse.VR
             else jump.manualFrameCompleted = Time.frameCount;
         }
 
+        internal bool Turning => turnInput.manualValue.sqrMagnitude > .01f;
         void UpdateStickInput()
         {
             bool canTurn = CanUseHand(GetTurnHand()) && !LocomotionSuppressed;

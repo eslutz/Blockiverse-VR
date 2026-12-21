@@ -27,6 +27,8 @@ namespace Blockiverse.VR
 
         internal event System.Action WorldEntered;
 
+        public InteractionCoach Coach { get; } = new();
+
         public void BeginWorld()
         {
             actingHand = BlockiverseDominantHandResolver.TryResolveSystemDominantHand(out var system)
@@ -34,6 +36,7 @@ namespace Blockiverse.VR
             uiFeedbackHand = ActingHand;
             leftPress = rightPress = default;
             ResetControllerState();
+            Coach.Begin(transform.position, transform.eulerAngles.y);
             WorldEntered?.Invoke();
         }
 

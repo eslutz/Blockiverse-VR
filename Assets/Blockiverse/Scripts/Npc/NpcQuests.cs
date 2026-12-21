@@ -51,6 +51,17 @@ namespace Blockiverse.Npc
             return true;
         }
 
+        // Follow the actual worn stack in the same host transaction that
+        // moved it. In particular, swapping two guards must not equip the other.
+        public void MoveWornGuard(string key, int from, int to = -1)
+        {
+            if (!profiles.TryGetValue(key, out var profile) || profile.bodySlot < 0) return;
+            if (profile.bodySlot == from) profile.bodySlot = to;
+            else if (profile.bodySlot == to) profile.bodySlot = from;
+            else return;
+            ProfileChanged?.Invoke(key);
+        }
+
         void Observe(NpcPlayer player, NpcProfile p)
         {
             ulong oldSeen = p.seen;

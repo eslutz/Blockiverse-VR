@@ -27,15 +27,15 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             public void SetActionMenu(string screenId, string title, IReadOnlyList<MenuAction> actions) { }
             public void SetScreenStatus(string screenId, string message) { }
             public void SetSaveList(IEnumerable<WorldSaveSummary> saves) { }
-            public void ShowWorldDetails(WorldSaveSummary save) { }
+            public void SelectSave(WorldSaveSummary save) { }
             public void SetTitleMenuPose(Pose pose) { }
             public void RefreshCreativeEnvironmentControls() { }
             public void CycleHotbarSlot(int delta) { }
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen() { }
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
             public bool IsStationOpenAt(Blockiverse.Voxel.BlockPosition position) => false;
             public void CloseStationView() { }
         }
@@ -57,15 +57,15 @@ namespace Blockiverse.Tests.EditMode.Toolkit
 
             public void SetScreenStatus(string screenId, string message) { }
             public void SetSaveList(IEnumerable<WorldSaveSummary> saves) { }
-            public void ShowWorldDetails(WorldSaveSummary save) { }
+            public void SelectSave(WorldSaveSummary save) { }
             public void SetTitleMenuPose(Pose pose) { }
             public void RefreshCreativeEnvironmentControls() { }
             public void CycleHotbarSlot(int delta) { }
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen() { }
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
             public bool IsStationOpenAt(Blockiverse.Voxel.BlockPosition position) => false;
             public void CloseStationView() { }
         }

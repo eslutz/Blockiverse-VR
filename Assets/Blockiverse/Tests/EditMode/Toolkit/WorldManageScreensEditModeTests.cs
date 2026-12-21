@@ -11,16 +11,9 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.Tests.EditMode
 {
-    // EditMode coverage for the UI Toolkit Load World and World Details screens, mirroring the
-    // uGUI oracles in MenuRuntimeWiringEditModeTests (row text, "Page 1 / 2" paging,
-    // culture-formatted metadata dates) against the real UXML documents. UIDocument never
-    // builds rootVisualElement in EditMode, so every test instantiates the VisualTreeAsset
-    // itself and drives the controller through AttachForTest plus its public seams — ClickEvent
-    // cannot be raised without a live panel.
     public sealed class WorldManageScreensEditModeTests
     {
         const string LoadWorldDocumentPath = "Assets/Blockiverse/UI/Documents/LoadWorldScreen.uxml";
-        const string WorldDetailsDocumentPath = "Assets/Blockiverse/UI/Documents/WorldDetailsScreen.uxml";
 
         static readonly DateTime CreatedUtc = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
 
@@ -55,15 +48,14 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(firstRow.text, Does.Contain("Day 12"));
             Assert.That(firstRow.style.display.value, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(secondRow.text, Does.Contain("Old Camp"));
-            Assert.That(thirdRow.style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(thirdRow.text, Is.Empty);
+            Assert.That(thirdRow, Is.Null);
 
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("Meadow Home"));
             Assert.That(firstRow.ClassListContains("hs-button--selected"), Is.True);
             Assert.That(secondRow.ClassListContains("hs-button--selected"), Is.False);
-            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo("Meadow Home"));
+            Assert.That(screen.PendingRenameText, Is.EqualTo("Meadow Home"));
             Assert.That(root.Q<Button>("bv-load").enabledSelf, Is.True);
-            Assert.That(root.Q<Button>("bv-details").enabledSelf, Is.True);
+            Assert.That(root.Q("bv-selection").enabledSelf, Is.True);
         }
 
         [Test]
@@ -73,13 +65,10 @@ namespace Blockiverse.Tests.EditMode
 
             screen.SetSaves(Array.Empty<WorldSaveSummary>());
 
-            for (int i = 1; i <= 6; i++)
-                Assert.That(root.Q<Button>($"bv-save-{i}").style.display.value, Is.EqualTo(DisplayStyle.None));
-
             Assert.That(screen.SelectedSave, Is.Null);
-            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo("No save selected"));
-            Assert.That(root.Q<Button>("bv-load").enabledSelf, Is.False);
-            Assert.That(root.Q<Button>("bv-details").enabledSelf, Is.False);
+            Assert.That(root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.Zero);
+            Assert.That(root.Q("bv-selection").enabledSelf, Is.False);
+            Assert.That(root.Q("bv-selection").style.display.value, Is.EqualTo(DisplayStyle.None));
 
             // Negative control: an entry click on an empty slot must not conjure a selection.
             screen.SelectEntry(0);
@@ -119,7 +108,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World C"));
             Assert.That(root.Q<Button>("bv-save-3").ClassListContains("hs-button--selected"), Is.True);
             Assert.That(root.Q<Button>("bv-save-1").ClassListContains("hs-button--selected"), Is.False);
-            Assert.That(root.Q<Label>("bv-status").text, Is.EqualTo("World C"));
+            Assert.That(screen.PendingRenameText, Is.EqualTo("World C"));
 
             // Negative control: clicking an empty slot leaves the selection alone.
             screen.SelectEntry(5);
@@ -127,63 +116,22 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void LoadWorldPagesSevenSavesAcrossTwoPagesWithClampedNavigation()
+        public void AllSavesShareOneListAndSelectionSurvivesResorting()
         {
-            LoadWorldScreenController screen = CreateLoadWorldScreen(out VisualElement root);
-
+            var screen = CreateLoadWorldScreen(out var root);
             var saves = new List<WorldSaveSummary>();
-            for (int i = 1; i <= 7; i++)
-                saves.Add(Save($"World {i}", i, CreatedUtc.AddDays(i)));
-
+            for (int i = 1; i <= 17; ++i)
+                saves.Add(Save("World " + i, i, CreatedUtc.AddDays(i)));
             screen.SetSaves(saves);
-
-            Button previousPage = root.Q<Button>("bv-previous-page");
-            Button nextPage = root.Q<Button>("bv-next-page");
-            Label pageLabel = root.Q<Label>("bv-page-label");
-            Button firstRow = root.Q<Button>("bv-save-1");
-
-            Assert.That(screen.PageCount, Is.EqualTo(2));
-            Assert.That(pageLabel.text, Is.EqualTo("Page 1 / 2"));
-            Assert.That(pageLabel.style.display.value, Is.EqualTo(DisplayStyle.Flex));
-            Assert.That(firstRow.text, Does.Contain("World 7"));
-            Assert.That(previousPage.enabledSelf, Is.False);
-            Assert.That(nextPage.enabledSelf, Is.True);
-
-            // Clamped at the first page: no page change, no selection reset.
-            screen.ChangePage(-1);
-            Assert.That(screen.PageIndex, Is.EqualTo(0));
-            Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World 7"));
-
-            screen.ChangePage(1);
-            Assert.That(screen.PageIndex, Is.EqualTo(1));
-            Assert.That(pageLabel.text, Is.EqualTo("Page 2 / 2"));
-            Assert.That(firstRow.text, Does.Contain("World 1"));
-            Assert.That(root.Q<Button>("bv-save-2").style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(screen.NextName, Is.EqualTo("World 18"));
+            Assert.That(root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.EqualTo(17));
+            screen.SelectEntry(16);
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World 1"));
-            Assert.That(previousPage.enabledSelf, Is.True);
-            Assert.That(nextPage.enabledSelf, Is.False);
-
-            // Clamped at the last page.
-            screen.ChangePage(1);
-            Assert.That(screen.PageIndex, Is.EqualTo(1));
-            Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World 1"));
-        }
-
-        [Test]
-        public void LoadWorldHidesPagingControlsForSinglePage()
-        {
-            LoadWorldScreenController screen = CreateLoadWorldScreen(out VisualElement root);
-
-            screen.SetSaves(new[]
-            {
-                Save("World A", 2, CreatedUtc.AddDays(2)),
-                Save("World B", 1, CreatedUtc.AddDays(1)),
-            });
-
-            Assert.That(screen.PageCount, Is.EqualTo(1));
-            Assert.That(root.Q<Button>("bv-previous-page").style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(root.Q<Button>("bv-next-page").style.display.value, Is.EqualTo(DisplayStyle.None));
-            Assert.That(root.Q<Label>("bv-page-label").style.display.value, Is.EqualTo(DisplayStyle.None));
+            saves.RemoveAt(1);
+            screen.SetSaves(saves);
+            Assert.That(screen.NextName, Is.EqualTo("World 2"));
+            Assert.That(root.Q<Button>("bv-save-16").ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(root.Q("bv-save-17"), Is.Null);
         }
 
         [Test]
@@ -199,34 +147,33 @@ namespace Blockiverse.Tests.EditMode
 
             // A selection refresh reclaims the shared label, as in the uGUI panel.
             screen.SelectEntry(0);
-            Assert.That(status.text, Is.EqualTo("Meadow Home"));
+            Assert.That(status.text, Is.Empty);
 
             ((IUiToolkitStatusScreen)screen).SetStatus(null);
             Assert.That(status.text, Is.Empty);
         }
 
         [Test]
-        public void WorldDetailsShowSaveRendersMetadataWithCurrentCultureDates()
+        public void SelectedSaveShowSaveRendersMetadataWithCurrentCultureDates()
         {
             CultureInfo previousCulture = CultureInfo.CurrentCulture;
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
 
             try
             {
-                WorldDetailsScreenController screen = CreateWorldDetailsScreen(out VisualElement root);
+                var screen = CreateLoadWorldScreen(out VisualElement root);
                 DateTime lastPlayed = new(2026, 6, 10, 12, 0, 0, DateTimeKind.Utc);
                 var save = new WorldSaveSummary("Meadow Home", "918273645", "survival", "normal", 4, lastPlayed, CreatedUtc);
 
-                screen.ShowSave(save);
+                screen.SetSaves(new[] { save });
 
                 Label metadata = root.Q<Label>("bv-metadata");
                 Assert.That(metadata.text, Does.Contain(CreatedUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)));
                 Assert.That(metadata.text, Does.Contain(lastPlayed.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)));
                 Assert.That(metadata.text, Does.Not.Contain("2026-06-01"));
                 Assert.That(metadata.text, Does.Contain("918273645"));
-                Assert.That(root.Q<Label>("bv-world-name").text, Is.EqualTo("Meadow Home"));
                 Assert.That(root.Q<TextField>("bv-rename-field").value, Is.EqualTo("Meadow Home"));
-                Assert.That(screen.CurrentSave?.Name, Is.EqualTo("Meadow Home"));
+                Assert.That(screen.SelectedSave?.Name, Is.EqualTo("Meadow Home"));
             }
             finally
             {
@@ -235,68 +182,34 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
-        public void WorldDetailsMinValueDatesRenderAsDash()
+        public void SelectedSaveMinValueDatesRenderAsDash()
         {
-            WorldDetailsScreenController screen = CreateWorldDetailsScreen(out VisualElement root);
+            var screen = CreateLoadWorldScreen(out VisualElement root);
             var save = new WorldSaveSummary(
                 "Fresh World", "42", "creative", "easy", 1,
                 CreatedUtc.AddDays(1), DateTime.MinValue);
 
-            screen.ShowSave(save);
+            screen.SetSaves(new[] { save });
 
             Assert.That(root.Q<Label>("bv-metadata").text, Does.Contain("—"));
         }
 
         [Test]
-        public void WorldDetailsPendingRenameTextTracksRenameField()
+        public void SelectedSavePendingRenameTextTracksRenameField()
         {
-            WorldDetailsScreenController screen = CreateWorldDetailsScreen(out VisualElement root);
+            var screen = CreateLoadWorldScreen(out VisualElement root);
             var save = new WorldSaveSummary("Meadow Home", "1234", "survival", "normal", 4, CreatedUtc.AddDays(9), CreatedUtc);
 
-            screen.ShowSave(save);
+            screen.SetSaves(new[] { save });
             Assert.That(screen.PendingRenameText, Is.EqualTo("Meadow Home"));
 
             root.Q<TextField>("bv-rename-field").value = "Meadow Camp";
             Assert.That(screen.PendingRenameText, Is.EqualTo("Meadow Camp"));
 
-            screen.Clear();
+            screen.SetSaves(Array.Empty<WorldSaveSummary>());
             Assert.That(screen.PendingRenameText, Is.Empty);
-            Assert.That(screen.CurrentSave, Is.Null);
-            Assert.That(root.Q<Label>("bv-world-name").text, Is.Empty);
+            Assert.That(screen.SelectedSave, Is.Null);
             Assert.That(root.Q<Label>("bv-metadata").text, Is.Empty);
-        }
-
-        [Test]
-        public void WorldDetailsActionMenuRendersAndRebuildsOnEveryPush()
-        {
-            WorldDetailsScreenController screen = CreateWorldDetailsScreen(out VisualElement root);
-            VisualElement actionList = root.Q<VisualElement>("bv-action-list");
-
-            screen.SetActionMenu("World Details", MenuActions.WorldDetails);
-
-            Assert.That(actionList.childCount, Is.EqualTo(5));
-            Assert.That(root.Q<Button>("bv-action-1").text, Is.EqualTo("Play"));
-            Assert.That(root.Q<Button>("bv-action-1").ClassListContains("hs-button"), Is.True);
-            Assert.That(root.Q<Label>("bv-title").text, Is.EqualTo("World Details"));
-            Assert.That(screen.ActionIds, Is.EqualTo(new[]
-            {
-                MenuActions.WorldDetailsPlay,
-                MenuActions.WorldDetailsRename,
-                MenuActions.WorldDetailsDuplicate,
-                MenuActions.WorldDetailsDeleteRequested,
-                MenuActions.WorldDetailsBack,
-            }));
-
-            // Every push rebuilds the list wholesale — availability changes shrink or grow it.
-            screen.SetActionMenu("World Details", MenuActions.Error());
-
-            Assert.That(actionList.childCount, Is.EqualTo(1));
-            Assert.That(root.Q<Button>("bv-action-1").text, Is.EqualTo("Close"));
-            Assert.That(screen.ActionIds, Is.EqualTo(new[] { MenuActions.ErrorClose }));
-
-            Assert.That(
-                () => screen.SetActionMenu("World Details", null),
-                Throws.ArgumentNullException);
         }
 
         [Test]
@@ -309,9 +222,6 @@ namespace Blockiverse.Tests.EditMode
             GameObject loadPanel = CreateChild(hostRoot.transform, "LoadWorldScreen Panel");
             loadPanel.AddComponent<UIDocument>();
             LoadWorldScreenController loadScreen = loadPanel.AddComponent<LoadWorldScreenController>();
-            GameObject detailsPanel = CreateChild(hostRoot.transform, "WorldDetailsScreen Panel");
-            detailsPanel.AddComponent<UIDocument>();
-            WorldDetailsScreenController detailsScreen = detailsPanel.AddComponent<WorldDetailsScreenController>();
 
             UiToolkitMenuHost host = hostRoot.AddComponent<UiToolkitMenuHost>();
             host.Configure(menuController);
@@ -320,29 +230,14 @@ namespace Blockiverse.Tests.EditMode
             VisualElement loadRoot = InstantiateDocument(LoadWorldDocumentPath);
             loadScreen.AttachForTest(loadRoot);
             Assert.That(loadScreen.IsBound, Is.True, "Load World controller failed to bind its document.");
-            VisualElement detailsRoot = InstantiateDocument(WorldDetailsDocumentPath);
-            detailsScreen.AttachForTest(detailsRoot);
-            Assert.That(detailsScreen.IsBound, Is.True, "World Details controller failed to bind its document.");
-
-            // Start registers the frontend; the replay pushes the static world-details menu.
             InvokeLifecycle(host, "Start");
-
-            Assert.That(detailsScreen.ActionIds, Is.EqualTo(new[]
-            {
-                MenuActions.WorldDetailsPlay,
-                MenuActions.WorldDetailsRename,
-                MenuActions.WorldDetailsDuplicate,
-                MenuActions.WorldDetailsDeleteRequested,
-                MenuActions.WorldDetailsBack,
-            }));
-            Assert.That(detailsRoot.Q<Button>("bv-action-1").text, Is.EqualTo("Play"));
 
             var invoked = new List<string>();
             menuController.ActionRequested += id => invoked.Add(id);
 
             // No saves: Load must not dispatch, mirroring the disabled uGUI button.
             host.SetSaveList(Array.Empty<WorldSaveSummary>());
-            Assert.That(loadRoot.Q<Button>("bv-load").enabledSelf, Is.False);
+            Assert.That(loadRoot.Q("bv-selection").enabledSelf, Is.False);
             loadScreen.RequestLoad();
             Assert.That(invoked, Is.Empty);
 
@@ -357,21 +252,25 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.TitleScreen));
             Assert.That(invoked.Count, Is.EqualTo(1));
 
-            // Details: the selected save reaches the details screen through the frontend and
-            // the router lands on world_details.
             menuController.Router.PushScreen(new ScreenRoute(MenuActions.LoadWorldScreen, pauseGame: true));
-            loadScreen.RequestDetails();
-            Assert.That(menuController.Router.ActiveScreen.ScreenId, Is.EqualTo(MenuActions.WorldDetailsScreen));
-            Assert.That(detailsScreen.CurrentSave?.Name, Is.EqualTo("Meadow Home"));
-            Assert.That(detailsRoot.Q<Label>("bv-metadata").text, Does.Contain("918273645"));
-
-            // The pending details save gates world_details.play forwarding.
-            detailsScreen.SimulateActionClicked(0);
-            Assert.That(invoked, Is.EqualTo(new[] { MenuActions.LoadWorldLoad, MenuActions.WorldDetailsPlay }));
-
-            // Negative control: an out-of-range action click dispatches nothing.
-            detailsScreen.SimulateActionClicked(99);
-            Assert.That(invoked.Count, Is.EqualTo(2));
+            Assert.That(loadRoot.Q<Label>("bv-metadata").text, Does.Contain("918273645"));
+            loadRoot.Q<TextField>("bv-rename-field").value = "Camp";
+            loadScreen.RequestRename();
+            Assert.That(menuController.PendingRenameText, Is.EqualTo("Camp"));
+            loadScreen.RequestDuplicate();
+            loadScreen.RequestDelete();
+            Assert.That(menuController.Router.HasModal, Is.True);
+            menuController.DispatchAction(MenuActions.ConfirmCancel);
+            Assert.That(invoked, Is.EqualTo(new[] { MenuActions.LoadWorldLoad, MenuActions.LoadWorldRename,
+                MenuActions.LoadWorldDuplicate }));
+            loadScreen.RequestDelete();
+            host.SetSaveList(new[] { Save("Other", 2, CreatedUtc) });
+            menuController.DispatchAction(MenuActions.ConfirmAccept);
+            Assert.That(invoked, Has.Count.EqualTo(3), "A refreshed list cannot redirect deletion.");
+            loadScreen.RequestDelete();
+            menuController.DispatchAction(MenuActions.ConfirmAccept);
+            Assert.That(invoked[3], Is.EqualTo(MenuActions.LoadWorldDeleteRequested));
+            Assert.That(menuController.IsActiveScreen(MenuActions.LoadWorldScreen), Is.True);
         }
 
         static WorldSaveSummary Save(string name, int dayCount, DateTime lastPlayedUtc) =>
@@ -392,17 +291,6 @@ namespace Blockiverse.Tests.EditMode
             root = InstantiateDocument(LoadWorldDocumentPath);
             screen.AttachForTest(root);
             Assert.That(screen.IsBound, Is.True, "Load World controller failed to bind — element names drifted.");
-            return screen;
-        }
-
-        WorldDetailsScreenController CreateWorldDetailsScreen(out VisualElement root)
-        {
-            GameObject panel = CreateRoot("World Details Screen Panel");
-            panel.AddComponent<UIDocument>();
-            WorldDetailsScreenController screen = panel.AddComponent<WorldDetailsScreenController>();
-            root = InstantiateDocument(WorldDetailsDocumentPath);
-            screen.AttachForTest(root);
-            Assert.That(screen.IsBound, Is.True, "World Details controller failed to bind — element names drifted.");
             return screen;
         }
 

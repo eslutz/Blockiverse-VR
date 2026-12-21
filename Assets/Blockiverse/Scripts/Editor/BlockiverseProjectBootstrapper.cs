@@ -108,7 +108,6 @@ namespace Blockiverse.Editor
         const string SettingsPanelName = "Settings Panel";
         const string AudioSettingsPanelName = "Audio Settings Panel";
         const string ControlsPanelName = "Controls Panel";
-        const string WorldDetailsPanelName = "World Details Panel";
         const string CreativeToolsPanelName = "Creative Tools Panel";
         const string StationPanelName = "Station Panel";
         const string LanMultiplayerPanelName = "LAN Multiplayer Panel";

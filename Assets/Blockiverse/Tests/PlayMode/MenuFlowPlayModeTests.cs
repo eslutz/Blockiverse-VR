@@ -307,7 +307,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Flow_Title_LoadWorld_Details_Gameplay()
+        public IEnumerator Flow_Title_LoadWorld_Gameplay()
         {
             Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
 
@@ -331,13 +331,7 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(menu.IsActiveScreen(MenuActions.LoadWorldScreen), Is.True);
 
-            // 3. Load World -> Details
-            InvokeHandleAction(MenuActions.LoadWorldDetails);
-            yield return null;
-            Assert.That(menu.IsActiveScreen(MenuActions.WorldDetailsScreen), Is.True);
-
-            // 4. Details -> Gameplay
-            InvokeHandleAction(MenuActions.WorldDetailsPlay);
+            InvokeHandleAction(MenuActions.LoadWorldLoad);
             float timeout = Time.realtimeSinceStartup + 10f;
             while (!menu.IsActiveScreen(MenuActions.GameplayHudScreen) && Time.realtimeSinceStartup < timeout)
             {

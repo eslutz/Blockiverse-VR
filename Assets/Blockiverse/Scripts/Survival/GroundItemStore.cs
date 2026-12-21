@@ -270,7 +270,7 @@ namespace Blockiverse.Survival
         }
 
         public bool TryPickup(long id, Inventory inventory, float x, float y, float z, long worldTick,
-            string playerId, out ItemStack pickedUp)
+            string playerId, out ItemStack pickedUp, int reserveEmptySlot = -1)
         {
             pickedUp = ItemStack.Empty;
             for (int i = 0; i < items.Count; i++)
@@ -278,16 +278,16 @@ namespace Blockiverse.Survival
                 GroundItem item = items[i];
                 if (item.Id == id && !item.IsExpired(worldTick) && !item.IsProtectedFrom(playerId, worldTick) &&
                     item.DistanceSquaredTo(x, y, z) <= PickupRadiusBlocks * PickupRadiusBlocks)
-                    return TryCollect(i, inventory, out pickedUp);
+                    return TryCollect(i, inventory, out pickedUp, reserveEmptySlot);
             }
             return false;
         }
 
-        bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp)
+        bool TryCollect(int index, Inventory inventory, out ItemStack pickedUp, int reserveEmptySlot = -1)
         {
             pickedUp = ItemStack.Empty;
             GroundItem pickup = items[index];
-            if (!inventory.TryAddAll(pickup.Stack))
+            if (!inventory.TryAddAll(pickup.Stack, reserveEmptySlot))
                 return false;
 
             pickedUp = pickup.Stack;

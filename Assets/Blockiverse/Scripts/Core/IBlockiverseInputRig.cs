@@ -14,6 +14,7 @@ namespace Blockiverse.Core
         bool BeltAvailable { get; set; }
         bool ScrollOwnsStick { get; set; }
         Vector2 ScrollAxis { get; }
+        InteractionCoach Coach { get; }
         void BeginWorld();
     }
 

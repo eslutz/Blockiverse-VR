@@ -3360,6 +3360,121 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 7453110433019855056
+  - m_Id: 43771626477404160
+    m_Key: ui.coach.belt
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063296
+  - m_Id: 43771626527735808
+    m_Key: ui.coach.belt_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063297
+  - m_Id: 43771626527735809
+    m_Key: ui.coach.close
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063298
+  - m_Id: 43771626527735810
+    m_Key: ui.coach.fly
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063299
+  - m_Id: 43771626527735811
+    m_Key: ui.coach.left
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063300
+  - m_Id: 43771626527735812
+    m_Key: ui.coach.menu
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063301
+  - m_Id: 43771626527735813
+    m_Key: ui.coach.pack
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063302
+  - m_Id: 43771626527735814
+    m_Key: ui.coach.right
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063303
+  - m_Id: 43771626527735815
+    m_Key: ui.coach.swim
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063304
+  - m_Id: 43771626527735816
+    m_Key: ui.coach.take
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063305
+  - m_Id: 43771626527735817
+    m_Key: ui.coach.take_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063306
+  - m_Id: 43771626527735818
+    m_Key: ui.coach.teleport
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063307
+  - m_Id: 43771626527735819
+    m_Key: ui.coach.turn
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063308
+  - m_Id: 43771626527735820
+    m_Key: ui.coach.use
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063309
+  - m_Id: 43771626527735821
+    m_Key: ui.coach.use_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063310
+  - m_Id: 43771626527735822
+    m_Key: ui.coach.walk
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063311
+  - m_Id: 43771626527735823
+    m_Key: ui.coach.wrist
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063312
+  - m_Id: 43771626527735824
+    m_Key: ui.coach.wrist_one
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063313
+  - m_Id: 43771626527735825
+    m_Key: ui.world.fewer
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063314
+  - m_Id: 43771626527735826
+    m_Key: ui.world.more
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063315
+  - m_Id: 43771626527735827
+    m_Key: ui.world.number
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063316
+  - m_Id: 43771626527735828
+    m_Key: ui.world.size
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063317
+  - m_Id: 43771626527735829
+    m_Key: ui.wrist.air
+    m_Metadata:
+      m_Items:
+      - rid: 7453110433483063318
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
@@ -6047,3 +6162,95 @@ MonoBehaviour:
       type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
       data:
         m_CommentText: "Quest trigger \xB7 visit"
+    - rid: 7453110433483063296
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 belt"
+    - rid: 7453110433483063297
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 belt one"
+    - rid: 7453110433483063298
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 close"
+    - rid: 7453110433483063299
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 fly"
+    - rid: 7453110433483063300
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 left"
+    - rid: 7453110433483063301
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 menu"
+    - rid: 7453110433483063302
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 pack"
+    - rid: 7453110433483063303
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 right"
+    - rid: 7453110433483063304
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 swim"
+    - rid: 7453110433483063305
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 take"
+    - rid: 7453110433483063306
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 take one"
+    - rid: 7453110433483063307
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 teleport"
+    - rid: 7453110433483063308
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 turn"
+    - rid: 7453110433483063309
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 use"
+    - rid: 7453110433483063310
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 use one"
+    - rid: 7453110433483063311
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 walk"
+    - rid: 7453110433483063312
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 wrist"
+    - rid: 7453110433483063313
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest coach \xB7 wrist one"
+    - rid: 7453110433483063314
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 fewer"
+    - rid: 7453110433483063315
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 more"
+    - rid: 7453110433483063316
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: A new world's number. {0} is the first unused positive number.
+    - rid: 7453110433483063317
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest world \xB7 size"
+    - rid: 7453110433483063318
+      type: {class: Comment, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_CommentText: "Quest wrist \xB7 air"

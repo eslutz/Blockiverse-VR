@@ -481,6 +481,32 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void TheWornGuardFollowsItsOwnStackInEitherDirectionAndLeavesWithIt()
+        {
+            Start(Actor(NpcKind.Nell));
+            var guard = ItemRegistry.Default.CreateItemStack(ItemId.DeepsteelGuard);
+            bag.SetSlot(1, guard);
+            bag.SetSlot(43, guard.WithDurability(17));
+            Tick(0);
+            Assert.That(simulation.Request(Local(), 43, NpcRequest.EquipGuard).Accepted, Is.True);
+            var profile = simulation.Profile(Owner);
+            int changes = 0;
+            simulation.ProfileChanged += key => { if (key == Owner) changes++; };
+            simulation.MoveWornGuard(Owner, 2, 7);
+            Assert.That(changes, Is.Zero);
+            bag.SwapSlots(43, 1);
+            simulation.MoveWornGuard(Owner, 43, 1);
+            Assert.That(profile.bodySlot, Is.EqualTo(1));
+            bag.SwapSlots(43, 1);
+            simulation.MoveWornGuard(Owner, 43, 1);
+            Assert.That(profile.bodySlot, Is.EqualTo(43));
+            bag.SetSlot(43, ItemStack.Empty);
+            simulation.MoveWornGuard(Owner, 43);
+            Assert.That(profile.bodySlot, Is.EqualTo(-1));
+            Assert.That(changes, Is.EqualTo(3));
+        }
+
+        [Test]
         public void GearWearGuardAndStrikeCooldownAreAuthoritative()
         {
             Start(Actor(NpcKind.Vaultback));

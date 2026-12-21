@@ -34,7 +34,7 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
-            public void ShowWorldDetails(WorldSaveSummary save)
+            public void SelectSave(WorldSaveSummary save)
             {
             }
 
@@ -50,14 +50,14 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen()
             {
             }
 
             public NewWorldConfig PendingNewWorldConfig => null;
             public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => null;
-            public string PendingDetailsRenameText => string.Empty;
+            public string PendingRenameText => string.Empty;
 
             public bool IsStationOpenAt(BlockPosition position) => false;
 

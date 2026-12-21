@@ -42,7 +42,7 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
-            public void ShowWorldDetails(WorldSaveSummary save) => DetailsSave = save;
+            public void SelectSave(WorldSaveSummary save) => DetailsSave = save;
 
             public void SetTitleMenuPose(Pose pose)
             {
@@ -56,14 +56,14 @@ namespace Blockiverse.Tests.EditMode
             {
             }
 
+            public void ClearNewWorldDraft() { }
             public void ResetNewWorldScreen()
             {
             }
 
             public NewWorldConfig PendingNewWorldConfig => null;
-            public WorldSaveSummary? PendingLoadSave => null;
-            public WorldSaveSummary? PendingDetailsSave => DetailsSave;
-            public string PendingDetailsRenameText => string.Empty;
+            public WorldSaveSummary? PendingLoadSave => DetailsSave;
+            public string PendingRenameText => string.Empty;
 
             public bool IsStationOpenAt(BlockPosition position) => false;
 
@@ -426,8 +426,8 @@ namespace Blockiverse.Tests.EditMode
 
             // 4. World Details Delete — gated only once a save is actually selected.
             frontend.DetailsSave = new WorldSaveSummary("Test", "1", "s", "n", 1, DateTime.UtcNow, DateTime.UtcNow);
-            controller.Router.PushScreen(new ScreenRoute(MenuActions.WorldDetailsScreen, pauseGame: true));
-            AssertGated(MenuActions.WorldDetailsDeleteRequested);
+            controller.Router.PushScreen(new ScreenRoute(MenuActions.LoadWorldScreen, pauseGame: true));
+            AssertGated(MenuActions.LoadWorldDeleteRequested);
 
             void AssertGated(string actionId)
             {

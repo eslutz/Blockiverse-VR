@@ -136,9 +136,10 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             // and would report green on a broken regex.
             Assert.That(screensChecked, Is.GreaterThan(0),
                 "No screen resolved a Toggle — the source scan found nothing to check.");
-            Assert.That(togglesChecked, Is.GreaterThan(10),
-                $"Only {togglesChecked} toggles found across {screensChecked} screens; the comfort " +
-                "screen alone has more than that, so the scan is not seeing what it should.");
+            int declared = Directory.EnumerateFiles("Assets/Blockiverse/UI/Documents", "*.uxml", SearchOption.AllDirectories)
+                .Sum(path => Regex.Matches(File.ReadAllText(path), @"<\w+:Toggle\b").Count);
+            Assert.That(togglesChecked, Is.EqualTo(declared),
+                "Every declared Toggle needs to be accounted for by a controller.");
 
             Assert.That(offenders, Is.Empty, string.Join("\n", offenders));
         }

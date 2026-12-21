@@ -444,8 +444,8 @@ namespace Blockiverse.UI
         public void SetSaveList(IEnumerable<WorldSaveSummary> saves) =>
             FindScreen<IUiToolkitSaveListScreen>()?.SetSaves(saves);
 
-        public void ShowWorldDetails(WorldSaveSummary save) =>
-            FindScreen<IUiToolkitWorldDetailsScreen>()?.ShowSave(save);
+        public void SelectSave(WorldSaveSummary save) =>
+            FindScreen<IUiToolkitSaveListScreen>()?.SelectSave(save);
 
         public void SetTitleMenuPose(Pose pose)
         {
@@ -483,16 +483,17 @@ namespace Blockiverse.UI
                 strip.SelectPrevious();
         }
 
-        public void ResetNewWorldScreen() => FindScreen<IUiToolkitNewWorldScreen>()?.ResetForNewWorld();
+        public void ResetNewWorldScreen() =>
+            FindScreen<IUiToolkitNewWorldScreen>()?.ResetForNewWorld(FindScreen<IUiToolkitSaveListScreen>()?.NextName);
+
+        public void ClearNewWorldDraft() => FindScreen<IUiToolkitNewWorldScreen>()?.ClearDraft();
 
         public NewWorldConfig PendingNewWorldConfig => FindScreen<IUiToolkitNewWorldScreen>()?.Config;
 
         public WorldSaveSummary? PendingLoadSave => FindScreen<IUiToolkitSaveListScreen>()?.SelectedSave;
 
-        public WorldSaveSummary? PendingDetailsSave => FindScreen<IUiToolkitWorldDetailsScreen>()?.CurrentSave;
-
-        public string PendingDetailsRenameText =>
-            FindScreen<IUiToolkitWorldDetailsScreen>()?.PendingRenameText ?? string.Empty;
+        public string PendingRenameText =>
+            FindScreen<IUiToolkitSaveListScreen>()?.PendingRenameText ?? string.Empty;
 
         public bool BindStation(MultiplayerSurvivalSync sync, BlockPosition position, CraftingStation type)
         {

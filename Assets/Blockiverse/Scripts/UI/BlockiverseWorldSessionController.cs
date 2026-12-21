@@ -234,18 +234,15 @@ namespace Blockiverse.UI
                 case MenuActions.LoadWorldLoad:
                     LoadSelectedSave();
                     break;
-                case MenuActions.WorldDetailsPlay:
-                    PlayDetailsSave();
+                case MenuActions.LoadWorldRename:
+                    RenameSelectedSave();
                     break;
-                case MenuActions.WorldDetailsRename:
-                    RenameDetailsSave();
+                case MenuActions.LoadWorldDuplicate:
+                    DuplicateSelectedSave();
                     break;
-                case MenuActions.WorldDetailsDuplicate:
-                    DuplicateDetailsSave();
-                    break;
-                case MenuActions.WorldDetailsDeleteRequested:
+                case MenuActions.LoadWorldDeleteRequested:
                     // The menu controller already ran the delete confirmation modal.
-                    DeleteDetailsSave();
+                    DeleteSelectedSave();
                     break;
                 case MenuActions.NewWorldCreate:
                     CreateNewWorld();
@@ -739,28 +736,12 @@ namespace Blockiverse.UI
             return path != null;
         }
 
-        // ── World Details management (§6.5): play/rename/duplicate/delete ─────
-
-        void PlayDetailsSave()
+        void RenameSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
-            if (!save.HasValue)
-                return;
-
-            if (TryResolveSavePath(save.Value, out string path))
-                StartLoadSave(path);
-            else
-                menuController.ShowError(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveNotFound));
-        }
-
-        void RenameDetailsSave()
-        {
-            if (menuController == null)
-                return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
-            string newName = menuController.PendingDetailsRenameText?.Trim();
+            WorldSaveSummary? save = menuController.PendingLoadSave;
+            string newName = menuController.PendingRenameText?.Trim();
             if (!save.HasValue || string.IsNullOrEmpty(newName))
             {
                 menuController.ShowError(BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusEnterWorldNameFirst));
@@ -794,14 +775,14 @@ namespace Blockiverse.UI
             RefreshSaveList();
             var renamed = WorldSaveService.TryReadSaveInfo(destinationPath);
             if (renamed != null && menuController != null)
-                menuController.ShowWorldDetails(Summarize(renamed));
+                menuController.SelectSave(Summarize(renamed));
         }
 
-        void DuplicateDetailsSave()
+        void DuplicateSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
+            WorldSaveSummary? save = menuController.PendingLoadSave;
             if (!save.HasValue)
                 return;
 
@@ -822,11 +803,11 @@ namespace Blockiverse.UI
             RefreshSaveList();
         }
 
-        void DeleteDetailsSave()
+        void DeleteSelectedSave()
         {
             if (menuController == null)
                 return;
-            WorldSaveSummary? save = menuController.PendingDetailsSave;
+            WorldSaveSummary? save = menuController.PendingLoadSave;
             if (!save.HasValue)
                 return;
 
@@ -850,8 +831,6 @@ namespace Blockiverse.UI
             }
 
             RefreshSaveList();
-            if (menuController != null)
-                menuController.CloseWorldDetails();
         }
 
         void StartLoadSave(string path)
@@ -957,6 +936,7 @@ namespace Blockiverse.UI
 
             if (menuController != null)
             {
+                if (isNew) menuController.ClearNewWorldDraft();
                 menuController.SetTitleStatus(string.Empty);
                 menuController.EnterGameplay();
             }
@@ -1017,12 +997,6 @@ namespace Blockiverse.UI
             if (menuController.IsActiveScreen(MenuActions.LoadWorldScreen))
             {
                 menuController.SetLoadWorldStatus(message);
-                return;
-            }
-
-            if (isFailure && menuController.IsActiveScreen(MenuActions.WorldDetailsScreen))
-            {
-                menuController.ShowError(message);
                 return;
             }
 

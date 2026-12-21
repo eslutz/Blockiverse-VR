@@ -25,14 +25,9 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 
 namespace Blockiverse.Tests.PlayMode
 {
-    // A visit restricts the controller rays to the panel layer and moves the card there.
-    // UI Toolkit raycasts a second time with PanelInputConfiguration.interactionLayers, so the
-    // visit also has to narrow that mask to the panel layer and restore it afterwards.
-    // Only a trigger press that travels through the input system, the XRI ray and the panel event
-    // system shows whether a card button receives the click. A ClickEvent sent to the button
-    // skips both raycasts and proves nothing about either mask. A failure message starts with
-    // NOT DELIVERED, DELIVERED WITHOUT EFFECT, DELIVERED or INCONCLUSIVE.
-    public sealed class NpcVisitCardRayClickPlayModeTests : InputTestFixture
+    // Real presses travel through Input System, XRI and UI Toolkit. All panels share the
+    // same layer. Exercise both exclusive panels and the wrist with world input still live.
+    public sealed partial class NpcVisitCardRayClickPlayModeTests : InputTestFixture
     {
         const string ControllerLayout = "BlockiverseVisitCardController";
         const string TargetLabel = "Leave";
@@ -110,7 +105,11 @@ namespace Blockiverse.Tests.PlayMode
         public IEnumerator RightTriggerClicksThroughNellWithBothControllersTracked() =>
             ClickLeave(true, Role.Right, true);
 
-        IEnumerator ClickLeave(bool occluded, Role pressing = Role.Right, bool dual = false)
+        IEnumerator ClickLeave(bool occluded, Role pressing = Role.Right, bool dual = false) =>
+            WithTrackedHands(occluded, pressing, dual);
+
+        IEnumerator WithTrackedHands(bool occluded, Role pressing, bool dual,
+            Func<CardVisit, XRController, IEnumerator> exercise = null)
         {
             // The generic XRController layout has no trigger. Add only the control the rig's
             // UI Press action binds; with no pointer pose the ray keeps its measured grip-to-aim
@@ -118,7 +117,9 @@ namespace Blockiverse.Tests.PlayMode
             InputSystem.RegisterLayout(@"{
                 ""name"": """ + ControllerLayout + @""", ""extend"": ""XRController"",
                 ""controls"": [
-                    {""name"":""triggerPressed"", ""layout"":""Button""}
+                    {""name"":""triggerPressed"", ""layout"":""Button""},
+                {""name"":""thumbstickClicked"", ""layout"":""Button""},
+                {""name"":""gripPressed"", ""layout"":""Button""}
                 ]
             }");
             var device = (XRController)InputSystem.AddDevice(ControllerLayout);
@@ -332,6 +333,12 @@ namespace Blockiverse.Tests.PlayMode
                 InputActionReference press = visit.Ray.uiPressInput.inputActionReferencePerformed;
                 Assert.That(press != null && press.action != null && press.action.actionMap.asset == actions, Is.True,
                     "Setup: the controller ray's UI Press reader is not bound to this fixture's actions.");
+
+                if (exercise != null)
+                {
+                    yield return exercise(visit, other);
+                    yield break;
+                }
 
                 deadline = Time.realtimeSinceStartupAsDouble + 8;
                 while ((!sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell) || Find<NpcWorldPresenter>().VisibleCount == 0) &&

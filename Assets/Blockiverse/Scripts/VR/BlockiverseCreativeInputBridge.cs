@@ -146,8 +146,13 @@ namespace Blockiverse.VR
             if (SwingEnabled && !mining && !tunnelling) TickSwing();
             else ResetSwings();
             UpdateProgress();
+            UpdateCoaching(survival);
             if (groundPresenter != null)
                 groundPresenter.ShowNearby(items, head, right.Aim.Context.Drop, left.Aim.Context.Drop);
+            // A deliberate press always has the first opportunity to take an item.
+            if (survival && items.Count > 0 && head != null && inputRig != null &&
+                !inputRig.InputSuspended && BlockiverseRuntimeState.AllowWorldInput)
+                survivalSync.CollectNearbyDrops(head.position, Time.unscaledTime);
             if (interactionController != null)
                 interactionController.ShowHandPreviews(right.Aim, left.Aim);
         }

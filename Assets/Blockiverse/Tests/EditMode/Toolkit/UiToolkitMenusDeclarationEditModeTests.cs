@@ -20,7 +20,7 @@ namespace Blockiverse.Tests.EditMode
         static readonly HashSet<string> KnownScreenIds = new(System.StringComparer.Ordinal)
         {
             MenuActions.TitleScreen, MenuActions.NewWorldScreen, MenuActions.LoadWorldScreen,
-            MenuActions.WorldDetailsScreen, MenuActions.WorldLoadingScreen,
+            MenuActions.WorldLoadingScreen,
             MenuActions.GameplayHudScreen, MenuActions.PauseScreen, MenuActions.SettingsScreen,
             MenuActions.ControlsScreen,
             MenuActions.CreativeToolsScreen, MenuActions.DeathScreen, MenuActions.LanMultiplayerScreen,

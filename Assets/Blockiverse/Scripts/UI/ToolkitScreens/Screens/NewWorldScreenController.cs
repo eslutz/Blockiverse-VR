@@ -8,12 +8,6 @@ using UnityEngine.UIElements;
 
 namespace Blockiverse.UI
 {
-    // UI Toolkit port of BlockiverseNewWorldPanel (voxel_survival_menus §6.3). Wraps the same
-    // pure NewWorldConfig model; the five selector rows cycle its canonical option lists in the
-    // uGUI panel's fixed row order. Create validates through the model and dispatches
-    // new_world.create; Cancel dispatches new_world.cancel. Like the uGUI panel, this screen
-    // plays no feedback cues of its own — show/hide cues come from the host, and the config
-    // itself has no per-interaction cue.
     [UiToolkitScreen(MenuActions.NewWorldScreen, "Assets/Blockiverse/UI/Documents/NewWorldScreen.uxml",
         1030, 946, UiToolkitPlacementProfile.Menu)]
     public sealed class NewWorldScreenController : UiToolkitScreenController, IUiToolkitNewWorldScreen
@@ -54,6 +48,9 @@ namespace Blockiverse.UI
         readonly Button[] backButtons = new Button[SelectorElementPrefixes.Length];
         readonly Button[] nextButtons = new Button[SelectorElementPrefixes.Length];
         readonly Label[] valueLabels = new Label[SelectorElementPrefixes.Length];
+        Button more;
+        VisualElement advanced;
+        bool expanded;
         Button createButton;
         Button cancelButton;
         Label statusLabel;
@@ -83,10 +80,14 @@ namespace Blockiverse.UI
             }
         }
 
-        public void ResetForNewWorld()
+        public void ClearDraft() => config = null;
+
+        public void ResetForNewWorld(string name = null)
         {
             config = new NewWorldConfig();
-            config.SetName(NewWorldConfig.DefaultName);
+            config.SetName(string.IsNullOrWhiteSpace(name) ? UiText.Format("ui.world.number", 1) : name);
+            expanded = false;
+            ShowOptions();
             config.RandomizeSeed(null);
             ApplyConfigToElements();
             SetStatus(string.Empty);
@@ -107,6 +108,9 @@ namespace Blockiverse.UI
                 nextButtons[i] = Require<Button>(root, prefix + "-next", ref allFound);
             }
 
+            more = Require<Button>(root, "bv-more", ref allFound);
+            advanced = Require<VisualElement>(root, "bv-options", ref allFound);
+            ShowOptions();
             createButton = Require<Button>(root, "bv-create", ref allFound);
             cancelButton = Require<Button>(root, "bv-cancel", ref allFound);
             statusLabel = Require<Label>(root, "bv-status", ref allFound);
@@ -124,6 +128,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
+            if (more != null) more.clicked += ToggleOptions;
             nameChangedCallback = evt => config?.SetName(evt.newValue);
             seedChangedCallback = evt => config?.SetSeed(evt.newValue);
             nameField?.RegisterValueChangedCallback(nameChangedCallback);
@@ -158,6 +163,7 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
+            if (more != null) more.clicked -= ToggleOptions;
             nameField?.UnregisterValueChangedCallback(nameChangedCallback);
             seedField?.UnregisterValueChangedCallback(seedChangedCallback);
             nameChangedCallback = null;
@@ -187,6 +193,9 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
+            SyncFieldsIntoConfig();
+            more = null;
+            advanced = null;
             nameField = null;
             seedField = null;
 
@@ -236,8 +245,22 @@ namespace Blockiverse.UI
             DispatchAction(MenuActions.NewWorldCancel);
         }
 
+        void ToggleOptions()
+        {
+            expanded = !expanded;
+            ShowOptions();
+            PlayCue(BlockiverseAudioCue.UiPage);
+        }
+
+        void ShowOptions()
+        {
+            if (advanced != null) advanced.style.display = expanded ? DisplayStyle.Flex : DisplayStyle.None;
+            if (more != null) more.text = UiText.Get(expanded ? "ui.world.fewer" : "ui.world.more");
+        }
+
         void OnSelectedLocaleChanged(Locale locale)
         {
+            ShowOptions();
             RefreshAllSelectorValueLabels();
         }
 

@@ -65,3 +65,7 @@
     height: 44px;
     margin-right: 10px;
 }
+
+.mp-target.mp-teaching { height: 148px; }
+#bv-coaching { display: none; color: rgb(159, 238, 197); height: 30px; }
+.mp-target.mp-teaching #bv-coaching { display: flex; }

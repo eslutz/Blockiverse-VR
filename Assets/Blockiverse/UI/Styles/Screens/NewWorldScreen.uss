@@ -11,7 +11,7 @@
     margin-bottom: 3px;
 }
 
-/* Fixed name column so the six value labels line up as one scannable column. */
+/* Fixed name column so the selector values line up as one scannable column. */
 .nw-row__name {
     width: 240px;
     flex-shrink: 0;

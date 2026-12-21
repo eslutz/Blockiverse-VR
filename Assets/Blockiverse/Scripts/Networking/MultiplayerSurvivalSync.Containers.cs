@@ -156,6 +156,7 @@ namespace Blockiverse.Networking
                 }
                 return Fail(failure);
             }
+            if (deposit) population?.MoveWornGuard(PopulationKey(client), slot);
             SendInventorySnapshot(client);
             RefreshContainerObservers(current.Model);
             if (ReferenceEquals(localContainer.Model, current.Model))
@@ -171,8 +172,7 @@ namespace Blockiverse.Networking
         {
             Inventory source = deposit ? player : crate;
             Inventory destination = deposit ? crate : player;
-            int limit = deposit ? player.HotbarSlotCount : crate.SlotCount;
-            if (slot < 0 || slot >= limit || expected.IsEmpty || !IsValidTransferItem(expected.ItemId))
+            if (slot < 0 || slot >= source.SlotCount || expected.IsEmpty || !IsValidTransferItem(expected.ItemId))
                 return SurvivalCommandFailureReason.InvalidTransfer;
             ItemStack actual = source.GetSlot(slot);
             if (!actual.Equals(expected))

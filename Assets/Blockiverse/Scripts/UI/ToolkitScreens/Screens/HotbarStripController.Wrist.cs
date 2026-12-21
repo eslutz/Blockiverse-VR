@@ -109,6 +109,7 @@ namespace Blockiverse.UI
             if (summoned)
             {
                 popup.RemoveFromClassList("hb-closed");
+                InteractionLearning.Complete(Lesson.Wrist);
                 input.SignalWrist(launcher.Summoner);
                 PlayFeedback(BlockiverseAudioCue.WristOpen);
                 Refresh();
@@ -143,7 +144,9 @@ namespace Blockiverse.UI
             }
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
-                flight.text = UiText.Get(MenuController.Flying ? "ui.wrist.flying" : "ui.wrist.grounded");
+                flight.text = MenuController.Flying
+                    ? UiText.Format("ui.wrist.air", ControllerScheme.Face(Source?.TurnHand ?? Role.Right, ControllerScheme.Upper))
+                    : UiText.Get("ui.wrist.grounded");
             else if (vitals != null)
             {
                 var health = vitals.HealthView;
@@ -222,7 +225,11 @@ namespace Blockiverse.UI
             if (!launcher.Open || !AcceptsInput || MenuController == null) return;
             Dismiss();
             if (Creative) MenuController.OpenCatalogScreen();
-            else MenuController.OpenInventoryScreen();
+            else
+            {
+                InteractionLearning.Complete(Lesson.Pack);
+                MenuController.OpenInventoryScreen();
+            }
         }
 
         void SecondTile()

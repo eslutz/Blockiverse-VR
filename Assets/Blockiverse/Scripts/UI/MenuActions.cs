@@ -10,7 +10,6 @@ namespace Blockiverse.UI
         public const string TitleScreen = "title_menu";
         public const string NewWorldScreen = "new_world";
         public const string LoadWorldScreen = "load_world";
-        public const string WorldDetailsScreen = "world_details";
         public const string WorldLoadingScreen = "world_loading";
         public const string GameplayHudScreen = "gameplay_hud";
         public const string PauseScreen = "pause_menu";
@@ -76,15 +75,9 @@ namespace Blockiverse.UI
         public const string TexturesSettingsSelect = "settings_textures.select";
         public const string ControlsClose = "controls.close";
 
-        // ── World Details actions (§6.5) ─────────────────────────────────────
-        public const string WorldDetailsPlay = "world_details.play";
-        public const string WorldDetailsRename = "world_details.rename";
-        public const string WorldDetailsDuplicate = "world_details.duplicate";
-        public const string WorldDetailsDeleteRequested = "world_details.delete_requested";
-        public const string WorldDetailsBack = "world_details.back";
-
-        // ── Load World extra actions (§6.4 → §6.5) ───────────────────────────
-        public const string LoadWorldDetails = "load_world.open_details";
+        public const string LoadWorldRename = "load_world.rename";
+        public const string LoadWorldDuplicate = "load_world.duplicate";
+        public const string LoadWorldDeleteRequested = "load_world.delete_requested";
 
         // ── Confirmation actions (§6.22) ─────────────────────────────────────
         public const string ConfirmAccept = "confirm.accept";
@@ -161,16 +154,6 @@ namespace Blockiverse.UI
                 Localized(ErrorClose, BlockiverseLocalization.Keys.ErrorClose, "Close"),
             };
         }
-
-        // World Details management actions (§6.5).
-        public static readonly IReadOnlyList<MenuAction> WorldDetails = new[]
-        {
-            Localized(WorldDetailsPlay, BlockiverseLocalization.Keys.WorldDetailsPlay, "Play"),
-            Localized(WorldDetailsRename, BlockiverseLocalization.Keys.WorldDetailsRename, "Rename"),
-            Localized(WorldDetailsDuplicate, BlockiverseLocalization.Keys.WorldDetailsDuplicate, "Duplicate"),
-            Localized(WorldDetailsDeleteRequested, BlockiverseLocalization.Keys.WorldDetailsDelete, "Delete"),
-            Localized(WorldDetailsBack, BlockiverseLocalization.Keys.WorldDetailsBack, "Back"),
-        };
 
         static MenuAction Localized(string actionId, string labelKey, string fallbackLabel) =>
             new(actionId, labelKey, fallbackLabel);

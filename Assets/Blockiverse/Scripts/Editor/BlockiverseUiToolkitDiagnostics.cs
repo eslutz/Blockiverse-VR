@@ -98,7 +98,6 @@ namespace Blockiverse.Editor
                     MenuActions.TitleScreen => MenuActions.Title(hasLatestSave: true, hasAnySave: true, canQuit: true),
                     MenuActions.PauseScreen => MenuActions.PauseMenu(canOpenCreativeTools: true),
                     MenuActions.DeathScreen => MenuActions.Death(hasBedrollSpawn: true),
-                    MenuActions.WorldDetailsScreen => MenuActions.WorldDetails,
                     MenuActions.ConfirmModal => MenuActions.Confirm(),
                     MenuActions.ErrorModal => MenuActions.Error(),
                     _ => null,

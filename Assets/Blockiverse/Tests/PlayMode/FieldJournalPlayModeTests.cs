@@ -779,8 +779,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(menu.IsActiveScreen(MenuActions.GameplayHudScreen), Is.True);
                 head.transform.position = new Vector3(4, table.Y + 1, 4);
                 sync.SetSelectedHotbarSlot(1);
-                Assert.That(sync.UseOpensStorageOrStation(table), Is.False, "Placing beside a table must stay possible");
-                sync.SetSelectedHotbarSlot(0);
+                Assert.That(sync.UseOpensStorageOrStation(table), Is.True, "The station wins even when holding a block.");
                 Assert.That(sync.TrySubmitUse(table, adjacent, out bool sent).Accepted, Is.True);
                 Assert.That(sent, Is.False);
                 yield return null;
@@ -1326,7 +1325,7 @@ namespace Blockiverse.Tests.PlayMode
                 {
                     MenuActions.SettingsScreen, MenuActions.ControlsScreen,
                     MenuActions.NewWorldScreen, MenuActions.LoadWorldScreen,
-                    MenuActions.WorldDetailsScreen, MenuActions.WorldLoadingScreen, MenuActions.LanMultiplayerScreen,
+                    MenuActions.WorldLoadingScreen, MenuActions.LanMultiplayerScreen,
                     MenuActions.CreativeToolsScreen, MenuActions.CatalogScreen, MenuActions.StationMenuScreen,
                     MenuActions.DeathScreen, MenuActions.ConfirmModal, MenuActions.ErrorModal
                 })
@@ -1348,11 +1347,6 @@ namespace Blockiverse.Tests.PlayMode
                             Find<DeathScreenController>().SetActionMenu(
                                 BlockiverseLocalization.Text(BlockiverseLocalization.Keys.TitleDeath), MenuActions.Death(true));
                             menu.Router.PushScreen(new ScreenRoute(id, pauseGame: true));
-                            break;
-                        case MenuActions.WorldDetailsScreen:
-                            var date = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
-                            menu.ShowWorldDetails(new WorldSaveSummary("Riverbend", "42", "survival", "normal", 3,
-                                lastPlayedUtc: date, createdUtc: date));
                             break;
                         case MenuActions.ConfirmModal:
                             menu.RequestConfirm("Return to the title screen?", "Return", "Cancel", _ => { });
@@ -1386,7 +1380,7 @@ namespace Blockiverse.Tests.PlayMode
                             var art = page.Root.Q("bv-empty-art");
                             Assert.That(art.resolvedStyle.backgroundImage.sprite, Is.Not.Null);
                             Assert.That(page.Root.Q("bv-status").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
-                            var samples = new WorldSaveSummary[LoadWorldScreenController.MaxEntries + 1];
+                        var samples = new WorldSaveSummary[7];
                             string[] names = { "Riverbend", "West Bank", "Wildflower Valley", "Pine Forest",
                                 "Crystal Cavern", "Willow Ridge", "Old Mill" };
                             for (int i = 0; i < samples.Length; i++)
@@ -1398,10 +1392,17 @@ namespace Blockiverse.Tests.PlayMode
                             worlds.SetSaves(samples);
                             yield return null;
                             yield return null;
-                            Assert.That(worlds.PageCount, Is.EqualTo(2));
+                        Assert.That(page.Root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.EqualTo(7));
                             Assert.That(page.Root.Q("bv-no-worlds").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+                    var cancelRect = InPanel(page.Root.Q("bv-cancel"), page.Root);
+                    foreach (var action in new[] { "bv-load", "bv-duplicate", "bv-delete" })
+                    {
+                        Rect rect = InPanel(page.Root.Q(action), page.Root);
+                        Assert.That(rect.height, Is.GreaterThanOrEqualTo(60));
+                        Assert.That(rect.yMax, Is.LessThanOrEqualTo(cancelRect.yMin), action);
+                    }
                             CapturePanel((dark ? "Dark-" : "Light-") + "saved_worlds", worlds);
-                            Dispatch(page.Root.Q<Button>("bv-next-page"), ClickEvent.GetPooled());
+                        Dispatch(page.Root.Q<Button>("bv-save-7"), ClickEvent.GetPooled());
                             Assert.That(worlds.SelectedSave?.Name, Is.EqualTo("Old Mill"));
                             worlds.SetSaves(Array.Empty<WorldSaveSummary>());
                             yield return null;

@@ -2790,6 +2790,110 @@ MonoBehaviour:
     m_Localized: Talk
     m_Metadata:
       m_Items: []
+  - m_Id: 43771626477404160
+    m_Localized: '{0} and {1} change what you hold.'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735808
+    m_Localized: Click the stick to choose a Belt slot.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735809
+    m_Localized: Choose Close to put this away.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735810
+    m_Localized: Press {0} in the air to fly. Hold {1} to land.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735811
+    m_Localized: left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735812
+    m_Localized: Menu closes any panel.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735813
+    m_Localized: Your Pack is on your wrist.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735814
+    m_Localized: right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735815
+    m_Localized: '{0} takes you up. {1} takes you down.'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735816
+    m_Localized: "{0} takes \xB7 either hand"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735817
+    m_Localized: '{0} takes'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735818
+    m_Localized: Push the {0} stick forward. Release to land.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735819
+    m_Localized: Move the {0} stick sideways to turn.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735820
+    m_Localized: "{0} uses \xB7 either hand"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735821
+    m_Localized: '{0} uses what you hold'
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735822
+    m_Localized: Push the {0} stick to walk.
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735823
+    m_Localized: Turn a wrist toward you and look at it.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735824
+    m_Localized: Click the stick to open your wrist menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735825
+    m_Localized: Fewer options
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735826
+    m_Localized: More options
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735827
+    m_Localized: World {0}
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
+  - m_Id: 43771626527735828
+    m_Localized: "World size \xB7 Large with streamed terrain"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 43771626527735829
+    m_Localized: "Flying \xB7 Hold {0} to land"
+    m_Metadata:
+      m_Items:
+      - rid: 7453110224232382464
   references:
     version: 2
     RefIds:
@@ -2837,3 +2941,15 @@ MonoBehaviour:
         - id: 43764212717928516
         - id: 43764212717928536
         - id: 43764212717928538
+        - id: 43771626477404160
+        - id: 43771626527735810
+        - id: 43771626527735815
+        - id: 43771626527735816
+        - id: 43771626527735817
+        - id: 43771626527735818
+        - id: 43771626527735819
+        - id: 43771626527735820
+        - id: 43771626527735821
+        - id: 43771626527735822
+        - id: 43771626527735827
+        - id: 43771626527735829

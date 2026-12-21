@@ -84,7 +84,9 @@ namespace Blockiverse.UI
         {
             if (Creative)
             {
+                int before = SelectedSlotIndex;
                 if (blocks != null) blocks.StepRecent(delta);
+                if (SelectedSlotIndex != before) InteractionLearning.Complete(Lesson.Belt);
                 Refresh();
                 return;
             }
@@ -104,7 +106,9 @@ namespace Blockiverse.UI
         {
             if (Creative)
             {
+                int before = SelectedSlotIndex;
                 if (blocks != null) blocks.SelectRecent(slotIndex);
+                if (SelectedSlotIndex != before) InteractionLearning.Complete(Lesson.Belt);
                 Refresh();
                 return;
             }
@@ -113,6 +117,7 @@ namespace Blockiverse.UI
 
             int clamped = Mathf.Clamp(slotIndex, 0, inventory.HotbarSlotCount - 1);
 
+            if (clamped != SelectedSlotIndex) InteractionLearning.Complete(Lesson.Belt);
             localSelectedIndex = clamped;
 
             if (survivalSync != null)

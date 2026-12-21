@@ -9,10 +9,15 @@ namespace Blockiverse.Core
         static readonly string[] Names = System.Enum.GetNames(typeof(Lesson));
         static readonly string[] Keys = System.Array.ConvertAll(Names, name => Prefix + name);
 
+        internal static int Revision { get; private set; }
+        internal static int ResetCount { get; private set; }
+
         public static bool Learned(Lesson lesson) => BlockiversePlayerStorage.GetInt(Keys[(int)lesson]) == 1;
         public static void Complete(Lesson lesson)
         {
-            if (!Learned(lesson)) BlockiversePlayerStorage.SetInt(Keys[(int)lesson], 1);
+            if (Learned(lesson)) return;
+            BlockiversePlayerStorage.SetInt(Keys[(int)lesson], 1);
+            ++Revision;
         }
 
         static void Count(string key)
@@ -30,6 +35,8 @@ namespace Blockiverse.Core
             foreach (var key in Keys) BlockiversePlayerStorage.SetInt(key, 0);
             BlockiversePlayerStorage.SetInt(Places, 0);
             BlockiversePlayerStorage.SetInt(Mines, 0);
+            ++Revision;
+            ++ResetCount;
             BlockiversePlayerStorage.Save();
         }
     }

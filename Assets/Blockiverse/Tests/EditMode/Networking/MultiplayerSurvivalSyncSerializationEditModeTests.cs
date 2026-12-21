@@ -169,6 +169,8 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.RestoreGroundItems(null);
                 Assert.That(sync.VisibleGroundItems, Is.Empty);
                 sync.RestoreGroundItems(saved);
+                sync.CollectNearbyDrops(camera.transform.position, 1f);
+                Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1), "Restoring a save cannot undo Drop 1.");
                 long id = sync.VisibleGroundItems[0].Id;
                 Assert.That(id, Is.Not.EqualTo(previous));
                 Assert.That(sync.TrySubmitPickup(previous, out _).Accepted, Is.False);
@@ -207,6 +209,87 @@ namespace Blockiverse.Tests.Networking.EditMode
                 var sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
                 if (sun != null)
                     Object.DestroyImmediate(sun);
+            }
+        }
+
+        [Test]
+        public void CollectionPreservesTheHandAndWaitsForMovementOrInventoryChanges()
+        {
+            var root = new GameObject("Collection world");
+            var camera = new GameObject("Head", typeof(Camera)) { tag = "MainCamera" };
+            var at = new Vector3(2.5f, 2.5f, 2.5f);
+            camera.transform.position = at;
+            try
+            {
+                var manager = root.AddComponent<CreativeWorldManager>();
+                var settings = new WorldGenerationSettings(8, 6, 8, 2, 43, 1);
+                var world = new VoxelWorld(settings.Bounds, settings.ChunkSize, settings.Seed);
+                manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings, world,
+                    CreativeWorldGenerationPreset.FlatCreative));
+                manager.SetGameMode(WorldGameMode.Survival);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.Configure(null, null, manager);
+                sync.ConfigureLocalTrackedHead(camera.transform);
+                var bag = sync.LocalInventory;
+                bag.Clear();
+                sync.SetSelectedHotbarSlot(0);
+                var tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintPickaxe).WithDurability(9);
+                var stack = new ItemStack(ItemId.WorkPlank, 1);
+                sync.GroundItems.Spawn(tool, at.x, at.y, at.z + .5f, 0);
+                sync.CollectNearbyDrops(at, 1);
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                Assert.That(bag.GetSlot(1), Is.EqualTo(tool));
+                sync.SetSelectedHotbarSlot(1);
+                sync.GroundItems.Spawn(stack, at.x, at.y, at.z + .45f, 0);
+                sync.CollectNearbyDrops(at, 2);
+                Assert.That(sync.EquippedItem, Is.EqualTo(tool));
+                Assert.That(sync.TrySubmitDropOne(0, out _).Accepted, Is.True);
+                sync.CollectNearbyDrops(at, 3);
+                sync.CollectNearbyDrops(at, 50);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1), "Own drops have no timer.");
+                camera.transform.position += Vector3.right * 2f;
+                typeof(MultiplayerSurvivalSync).GetMethod("RefreshGroundItems", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(sync, null);
+                camera.transform.position = at;
+                sync.CollectNearbyDrops(at, 51);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(bag.CountOf(stack.ItemId), Is.EqualTo(1));
+
+                int refusals = 0;
+                sync.CommandFeedback += (result, _) => { if (!result.Accepted) ++refusals; };
+                var wall = new BlockPosition(2, 2, 3);
+                world.SetBlock(wall, BlockRegistry.Graystone, false);
+                sync.GroundItems.Spawn(stack, at.x, at.y, at.z + 1.41f, 0);
+                sync.CollectNearbyDrops(at, 52);
+                world.SetBlock(wall, BlockRegistry.Air, false);
+                sync.CollectNearbyDrops(at, 55);
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1), "A failed path is not retried on a timer.");
+                camera.transform.position = at + Vector3.right * .2f;
+                sync.CollectNearbyDrops(camera.transform.position, 56);
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(refusals, Is.Zero);
+
+                for (int i = 1; i < bag.SlotCount; ++i) bag.SetSlot(i, tool);
+                sync.SetSelectedHotbarSlot(0);
+                bag.ClearSlot(0);
+                sync.GroundItems.Spawn(stack, at.x, at.y, at.z, 0);
+                sync.CollectNearbyDrops(camera.transform.position, 57);
+                sync.CollectNearbyDrops(camera.transform.position, 75);
+                Assert.That(refusals, Is.EqualTo(1));
+                Assert.That(sync.GroundItems.Count, Is.EqualTo(1));
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+                bag.ClearSlot(43);
+                sync.CollectNearbyDrops(camera.transform.position, 76);
+                Assert.That(bag.GetSlot(43), Is.EqualTo(stack));
+                Assert.That(sync.GroundItems.Count, Is.Zero);
+                Assert.That(sync.EquippedItem.IsEmpty, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(camera);
+                var sun = GameObject.Find(BlockiverseLightingRuntime.SunObjectName);
+                if (sun != null) Object.DestroyImmediate(sun);
             }
         }
 
@@ -503,6 +586,8 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 MultiplayerSurvivalSync sync = syncObject.AddComponent<MultiplayerSurvivalSync>();
                 sync.Configure(null, null, worldManager);
+                syncObject.transform.position = new Vector3(2.5f, 2.5f, 1.5f);
+                sync.ConfigureLocalTrackedHead(syncObject.transform);
                 sync.LocalInventory.SetSlot(0, new ItemStack(ItemId.StorageCrate, 1));
 
                 bool opened = false;
@@ -517,7 +602,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 SurvivalCommandResult result = sync.TrySubmitUse(target, placement, out bool requestSentToHost);
 
-                Assert.That(result.Accepted, Is.True);
+                Assert.That(result.Accepted, Is.True, result.FailureReason.ToString());
                 Assert.That(result.CommandKind, Is.EqualTo(SurvivalCommandKind.ContainerOpen));
                 Assert.That(requestSentToHost, Is.False);
                 Assert.That(opened, Is.True);

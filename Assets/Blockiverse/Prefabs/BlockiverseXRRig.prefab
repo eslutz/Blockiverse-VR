@@ -3654,17 +3654,17 @@ MonoBehaviour:
   m_Mediator: {fileID: 8723554337888115654}
   m_TransformationPriority: 0
   m_TurnAmount: 45
-  m_DebounceTime: 0.5
+  m_DebounceTime: 0
   m_EnableTurnLeftRight: 1
   m_EnableTurnAround: 1
   m_DelayTime: 0
   m_LeftHandTurnInput:
     m_InputSourceMode: 0
     m_InputAction:
-      m_Name: Left Hand Snap Turn
+      m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 4dcac7e0-4d61-41e3-b76a-d03d365fd364
+      m_Id: dea842c1-607b-4ce6-ae41-f2cc6e83c827
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3676,10 +3676,10 @@ MonoBehaviour:
   m_RightHandTurnInput:
     m_InputSourceMode: 2
     m_InputAction:
-      m_Name: Right Hand Snap Turn
+      m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 86fb0c87-de47-4e3b-8202-79c29e04f95b
+      m_Id: fc73ed13-9ca6-41a9-a52f-a9911a3f39fe
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3708,10 +3708,10 @@ MonoBehaviour:
   m_LeftHandTurnInput:
     m_InputSourceMode: 0
     m_InputAction:
-      m_Name: Left Hand Smooth Turn
+      m_Name: Inactive controller
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 97ee4f9b-1740-43ce-8703-bb4c0721b592
+      m_Id: dea842c1-607b-4ce6-ae41-f2cc6e83c827
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3723,10 +3723,10 @@ MonoBehaviour:
   m_RightHandTurnInput:
     m_InputSourceMode: 2
     m_InputAction:
-      m_Name: Right Hand Smooth Turn
+      m_Name: Turn
       m_Type: 0
       m_ExpectedControlType: Vector2
-      m_Id: 07a02b4d-16d0-4209-9de4-20b9ab64b84e
+      m_Id: fc73ed13-9ca6-41a9-a52f-a9911a3f39fe
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3753,13 +3753,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 1.6
+  m_Height: 1.8
   m_Radius: 0.3
   m_SlopeLimit: 45
   m_StepOffset: 0.3
   m_SkinWidth: 0.02
   m_MinMoveDistance: 0
-  m_Center: {x: 0, y: 0.8, z: 0}
+  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!114 &348202850338572616
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3820,7 +3820,7 @@ MonoBehaviour:
       m_Name: Up
       m_Type: 1
       m_ExpectedControlType: 
-      m_Id: a8346e8e-79f6-4591-a24b-959a687ce1c6
+      m_Id: e015a4cc-988a-43b6-a8d8-db748e847035
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []
@@ -3830,7 +3830,7 @@ MonoBehaviour:
       m_Name: Up Value
       m_Type: 0
       m_ExpectedControlType: Axis
-      m_Id: 90928871-cf87-4da5-9aa0-13a7a1714a3a
+      m_Id: 239f3488-3758-40a6-844b-29e13bc09598
       m_Processors: 
       m_Interactions: 
       m_SingletonActionBindings: []

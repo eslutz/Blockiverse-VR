@@ -1,6 +1,7 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" xmlns:bv="Blockiverse.UI" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen hs-air mp-root" picking-mode="Ignore">
         <engine:VisualElement name="bv-target" class="mp-target" picking-mode="Ignore">
+            <engine:Label name="bv-coaching" class="mp-small" picking-mode="Ignore" />
             <engine:Label name="bv-target-name" class="hs-semibold mp-name" picking-mode="Ignore" />
             <engine:VisualElement name="bv-target-action" class="mp-row" picking-mode="Ignore">
                 <engine:VisualElement name="bv-trigger" class="mp-verb" picking-mode="Ignore">

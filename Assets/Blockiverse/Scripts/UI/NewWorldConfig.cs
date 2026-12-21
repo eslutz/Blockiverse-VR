@@ -9,7 +9,7 @@ namespace Blockiverse.UI
     // seed). This is a pure model so the menu component and tests share the same logic.
     public sealed class NewWorldConfig
     {
-        public const string DefaultName = "New World";
+        public const string DefaultName = "World 1";
 
         static readonly string[] GameModeOptions = { "survival", "creative" };
         static readonly string[] DifficultyOptions = { "easy", "normal", "hard" };

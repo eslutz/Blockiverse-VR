@@ -1344,6 +1344,7 @@ namespace Blockiverse.VR
         {
             if (!isActiveAndEnabled || LocomotionSuppressed)
                 return;
+            Coach.Did(Lesson.Move);
             BlockiverseRigPlacement.NotifyRelocation(transform);
             if (gravityProvider != null)
                 gravityProvider.ResetFallForce();
@@ -1357,6 +1358,7 @@ namespace Blockiverse.VR
 
         void PlaySnapTurnHaptic()
         {
+            Coach.Did(Lesson.Turn);
             ResolveControllerHaptics();
             GetHapticsForRole(GetTurnHand())?.SendPattern(BlockiverseHapticPattern.SnapTurn);
         }

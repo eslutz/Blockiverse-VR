@@ -69,6 +69,8 @@ namespace Blockiverse.UI
         SurvivalFeedbackBridge feedback;
         SurvivalVitalsRuntime vitals;
         string pendingText = string.Empty;
+        string instruction = string.Empty;
+        Lesson? coaching;
         float statusVisibleUntil;
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
@@ -165,7 +167,9 @@ namespace Blockiverse.UI
         protected override void OnHidden()
         {
             UnsubscribeSync();
-            // Toasts are transient; a stale rejection must not greet the player on return.
+            coaching = null;
+            instruction = string.Empty;
+
             statusVisibleUntil = 0f;
             activeSeverity = StatusSeverity.Info;
             SetStatusText(string.Empty);
@@ -174,6 +178,19 @@ namespace Blockiverse.UI
         void OnDestroy()
         {
             UnsubscribeSync();
+        }
+
+        void LateUpdate()
+        {
+            if (!IsVisible) return;
+            var coach = MenuController?.Controls?.Coach;
+            Lesson? next = coach == null || coach.Target.HasValue ? null : coach.Showing;
+            if (coaching != next)
+            {
+                coaching = next;
+                instruction = CoachingText.For(next, FindRigComponent<BlockiverseComfortSettings>());
+                ApplyDisplay();
+            }
         }
 
         void Update()
@@ -195,9 +212,8 @@ namespace Blockiverse.UI
             if (toastLabel == null)
                 return;
 
-            toastLabel.text = pendingText;
-
-            bool empty = string.IsNullOrEmpty(pendingText);
+            toastLabel.text = string.IsNullOrEmpty(pendingText) ? instruction : pendingText;
+            bool empty = string.IsNullOrEmpty(toastLabel.text);
 
             toastLabel.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
 

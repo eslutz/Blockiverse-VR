@@ -43,7 +43,8 @@ namespace Blockiverse.Networking
         ContainerClose,
         StationClose,
         MiningSwing,
-        ToggleDoor
+        ToggleDoor,
+        CollectItem
     }
 
     public enum SurvivalCommandFailureReason
@@ -84,7 +85,8 @@ namespace Blockiverse.Networking
         // death state to validate against, so this bounds the request rather than judging it.
         DeathDropCooldown,
         // Local feedback only. A peer owns its own vitals, including when joining a host.
-        NoConsumableBenefit
+        NoConsumableBenefit,
+        DropProtected
     }
 
     public readonly struct SurvivalCommandResult
@@ -526,6 +528,10 @@ namespace Blockiverse.Networking
 
         void RaiseCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
+            // Proximity rejections are local collection state. Only a full
+            // Pack needs a message. Manual pickups retain all feedback.
+            if (result.CommandKind == SurvivalCommandKind.CollectItem &&
+                !FinishCollection(result)) return;
             // Auto-unpin (§6.10a): crafting the pinned recipe is the tracked goal completing.
             // Hooked here rather than in TrySubmitCraft because a client's craft is only ACCEPTED
             // later, when the host's result arrives — and this is the one path both the
@@ -986,6 +992,7 @@ namespace Blockiverse.Networking
                     RetainExpiredCommandRequest(requestId, expired.kind, expired.position);
 
                 pendingCommandRequests.Remove(requestId);
+                if (expired.kind == SurvivalCommandKind.CollectItem) ExpireCollection(requestId);
                 ClearPendingSwing(requestId, expired.position);
                 TimedOutCommandRequestCount++;
             }
@@ -2542,6 +2549,7 @@ namespace Blockiverse.Networking
                 }
                 return Reject(failure);
             }
+            if (deposit) population?.MoveWornGuard(PopulationKey(clientId), sourceSlot);
             SurvivalCommandResult result = SurvivalCommandResult.Accept(commandKind, requestId, expected);
             AcceptedCrateTransferCount++;
             SendInventorySnapshot(clientId);
@@ -2846,10 +2854,14 @@ namespace Blockiverse.Networking
                     ProcessInventoryCommand(senderClientId, requestId, commandKind, slot, 0, 0, true, expected);
                     break;
                 }
+                case SurvivalCommandKind.CollectItem:
                 case SurvivalCommandKind.PickupItem:
                 {
                     reader.ReadValueSafe(out long id);
-                    ProcessInventoryCommand(senderClientId, requestId, commandKind, 0, 0, id, true);
+                    int reserved = -1;
+                    if (commandKind == SurvivalCommandKind.CollectItem) reader.ReadValueSafe(out reserved);
+                    if (reader.Position != reader.Length || id <= 0) return;
+                    ProcessInventoryCommand(senderClientId, requestId, commandKind, reserved, 0, id, true);
                     break;
                 }
                 case SurvivalCommandKind.MiningSwing:
@@ -2968,6 +2980,7 @@ namespace Blockiverse.Networking
         {
             SurvivalCommandKind.ContainerOpen or SurvivalCommandKind.ContainerClose or
             SurvivalCommandKind.ContainerDeposit or SurvivalCommandKind.ContainerWithdraw => sizeof(int) * 4,
+            SurvivalCommandKind.CollectItem => sizeof(long) + sizeof(int),
             SurvivalCommandKind.PickupItem => sizeof(long),
             SurvivalCommandKind.SwapSlots => sizeof(int) * 2,
             SurvivalCommandKind.RepairTool or SurvivalCommandKind.UseConsumable or
@@ -3058,7 +3071,11 @@ namespace Blockiverse.Networking
             ClearPendingSwing(result.RequestId, pending.position);
             LastCommandResult = result;
             if (result.IsDuplicate)
+            {
+                if (result.CommandKind == SurvivalCommandKind.CollectItem)
+                    ExpireCollection(result.RequestId);
                 return;
+            }
 
             if (result.Accepted && result.CommandKind == SurvivalCommandKind.UseConsumable)
                 ConsumableConsumed?.Invoke(result.Item);
@@ -3291,6 +3308,7 @@ namespace Blockiverse.Networking
 
         void ResetPendingCommands()
         {
+            ResetCollection();
             pendingSwingGroups.Clear();
             pendingCommandRequests.Clear();
             ClearExpiredCommandRequests();

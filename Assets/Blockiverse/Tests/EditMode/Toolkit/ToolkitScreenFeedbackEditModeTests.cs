@@ -209,7 +209,6 @@ namespace Blockiverse.Tests.EditMode
                 "StationScreenController.cs",
                 "ConfirmDialogController.cs",
                 "ErrorDialogController.cs",
-                "WorldDetailsScreenController.cs",
                 "ComfortSettingsScreenController.cs",
                 "InventoryScreenController.cs",
                 "CrateScreenController.cs",

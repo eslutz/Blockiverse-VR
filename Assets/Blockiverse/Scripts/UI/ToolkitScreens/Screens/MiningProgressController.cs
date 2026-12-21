@@ -19,7 +19,8 @@ namespace Blockiverse.UI
         public bool IsShowingTarget { get; private set; }
 
         VisualElement box, verbs, trigger, grip, progress, ring;
-        Label title, use, take, reason, percent;
+        Label title, use, take, reason, percent, instruction;
+        Lesson? teaching;
         InteractionAim previous;
         WorldSpaceUiPlacementController placement;
         float since;
@@ -32,6 +33,7 @@ namespace Blockiverse.UI
         {
             bool found = true;
             box = Require<VisualElement>(root, "bv-target", ref found);
+            instruction = Require<Label>(root, "bv-coaching", ref found);
             title = Require<Label>(root, "bv-target-name", ref found);
             verbs = Require<VisualElement>(root, "bv-target-action", ref found);
             trigger = Require<VisualElement>(root, "bv-trigger", ref found);
@@ -63,7 +65,7 @@ namespace Blockiverse.UI
         {
             Clear();
             box = verbs = trigger = grip = progress = ring = null;
-            title = use = take = reason = percent = null;
+            title = use = take = reason = percent = instruction = null;
         }
 
         void Clear()
@@ -89,9 +91,11 @@ namespace Blockiverse.UI
             string activePanel = null, bool inVisit = false)
         {
             bool shared = aim.SameTarget(other);
+            var coach = MenuController?.Controls?.Coach;
+            Lesson? next = coach != null && coach.Target == Hand ? coach.Showing : null;
             bool mine = aim.Contact.HasValue;
             if (!aim.Visible || shared && (mine == other.Contact.HasValue ? Hand == Role.Left : !mine) ||
-                AimText.Plain(aim) && InteractionLearning.Quiet)
+                !next.HasValue && AimText.Plain(aim) && InteractionLearning.Quiet)
             {
                 if (previous.Visible) Clear();
                 return;
@@ -108,7 +112,7 @@ namespace Blockiverse.UI
             }
             ref readonly var c = ref aim.Context;
             ref readonly var old = ref previous.Context;
-            refresh |= panel != activePanel || visiting != inVisit || IsShowingMiningProgress != mine ||
+            refresh |= teaching != next || panel != activePanel || visiting != inVisit || IsShowingMiningProgress != mine ||
                 previous.Decision.Trigger != aim.Decision.Trigger || previous.Decision.Grip != aim.Decision.Grip ||
                 previous.Decision.Hint != aim.Decision.Hint || c.SelectedBlock != old.SelectedBlock ||
                 c.Held.ItemId != old.Held.ItemId || c.Actor?.Hp != old.Actor?.Hp ||
@@ -131,6 +135,10 @@ namespace Blockiverse.UI
                 IsShowingTarget = true;
                 IsShowingMiningProgress = mine;
                 box.style.display = DisplayStyle.Flex;
+                teaching = next;
+                box.EnableInClassList("mp-teaching", teaching.HasValue && !mine);
+                if (teaching.HasValue && !mine)
+                    instruction.text = CoachingText.For(teaching, FindRigComponent<BlockiverseComfortSettings>());
                 Title(AimText.Target(aim, panel, visiting));
                 Show(verbs, !mine);
                 Show(progress, mine);
