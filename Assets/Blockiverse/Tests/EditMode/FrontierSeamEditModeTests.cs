@@ -449,5 +449,16 @@ namespace Blockiverse.Tests.EditMode
                 Object.DestroyImmediate(host);
             }
         }
+
+        [Test]
+        public void WeatherIsSampledUnderTheFrontierRoofThePlayerIsUnder()
+        {
+            var world = CoreWorld();
+            world.LoadFrontierColumn(-2, 0);
+            Assert.That(WeatherFeedbackController.HeadCell(world, new Vector3(-20.5f, 70.5f, 8.5f)),
+                Is.EqualTo(new BlockPosition(-21, 70, 8)), "a loaded frontier head is sampled where it is");
+            Assert.That(WeatherFeedbackController.HeadCell(world, new Vector3(-40.5f, 70.5f, 8.5f)),
+                Is.EqualTo(new BlockPosition(0, 70, 8)), "an unloaded one still clamps to the core");
+        }
     }
 }

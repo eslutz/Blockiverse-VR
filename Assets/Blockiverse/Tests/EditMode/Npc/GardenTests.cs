@@ -91,6 +91,33 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ABedInAnUnloadedFrontierColumnIsPausedNotUprooted()
+        {
+            // ADR 0013: a frontier bed whose column unloads reads as air until it returns.
+            var d = Get(K.BrookRibbon);
+            Ready(d);
+            Assert.That(sim.Tend(player, p).Accepted, Is.True);
+            var saved = sim.Save();
+            var far = new BlockPosition(-9, 2, 7);
+            world.LoadFrontierColumn(-1, 0);
+            world.SetBlock(far, d.Anchor);
+            var plot = saved.gardens.Single();
+            plot.x = far.X; plot.y = far.Y; plot.z = far.Z;
+            sim = new NpcSimulation(world, B.Default, sites, player.Feet, sky, saved);
+            Assert.That(sim.HasBed(far), Is.True);
+
+            world.UnloadFrontierColumn(-1, 0);
+            sim.Advance(4 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.HasBed(far), Is.True, "out of range, not destroyed");
+
+            world.LoadFrontierColumn(-1, 0);
+            world.ReapplyChanges(-1, 0);
+            Assert.That(world.GetBlock(far), Is.EqualTo(d.Anchor));
+            sim.Advance(5 * FarmingService.GrowthIntervalTicks, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(sim.HasBed(far), Is.True);
+        }
+
+        [Test]
         public void OnlyThePlanterGetsCreditForTrimmingTheirOwnRibbon()
         {
             Ready(Get(K.BrookRibbon));

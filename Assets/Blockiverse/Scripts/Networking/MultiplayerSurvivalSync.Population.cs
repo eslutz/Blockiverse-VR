@@ -145,6 +145,13 @@ namespace Blockiverse.Networking
             if (context?.World == null || context.GameMode != WorldGameMode.Survival || BlockiverseRuntimeState.InTitleWorld)
             {
                 if (visibleNpcs.Count != 0) visibleNpcs.Clear();
+                // A save loaded from the title restores its population before the router leaves
+                // the title state, while meshes bake and the comfort fade runs. That population
+                // belongs to the world being entered, not the title's (which is always a fresh
+                // world), so hold it, unsimulated, until gameplay starts.
+                if (population != null && populationWorld == context?.World &&
+                    context.GameMode == WorldGameMode.Survival)
+                    return;
                 if (localBeds.Count != 0) ResetGardens();
                 if (!IsActiveClientOnly())
                 {

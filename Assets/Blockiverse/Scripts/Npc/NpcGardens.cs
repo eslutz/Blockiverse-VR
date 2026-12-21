@@ -93,6 +93,9 @@ namespace Blockiverse.Npc
             uprooted.Clear();
             foreach (var plot in beds.Values)
             {
+                // ADR 0013: a bed in an unloaded frontier column is paused, not uprooted. Its
+                // substrate reads as air until the column returns.
+                if (!world.Contains(plot.Floor)) continue;
                 if (!Attached(plot)) { uprooted.Add(plot.Floor); continue; }
                 if (plot.nextCheck > now || plot.stage >= Mature) continue;
                 var d = Get(plot.kind);

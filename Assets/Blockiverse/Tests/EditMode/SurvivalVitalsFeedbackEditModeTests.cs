@@ -188,6 +188,33 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ARestoredPopulationSurvivesTheTitleStateWhileItsWorldIsEntered()
+        {
+            var manager = CreateWorldManagerWithFlatWorld();
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(128, 128, 128, 16, 6401);
+            var terrain = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
+                terrain.GenerateNewWorld(), CreativeWorldGenerationPreset.SurvivalSpacedVegetation,
+                terrain.ContainerLoot, terrain.Sites));
+            manager.SetGameMode(WorldGameMode.Survival);
+            var sync = CreateSurvivalSync(manager);
+            try
+            {
+                // A save loaded from the title restores its population before the router leaves
+                // the title state.
+                sync.RestorePopulation(null);
+                Assert.That(sync.ExportPopulation(), Is.Not.Null);
+                BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: false, inTitleWorld: true);
+                InvokePrivate(sync, "RefreshPopulation");
+                Assert.That(sync.ExportPopulation(), Is.Not.Null, "the population of the world being entered is kept");
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+            }
+        }
+
+        [Test]
         public void InnCheckInSelectsOnlyAnAvailableRoomAndPreservesOtherBedrolls()
         {
             var manager = CreateWorldManagerWithFlatWorld();
