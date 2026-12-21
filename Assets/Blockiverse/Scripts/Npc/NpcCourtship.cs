@@ -184,7 +184,7 @@ namespace Blockiverse.Npc
                 if (Partners(kind) && !p.Done(NpcQuest.Lanterns))
                     return NpcResult.No("Let’s finish our garden walk together first.");
                 if (Partners(kind) && !PairReady(p))
-                    return NpcResult.No("Only if all three of us are ready.");
+                    return NpcResult.No(NpcLines.AllThreeReady);
                 s.stage = Courtship.Attraction;
                 line = NpcLines.Attraction(kind);
             }
@@ -199,7 +199,7 @@ namespace Blockiverse.Npc
                 {
                     var other = p.Feelings(kind == NpcKind.Clara ? NpcKind.Della : NpcKind.Clara);
                     if (!PairReady(p) || other.stage != Courtship.Flirting || other.Standing < Bond.Friendly ||
-                        other.lastAdvance == day) return NpcResult.No("Only if all three of us are ready.");
+                        other.lastAdvance == day) return NpcResult.No(NpcLines.AllThreeReady);
                     other.stage = Courtship.Dating;
                     other.interest = Math.Min(100, other.interest + 15);
                     other.lastAdvance = day;
@@ -282,7 +282,7 @@ namespace Blockiverse.Npc
             {
                 var other = p.Feelings(actor.kind == NpcKind.Clara ? NpcKind.Della : NpcKind.Clara);
                 if (!PairReady(p) || other.stage < Courtship.Dating || other.Standing < Bond.Friendly || other.lastDate == day)
-                    return NpcResult.No("Only if all three of us are ready.");
+                    return NpcResult.No(NpcLines.AllThreeReady);
                 members = Mask(NpcKind.Clara) | Mask(NpcKind.Della);
             }
             return BeginVisit(actor, player, p, NpcRequest.Outing, members, NpcLines.MeetFor(actor.kind));

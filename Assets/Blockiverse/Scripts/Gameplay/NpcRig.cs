@@ -234,12 +234,21 @@ namespace Blockiverse.Gameplay
         {
             bool unfolding = time < unfoldUntil;
             posingTravel = movePads;
-            Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + view.Id * 1.73f,
+            Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + PhaseOffset(view.Id),
                 unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;
             AnimateGrips(delta);
             AnimateImplements(time - actedAt);
         }
+
+        // Desynchronises neighbouring rigs. Keep the offset small: a raw id times
+        // a constant grows without bound in long-lived worlds, and adding a
+        // large float to the pose clock quantises it into visible stepping.
+        public const int PhaseOffsetPeriod = 97;
+        public const float PhaseOffsetStep = 1.73f;
+
+        public static float PhaseOffset(int actorId) =>
+            (int)((uint)actorId % PhaseOffsetPeriod) * PhaseOffsetStep;
 
         void Rotate(Joint j, float x = 0, float y = 0, float z = 0) =>
             joints[(int)j].localRotation = Quaternion.Euler(x, y, z);

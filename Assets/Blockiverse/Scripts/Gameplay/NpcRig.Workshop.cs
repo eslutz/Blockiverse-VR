@@ -85,13 +85,16 @@ namespace Blockiverse.Gameplay
             hand.rotation = Quaternion.Slerp(hand.rotation, aim, approach);
         }
 
+        // Pool return only detaches the tool. The palette and meshes are owned
+        // by this rig's NpcWorkshopAssets and are reused by the rig's next
+        // occupant; they are destroyed with the rig (NpcWorkshopAssets.OnDestroy),
+        // not on every recycle, so a pooled rig does not rebuild them each time.
         void ReleaseImplements()
         {
             if (workshopRenderer == null) return;
             workshopRenderer.enabled = false;
             workshopRenderer.sharedMaterial = null;
             workshopFilter.sharedMesh = null;
-            tools.Release();
         }
 
         static Mesh WorkshopMesh(bool glass, bool finished)

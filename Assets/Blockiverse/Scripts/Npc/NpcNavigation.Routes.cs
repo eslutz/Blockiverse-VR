@@ -42,13 +42,19 @@ namespace Blockiverse.Npc
                 var n = Pop();
                 if (n.cell == planning.goal)
                 {
+                    // A route longer than the step buffer keeps its first steps: the walker
+                    // follows them and plans the rest from where they end. Steps are read
+                    // back from the goal, so skip the far end first.
+                    int total = 0;
+                    for (int k = index; nodes[k].previous >= 0; k = nodes[k].previous) total++;
+                    for (int skip = total - planning.steps.Length; skip > 0; skip--)
+                        index = nodes[index].previous;
                     int length = 0;
-                    while (nodes[index].previous >= 0 && length < planning.steps.Length)
+                    while (nodes[index].previous >= 0)
                     {
                         planning.steps[length++] = nodes[index].cell;
                         index = nodes[index].previous;
                     }
-                    if (nodes[index].previous >= 0) break;
                     planning.left = length;
                     planning = null;
                     return;

@@ -4,8 +4,16 @@ namespace Blockiverse.Npc
 {
     // Stable script text lets the PC recording tool key each reading to the
     // speaker and exact words. The second journal line can contain live counts.
-    static partial class NpcLines
+    // Recordings are keyed by a hash of the exact text: never edit a line here
+    // without re-recording it, and keep moved lines byte-identical.
+    public static partial class NpcLines
     {
+        // Clara and Della both say this when the three-way courtship is not ready.
+        public const string AllThreeReady = "Only if all three of us are ready.";
+
+        // Kate, accepting an expedition. Its length is NpcSimulation.ExpeditionTicks.
+        public const string ExpeditionStart = "Three minutes. You choose the road. I’ll keep up.";
+
         public static string Quest(NpcKind kind) => kind switch
         {
             NpcKind.Nell => "I’d like a light on each bend of the path. Three should see us through the night.",
@@ -123,6 +131,90 @@ namespace Blockiverse.Npc
             NpcKind.Owen => "I’ll put a table by the fire for the two of us.",
             NpcKind.Tess => "Meet me by the water. Leave your tools at home.",
             NpcKind.Ben => "I’ll tie up early. It’s a date.",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        // The Speak rotation: news, a tip, an anecdote, then a closing line.
+
+        // Kate's opening lines once flirting, chosen by day.
+        public static string KateChallenge(int variant) => variant switch
+        {
+            0 => "I usually get my way. Tonight I’d like a walk with you. Interested?",
+            1 => "I was going to offer you a head start. Then you smiled at me, and now I want to see what you’ve got.",
+            _ => "First one to the lights picks our next date. I already know where I’m taking you."
+        };
+
+        public static string QuestNews(NpcKind kind) => kind switch
+        {
+            NpcKind.Nell => "Last night someone walked in from the landing all by herself. Followed your lights the whole way.",
+            NpcKind.Bram => "That hearth of yours has a good draw. I saved the first brick for the sill of my window.",
+            NpcKind.Iri => "I’ve put your initials by the stairs on my map. I had to make the stairs a bit bigger.",
+            NpcKind.Della => "Did you notice the little one trying to stand? All four feet seemed to have different plans.",
+            NpcKind.Clara => "When the light hit your crystal I saw the same fleck of gold that’s in my pendant. Come and see.",
+            NpcKind.Mara => "That trader came back for supper. I’ve saved you a seat beside her.",
+            NpcKind.Owen => "Saw the lamps all the way from the market this morning. We had a full house.",
+            NpcKind.Tess => "I planted your clipping across the pond. Now there are two beds.",
+            NpcKind.Ben => "Owen’s already sending his guests along the route you marked.",
+            NpcKind.Kate => "The crew came home together. That’s the part I’ll remember about you.",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        public static string Tip(NpcKind kind) => kind switch
+        {
+            NpcKind.Nell => "Hold a glowwick up when you hear trouble. Even a Veilpaw will turn tail. Just keep the wick dry.",
+            NpcKind.Bram => "Got a guard with a split seam? Hold it up and bring me a piece of the stuff it’s made of.",
+            NpcKind.Iri => "The steps are on the east side of the yard. Keep an eye on the middle number on your map as you go down.",
+            NpcKind.Della => "If a Chimehorn calls at night, look where it’s facing. I trust those ears more than my own.",
+            NpcKind.Clara => "Fire two measures of pale sand in a clay kiln for two glass shards. Take one to compare with the old work at the yard.",
+            NpcKind.Mara => "Ask me what I’ve heard. I check each rumor before it goes on the board.",
+            NpcKind.Owen => "The window light stays on. The spare bedroll is yours if you need a rest.",
+            NpcKind.Tess => "Check for still water. A cutting will wait for the current to settle.",
+            NpcKind.Ben => "Mark the bank first. A pretty view won’t help you climb a sheer wall.",
+            NpcKind.Kate => "When a Dunewheel goes still, step aside. It can change its mind right up until it starts rolling.",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        public static string Anecdote(NpcKind kind) => kind switch
+        {
+            NpcKind.Nell => "Kate came in soaked to the boots at dawn. Still insisted she’d found a shortcut.",
+            NpcKind.Bram => "Iri wants a kiln he can carry. I told him to draw me a road I can fold up first.",
+            NpcKind.Iri => "I drew a perfect map of Mossroot once. Then Della pointed out I’d missed her entire garden.",
+            NpcKind.Della => "Clara says I talk to my plants. Well, she talks to molten glass. At least mine have ears of grain.",
+            NpcKind.Clara => "I made Della a vase for a single stem. She found a flower so tall we had to put it on the floor.",
+            NpcKind.Mara => "Iri sketched the whole inn on a napkin. Didn’t leave room for the kitchen.",
+            NpcKind.Owen => "Mara could tell you the name of every traveler here. I just remember their breakfasts.",
+            NpcKind.Tess => "Della calls them underwater flowers. Try telling that to a hungry terrapin.",
+            NpcKind.Ben => "I built that pier twice. First time, the river had other plans.",
+            NpcKind.Kate => "Nell thinks my shortcut crosses a stream. It does. Most days you can jump it.",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        // The closing turn below close friendship.
+        public static string Musing(NpcKind kind) => kind switch
+        {
+            NpcKind.Nell => "Take a wick. Walk out to the last lit stone and look back. That’s how you know where to put the next one.",
+            NpcKind.Bram => "A cold kiln still has a story. Follow the bricks and I’ll help you hear it.",
+            NpcKind.Iri => "A blank patch on my map is an invitation. Care to see what’s under this one?",
+            NpcKind.Della => "Let them come to you. Bring grain for a tuftback and berries for a sailbill. Then come back tomorrow.",
+            NpcKind.Clara => "See the light in this pendant? My grandmother taught me to catch it in glass.",
+            NpcKind.Mara => "Save me a seat by the door. I like to know who’s coming in.",
+            NpcKind.Owen => "Wipe your boots and come in. There’s always room by the hearth.",
+            NpcKind.Tess => "Leave the crown when you trim. Tomorrow’s garden starts there.",
+            NpcKind.Ben => "Everyone plans how to get in the water. Plan how you’re getting out.",
+            NpcKind.Kate => "I like a challenge. Take the lead up to the kiln and let’s see how you do.",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        // The closing turn for close friends. Mara, Owen, Tess and Ben share a
+        // confidence instead (NpcSimulation.Confidence).
+        public static string Fondness(NpcKind kind) => kind switch
+        {
+            NpcKind.Nell => "Bram still leaves a lamp in the window for me. Some nights I take the long way just to see it.",
+            NpcKind.Bram => "My wife could hear a crack in glass from the next room. Clara does that too.",
+            NpcKind.Iri => "Kate says she pulled me out. My map got us both home. Call it a draw.",
+            NpcKind.Della => "Clara made that little lamp for our first walk. I’ve replaced the handle twice.",
+            NpcKind.Clara => "Della knows every flower on the path. I know which ones she stops to smell.",
+            NpcKind.Kate => "I’ll walk with you. If the crew falls behind, we turn back for them. Agreed?",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
     }

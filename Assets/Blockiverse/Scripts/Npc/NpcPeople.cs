@@ -349,74 +349,14 @@ namespace Blockiverse.Npc
                 return NpcResult.Yes(NpcLines.Initiative(kind));
             }
             if (kind == NpcKind.Kate && adult && state.stage >= Courtship.Flirting && turn is 0 or 2)
-                return NpcResult.Yes(((day + turn / 2) % 3) switch
-                {
-                    0 => "I usually get my way. Tonight I’d like a walk with you. Interested?",
-                    1 => "I was going to offer you a head start. Then you smiled at me, and now I want to see what you’ve got.",
-                    _ => "First one to the lights picks our next date. I already know where I’m taking you."
-                });
-            if (turn == 0 && p.Done(profile.Quest))
-                return NpcResult.Yes(kind switch
-                {
-                    NpcKind.Nell => "Last night someone walked in from the landing all by herself. Followed your lights the whole way.",
-                    NpcKind.Bram => "That hearth of yours has a good draw. I saved the first brick for the sill of my window.",
-                    NpcKind.Iri => "I’ve put your initials by the stairs on my map. I had to make the stairs a bit bigger.",
-                    NpcKind.Della => "Did you notice the little one trying to stand? All four feet seemed to have different plans.",
-                    NpcKind.Clara => "When the light hit your crystal I saw the same fleck of gold that’s in my pendant. Come and see.",
-                    NpcKind.Mara => "That trader came back for supper. I’ve saved you a seat beside her.",
-                    NpcKind.Owen => "Saw the lamps all the way from the market this morning. We had a full house.",
-                    NpcKind.Tess => "I planted your clipping across the pond. Now there are two beds.",
-                    NpcKind.Ben => "Owen’s already sending his guests along the route you marked.",
-                    _ => "The crew came home together. That’s the part I’ll remember about you."
-                });
-            if (turn == 1)
-                return NpcResult.Yes(kind switch
-                {
-                    NpcKind.Nell => "Hold a glowwick up when you hear trouble. Even a Veilpaw will turn tail. Just keep the wick dry.",
-                    NpcKind.Bram => "Got a guard with a split seam? Hold it up and bring me a piece of the stuff it’s made of.",
-                    NpcKind.Iri => "The steps are on the east side of the yard. Keep an eye on the middle number on your map as you go down.",
-                    NpcKind.Della => "If a Chimehorn calls at night, look where it’s facing. I trust those ears more than my own.",
-                    NpcKind.Clara => "Fire two measures of pale sand in a clay kiln for two glass shards. Take one to compare with the old work at the yard.",
-                    NpcKind.Mara => "Ask me what I’ve heard. I check each rumor before it goes on the board.",
-                    NpcKind.Owen => "The window light stays on. The spare bedroll is yours if you need a rest.",
-                    NpcKind.Tess => "Check for still water. A cutting will wait for the current to settle.",
-                    NpcKind.Ben => "Mark the bank first. A pretty view won’t help you climb a sheer wall.",
-                    _ => "When a Dunewheel goes still, step aside. It can change its mind right up until it starts rolling."
-                });
-            if (turn == 2)
-                return NpcResult.Yes(kind switch
-                {
-                    NpcKind.Nell => "Kate came in soaked to the boots at dawn. Still insisted she’d found a shortcut.",
-                    NpcKind.Bram => "Iri wants a kiln he can carry. I told him to draw me a road I can fold up first.",
-                    NpcKind.Iri => "I drew a perfect map of Mossroot once. Then Della pointed out I’d missed her entire garden.",
-                    NpcKind.Della => "Clara says I talk to my plants. Well, she talks to molten glass. At least mine have ears of grain.",
-                    NpcKind.Clara => "I made Della a vase for a single stem. She found a flower so tall we had to put it on the floor.",
-                    NpcKind.Mara => "Iri sketched the whole inn on a napkin. Didn’t leave room for the kitchen.",
-                    NpcKind.Owen => "Mara could tell you the name of every traveler here. I just remember their breakfasts.",
-                    NpcKind.Tess => "Della calls them underwater flowers. Try telling that to a hungry terrapin.",
-                    NpcKind.Ben => "I built that pier twice. First time, the river had other plans.",
-                    _ => "Nell thinks my shortcut crosses a stream. It does. Most days you can jump it."
-                });
-            bool close = state.Standing >= Bond.CloseFriend;
-            return NpcResult.Yes(kind switch
-            {
-                NpcKind.Nell => close ? "Bram still leaves a lamp in the window for me. Some nights I take the long way just to see it." :
-                    "Take a wick. Walk out to the last lit stone and look back. That’s how you know where to put the next one.",
-                NpcKind.Bram => close ? "My wife could hear a crack in glass from the next room. Clara does that too." :
-                    "A cold kiln still has a story. Follow the bricks and I’ll help you hear it.",
-                NpcKind.Iri => close ? "Kate says she pulled me out. My map got us both home. Call it a draw." :
-                    "A blank patch on my map is an invitation. Care to see what’s under this one?",
-                NpcKind.Della => close ? "Clara made that little lamp for our first walk. I’ve replaced the handle twice." :
-                    "Let them come to you. Bring grain for a tuftback and berries for a sailbill. Then come back tomorrow.",
-                NpcKind.Clara => close ? "Della knows every flower on the path. I know which ones she stops to smell." :
-                    "See the light in this pendant? My grandmother taught me to catch it in glass.",
-                NpcKind.Mara => close ? Confidence(kind) : "Save me a seat by the door. I like to know who’s coming in.",
-                NpcKind.Owen => close ? Confidence(kind) : "Wipe your boots and come in. There’s always room by the hearth.",
-                NpcKind.Tess => close ? Confidence(kind) : "Leave the crown when you trim. Tomorrow’s garden starts there.",
-                NpcKind.Ben => close ? Confidence(kind) : "Everyone plans how to get in the water. Plan how you’re getting out.",
-                _ => close ? "I’ll walk with you. If the crew falls behind, we turn back for them. Agreed?" :
-                    "I like a challenge. Take the lead up to the kiln and let’s see how you do."
-            });
+                return NpcResult.Yes(NpcLines.KateChallenge((day + turn / 2) % 3));
+            if (turn == 0 && p.Done(profile.Quest)) return NpcResult.Yes(NpcLines.QuestNews(kind));
+            if (turn == 1) return NpcResult.Yes(NpcLines.Tip(kind));
+            if (turn == 2) return NpcResult.Yes(NpcLines.Anecdote(kind));
+            if (state.Standing < Bond.CloseFriend) return NpcResult.Yes(NpcLines.Musing(kind));
+            // Mara, Owen, Tess and Ben answer closeness with their own confidence.
+            return NpcResult.Yes(kind is NpcKind.Mara or NpcKind.Owen or NpcKind.Tess or NpcKind.Ben
+                ? Confidence(kind) : NpcLines.Fondness(kind));
         }
     }
 }

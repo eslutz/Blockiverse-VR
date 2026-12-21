@@ -67,6 +67,10 @@ namespace Blockiverse.Npc
     [Serializable]
     public sealed class NpcRelationshipState
     {
+        // Days a resident waits for a promised delivery. NpcLines.Promise says
+        // "two days" aloud, and NpcLinesNumberTests holds the two together.
+        public const int PromiseDays = 2;
+
         public int trust, affection, respect, interest, jealousy;
         public NpcMood mood;
         public Courtship stage;
@@ -99,7 +103,7 @@ namespace Blockiverse.Npc
             ((agreement != Agreement.None) == (stage == Courtship.Partnership)) &&
             (!friendsOnly || stage <= Courtship.Friendship) &&
             (!givingSpace || met && !RespectedSpace) &&
-            grievances >= 0 && grievances <= 5 && promiseDue >= -1 && promiseDue <= day + 2 &&
+            grievances >= 0 && grievances <= 5 && promiseDue >= -1 && promiseDue <= day + PromiseDays &&
             lastDate >= -1 && lastDate <= day && lastAdvance >= -1 && lastAdvance <= day &&
             lastDay >= -1 && lastDay <= day && lastMood >= -1 && lastMood <= day &&
             lastApology >= -1 && lastApology <= day && experiences >= 0 && experiences <= 10000 &&

@@ -233,7 +233,7 @@ namespace Blockiverse.Gameplay
             }
             // Keep the speaker's root moving and seated pose while the line plays.
             if (!BlockiverseRuntimeState.IsGamePaused) actor.rig.Move(clock, Time.deltaTime);
-            actor.rig.Converse(speakerKind, viewer.transform.position, elapsed + speaker * 1.73f, elapsed,
+            actor.rig.Converse(speakerKind, viewer.transform.position, elapsed + NpcRig.PhaseOffset(speaker), elapsed,
                 expression, delivery, Mouth(delta), delta);
             Vector3 head = actor.rig.HeadPosition;
             if (dialogue != null && dialogue.clip != null)

@@ -66,6 +66,10 @@ namespace Blockiverse.Networking
             population.PlayerUsing = PlayerUsing;
             population.Damage += OnHostEncounterDamage;
             population.ProfileChanged += OnHostJournalChanged;
+            // Every one of the 128 profiles belongs to someone connected right now, so this player
+            // gets no journal until someone leaves. Rare enough to be worth a line in the host log.
+            population.ProfileRefused += key => Core.BlockiverseLog.Warning(Core.BlockiverseLogCategory.Networking,
+                $"Resident profiles are full ({NpcSimulation.MaxProfiles}, all connected); {key} has no journal until a player leaves.");
             population.Drop += OnHostEncounterDrop;
             population.RestoreKiln = RestoreKiln;
             population.OpenEntrance = OpenSettlementEntrance;

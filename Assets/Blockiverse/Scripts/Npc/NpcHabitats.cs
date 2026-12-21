@@ -16,6 +16,21 @@ namespace Blockiverse.Npc
         bool Dusk => phase >= .45f && phase <= .64f;
         TerrainBiome Biome(BlockPosition p) => (TerrainBiome)biomes.BiomeIndexAt(p.X, p.Z);
 
+        public const int WildlifeBaseCap = 12, WildlifePerExtraPlayer = 6, WildlifeMaxCap = 30;
+
+        // The world-wide cap on roaming wild animals. One player keeps the original
+        // 12; each further connected player adds 6, so a second player's bubble is
+        // not starved by the first. It stops at 30 (four players): 20 residents,
+        // the pasture pair, 8 hostiles and 8 pets still leave headroom under the
+        // 64-actor limit, which SpawnWildlife also enforces separately.
+        public static int WildlifeCap(int connectedPlayers) =>
+            Math.Min(WildlifeMaxCap, WildlifeBaseCap + WildlifePerExtraPlayer * Math.Max(0, connectedPlayers - 1));
+
+        // The pasture pair and animals someone is feeding stay active far from
+        // every player, so they never count against the roaming cap.
+        public static bool CountsTowardWildlifeCap(NpcActor a) =>
+            a.kind.Animal() && !a.Tamed && !a.pasture && a.feeds == 0;
+
         // Reserve headroom for the first hostile and for pending births. Select
         // one habitat per opportunity, with a cap per family in a busy area.
         void SpawnWildlife(NpcPlayer player)
@@ -24,14 +39,15 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (!a.kind.Animal() || a.Tamed) continue;
-                count++;
+                if (CountsTowardWildlifeCap(a)) count++;
+                // The local caps still see every untamed animal near this player.
                 if (Distance2(a.Feet, player.Feet) >= NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
                 near++;
                 if (a.kind.Motion() is NpcMotion.Walk or NpcMotion.Shorebird) ground++;
                 else if (a.kind.Motion() == NpcMotion.Fly) sky++;
                 else water++;
             }
-            int room = Math.Min(Math.Min(12 - count, 6 - near), NpcCatalog.MaxActors - actors.Count -
+            int room = Math.Min(Math.Min(WildlifeCap(players.Count) - count, 6 - near), NpcCatalog.MaxActors - actors.Count -
                 (CountPets(true) - CountPets(false)) - 2);
             if (room <= 0) return;
             int first = (int)(now / 40 % 3);

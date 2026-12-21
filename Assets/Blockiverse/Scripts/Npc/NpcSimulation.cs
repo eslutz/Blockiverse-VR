@@ -151,14 +151,92 @@ namespace Blockiverse.Npc
             return save;
         }
 
+        public const int MaxProfiles = 128;
+        bool profileCapReported;
+
+        // Raised once when a new player cannot get a profile because every one of
+        // the MaxProfiles records belongs to a connected player. The argument is
+        // the refused key. The simulation is engine-free, so the host logs it.
+        // It is raised again only after a slot has been freed in between.
+        public event Action<string> ProfileRefused;
+
         public NpcProfile Profile(string key)
         {
             if (string.IsNullOrWhiteSpace(key) || key.Length > 128) return null;
             if (profiles.TryGetValue(key, out var p)) return p;
-            if (profiles.Count >= 128) return null;
-            p = new NpcProfile { key = key, safeUntil = now + 200 };
+            if (profiles.Count >= MaxProfiles && !EvictStaleProfile())
+            {
+                if (!profileCapReported)
+                {
+                    profileCapReported = true;
+                    ProfileRefused?.Invoke(key);
+                }
+                return null;
+            }
+            p = new NpcProfile { key = key, safeUntil = now + 200, lastSeenTick = now };
             profiles.Add(key, p);
             return p;
+        }
+
+        // At the cap, drop the profile seen least recently among players who are
+        // not in the current observations. Ties go to the ordinally smallest key,
+        // so the choice never depends on dictionary order.
+        bool EvictStaleProfile()
+        {
+            NpcProfile oldest = null;
+            foreach (var p in profiles.Values)
+            {
+                if (FindPlayer(p.key, out _)) continue;
+                if (oldest == null || p.lastSeenTick < oldest.lastSeenTick ||
+                    p.lastSeenTick == oldest.lastSeenTick && string.CompareOrdinal(p.key, oldest.key) < 0)
+                    oldest = p;
+            }
+            return oldest != null && Forget(oldest.key);
+        }
+
+        // Drops a player's profile and every reference the simulation holds to
+        // that key, so the next Save() still validates. Animals in the player's
+        // care are released to the wild, an escort ends, hostiles lose the
+        // target, visits and conversations end, and a Brook Ribbon bed keeps
+        // growing with no planter on record.
+        public bool Forget(string key)
+        {
+            if (key == null || !profiles.TryGetValue(key, out var profile)) return false;
+            CancelVisit(profile);
+            if (visitor == key) visitor = null;
+            profiles.Remove(key);
+            noise.Remove(key);
+            noiseExpiry.Remove(key);
+            foreach (var a in actors)
+            {
+                if (a.owner == key)
+                {
+                    a.owner = null;
+                    a.following = false;
+                    a.stay = false;
+                    // An unowned actor has no feeds, and an untamed animal
+                    // cannot be young or expecting (NpcSave.TryValidate).
+                    a.feeds = 0;
+                    a.young = false;
+                    a.dueDay = -1;
+                }
+                if (a.target == key)
+                {
+                    a.target = null;
+                    a.warningEnd = 0;
+                }
+                if (a.activityPlayer == key)
+                {
+                    a.activityPlayer = null;
+                    a.activityUntil = 0;
+                    a.activity = default;
+                }
+                if (a.talkingTo == key) a.talkingTo = null;
+            }
+            foreach (var bed in beds.Values)
+                if (bed.plantedBy == key) bed.plantedBy = null;
+            profileCapReported = false;
+            return true;
         }
 
         public void Protect(string key)
@@ -226,7 +304,11 @@ namespace Blockiverse.Npc
             {
                 var player = players[i];
                 occupied.Add(player.Feet);
-                if (Profile(player.Key) is { } p) Observe(player, p);
+                if (Profile(player.Key) is { } p)
+                {
+                    p.lastSeenTick = now;
+                    Observe(player, p);
+                }
             }
 
             roads?.BeginRoadTick(now, occupied);

@@ -19,6 +19,14 @@ namespace Blockiverse.Gameplay
             public float gain;
         }
 
+        // Presentation radii in metres, shared with NpcWorldPresenter. A cue's
+        // emitter fades out at the same distance the presenter stops
+        // triggering it, so the two must not drift apart.
+        public const float WorkRange = 12, CallRange = 17, WarningRange = 22, FootfallRange = 10;
+
+        public static float ReactionRange(NpcKind kind, NpcAction action) =>
+            kind.Worker() ? WorkRange : kind.Hostile() || action == NpcAction.Warn ? WarningRange : CallRange;
+
         public const int WorkTakes = 3;
         readonly System.Random workRandom = new();
         readonly int[] lastWork = new int[NpcCatalog.SpeciesCount];
@@ -147,7 +155,7 @@ namespace Blockiverse.Gameplay
             voice.Stop();
             voice.transform.position = position;
             voice.priority = urgent ? 64 : 155;
-            voice.maxDistance = urgent ? 22 : cue is Cue.Work or Cue.Startle ? 12 : 17;
+            voice.maxDistance = urgent ? WarningRange : cue is Cue.Work or Cue.Startle ? WorkRange : CallRange;
             voice.volume = volume * emitter.gain;
             voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
             voice.clip = clip;
@@ -198,7 +206,7 @@ namespace Blockiverse.Gameplay
             var voice = emitter.source;
             voice.transform.position = foot;
             voice.priority = 185;
-            voice.maxDistance = 10;
+            voice.maxDistance = FootfallRange;
             voice.volume = volume * emitter.gain;
             voice.pitch = Mathf.Lerp(1.61f, 1.03f, size) + ((int)(Time.time * 23) % 5 - 2) * .033f;
             voice.clip = clip;

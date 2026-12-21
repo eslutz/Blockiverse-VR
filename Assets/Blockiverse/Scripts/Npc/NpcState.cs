@@ -92,6 +92,9 @@ namespace Blockiverse.Npc
         public int bodySlot = -1;
         public int expeditionDay = -1;
         public long safeUntil, nextStrike, rescuedAt;
+        // The last tick this player was observed. Picks which disconnected
+        // profile to evict at the cap. Optional in v1: older saves load it as 0.
+        public long lastSeenTick;
         public int homeX, homeY, homeZ;
         public int trailProgress;
 
@@ -243,7 +246,7 @@ namespace Blockiverse.Npc
         public bool TryValidate(WorldBounds bounds, out string reason)
         {
             reason = null;
-            if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > 128 ||
+            if (!GardenPlot.Valid(gardens, bounds) || actors == null || actors.Length > NpcCatalog.MaxActors || players == null || players.Length > NpcSimulation.MaxProfiles ||
                 day < 0 || day > 10000000 || nextId <= 0 || nextId > int.MaxValue - NpcCatalog.MaxActors ||
                 !(phase >= 0 && phase < 1) || nextSpawn < 0) return Fail(out reason, "invalid header, caps or garden plots");
             var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -255,12 +258,14 @@ namespace Blockiverse.Npc
                     p.bodySlot < -1 || p.bodySlot >= Inventory.DefaultSlotCount ||
                     !NpcCatalog.ValidDiscovery(p.seen) || ((p.accepted | p.objectives) & ~NpcCatalog.QuestMask) != 0 ||
                     (p.completed & ~p.accepted) != 0 || !bounds.WithinLimit(p.Home) || p.expeditionDay < -1 || p.expeditionDay > day ||
-                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
+                    p.safeUntil < 0 || p.nextStrike < 0 || p.rescuedAt < 0 || p.lastSeenTick < 0 || (p.trailProgress & ~3) != 0) return Fail(out reason, $"invalid player profile {p?.key}");
             }
             foreach (var bed in gardens)
             {
                 bool recordsPlanter = !bed.wild && bed.kind == GardenKind.BrookRibbon;
-                if (recordsPlanter ? !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return Fail(out reason, "a garden records an unknown planter");
+                // A planted Brook Ribbon names a known planter, or none once
+                // NpcSimulation.Forget has dropped that player's profile.
+                if (recordsPlanter ? !string.IsNullOrEmpty(bed.plantedBy) && !keys.Contains(bed.plantedBy) : !string.IsNullOrEmpty(bed.plantedBy)) return Fail(out reason, "a garden records an unknown planter");
             }
             var ids = new HashSet<int>();
             int cast = 0, hostiles = 0, pets = 0, pasture = 0;

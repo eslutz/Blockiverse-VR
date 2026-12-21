@@ -1,6 +1,10 @@
 # Blockiverse VR project memory
 
-Updated 2026-12-18 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+Updated 2026-12-20 UTC. Date material updates. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
+
+## Streamed worlds (2026-12-20)
+
+[ADR 0013](docs/adr/0013-streamed-worlds.md) shipped on `feature/npc-phase1`: a fixed 384 × 384 core plus frontier columns streamed around every player to ±8,192 blocks. The World Size selector is gone. Read blocks with `world.Contains`, gate sims with `world.Simulates`, validate saved or wire positions with `Bounds.WithinLimit`. The host alone simulates the frontier and broadcasts its changes. Not yet checked on a headset: streaming cost and the look of the 160 m loaded edge. The late-join snapshot still sends every changed block, and only the core has towns.
 
 ## Living settlements (2026-12-18)
 
@@ -25,7 +29,7 @@ play. An invitation expires on reload. Only completed milestones are persisted.
 Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
-Use a fresh Small Survival seed 6401. Clients and servers need matching versions
+Use a fresh Survival world, seed 6401 (every new world now has the 384-block core). Clients and servers need matching versions
 and protocol 9. Residents use host voxel routing only; the Behavior graph and NavMesh trial were removed on 2026-12-20.
 
 Ordinary Alpha uses authored Talk and Ask. No microphone, learned notes or

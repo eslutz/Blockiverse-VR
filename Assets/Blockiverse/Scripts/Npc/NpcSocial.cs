@@ -107,7 +107,7 @@ namespace Blockiverse.Npc
                 case NpcRequest.Promise:
                     if (state.promiseDue >= 0 || state.Experienced(Deed.PromiseKept, day) ||
                         state.Experienced(Deed.PromiseBroken, day)) return NpcResult.No(NpcLines.OnePromise(kind));
-                    state.promiseDue = day + 2;
+                    state.promiseDue = day + NpcRelationshipState.PromiseDays;
                     return NpcResult.Yes(NpcLines.Promise(kind));
                 case NpcRequest.Deliver:
                     if (state.promiseDue < day) return NpcResult.No(NpcLines.NothingDue(kind));
