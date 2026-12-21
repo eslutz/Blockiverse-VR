@@ -89,7 +89,7 @@ namespace Blockiverse.UI
             var eye = viewer.transform.position;
             var from = new BlockPosition(Mathf.FloorToInt(eye.x), Mathf.FloorToInt(eye.y), Mathf.FloorToInt(eye.z));
             var to = NpcNavigation.Offset(near.InteractionCell, 0, 1, 0);
-            if (NpcNavigation.Distance2(from, to) > NpcCatalog.Reach * NpcCatalog.Reach ||
+            if (!NpcReach.Within(NpcReach.FeetFromEye(from), near.InteractionCell) ||
                 !NpcNavigation.Clear(world.World, world.Registry, from, to)) return;
 
             // Re-query at selection time. No trade, quest, relationship or other RPC.

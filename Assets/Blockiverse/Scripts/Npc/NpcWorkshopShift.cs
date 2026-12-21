@@ -31,6 +31,7 @@ namespace Blockiverse.Npc
         public const string Sleep = "sleep";
         public const string Meal = "meal";
         public const string OutputFull = "output_full";
+        public const string Greeting = "greeting";
     }
 
     public sealed partial class NpcSimulation
@@ -165,17 +166,18 @@ namespace Blockiverse.Npc
             }
             if (a.kind == K.Nell && job.Completed == 0 && !job.CheckedPath && !job.SkipInspection && phase < .18f)
                 return CheckPath(a);
-            if (StationInUse?.Invoke(target) == true || ResidentUsing(target))
-                return PauseJob(a, DutyReason.WorkstationOccupied, target);
-            if (world.GetBlock(target) != post.Block ||
+            string blocker = StationInUse?.Invoke(target) == true || ResidentUsing(target) ? DutyReason.WorkstationOccupied :
+                world.GetBlock(target) != post.Block ||
                 a.kind == K.Clara && !HasFixture(S.CoolingShelf) ||
                 a.kind == K.Bram && !HasFixture(S.Repairs) ||
                 a.kind is K.Mara or K.Owen && !HasFixture(S.Pantry) ||
                 a.kind == K.Baker && !HasFixture(S.Mill) ||
                 a.kind == K.Porter && !HasFixture(S.LoadingTable) ||
-                a.kind == K.Nell && !HasFixture(S.WickRack))
-                return PauseJob(a, DutyReason.FixtureMissing, target);
-            if (!job.Equipped()) return PauseJob(a, DutyReason.SuppliesMissing, target);
+                a.kind == K.Nell && !HasFixture(S.WickRack) ? DutyReason.FixtureMissing :
+                !job.Equipped() ? DutyReason.SuppliesMissing : null;
+            // Workers fall back to their rounds at once. A named resident walks to
+            // the station first, so the wait reads clearly beside it.
+            if (blocker != null && a.kind.Worker()) return PauseJob(a, blocker, target);
 
             // Approach from a walkable side without ever teleporting into
             // a walled-off workshop, even if nobody is watching.
@@ -239,6 +241,7 @@ namespace Blockiverse.Npc
                 return true;
             }
 
+            if (blocker != null) return PauseJob(a, blocker, target);
             StationProximity.TryGetStationForBlock(post.Block, out var station);
             int elapsed = a.action == NpcAction.Work && job.LastWork >= 0
                 ? (int)Math.Min(64L, now - job.LastWork) : 0;

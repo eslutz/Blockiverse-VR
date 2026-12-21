@@ -20,7 +20,8 @@ namespace Blockiverse.Npc
     public enum NpcAction : byte
     {
         Idle, Walk, Talk, Work, Rest, Graze, Follow, Dig, Warn, Watch, Stalk,
-        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate, Sit, Sleep
+        Telegraph, Strike, Recover, Hesitate, Recoil, Retreat, Cower, Guard, Guide, Celebrate, Sit, Sleep,
+        Eat, Carry, Wave, Sweep, Fish, Play, Point, Read, Last = Read
     }
 
     public enum NpcRequest : byte
@@ -99,6 +100,8 @@ namespace Blockiverse.Npc
         public const int DarkRecovery = 2 * WorldConstants.TicksPerSecond;
         public const int AttackWarning = 16;
         public const float Reach = 3f;
+        // The meeting card stays open to here, so a ray selection at the edge of Reach does not flicker.
+        public const float PresenceRadius = 4f;
 
         static readonly NpcDefinition[] Entries =
         {

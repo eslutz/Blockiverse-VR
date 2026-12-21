@@ -242,7 +242,7 @@ namespace Blockiverse.Npc
             s.SetMood(NpcMood.Uneasy, day);
             if (s.agreement == Agreement.Exclusive)
             {
-                s.Apply(observer, Deed.PromiseBroken, day);
+                s.BreakAgreement(observer, day);
                 s.agreement = Agreement.None;
                 s.stage = Courtship.Dating;
             }

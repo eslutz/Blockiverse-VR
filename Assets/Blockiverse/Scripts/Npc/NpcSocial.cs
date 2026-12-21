@@ -123,7 +123,9 @@ namespace Blockiverse.Npc
                         state.favor = true;
                         return NpcResult.Yes(NpcLines.Favor(kind), true);
                     }
-                    return NpcResult.Yes(Confidence(kind));
+                    // Sharing a confidence is the deed Ben values most.
+                    state.Apply(kind, Deed.Confidence, day);
+                    return NpcResult.Yes(Confidence(kind), true);
             }
             return Romance(actor, player, p, request);
         }

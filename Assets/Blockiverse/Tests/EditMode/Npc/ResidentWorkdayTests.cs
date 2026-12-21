@@ -85,6 +85,13 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(events, Does.Contain(reason), $"Nell stopped at {nell.Feet} with {nell.action}.");
         }
 
+        // A batch takes NpcWorkshop.WorkTicks of work after it starts.
+        void Finish(int limit = 900)
+        {
+            int start = nell.Copy().workshop.completed;
+            for (int i = 0; i < limit && nell.Copy().workshop.completed == start; i += NpcSimulation.Period) Advance();
+        }
+
         void BlockDoors(bool all, bool reopen = false)
         {
             for (int x = -4; x <= 4; x++)
@@ -106,6 +113,7 @@ namespace Blockiverse.Tests.EditMode
             thresholds.Clear();
             BlockDoors(false);
             Until("work");
+            Finish();
             Assert.That(events.Count(e => e == "entrance_blocked"), Is.EqualTo(1));
             Assert.That(events, Does.Contain("alternate_route"));
             Assert.That(thresholds.Count, Is.EqualTo(1));
@@ -126,6 +134,7 @@ namespace Blockiverse.Tests.EditMode
             Dawn(6401);
             thresholds.Clear();
             Until("work");
+            Finish();
             Assert.That(events, Does.Contain("to_station"));
             Assert.That(events, Does.Not.Contain("alternate_route"));
             Assert.That(thresholds.Single().Z, Is.EqualTo(camp.Z - 2));
@@ -171,7 +180,8 @@ namespace Blockiverse.Tests.EditMode
             for (int t = 0; t < 100; t += NpcSimulation.Period) Advance();
             Assert.That(events.Count(e => e == "workstation_occupied"), Is.EqualTo(1));
             Assert.That(nell.Copy().workshop.completed, Is.Zero);
-            sim.ListenTo(nell.id, visitors[0].Feet);
+            // She now waits beside the occupied station, so speak to her there.
+            sim.ListenTo(nell.id, Offset(nell.Feet, 1, 0, 0));
             Advance();
             Assert.That(nell.action, Is.EqualTo(NpcAction.Talk));
             sim.StationInUse = null;
@@ -180,6 +190,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(nell.Copy().workshop.completed, Is.Zero);
             sim.Storm = false;
             Until("work");
+            Finish();
             Assert.That(nell.Copy().workshop.completed, Is.EqualTo(1));
             Assert.That(events.Count(e => e == "check_lights"), Is.EqualTo(1));
         }

@@ -255,7 +255,8 @@ namespace Blockiverse.Npc
                 bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
-                bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null);
+                bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null) ||
+                    a.Tamed && a.following;
                 a.nextDecision = now + (near || travelling ? Period : 40 + a.id % 20);
                 if (a.kind.Motion() is not (NpcMotion.Walk or NpcMotion.Shorebird))
                 {

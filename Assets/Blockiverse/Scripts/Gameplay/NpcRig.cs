@@ -141,7 +141,7 @@ namespace Blockiverse.Gameplay
                     float beats = next.Kind == NpcKind.QuartzwingMoth ? 1 : .4f;
                     moveTime = beats * (Mathf.Abs(to.x - from.x) > .65f && Mathf.Abs(to.z - from.z) > .65f ? 1.5f : 1);
                 }
-                else if (next.Action == NpcAction.Walk)
+                else if (next.Action is NpcAction.Walk or NpcAction.Carry)
                     moveTime = next.Kind switch
                     {
                         NpcKind.Tuftback => 1, NpcKind.Sailbill => .8f,
@@ -267,6 +267,7 @@ namespace Blockiverse.Gameplay
                     joints[(int)Joint.Eyes].localScale = new Vector3(1, .04f, 1);
                 }
             }
+            PoseActivity(action, time, age, walking);
         }
     }
 }

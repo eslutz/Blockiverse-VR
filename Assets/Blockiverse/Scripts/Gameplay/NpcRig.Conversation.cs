@@ -95,9 +95,11 @@ namespace Blockiverse.Gameplay
         {
             Vector3 aim = listener - HeadPosition;
             Vector3 flat = new Vector3(aim.x, 0, aim.z);
-            if (flat.sqrMagnitude > .01f)
+            // Seated and sleeping speakers keep the furniture's orientation.
+            bool seated = view.Action is NpcAction.Sit or NpcAction.Sleep;
+            if (flat.sqrMagnitude > .01f && !seated)
                 Root.rotation = Quaternion.RotateTowards(Root.rotation, Quaternion.LookRotation(flat), 200 * delta);
-            Pose(kind, gesture == "still" ? NpcAction.Idle : NpcAction.Talk, time, age, false);
+            Pose(kind, seated ? view.Action : gesture == "still" ? NpcAction.Idle : NpcAction.Talk, time, age, false);
             var local = Root.InverseTransformDirection(aim);
             float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -31, 31);
             float pitch = Mathf.Clamp(-Mathf.Atan2(local.y, flat.magnitude) * Mathf.Rad2Deg, -16, 18);

@@ -55,6 +55,28 @@ On each resident decision tick the host first requests a break, then a shift. Wh
 
 Residents finish the journey home before choosing a bed. Most sleep from phase 0.62 until morning. Mara and Owen work late, the lamptender closes after dusk and Kate keeps watch. Short breaks at 0.35–0.39 and 0.414–0.44 let people sit at a table. A worker may approach a bench, stool, bedroll or wooden bed near their route regardless of who built it. The approach must be walkable, the whole fixture clear and neither player nor resident already using it. Reserve the guest bedroll for the inn guest. Removing furniture cancels the claim. An inaccessible choice is retried after another route has had a chance.
 
+### Day plans and activities
+
+The day has named windows: night (0.62–0.05), dawn (0.05–0.09), morning (0.09–0.25), midday (0.25–0.35), afternoon (0.35–0.44) and evening (0.44–0.62). The routine still decides where each person goes. Once they arrive, the day plan in `NpcActivities` decides what they do there, for the rest of that window:
+
+| Window | Activities |
+| --- | --- |
+| Dawn | Stretch |
+| Morning | Sweep the step (Della, Clara, Mara, Owen, caretaker, baker), study a map (Iri, archivist), point out the way (Nell, Iri, Ben) |
+| Midday | Lunch, or talk with someone nearby |
+| Afternoon | Fish facing water (Ben, Tess, netmender, pondkeeper), read (Iri, Mara, archivist, salvager), chat |
+| Evening | Play a flute (Owen, Bram, Ben, artisan), cheer, talk |
+
+The choice is a pure function of the world seed, the day, the actor and the window, weighted per entry. Outdoor entries are skipped in rain. An entry whose place cannot be found, such as fishing with no water within three blocks, is skipped. Kate keeps her patrol. The evening couple keeps its own conversation. Porters and bakers carry a crate between buildings in dry daylight.
+
+Players see the actions Eat, Carry, Wave, Sweep, Fish, Play, Point and Read, with original props built from simple shapes.
+
+Residents react to players. A resident turns toward a player within four blocks in clear view, and waves once a day to a player they count as a friend. They turn and watch toward fresh digging or building within twelve blocks. After a Talk, a resident keeps facing that player while they stay within reach in clear view, for up to a minute. A threat or a storm ends the conversation at once. A threat also interrupts a visit without cancelling it.
+
+Station work takes time. Each batch needs about 20 seconds (400 ticks) of work at the station, and its materials are spent only when it finishes. The kiln keeps its recipe's firing time. A resident whose station is occupied, missing a fixture or short of supplies walks to it first and waits beside it. Workers return to their rounds.
+
+Grazing, digging, resting and cowering animals keep watching for predators and noise. A following pet that falls more than 24 blocks behind, or is stuck, rejoins its owner from a cell nobody is facing.
+
 The adjacent standing cell stays available to the occupant. A single byte records the relative seat or pillow and optional table or shelf. If there is no surface, a clear standing cell can hold the prop. The importer separates each original hand object using the ranges from `python scripts/art/living/grips.py`. Rebuild that index when changing a character's topology. The pooled character returns the same object to the wrist on standing. Personal effects cannot become inventory loot.
 
 At night a player can use a free bed. Each client has one claim. Living, fully joined Survival players count, including a playing host and idle players. Loading players, the dedicated server process and those awaiting respawn do not count. A disconnect releases the claim. Once everyone is sleeping the host advances up to 96 ordinary world ticks at a time, waits for the other peers to replay the range and confirms the clock and weather at the end. Standing, taking damage, losing a bed, flooding or another active player joining stops further advances until the conditions hold again. Only check-in with Owen changes the inn respawn preference.

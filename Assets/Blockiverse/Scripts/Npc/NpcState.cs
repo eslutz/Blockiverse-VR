@@ -111,7 +111,7 @@ namespace Blockiverse.Npc
             replies ??= new byte[NpcCatalog.PeopleCount];
             int i = kind.ProfileIndex();
             int value = replies[i];
-            replies[i] = (byte)((value + 1) % 3);
+            replies[i] = (byte)((value + 1) % 4);
             return value;
         }
 
@@ -159,7 +159,12 @@ namespace Blockiverse.Npc
         [NonSerialized] public long guardResumeTick;
         // How long a Talk pose holds after a conversation. Separate from restUntil,
         // which is Kate's post-escort cooldown and is saved.
-        [NonSerialized] public long talkUntil;
+        [NonSerialized] public long talkUntil, talkStarted;
+        [NonSerialized] public string talkingTo;
+        // Day-plan activity, chosen once per slot. Never saved: a restored actor chooses again.
+        [NonSerialized] public int pastime = -1, pastimeDay = -1, wavedDay = -1;
+        [NonSerialized] public byte pastimeSlot = 255;
+        [NonSerialized] public long pastimeUntil, idleUntil;
         [NonSerialized] public string target, activityPlayer;
         [NonSerialized] public long activityUntil;
         [NonSerialized] public NpcRequest activity;
@@ -193,7 +198,8 @@ namespace Blockiverse.Npc
             actor.activityUntil = 0;
             actor.activity = default;
             actor.nextMove = actor.nextDecision = actor.warningEnd = actor.memoryUntil = 0;
-            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.talkUntil = actor.stuck = 0;
+            actor.nextCall = actor.guardResumeTick = actor.lastMoved = actor.talkUntil = actor.talkStarted = actor.stuck = 0;
+            actor.talkingTo = null;
             actor.darkSince = -1;
             actor.intent = actor.lastSeen = default;
             actor.failedPlace = default;
@@ -261,7 +267,7 @@ namespace Blockiverse.Npc
             foreach (var a in actors)
             {
                 if (a == null || a.id < 1 || a.id >= nextId || !ids.Add(a.id) ||
-                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Sleep ||
+                    (int)a.kind >= NpcCatalog.SpeciesCount || a.action > NpcAction.Last ||
                     !RestPlace.Valid(a.furniture, a.kind) ||
                     !a.workshop.Valid(a.kind, day) ||
                     !bounds.Contains(a.Feet) || !bounds.Contains(a.Home) || a.facing > 7 || a.variant >= a.kind.AppearanceCount() ||

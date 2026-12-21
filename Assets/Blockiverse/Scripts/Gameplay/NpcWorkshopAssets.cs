@@ -9,6 +9,13 @@ namespace Blockiverse.Gameplay
     {
         internal Mesh mallet, tongs, pane;
         internal Material palette;
+        readonly System.Collections.Generic.Dictionary<Blockiverse.Npc.NpcAction, Mesh> props = new();
+
+        internal Mesh Prop(Blockiverse.Npc.NpcAction action, System.Func<Blockiverse.Npc.NpcAction, Mesh> build)
+        {
+            if (!props.TryGetValue(action, out var mesh) || mesh == null) props[action] = mesh = build(action);
+            return mesh;
+        }
 
         void OnDestroy() => Release();
 
@@ -19,6 +26,8 @@ namespace Blockiverse.Gameplay
             Dispose(tongs);
             Dispose(pane);
             mallet = tongs = pane = null;
+            foreach (var mesh in props.Values) Dispose(mesh);
+            props.Clear();
             palette = null;
 
             static void Dispose(Object asset)

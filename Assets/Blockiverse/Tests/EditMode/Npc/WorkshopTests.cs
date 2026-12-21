@@ -231,7 +231,9 @@ namespace Blockiverse.Tests.EditMode
             Run(80, .15f);
             Assert.That(Job(K.Bram).completed, Is.Zero);
             world.SetBlock(bench, B.MendBench);
-            Run(32, .15f);
+            // A batch takes NpcWorkshop.WorkTicks of hands-on time. Stop as it finishes,
+            // while Bram is still at the bench.
+            for (int t = 0; t < 600 && Job(K.Bram).completed == 0; t += NpcSimulation.Period) Run(NpcSimulation.Period, .15f);
             Assert.That(Job(K.Bram).completed, Is.EqualTo(1));
             Assert.That(View(K.Bram).AtWorkshop, Is.True);
             Assert.That(Count(Job(K.Bram), I.FlintyShingle), Is.EqualTo(1));

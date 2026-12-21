@@ -378,7 +378,9 @@ namespace Blockiverse.Tests.EditMode
             var profile = simulation.Profile(Owner);
             Assert.That(profile.Feelings(kind).trust, Is.Zero);
             profile.accepted = profile.objectives = profile.completed = 1 << (int)kind;
-            Assert.That(lines, Does.Not.Contain(simulation.Request(Local(), 1, NpcRequest.Talk).Line));
+            // Four turns: the fourth closes the cycle, and the next opens with the quest news.
+            var after = Enumerable.Range(0, 2).Select(i => simulation.Request(Local(), 1, NpcRequest.Talk).Line).ToList();
+            Assert.That(after.Except(lines), Is.Not.Empty);
         }
 
         [Test]

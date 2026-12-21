@@ -155,7 +155,10 @@ namespace Blockiverse.Npc
             if (a.Feet != goal)
             {
                 if (Distance2(a.Feet, goal) > 16 && Commute(a, goal)) return;
-                if (!Move(a, goal, NpcAction.Walk, fleeing ? 8 : 12))
+                // Porters and bakers carry their goods between buildings in daylight.
+                var gait = !fleeing && !Wet && a.kind is K.Porter or K.Baker && task.Action != NpcAction.Rest
+                    ? NpcAction.Carry : NpcAction.Walk;
+                if (!Move(a, goal, gait, fleeing ? 8 : 12))
                 {
                     a.action = fleeing ? NpcAction.Warn : NpcAction.Watch;
                     a.facing = (byte)Facing(a.Feet, goal, a.facing);
@@ -167,7 +170,11 @@ namespace Blockiverse.Npc
             a.action = task.Action;
             a.facing = (byte)Facing(a.Feet, task.Focus, a.facing);
             a.nextMove = now + 20 + a.id % 9;
-            if (!task.Colleague.HasValue) return;
+            if (!task.Colleague.HasValue)
+            {
+                if (task.Action == NpcAction.Watch && !fleeing) Pastime(a, goal);
+                return;
+            }
             foreach (var other in actors)
             {
                 if (other.kind != task.Colleague || Distance2(other.Feet, a.Feet) > 9 ||

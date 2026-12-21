@@ -207,7 +207,7 @@ namespace Blockiverse.Networking
                 r.ReadByteSafe(out byte furniture);
                 var feet = new BlockPosition(x, y, z);
                 if (id <= 0 || !npcIds.Add(id) || !world.Bounds.Contains(feet) || kind >= NpcCatalog.SpeciesCount ||
-                    action > (int)NpcAction.Sleep || !RestPlace.Valid(furniture, (NpcKind)kind) ||
+                    action > (int)NpcAction.Last || !RestPlace.Valid(furniture, (NpcKind)kind) ||
                     facing > 7 || variant >= ((NpcKind)kind).AppearanceCount() || hp > NpcCatalog.Get((NpcKind)kind).Health ||
                     !NpcView.ValidWorkFlags((NpcKind)kind, (NpcAction)action, flags))
                 {

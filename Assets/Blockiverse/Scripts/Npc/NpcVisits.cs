@@ -269,6 +269,13 @@ namespace Blockiverse.Npc
                 return false;
             }
             if (now < member.nextMove) return true;
+            // A threat interrupts the moment without cancelling the visit.
+            if (Threatened(member))
+            {
+                member.action = NpcAction.Warn;
+                member.nextMove = now + 8;
+                return true;
+            }
             var visit = profile.visit;
             if (visit.Includes(member.kind))
             {

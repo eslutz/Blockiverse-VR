@@ -75,9 +75,11 @@ namespace Blockiverse.Npc
                 a.facing = (byte)Facing(a.Feet, attention, a.facing);
                 return;
             }
-            if (a.action == NpcAction.Talk && a.talkUntil > now) return;
+            if (a.action == NpcAction.Talk && HoldConversation(a)) return;
             if (VisitRoutine(a, near)) return;
             if (a.kind == NpcKind.Kate && Patrol(a)) return;
+            // Look toward a player digging or building nearby, between decisions too.
+            if (a.action != NpcAction.Walk && a.furniture == 0) NoticeNoise(a);
             if (now < a.nextMove) return;
             bool evening = GardenHours(phase);
             bool rest = RestHours(phase);
@@ -137,17 +139,11 @@ namespace Blockiverse.Npc
                     break;
             }
 
-            if (a.kind != NpcKind.Kate)
+            if (Threatened(a))
             {
-                foreach (var other in actors)
-                    if (other.kind.Hostile() && !other.fleeing && Distance2(other.Feet, a.Feet) < 64 &&
-                        nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(other.Feet, 0, 1, 0)))
-                    {
-                        destination = NearestSafe(a.Feet);
-                        atWork = NpcAction.Warn;
-                        RecordDuty(a, DutyReason.Threat, destination);
-                        break;
-                    }
+                destination = NearestSafe(a.Feet);
+                atWork = NpcAction.Warn;
+                RecordDuty(a, DutyReason.Threat, destination);
             }
             if (atWork != NpcAction.Warn)
             {
@@ -172,6 +168,12 @@ namespace Blockiverse.Npc
                 if (Move(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn)) return;
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
+            }
+            if (!rest && atWork != NpcAction.Warn && a.kind != NpcKind.Kate)
+            {
+                if (Greet(a)) return;
+                // The evening couple keeps its own conversation below.
+                if (!(evening && Partners(a.kind)) && Pastime(a, destination)) return;
             }
             a.action = rest && a.kind != NpcKind.Kate && atWork != NpcAction.Warn ? NpcAction.Rest : atWork;
             a.facing = (byte)Facing(a.Feet, destination, (a.id + turn) % 8);
@@ -228,6 +230,36 @@ namespace Blockiverse.Npc
             return result;
         }
 
+        // Release builds have no attention RPC. A resident who was just spoken to
+        // keeps facing that player while they stay within reach in clear view,
+        // up to a minute, and lets go at once for a threat or a storm.
+        const int ConversationCap = 1200;
+
+        bool HoldConversation(NpcActor a)
+        {
+            if (a.talkUntil > now) return true;
+            if (a.talkingTo == null || now - a.talkStarted > ConversationCap || Storm && a.kind != NpcKind.Kate ||
+                Threatened(a) || !FindPlayer(a.talkingTo, out var player) ||
+                !NpcReach.Within(player.Feet, a.InteractionCell) ||
+                !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(a.InteractionCell, 0, 1, 0)))
+            {
+                a.talkingTo = null;
+                return false;
+            }
+            a.facing = (byte)Facing(a.Feet, player.Feet, a.facing);
+            return true;
+        }
+
+        // A hostile in clear view nearby. Kate handles threats with her patrol instead.
+        bool Threatened(NpcActor a)
+        {
+            if (a.kind == NpcKind.Kate) return false;
+            foreach (var other in actors)
+                if (other.kind.Hostile() && !other.fleeing && Distance2(other.Feet, a.Feet) < 64 &&
+                    nav.Clear(Offset(a.Feet, 0, 1, 0), Offset(other.Feet, 0, 1, 0))) return true;
+            return false;
+        }
+
         BlockPosition NearestSafe(BlockPosition feet)
         {
             BlockPosition safe = Distance2(feet, village) <= Distance2(feet, market) ? village : market;
@@ -275,7 +307,10 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        static NpcResult Speak(NpcKind kind, NpcProfile p, bool adult)
+        // Four turns: news, a tip, an anecdote, then a line that depends on how
+        // close you are. Kate's flirting takes the news and anecdote turns only,
+        // and an opening line is offered at most once a day.
+        NpcResult Speak(NpcKind kind, NpcProfile p, bool adult)
         {
             int turn = p.NextReply(kind);
             var state = p.Feelings(kind);
@@ -284,11 +319,14 @@ namespace Blockiverse.Npc
             if (adult && !state.friendsOnly && state.jealousy >= 10)
                 return NpcResult.Yes(NpcLines.Uneasy(kind));
             var profile = ResidentProfile.For(kind);
-            if (adult && !state.friendsOnly && state.stage == Courtship.Friendship &&
+            if (adult && !state.friendsOnly && state.stage == Courtship.Friendship && state.initiativeDay != day &&
                 state.affection >= profile.Initiative && turn == 0 && (!Partners(kind) || PairReady(p)))
+            {
+                state.initiativeDay = day;
                 return NpcResult.Yes(NpcLines.Initiative(kind));
-            if (kind == NpcKind.Kate && adult && state.stage >= Courtship.Flirting)
-                return NpcResult.Yes(turn switch
+            }
+            if (kind == NpcKind.Kate && adult && state.stage >= Courtship.Flirting && turn is 0 or 2)
+                return NpcResult.Yes(((day + turn / 2) % 3) switch
                 {
                     0 => "I usually get my way. Tonight I’d like a walk with you. Interested?",
                     1 => "I was going to offer you a head start. Then you smiled at me, and now I want to see what you’ve got.",

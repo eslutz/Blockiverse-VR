@@ -113,7 +113,7 @@ namespace Blockiverse.Tests.EditMode
             Advance(new NpcPlayer("other", Center, new Inventory(), adult: true));
             Assert.That(Ask(K.Kate, R.Attraction).Accepted, Is.False);
             Advance(Player(), new NpcPlayer("other", Center, new Inventory()));
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
                 Assert.That(Ask(K.Kate, R.Talk).Line, Does.Not.Contain("date"));
             Advance(Player());
             Assert.That(Ask(K.Kate, R.Talk).Line, Does.Contain("date"));

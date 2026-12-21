@@ -42,7 +42,7 @@ namespace Blockiverse.Npc
                     slot.count < 1 || slot.count > def.MaxStackSize || slot.durability < 0 ||
                     slot.durability > def.MaxDurability || def.MaxDurability > 0 && slot.durability == 0) return false;
             }
-            if (string.IsNullOrEmpty(firing)) return progress == 0;
+            if (string.IsNullOrEmpty(firing)) return progress < (kind == K.Clara ? 1 : NpcWorkshop.WorkTicks);
             return kind == K.Clara && completed < 2 &&
                 (firing == I.GlassShard.Value || firing == I.ClearpaneGlass.Value) &&
                 progress < CraftingRecipeBook.Default.GetByOutput(new I(firing)).TimeTicks;
@@ -55,6 +55,10 @@ namespace Blockiverse.Npc
     internal sealed class NpcWorkshop
     {
         public const int Capacity = 16;
+        // Hands-on time for one batch at a station, about 20 seconds. The kiln
+        // keeps its recipe's own firing time instead.
+        public const int WorkTicks = 400;
+        int handWork;
         public readonly NpcTrades.Trade Trade;
         public readonly Inventory Stock = new(NpcTrades.Items, Capacity, 0);
         readonly K kind;
@@ -97,6 +101,7 @@ namespace Blockiverse.Npc
             HandedOff = saved.handedOff;
             CheckedPath = saved.checkedPath;
             GreetedKate = saved.greetedKate;
+            if (kind != K.Clara) handWork = saved.progress;
             if (string.IsNullOrEmpty(saved.firing)) return;
             var recipe = CraftingRecipeBook.Default.GetByOutput(new I(saved.firing));
             var inputs = new ItemStack[kiln.InputSlotCount];
@@ -120,7 +125,7 @@ namespace Blockiverse.Npc
             {
                 stock = slots, deliveryDay = deliveryDay, completed = Completed, handedOff = HandedOff,
                 checkedPath = CheckedPath, greetedKate = GreetedKate,
-                firing = Firing ? kiln.ActiveRecipe.Output.ItemId.Value : string.Empty, progress = kiln?.ProgressTicks ?? 0
+                firing = Firing ? kiln.ActiveRecipe.Output.ItemId.Value : string.Empty, progress = kiln?.ProgressTicks ?? handWork
             };
         }
 
@@ -159,6 +164,7 @@ namespace Blockiverse.Npc
             SkipInspection = CheckingLights = Detouring = false;
             Duty = WorkerBlocker = null;
             LastWork = -1;
+            handWork = 0;
             void Fill(I id, int amount)
             {
                 int missing = amount - Stock.CountOf(id);
@@ -234,6 +240,15 @@ namespace Blockiverse.Npc
                 Stock.Add(output);
                 if (output.ItemId == I.GlassShard) return true;
             }
+            else
+            {
+                // Check the batch can finish before spending the time on it.
+                if (!CanFinish(station)) return false;
+                handWork += ticks;
+                if (handWork < WorkTicks) return true;
+                handWork = 0;
+            }
+            if (kind == K.Clara) { }
             else if (kind == K.Bram)
             {
                 if (!MendBenchRepair.TryRepair(NpcTrades.Items, Stock, Stock.FindFirstSlot(I.FlintPickaxe), station).Succeeded)
@@ -252,6 +267,15 @@ namespace Blockiverse.Npc
             Completed++;
             return true;
         }
+
+        bool CanFinish(CraftingStation station) => kind switch
+        {
+            K.Bram => Stock.FindFirstSlot(I.FlintPickaxe) >= 0 &&
+                Stock.CountOf(MendBenchRepair.RepairMaterialForTier(NpcTrades.Items.Get(I.FlintPickaxe).ToolTier)) > 0,
+            K.Lamptender => Stock.CountOf(I.Glowwick) > 0,
+            K.Porter => !HandedOff && Stock.CountOf(I.WorkPlank) >= 8,
+            _ => Trade.Product != null && CraftingService.Preview(Stock, Trade.Product, station).Succeeded
+        };
 
         bool LoadKiln()
         {

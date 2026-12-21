@@ -232,7 +232,7 @@ namespace Blockiverse.UI
                     if (view.Id != focus) continue;
                     index = (int)view.Kind;
                     if (view.Kind.Animal()) page = Page.Wildlife;
-                    else if (view.Kind.Named())
+                    else if (view.Kind.Named() && Nearby(view.Kind).Id == focus)
                     {
                         StartMeeting(focus);
                         Send(focus, NpcRequest.Talk);
@@ -465,12 +465,16 @@ namespace Blockiverse.UI
             if (sync == null || world == null) return default;
             var camera = BlockiverseWorldPresentation.ResolveLocalViewer(world);
             if (camera == null) return default;
-            float best = 3.5f * 3.5f;
+            // Open within reach, stay open a little farther, so the card does not
+            // close on the next frame after a selection at the edge of the ray.
+            float radius = focus != 0 ? NpcCatalog.PresenceRadius : NpcCatalog.Reach + .5f;
+            float best = radius * radius;
             NpcView nearest = default;
             foreach (var a in sync.VisibleNpcs)
             {
                 if (a.Kind != kind || (focus != 0 && a.Id != focus)) continue;
-                float d = (new Vector3(a.Feet.X + .5f, a.Feet.Y + 1, a.Feet.Z + .5f) - camera.transform.position).sqrMagnitude;
+                var cell = a.InteractionCell;
+                float d = (new Vector3(cell.X + .5f, cell.Y + 1, cell.Z + .5f) - camera.transform.position).sqrMagnitude;
                 if (d >= best) continue;
                 nearest = a;
                 best = d;

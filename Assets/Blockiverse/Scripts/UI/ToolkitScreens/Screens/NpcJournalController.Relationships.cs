@@ -70,9 +70,12 @@ namespace Blockiverse.UI
                     body.text += "Apologize first. Bring one Reed Fiber to help with a repair.";
                     if (s.CanGiveSpace) Ask("Give space", NpcRequest.GiveSpace);
                     if (s.givingSpace) body.text += "\n\nLet them rest until morning. You can still finish quests and deliver supplies.";
-                    Ask("Apologize", NpcRequest.Apologize);
-                    Ask("Explain", NpcRequest.Clarify);
-                    Ask("Make amends", NpcRequest.Amends);
+                    // Offer only the repairs the host would accept.
+                    bool hurt = s.grievances > 0 || s.affection < 0 || s.jealousy > 0;
+                    if (hurt) Ask("Apologize", NpcRequest.Apologize);
+                    if (s.Experienced(Deed.Insult, s.lastDay)) Ask("Explain", NpcRequest.Clarify);
+                    if (s.grievances > 0 && s.lastApology >= 0) Ask("Make amends", NpcRequest.Amends);
+                    if (!hurt) body.text += "\n\nThere is nothing to put right.";
                     Go("Be unkind…", Topic.ConfirmInsult);
                     break;
                 case Topic.ConfirmInsult:

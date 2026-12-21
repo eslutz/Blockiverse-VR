@@ -343,4 +343,15 @@ namespace Blockiverse.Npc
             return nodes[i];
         }
     }
+
+    // One rule for "close enough to talk", shared by the host and every client gate.
+    // Measured from the player's feet cell to the resident's interaction cell.
+    public static class NpcReach
+    {
+        public static bool Within(BlockPosition playerFeet, BlockPosition interactionCell, float radius = NpcCatalog.Reach) =>
+            NpcNavigation.Distance2(playerFeet, interactionCell) <= radius * radius;
+
+        // A head-mounted viewer stands one cell below its eye.
+        public static BlockPosition FeetFromEye(BlockPosition eye) => NpcNavigation.Offset(eye, 0, -1, 0);
+    }
 }

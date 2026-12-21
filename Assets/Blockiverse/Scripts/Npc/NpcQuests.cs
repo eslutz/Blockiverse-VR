@@ -199,7 +199,7 @@ namespace Blockiverse.Npc
             {
                 if (a.id != id || a.kind.Worker()) continue;
                 var target = a.InteractionCell;
-                if (Distance2(target, player.Feet) > NpcCatalog.Reach * NpcCatalog.Reach ||
+                if (!NpcReach.Within(player.Feet, target) ||
                     !nav.Clear(Offset(player.Feet, 0, 1, 0), Offset(target, 0, 1, 0))) break;
                 p.seen |= 1UL << (int)a.kind;
                 if (request == NpcRequest.Strike)
@@ -282,8 +282,9 @@ namespace Blockiverse.Npc
             {
                 if (request == NpcRequest.Invite)
                 {
-                    if (state.Standing < Bond.Friendly || a.restUntil > now ||
-                        !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
+                    // Standing has its own answer. The other causes share the recorded line.
+                    if (state.Standing < Bond.Friendly) return NpcResult.No(NpcLines.TooSoon(a.kind));
+                    if (a.restUntil > now || !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
                         return NpcResult.No("I go out with friends once a day. Let me get some rest first.");
                     a.owner = player.Key;
                     p.expeditionDay = day;
@@ -304,6 +305,8 @@ namespace Blockiverse.Npc
             a.action = NpcAction.Talk;
             a.facing = (byte)Facing(a.Feet, player.Feet);
             a.talkUntil = now + 60;
+            a.talkingTo = player.Key;
+            a.talkStarted = now;
             return Speak(a.kind, p, EligibleSolo(player));
         }
 
