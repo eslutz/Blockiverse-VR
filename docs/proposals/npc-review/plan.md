@@ -204,6 +204,8 @@ See section 6 for the design. It gets its own ADR, **0013 streamed worlds**, bec
 
 ### Phase 5: everything else
 
+**Status (2026-12-20):** done in `1edc0e89`, `d538616f` and `06695d3d` except as noted. Done: #31, #73, #61, #40, #17, #45, #46, #71, #48, #49, #50, #72, #60, #67, #18, #19, #37, #62/63, #70, plus the stale size docs. Not done: #59 stays deferred. The performance items (#30, #54–#58, #41, #68) wait for the device measurement, which has not been taken. The wiki and website checkouts were not on this machine. Found along the way and left for a decision: the journal offers "Express interest" (Clara, Della) before the garden walk and "Invite Kate" below Friendly standing, and the host refuses both (`NpcMenuEditModeTests.KnownGaps`). The host does not yet call `Forget` for guest keys on disconnect.
+
 The remaining review items, grouped:
 
 **Architecture:**
