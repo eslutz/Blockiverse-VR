@@ -61,8 +61,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Directory.GetFiles("Assets/Blockiverse/Audio/Resources/FieldSounds", "*.wav").Length, Is.EqualTo(files.Count));
         }
 
-        [Test]
-        public void EveryAuthoredLineLoadsWithMonoSpeechAndFacialDirection()
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator EveryAuthoredLineLoadsWithMonoSpeechAndFacialDirection()
         {
             var cues = Resources.Load<TextAsset>("People/performances").text
                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -97,7 +97,12 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(NpcSpeechMotion.Recording(path, clip.samples, 44100), Is.Null);
                     Assert.That(clip.loadType, Is.EqualTo(AudioClipLoadType.DecompressOnLoad), path);
                     Assert.That(clip.preloadAudioData, Is.False, path);
+                    Assert.That(clip.loadInBackground, Is.True, path);
                     Assert.That(clip.LoadAudioData(), Is.True, path);
+                    double deadline = Time.realtimeSinceStartupAsDouble + 10;
+                    while (clip.loadState == AudioDataLoadState.Loading && Time.realtimeSinceStartupAsDouble < deadline)
+                        yield return null;
+                    Assert.That(clip.loadState, Is.EqualTo(AudioDataLoadState.Loaded), path);
                     Assert.That(clip.GetData(buffer, 0), Is.True, path);
                     Assert.That(NpcWorldPresenter.SpeechLevel(buffer), Is.GreaterThan(.01f), path);
                 }

@@ -3687,7 +3687,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 3aa69b838adef488e9efd3dab53f162f, type: 2}
+    m_InputActionReference: {fileID: 11400000, guid: 4a4bd00552d2845f3938230690e52aa0, type: 2}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
 --- !u!114 &7163944132346642221
@@ -3734,7 +3734,7 @@ MonoBehaviour:
       m_SingletonActionBindings: []
       m_Flags: 0
       m_Priority: 0
-    m_InputActionReference: {fileID: 11400000, guid: 3aa69b838adef488e9efd3dab53f162f, type: 2}
+    m_InputActionReference: {fileID: 11400000, guid: 4a4bd00552d2845f3938230690e52aa0, type: 2}
     m_ObjectReferenceObject: {fileID: 0}
     m_ManualValue: {x: 0, y: 0}
 --- !u!143 &6210852948677632059

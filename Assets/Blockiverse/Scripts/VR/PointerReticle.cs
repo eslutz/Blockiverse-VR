@@ -21,6 +21,9 @@ namespace Blockiverse.VR
         readonly List<Vector3> uv = new(20);
         readonly List<int> triangles = new(30);
         Vital showing;
+#if UNITY_EDITOR || DEBUG
+        internal Vector3? Endpoint => root != null && root.gameObject.activeInHierarchy ? root.position : null;
+#endif
 
         public void Draw(XRRayInteractor ray, BlockiverseControllerRole hand, Transform eye,
             Vector3 point, Vital low, bool actionable)

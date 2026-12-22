@@ -129,32 +129,53 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(clock.TotalElapsedTicks, Is.Zero);
         }
 
-        [Test]
-        public void SurvivalWorldDeniesPauseModeToggleIntoCreative()
+        [TestCase(false, false, true, true)]
+        [TestCase(true, false, true, false)]
+        [TestCase(true, true, false, false)]
+        public void CreativeCapabilitiesRespectWorldOwnership(bool online, bool guest, bool environment, bool region)
         {
-            CreativeWorldManager manager = CreateWorldManagerWithEmptyWorld(WorldGameMode.Survival);
-            MultiplayerSurvivalSync sync = CreateRoot("Survival Sync").AddComponent<MultiplayerSurvivalSync>();
+            var creative = new PlayerCapabilities(WorldGameMode.Creative, PlayerModeState.Creative, online, guest);
+            Assert.That(creative.HasBlockCatalog && creative.CanEditBlocks && creative.CanFly &&
+                creative.CanReplayLocalEdits, Is.True);
+            Assert.That(creative.CanControlEnvironment, Is.EqualTo(environment));
+            Assert.That(creative.CanEditRegions, Is.EqualTo(region));
+            Assert.That(creative.HasInventory || creative.HasVitals || creative.CanConsume, Is.False);
+            var survival = new PlayerCapabilities(WorldGameMode.Survival, PlayerModeState.Survival, online, guest);
+            Assert.That(survival.HasInventory && survival.HasVitals && survival.CanConsume, Is.True);
+            Assert.That(survival.HasBlockCatalog || survival.CanFly || survival.CanEditBlocks ||
+                survival.CanEditRegions || survival.CanReplayLocalEdits || survival.CanControlEnvironment, Is.False);
+        }
+
+        [Test]
+        public void WorldAdoptionIsIdempotentAndExitDropsCreativePermissions()
+        {
+            var manager = CreateWorldManagerWithEmptyWorld(WorldGameMode.Creative);
+            var sync = CreateRoot("Player").AddComponent<MultiplayerSurvivalSync>();
             sync.Configure(null, null, manager);
-
-            Assert.That(sync.CanUseCreativeMode, Is.False);
-            Assert.That(sync.CanToggleMode, Is.False);
-            Assert.That(sync.ToggleMode(), Is.False);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-
-            manager.SetGameMode(WorldGameMode.Creative);
-
-            Assert.That(sync.CanUseCreativeMode, Is.True);
-            Assert.That(sync.CanToggleMode, Is.True);
-            Assert.That(sync.ToggleMode(), Is.True);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
-
+            sync.AcceptWorldMode();
+            sync.AcceptWorldMode();
+            Assert.That(sync.Capabilities.HasBlockCatalog, Is.True);
+            Assert.That(sync.TrySubmitUseConsumable(out _).FailureReason,
+                Is.EqualTo(SurvivalCommandFailureReason.GameModeRejected));
+            sync.LeaveWorld();
             manager.SetGameMode(WorldGameMode.Survival);
+            sync.AcceptWorldMode();
+            Assert.That(sync.Capabilities.HasInventory, Is.True);
+            Assert.That(sync.Capabilities.CanFly || sync.Capabilities.HasBlockCatalog, Is.False);
+        }
 
-            Assert.That(sync.CanUseCreativeMode, Is.False);
-            Assert.That(sync.CanToggleMode, Is.True, "A stale creative player mode must be allowed to switch back to survival.");
-            Assert.That(sync.ToggleMode(), Is.True);
-            Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Survival));
-            Assert.That(sync.CanToggleMode, Is.False);
+        [Test]
+        public void InventoryAndCreativeToolsRequireAMatchingWorldAndPlayerMode()
+        {
+            foreach (bool guest in new[] { false, true })
+            {
+                var pendingSurvival = new PlayerCapabilities(WorldGameMode.Creative, PlayerModeState.Survival,
+                    online: true, guest);
+                Assert.That(pendingSurvival.HasInventory || pendingSurvival.CanFly, Is.False);
+                var staleCreative = new PlayerCapabilities(WorldGameMode.Survival, PlayerModeState.Creative,
+                    online: true, guest);
+                Assert.That(staleCreative.CanEditBlocks || staleCreative.CanFly || staleCreative.HasInventory, Is.False);
+            }
         }
 
         [Test]

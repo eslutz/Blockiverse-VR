@@ -10,6 +10,8 @@ namespace Blockiverse.Networking
     public sealed partial class MultiplayerSurvivalSync
     {
         const string ActorsMessage = "Blockiverse.Population";
+        static readonly Unity.Profiling.ProfilerMarker SendNpcMarker = new("Blockiverse.Npc.SendSnapshot");
+        static readonly Unity.Profiling.ProfilerMarker ReceiveNpcMarker = new("Blockiverse.Npc.ReceiveSnapshot");
         const string RequestMessage = "Blockiverse.Population.Request";
         const string ReplyMessage = "Blockiverse.Population.Reply";
         const string DamageMessage = "Blockiverse.Population.Damage";
@@ -56,6 +58,7 @@ namespace Blockiverse.Networking
 
         void SendNpcSnapshot(ulong client, NpcPlayer player, bool empty = false)
         {
+            using var sample = SendNpcMarker.Auto();
             if (!CanShareInventoryWith(client)) return;
             // A stale pose clears the last view, but must never allocate a journal
             // (and potentially evict another player) before the first observation.
@@ -111,6 +114,7 @@ namespace Blockiverse.Networking
 
         void ReceiveNpcSnapshot(ulong sender, FastBufferReader r)
         {
+            using var sample = ReceiveNpcMarker.Auto();
             if (!IsMessageFromHost(sender) || !ReadyForNpcs || !r.TryBeginRead(HeaderBytes)) return;
             var world = worldManager.World;
             if (world != populationWorld)

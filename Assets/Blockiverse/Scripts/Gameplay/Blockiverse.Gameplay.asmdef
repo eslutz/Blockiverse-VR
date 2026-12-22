@@ -13,6 +13,7 @@
     "Blockiverse.Voxel",
     "Blockiverse.WorldGen",
     "Unity.Netcode.Runtime",
+    "Unity.Profiling.Core",
     "Unity.TextMeshPro",
     "Unity.XR.Interaction.Toolkit",
     "UnityEngine.UI",

@@ -122,7 +122,7 @@ namespace Blockiverse.VR
             }
             nextSwing = now + .2;
             inputRig.ReportSwing(role);
-            swingPress = new Press(role, ++pressOrder, take: Blockiverse.Networking.TakeVerb.Mine);
+            swingPress = new Press(inputRig, role, ++pressOrder, take: Blockiverse.Networking.TakeVerb.Mine);
             if (swingCell != hit.Cell || role != swingHand)
             {
                 ClearSwingProgress();
@@ -140,7 +140,9 @@ namespace Blockiverse.VR
             vfxCuePlayer?.PlayCue(BlockiverseVfxCue.BlockChipBurst, hit.Point, Mathf.Lerp(.25f, 1f, strength));
             var haptics = left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics;
             haptics?.SendPattern(new BlockiverseHapticPattern(Mathf.Lerp(.2f, .6f, Mathf.Sqrt(strength)), .035f));
-            survivalSync.TrySubmitSwing(hit.Cell, block, left, hit.Point, hit.Previous, hit.Normal, strokeGroup);
+            inputRig.PressingHand = role;
+            try { survivalSync.TrySubmitSwing(hit.Cell, block, left, hit.Point, hit.Previous, hit.Normal, strokeGroup); }
+            finally { inputRig.PressingHand = null; }
         }
     }
 }

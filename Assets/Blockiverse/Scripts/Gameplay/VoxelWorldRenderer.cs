@@ -17,7 +17,7 @@ namespace Blockiverse.Gameplay
         static readonly ProfilerMarker RebuildChunkMarker = new("Blockiverse.VoxelWorldRenderer.RebuildChunk");
 
         // MeshCollider cooking is the expensive part of a rebuild on Quest; cap how many colliders
-        // are rebaked per RebuildDirty call / frame and let the rest catch up over later frames.
+        // are rebaked per rendered frame and let the rest catch up over later frames.
         public const int DefaultColliderRebuildBudget = 4;
         public const int DefaultVisualRebuildBudget = 8;
 
@@ -30,19 +30,25 @@ namespace Blockiverse.Gameplay
         // rays can target water (drink/fill/scoop) while players and props pass through it.
         readonly Dictionary<ChunkCoordinate, GameObject> fluidObjects = new();
         readonly Dictionary<ChunkCoordinate, int> chunkTriangleCounts = new();
-        readonly Queue<ChunkCoordinate> pendingColliderRebuilds = new();
-        readonly HashSet<ChunkCoordinate> pendingColliderSet = new();
-        readonly Queue<ChunkCoordinate> pendingFluidColliderRebuilds = new();
-        readonly HashSet<ChunkCoordinate> pendingFluidColliderSet = new();
+        readonly ChunkWorkQueue pendingColliderRebuilds = new();
+        static readonly ProfilerMarker CookMarker = new("Blockiverse.VoxelWorldRenderer.Cook");
+        Transform viewer;
+        int budgetFrame = -1, meshesUsed, cooksUsed, serviceOrder;
+
+        void BeginFrame()
+        {
+            if (Application.isPlaying && Time.frameCount == budgetFrame) return;
+            budgetFrame = Time.frameCount;
+            meshesUsed = cooksUsed = 0;
+        }
+        readonly ChunkWorkQueue pendingFluidColliderRebuilds = new();
         // Per-chunk foliage child: cross-quad and decal vegetation. Same shape as the fluid child —
         // rendered, ray-targetable so plants stay harvestable, but excluded from physics contacts
         // so the player walks through grass instead of into it.
         readonly Dictionary<ChunkCoordinate, GameObject> foliageObjects = new();
         readonly Dictionary<ChunkCoordinate, Mesh> foliageTargetMeshes = new();
-        readonly Queue<ChunkCoordinate> pendingFoliageColliderRebuilds = new();
-        readonly HashSet<ChunkCoordinate> pendingFoliageColliderSet = new();
+        readonly ChunkWorkQueue pendingFoliageColliderRebuilds = new();
         readonly List<ChunkCoordinate> dirtyChunkScratch = new();
-        readonly HashSet<ChunkCoordinate> initialMeshes = new();
         // Reused by ApplyChunkMaterials so reading a renderer's material count costs no allocation.
         readonly List<Material> sharedMaterialScratch = new();
 
@@ -134,7 +140,7 @@ namespace Blockiverse.Gameplay
 
         // Track the finite first pass separately from ordinary dirty work. Fluids and
         // vegetation can invalidate already visible chunks while terrain is still loading.
-        public bool InitialViewReady => SpawnRegionReady && initialMeshes.Count == 0;
+        public bool InitialViewReady => SpawnRegionReady && !rebuildQueue.HasInitialMeshes;
 
         public void Configure(
             VoxelWorld voxelWorld,
@@ -148,8 +154,10 @@ namespace Blockiverse.Gameplay
             // cave detection read it. Optional so renderer-only tests keep their existing calls;
             // when null the renderer builds its own map as it always did.
             VoxelSkyLightMap sharedSkyLight = null,
-            VoxelEmitterIndex sharedEmitters = null)
+            VoxelEmitterIndex sharedEmitters = null, Transform localViewer = null)
         {
+            viewer = localViewer;
+            budgetFrame = -1;
             // Reconfiguring onto a new world (new/load from the menus) must not leave the old
             // world's chunk meshes, queue subscription, or material behind.
             rebuildQueue?.Detach();
@@ -179,7 +187,6 @@ namespace Blockiverse.Gameplay
 
             // The new world is not walkable until either RebuildAll (synchronous) or
             // RebuildSpawnRegion (deferred) bakes its collision; gate consumers on that.
-            initialMeshes.Clear();
             SpawnRegionReady = false;
 
             if (deferInitialRebuild)
@@ -212,9 +219,8 @@ namespace Blockiverse.Gameplay
 
             // A fresh world needs full collision immediately (spawn, teleport, walking), so flush
             // every queued collider rebuild rather than throttling the initial bake.
-            ProcessPendingColliderRebuilds(int.MaxValue);
+            CookPending(int.MaxValue, false);
 
-            initialMeshes.Clear();
             SpawnRegionReady = true;
             RefreshStats();
 
@@ -235,9 +241,10 @@ namespace Blockiverse.Gameplay
                     for (int x = 0; x < ChunkCount(world.Bounds.Width); x++)
                     {
                         var chunk = new ChunkCoordinate(x, y, z);
-                        rebuildQueue.MarkDirty(chunk);
                         if (!SpawnRegionReady)
-                            initialMeshes.Add(chunk);
+                            rebuildQueue.MarkInitial(chunk);
+                        else
+                            rebuildQueue.MarkDirty(chunk);
                     }
                 }
             }
@@ -286,7 +293,6 @@ namespace Blockiverse.Gameplay
                         // does not rebuild it a second time.
                         rebuildQueue.ClearDirty(chunk);
                         RebuildChunk(chunk);
-                        initialMeshes.Remove(chunk);
                         bakedChunks++;
                     }
                 }
@@ -295,7 +301,7 @@ namespace Blockiverse.Gameplay
             // Bake colliders for exactly the spawn chunks just meshed (a bounded budget equal to
             // the currently-pending count): a fresh deferred world has no other pending colliders,
             // and we must never trigger an unbounded world-wide flush on this path.
-            ProcessPendingColliderRebuilds(PendingColliderRebuildCount);
+            CookPending(PendingColliderRebuildCount, false);
 
             RefreshStats();
             SpawnRegionReady = true;
@@ -311,29 +317,16 @@ namespace Blockiverse.Gameplay
 
             using ProfilerMarker.AutoScope scope = RebuildDirtyMarker.Auto();
 
-            int visualBudget = Math.Max(1, VisualRebuildBudget);
-            if (initialMeshes.Count == 0)
+            BeginFrame();
+            int visualBudget = Math.Max(1, VisualRebuildBudget) - meshesUsed;
+            if (visualBudget <= 0)
             {
-                rebuildQueue.DrainDirtyChunks(dirtyChunkScratch, visualBudget);
+                ProcessPendingColliderRebuilds(ColliderRebuildBudget);
+                return;
             }
-            else
-            {
-                // A frequently updated cell must not take the same slot at the front
-                // of the dirty set on every frame and starve never-rendered terrain.
-                dirtyChunkScratch.Clear();
-                foreach (ChunkCoordinate chunk in initialMeshes)
-                {
-                    dirtyChunkScratch.Add(chunk);
-                    if (dirtyChunkScratch.Count == visualBudget)
-                        break;
-                }
-                foreach (ChunkCoordinate chunk in dirtyChunkScratch)
-                {
-                    initialMeshes.Remove(chunk);
-                    rebuildQueue.ClearDirty(chunk);
-                }
-            }
+            rebuildQueue.DrainDirtyChunks(dirtyChunkScratch, visualBudget);
 
+            meshesUsed += dirtyChunkScratch.Count;
             foreach (ChunkCoordinate chunk in dirtyChunkScratch)
                 RebuildChunk(chunk);
 
@@ -411,6 +404,8 @@ namespace Blockiverse.Gameplay
             MeshCollider solidCollider = chunkObject.GetComponent<MeshCollider>();
             if (meshData.FaceCount > 0 || (solidCollider != null && solidCollider.sharedMesh != null))
                 EnqueueColliderRebuild(chunk);
+            else
+                pendingColliderRebuilds.Remove(chunk);
 
             UpdateFluidChunkMesh(chunk, chunkObject, fluidData);
             UpdateFoliageChunkMesh(chunk, chunkObject, foliageData);
@@ -484,6 +479,7 @@ namespace Blockiverse.Gameplay
                 if (fluidObject == null)
                     return;
 
+                pendingFluidColliderRebuilds.Remove(chunk);
                 fluidObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
                 fluidObject.GetComponent<MeshCollider>().sharedMesh = null;
                 return;
@@ -501,7 +497,7 @@ namespace Blockiverse.Gameplay
             }
 
             FillMesh(mesh, fluidData, MaxWaveDipMeters);
-            EnqueueFluidColliderRebuild(chunk);
+            pendingFluidColliderRebuilds.Enqueue(chunk);
         }
 
         // Resolves the dedicated fluid layer by name, falling back to the canonical index when the
@@ -532,6 +528,7 @@ namespace Blockiverse.Gameplay
                 if (foliageObject == null)
                     return;
 
+                pendingFoliageColliderRebuilds.Remove(chunk);
                 foliageObject.GetComponent<MeshFilter>().sharedMesh?.Clear();
                 foliageObject.GetComponent<MeshCollider>().sharedMesh = null;
                 foliageTargetMeshes[chunk].Clear();
@@ -553,7 +550,7 @@ namespace Blockiverse.Gameplay
             // Copy pooled targeting data before the next Build. The existing per-frame
             // collider budget still controls when PhysX cooks the updated mesh.
             foliageData.FoliageTargets.Fill(foliageTargetMeshes[chunk]);
-            EnqueueFoliageColliderRebuild(chunk);
+            pendingFoliageColliderRebuilds.Enqueue(chunk);
         }
 
         GameObject CreateFoliageObject(ChunkCoordinate chunk, GameObject chunkObject)
@@ -587,24 +584,6 @@ namespace Blockiverse.Gameplay
             foliageTargetMeshes[chunk] = new Mesh { name = $"Chunk {chunk} Plant Targets" };
             foliageObjects[chunk] = foliageObject;
             return foliageObject;
-        }
-
-        void EnqueueFoliageColliderRebuild(ChunkCoordinate chunk)
-        {
-            if (pendingFoliageColliderSet.Add(chunk))
-                pendingFoliageColliderRebuilds.Enqueue(chunk);
-        }
-
-        bool ProcessNextFoliageColliderRebuild()
-        {
-            ChunkCoordinate chunk = pendingFoliageColliderRebuilds.Dequeue();
-            pendingFoliageColliderSet.Remove(chunk);
-
-            if (!foliageObjects.TryGetValue(chunk, out GameObject foliageObject) || foliageObject == null)
-                return false;
-
-            AssignColliderMesh(foliageObject.GetComponent<MeshCollider>(), foliageTargetMeshes[chunk]);
-            return true;
         }
 
         GameObject CreateFluidObject(ChunkCoordinate chunk, GameObject chunkObject)
@@ -650,11 +629,6 @@ namespace Blockiverse.Gameplay
             return fluidObject;
         }
 
-        // Destroys the chunk's render object (solid + fluid child) and clears all per-chunk
-        // bookkeeping. Used when a chunk has (or has become) no render geometry. Any queued
-        // collider rebake for the chunk becomes a no-op via the missing-object guard in
-        // ProcessNext*ColliderRebuild, and is removed from the pending sets so a later edit can
-        // re-enqueue it cleanly.
         /// <summary>ADR 0013: a frontier column was loaded; mesh it and refresh its borders.</summary>
         public void FrontierColumnLoaded(int chunkX, int chunkZ)
         {
@@ -672,7 +646,6 @@ namespace Blockiverse.Gameplay
             {
                 var chunk = new ChunkCoordinate(chunkX, y, chunkZ);
                 rebuildQueue?.ClearDirty(chunk);
-                initialMeshes.Remove(chunk);
                 ReleaseChunkObject(chunk);
             }
             // Neighbours still loaded were meshed with their shared faces culled against this
@@ -725,82 +698,65 @@ namespace Blockiverse.Gameplay
                 chunkObjects.Remove(chunk);
             }
 
-            pendingColliderSet.Remove(chunk);
-            pendingFluidColliderSet.Remove(chunk);
-            pendingFoliageColliderSet.Remove(chunk);
+            pendingColliderRebuilds.Remove(chunk);
+            pendingFluidColliderRebuilds.Remove(chunk);
+            pendingFoliageColliderRebuilds.Remove(chunk);
         }
 
         void EnqueueColliderRebuild(ChunkCoordinate chunk)
         {
-            if (pendingColliderSet.Add(chunk))
-                pendingColliderRebuilds.Enqueue(chunk);
-        }
-
-        void EnqueueFluidColliderRebuild(ChunkCoordinate chunk)
-        {
-            if (pendingFluidColliderSet.Add(chunk))
-                pendingFluidColliderRebuilds.Enqueue(chunk);
+            if (viewer != null)
+            {
+                var head = viewer.position;
+                int size = world.ChunkSize;
+                if (Math.Abs(chunk.X - Mathf.FloorToInt(head.x / size)) <= 1 &&
+                    Math.Abs(chunk.Z - Mathf.FloorToInt(head.z / size)) <= 1)
+                {
+                    pendingColliderRebuilds.Enqueue(chunk, prioritize: true);
+                    return;
+                }
+            }
+            pendingColliderRebuilds.Enqueue(chunk);
         }
 
         // Rebakes up to budget pending colliders against the chunk's pooled mesh (the reassign
         // forces PhysX to recook from the refilled geometry).
         public void ProcessPendingColliderRebuilds(int budget)
         {
-            int processed = 0;
-            while (processed < budget &&
-                   (pendingColliderRebuilds.Count > 0 ||
-                    pendingFluidColliderRebuilds.Count > 0 ||
-                    pendingFoliageColliderRebuilds.Count > 0))
+            BeginFrame();
+            int available = Application.isPlaying ? Math.Min(budget, ColliderRebuildBudget - cooksUsed) : budget;
+            if (available > 0) CookPending(available, true);
+        }
+
+        void CookPending(int budget, bool chargeFrame)
+        {
+            using var scope = CookMarker.Auto();
+            // Account for every dequeue, including a target destroyed during teardown.
+            for (int i = 0; i < budget && PendingColliderRebuildCount > 0; ++i)
             {
-                if (pendingColliderRebuilds.Count > 0)
-                {
-                    if (ProcessNextSolidColliderRebuild())
-                        processed++;
-                    continue;
-                }
-
-                if (pendingFluidColliderRebuilds.Count > 0)
-                {
-                    if (ProcessNextFluidColliderRebuild())
-                        processed++;
-                    continue;
-                }
-
-                // Foliage is last: it never blocks movement, so a frame that runs out of budget
-                // should spend it on geometry the player can actually walk into.
-                if (ProcessNextFoliageColliderRebuild())
-                    processed++;
+                if (chargeFrame) ++cooksUsed;
+                // Reserve periodic turns for distant solids and non-blocking targets.
+                int turn = serviceOrder++ & 7;
+                if (turn == 6 && pendingFluidColliderRebuilds.Count > 0)
+                    CookNext(pendingFluidColliderRebuilds, fluidObjects);
+                else if (turn == 7 && pendingFoliageColliderRebuilds.Count > 0)
+                    CookNext(pendingFoliageColliderRebuilds, foliageObjects, foliageTargetMeshes);
+                else if (pendingColliderRebuilds.Count > 0)
+                    CookNext(pendingColliderRebuilds, chunkObjects, preferNearby: turn != 5);
+                else if (pendingFluidColliderRebuilds.Count > 0)
+                    CookNext(pendingFluidColliderRebuilds, fluidObjects);
+                else
+                    CookNext(pendingFoliageColliderRebuilds, foliageObjects, foliageTargetMeshes);
             }
         }
 
-        bool ProcessNextSolidColliderRebuild()
+        static void CookNext(ChunkWorkQueue queue, Dictionary<ChunkCoordinate, GameObject> targets,
+            Dictionary<ChunkCoordinate, Mesh> collisionMeshes = null, bool preferNearby = true)
         {
-            ChunkCoordinate chunk = pendingColliderRebuilds.Dequeue();
-            pendingColliderSet.Remove(chunk);
-
-            if (!chunkObjects.TryGetValue(chunk, out GameObject chunkObject) || chunkObject == null)
-                return false;
-
-            Mesh currentMesh = chunkObject.GetComponent<MeshFilter>().sharedMesh;
-            MeshCollider collider = chunkObject.GetComponent<MeshCollider>();
-
-            AssignColliderMesh(collider, currentMesh);
-            return true;
-        }
-
-        bool ProcessNextFluidColliderRebuild()
-        {
-            ChunkCoordinate chunk = pendingFluidColliderRebuilds.Dequeue();
-            pendingFluidColliderSet.Remove(chunk);
-
-            if (!fluidObjects.TryGetValue(chunk, out GameObject fluidObject) || fluidObject == null)
-                return false;
-
-            Mesh currentMesh = fluidObject.GetComponent<MeshFilter>().sharedMesh;
-            MeshCollider collider = fluidObject.GetComponent<MeshCollider>();
-
-            AssignColliderMesh(collider, currentMesh);
-            return true;
+            var chunk = queue.Dequeue(preferNearby);
+            if (!targets.TryGetValue(chunk, out var target) || target == null) return;
+            var mesh = collisionMeshes == null ? target.GetComponent<MeshFilter>().sharedMesh : collisionMeshes[chunk];
+            AssignColliderMesh(target.GetComponent<MeshCollider>(), mesh);
         }
 
         // A chunk renderer carries one material normally, two when the chunk holds leaves (submesh
@@ -988,11 +944,8 @@ namespace Blockiverse.Gameplay
             foliageObjects.Clear();
             chunkTriangleCounts.Clear();
             pendingColliderRebuilds.Clear();
-            pendingColliderSet.Clear();
             pendingFluidColliderRebuilds.Clear();
-            pendingFluidColliderSet.Clear();
             pendingFoliageColliderRebuilds.Clear();
-            pendingFoliageColliderSet.Clear();
             totalTriangleCount = 0;
         }
 

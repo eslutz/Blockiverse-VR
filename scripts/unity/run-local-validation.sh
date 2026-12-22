@@ -13,7 +13,15 @@ cd "$PROJECT_ROOT"
 for script in scripts/unity/*.sh; do
   bash -n "$script"
 done
-scripts/unity/run-tests.sh
-scripts/unity/build-development-apk.sh "$APK_PATH"
-
-printf 'Local validation completed. Development APK: %s\n' "$APK_PATH"
+source "$PROJECT_ROOT/scripts/unity/editor-path.sh"
+export UNITY_EDITOR
+python_bin=""
+for candidate in python3 python; do
+  if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+    python_bin="$candidate"
+    break
+  fi
+done
+[ -n "$python_bin" ] || { echo "Python 3.10+ required for packaged resource verification." >&2; exit 1; }
+export GIT_BASH="${GIT_BASH:-$(command -v bash)}"
+"$python_bin" -B scripts/unity/local_gate.py "$APK_PATH"

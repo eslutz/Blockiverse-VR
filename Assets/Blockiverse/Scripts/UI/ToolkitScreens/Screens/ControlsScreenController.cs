@@ -3,7 +3,6 @@ using Blockiverse.Gameplay;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 using UnityEngine.UIElements;
 using Role = Blockiverse.Core.BlockiverseControllerRole;
 
@@ -38,14 +37,14 @@ namespace Blockiverse.UI
         {
             close?.RegisterCallback<ClickEvent>(Close);
             reset?.RegisterCallback<ClickEvent>(ResetTips);
-            LocalizationSettings.SelectedLocaleChanged += OnLocale;
+            GameTextTable.Ready += OnLocale;
         }
 
         protected override void OnUnregisterCallbacks()
         {
             close?.UnregisterCallback<ClickEvent>(Close);
             reset?.UnregisterCallback<ClickEvent>(ResetTips);
-            LocalizationSettings.SelectedLocaleChanged -= OnLocale;
+            GameTextTable.Ready -= OnLocale;
         }
 
         protected override void OnDetach()

@@ -364,7 +364,7 @@ blockiverse_lan | protocolVersion | rulesetVersion | port | maxPlayers | session
 
 | Field | Source |
 |---|---|
-| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 10. Version 10 adds an automatic pickup command carrying the stack ID and the empty Belt slot to protect. Reject version 9 before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
+| `protocolVersion` | `BlockiverseNetworkSession.ApprovalPayloadProtocolVersion` is 11. Version 11 carries body height, stateful edits and simulation markers. Reject version 10 and earlier before joining. The save schema stays at version 1. Both peers must agree on furniture and work poses, sleep commands, paired blocks, population snapshots, private player journal and social data, 64-bit discoveries, 16-bit story masks, encounter messages, mode, tracked poses, swing commands, inventory, storage, station messages and terrain baselines. Rebuild the selected terrain and site metadata, then apply host edits including starter supplies. |
 | `port` | Signed destination port as dialled by the client, from 1 to 65535. Docker and other UDP forwarding can map it to a different listen port. The field never changes the server binding. |
 | `gameVersion` | `Application.version`. |
 | `worldSaveSchemaVersion` | `WorldSaveService.CurrentSchemaVersion`. |
@@ -433,7 +433,17 @@ The host snapshot header must include:
   "seed": 6401,
   "groundHeight": 32,
   "lastChunkDeltaSequence": 0,
-  "changedBlockCount": 0
+  "changedBlockCount": 0,
+  "markerCount": 0,
+  "snapshotId": 1,
+  "batchCount": 0,
+  "spawnPosition": [64, 33, 64],
+  "weatherState": 0,
+  "weatherTicks": 0,
+  "weatherRngState": 1,
+  "worldTimeTicks": 0,
+  "normalizedPhase": 0.22,
+  "timeScale": 1
 }
 ```
 
@@ -446,11 +456,14 @@ Canonical world presets:
 
 ### Host world metadata (wire header)
 
-The fixed 60-byte header includes the world's `spawnPosition`, a `snapshotId`, the
+The fixed 92-byte header includes the world's `spawnPosition`, a `snapshotId`, the
 `batchCount` and a separate `gameMode` (0 Creative, 1 Survival). A preset supplies terrain.
 Only the accepted generation sets the guest's mode, so a cancelled or stale generation
 cannot change permissions. Reject unsupported modes and headers of the wrong length.
-The save format is unchanged.
+The host captures the effective tick, normalized day phase, scale (zero freezes), weather, time in weather, weather random
+generator state and simulation marker count with the same block sequence. The save
+format remains at schema 1. Host clock edits send the same environment fields on the next
+update. Loading another world resets these overrides. Each peer resolves texture packs locally.
 
 ### Late-join snapshot
 
@@ -462,7 +475,8 @@ not an optimization.
 
 | Rule | Value |
 |---|---:|
-| Blocks per batch | 200 (≈3.2 KB, well under the payload ceiling in §2) |
+| Blocks per batch | 200 × 20 bytes |
+| Simulation records per batch | 125 × 32 bytes for saplings, wild plants or harvested berries |
 | Delivery | Reliable fragmented sequenced, so the header always precedes its batches |
 | Superseded snapshots | Batches whose `snapshotId` does not match the pending snapshot are discarded |
 | Warning threshold | Log when the changed-block set exceeds 10,000 |
@@ -470,15 +484,28 @@ not an optimization.
 When a client connects after the host already has changed blocks:
 
 1. Host freezes each changed cell and each cell carrying non-default state exactly once. A replanted leaf that matches the original block still needs its persistent flag. Host allocates a `snapshotId` and sends the world snapshot header with the resulting `batchCount`.
-2. Host sends the changed blocks as `batchCount` bounded batch messages.
+2. The host sends batches of block IDs and state, followed by marker batches. Their combined total is `batchCount`. Both use the same snapshot ID, contiguous indices and eight-batch frame budget. Each marker gives its kind, position, elapsed ticks or deadline, validated registry ID and remaining attempts. The host sends no player data on this channel.
 3. Client starts regenerating the world from the header on a background task, and accumulates
    batches as they arrive — generation and transfer overlap.
 4. Client applies changed blocks after generation finishes and every batch arrives.
    Each frontier cell must be tracked for regeneration. This includes both cells of a bed
    independently, even when the edit began in the core. Core edits can be applied untracked.
-5. Client records the host's latest chunk delta sequence.
-6. Client marks `HasHostGenerationSnapshotForSession = true` and restores any pending environment snapshot.
-7. Client applies any buffered chunk deltas newer than the snapshot sequence.
+5. Replace all growth and regrowth queues with captured progress, including empty queues. Restore weather and the clock. Cell state carries spent flare fuel. The fluid simulation resumes at the captured tick.
+6. Apply newer environment corrections and replay buffered deltas after the snapshot sequence.
+   A forward correction advances simulation by the missing ticks. A peer running ahead waits for
+   the host. A frozen host cannot catch up, so a peer with a lead requests an authoritative
+   snapshot before resuming interaction. A gap over 20 seconds also requests fresh markers
+   to bound catch-up cost.
+7. Mark the world ready and accept the host's player capabilities. The independent inventory handshake also has to finish before gameplay.
+
+Before starting a LAN host, render the loading screen and wait for the outstanding
+save writer. The solo and LAN routes share `WorldTransitionCoordinator` for disk reads
+and generation on a worker. Unity objects and NGO startup remain on the main thread.
+Cancelling a pending start invalidates its result. Dedicated startup runs the same
+adoption checks synchronously before opening a listener.
+
+New and saved Flat Builder worlds require Creative mode. Survival Terrain supports
+both Creative and Survival. Reject unsupported combinations before writing a slot.
 
 On a rendered host or guest, bake collision around the landing position immediately,
 including saved changes underfoot. Build remaining meshes over successive frames
@@ -510,11 +537,16 @@ and never waits for this step.
   "position": { "x": 42, "y": 31, "z": 77 },
   "newBlockId": 0,
   "hasExpectedCurrentBlock": true,
-  "expectedCurrentBlockId": 3
+  "expectedCurrentBlockId": 3,
+  "expectedState": -1,
+  "newState": 0
 }
 ```
 
-The sender client ID comes from the transport/network layer, not from trusted client payload.
+The transport supplies the sender client ID. Protocol 11 appends two signed 32-bit state
+fields. Ordinary placement uses `expectedState = -1` and the host derives the resulting
+placement state. History replay requires both the expected ID and matching state. The
+host validates the proposed replacement and its occupancy.
 
 ### Mutation request rules
 
@@ -540,8 +572,8 @@ function SubmitMutation(position, newBlock): MutationResult {
 | Client tries to commit directly | `ClientCannotCommitAuthoritativeState` |
 | Position outside world bounds | `PositionOutOfBounds` |
 | Requested block ID is not registered | `UnknownBlock` |
-| Expected current block does not match host state | `ExpectedBlockMismatch` |
-| Requested new block equals current block | `NoChange` |
+| Expected ID or state does not match the host | `ExpectedBlockMismatch` |
+| Requested block and state already match | `NoChange` |
 | Reserved older rejection code | `BlockEditingDisabled` remains in the enum for numbering. No player edit switch. |
 | Client runs host-only validation locally | `HostOnlyAuthorityOperation` |
 | Block is outside the requesting player's reach | `OutOfReach` |
@@ -558,7 +590,9 @@ function SubmitMutation(position, newBlock): MutationResult {
   "change": {
     "position": { "x": 42, "y": 31, "z": 77 },
     "previousBlockId": 3,
-    "newBlockId": 0
+    "newBlockId": 0,
+    "previousState": 0,
+    "newState": 0
   }
 }
 ```
@@ -651,7 +685,7 @@ predecessor is buffered; a buffered delta means an earlier sequence never arrive
 3. On sending a resync, the client clears its buffer and pending requests and stops accepting
    local edits until the replacement snapshot lands. Nothing is applied on top of a world it can
    no longer prove is in sync.
-4. The host serves a resync as a fresh late-join snapshot plus an environment snapshot, under a
+4. The host serves a resync as a fresh late-join snapshot including the environment, under a
    much tighter rate limit than edits (2 per 10 s per client) because it re-sends the whole world.
 
 Reliable delivery makes a true packet loss gap rare; the case this recovers from is a host-side
@@ -664,6 +698,11 @@ checks, or survival command authority. These limits govern only what a client is
 waiting for.
 
 ## 8. Creative editing rules in multiplayer
+
+Guests accept the host's world mode on join and resync. In Creative they have
+Blocks, flight and their own edit history. Only the world owner controls the
+environment. Region edits require offline play. A Survival world restores
+inventory, consumption and vitals. The world mode applies to everyone. See the [session permissions](../architecture/player-capabilities.md).
 
 | Action | Host | Client |
 |---|---|---|
@@ -712,6 +751,12 @@ All names in this table carry the `Blockiverse.Survival.` prefix.
 | `StationSnapshot` | Host → Viewer | Open, update or invalidate a specific timed station visit. |
 | `PlayerCrouchState` | Client → Host | Supply crouch state for world interactions. |
 
+The separate `Blockiverse.Rest.State` host message stays at 41 bytes. It carries
+the seed, state byte, position, sleeping and active player counts and two 64-bit
+ticks delimiting an accelerated interval. State 4 interrupts sleep for a nearby
+threat. The other values are 0 awake, 1 seated, 2 asleep and 3 refused.
+Guests acknowledge each completed interval before another can start.
+
 ### Survival commands
 
 `SurvivalCommandKind` in `MultiplayerSurvivalSync.cs` defines the wire order. Append new
@@ -727,7 +772,10 @@ commands without renumbering existing ones and update both game and server toget
 | Rule | Description |
 |---|---|
 | Request ID | Each client allocates nonzero sequential `uint` request IDs. |
-| Duplicate handling | Host tracks processed request IDs per client and rejects/resends snapshots for duplicates. |
+| Decoding | Before execution, decode the entire typed request. Reject missing, trailing and unknown fields before reserving an ID or changing a visit, inventory or world. |
+| Duplicate handling | The host accepts each ID once in a 1,024-ID window per connection. Unseen out-of-order arrivals inside that window can fill gaps. Reject duplicate and older IDs even after their slots are reused. Handle unsigned counter wrap and reset on disconnect. |
+| Authorization | Solo, LAN hosts and dedicated servers invoke the same Survival command handlers. Validate world mode and target reach before changing game state. A player may still close a previous visit after leaving range. |
+| Transfers | Match the source slot including contents and durability. Reserve capacity for the entire stack before clearing the source. |
 | Per-player inventory | Host stores one authoritative inventory per connected client ID. |
 | Shared crate | Host owns shared crate inventory; canonical slot count comes from container rules. |
 | Client snapshots | Clients replace local inventory/crate views from host snapshots. |
@@ -739,7 +787,8 @@ A Survival swing sends a unique command request ID, block coordinates and expect
 block ID, stroke group, hand, world contact, striking point 40 ms earlier, outward
 normal and expected hotbar slot and stack. The group follows one target across hits.
 The host uses the most recent accepted pose, at most 250 ms old. The owner-to-host
-pose RPC carries one tracking byte (bit 0 left, bit 1 right). The server never counts
+pose RPC carries one tracking byte (bit 0 left, bit 1 right) and a 32-bit floating
+point capsule height for authoritative placement validation. The server never counts
 a missing controller's fallback transform as a hit. The tracking flags stay on the host.
 
 The host checks the slot, block, hand making the strike, reach, contacted face and voxel clearance.
@@ -988,9 +1037,9 @@ If Blockiverse later adds in-app voice, this document must be updated before imp
 | Client mutation request | 128 bytes |
 | Host mutation delta broadcast | 160 bytes |
 | Host rejection/result response | 128 bytes |
-| Late-join snapshot header | 56 bytes |
-| Late-join snapshot batch | 16 byte header + 16 bytes per changed block, max 200 blocks (~3.2 KB) |
-| Fallback avatar pose | ~50 bytes per player per send (30 Hz) |
+| Late-join snapshot header | 92 bytes |
+| Late-join snapshot batch | 16-byte header and up to 4,000 bytes of block or simulation records |
+| Fallback avatar pose | ~50 bytes per player per send (30 Hz), plus tracking byte and 4-byte height on owner submissions |
 | LAN discovery beacon | <512 bytes, once per second while hosting |
 
 For a two-player accepted client edit:
@@ -1017,7 +1066,7 @@ These estimates exclude Netcode headers, Unity Transport headers, retransmits, c
 | Client resync requests served by the host | 2 per 10 s/client — a resync re-sends the whole world |
 | Held-trigger repeat edits | 10 accepted edits/sec/client default (client-side input pacing) |
 | Batch world edit | Host-only; max 512 blocks per command for the initial LAN release |
-| Late-join snapshot | 200 blocks per batch; warn when changed blocks exceed 10,000 |
+| Late-join snapshot | 200 blocks or 125 markers per batch. Warn above 10,000 changed blocks. |
 | Pending commands | Max 64 pending per client for block edits and for survival commands (§7.5) |
 
 The host limiter counts *requests received*, which is deliberately above the ~20 edits/sec a
@@ -1254,7 +1303,7 @@ server-side inventory stack validation
 | Survivor | Harvest, craft, use containers, limited block edits. |
 | Visitor | Move, view, use non-mutating interactions. |
 
-Creative world edit tools, structure placement, weather overrides, and registry-changing commands should be host/owner-only by default.
+Region edits and structure placement require offline play. Only the owner controls weather.
 
 ---
 

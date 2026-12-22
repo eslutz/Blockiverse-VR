@@ -6,9 +6,7 @@ using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.WorldGen;
-using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
-using UnityEngine.Localization.Tables;
+using Blockiverse.Core;
 
 namespace Blockiverse.UI
 {
@@ -306,63 +304,12 @@ public const string SettingsAudio = "ui.action.settings.audio";
             if (Overrides.TryGetValue(key, out string localized))
                 return localized;
 
-            string resolved = ResolveFromTable(key);
+            string resolved = GameTextTable.Entry(key)?.Value;
 
             if (resolved != null)
                 return resolved;
 
-            return fallback ?? key;
-        }
-
-        const string StringTableName = "UI";
-
-        static StringTable cachedTable;
-        static bool localeChangeHookInstalled;
-
-        // Spike findings this encodes (see the LocalizationSpike tests, which pin them):
-        //  - AvailableLocales is empty until initialization is forced, so the first caller
-        //    must WaitForCompletion() on the initialization operation — including in EditMode
-        //    and batchmode, where nothing else initializes the package.
-        //  - No locale-selection pass runs outside Play mode, so the locale is always resolved
-        //    explicitly (Selected ?? Project ?? en) rather than relying on the no-argument path.
-        //  - A missing TABLE yields a diagnostic string and a missing KEY yields null from the
-        //    string database, so misses are detected via GetTable/GetEntry instead of
-        //    interpreting either shape.
-        static string ResolveFromTable(string key)
-        {
-            if (cachedTable == null)
-            {
-                LocalizationSettings.InitializationOperation.WaitForCompletion();
-
-                Locale locale = LocalizationSettings.SelectedLocale
-                    ?? LocalizationSettings.ProjectLocale
-                    ?? LocalizationSettings.AvailableLocales.GetLocale("en");
-
-                if (locale == null)
-                    return null;
-
-                cachedTable = LocalizationSettings.StringDatabase
-                    .GetTableAsync(StringTableName, locale)
-                    .WaitForCompletion();
-
-                if (!localeChangeHookInstalled)
-                {
-                    // Invalidate on language change so every later resolve reads the new
-                    // locale's table. Installed lazily, after the first successful init, so
-                    // tests that never touch localization never force the package awake.
-                    LocalizationSettings.SelectedLocaleChanged += _ => cachedTable = null;
-                    localeChangeHookInstalled = true;
-                }
-            }
-
-            if (cachedTable == null)
-                return null;
-
-            StringTableEntry entry = cachedTable.GetEntry(key);
-
-            // Raw Value, not GetLocalizedString(): migrated entries are Smart-off and Format()
-            // below applies string.Format itself, byte-identical to the pre-migration behavior.
-            return entry?.Value;
+            return fallback ?? GameTextTable.Fallback(key);
         }
 
         public static string Format(string key, params object[] args)

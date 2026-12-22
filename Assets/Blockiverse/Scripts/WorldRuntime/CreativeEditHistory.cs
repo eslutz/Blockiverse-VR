@@ -64,7 +64,7 @@ namespace Blockiverse.Gameplay
                 // Even an undo is a normal conditional mutation. A stale
                 // expectation never overwrites another player's intervening edit.
                 result = submit(reverse
-                    ? new BlockChange(change.Position, change.NewBlock, change.PreviousBlock)
+                    ? change.Reverse()
                     : change);
             }
             if (result == WorldEditResult.Pending) pendingUndo = reverse;

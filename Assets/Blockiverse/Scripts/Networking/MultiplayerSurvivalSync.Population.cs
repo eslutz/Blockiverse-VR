@@ -7,6 +7,7 @@ using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Unity.Netcode;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Blockiverse.Networking
@@ -25,9 +26,26 @@ namespace Blockiverse.Networking
         // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
         static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
         static readonly Unity.Profiling.ProfilerMarker PublishMarker = new("Blockiverse.Npc.Publish");
+#if ENABLE_PROFILER
+        // Aggregate all accelerated decisions in a frame. A queue and the
+        // worst late decision are gauges, never summed over a sleep range.
+        static ProfilerCounterValue<int> CountNpc(string metric) =>
+            new(ProfilerCategory.Scripts, "Blockiverse.Npc." + metric, ProfilerMarkerDataUnit.Count,
+                ProfilerCounterOptions.FlushOnEndOfFrame | ProfilerCounterOptions.ResetToZeroOnFlush);
+        static ProfilerCounterValue<int> decisions = CountNpc("Decisions");
+        static ProfilerCounterValue<int> late = CountNpc("MaxDecisionDelayTicks");
+        static ProfilerCounterValue<int> pending = CountNpc("PathQueue");
+        static ProfilerCounterValue<int> deferred = CountNpc("DeferredPaths");
+        static ProfilerCounterValue<int> blocked = CountNpc("BlockedPaths");
+        static ProfilerCounterValue<int> failed = CountNpc("FailedPaths");
+        static ProfilerCounterValue<int> idle = CountNpc("IdleWorkerDecisions");
+        static ProfilerCounterValue<int> batches = CountNpc("CompletedBatches");
+        static ProfilerCounterValue<int> handoffs = CountNpc("SupplyHandoffs");
+#endif
         VoxelWorld populationWorld;
         NpcSimulation population;
         long populationTick = -1;
+        int observationFrame = -1;
         NpcProfile journal;
         long nextPredictedStrike;
 
@@ -61,6 +79,7 @@ namespace Blockiverse.Networking
             previousHead.Clear();
             wetWicks.Clear();
             populationTick = lastNpcSnapshot = -1;
+            observationFrame = -1;
             journal = null;
             SurveyPoint = default;
             populationWorld = worldManager?.World;
@@ -183,8 +202,14 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly() || context.Sites == null) return;
             if (populationWorld != context.World || population == null) RestorePopulation(null);
             var clock = context.WorldTimeClock;
-            if (population == null || clock == null || clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return;
-            populationTick = clock.TotalElapsedTicks;
+            if (population == null || clock == null ||
+                populationTick >= 0 && clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return;
+            if (AdvancePopulation(clock)) PublishPopulation();
+        }
+
+        void ObservePopulation()
+        {
+            observationFrame = Time.frameCount;
             npcPlayers.Clear();
             populationClients.Clear();
             unobservedClients.Clear();
@@ -196,15 +221,37 @@ namespace Blockiverse.Networking
                     if ((id != manager.LocalClientId || manager.IsHost) && CanShareInventoryWith(id)) ObserveClient(id);
             }
             else if (!BlockiverseRuntimeState.InTitleWorld) ObserveClient(ResolveLocalClientId());
+        }
 
-            var weather = context.GetWeatherSyncState().State;
+        // The host observes the rigs once per frame. Accelerated ticks can run
+        // several decisions against those poses before publishing one sample.
+        bool AdvancePopulation(WorldTimeClock clock)
+        {
+            if (observationFrame != Time.frameCount) ObservePopulation();
+            populationTick = clock.TotalElapsedTicks;
+            var weather = worldManager.GetWeatherSyncState().State;
             population.Wet = weather is WorldGen.WeatherState.LightRain or WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm;
             population.Storm = weather is WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm or
                 WorldGen.WeatherState.HeavySnow or WorldGen.WeatherState.Blizzard;
-            bool advanced;
             using (AdvanceMarker.Auto())
-                advanced = population.Advance(populationTick, clock.NormalizedTime, npcPlayers);
-            if (!advanced) return;
+                if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return false;
+#if ENABLE_PROFILER
+            var metrics = population.LastDecision;
+            decisions.Value += metrics.Decisions;
+            late.Value = Math.Max(late.Value, metrics.LateTicks);
+            pending.Value = metrics.QueuedPaths;
+            deferred.Value += metrics.DeferredPaths;
+            blocked.Value += metrics.BlockedPaths;
+            failed.Value += metrics.FailedPaths;
+            idle.Value += metrics.IdleWorkers;
+            batches.Value += metrics.Batches;
+            handoffs.Value += metrics.Handoffs;
+#endif
+            return true;
+        }
+
+        void PublishPopulation()
+        {
             using var publishing = PublishMarker.Auto();
             for (int i = 0; i < npcPlayers.Count; i++)
             {

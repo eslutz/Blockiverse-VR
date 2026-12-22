@@ -166,6 +166,11 @@ namespace Blockiverse.Npc
                 if (a.id != id || a.kind.Worker()) continue;
                 var target = a.InteractionCell;
                 if (!nav.CanInteract(player.Feet, target)) break;
+                // Storms interrupt attention but also enable sheltered visits.
+                // Only an actual threat prevents a new interaction.
+                if (a.kind.Named() && request is not (NpcRequest.Dismiss or NpcRequest.CancelVisit or NpcRequest.CheckOut) &&
+                    HostileInSight(a))
+                    return NpcResult.No(NpcLines.Unavailable(a.kind), detail: "A hostile is nearby. Return when it is safe.");
                 p.seen |= 1UL << (int)a.kind;
                 if (request == NpcRequest.Strike)
                 {
@@ -255,19 +260,20 @@ namespace Blockiverse.Npc
                 {
                     // Standing has its own answer. The other causes share the recorded line.
                     if (state.Standing < Bond.Friendly) return NpcResult.No(NpcLines.TooSoon(a.kind));
-                    if (a.restUntil > now || !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
+                    if (a.restUntil > now || !string.IsNullOrEmpty(a.owner) || a.activityPlayer != null || p.expeditionDay == day)
                         return NpcResult.No("I go out with friends once a day. Let me get some rest first.");
                     a.owner = player.Key;
                     p.expeditionDay = day;
                     a.following = true;
-                    a.endTrip = now + ExpeditionTicks;
+                    // Zero persists a pending departure if saved before Patrol runs.
+                    a.endTrip = 0;
                     a.restUntil = 0;
+                    ChangeDuty(a, DutyReason.Escort, player.Feet);
                     return NpcResult.Yes(NpcLines.ExpeditionStart);
                 }
                 if (request == NpcRequest.Dismiss && a.owner == player.Key)
                 {
-                    a.owner = null;
-                    a.following = false;
+                    EndEscort(a, DutyReason.Cancelled, recover: false);
                     return NpcResult.Yes("See you back on the road.");
                 }
             }

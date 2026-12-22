@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
@@ -7,9 +8,28 @@ namespace Blockiverse.VR
     // XRI can deliver SelectExited after the provider has updated. A valid
     // request then belongs to the next frame, even if the ray is already off.
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders)]
     public sealed class BlockiverseTeleportationProvider : TeleportationProvider
     {
         BlockiverseInputRig rig;
+
+        // XRI places the origin directly. A gravity or movement transformation
+        // can follow it in the same queue, before the next physics tick. With
+        // auto-sync off, CharacterController.Move would start at the old pose.
+        sealed class Landing : XRBodyGroundPosition
+        {
+            public override void Apply(XRMovableBody body)
+            {
+                base.Apply(body);
+                Physics.SyncTransforms();
+            }
+        }
+
+        protected override void Awake()
+        {
+            base.Awake();
+            positionTransformation = new Landing();
+        }
 
         bool CanTeleport
         {

@@ -42,12 +42,13 @@ namespace Blockiverse.Npc
                 if (!FindPlayer(listenerKey, out var player)) return false;
                 attention = player.Feet;
             }
-            return now < attentiveUntil && ConversationAllowed(a, attention);
+            return now < attentiveUntil && ConversationAllowed(a, attention, retaining: true);
         }
 
         void Routine(NpcActor a, bool near)
         {
-            bool listening = Listening(a);
+            bool committed = a.activityPlayer != null || a.following;
+            bool listening = !committed && Listening(a);
             if (a.id == listener && !listening)
             {
                 StopListening(a.id);
@@ -77,7 +78,7 @@ namespace Blockiverse.Npc
                 a.facing = (byte)Facing(a.Feet, attention, a.facing);
                 return;
             }
-            if (a.action == NpcAction.Talk && HoldConversation(a)) return;
+            if (!committed && a.action == NpcAction.Talk && HoldConversation(a)) return;
             if (VisitRoutine(a, near)) return;
             if (a.kind == NpcKind.Kate && Patrol(a)) return;
             // Look toward a player digging or building nearby, between decisions too.
@@ -172,7 +173,8 @@ namespace Blockiverse.Npc
                 if (a.kind.Named() && atWork != NpcAction.Warn && Distance2(a.Feet, destination) > 4 &&
                     Commute(a, destination)) return;
                 var next = a.kind.Named() ? RoadWaypoint(a.Feet, destination) : destination;
-                if (Move(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn)) return;
+                var movement = TryMove(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn);
+                if (movement is NpcNavigation.RouteResult.Step or NpcNavigation.RouteResult.Deferred) return;
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
@@ -195,8 +197,7 @@ namespace Blockiverse.Npc
                     break;
                 }
             }
-            a.nextMove = now + (searchRefused ? Period : 20 + a.id % 12);
-            searchRefused = false;
+            a.nextMove = now + 20 + a.id % 12;
         }
 
         // A short local search cannot see a distant bridge around a bend. Aim a
@@ -242,16 +243,18 @@ namespace Blockiverse.Npc
         // up to a minute, and lets go at once for a threat or a storm.
         const int ConversationCap = 1200;
 
-        bool ConversationAllowed(NpcActor a, BlockPosition feet) =>
-            !Storm && NpcReach.Within(feet, a.InteractionCell) &&
-            nav.Clear(Offset(feet, 0, 1, 0), Offset(a.InteractionCell, 0, 1, 0)) && !HostileInSight(a);
+        bool ConversationAllowed(NpcActor a, BlockPosition feet, bool retaining = false) =>
+            (retaining ? nav.CanRemain(feet, a.InteractionCell) : nav.CanInteract(feet, a.InteractionCell)) &&
+            ConversationSafe(a);
+
+        bool ConversationSafe(NpcActor actor) => !Storm && !HostileInSight(actor);
 
         bool HoldConversation(NpcActor a)
         {
             if (a.talkingTo == null) return false;
             // The initial reply protects a conversation from routine scheduling only.
             if (now - a.talkStarted >= ConversationCap || !FindPlayer(a.talkingTo, out var player) ||
-                !ConversationAllowed(a, player.Feet))
+                !ConversationAllowed(a, player.Feet, retaining: true))
             {
                 a.talkingTo = null;
                 a.talkUntil = 0;
@@ -289,13 +292,16 @@ namespace Blockiverse.Npc
             }
             bool accompanying = !string.IsNullOrEmpty(a.owner);
             NpcPlayer player = default;
-            if (accompanying && (now >= a.endTrip || !FindPlayer(a.owner, out player)))
+            if (accompanying)
             {
-                a.owner = null;
-                a.following = false;
-                a.restUntil = now + 400;
-                a.action = NpcAction.Rest;
-                return true;
+                bool expired = a.endTrip > 0 && now >= a.endTrip;
+                if (expired || !FindPlayer(a.owner, out player))
+                {
+                    EndEscort(a, expired ? DutyReason.Completed : DutyReason.Interrupted, recover: true);
+                    return true;
+                }
+                if (a.endTrip == 0) a.endTrip = now + ExpeditionTicks;
+                RecordDuty(a, DutyReason.Escort, player.Feet);
             }
             if (a.nextCall <= now)
             {

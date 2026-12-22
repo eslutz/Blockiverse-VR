@@ -15,6 +15,101 @@ namespace Blockiverse.Tests.EditMode
 {
     public sealed class ChunkRenderingEditModeTests
     {
+        [Test]
+        public void ClearingAndRequeueingWorkCannotStealAnOlderChunksTurn()
+        {
+            var world = new VoxelWorld(new WorldBounds(32, 16, 16), 16, 6401);
+            var queue = new ChunkRebuildQueue(world);
+            var retired = new ChunkCoordinate(0, 0, 0);
+            var older = new ChunkCoordinate(1, 0, 0);
+            queue.MarkDirty(retired);
+            queue.MarkDirty(older);
+            for (int i = 0; i < 100; i++)
+            {
+                Assert.That(queue.ClearDirty(retired), Is.True);
+                queue.MarkDirty(retired);
+            }
+            CollectionAssert.AreEqual(new[] { older }, queue.DrainDirtyChunks(1));
+            CollectionAssert.AreEqual(new[] { retired }, queue.DrainDirtyChunks(1));
+            queue.Detach();
+        }
+
+        [Test]
+        public void NearbyCollisionTakesPriorityWithoutStarvingOlderDistantWork()
+        {
+            var world = new VoxelWorld(new WorldBounds(80, 16, 16), 16, 5);
+            var root = new GameObject("Moving collision backlog");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.ColliderRebuildBudget = 1;
+                renderer.Configure(world, BlockRegistry.Default, material, -1, localViewer: root.transform);
+                var near = new BlockPosition(3, 3, 3);
+                world.SetBlock(new BlockPosition(74, 3, 3), BlockRegistry.Graystone);
+                world.SetBlock(near, BlockRegistry.Graystone);
+                renderer.RebuildDirty();
+
+                var colliders = root.GetComponentsInChildren<MeshCollider>();
+                Assert.That(colliders, Has.Length.EqualTo(2));
+                var first = colliders.Single(c => c.sharedMesh != null);
+                Assert.That(first.sharedMesh.bounds.center.x, Is.LessThan(16f));
+                for (int frame = 0; frame < 8; ++frame)
+                {
+                    world.SetBlock(near, frame % 2 == 0 ? BlockRegistry.MeadowTurf : BlockRegistry.Graystone);
+                    renderer.RebuildDirty();
+                }
+                Assert.That(colliders.All(c => c.sharedMesh != null), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FrontierUnloadCancelsQueuedCooksBeforeTheSameColumnReturns(bool nearby)
+        {
+            var world = new VoxelWorld(new WorldBounds(16, 16, 16), 16, 5);
+            var root = new GameObject("Returning frontier column");
+            var material = CreateBlockAtlasMaterial(out var atlas);
+            try
+            {
+                var renderer = root.AddComponent<VoxelWorldRenderer>();
+                renderer.ColliderRebuildBudget = 0;
+                renderer.Configure(world, BlockRegistry.Default, material, -1,
+                    localViewer: nearby ? root.transform : null);
+                for (int visit = 0; visit < 2; visit++)
+                {
+                    world.LoadFrontierColumn(-1, 0);
+                    world.SetBlock(new BlockPosition(-8, 1, 4), BlockRegistry.Graystone, trackChange: false);
+                    world.SetBlock(new BlockPosition(-8, 2, 4), BlockRegistry.Reedgrass, trackChange: false);
+                    world.SetBlock(new BlockPosition(-3, 1, 4), BlockRegistry.Freshwater, trackChange: false);
+                    renderer.FrontierColumnLoaded(-1, 0);
+                    renderer.RebuildDirty();
+                    Assert.That(renderer.PendingColliderRebuildCount, Is.EqualTo(3));
+                    if (visit == 0)
+                    {
+                        world.UnloadFrontierColumn(-1, 0);
+                        renderer.FrontierColumnUnloaded(-1, 0);
+                        Assert.That(renderer.PendingColliderRebuildCount, Is.Zero);
+                    }
+                }
+                renderer.ProcessPendingColliderRebuilds(3);
+                Assert.That(renderer.PendingColliderRebuildCount, Is.Zero);
+                Assert.That(root.GetComponentsInChildren<MeshCollider>().Count(item => item.sharedMesh != null), Is.EqualTo(3));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void GlassRespectsSceneDepthAndKeepsOneSolidTargetAcrossEdits(bool startsWithGlass)

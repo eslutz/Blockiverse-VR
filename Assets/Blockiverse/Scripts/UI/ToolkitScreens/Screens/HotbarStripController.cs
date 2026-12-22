@@ -273,6 +273,7 @@ namespace Blockiverse.UI
             }
 
             Refresh();
+            RefreshPin();
         }
 
         // ── Render ───────────────────────────────────────────────────────────

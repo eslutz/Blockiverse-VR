@@ -666,7 +666,7 @@ namespace Blockiverse.Tests.PlayMode
                 sceneBridge.enabled = false;
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 world.SetBlock(position, BlockRegistry.BranchwoodLog);
                 sync.LocalInventory.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe));
                 sync.LocalInventory.SetSlot(1, new ItemStack(ItemId.FieldBandage, 2));
@@ -790,7 +790,7 @@ namespace Blockiverse.Tests.PlayMode
                 sceneBridge.enabled = false;
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                sync.SetMode(PlayerModeState.Survival);
+                sync.AcceptWorldMode();
                 world.SetBlock(position, BlockRegistry.BranchwoodLog);
                 root.transform.position = new Vector3(3.5f, 3.5f, 3.5f);
                 var settings = root.AddComponent<BlockiverseComfortSettings>();

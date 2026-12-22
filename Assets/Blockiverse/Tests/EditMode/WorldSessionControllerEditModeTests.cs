@@ -308,6 +308,43 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void SuspendAndQuitCannotPublishThePendingLandingPose()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-deferred-" + System.Guid.NewGuid().ToString("N"));
+            SetStaticField("savesRoot", tempRoot);
+            string path = Path.Combine(tempRoot, "Deferred.vxlworld");
+            var service = new WorldSaveService();
+            var pose = new SavedPlayerState
+            {
+                PositionX = 12.5f, PositionY = 10, PositionZ = 7.5f, YawDegrees = 90,
+                Health = 73, Hunger = 41, Thirst = 28, Stamina = 66
+            };
+            service.Save(path, "Deferred", CreateFlatBuilderWorld(4401), gameMode: "creative",
+                worldPreset: WorldPresetIds.FlatBuilder, extras: new WorldSaveExtras { PlayerState = pose });
+            var manifest = Path.Combine(path, "manifest.json");
+            string before = File.ReadAllText(manifest);
+            var loaded = service.Load(path);
+            Assert.That(loaded.Success, Is.True, loaded.Error);
+            var session = CreateSessionController(CreateWorldManager());
+            InvokePrivateMethod(session, "BeginWorldTransition");
+            InvokePrivateMethod(session, "ApplyLoadedWorld", path, loaded, WorldSaveGeneration.Regenerate(loaded.Data), true);
+            Assert.That(session.CurrentSavePath, Is.EqualTo(path));
+
+            InvokeUnityMessage(session, "OnApplicationPause", true);
+            InvokeUnityMessage(session, "OnApplicationQuit");
+            Assert.That(session.SaveCurrentWorld(), Is.False);
+            InvokeUnityMessage(session, "OnDisable");
+            Assert.That(session.HasActiveSession, Is.False);
+            InvokeUnityMessage(session, "OnApplicationQuit");
+            Assert.That(File.ReadAllText(manifest), Is.EqualTo(before));
+            var saved = service.Load(path).Data.PlayerState;
+            Assert.That(saved.PositionX, Is.EqualTo(pose.PositionX));
+            Assert.That(saved.PositionY, Is.EqualTo(pose.PositionY));
+            Assert.That(saved.PositionZ, Is.EqualTo(pose.PositionZ));
+            Assert.That(saved.YawDegrees, Is.EqualTo(pose.YawDegrees));
+        }
+
+        [Test]
         public void LoadSaveRestoresSavedWorldAndEntersActiveSession()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));
@@ -351,6 +388,19 @@ namespace Blockiverse.Tests.EditMode
                 "\"tilePixels\":32,\"baseTextureSet\":\"enhanced\"}");
             Assert.That(controller.LoadSave(savePath), Is.True);
             Assert.That(worldManager.TextureSet, Is.EqualTo(BlockiverseTextureSelection.ForPack(archiveId)));
+            Assert.That(worldManager.RequestedTextureSet, Is.EqualTo("ai_simplified"));
+            var preference = BlockiverseTexturePackPreferences.Token;
+            try
+            {
+                BlockiverseTexturePackPreferences.Token = BlockiverseTextureSelection.ForPack(archiveId);
+                var config = new NewWorldConfig();
+                Assert.That(config.TextureSet, Is.EqualTo(BlockiverseTextureSelection.ForPack(archiveId)));
+                Assert.That(config.TextureName, Is.EqualTo("Archive"));
+                config.CycleTextureSet();
+                Assert.That(config.TextureSet, Is.EqualTo(BlockTextureSetIds.Grove));
+                Assert.That(worldManager.RequestedTextureSet, Is.EqualTo("ai_simplified"));
+            }
+            finally { BlockiverseTexturePackPreferences.Token = preference; }
             Assert.That(controller.SaveCurrentWorld(), Is.True);
             Assert.That(new WorldSaveService().Load(savePath).Data.TextureSet, Is.EqualTo("ai_simplified"));
         }
@@ -511,6 +561,10 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(Directory.Exists(duplicate) || Directory.Exists(renamed), Is.False);
 
             var service = new WorldSaveService();
+            Assert.Throws<IOException>(() => service.Save(source, "Bad", CreateFlatBuilderWorld(seed: 6104),
+                gameMode: "creative", worldPreset: "flat_builder"));
+            Assert.That(File.ReadAllText(Path.Combine(source, "manifest.json")), Is.EqualTo("{}"));
+            source = Path.Combine(tempRoot, "Valid.vxlworld");
             service.Save(source, "Home", CreateFlatBuilderWorld(seed: 6104),
                 gameMode: "creative", worldPreset: "flat_builder");
             Assert.That(WorldSaveService.TryDuplicateSave(source, Path.Combine(source, "Nested.vxlworld"), "Bad"), Is.False);
@@ -523,7 +577,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(WorldSaveService.EnumerateSaves(tempRoot), Has.Count.EqualTo(2));
             Assert.That(WorldSaveService.TryDeleteSave(renamed), Is.True);
             Assert.That(service.Load(source).Success, Is.True);
-            Assert.That(Directory.GetDirectories(tempRoot), Has.Length.EqualTo(1));
+            Assert.That(Directory.GetDirectories(tempRoot), Is.EquivalentTo(new[] { source,
+                Path.Combine(tempRoot, "Home.vxlworld") }), "The corrupt slot must stay untouched.");
         }
 
         [Test]

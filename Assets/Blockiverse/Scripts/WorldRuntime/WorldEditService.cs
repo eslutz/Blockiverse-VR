@@ -24,7 +24,11 @@ namespace Blockiverse.Gameplay
     {
         public CreativeEditHistory History { get; } = new();
 
-        BlockId[] clipboard;
+        (BlockId Block, int State)[] clipboard;
+
+        static BlockChange Plan(VoxelWorld world, BlockPosition pos, BlockId block) =>
+            new(pos, world.GetBlock(pos), block, world.GetBlockState(pos),
+                BlockState.ForPlacement(block, BlockRegistry.Default));
         int clipboardWidth;
         int clipboardHeight;
         int clipboardDepth;
@@ -60,7 +64,7 @@ namespace Blockiverse.Gameplay
             for (int x = min.X; x <= max.X; x++)
             {
                 var pos = new BlockPosition(x, y, z);
-                changes.Add(new BlockChange(pos, world.GetBlock(pos), Tile(block, min, pos)));
+                changes.Add(Plan(world, pos, Tile(block, min, pos)));
             }
             return ApplyRegion(world, changes);
         }
@@ -89,7 +93,7 @@ namespace Blockiverse.Gameplay
                 if (current != target)
                     continue;
 
-                changes.Add(new BlockChange(pos, current, Tile(replacement, min, pos)));
+                changes.Add(Plan(world, pos, Tile(replacement, min, pos)));
             }
 
             if (changes.Count == 0)
@@ -118,13 +122,17 @@ namespace Blockiverse.Gameplay
             clipboardWidth  = max.X - min.X + 1;
             clipboardHeight = max.Y - min.Y + 1;
             clipboardDepth  = max.Z - min.Z + 1;
-            clipboard = new BlockId[volume];
+            clipboard = new (BlockId, int)[volume];
 
             int idx = 0;
             for (int y = min.Y; y <= max.Y; y++)
             for (int z = min.Z; z <= max.Z; z++)
             for (int x = min.X; x <= max.X; x++)
-                clipboard[idx++] = world.GetBlock(new BlockPosition(x, y, z));
+            {
+                var pos = new BlockPosition(x, y, z);
+                var block = world.GetBlock(pos);
+                clipboard[idx++] = (block, BlockState.ForPlacement(block, BlockRegistry.Default, world.GetBlockState(pos)));
+            }
 
             return WorldEditResult.Success;
         }
@@ -151,11 +159,10 @@ namespace Blockiverse.Gameplay
             for (int z = 0; z < clipboardDepth; z++)
             for (int x = 0; x < clipboardWidth; x++)
             {
-                BlockId newBlock = clipboard[idx++];
+                var (newBlock, state) = clipboard[idx++];
                 var pos = new BlockPosition(origin.X + x, origin.Y + y, origin.Z + z);
                 BlockId previous = world.GetBlock(pos);
-                if (newBlock == previous) continue;
-                changes.Add(new BlockChange(pos, previous, newBlock));
+                changes.Add(new BlockChange(pos, previous, newBlock, world.GetBlockState(pos), state));
             }
 
             if (changes.Count == 0)
@@ -190,7 +197,7 @@ namespace Blockiverse.Gameplay
                     if (cell.NewBlock == BlockRegistry.Leafmoss) continue;
                     return WorldEditResult.Occupied;
                 }
-                if (before != cell.NewBlock) changes.Add(new BlockChange(pos, before, cell.NewBlock));
+                if (before != cell.NewBlock) changes.Add(new BlockChange(pos, before, cell.NewBlock, world.GetBlockState(pos), stamp.GetBlockState(cell.Position)));
             }
             return ApplyRegion(world, changes);
         }
@@ -207,12 +214,13 @@ namespace Blockiverse.Gameplay
             if (WouldEnclosePlayer(changes, undo, occupied)) return WorldEditResult.Occupied;
 
             foreach (var change in changes)
-                if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock))
+                if (world.GetBlock(change.Position) != (undo ? change.NewBlock : change.PreviousBlock) ||
+                    world.GetBlockState(change.Position) != (undo ? change.NewState : change.PreviousState))
                     return WorldEditResult.Conflict;
             for (int i = 0; i < changes.Length; ++i)
             {
                 var edit = changes[undo ? changes.Length - 1 - i : i];
-                world.SetBlock(edit.Position, undo ? edit.PreviousBlock : edit.NewBlock);
+                world.ApplyCell(undo ? edit.Reverse() : edit);
             }
             return WorldEditResult.Success;
         }
@@ -231,9 +239,9 @@ namespace Blockiverse.Gameplay
             if (History.Waiting) return WorldEditResult.Pending;
             if (!PreservesPairs(world, changes, undo: false)) return WorldEditResult.IncompleteFixture;
             if (WouldEnclosePlayer(changes, false, History.Occupied)) return WorldEditResult.Occupied;
-            changes.RemoveAll(change => change.PreviousBlock == change.NewBlock);
+            changes.RemoveAll(change => change.PreviousBlock == change.NewBlock && change.PreviousState == change.NewState);
             if (changes.Count == 0) return WorldEditResult.Success;
-            foreach (var edit in changes) world.SetBlock(edit.Position, edit.NewBlock);
+            foreach (var edit in changes) world.ApplyCell(edit);
             History.RecordRegion(changes.ToArray());
             return WorldEditResult.Success;
         }

@@ -17,7 +17,8 @@ namespace Blockiverse.Gameplay
         public WorldEditService Edits { get; } = new();
         readonly HashSet<uint> pendingEdits = new();
         uint pendingReplay;
-        public event Action<uint, bool> LocalEditCompleted;
+        public event Action<uint> LocalEditSubmitted;
+        public event Action<uint, bool, BlockChange> EditFeedback;
         public event Action PendingEditsReset;
         public BlockId? SelectedBlock => hotbar != null ? hotbar.SelectedBlockId : null;
 
@@ -212,15 +213,6 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
-        public static bool IsPlayerOccupyingBlock(BlockPosition targetPosition, BlockPosition playerHeadPosition, bool crouching)
-        {
-            if (targetPosition.X != playerHeadPosition.X || targetPosition.Z != playerHeadPosition.Z)
-                return false;
-
-            int feetY = playerHeadPosition.Y - 1;
-            return targetPosition.Y == feetY || (!crouching && targetPosition.Y == playerHeadPosition.Y);
-        }
-
         public bool UndoLast() => Replay(true) is WorldEditResult.Success or WorldEditResult.Pending;
         public bool RedoLast() => Replay(false) is WorldEditResult.Success or WorldEditResult.Pending;
 
@@ -239,18 +231,18 @@ namespace Blockiverse.Gameplay
 
         WorldEditResult ReplayBlock(BlockChange edit)
         {
-            var request = new BlockMutationRequest(ResolveEffectiveBoundary().LocalClientId,
-                edit.Position, edit.NewBlock, edit.PreviousBlock);
+            var request = new BlockMutationRequest(ResolveEffectiveBoundary().LocalClientId, edit);
             var result = SubmitMutation(request, out var command, out var sent);
             LastMutationResult = result;
             if (sent)
             {
                 pendingReplay = result.RpcRequestId;
+                LocalEditSubmitted?.Invoke(pendingReplay);
                 return WorldEditResult.Pending;
             }
             if (!result.Accepted) return WorldEditResult.Conflict;
             RebuildChangedChunks();
-            if (command.HasAppliedChange) BlockMutationApplied?.Invoke(command.AppliedChange);
+            if (command.HasAppliedChange) PublishEdit(0, true, command.AppliedChange);
             return WorldEditResult.Success;
         }
 
@@ -268,7 +260,12 @@ namespace Blockiverse.Gameplay
             }
             else return;
 
-            LocalEditCompleted?.Invoke(id, accepted);
+            PublishEdit(id, accepted, change);
+        }
+
+        void PublishEdit(uint id, bool accepted, BlockChange change)
+        {
+            EditFeedback?.Invoke(id, accepted, change);
             if (accepted) BlockMutationApplied?.Invoke(change);
         }
 
@@ -379,14 +376,15 @@ namespace Blockiverse.Gameplay
             BlockMutationResult result = SubmitMutation(request, out SetBlockCommand command, out bool requestSentToHost);
             LastMutationResult = result;
 
-            if (requestSentToHost && pushUndo) pendingEdits.Add(result.RpcRequestId);
+            if (requestSentToHost && pushUndo && pendingEdits.Add(result.RpcRequestId))
+                LocalEditSubmitted?.Invoke(result.RpcRequestId);
             if (!result.Accepted) return requestSentToHost;
             if (pushUndo && command.HasAppliedChange) Edits.History.RecordBlock(command.AppliedChange);
 
             RebuildChangedChunks();
 
             if (command.HasAppliedChange)
-                BlockMutationApplied?.Invoke(command.AppliedChange);
+                PublishEdit(0, true, command.AppliedChange);
 
             return true;
         }

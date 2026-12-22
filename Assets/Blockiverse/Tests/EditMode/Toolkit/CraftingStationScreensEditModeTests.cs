@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using Blockiverse.Gameplay;
 using Blockiverse.Networking;
 using Blockiverse.Survival;
 using Blockiverse.UI;
+using Blockiverse.UI.Toolkit;
 using Blockiverse.Voxel;
 using NUnit.Framework;
 using UnityEditor;
@@ -188,6 +190,39 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.EqualTo(6));
         }
 
+        [Test]
+        public void CraftRefusedBeforeRecipeEvaluationPreservesTheCommandReasonAndPin()
+        {
+            var controller = CreateAttachedController(out var root);
+            var owner = new GameObject("Creative world after a mode change");
+            objectsToDestroy.Add(owner);
+            owner.SetActive(false);
+            var world = owner.AddComponent<CreativeWorldManager>();
+            world.SetGameMode(WorldGameMode.Creative);
+            var sync = owner.AddComponent<MultiplayerSurvivalSync>();
+            sync.Configure(null, null, world);
+            sync.AcceptWorldMode();
+            var inventory = sync.LocalInventory;
+            inventory.SetSlot(0, new ItemStack(ItemId.BranchwoodLog, 1));
+            controller.ConfigureSurvivalSync(sync);
+            controller.Bind(CraftingRecipeBook.Default, inventory);
+            sync.RecipePin.Pin(ItemId.WorkPlank, RecipePinSource.Crafting);
+            int changes = 0;
+            controller.CraftingChanged += () => changes++;
+
+            var result = controller.TryCraftByOutput(ItemId.WorkPlank);
+
+            Assert.That(sync.LastCommandResult.FailureReason, Is.EqualTo(SurvivalCommandFailureReason.GameModeRejected));
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.FailureReason, Is.EqualTo(CraftingFailureReason.CommandRejected));
+            Assert.That(result.FailedItemId, Is.EqualTo(ItemId.WorkPlank));
+            Assert.That(root.Q<Label>("bv-crafting-status").text, Does.Contain(UiText.Get("ui.refused.game_mode_rejected")));
+            Assert.That(changes, Is.Zero);
+            Assert.That(sync.RecipePin.HasPin, Is.True);
+            Assert.That(inventory.CountOf(ItemId.BranchwoodLog), Is.EqualTo(1));
+            Assert.That(inventory.CountOf(ItemId.WorkPlank), Is.Zero);
+        }
+
         // Matrix §4 item 2 through a real (offline) MultiplayerSurvivalSync: the host path
         // resolves immediately, so Accepted mutates the authoritative inventory and raises
         // CraftingChanged; a host rejection raises nothing and reports the failure. The
@@ -231,6 +266,7 @@ namespace Blockiverse.Tests.EditMode
             CraftingResult rejected = controller.TryCraftByOutput(ItemId.StorageCrate);
 
             Assert.That(rejected.Succeeded, Is.False);
+            Assert.That(rejected.FailureReason, Is.EqualTo(CraftingFailureReason.MissingStation));
             Assert.That(craftingChangedCount, Is.EqualTo(1),
                 "A rejected command must not raise the domain event.");
             Assert.That(status.text, Is.EqualTo("Cannot craft Storage Crate: Missing Station"));

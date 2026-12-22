@@ -59,6 +59,43 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ResidentStrideAndContactCountFollowTravelAcrossPoseRates()
+        {
+            var root = new GameObject("Resident stride");
+            try
+            {
+                var rig = new NpcRig(root.transform);
+                foreach (var kind in new[] { NpcKind.Clara, NpcKind.Bram, NpcKind.Porter })
+                foreach (int interval in new[] { 1, 3, 7 })
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, 0));
+                    rig.Root.gameObject.SetActive(true);
+                    NpcView At(int z, NpcAction action) =>
+                        new(1, kind, new BlockPosition(1, 1, z), action, 0, 0, 8, 0);
+                    rig.UpdateView(At(1, NpcAction.Idle), 0);
+                    rig.UpdateView(At(2, kind == NpcKind.Porter ? NpcAction.Carry : NpcAction.Walk), 1);
+                    int contacts = 0;
+                    for (int frame = 1; frame <= 72; frame++)
+                    {
+                        var from = rig.Root.position;
+                        float time = 1 + frame / 72f;
+                        rig.Move(time, 1 / 72f);
+                        if (frame % interval == 0) rig.PoseBody(time, interval / 72f);
+                        if (rig.StepContact) contacts++;
+                        Assert.That(Vector3.Distance(rig.Root.position, from), Is.LessThan(.04f));
+                    }
+                    Assert.That(contacts, Is.EqualTo(2), $"{kind}, interval {interval}");
+                    Assert.That(rig.Corrected, Is.False);
+                    rig.UpdateView(At(10, NpcAction.Idle), 2);
+                    Assert.That(rig.Corrected, Is.True);
+                    rig.ReturnToPool();
+                }
+                yield return null;
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
         public IEnumerator DistanceDrivenHoovesStopWhenGrazing()
         {
             var root = new GameObject("Gait");
@@ -89,6 +126,50 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WarningPressureRetainsDirectionsAndPreemptsOnlyLowerPriorityVoices()
+        {
+            var owner = new GameObject("Field mix under pressure");
+            try
+            {
+                var settings = owner.AddComponent<BlockiverseFeedbackSettings>();
+                settings.NpcDialogueVolume = 0f;
+                settings.WorldVolume = .5f;
+                settings.MasterVolume = .8f;
+                var mix = owner.AddComponent<NpcSoundscape>();
+                NpcView View(int id, NpcAction action) =>
+                    new(id, NpcKind.SlateRattler, default, action, 0, 0, 10, 0, 0);
+                var axes = new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back,
+                    Vector3.up, Vector3.down };
+                for (int i = 0; i < axes.Length; i++)
+                    mix.React(View(i + 1, i < 4 ? NpcAction.Recoil : NpcAction.Telegraph), axes[i] * 3f);
+                var voices = owner.GetComponentsInChildren<AudioSource>();
+                Assert.That(voices.Length, Is.EqualTo(6));
+                CollectionAssert.AreEquivalent(axes.Select(axis => axis * 3f), voices.Select(s => s.transform.position));
+                var additional = new Vector3(1, 3, -2);
+                mix.React(View(7, NpcAction.Telegraph), additional);
+                var warnings = voices.Where(s => s.priority == 16).ToArray();
+                CollectionAssert.AreEquivalent(new[] { Vector3.up * 3f, Vector3.down * 3f, additional },
+                    warnings.Select(s => s.transform.position));
+                foreach (var source in warnings)
+                {
+                    Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                    Assert.That(source.maxDistance, Is.EqualTo(NpcSoundscape.WarningRange));
+                    Assert.That(source.minDistance, Is.EqualTo(1.5f));
+                    Assert.That(source.spatialBlend, Is.EqualTo(1f));
+                    Assert.That(source.dopplerLevel, Is.Zero);
+                    Assert.That(source.volume, Is.EqualTo(.8f * .5f * .8f * .95f).Within(.001f));
+                }
+                settings.WorldVolume = 0f;
+                yield return null;
+                Assert.That(voices.All(s => s.volume == 0f), Is.True);
+                Assert.That(settings.MasterVolume, Is.EqualTo(.8f));
+                mix.enabled = false;
+                Assert.That(voices.All(s => s.clip == null), Is.True);
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
         public IEnumerator WarningsAreBoundedSpatialCuesAndStopAtTheLightBoundary()
         {
             var host = new GameObject("Field mix test");
@@ -106,12 +187,18 @@ namespace Blockiverse.Tests.PlayMode
                 mix.React(View(1, NpcAction.Telegraph, 4), p);
                 var first = host.GetComponentInChildren<AudioSource>();
                 Assert.That(first, Is.Not.Null);
+                double limit = Time.realtimeSinceStartupAsDouble + 8;
+                while (first.clip == null && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+                Assert.That(first.clip, Is.Not.Null);
                 Assert.That(first.clip.name, Is.EqualTo("slate_rattler"));
                 Assert.That(first.spatialBlend, Is.EqualTo(1));
                 Assert.That(first.transform.position, Is.EqualTo(p));
                 mix.React(View(1, NpcAction.Hesitate, 5), p);
                 Assert.That(first.clip, Is.Null);
                 mix.React(View(1, NpcAction.Recoil, 6), p);
+                limit = Time.realtimeSinceStartupAsDouble + 8;
+                while (!host.GetComponentsInChildren<AudioSource>().Any(a => a.clip != null) &&
+                    Time.realtimeSinceStartupAsDouble < limit) yield return null;
                 Assert.That(host.GetComponentsInChildren<AudioSource>()
                     .Any(a => a.clip != null && a.clip.name == "slate_rattler_recoil"), Is.True);
                 settings.WorldVolume = 0;
@@ -130,6 +217,13 @@ namespace Blockiverse.Tests.PlayMode
     public sealed class NpcPlayModeTests : BootScenePlayModeFixture
     {
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
+
+        static IEnumerator AwaitSpeech(NpcWorldPresenter presenter)
+        {
+            double limit = Time.realtimeSinceStartupAsDouble + 10;
+            while (presenter.PreparingSpeech && Time.realtimeSinceStartupAsDouble < limit) yield return null;
+            Assert.That(presenter.PreparingSpeech, Is.False, "Timed out loading resident assets.");
+        }
 
         static void Click(VisualElement root, string label)
         {
@@ -242,12 +336,18 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(home.contentContainer.layout.height, Is.LessThanOrEqualTo(home.contentViewport.layout.height + 1),
                     "Both of Nell's one-press offers must fit without scrolling.");
                 var presenter = Find<NpcWorldPresenter>();
+                yield return AwaitSpeech(presenter);
                 var source = presenter.GetComponentsInChildren<AudioSource>(true)
                     .Single(x => x.name == "Resident dialogue");
                 Assert.That(source.clip, Is.Not.Null);
                 var greeting = source.clip;
                 Assert.That(source.spatialBlend, Is.EqualTo(1));
                 Assert.That(source.ignoreListenerPause, Is.True);
+                Assert.That(source.priority, Is.EqualTo(25));
+                Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                Assert.That(source.minDistance, Is.EqualTo(2.7f));
+                Assert.That(source.maxDistance, Is.EqualTo(10f));
+                Assert.That(source.dopplerLevel, Is.Zero);
                 // A recorded greeting must move beyond jaw amplitude even
                 // while the journal is open. Some CI players have no output.
                 if (source.isPlaying)
@@ -298,11 +398,15 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.LocalViewRevision, Is.GreaterThan(viewRevision),
                     "A live task request republishes nearby speakers.");
                 Assert.That(sync.Journal.Started(NpcQuest.Sundown), Is.True);
+                yield return AwaitSpeech(presenter);
                 Assert.That(source.clip, Is.Not.Null, "Accepting the task has its own voice line.");
                 Assert.That(source.clip, Is.Not.EqualTo(greeting), "A quest has its own line.");
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Unloaded),
                     "Release the decoded greeting when a new line starts.");
                 Assert.That(greeting.LoadAudioData(), Is.True);
+                deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (greeting.loadState == AudioDataLoadState.Loading && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 Assert.That(greeting.loadState, Is.EqualTo(AudioDataLoadState.Loaded));
                 Assert.That(greeting.UnloadAudioData(), Is.True);
                 // Barlow has no arrow glyphs. Keep the exchange legible in the button and reply.
@@ -489,6 +593,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.Journal.Done(NpcQuest.Sundown), Is.True);
                 var thanks = lastReply.Spoken;
                 Assert.That(thanks, Does.StartWith("See those three lights?"));
+                yield return AwaitSpeech(presenter);
                 var rewardLine = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(NpcKind.Nell, thanks));
                 Assert.That(rewardLine, Is.Not.Null);
                 Assert.That(source.clip, Is.SameAs(rewardLine), "Turning in a task speaks the actual reward line.");
@@ -565,6 +670,7 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                 var reply = lastReply.Text;
                     Assert.That(reply, Does.EndWith("\n" + offer.Label));
+                    yield return AwaitSpeech(presenter);
                     var quote = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, reply.Split('\n')[0]));
                     Assert.That(quote, Is.Not.Null);
                     Assert.That(source.clip, Is.SameAs(quote));
@@ -577,6 +683,7 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(bag.CountOf(offer.Goods), Is.EqualTo(before + offer.Quantity));
                     Assert.That(bag.CountOf(offer.Cost), Is.Zero);
                 var served = lastReply.Spoken;
+                    yield return AwaitSpeech(presenter);
                     var receipt = Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, served));
                     Assert.That(receipt, Is.Not.Null.And.Not.SameAs(quote));
                     Assert.That(source.clip, Is.SameAs(receipt));
@@ -595,19 +702,59 @@ namespace Blockiverse.Tests.PlayMode
                     yield return null;
                     yield return null;
                     string account = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Nell);
-                Assert.That(presenter.Speech.Text, Is.EqualTo(account));
+                    yield return AwaitSpeech(presenter);
+                    Assert.That(presenter.Speech.Text, Is.EqualTo(account));
                     Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, account))));
                     FieldJournalPlayModeTests.CapturePanel("NPC-10-Connections-" + host, journal);
                 yield return AskAbout("Ask about Ben");
                     yield return null;
                     string last = NpcGuide.Load().Account(sync.Journal, host, NpcKind.Ben);
-                Assert.That(presenter.Speech.Text, Is.EqualTo(last));
+                    yield return AwaitSpeech(presenter);
+                    Assert.That(presenter.Speech.Text, Is.EqualTo(last));
                     Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(NpcWorldPresenter.RecordingPath(host, last))));
                     Assert.That(JsonUtility.ToJson(sync.Journal), Is.EqualTo(beforeAccount));
                     sync.Journal.seen = original;
                     menu.ClosePeopleScreen();
                     yield return null;
                 }
+
+                // Reuse the real generated residents. A retired request must
+                // never bind to the next actor, even with a recycled renderer.
+                foreach (var kind in NpcCatalog.Residents)
+                {
+                    var person = sync.ExportPopulation().actors.Single(a => a.kind == kind);
+                    Travel(person.Feet);
+                    yield return null;
+                    yield return null;
+                    string musing = NpcLines.Musing(kind);
+                    string path = NpcWorldPresenter.RecordingPath(kind, musing);
+                    for (int visit = 0; visit < 2; visit++)
+                    {
+                        Assert.That(presenter.PlayLine(person.id, kind, musing, NpcMood.Grateful, "nod"), Is.True, path);
+                        Assert.That(presenter.Speech.Text, Is.EqualTo(musing));
+                        yield return AwaitSpeech(presenter);
+                        Assert.That(presenter.Speech.Kind, Is.EqualTo(kind));
+                        Assert.That(presenter.Speech.Text, Is.EqualTo(musing));
+                        Assert.That(source.clip, Is.Not.Null, path);
+                        Assert.That(source.clip, Is.SameAs(Resources.Load<AudioClip>(path)));
+                        Assert.That(presenter.ResidentModelCount, Is.LessThanOrEqualTo(NpcCatalog.MaxActors));
+                        presenter.StopLine();
+                        Assert.That(source.clip, Is.Null);
+                    }
+                    Assert.That(presenter.PlayLine(person.id, kind, musing, NpcMood.Grateful, "nod"), Is.True);
+                    presenter.StopLine();
+                    yield return null;
+                    Assert.That(source.clip, Is.Null);
+                }
+                presenter.enabled = false;
+                Assert.That(presenter.ResidentModelCount, Is.Zero);
+                Assert.That(presenter.VisibleCount, Is.Zero);
+                Assert.That(presenter.Speech.Text, Is.Null);
+                deadline = Time.realtimeSinceStartupAsDouble + 10;
+                while (NpcWorldPresenter.ResidentResourceCount != 0 &&
+                    Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                Assert.That(NpcWorldPresenter.ResidentResourceCount, Is.Zero, "Retired native requests must drain.");
+                presenter.enabled = true;
             }
             finally
             {

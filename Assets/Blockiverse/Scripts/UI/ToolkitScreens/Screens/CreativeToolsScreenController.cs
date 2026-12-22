@@ -203,7 +203,7 @@ namespace Blockiverse.UI
             // change); the status keeps its last message — formatted statuses cannot be
             // re-derived, exactly like the uGUI panel's TMP label.
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -220,7 +220,7 @@ namespace Blockiverse.UI
             daySpeedChangedCallback = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
@@ -284,6 +284,10 @@ namespace Blockiverse.UI
                 ? MenuController.BoundNetwork.CurrentMode == NetworkSessionMode.Host
                 : NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer));
 
+        PlayerCapabilities Access => worldManager == null ? default :
+            new PlayerCapabilities(worldManager.GameMode, worldManager.SurvivalSession != null
+                ? worldManager.SurvivalSession.CurrentMode : PlayerModeState.Creative, NetworkSessionActive(), Guest);
+
         void ToggleFlight()
         {
             if (CanFly || Flying) MenuController.Controls.SetFlight(!Flying);
@@ -305,21 +309,22 @@ namespace Blockiverse.UI
             if (selectButton != null) selectButton.text = UiText.Get("ui.tools.select");
             if (regionAccess != null) regionAccess.text = wasOnline ? UiText.Get("ui.tools.offline") : string.Empty;
             if (environmentAccess != null) environmentAccess.text = wasGuest ? UiText.Get("ui.tools.host") : string.Empty;
-            selectButton?.SetEnabled(!wasOnline);
-            bool selected = !wasOnline && cornerA.HasValue && cornerB.HasValue;
+            PlayerCapabilities access = Access;
+            selectButton?.SetEnabled(access.CanEditRegions);
+            bool selected = access.CanEditRegions && cornerA.HasValue && cornerB.HasValue;
             fillButton?.SetEnabled(selected);
             replaceButton?.SetEnabled(selected);
             deleteButton?.SetEnabled(selected);
             copyButton?.SetEnabled(selected);
-            pasteButton?.SetEnabled(!wasOnline && editService.HasClipboard);
-            spawnTreeButton?.SetEnabled(!wasOnline);
-            spawnRuinButton?.SetEnabled(!wasOnline);
-            timeOfDaySlider?.SetEnabled(!wasGuest);
-            daySpeedSlider?.SetEnabled(!wasGuest);
-            toggleCycleButton?.SetEnabled(!wasGuest);
-            cycleWeatherButton?.SetEnabled(!wasGuest);
-            undoButton?.SetEnabled(!editService.History.Waiting && editService.UndoCount > 0);
-            redoButton?.SetEnabled(!editService.History.Waiting && editService.RedoCount > 0);
+            pasteButton?.SetEnabled(access.CanEditRegions && editService.HasClipboard);
+            spawnTreeButton?.SetEnabled(access.CanEditRegions);
+            spawnRuinButton?.SetEnabled(access.CanEditRegions);
+            timeOfDaySlider?.SetEnabled(access.CanControlEnvironment);
+            daySpeedSlider?.SetEnabled(access.CanControlEnvironment);
+            toggleCycleButton?.SetEnabled(access.CanControlEnvironment);
+            cycleWeatherButton?.SetEnabled(access.CanControlEnvironment);
+            undoButton?.SetEnabled(access.CanReplayLocalEdits && !editService.History.Waiting && editService.UndoCount > 0);
+            redoButton?.SetEnabled(access.CanReplayLocalEdits && !editService.History.Waiting && editService.RedoCount > 0);
         }
 
         // Cue rides the click, never the handler: the handlers are the seams tests drive
@@ -514,7 +519,7 @@ namespace Blockiverse.UI
         void ReplayEdit(bool undo)
         {
             if (worldManager == null || worldManager.World == null ||
-                worldManager.GameMode != WorldGameMode.Creative) return;
+                !Access.CanReplayLocalEdits) return;
             if (pendingUndo.HasValue) return;
             var result = interactionController != null
                 ? interactionController.Replay(undo, fromTools: true, offline: !NetworkSessionActive())
@@ -530,7 +535,7 @@ namespace Blockiverse.UI
         // so the refused value is never left on screen (matrix §4 item 1).
         public void ApplyTimeOfDay(float value)
         {
-            if (Guest)
+            if (!Access.CanControlEnvironment)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -544,7 +549,7 @@ namespace Blockiverse.UI
 
         public void ApplyTimeScale(float value)
         {
-            if (Guest)
+            if (!Access.CanControlEnvironment)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -562,7 +567,7 @@ namespace Blockiverse.UI
             if (clock == null)
                 return;
 
-            if (Guest)
+            if (!Access.CanControlEnvironment)
             {
                 RefreshEnvironmentControls();
                 SetStatus(UiText.Get(Keys.TimeHostOnly));
@@ -581,7 +586,7 @@ namespace Blockiverse.UI
             if (worldManager == null)
                 return;
 
-            if (Guest)
+            if (!Access.CanControlEnvironment)
             {
                 SetStatus(UiText.Get(Keys.WeatherHostOnly));
                 return;
@@ -654,13 +659,13 @@ namespace Blockiverse.UI
                 return false;
             }
 
-            if (worldManager.GameMode != WorldGameMode.Creative)
+            if (!Access.CanEditBlocks)
             {
                 SetStatus(UiText.Get(Keys.CreativeOnly));
                 return false;
             }
 
-            if (requireOffline && NetworkSessionActive())
+            if (requireOffline && !Access.CanEditRegions)
             {
                 SetStatus(UiText.Get(Keys.LanUnavailable));
                 return false;

@@ -18,6 +18,19 @@ namespace Blockiverse.Tests.PlayMode
     public sealed class ControllerAccessPlayModeTests : InputTestFixture
     {
         [UnityTest]
+        public IEnumerator DynamicLabelsAndSubtitlesCanReadBeforePreloadCompletes()
+        {
+            const string key = "ui.status.survival.inventory_full";
+            GameTextTable.Preload();
+            Assert.That(BlockiverseLocalization.Text(key), Is.Not.Empty.And.Not.EqualTo(key));
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (!GameTextTable.IsReady && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(GameTextTable.IsReady, Is.True);
+            Assert.That(BlockiverseLocalization.Text(key), Is.Not.Empty.And.Not.EqualTo(key));
+        }
+
+        [UnityTest]
         public IEnumerator LeftOnlyPlayerCanChooseControlsOnFirstLaunch() => FirstLaunch(Role.Left);
 
         [UnityTest]
@@ -109,8 +122,13 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(rig.ActingHand, Is.EqualTo(available));
                     settings.SingleControllerHand = preferred;
                     yield return null;
-                    Assert.That(rig.CanUseHand(available), Is.False);
-                    Assert.That(active.gameObject.activeInHierarchy, Is.False);
+                    Assert.That(rig.UiHand, Is.EqualTo(available), "Recovery starts before a menu owns input.");
+                    Assert.That(((IWristInput)rig).TurnHand, Is.EqualTo(available));
+                    Assert.That(rig.CanUseHand(available), Is.True);
+                    Assert.That(active.gameObject.activeInHierarchy, Is.True);
+                    Assert.That(rig.ActingHand, Is.EqualTo(preferred), "The spare must not acquire world actions.");
+                    Assert.That(rig.AllowsTeleport(available), Is.False);
+                    Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
                     Assert.That(rig.CanUseHand(preferred), Is.False);
                     menu.OnMenuPressed();
                     yield return null;

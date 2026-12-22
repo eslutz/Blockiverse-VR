@@ -251,7 +251,7 @@ namespace Blockiverse.Tests.EditMode.Toolkit
             MultiplayerSurvivalSync sync = syncObject.AddComponent<MultiplayerSurvivalSync>();
             sync.Configure(null, null, manager);
 
-            sync.SetMode(PlayerModeState.Creative);
+            sync.AcceptWorldMode();
             Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative),
                 "fixture failed: could not enter Creative mode");
 

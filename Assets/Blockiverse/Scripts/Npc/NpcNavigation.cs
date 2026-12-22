@@ -25,7 +25,7 @@ namespace Blockiverse.Npc
         struct Node
         {
             public BlockPosition cell, first;
-            public int cost, priority, slot, previous;
+            public int cost, priority, slot, previous, light;
         }
 
         // In uniform daylight, reuse at most three more cells of a known
@@ -128,7 +128,7 @@ namespace Blockiverse.Npc
         }
 
         // Escape from a cell that has become impassable without passing through
-        // walls: the same column first, then neighbours reached by legal steps.
+        // walls: the same column first, then one legal step to a neighbour.
         public bool FindConnectedFloor(BlockPosition from, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
         {
             bool Free(BlockPosition p) => Walkable(p) && (occupied == null || !occupied.Contains(p));
@@ -138,25 +138,10 @@ namespace Blockiverse.Npc
             {
                 cell = Offset(from, 0, -dy, 0);
                 if (Free(cell)) return true;
-                if (!world.Contains(cell) || registry.Get(world.GetBlock(cell)).HasGroundCollider) break;
+                if (!Open(cell) || occupied?.Contains(cell) == true) break;
             }
             for (int i = 0; i < 4; i++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                var side = Offset(from, Dx[i], dy, Dz[i]);
-                if (!world.Contains(side) || !Walkable(side)) continue;
-                if (Free(side))
-                {
-                    cell = side;
-                    return true;
-                }
-                for (int j = 0; j < 4; j++)
-                    if (Step(side, Dx[j], Dz[j], out var next) && next != from && Free(next))
-                    {
-                        cell = next;
-                        return true;
-                    }
-            }
+                if (Step(from, Dx[i], Dz[i], out cell) && Free(cell)) return true;
             cell = default;
             return false;
         }
@@ -199,6 +184,9 @@ namespace Blockiverse.Npc
         // a pair of touching walls cannot be used to reach through a diagonal.
         public bool CanInteract(BlockPosition feet, BlockPosition target) =>
             NpcReach.CanInteract(world, registry, feet, target);
+
+        public bool CanRemain(BlockPosition feet, BlockPosition target) =>
+            NpcReach.CanRemain(world, registry, feet, target);
 
         public bool Clear(BlockPosition from, BlockPosition to, bool light = false) =>
             Clear(world, registry, from, to, light);
@@ -247,8 +235,8 @@ namespace Blockiverse.Npc
             if (light == null && start == goal) return false;
             count = queued = 0;
             visited.Clear();
-            Offer(start, start, 0, 0, -1);
             int best = light == null ? Estimate(start, goal) : light(start);
+            OfferKnown(start, start, 0, 0, -1, -1, best);
             int distance = danger.HasValue ? Distance2(start, danger.Value) : 0;
             int fallback = -1;
             int choices = motion == NpcMotion.Walk ? 4 : 6;
@@ -256,7 +244,7 @@ namespace Blockiverse.Npc
             {
                 int current = heap[0];
                 Node n = Pop();
-                int score = light == null ? Estimate(n.cell, goal) : light(n.cell);
+                int score = light == null ? Estimate(n.cell, goal) : n.light;
                 // On an evenly lit plain the nearest shadow can be beyond this
                 // search. Keep moving away from the threat while looking for shade.
                 if (danger.HasValue && score <= best && Distance2(n.cell, danger.Value) > distance)
@@ -272,12 +260,36 @@ namespace Blockiverse.Npc
                 }
                 for (int i = 0; i < choices; i++)
                 {
-                    if (!Neighbor(n.cell, i, motion, out var at)) continue;
-                    if (occupied != null && occupied.Contains(at) && n.cell == start) continue;
+                    // Local searches run entirely within one decision. A level
+                    // walk destination already reached by this search needs no
+                    // further voxel or light probes. Recompute grade changes
+                    // from the actual source, including overhead clearance.
+                    BlockPosition at;
+                    int old;
+                    bool known;
+                    if (motion == NpcMotion.Walk)
+                    {
+                        var level = Offset(n.cell, Dx[i], 0, Dz[i]);
+                        at = level;
+                        known = visited.TryGetValue(level, out old);
+                        if (!known)
+                        {
+                            if (!Step(n.cell, Dx[i], Dz[i], out at)) continue;
+                            if (at != level) known = visited.TryGetValue(at, out old);
+                        }
+                    }
+                    else
+                    {
+                        if (!Neighbor(n.cell, i, motion, out at)) continue;
+                        known = visited.TryGetValue(at, out old);
+                    }
+                    if (known && nodes[old].slot < 0) continue;
+                    if (n.previous < 0 && occupied != null && occupied.Contains(at)) continue;
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3;
-                    if (visited.TryGetValue(at, out int old) && (nodes[old].slot < 0 || nodes[old].cost <= cost)) continue;
-                    if (light != null) cost += Math.Max(0, light(at) - NpcCatalog.Dark) * 2;
-                    Offer(at, n.cell == start ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0), current);
+                    int value = light == null ? 0 : known ? nodes[old].light : light(at);
+                    if (light != null) cost += Math.Max(0, value - NpcCatalog.Dark) * 2;
+                    OfferKnown(at, n.previous < 0 ? at : n.first, cost, cost + (light == null ? Estimate(at, goal) : 0),
+                        current, known ? old : -1, value);
                 }
             }
             if (step == start && fallback >= 0)
@@ -303,8 +315,13 @@ namespace Blockiverse.Npc
 
         void Offer(BlockPosition at, BlockPosition first, int cost, int priority, int previous)
         {
+            OfferKnown(at, first, cost, priority, previous, visited.TryGetValue(at, out int index) ? index : -1, 0);
+        }
+
+        void OfferKnown(BlockPosition at, BlockPosition first, int cost, int priority, int previous, int i, int light)
+        {
             int slot;
-            if (visited.TryGetValue(at, out int i))
+            if (i >= 0)
             {
                 if (nodes[i].cost <= cost || nodes[i].slot < 0) return;
                 slot = nodes[i].slot;
@@ -315,7 +332,7 @@ namespace Blockiverse.Npc
                 visited.Add(at, i);
                 slot = queued++;
             }
-            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous };
+            nodes[i] = new Node { cell = at, first = first, cost = cost, priority = priority, previous = previous, light = light };
             while (slot > 0)
             {
                 int parent = (slot - 1) / 2;
@@ -357,7 +374,17 @@ namespace Blockiverse.Npc
         // the same line of sight, including seated and sleeping residents.
         public static bool CanInteract(VoxelWorld world, BlockRegistry registry,
             BlockPosition feet, BlockPosition interactionCell) =>
-            world != null && registry != null && Within(feet, interactionCell) &&
+            Eligible(world, registry, feet, interactionCell, NpcCatalog.Reach);
+
+        // Extra room to lean is for an established meeting only. Every action
+        // (including a second Talk) must still pass the ordinary host check.
+        public static bool CanRemain(VoxelWorld world, BlockRegistry registry,
+            BlockPosition feet, BlockPosition interactionCell) =>
+            Eligible(world, registry, feet, interactionCell, NpcCatalog.PresenceRadius);
+
+        static bool Eligible(VoxelWorld world, BlockRegistry registry,
+            BlockPosition feet, BlockPosition interactionCell, float radius) =>
+            world != null && registry != null && Within(feet, interactionCell, radius) &&
             NpcNavigation.Clear(world, registry, NpcNavigation.Offset(feet, 0, 1, 0),
                 NpcNavigation.Offset(interactionCell, 0, 1, 0));
 

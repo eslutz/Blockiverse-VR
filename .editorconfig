@@ -1,0 +1,29 @@
+root = true
+
+[Assets/Blockiverse/**/*.cs]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+tab_width = 4
+trim_trailing_whitespace = true
+csharp_new_line_before_open_brace = all
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# Project-only suggestions. Review callback signatures and object lifetime in Unity.
+dotnet_diagnostic.CA2000.severity = suggestion
+dotnet_diagnostic.CA1851.severity = suggestion
+dotnet_diagnostic.IDE0062.severity = suggestion
+dotnet_diagnostic.IDE0320.severity = suggestion
+dotnet_diagnostic.CS8602.severity = warning
+dotnet_diagnostic.CS8604.severity = warning
+
+[Assets/Blockiverse/**/Generated/**/*.cs]
+generated_code = true
+
+[Assets/Blockiverse/**/*.{g,generated}.cs]
+generated_code = true

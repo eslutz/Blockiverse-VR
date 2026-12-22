@@ -218,6 +218,39 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void AcceptingAnEscortReleasesConversationAndStartsThreeMinutesAtFirstDecision()
+        {
+            var world = Flat(32);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Kate, KateSpawn));
+            var players = Bystander;
+            var player = players[0];
+            var kate = Get(sim, 1);
+            var bond = sim.Profile(Key).Feelings(NpcKind.Kate);
+            bond.trust = bond.respect = bond.affection = bond.interest = 80;
+            bond.met = true;
+            kate.nextDecision = 40;
+            sim.Advance(0, Noon, players);
+            Assert.That(sim.Request(player, kate.id, NpcRequest.Talk).Accepted, Is.True);
+            sim.ListenTo(kate.id, player.Feet, Key);
+            Assert.That(sim.Request(player, kate.id, NpcRequest.Invite).Accepted, Is.True);
+            Assert.That(kate.talkingTo, Is.Null);
+            Assert.That(kate.talkUntil, Is.Zero);
+            sim.ListenTo(kate.id, player.Feet, Key);
+            sim.Advance(4, Noon, players);
+            Assert.That(kate.action, Is.EqualTo(NpcAction.Guide));
+            Assert.That(kate.endTrip, Is.EqualTo(4 + NpcSimulation.ExpeditionTicks));
+
+            var save = sim.Save();
+            Assert.That(save.TryValidate(world.Bounds, out var why), Is.True, why);
+            var resumed = new NpcSimulation(world, BlockRegistry.Default, new WorldSites(32, new int[1024]),
+                KateSpawn, new Dark(), save);
+            resumed.Advance(kate.endTrip - 4, Noon, players);
+            Assert.That(Get(resumed, 1).following, Is.True);
+            resumed.Advance(kate.endTrip, Noon, players);
+            Assert.That(Get(resumed, 1).following, Is.False);
+        }
+
+        [Test]
         public void TheExpeditionLastsThreeMinutes()
         {
             Assert.That(NpcSimulation.ExpeditionTicks, Is.EqualTo(3 * 60 * WorldConstants.TicksPerSecond));
@@ -226,6 +259,151 @@ namespace Blockiverse.Tests.EditMode
         // ---- Sanctuary in Vulnerable (NpcEncounters.cs) -------------------------
 
         static readonly BlockPosition FlatSpawn = new(8, 1, 8);
+
+        [Test]
+        public void PresenceRetainsConversationWithoutGrantingExtraActionReach()
+        {
+            var world = Flat(32);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, KateSpawn));
+            var nell = Get(sim, 1);
+            nell.nextMove = 200;
+            var start = At(Offset(KateSpawn, 3, 0, 0));
+            var edge = At(Offset(KateSpawn, 4, 0, 0));
+            var away = At(Offset(KateSpawn, 5, 0, 0));
+            sim.Advance(0, Noon, start);
+            Assert.That(sim.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.True);
+            sim.Advance(4, Noon, edge);
+            Assert.That(nell.action, Is.EqualTo(NpcAction.Talk));
+            Assert.That(sim.Request(edge[0], 1, NpcRequest.Talk).Accepted, Is.False);
+            sim.Advance(8, Noon, away);
+            Assert.That(nell.talkingTo, Is.Null);
+            world.SetBlock(Offset(KateSpawn, 1, 1, 0), BlockRegistry.Graystone);
+            Assert.That(sim.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.False);
+            Assert.That(NpcReach.CanRemain(world, BlockRegistry.Default, edge[0].Feet, nell.InteractionCell), Is.False);
+            world.SetBlock(Offset(KateSpawn, 1, 1, 0), BlockRegistry.Air);
+            var threatened = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, KateSpawn),
+                PinnedVeilpaw(Offset(KateSpawn, -2, 0, 0)));
+            Assert.That(threatened.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.False);
+        }
+
+        [Test]
+        public void AVisibleResidentWaitsForConnectedGroundAfterFloorRemoval()
+        {
+            var world = Flat(32);
+            var at = new BlockPosition(20, 1, 16);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, at));
+            var players = new[] { At(KateSpawn)[0], new NpcPlayer("witness", Offset(at, 4, 0, 0), new Inventory()) };
+            world.SetBlock(Offset(at, 0, -1, 0), BlockRegistry.Air);
+            for (int x = -1; x <= 1; x++)
+            for (int z = -1; z <= 1; z++)
+            for (int y = 0; y < 6; y++)
+                if (x != 0 || z != 0) world.SetBlock(Offset(at, x, y, z), BlockRegistry.Graystone);
+            var nell = Get(sim, 1);
+            nell.nextMove = 99;
+            for (int tick = 0; tick <= 48; tick += NpcSimulation.Period)
+            {
+                sim.Advance(tick, Noon, players);
+                Assert.That(nell.Feet, Is.EqualTo(at));
+            }
+            world.SetBlock(Offset(at, 0, -1, 0), BlockRegistry.MeadowTurf);
+            sim.Advance(52, Noon, players);
+            Assert.That(nell.Feet, Is.EqualTo(at));
+            Assert.That(new NpcNavigation(world, BlockRegistry.Default).Walkable(nell.Feet), Is.True);
+        }
+
+        static NpcActor FollowingPet(BlockPosition at)
+        {
+            var pet = Actor(NpcKind.Tuftback, at);
+            pet.owner = Key;
+            pet.feeds = 2;
+            pet.following = true;
+            return pet;
+        }
+
+        [Test]
+        public void ADeferredPetWaitsForItsTurnAndFollowsWithARealStep()
+        {
+            var world = Flat(32);
+            var at = Offset(KateSpawn, 3, 0, 0);
+            var cast = new NpcActor[15];
+            cast[0] = FollowingPet(at);
+            // Fourteen real paths consume the tick's non-urgent budget.
+            for (int i = 1; i < cast.Length; i++)
+            {
+                cast[i] = Actor(NpcKind.Tuftback, new BlockPosition(i + 2, 1, 4));
+                cast[i].Home = Offset(cast[i].Feet, 0, 0, 8);
+            }
+            var sim = Sim(world, KateSpawn, Noon, cast);
+            var players = At(KateSpawn);
+            sim.Advance(0, Noon, players);
+            var pet = Get(sim, 1);
+            Assert.That(pet.Feet, Is.EqualTo(at));
+            Assert.That(pet.stuck, Is.Zero);
+            Assert.That(sim.LastDecision.DeferredPaths, Is.EqualTo(1));
+            Assert.That(sim.LastDecision.BlockedPaths, Is.Zero);
+            sim.Advance(NpcSimulation.Period, Noon, players);
+            Assert.That(pet.Feet, Is.EqualTo(Offset(at, -1, 0, 0)));
+        }
+
+        [Test]
+        public void ASecondObserverCanPreventDistantPetCatchUp()
+        {
+            var world = Flat(48);
+            var at = new BlockPosition(3, 1, 4);
+            var sim = Sim(world, KateSpawn, Noon, FollowingPet(at));
+            var owner = At(new BlockPosition(40, 1, 40));
+            var witness = new NpcPlayer("witness", Offset(at, 0, 0, -3), new Inventory());
+            var observers = new[] { owner[0], witness };
+            var pet = Get(sim, 1);
+            for (int tick = 0; tick <= 60; tick += NpcSimulation.Period)
+            {
+                var before = pet.Feet;
+                sim.Advance(tick, Noon, observers);
+                Assert.That(Distance2(before, pet.Feet), Is.LessThanOrEqualTo(1));
+            }
+            for (int tick = 64; tick <= 180; tick += NpcSimulation.Period)
+                sim.Advance(tick, Noon, owner);
+            Assert.That(Distance2(pet.Feet, owner[0].Feet), Is.LessThanOrEqualTo(12 * 12));
+        }
+
+        [TestCase(1, 0)]    // Attack already imminent at bedtime.
+        [TestCase(8, 0)]    // A stalker closes the distance during the batch.
+        [TestCase(1, 40)]   // Entry protection expires before dawn.
+        public void SleepStopsBeforeAWarningCanBeSkipped(int distance, int protection)
+        {
+            var feet = new BlockPosition(4, 1, 4);
+            var sim = Sim(Flat(32), KateSpawn, .75f, Actor(NpcKind.Veilpaw, Offset(feet, 0, 0, distance)));
+            var players = At(feet);
+            sim.Profile(Key).safeUntil = protection;
+            int hits = 0;
+            sim.Damage += (_, _) => hits++;
+            int tick = 0;
+            sim.Advance(tick, .75f, players);
+            while (tick < 96 && !sim.SleepThreatened())
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(sim.SleepThreatened(), Is.True);
+            Assert.That(tick, distance == 1 && protection == 0 ? Is.Zero : Is.Positive);
+            Assert.That(hits, Is.Zero);
+            int wake = tick;
+            while (tick < wake + NpcCatalog.AttackWarning - NpcSimulation.Period)
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(hits, Is.Zero, "Every tick of the warning must run at ordinary speed.");
+            for (int n = 0; n < 3 && hits == 0; n++)
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(hits, Is.EqualTo(1), "Waking must not grant immunity.");
+        }
+
+        [Test]
+        public void HostilesOutsideASanctuaryDoNotInterruptProtectedSleep()
+        {
+            var sim = Sim(Flat(32), KateSpawn, .75f, Actor(NpcKind.Veilpaw, Offset(KateSpawn, 9, 0, 0)));
+            var players = At(Offset(KateSpawn, 8, 0, 0));
+            for (int tick = 0; tick <= 96; tick += NpcSimulation.Period)
+            {
+                sim.Advance(tick, .75f, players);
+                Assert.That(sim.SleepThreatened(), Is.False);
+            }
+        }
 
         [TestCase(9, 0, true)]
         [TestCase(7, 6, true)]

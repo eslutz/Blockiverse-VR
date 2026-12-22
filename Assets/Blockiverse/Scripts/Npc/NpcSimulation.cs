@@ -7,6 +7,14 @@ using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Npc
 {
+    // Observations of one host update. Never serialized and never an input
+    // to gameplay. The same sample is available to the headless fixture.
+    public struct NpcDecisionSample
+    {
+        public int Decisions, LateTicks, DeferredPaths, BlockedPaths, FailedPaths, QueuedPaths;
+        public int IdleWorkers, Batches, Handoffs;
+    }
+
     // Owned exclusively by a host, including solo play. The caller supplies fresh
     // player observations, authoritative bags and a renderer-independent light field.
     public sealed partial class NpcSimulation
@@ -21,14 +29,16 @@ namespace Blockiverse.Npc
         readonly List<NpcActor> actors = new(NpcCatalog.MaxActors);
         readonly Dictionary<string, NpcProfile> profiles = new(StringComparer.Ordinal);
         readonly HashSet<BlockPosition> occupied = new();
-        readonly Dictionary<BlockPosition, int> lightCache = new(512);
+        readonly Dictionary<BlockPosition, int> lightCache = new(640);
         readonly Dictionary<string, BlockPosition> noise = new(StringComparer.Ordinal);
         readonly Dictionary<string, long> noiseExpiry = new(StringComparer.Ordinal);
         readonly Func<BlockPosition, int> lightProbe;
         IReadOnlyList<NpcPlayer> players = Array.Empty<NpcPlayer>();
         int nextId = 1, day, searches;
         const int MaxSearches = 14;
-        bool searchRefused;
+        NpcActor firstDeferred;
+        NpcDecisionSample sample;
+        public NpcDecisionSample LastDecision => sample;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
@@ -82,8 +92,7 @@ namespace Blockiverse.Npc
             foreach (var saved in save.actors)
             {
                 var a = saved.Copy();
-                if (a.kind.Named() || a.kind.Worker())
-                    a.workbench = new NpcWorkshop(a.kind, day, a.workshop);
+                InitializeWork(a);
                 if (a.furniture == 0 || a.action is not (NpcAction.Sleep or NpcAction.Sit) ||
                     !RestPlace.Usable(world, RestPlace.At(a.Feet, a.furniture & 15), a.action == NpcAction.Sleep) ||
                     ResidentUsing(RestPlace.At(a.Feet, a.furniture & 15)))
@@ -210,7 +219,9 @@ namespace Blockiverse.Npc
             noiseExpiry.Remove(key);
             foreach (var a in actors)
             {
-                if (a.owner == key)
+                if (a.owner == key && a.kind == NpcKind.Kate)
+                    EndEscort(a, DutyReason.Interrupted, recover: true);
+                else if (a.owner == key)
                 {
                     a.owner = null;
                     a.following = false;
@@ -226,13 +237,8 @@ namespace Blockiverse.Npc
                     a.target = null;
                     a.warningEnd = 0;
                 }
-                if (a.activityPlayer == key)
-                {
-                    a.activityPlayer = null;
-                    a.activityUntil = 0;
-                    a.activity = default;
-                }
-                if (a.talkingTo == key) a.talkingTo = null;
+                if (a.activityPlayer == key) EndVisit(a, DutyReason.Interrupted);
+                if (a.talkingTo == key) ChangeDuty(a, DutyReason.Interrupted, a.Home);
             }
             foreach (var bed in beds.Values)
                 if (bed.plantedBy == key) bed.plantedBy = null;
@@ -266,6 +272,7 @@ namespace Blockiverse.Npc
         public bool Advance(long tick, float normalizedTime, IReadOnlyList<NpcPlayer> observations)
         {
             if (tick < nextUpdate) return false;
+            sample = default;
             now = tick;
             nextUpdate = tick + Period;
             players = observations ?? Array.Empty<NpcPlayer>();
@@ -275,6 +282,9 @@ namespace Blockiverse.Npc
             phase = normalizedTime;
             if (!populated)
             {
+                // Initial settlement placement uses the same occupied-cell
+                // exclusion as later wildlife spawns and navigation.
+                for (int i = 0; i < players.Count; i++) occupied.Add(players[i].Feet);
                 Populate();
                 populated = true;
             }
@@ -336,10 +346,18 @@ namespace Blockiverse.Npc
                     actors.RemoveAt(i);
                     continue;
                 }
+                sample.Decisions++;
                 Hunt(a);
             }
-            for (int i = actors.Count - 1; i >= 0; i--)
+            // Rotate only after a saturated tick. Remember the actor rather
+            // than an index because spawns and removals can change the order.
+            int first = firstDeferred == null ? -1 : actors.IndexOf(firstDeferred);
+            if (first < 0) first = actors.Count - 1;
+            firstDeferred = null;
+            for (int turn = 0, count = actors.Count; turn < count; turn++)
             {
+                int i = first - turn;
+                if (i < 0) i += actors.Count;
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
                 // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
@@ -349,6 +367,9 @@ namespace Blockiverse.Npc
                     continue;
                 }
                 bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
+                sample.Decisions++;
+                if (a.nextDecision > 0)
+                    sample.LateTicks = Math.Max(sample.LateTicks, (int)Math.Min(int.MaxValue, now - a.nextDecision));
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
                 bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null) ||
@@ -369,6 +390,7 @@ namespace Blockiverse.Npc
                 if (a.kind.Animal()) Tend(a, near);
                 else Routine(a, near);
             }
+            sample.QueuedPaths = roads?.QueueDepth ?? 0;
             return true;
         }
 
@@ -387,7 +409,7 @@ namespace Blockiverse.Npc
                 variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % kind.AppearanceCount())
             };
             if (kind.Worker()) a.variant = LocalAppearance(a, a.variant);
-            if (kind.Named() || kind.Worker()) a.workbench = new NpcWorkshop(kind, day, default);
+            InitializeWork(a);
             if (kind.Animal() || kind.Hostile()) a.facing = InitialHeading(kind, feet);
             actors.Add(a);
             occupied.Add(feet);
@@ -418,6 +440,13 @@ namespace Blockiverse.Npc
                 if (room == 4 || room == 2 && motion is not (NpcMotion.Ray or NpcMotion.Glide)) break;
             }
             return (byte)(best * 2);
+        }
+
+        void InitializeWork(NpcActor actor)
+        {
+            if (!actor.kind.Named() && !actor.kind.Worker()) return;
+            actor.workbench = new NpcWorkshop(actor.kind, day, actor.workshop);
+            actor.commute = new NpcNavigation.WalkRoute();
         }
 
         void Populate()
@@ -454,13 +483,17 @@ namespace Blockiverse.Npc
         public int LightAt(BlockPosition cell)
         {
             if (lightCache.TryGetValue(cell, out int light)) return light;
-            light = StakeLight(cell, environment.LightAt(cell));
-            for (int i = 0; i < players.Count; i++)
+            light = environment.LightAt(cell);
+            if (light < NpcCatalog.MaxLight)
             {
-                NpcPlayer p = players[i];
-                if (p.Emission <= light) continue;
-                int value = p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell)));
-                if (value > light && nav.Clear(p.Light, cell, true)) light = value;
+                light = StakeLight(cell, light);
+                for (int i = 0; i < players.Count; i++)
+                {
+                    NpcPlayer p = players[i];
+                    if (p.Emission <= light) continue;
+                    int value = p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell)));
+                    if (value > light && nav.Clear(p.Light, cell, true)) light = value;
+                }
             }
             lightCache[cell] = light;
             return light;
@@ -483,11 +516,14 @@ namespace Blockiverse.Npc
 
         bool Relocate(NpcActor a, BlockPosition at, int radius)
         {
-            // In view, prefer a cell a body could plausibly reach: up one, a short
-            // fall, or a neighbour one or two real steps away. Only an unseen actor
-            // may jump to any floor in the box.
-            if ((!NearAny(at, NpcCatalog.UnseenRadius) || !nav.FindConnectedFloor(at, out var p, occupied)) &&
-                !nav.FindFloor(at, radius, out p, occupied)) return false;
+            // An enclosed resident stays put until the player repairs the
+            // floor or opens a route. Check the actual landing cell too.
+            BlockPosition p;
+            if (a.Feet != at || !nav.FindConnectedFloor(a.Feet, out p, occupied))
+            {
+                if (NearAny(a.Feet, NpcCatalog.UnseenRadius) || !nav.FindFloor(at, radius, out p, occupied) ||
+                    !OutsideEveryView(p)) return false;
+            }
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -517,11 +553,14 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false)
+        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false) =>
+            TryMove(a, goal, action, duration, escape, urgent) == NpcNavigation.RouteResult.Step;
+
+        NpcNavigation.RouteResult TryMove(NpcActor a, BlockPosition goal, NpcAction action,
+            int duration, bool escape = false, bool urgent = false)
         {
-            searchRefused = false;
-            if (now < a.nextMove || (!escape && a.Feet == goal)) return false;
-            if (escape && ContinueRetreat(a, duration)) return true;
+            if (now < a.nextMove || (!escape && a.Feet == goal)) return NpcNavigation.RouteResult.Waiting;
+            if (escape && ContinueRetreat(a, duration)) return NpcNavigation.RouteResult.Step;
             a.retreat = default;
             // Hostiles have their own cap and always search. Everyone else shares
             // MaxSearches per step, except a person fleeing a threat. A refused
@@ -530,8 +569,10 @@ namespace Blockiverse.Npc
             {
                 if (searches >= MaxSearches)
                 {
-                    searchRefused = true;
-                    return false;
+                    firstDeferred ??= a;
+                    sample.DeferredPaths++;
+                    a.nextDecision = now + Period;
+                    return NpcNavigation.RouteResult.Deferred;
                 }
                 searches++;
             }
@@ -545,17 +586,18 @@ namespace Blockiverse.Npc
                 escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;
+                sample.BlockedPaths++;
                 a.nextMove = now + 8;
-                return false;
+                return NpcNavigation.RouteResult.Obstructed;
             }
             if (a.kind.Hostile() && !escape && LightAt(next) > NpcCatalog.Dark)
             {
                 a.action = NpcAction.Hesitate;
-                return false;
+                return NpcNavigation.RouteResult.Waiting;
             }
             if (escape) a.retreat = nav.Continuation;
             StepTo(a, next, action, duration);
-            return true;
+            return a.Feet == next ? NpcNavigation.RouteResult.Step : NpcNavigation.RouteResult.Obstructed;
         }
 
         void StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration)

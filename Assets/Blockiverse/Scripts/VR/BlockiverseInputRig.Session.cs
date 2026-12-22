@@ -71,6 +71,9 @@ namespace Blockiverse.VR
 
             InputSuspended = true;
             CancelPendingTeleport();
+            // A controller can disappear while the session is suspended. Its
+            // untracked zeroes must never count as a physical release.
+            leftNeedsRelease = rightNeedsRelease = true;
             leftControllerHaptics?.StopActiveImpulse();
             rightControllerHaptics?.StopActiveImpulse();
             ResetControllerState();
@@ -107,6 +110,7 @@ namespace Blockiverse.VR
             if (!sessionAvailable || Time.frameCount == focusRestoredFrame || !ControlsAtRest())
                 return true;
 
+            UpdateHandEligibility();
             InputSuspended = false;
             RefreshLocomotionProviderState();
             // Skip all button edges from the release frame.
@@ -124,8 +128,7 @@ namespace Blockiverse.VR
         public bool TryReadUiPress(BlockiverseControllerRole hand, out bool held)
         {
             held = false;
-            if (InputSuspended || !isActiveAndEnabled || (SingleControllerEnabled && UiHand != hand) ||
-                !IsTrackedOrUnconfigured(hand) ||
+            if (!isActiveAndEnabled || !CanUseHand(hand) ||
                 !TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var action) ||
                 !action.enabled) return false;
             held = action.IsPressed();
@@ -133,7 +136,7 @@ namespace Blockiverse.VR
         }
 
         bool PressedOn(BlockiverseControllerRole hand) =>
-            IsTrackedOrUnconfigured(hand) &&
+            CanUseHand(hand) &&
             TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var press) &&
             press.IsPressed();
 
@@ -148,9 +151,10 @@ namespace Blockiverse.VR
                     HandAtRest(GetControllerMapName(hand));
             }
 
-            return cachedMenuAction?.IsPressed() != true &&
-                HandAtRest(BlockiverseInputActionNames.LeftHandMap) &&
-                HandAtRest(BlockiverseInputActionNames.RightHandMap);
+            return (!IsTrackedOrUnconfigured(BlockiverseControllerRole.Left) ||
+                    (cachedMenuAction?.IsPressed() != true && HandAtRest(BlockiverseInputActionNames.LeftHandMap))) &&
+                (!IsTrackedOrUnconfigured(BlockiverseControllerRole.Right) ||
+                    HandAtRest(BlockiverseInputActionNames.RightHandMap));
         }
 
         bool HandAtRest(string map)

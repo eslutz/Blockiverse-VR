@@ -381,14 +381,15 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 "A broken or removed tool remained equipped.");
             guestSurvival.SetSelectedHotbarSlot(2);
             yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Re-selection failed.");
+            var retainedTool = grip.Find("flint_pickaxe");
             guestSurvival.SetLocalToolHand(left: true, tracked: false);
-            yield return WaitFor(() => grip.childCount == 0, "Tracking loss left a floating tool.");
+            yield return WaitFor(() => !retainedTool.gameObject.activeSelf, "Tracking loss left a floating tool.");
             guestSurvival.SetLocalToolHand(left: true, tracked: true);
-            yield return WaitFor(() => grip.Find("flint_pickaxe") != null, "Tracking recovery failed.");
+            yield return WaitFor(() => retainedTool.gameObject.activeSelf, "Tracking recovery failed.");
 
             MeshRenderer peerBody = AssertTrackedPeer(remote);
             ownerRig.enabled = false;
-            yield return WaitFor(() => remote.IsPoseStale && grip.childCount == 0, "A stale pose left a floating tool.");
+            yield return WaitFor(() => remote.IsPoseStale && !retainedTool.gameObject.activeSelf, "A stale pose left a floating tool.");
             Assert.That(peerBody.gameObject.activeInHierarchy, Is.False);
             Assert.That(remote.ShadowBodyRoot.gameObject.activeInHierarchy, Is.False);
             yield return WaitFor(() => onHost.IsPoseStale, "Host kept the old head.");
@@ -396,7 +397,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ownerRig.enabled = true;
             yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(guestId, out _),
                 "Fresh poses did not restore the guest's reach.");
-            yield return WaitFor(() => !remote.IsPoseStale && grip.Find("flint_pickaxe") != null,
+            yield return WaitFor(() => !remote.IsPoseStale && retainedTool.gameObject.activeSelf,
                 "Fresh poses did not restore the equipped tool.");
             Assert.That(AssertTrackedPeer(remote), Is.SameAs(peerBody));
 
@@ -677,7 +678,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
             host.Configure(CreateTestNetworkConfig(NextPort()));
             lan.StartLanHost();
             yield return WaitFor(() => menu.IsActiveScreen(MenuActions.WorldLoadingScreen),
-                "The initial view was never queued.");
+                "The loading screen did not appear before world preparation.");
+            var view = host.GetComponent<MultiplayerChunkAuthoritySync>();
+            yield return WaitFor(() => host.NetworkManager.IsHost && view.InitialViewPending,
+                "The host did not begin its initial view while loading.");
             lan.StopSession();
             yield return WaitFor(() => !host.NetworkManager.IsListening && menu.IsActiveScreen(MenuActions.TitleScreen),
                 "A stopped session left the loading screen open.");
@@ -1147,7 +1151,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             ushort port = NextPort();
             var testConfig = CreateTestNetworkConfig(port);
 
-            new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, worldPreset: "flat_builder");
+            new WorldSaveService().Save(savePath, "mismatched-save", savedWorld, gameMode: "creative", worldPreset: "flat_builder");
             hostSession.Configure(testConfig);
 
             Assert.That(hostSession.StartHost(), Is.True);
@@ -1281,6 +1285,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             MultiplayerChunkAuthoritySync clientSync = ConfigureChunkSync(clientSession, clientWorldManager);
             MultiplayerChunkAuthoritySync observerSync = ConfigureChunkSync(observerClientSession, observerWorldManager);
             MultiplayerChunkAuthoritySync lateJoinSync = ConfigureChunkSync(lateJoinClientSession, lateJoinWorldManager);
+            MultiplayerSurvivalSync clientPlayer = ConfigureSurvivalSync(clientSession, clientSync, clientWorldManager);
+            clientWorldManager.SetGameMode(WorldGameMode.Survival);
             var editPosition = new BlockPosition(2, 2, 2);
             var stalePosition = new BlockPosition(3, 2, 2);
             var postLateJoinPosition = new BlockPosition(4, 2, 2);
@@ -1322,6 +1328,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       observerWorldManager.World.Seed == hostWorldManager.World.Seed &&
                       observerWorldManager.World.GetBlock(stalePosition) == BlockRegistry.LooseLoam,
                 "Connected clients did not replace local generation with the host-owned world snapshot.");
+            Assert.That(clientPlayer.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
+            Assert.That(clientPlayer.CanUseCreativeMode, Is.True);
+            Assert.That(clientPlayer.Capabilities.HasInventory || clientPlayer.Capabilities.CanControlEnvironment ||
+                clientPlayer.Capabilities.CanEditRegions, Is.False, "Creative guests follow their host's world mode.");
             yield return WaitForTrackedGuest(hostSession, clientSession);
 
             BlockMutationResult requestResult = clientSync.TrySubmitMutation(
@@ -1480,10 +1490,23 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(lateJoinSync.Diagnostics.PendingMutationRequestCount, Is.Zero);
             Assert.That(lateJoinSync.Diagnostics.LastAppliedChunkDeltaSequence, Is.EqualTo(2));
 
+            // The cell ID agrees, but the peer has stale metadata. A rejected request
+            // must be able to clear state, even when SetBlock itself is a no-op.
+            clientWorldManager.World.SetBlockState(stalePosition, BlockState.Persistent);
+            var mismatched = new BlockMutationRequest(clientSession.LocalClientId, stalePosition,
+                BlockRegistry.Graystone, BlockRegistry.Air);
+            clientSync.TrySubmitMutation(mismatched, out _, out bool correcting);
+            Assert.That(correcting, Is.True);
+            yield return WaitFor(() => clientSync.Diagnostics.ReceivedMutationRejectionCount == 3,
+                "Missing correction for a stale Creative request.");
+            Assert.That(clientWorldManager.World.GetBlock(stalePosition), Is.EqualTo(BlockRegistry.LooseLoam));
+            Assert.That(clientWorldManager.World.GetBlockState(stalePosition), Is.EqualTo(BlockState.Default));
+
             clientSession.StopSession();
             yield return WaitFor(
                 () => !clientSession.NetworkManager.IsListening,
                 "Client did not stop after chunk authority sync validation.");
+            Assert.That(clientPlayer.Capabilities.CanFly || clientPlayer.Capabilities.HasBlockCatalog, Is.False);
             Assert.That(clientSync.HasHostGenerationSnapshotForSession, Is.False);
             Assert.That(clientSync.Diagnostics.PendingMutationRequestCount, Is.Zero);
             Assert.That(clientSync.Diagnostics.LastSentMutationRequestId, Is.Zero);
@@ -3154,21 +3177,42 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       clientInventoryOnHost.CountOf(ItemId.Embercoal) == 0,
                 "Station fuel deposit was not host-validated.");
 
+            hostSurvivalSync.TickStations(1);
+            clientSurvivalSync.TrySubmitStationChoice(kilnPosition, ItemId.FiredBrick, out bool choiceSent);
+            Assert.That(choiceSent, Is.True);
+            yield return WaitFor(() => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4,
+                "Host did not lock the selected recipe.");
+
+            Assert.That(CraftingRecipeBook.Default.TryGetByOutput(ItemId.FiredBrick, out var brick), Is.True);
+            clientSurvivalSync.RecipePin.Pin(ItemId.FiredBrick, RecipePinSource.SmeltingStation);
+            yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.IsActive == true &&
+                clientSurvivalSync.PendingCommandRequestCount == 0, "Guest missed the active batch.");
+            clientSurvivalSync.CloseStation(kilnPosition);
+            yield return WaitFor(() => clientSurvivalSync.PendingCommandRequestCount == 0, "Active visit did not close.");
+            Assert.That(clientSurvivalSync.RecipeContext(brick).Model?.IsActive, Is.True);
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool locked).Accepted, Is.False);
+            Assert.That(locked, Is.False);
+
             // Host ticks the station through one full kiln craft (fired brick, 8 s).
             hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
             SmeltingStationModel hostStation = hostSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln);
             Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
 
-            // Client collects the output into its inventory via the host.
-            yield return WaitFor(() =>
-                clientSurvivalSync.GetOrCreateStationModel(kilnPosition, CraftingStation.ClayKiln).Output.Equals(hostStation.Output),
-                "Smelting output was not replicated.");
+            yield return WaitFor(() => clientSurvivalSync.RecipeContext(brick).Model?.Output.Equals(hostStation.Output) == true,
+                "Read-only station readiness did not see the completed batch.");
+            Assert.That(clientSurvivalSync.RecipePin.HasPin, Is.True);
+            Assert.That(clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool passive).Accepted, Is.False);
+            Assert.That(passive, Is.False);
+            stationOpened = false;
+            clientSurvivalSync.TrySubmitStationOpen(kilnPosition, out _);
+            yield return WaitFor(() => stationOpened, "An active client visit is required to collect.");
             clientSurvivalSync.TrySubmitStationCollect(kilnPosition, out bool collectSent);
             Assert.That(collectSent, Is.True);
             yield return WaitFor(
-                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 4 &&
+                () => hostSurvivalSync.Diagnostics.AcceptedStationCommandCount == 6 &&
                       clientInventoryOnHost.CountOf(ItemId.FiredBrick) == 1 &&
-                      clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1,
+                      clientSurvivalSync.LocalInventory.CountOf(ItemId.FiredBrick) == 1 &&
+                      !clientSurvivalSync.RecipePin.HasPin,
                 "Station collect did not deliver the output to the client inventory.");
 
             Assert.That(hostStation.Output.IsEmpty, Is.True);
@@ -3185,6 +3229,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             int received = clientSurvivalSync.Diagnostics.ReceivedStationSnapshotCount;
             Assert.That(hostStation.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
             Assert.That(hostStation.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1)), Is.True);
+            Assert.That(hostStation.TryChoose(ItemId.FiredBrick), Is.True);
             hostSurvivalSync.TickStations(8 * SmeltingModel.TicksPerSecond);
             Assert.That(hostStation.Output, Is.EqualTo(new ItemStack(ItemId.FiredBrick, 1)));
             stationOpened = false;
@@ -3548,7 +3593,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         public void OfflineBucketFillAndPourMutateWorldAndInventory()
         {
             GameObject syncObject = new("Offline Bucket Survival Sync");
-            CreativeWorldManager worldManager = CreateCreativeWorldManager(
+            CreativeWorldManager worldManager = CreateSurvivalWorldManager(
                 "Offline Bucket World",
                 new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 6310, groundHeight: 2));
             MultiplayerChunkAuthoritySync chunkSync = syncObject.AddComponent<MultiplayerChunkAuthoritySync>();
@@ -3620,8 +3665,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
         }
 
-        [Test]
-        public void HostRejectsPlaceFromEmptySlotWithoutWorldMutation()
+        [TestCase(WorldGameMode.Survival, SurvivalCommandFailureReason.NotPlaceable)]
+        [TestCase(WorldGameMode.Creative, SurvivalCommandFailureReason.GameModeRejected)]
+        public void HostRejectsPlaceFromEmptySlotWithoutWorldMutation(WorldGameMode mode, SurvivalCommandFailureReason expected)
         {
             GameObject syncObject = new("Empty Place Survival Sync");
             CreativeWorldManager worldManager = null;
@@ -3629,16 +3675,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
-                    "Empty Place World",
-                    new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7911, groundHeight: 2));
+                var settings = new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7911, groundHeight: 2);
+                worldManager = mode == WorldGameMode.Survival
+                    ? CreateSurvivalWorldManager("Empty Place World", settings)
+                    : CreateCreativeWorldManager("Creative command boundary", settings);
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Air);
 
                 MultiplayerSurvivalSync survivalSync = ConfigureOfflineSurvivalSync(syncObject, worldManager);
 
                 SurvivalCommandResult result = survivalSync.TrySubmitPlace(targetPosition, out bool requestSentToHost, equippedSlotIndex: 0);
 
-                AssertRejectedLocalCommand(result, requestSentToHost, SurvivalCommandFailureReason.NotPlaceable);
+                AssertRejectedLocalCommand(result, requestSentToHost, expected);
                 Assert.That(worldManager.World.GetBlock(targetPosition), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(survivalSync.Diagnostics.AcceptedPlaceCount, Is.Zero);
                 Assert.That(survivalSync.Diagnostics.RejectedCommandCount, Is.EqualTo(1));
@@ -3660,7 +3707,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Block Place World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7912, groundHeight: 2));
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Air);
@@ -3696,7 +3743,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Crouch Place World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7913, groundHeight: 2));
                 worldManager.World.SetBlock(feetPosition, BlockRegistry.Air);
@@ -3715,6 +3762,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(hostInventory.GetSlot(0).Count, Is.EqualTo(3));
 
                 survivalSync.ConfigureLocalCrouchStateProvider(() => true);
+                // A crouch flag alone cannot free the voxel still containing the head.
+                AssertRejectedLocalCommand(survivalSync.TrySubmitPlace(headPosition, out bool transitioning, equippedSlotIndex: 0),
+                    transitioning, SurvivalCommandFailureReason.PlacementRejected);
+                cameraObject.transform.position = new Vector3(3.5f, 4.8f, 3.5f);
                 SurvivalCommandResult crouchingHead = survivalSync.TrySubmitPlace(headPosition, out bool crouchingHeadSent, equippedSlotIndex: 0);
 
                 AssertAcceptedLocalCommand(crouchingHead, crouchingHeadSent);
@@ -3814,7 +3865,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Tillable World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7913, groundHeight: 2));
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Graystone);
@@ -3849,7 +3900,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Untended Plant World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7914, groundHeight: 2));
                 worldManager.World.SetBlock(soilPosition, BlockRegistry.LooseLoam);
@@ -3886,7 +3937,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "No Mend Bench World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7915, groundHeight: 2));
                 cameraObject = CreateMainCamera("No Mend Bench Camera", new Vector3(3.5f, 4.5f, 3.5f));
@@ -3923,7 +3974,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Fuel Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7916, groundHeight: 2));
                 worldManager.World.SetBlock(stationPosition, BlockRegistry.ClayKiln);
@@ -4010,7 +4061,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Durable Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8813, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4058,7 +4109,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Withdraw Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8814, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4123,7 +4174,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Break Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8815, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4250,7 +4301,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
-            CreativeWorldManager hostWorldManager = CreateCreativeWorldManager("Host Panel Routing World");
+            CreativeWorldManager hostWorldManager = CreateSurvivalWorldManager("Host Panel Routing World");
             MultiplayerChunkAuthoritySync hostChunkSync = ConfigureChunkSync(hostSession, hostWorldManager);
             MultiplayerSurvivalSync hostSurvivalSync = ConfigureSurvivalSync(hostSession, hostChunkSync, hostWorldManager);
 

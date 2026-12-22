@@ -34,7 +34,7 @@ namespace Blockiverse.UI
         int lastMinute = -1, lastBiome = -1;
         long lastDay = -1;
         bool lastCreative;
-        bool Creative => survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Creative;
+        bool Creative => survivalSync != null && survivalSync.Capabilities.HasBlockCatalog;
         public bool IsWristMenuOpen => launcher.Open;
 
         IWristInput wristSource;
@@ -142,6 +142,15 @@ namespace Blockiverse.UI
                 marks[1].Symbol = creative ? JournalSymbol.Mark.Tools : JournalSymbol.Mark.Journal;
                 RefreshPin();
             }
+            if (!creative && survivalSync != null && survivalSync.RecipePin.HasPin &&
+                (pinRevision != survivalSync.StationRevision || Time.unscaledTime >= nextPinScan) &&
+                CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var pinned))
+            {
+                var context = survivalSync.RecipeContext(pinned);
+                if (context != pinContext) WritePin(pinned, context);
+                pinRevision = survivalSync.StationRevision;
+                nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
+            }
             tiles[1].SetEnabled(creative ? MenuController.CanOpenTools : survivalSync != null && survivalSync.Journal != null);
             if (creative)
                 flight.text = MenuController.Flying
@@ -197,28 +206,52 @@ namespace Blockiverse.UI
         public static string FormatVital(int count, bool urgent) =>
             (urgent ? "!" : "") + UiText.Get("ui.journal.vital", ("count", count));
 
+        (CraftingStation Nearby, SmeltingStationModel Model, int Version) pinContext;
+        int pinRevision;
+        float nextPinScan;
+
         void RefreshPin()
         {
             if (pin == null || !launcher.Open) return;
             pin.text = string.Empty;
             if (Creative || inventory == null || survivalSync == null || !survivalSync.RecipePin.HasPin ||
                 !CraftingRecipeBook.Default.TryGetByOutput(survivalSync.RecipePin.PinnedOutputId, out var recipe)) return;
-            pin.text = PinSummary(inventory, recipe, itemRegistry);
+            WritePin(recipe, survivalSync.RecipeContext(recipe));
+            pinRevision = survivalSync.StationRevision;
+            nextPinScan = Time.unscaledTime + CraftingScreenController.StationScanIntervalSeconds;
         }
 
-        public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry)
+        void WritePin(CraftingRecipe recipe, (CraftingStation Nearby, SmeltingStationModel Model, int Version) context)
         {
+            pinContext = context;
+            pin.text = PinSummary(inventory, recipe, itemRegistry, pinContext.Nearby, pinContext.Model);
+        }
+
+        public static string PinSummary(Inventory inventory, CraftingRecipe recipe, ItemRegistry itemRegistry,
+            CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null) =>
+            PinSummary(new RecipeReadiness(recipe, inventory, nearby, model), itemRegistry);
+
+        internal static string PinSummary(RecipeReadiness ready, ItemRegistry itemRegistry)
+        {
+            var recipe = ready.Recipe;
+            if (ready.OutputReady) return UiText.Get("ui.journal.output_ready");
+            if (ready.Processing) return UiText.Get("ui.common.active");
+            if (ready.OutputBlocked) return BlockiverseLocalization.DisplayName(CraftingFailureReason.OutputBlocked);
             int count = 0;
             string needed = "";
             foreach (var entry in recipe.AggregatedIngredients)
             {
-                int missing = entry.Count - inventory.CountOf(entry.ItemId);
+                int missing = ready.Missing(entry);
                 if (missing <= 0) continue;
                 if (count < 2) needed += (count == 0 ? "" : ", ") + missing + " " + itemRegistry.Get(entry.ItemId).Name;
                 count++;
             }
             if (count > 2) needed += $" +{count - 2}";
-            return count == 0 ? UiText.Get("ui.wrist.ready") : UiText.Get("ui.wrist.needs", ("items", needed));
+            if (count > 0) return UiText.Get("ui.wrist.needs", ("items", needed));
+            string place = BlockiverseLocalization.DisplayName(recipe.RequiredStation);
+            if (recipe.TimeTicks > 0)
+                return $"{place} · {ready.FuelUnits} × {itemRegistry.Get(ready.Fuel).Name}";
+            return ready.Instant.Succeeded ? UiText.Get("ui.wrist.ready") : place;
         }
 
         void FirstTile()

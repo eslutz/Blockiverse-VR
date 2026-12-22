@@ -10,7 +10,10 @@ namespace Blockiverse.Survival
         OutputBlocked,
         // Timed (kiln/forge) recipes run on the fueled SmeltingStationModel, never as an
         // instant craft — rejecting here closes the fuel/time bypass for every caller.
-        TimedRecipeRequiresStation
+        TimedRecipeRequiresStation,
+        // A command can be refused before the recipe is evaluated. The
+        // command result retains the specific authority or transport reason.
+        CommandRejected
     }
 
     public readonly struct CraftingResult
@@ -38,6 +41,39 @@ namespace Blockiverse.Survival
 
             return new CraftingResult(false, reason, failedItemId);
         }
+    }
+
+    // A read-only view of one evaluation. Never grants authority to consume items.
+    public readonly struct RecipeReadiness
+    {
+        public readonly CraftingRecipe Recipe;
+        public readonly CraftingResult Instant;
+        public readonly bool StationAvailable, Processing, OutputReady, OutputBlocked, CanStart;
+        public readonly int FuelUnits;
+        public readonly ItemId Fuel;
+        readonly Inventory inventory;
+        readonly SmeltingStationModel station;
+
+        public RecipeReadiness(CraftingRecipe recipe, Inventory inventory, CraftingStation nearby,
+            SmeltingStationModel station = null)
+        {
+            Recipe = recipe;
+            this.inventory = inventory;
+            StationAvailable = recipe.RequiredStation == CraftingStation.None || nearby == recipe.RequiredStation;
+            this.station = station = StationAvailable && station?.StationType == nearby ? station : null;
+            Instant = inventory == null ? CraftingResult.Failure(CraftingFailureReason.MissingIngredient) :
+                CraftingService.Preview(inventory, recipe, nearby);
+            Processing = station?.ActiveRecipe?.Output.ItemId == recipe.Output.ItemId;
+            OutputReady = station?.Output.ItemId == recipe.Output.ItemId;
+            Fuel = station == null || station.Fuel.IsEmpty ? ItemId.Embercoal : station.Fuel.ItemId;
+            FuelUnits = Processing ? 0 : SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, Fuel, recipe.RequiredStation);
+            OutputBlocked = Instant.FailureReason == CraftingFailureReason.OutputBlocked ||
+                station != null && !station.CanReceiveOutput(recipe.Output);
+            CanStart = station?.CanStart(recipe) == true;
+        }
+
+        public int Missing(ItemStack requirement) => Math.Max(0, requirement.Count -
+            (inventory?.CountOf(requirement.ItemId) ?? 0) - (station?.CountInInputs(requirement.ItemId) ?? 0));
     }
 
     public static class CraftingService

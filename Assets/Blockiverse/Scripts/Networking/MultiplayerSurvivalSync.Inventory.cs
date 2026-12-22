@@ -98,10 +98,8 @@ namespace Blockiverse.Networking
         SurvivalCommandResult ProcessInventoryCommand(ulong clientId, uint requestId, SurvivalCommandKind kind,
             int slot, int other, long id, bool sendResponse, ItemStack expected = default, ItemStack expectedOther = default)
         {
-            if (TryRejectDuplicate(clientId, requestId, kind, sendResponse, out SurvivalCommandResult duplicate))
-                return duplicate;
-            if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, kind, sendResponse, out SurvivalCommandResult modeFailure))
-                return modeFailure;
+            if (TryRejectCommand(clientId, requestId, kind, sendResponse, out var denied))
+                return denied;
 
             SurvivalCommandResult Reject(SurvivalCommandFailureReason reason)
             {
@@ -109,9 +107,6 @@ namespace Blockiverse.Networking
                 SendCommandFailure(clientId, result, sendResponse);
                 return result;
             }
-
-            if (!sendResponse && CurrentMode != PlayerModeState.Survival)
-                return Reject(SurvivalCommandFailureReason.GameModeRejected);
 
             Inventory inventory = GetInventory(clientId);
             bool automatic = kind == SurvivalCommandKind.CollectItem;
@@ -308,7 +303,7 @@ namespace Blockiverse.Networking
         {
             ownDrops.Clear();
             ResetCollection();
-            groundWorld = worldManager?.World;
+            groundWorld = ResolveWorldOrNull();
             groundRevision = -1;
             groundView.Clear();
             groundSnapshotDirty = true;
@@ -318,7 +313,7 @@ namespace Blockiverse.Networking
         // Clear old items before accepting the new world's first item.
         void EnsureGroundWorld()
         {
-            if (ReferenceEquals(groundWorld, worldManager?.World))
+            if (ReferenceEquals(groundWorld, ResolveWorldOrNull()))
                 return;
             groundItems?.Clear();
             ResetGroundView();

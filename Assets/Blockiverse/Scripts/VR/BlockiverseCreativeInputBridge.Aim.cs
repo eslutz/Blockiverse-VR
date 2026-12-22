@@ -16,7 +16,7 @@ namespace Blockiverse.VR
         NpcWorldPresenter population;
         SceneBinding<NpcWorldPresenter> populationBinding;
 
-        sealed class Hand
+        sealed partial class Hand
         {
             public readonly Role Role;
             public XRRayInteractor Ray;
@@ -45,12 +45,18 @@ namespace Blockiverse.VR
                 if (ReferenceEquals(Ray, ray)) return;
                 Release();
                 Ray = ray;
+#if UNITY_EDITOR || DEBUG
+                ObserveHover(true);
+#endif
             }
 
             public void Release()
             {
                 Reset();
                 Reticle.Dispose();
+#if UNITY_EDITOR || DEBUG
+                ObserveHover(false);
+#endif
                 Ray = null;
             }
 
@@ -118,8 +124,20 @@ namespace Blockiverse.VR
             inputRig.PressingHand = role;
             try
             {
-                if (use) OnUse(hand);
-                if (take && inputRig.CanInteract(role)) OnTake(hand);
+                if (use)
+                {
+                    OnUse(hand);
+#if UNITY_EDITOR || DEBUG
+                    hand.Used = true;
+#endif
+                }
+                if (take && inputRig.CanInteract(role))
+                {
+                    OnTake(hand);
+#if UNITY_EDITOR || DEBUG
+                    hand.Took = true;
+#endif
+                }
             }
             finally { inputRig.PressingHand = null; }
         }

@@ -698,6 +698,19 @@ Examples:
 
 Kiln consumes fuel normally. Forge consumes fuel at `2×` speed.
 
+### 8.3 Timed recipe status
+
+Craft, the Guide and the wrist check the same nearby station models. They
+prefer a matching active batch, then a matching output ready to collect,
+the open station, an idle station and finally a busy station. Within each
+group the nearest station wins, with world coordinates breaking ties.
+
+Closing a station ends transfer access immediately. A guest can still see
+the status of their last closed batch while in reach. The host sends
+content changes and drops that view when the batch empties, the station
+disappears, another visit replaces it or the guest disconnects. Reopen
+the station to collect. A timed pin clears on successful collection.
+
 ---
 
 ## 9. Crafting Recipes

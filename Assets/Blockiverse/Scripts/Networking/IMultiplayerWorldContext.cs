@@ -92,6 +92,7 @@ namespace Blockiverse.Networking
         string CurrentWeatherState { get; }
         CreativeWorldGenerationPreset GenerationPreset { get; }
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
+        MultiplayerSurvivalSync SurvivalSession { get; }
         void BindLootRecipient(MultiplayerSurvivalSync sync);
         void ReleaseLootRecipient(MultiplayerSurvivalSync sync);
         void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world,
@@ -123,5 +124,6 @@ namespace Blockiverse.Networking
         // rendering is not simulation: nothing about which texture a peer draws can affect world
         // state, so there is nothing here that needs to agree.
         void SetTextureSet(string textureSetId);
+        string RequestedTextureSet { get; }
     }
 }

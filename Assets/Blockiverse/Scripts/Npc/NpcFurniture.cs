@@ -90,6 +90,10 @@ namespace Blockiverse.Npc
             }
             bool meal = phase >= .35f && phase < .39f || phase >= .414f && phase < .44f;
             if (!rest && !meal) return false;
+            // A short meal must not send a commuter back across a bridge to
+            // their home table. Finish the trip, then eat near the workstation.
+            if (!rest && a.commute is { } trip && trip.from == a.Feet &&
+                (trip.left > 0 || trip.pending) && Distance2(a.Feet, trip.goal) > 16) return false;
             if (a.kind.Worker() || !rest) destination = a.Home;
             int best = int.MaxValue;
             var approach = default(BlockPosition);
@@ -100,6 +104,7 @@ namespace Blockiverse.Npc
             {
                 var p = places.Current;
                 int distance = Distance2(p, destination);
+                if (!rest && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (distance > 24 * 24 && Distance2(p, a.Feet) > 24 * 24) continue;
                 if (p == a.failedPlace && now < a.retryPlace || !Available(p, rest) || ResidentUsing(p)) continue;
                 for (int i = 1; i <= 4; i++)
@@ -119,11 +124,6 @@ namespace Blockiverse.Npc
             if (approach != a.Feet)
             {
                 if (Commute(a, approach)) return true;
-                if (roads.RouteBusy)
-                {
-                    a.action = NpcAction.Watch;
-                    return true;
-                }
                 a.failedPlace = choice;
                 a.retryPlace = now + 160;
                 return false;

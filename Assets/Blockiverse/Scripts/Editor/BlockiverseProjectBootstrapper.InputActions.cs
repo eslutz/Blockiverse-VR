@@ -2,55 +2,70 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Blockiverse.Core;
-using Blockiverse.Gameplay;
-using Blockiverse.MetaAvatars;
-using Blockiverse.Networking;
-using Blockiverse.Survival;
-using Blockiverse.UI;
 using Blockiverse.VR;
-using Oculus.Avatar2;
-using TMPro;
-using Unity.Netcode;
-using Unity.Netcode.Transports.UTP;
 using UnityEditor;
-using UnityEditor.Build;
-using UnityEditor.Events;
 using UnityEditor.SceneManagement;
-using UnityEditor.XR.Management;
-using UnityEditor.XR.Management.Metadata;
-using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.Events;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
-using UnityEngine.InputSystem.XR;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
-using UnityEngine.XR.Management;
-using UnityEngine.XR.OpenXR;
-using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
-using UnityEngine.XR.Interaction.Toolkit.Interactors;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Comfort;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Jump;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
-using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
 using UnityEngine.XR.Interaction.Toolkit.UI;
-using Unity.XR.CoreUtils;
 
 namespace Blockiverse.Editor
 {
     public static partial class BlockiverseProjectBootstrapper
     {
+        // Batch entry point for an existing generated project. Reuse the full
+        // bootstrap's writers without touching unrelated renderer or XR settings.
+        public static void RegenerateInputBindings()
+        {
+            EnsureInputActions();
+            const string path = BlockiverseProject.XrRigPrefabPath;
+            var rig = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var stick = LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Move);
+            if (rig.GetComponent<SnapTurnProvider>().rightHandTurnInput.inputActionReference != stick ||
+                rig.GetComponent<ContinuousTurnProvider>().rightHandTurnInput.inputActionReference != stick)
+            {
+                using var scope = new PrefabUtility.EditPrefabContentsScope(path);
+                var root = scope.prefabContentsRoot;
+                ConfigureDefaultLocomotionInputReferences(root.GetComponent<ContinuousMoveProvider>(),
+                    root.GetComponent<SnapTurnProvider>(), root.GetComponent<ContinuousTurnProvider>());
+            }
+            RefreshInputModule(BlockiverseProject.BootScenePath);
+            RefreshInputModule(BlockiverseProject.MultiplayerTestScenePath);
+        }
+
+        static void RefreshInputModule(string path)
+        {
+            Scene scene = SceneManager.GetSceneByPath(path);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+            try
+            {
+                if (scene.isDirty)
+                    throw new InvalidOperationException("Save pending scene edits before regenerating input: " + path);
+                var module = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<XRUIInputModule>(true)).Single();
+                var events = module.GetComponent<EventSystem>();
+                if (!events.sendNavigationEvents && module.enableXRInput &&
+                    !module.enableMouseInput && !module.enableTouchInput &&
+                    !module.enableGamepadInput && !module.enableJoystickInput &&
+                    module.leftClickAction == null && module.scrollWheelAction == null &&
+                    module.navigateAction == null && module.submitAction == null) return;
+                events.sendNavigationEvents = false;
+                BlockiverseXrUiInputConfigurator.Configure(module);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new IOException("Unable to save generated XR input: " + path);
+            }
+            finally
+            {
+                if (opened) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
         static InputActionAsset EnsureInputActions()
         {
             EnsureFolder(BlockiverseProject.InputActionReferencesFolderPath);
@@ -77,7 +92,7 @@ namespace Blockiverse.Editor
             return importedAsset;
         }
 
-        static string BuildDeterministicInputActionsJson()
+        public static string BuildDeterministicInputActionsJson()
         {
             var assetJson = new InputActionAssetJson
             {
@@ -102,10 +117,6 @@ namespace Blockiverse.Editor
             {
                 CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Position, InputActionType.PassThrough, "Vector3"),
                 CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Rotation, InputActionType.PassThrough, "Quaternion"),
-                CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyePosition, InputActionType.PassThrough, "Vector3"),
-                CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyeRotation, InputActionType.PassThrough, "Quaternion"),
-                CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyePosition, InputActionType.PassThrough, "Vector3"),
-                CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyeRotation, InputActionType.PassThrough, "Quaternion"),
                 CreateAction(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.TrackingState, InputActionType.PassThrough, "Integer"),
             };
 
@@ -113,10 +124,6 @@ namespace Blockiverse.Editor
             {
                 CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Position, "center-eye-position", "<XRHMD>/centerEyePosition"),
                 CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Rotation, "center-eye-rotation", "<XRHMD>/centerEyeRotation"),
-                CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyePosition, "left-eye-position", "<XRHMD>/leftEyePosition"),
-                CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyeRotation, "left-eye-rotation", "<XRHMD>/leftEyeRotation"),
-                CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyePosition, "right-eye-position", "<XRHMD>/rightEyePosition"),
-                CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyeRotation, "right-eye-rotation", "<XRHMD>/rightEyeRotation"),
                 CreateBinding(BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.TrackingState, "tracking-state", "<XRHMD>/trackingState"),
             };
 
@@ -129,17 +136,13 @@ namespace Blockiverse.Editor
             {
                 CreateAction(mapName, BlockiverseInputActionNames.Position, InputActionType.PassThrough, "Vector3"),
                 CreateAction(mapName, BlockiverseInputActionNames.Rotation, InputActionType.PassThrough, "Quaternion"),
-                CreateAction(mapName, BlockiverseInputActionNames.IsTracked, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.TrackingState, InputActionType.PassThrough, "Integer"),
                 CreateAction(mapName, BlockiverseInputActionNames.Select, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.Activate, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.UiPress, InputActionType.Button, "Button"),
-                CreateAction(mapName, BlockiverseInputActionNames.UiScroll, InputActionType.PassThrough, "Vector2"),
-                CreateAction(mapName, BlockiverseInputActionNames.HapticDevice, InputActionType.PassThrough, string.Empty),
                 CreateAction(mapName, BlockiverseInputActionNames.Move, InputActionType.PassThrough, "Vector2"),
-                CreateAction(mapName, BlockiverseInputActionNames.Turn, InputActionType.PassThrough, "Vector2"),
                 CreateAction(mapName, BlockiverseInputActionNames.Sprint, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.Crouch, InputActionType.Button, "Button"),
                 CreateAction(mapName, BlockiverseInputActionNames.TeleportMode, InputActionType.Button, "Button"),
@@ -152,22 +155,16 @@ namespace Blockiverse.Editor
             {
                 CreateBinding(mapName, BlockiverseInputActionNames.Position, "device-position", $"{controllerPath}/devicePosition"),
                 CreateBinding(mapName, BlockiverseInputActionNames.Rotation, "device-rotation", $"{controllerPath}/deviceRotation"),
-                CreateBinding(mapName, BlockiverseInputActionNames.IsTracked, "is-tracked", $"{controllerPath}/isTracked"),
                 CreateBinding(mapName, BlockiverseInputActionNames.TrackingState, "tracking-state", $"{controllerPath}/trackingState"),
                 CreateBinding(mapName, BlockiverseInputActionNames.Select, "trigger-pressed", $"{controllerPath}/{ControllerScheme.Use}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.Activate, "grip-pressed", $"{controllerPath}/{ControllerScheme.Take}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.PrimaryButton, "primary-button", $"{controllerPath}/{ControllerScheme.Primary}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.SecondaryButton, "secondary-button", $"{controllerPath}/{ControllerScheme.Secondary}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.UiPress, "ui-trigger-pressed", $"{controllerPath}/{ControllerScheme.Use}"),
-                CreateBinding(mapName, BlockiverseInputActionNames.UiScroll, "ui-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}"),
-                CreateBinding(mapName, BlockiverseInputActionNames.HapticDevice, "haptic-device", $"{controllerPath}/*"),
                 CreateBinding(mapName, BlockiverseInputActionNames.Move, "move-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}", StickDeadzoneProcessor),
-                CreateBinding(mapName, BlockiverseInputActionNames.Turn, "turn-thumbstick", $"{controllerPath}/{ControllerScheme.Axis}", StickDeadzoneProcessor),
                 CreateBinding(mapName, BlockiverseInputActionNames.Sprint, "thumbstick-clicked", $"{controllerPath}/{ControllerScheme.Click}"),
-                // Crouch/swim-down sits on the B/Y button, not the stick click. Both thumbsticks
-                // are also bound to Turn, and clicking a Touch stick almost always deflects it
-                // past the 0.2 deadzone -- so pressing to descend underwater fired a snap turn
-                // instead, which is exactly why swimming down read as broken.
+                // B/Y handles crouch and descent. A stick click can deflect
+                // the turn axis past its deadzone and trigger a snap turn.
                 CreateBinding(mapName, BlockiverseInputActionNames.Crouch, "crouch-secondary-button", $"{controllerPath}/{ControllerScheme.Secondary}"),
                 CreateBinding(mapName, BlockiverseInputActionNames.AimPosition, "pointer-position", $"{controllerPath}/pointerPosition"),
                 CreateBinding(mapName, BlockiverseInputActionNames.AimRotation, "pointer-rotation", $"{controllerPath}/pointerRotation"),
@@ -274,13 +271,21 @@ namespace Blockiverse.Editor
 
         static void EnsureInputActionReferences(InputActionAsset asset)
         {
-            foreach (string hand in new[] { BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.RightHandMap })
+            // Only retire our known generated assets. A user-created reference
+            // in the same folder is not part of this migration.
+            void Retire(string map, string action)
             {
-                string obsolete = BlockiverseInputActionReferencePaths.GetReferencePath(hand, "Block Editing Toggle");
-                if (AssetDatabase.LoadAssetAtPath<InputActionReference>(obsolete) != null &&
-                    !AssetDatabase.DeleteAsset(obsolete))
-                    throw new IOException("Could not retire " + obsolete);
+                var path = BlockiverseInputActionReferencePaths.GetReferencePath(map, action);
+                if (AssetDatabase.LoadAssetAtPath<InputActionReference>(path) != null &&
+                    !AssetDatabase.DeleteAsset(path))
+                    throw new IOException("Could not retire " + path);
             }
+            foreach (var eye in new[] { "Left Eye Position", "Left Eye Rotation", "Right Eye Position", "Right Eye Rotation" })
+                Retire(BlockiverseInputActionNames.HeadMap, eye);
+            foreach (var hand in new[] { BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.RightHandMap })
+            foreach (var old in new[] { "Block Editing Toggle", "UI Scroll", "Haptic Device", "Is Tracked", "Turn" })
+                Retire(hand, old);
+
             foreach (InputActionMap map in asset.actionMaps)
             {
                 foreach (InputAction action in map.actions)
@@ -315,142 +320,6 @@ namespace Blockiverse.Editor
         {
             return AssetDatabase.LoadAssetAtPath<InputActionReference>(
                 BlockiverseInputActionReferencePaths.GetReferencePath(mapName, actionName));
-        }
-
-        static void EnsureInputActionSchema(InputActionAsset asset)
-        {
-            InputActionMap[] enabledMaps = asset.actionMaps
-                .Where(actionMap => actionMap.enabled)
-                .ToArray();
-
-            foreach (InputActionMap enabledMap in enabledMaps)
-                enabledMap.Disable();
-
-            try
-            {
-                InputActionMap gameplayMap = asset.FindActionMap(BlockiverseInputActionNames.GameplayMap, throwIfNotFound: false);
-                InputActionMap leftHandMap = asset.FindActionMap(BlockiverseInputActionNames.LeftHandMap, throwIfNotFound: false);
-                InputActionMap rightHandMap = asset.FindActionMap(BlockiverseInputActionNames.RightHandMap, throwIfNotFound: false);
-
-                if (leftHandMap == null)
-                    AddControllerMap(asset, BlockiverseInputActionNames.LeftHandMap, "<XRController>{LeftHand}");
-                else
-                    EnsureControllerMapSchema(leftHandMap, "<XRController>{LeftHand}");
-
-                if (rightHandMap == null)
-                    AddControllerMap(asset, BlockiverseInputActionNames.RightHandMap, "<XRController>{RightHand}");
-                else
-                    EnsureControllerMapSchema(rightHandMap, "<XRController>{RightHand}");
-
-                if (gameplayMap == null)
-                {
-                    AddGameplayMap(asset);
-                    EditorUtility.SetDirty(asset);
-                    return;
-                }
-
-                EnsureButtonAction(
-                    gameplayMap,
-                    BlockiverseInputActionNames.Menu,
-                    "<XRController>{LeftHand}/" + ControllerScheme.Menu);
-                RemoveAction(gameplayMap, "Block Editing Toggle");
-                RemoveAction(gameplayMap, BlockiverseInputActionNames.Sprint);
-                EditorUtility.SetDirty(asset);
-            }
-            finally
-            {
-                foreach (InputActionMap enabledMap in enabledMaps)
-                    enabledMap.Enable();
-            }
-        }
-
-        static void RemoveAction(InputActionMap map, string actionName)
-        {
-            InputAction action = map?.FindAction(actionName, throwIfNotFound: false);
-            action?.RemoveAction();
-        }
-
-        static void EnsureButtonAction(InputActionMap map, string actionName, string bindingPath)
-        {
-            InputAction action = map.FindAction(actionName, throwIfNotFound: false);
-
-            if (action == null)
-                action = map.AddAction(actionName, InputActionType.Button, bindingPath);
-
-            bool hasBinding = action.bindings.Any(binding => binding.path == bindingPath);
-
-            if (!hasBinding)
-                action.AddBinding(bindingPath);
-        }
-
-        static void EnsureControllerMapSchema(InputActionMap map, string controllerPath)
-        {
-            EnsureButtonAction(map, BlockiverseInputActionNames.PrimaryButton, $"{controllerPath}/{ControllerScheme.Primary}");
-            EnsureButtonAction(map, BlockiverseInputActionNames.SecondaryButton, $"{controllerPath}/{ControllerScheme.Secondary}");
-            EnsureButtonAction(map, BlockiverseInputActionNames.Sprint, $"{controllerPath}/{ControllerScheme.Click}");
-            EnsureButtonAction(map, BlockiverseInputActionNames.Crouch, $"{controllerPath}/{ControllerScheme.Secondary}");
-            RemoveAction(map, "Block Editing Toggle");
-
-            // EnsureButtonAction only ever ADDS a missing binding; it never removes a stale one.
-            // Without this the next bootstrapper run would silently re-add the old stick-click
-            // binding and leave crouch firing from BOTH buttons.
-            RemoveActionBindingsContaining(map, BlockiverseInputActionNames.Crouch, "thumbstickClicked");
-
-            EnsureThumbstickVector2Action(map, BlockiverseInputActionNames.Move, controllerPath);
-            EnsureThumbstickVector2Action(map, BlockiverseInputActionNames.Turn, controllerPath);
-            EnsureThumbstickYAction(map, BlockiverseInputActionNames.TeleportMode, controllerPath);
-            EnsureThumbstickYAction(map, BlockiverseInputActionNames.TeleportSelect, controllerPath);
-            RemoveActionBindingsContaining(map, BlockiverseInputActionNames.TeleportMode, "primaryButton", "triggerPressed");
-            RemoveActionBindingsContaining(map, BlockiverseInputActionNames.TeleportSelect, "primaryButton", "triggerPressed");
-        }
-
-        static void EnsureThumbstickVector2Action(InputActionMap map, string actionName, string controllerPath)
-        {
-            InputAction action = map.FindAction(actionName, throwIfNotFound: false);
-
-            if (action == null)
-                action = map.AddAction(actionName, InputActionType.PassThrough, expectedControlLayout: "Vector2");
-
-            string thumbstickPath = $"{controllerPath}/{ControllerScheme.Axis}";
-            bool hasDeadzonedThumbstick = false;
-
-            for (int index = action.bindings.Count - 1; index >= 0; index--)
-            {
-                InputBinding binding = action.bindings[index];
-                if (binding.path != thumbstickPath)
-                    continue;
-
-                if (binding.processors == StickDeadzoneProcessor)
-                {
-                    hasDeadzonedThumbstick = true;
-                    continue;
-                }
-
-                action.ChangeBinding(index).Erase();
-            }
-
-            if (!hasDeadzonedThumbstick)
-                action.AddBinding(thumbstickPath, processors: StickDeadzoneProcessor);
-        }
-
-        static void EnsureThumbstickYAction(InputActionMap map, string actionName, string controllerPath)
-        {
-            InputAction action = map.FindAction(actionName, throwIfNotFound: false);
-
-            if (action == null)
-                action = map.AddAction(actionName, InputActionType.Button);
-
-            string thumbstickPath = $"{controllerPath}/{ControllerScheme.Axis}/y";
-            bool hasThumbstickY = action.bindings.Any(binding => binding.path == thumbstickPath);
-
-            if (!hasThumbstickY)
-                AddThumbstickYComposite(action, controllerPath);
-        }
-
-        static void AddThumbstickYComposite(InputAction action, string controllerPath)
-        {
-            action.AddCompositeBinding("1DAxis")
-                .With("Positive", $"{controllerPath}/{ControllerScheme.Axis}/y");
         }
 
         [Serializable]
@@ -505,8 +374,5 @@ namespace Blockiverse.Editor
             public string[] devices;
         }
 
-        // Import TextMeshPro Essential Resources once so the default font asset is available for
-        // procedurally-created TMP labels. The package lives in com.unity.ugui's Package Resources
-        // folder. If TMP Settings are already present the import is skipped.
     }
 }

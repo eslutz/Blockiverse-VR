@@ -278,8 +278,14 @@ None. `water_scoop` was the last deferred cue and now ships â€” see Â§5.
 | Remote block edit | Spatial one-shot at edited block position, distance-limited. |
 | Footsteps | Spatial one-shot at the walker's own feet, from the bank matching the surface below them, distance-limited to 8 m. Placing it under the feet rather than in the head keeps it centred and slightly below, which reads as walking; a 2D cue reads as being inside the player's head. Remote footsteps use the same path from remote pose. |
 | Weather | Area/ambient loops mixed from weather state. |
-| Thunder | 2D + spatial hybrid; distance delay and volume based on strike distance. |
+| Thunder | Global 2D playback with delay and volume based on strike distance. |
+| Resident speech | Mono at the current head position. Linear rolloff from 2.7 to 10 m. Keep the shared caption available with dialogue muted. |
+| Field encounters | Mono at the actor, linear from 1.5 m to the trigger range. Warnings reach 22 m, work 12 m, ordinary calls 17 m and animal footfalls 10 m. |
 | Campfire/torch | Spatial loop or periodic one-shot with strict voice limits. |
+
+Use the shared Unity 3D source configuration with zero Doppler. Preserve two of six field emitters for warnings. A warning can replace a lower-priority field sound when the pool fills. Prefer warnings at Unity priority 16, speech at 25, ordinary world sources at 128, field reactions at 155 and animal steps at 185.
+
+Use the existing background fade for audible resident speech and creature warnings. The strongest active request temporarily lowers music, ambience, rain, wind, waterfalls and fire. Restore the current slider gains on release. Leave speech, submersion, molten rock, thunder, warning sounds and feedback effects audible according to their own settings. The private live visit retains its separate, stronger request. See [the headset and mix checks](../testing/alpha55-residents.md#bv-39--spatial-audio).
 
 ### Voice limits
 

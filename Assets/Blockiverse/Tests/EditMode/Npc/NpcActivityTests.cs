@@ -279,6 +279,14 @@ namespace Blockiverse.Tests.EditMode
             world = preset.GenerateNewWorld();
             var sites = preset.Sites;
             Assert.That(sites.TryFind(WorldSites.Shelter, out var camp));
+            // A joining host can already occupy a resident's normal start
+            // cell on the very first population tick.
+            var arriving = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, sky);
+            arriving.Advance(0, .25f, new[] { new NpcPlayer("guest", camp, new Inventory()) });
+            var nell = arriving.Actors.Single(a => a.kind == NpcKind.Nell);
+            Assert.That(nell.Home, Is.Not.EqualTo(camp), "Initial placement must reserve player feet.");
+            Assert.That(arriving.Actors.Any(a => a.Feet == camp), Is.False);
+            Assert.That(NpcReach.CanInteract(world, BlockRegistry.Default, camp, nell.Feet), Is.True);
             var walker = new NpcPlayer("walker", Offset(camp, 0, 0, -4), new Inventory(), moving: true);
             sim = new NpcSimulation(world, BlockRegistry.Default, sites, settings.SpawnPosition, sky);
             var seen = new HashSet<NpcAction>();

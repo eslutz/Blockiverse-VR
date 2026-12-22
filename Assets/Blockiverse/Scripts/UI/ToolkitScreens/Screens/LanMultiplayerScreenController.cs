@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using Blockiverse.Core;
@@ -180,6 +181,7 @@ namespace Blockiverse.UI
         {
             if (session != targetSession)
             {
+                CancelPreparation();
                 ClearPendingBookmark();
                 enteredGameplayForCurrentSession = false;
                 sessionEndedRouteRequested = false;
@@ -302,7 +304,7 @@ namespace Blockiverse.UI
             // Dynamic text set through UiText goes stale on a live language switch; static
             // labels update through their native bindings and need nothing here.
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -336,7 +338,7 @@ namespace Blockiverse.UI
             bookmarkActions = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
@@ -387,6 +389,7 @@ namespace Blockiverse.UI
 
         void OnDestroy()
         {
+            CancelPreparation();
             ClearPendingBookmark();
             StopDiscoveryListening();
 
@@ -532,10 +535,13 @@ namespace Blockiverse.UI
                 return;
             }
 
-            if (!TrySuspendSinglePlayerSessionForMultiplayer())
-                return;
+            BeginPreparation(null);
+        }
 
-            bool started = session.StartHost();
+        void HostPrepared(bool started)
+        {
+            if (!started && MenuController != null && MenuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
+                MenuController.Router.PopScreen();
             SetStatus(started
                 ? UiText.Get(Keys.StartingHost)
                 : UiText.Format(Keys.StartHostFailed, DescribeSessionState()));
@@ -597,6 +603,14 @@ namespace Blockiverse.UI
                 return;
             }
 
+            if (preparing)
+            {
+                CancelPreparation();
+                if (MenuController != null && MenuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
+                    MenuController.ShowTitleScreen();
+                RefreshStatus();
+                return;
+            }
             bool wasActive = session.NetworkManager.IsListening || session.NetworkManager.ShutdownInProgress;
             session.StopSession();
             SetStatus(DescribeStopSessionResult(wasActive));
@@ -624,9 +638,11 @@ namespace Blockiverse.UI
                 return;
             }
 
-            if (!TrySuspendSinglePlayerSessionForMultiplayer())
-                return;
+            BeginPreparation(() => StartJoin(address, parsed));
+        }
 
+        void StartJoin(string address, BlockiverseServerAddress parsed)
+        {
             // Applied before StartClient: the transport reads the port from the session config.
             // Always update to parsed.Port, INCLUDING the default inferred for a host-only address.
             // After joining host-a:7788, joining host-b without a port must reset to 7777, not stay on 7788.
@@ -1281,11 +1297,11 @@ namespace Blockiverse.UI
 
         void ComputeControlState(out bool canStart, out bool canStop)
         {
-            canStart = session != null &&
+            canStart = session != null && session.isActiveAndEnabled && !preparing &&
                 !session.NetworkManager.IsListening &&
                 !session.NetworkManager.ShutdownInProgress;
             canStop = session != null &&
-                (session.NetworkManager.IsListening || session.NetworkManager.ShutdownInProgress);
+                (preparing || session.NetworkManager.IsListening || session.NetworkManager.ShutdownInProgress);
         }
 
         void RefreshControls()
@@ -1322,22 +1338,78 @@ namespace Blockiverse.UI
 
         // ── Routing side-effects (ported latches; verbs go through the menu controller) ─
 
-        bool TrySuspendSinglePlayerSessionForMultiplayer()
+        readonly WorldTransitionCoordinator transition = new();
+        Coroutine preparation;
+        bool preparing;
+
+        void CancelPreparation()
         {
+            transition.Cancel();
+            if (preparation != null && session != null) session.StopCoroutine(preparation);
+            preparation = null;
+            preparing = false;
+        }
+
+        void BeginPreparation(Action join)
+        {
+            ComputeControlState(out bool canStart, out _);
+            if (!canStart) return;
             DiscoverWorldSessionController();
-
-            if (worldSessionController == null)
-                return true;
-
-            if (worldSessionController.TrySuspendActiveSessionForMultiplayer(out string failureReason))
-                return true;
-
-            SetStatus(string.IsNullOrWhiteSpace(failureReason)
-                ? UiText.Get(Keys.SuspendSinglePlayerFailed)
-                : failureReason);
-            PlayFeedback(BlockiverseAudioCue.UiCancel);
+            if (join != null && (worldSessionController == null || !worldSessionController.HasActiveSession))
+            {
+                join();
+                return;
+            }
+            preparing = true;
             RefreshControls();
-            return false;
+            if (join == null && MenuController != null)
+                MenuController.ShowWorldLoadingScreen();
+            else
+                SetStatus(join == null ? UiText.Get(Keys.StartingHost) :
+                    BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusLoadingWorld));
+            // The loading route may hide or deactivate this screen. The bound
+            // session owns preparation until it finishes, stops or is replaced.
+            preparation = session.StartCoroutine(PrepareSession(join));
+        }
+
+        IEnumerator PrepareSession(Action join)
+        {
+            try
+            {
+                yield return null;
+                if (worldSessionController != null && worldSessionController.HasActiveSession)
+                {
+                    var owner = worldSessionController;
+                    var write = owner.RequestMenuSave();
+                    while (write != null && !write.IsCompleted)
+                        yield return null;
+                    if (write == null || !write.IsCompletedSuccessfully || owner == null ||
+                        owner != worldSessionController || !owner.ReleaseSavedSession())
+                    {
+                        if (MenuController != null && MenuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
+                            MenuController.Router.PopScreen();
+                        SetStatus(UiText.Get(Keys.SuspendSinglePlayerFailed));
+                        PlayFeedback(BlockiverseAudioCue.UiCancel);
+                        yield break;
+                    }
+                }
+                if (session == null)
+                    yield break;
+                if (join != null)
+                    join();
+                else if (session.TryGetComponent<MultiplayerWorldPersistence>(out var persistence) &&
+                         persistence.isActiveAndEnabled)
+                    yield return persistence.StartLanHost(transition, HostPrepared);
+                else
+                    HostPrepared(session.StartHost());
+            }
+            finally
+            {
+                preparation = null;
+                preparing = false;
+                if (this != null)
+                    RefreshControls();
+            }
         }
 
         void TryEnterGameplayForConnectedSession()

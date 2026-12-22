@@ -30,7 +30,7 @@ namespace Blockiverse.Tests.Networking.EditMode
                 sync.SharedCrateInventory.SetSlot(1, new ItemStack(ItemId.WorkPlank, 5));
                 sync.RecipePin.Pin(ItemId.FiberCord, RecipePinSource.Crafting);
                 sync.SetSelectedHotbarSlot(2);
-                sync.SetMode(PlayerModeState.Creative);
+                sync.AcceptWorldMode();
                 Assert.That(sync.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
                 Assert.That(sync.BuildPersistedInventory().GetSlot(2).Count, Is.EqualTo(1));
                 Assert.That(sync.RecipePin.HasPin, Is.True);
@@ -1085,14 +1085,31 @@ namespace Blockiverse.Tests.Networking.EditMode
 
                 MultiplayerSurvivalSync sync = syncObject.AddComponent<MultiplayerSurvivalSync>();
                 sync.Configure(null, null, worldManager);
+                var nearer = new BlockPosition(1, 1, 2);
+                world.SetBlock(nearer, BlockRegistry.ClayKiln, trackChange: false);
+                syncObject.transform.position = new Vector3(1.5f, 1.5f, 2.5f);
+                sync.ConfigureLocalTrackedHead(syncObject.transform);
+                var idle = sync.GetOrCreateStationModel(nearer, CraftingStation.ClayKiln);
                 SmeltingStationModel station = sync.GetOrCreateStationModel(stationPosition, CraftingStation.ClayKiln);
+                Assert.That(CraftingRecipeBook.Default.TryGetByOutput(ItemId.FiredBrick, out var recipe), Is.True);
+                Assert.That(sync.RecipeContext(recipe).Model, Is.SameAs(idle));
                 Assert.That(station.TryDepositInput(new ItemStack(ItemId.ClayLump, 2)), Is.True);
                 Assert.That(station.TryDepositFuel(new ItemStack(ItemId.Embercoal, 1)), Is.True);
+                Assert.That(station.TryChoose(ItemId.FiredBrick), Is.True);
 
                 clock.AdvanceRuntime(1.0f);
 
                 Assert.That(station.IsActive, Is.True);
                 Assert.That(station.ProgressTicks, Is.EqualTo(SmeltingModel.TicksPerSecond));
+                Assert.That(sync.RecipeContext(recipe).Model, Is.SameAs(station),
+                    "A matching active batch outranks a nearer empty station.");
+                clock.AdvanceRuntime(7f);
+                Assert.That(sync.RecipeContext(recipe).Model, Is.SameAs(station));
+                var ready = new RecipeReadiness(recipe, sync.LocalInventory, CraftingStation.ClayKiln, station);
+                Assert.That(ready.OutputReady, Is.True);
+                Assert.That(ready.Processing, Is.False);
+                station.CollectOutput();
+                Assert.That(sync.RecipeContext(recipe).Model, Is.SameAs(idle));
             }
             finally
             {

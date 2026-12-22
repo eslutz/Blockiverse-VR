@@ -189,6 +189,21 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(sim.Gardens.Single().compost, Is.False);
         }
 
+        [TestCase(6401)]
+        [TestCase(1)]
+        [TestCase(-626627309)]
+        [TestCase(55)]
+        [TestCase(20261222)]
+        public void AuditSurvivalWorldOffersEveryRecipePath(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(384, 128, 384, 16, seed);
+            var terrain = new SurvivalTerrainPreset(B.Default, settings);
+            var world = terrain.GenerateNewWorld();
+            var simulation = new NpcSimulation(world, B.Default, terrain.Sites, settings.SpawnPosition, sky);
+            simulation.Advance(4, .4f, Array.Empty<NpcPlayer>());
+            Assert.That(SurvivalRecipePaths.Blocked(world, simulation), Is.Empty);
+        }
+
         static IEnumerable<K> Underwater => All.Where(d => d.Aquatic).Select(d => d.Kind);
 
         [TestCase(6401)]

@@ -2,6 +2,7 @@ using System.Collections;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
+using Blockiverse.Npc;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using NUnit.Framework;
@@ -14,17 +15,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
     {
         // Separate clocks on inactive world roots keep frame-time out of the assertion.
         // All three session components still send real messages and simulate every sleep tick.
-        static CreativeWorldManager RestWorld(string name)
+        static CreativeWorldManager RestWorld(string name, bool withPopulation = false)
         {
             var obj = new GameObject(name);
             obj.SetActive(false);
             var clock = obj.AddComponent<WorldTimeClock>();
             clock.Configure(WorldTimeClock.DefaultDayLengthSeconds, WorldTimeClock.DefaultStartNormalizedTime, 1);
             var manager = obj.AddComponent<CreativeWorldManager>();
-            var settings = new WorldGenerationSettings(16, 8, 16, 4, 6401, 2);
+            int size = withPopulation ? 32 : 16;
+            var settings = new WorldGenerationSettings(size, 8, size, 4, 6401, 2);
             var world = new FlatBuilderPreset(BlockRegistry.Default, settings).Generate();
             manager.InitializeGeneratedWorld(new GeneratedCreativeWorld(BlockRegistry.Default, settings,
-                world, CreativeWorldGenerationPreset.FlatCreative));
+                world, CreativeWorldGenerationPreset.FlatCreative,
+                sites: withPopulation ? new WorldSites(size, new int[size * size]) : null));
             manager.SetGameMode(WorldGameMode.Survival);
             return manager;
         }
@@ -69,6 +72,57 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 home.World.SetBlock(stool, BlockRegistry.Air);
                 yield return WaitFor(() => !sync.LocalResting && !sync.LocalSeat.HasValue, "Removed stool still occupied.");
                 Assert.That(home.WorldTimeClock.TotalElapsedTicks, Is.Zero, "Sitting must not advance time.");
+            }
+            finally
+            {
+                Object.Destroy(player);
+                Object.Destroy(home.gameObject);
+                BlockiverseRuntimeState.Reset();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HostileWakesSleeperMidBatchWithFullWarningAndStopsRepeatSleep()
+        {
+            yield return LoadMultiplayerTestScene();
+            var home = RestWorld("Threatened sleep", withPopulation: true);
+            var player = new GameObject("Sleeping player");
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                var sync = ConfigureOfflineSurvivalSync(player, home);
+                player.transform.position = new Vector3(5.5f, 4.65f, 5.5f);
+                sync.ConfigureLocalTrackedHead(player.transform);
+                var bed = new BlockPosition(5, 3, 6);
+                var hunter = new BlockPosition(6, 3, 5);
+                home.World.SetBlock(bed, BlockRegistry.Bedroll);
+                for (int x = 2; x < 10; x++)
+                for (int z = 2; z < 10; z++)
+                    home.World.SetBlock(new BlockPosition(x, 6, z), BlockRegistry.Graystone);
+                const long night = 12720;
+                const long wake = night + 40;
+                home.RestoreWorldTimeTicks(night);
+                sync.RestorePopulation(new NpcSave
+                {
+                    populated = true, nextSpawn = 100000, nextId = 2,
+                    players = new[] { new NpcProfile { key = "local", safeUntil = wake } },
+                    actors = new[] { new NpcActor { id = 1, kind = NpcKind.Veilpaw, Feet = hunter, Home = hunter,
+                        hp = NpcCatalog.Get(NpcKind.Veilpaw).Health } }
+                });
+                int hits = 0;
+                sync.EncounterDamage += _ => hits++;
+                Assert.That(sync.TrySubmitUse(bed, default, out _).Accepted, Is.True);
+                yield return WaitFor(() => !sync.LocalResting, "Threat did not wake the sleeper.");
+                Assert.That(home.WorldTimeClock.TotalElapsedTicks, Is.EqualTo(wake));
+                Assert.That(sync.TrySubmitUse(bed, default, out _).Accepted, Is.False);
+                for (int dt = NpcSimulation.Period; dt < NpcCatalog.AttackWarning; dt += NpcSimulation.Period)
+                {
+                    home.WorldTimeClock.RestoreElapsedTicks(wake + dt);
+                    yield return null;
+                    Assert.That(hits, Is.Zero);
+                }
+                home.WorldTimeClock.RestoreElapsedTicks(wake + NpcCatalog.AttackWarning);
+                yield return WaitFor(() => hits == 1, "The attack did not resolve after the warning.");
             }
             finally
             {

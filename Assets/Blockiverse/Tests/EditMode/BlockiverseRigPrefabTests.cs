@@ -33,6 +33,37 @@ namespace Blockiverse.Tests.EditMode
     public sealed class BlockiverseRigPrefabTests
     {
         [Test]
+        public void ViewerTracksTypedOriginAndRejectsBrokenBindings()
+        {
+            var root = new GameObject("Test rig");
+            root.SetActive(false);
+            try
+            {
+                var xr = root.AddComponent<XROrigin>();
+                var host = root.AddComponent<UiToolkitMenuHost>();
+                host.Configure(root.AddComponent<BlockiverseMenuController>());
+                var offset = new GameObject("Camera Offset");
+                offset.transform.SetParent(root.transform, false);
+                xr.CameraFloorOffsetObject = offset;
+                Assert.That(host.TryResolveViewer(out _), Is.False);
+                var camera = new GameObject("Main Camera").AddComponent<Camera>();
+                camera.transform.SetParent(offset.transform, false);
+                xr.Camera = camera;
+                offset.name = "Tracking space";
+                camera.name = "Eyes";
+                Assert.That(host.TryResolveViewer(out var viewer), Is.True);
+                Assert.That(viewer, Is.SameAs(camera.transform));
+                camera.transform.SetParent(root.transform, false);
+                Assert.That(host.TryResolveViewer(out _), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+
+        [Test]
         public void BootLocomotionAndInventoryShareTheSceneWorld()
         {
             Scene scene = SceneManager.GetSceneByPath(BlockiverseProject.BootScenePath);
@@ -93,6 +124,9 @@ namespace Blockiverse.Tests.EditMode
                 var bridge = Single<SurvivalFeedbackBridge>();
                 var gait = Single<BlockiverseGaitCycle>();
                 var ui = Single<UiToolkitMenuHost>();
+                var xr = Single<XROrigin>();
+                Assert.That(ui.TryResolveViewer(out var viewer), Is.True);
+                Assert.That(viewer, Is.SameAs(xr.Camera.transform));
                 Assert.That(Reference(world, "survivalSyncForLoot"), Is.EqualTo(sync));
                 Assert.That(Reference(Single<BlockiverseCreativeInputBridge>(), "survivalSync"), Is.EqualTo(sync));
                 Assert.That(Reference(Single<BlockiverseHandLightDriver>(), "worldManager"), Is.EqualTo(world));
@@ -112,8 +146,34 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(Reference(Single<BlockiverseLocomotionFeedback>(), "gaitCycle"), Is.EqualTo(gait));
                 Assert.That(Single<BlockiverseHeightReset>(), Is.Not.Null);
                 Assert.That(Reference(ui, "menuController"), Is.EqualTo(menu));
-                foreach (var panel in ui.GetComponentsInChildren<UiToolkitScreenController>(true))
+                // Both target labels share one document. The generated hierarchy
+                // must wire both hands to the same panel layer on every surface.
+                var panels = ui.GetComponentsInChildren<UiToolkitScreenController>(true);
+                Assert.That(panels, Has.Length.EqualTo(23));
+                Assert.That(panels.Select(panel => panel.GetComponent<UnityEngine.UIElements.UIDocument>()
+                    .visualTreeAsset).Distinct().Count(), Is.EqualTo(22));
+                foreach (var panel in panels)
+                {
                     Assert.That(Reference(panel, "host"), Is.EqualTo(ui), panel.name);
+                    var declaration = panel.GetType().GetCustomAttribute<UiToolkitScreenAttribute>();
+                    var doc = panel.GetComponent<UnityEngine.UIElements.UIDocument>();
+                    Assert.That(AssetDatabase.GetAssetPath(doc.visualTreeAsset),
+                        Is.EqualTo(declaration.DocumentAssetPath), panel.name);
+                    Assert.That(panel.gameObject.layer, Is.EqualTo(BlockiverseProject.PanelLayerIndex), panel.name);
+                    var colliders = panel.GetComponents<Collider>();
+                    Assert.That(colliders, Has.Length.EqualTo(declaration.NonInteractive ? 0 : 1), panel.name);
+                    if (declaration.NonInteractive) continue;
+                    var surface = colliders.Single();
+                    Assert.That(Reference(panel, "panelCollider"), Is.EqualTo(surface), panel.name);
+                    Assert.That(surface, Is.TypeOf<BoxCollider>(), panel.name);
+                    Assert.That(surface.isTrigger, Is.True, panel.name);
+                    Assert.That(surface.enabled, Is.False, panel.name);
+                }
+                var pointers = input.GetComponentsInChildren<XRRayInteractor>(true)
+                    .Where(ray => ray.enableUIInteraction).ToArray();
+                Assert.That(pointers, Has.Length.EqualTo(2));
+                foreach (var ray in pointers)
+                    Assert.That(ray.raycastMask.value & (1 << BlockiverseProject.PanelLayerIndex), Is.Not.Zero);
             }
             finally
             {
@@ -1125,6 +1185,49 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ReconfiguringRigPreservesSerializedTurnAndJumpActions()
+        {
+            // Exercise both configuration calls used by the full bootstrap.
+            // Unload without saving so the test never writes the shipping prefab.
+            var root = PrefabUtility.LoadPrefabContents(BlockiverseProject.XrRigPrefabPath);
+            try
+            {
+                var rig = root.GetComponent<BlockiverseInputRig>();
+                string[] EmbeddedIds()
+                {
+                    using var snap = new SerializedObject(rig.SnapTurnProvider);
+                    using var smooth = new SerializedObject(rig.ContinuousTurnProvider);
+                    using var jump = new SerializedObject(rig.JumpProvider);
+                    return new[]
+                    {
+                        snap.FindProperty("m_LeftHandTurnInput.m_InputAction.m_Id").stringValue,
+                        snap.FindProperty("m_RightHandTurnInput.m_InputAction.m_Id").stringValue,
+                        smooth.FindProperty("m_LeftHandTurnInput.m_InputAction.m_Id").stringValue,
+                        smooth.FindProperty("m_RightHandTurnInput.m_InputAction.m_Id").stringValue,
+                        jump.FindProperty("m_JumpInput.m_InputActionPerformed.m_Id").stringValue,
+                        jump.FindProperty("m_JumpInput.m_InputActionValue.m_Id").stringValue
+                    };
+                }
+
+                var authored = EmbeddedIds();
+                Assert.That(authored.All(id => System.Guid.TryParse(id, out _)), Is.True);
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    rig.Configure(rig.InputActions);
+                    rig.ConfigureLocomotion(rig.TeleportationProvider, rig.SnapTurnProvider,
+                        root.GetComponent<BlockiverseHeightReset>(), rig.ContinuousMoveProvider,
+                        rig.LocomotionMediator, rig.BodyTransformer, rig.ComfortSettings, rig.ContinuousTurnProvider,
+                        rig.GravityProvider, rig.JumpProvider, rig.CharacterController);
+                    Assert.That(EmbeddedIds(), Is.EqualTo(authored));
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        [Test]
         public void XrRigRuntimeRepairReusesInputActionReferences()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
@@ -1160,6 +1263,12 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(rightInteractionRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
                 Assert.That(rightTeleportRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
 
+                bool left = inputRig.ActiveTurnHand == BlockiverseControllerRole.Left;
+                var snap = inputRig.SnapTurnProvider;
+                var smooth = inputRig.ContinuousTurnProvider;
+                var turn = left ? snap.leftHandTurnInput : snap.rightHandTurnInput;
+                Assert.That(turn.inputSourceMode, Is.EqualTo(XRInputValueReader.InputSourceMode.ManualValue));
+                Assert.That(left ? smooth.leftHandTurnInput : smooth.rightHandTurnInput, Is.SameAs(turn));
                 var jump = inputRig.JumpProvider.jumpInput;
                 InputActionReference uiPressReference = rightInteractionRay.uiPressInput.inputActionReferencePerformed;
                 InputActionReference teleportReference = rightTeleportRay.selectInput.inputActionReferencePerformed;
@@ -1170,6 +1279,7 @@ namespace Blockiverse.Tests.EditMode
 
                 inputRig.RepairRuntimeTracking();
 
+                Assert.That(left ? snap.leftHandTurnInput : snap.rightHandTurnInput, Is.SameAs(turn));
                 Assert.That(inputRig.JumpProvider.jumpInput, Is.SameAs(jump));
                 Assert.That(rightInteractionRay.uiPressInput.inputActionReferencePerformed,
                     Is.SameAs(uiPressReference),
@@ -1201,7 +1311,8 @@ namespace Blockiverse.Tests.EditMode
             foreach (XRRayInteractor ray in prefab.GetComponentsInChildren<XRRayInteractor>(true))
             {
                 AssertButtonReaderUsesGeneratedReference(ray.uiPressInput, $"{ray.name} UI press", allowUnused: true);
-                AssertValueReaderUsesGeneratedReference(ray.uiScrollInput, $"{ray.name} UI scroll", allowUnused: true);
+                Assert.That(ray.uiScrollInput.inputSourceMode, Is.EqualTo(XRInputValueReader.InputSourceMode.Unused),
+                    $"{ray.name} must not inject scroll events in addition to the hovered list's stick reader.");
                 AssertButtonReaderUsesGeneratedReference(ray.selectInput, $"{ray.name} select", allowUnused: true);
             }
 
@@ -1222,10 +1333,15 @@ namespace Blockiverse.Tests.EditMode
             AssertValueReaderUsesGeneratedReference(snapTurn.rightHandTurnInput, "Right hand snap turn", allowUnused: false);
             AssertValueReaderUsesGeneratedReference(continuousTurn.leftHandTurnInput, "Left hand smooth turn", allowUnused: true);
             AssertValueReaderUsesGeneratedReference(continuousTurn.rightHandTurnInput, "Right hand smooth turn", allowUnused: false);
+            var rightStick = inputRig.InputActions.FindActionMap(BlockiverseInputActionNames.RightHandMap)
+                .FindAction(BlockiverseInputActionNames.Move);
+            Assert.That(snapTurn.rightHandTurnInput.inputActionReference.action, Is.SameAs(rightStick));
+            Assert.That(continuousTurn.rightHandTurnInput.inputActionReference.action, Is.SameAs(rightStick));
 
+            foreach (var path in new[] { BlockiverseProject.BootScenePath, BlockiverseProject.MultiplayerTestScenePath })
             try
             {
-                Scene scene = EditorSceneManager.OpenScene(BlockiverseProject.BootScenePath, OpenSceneMode.Single);
+                Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                 XRUIInputModule inputModule = scene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<XRUIInputModule>(true))
                     .SingleOrDefault();
@@ -1233,10 +1349,9 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(inputModule, Is.Not.Null);
                 Assert.That(inputModule.leftClickAction, Is.Null);
                 Assert.That(inputModule.scrollWheelAction, Is.Null);
-                Assert.That(inputModule.navigateAction, Is.Null,
-                    "Boot XRUIInputModule must not bind Navigate: the ray owns UI selection.");
-                Assert.That(inputModule.submitAction, Is.Null,
-                    "Boot XRUIInputModule must not bind Submit: UI Press already produces the pointer click and Submit double-fires the selected Button.");
+                Assert.That(inputModule.navigateAction, Is.Null, path);
+                Assert.That(inputModule.submitAction, Is.Null, path);
+                Assert.That(inputModule.enableXRInput, Is.True, path);
             }
             finally
             {

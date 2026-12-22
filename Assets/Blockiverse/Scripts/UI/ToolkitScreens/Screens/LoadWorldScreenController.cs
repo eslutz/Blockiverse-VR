@@ -25,14 +25,12 @@ namespace Blockiverse.UI
         public const string SelectedRowClassName = "hs-button--selected";
 
         readonly SaveListModel model = new();
-        readonly List<Button> rows = new();
-        readonly UiRowBuilder rowBuilder = new();
         readonly List<UiBoundAction<WorldSaveSummary?>> selectionActions = new();
-        IReadOnlyList<WorldSaveSummary> visible = Array.Empty<WorldSaveSummary>();
+        IReadOnlyList<WorldSaveSummary> visible => model.VisibleSaves;
         Button loadButton, renameButton, duplicateButton, deleteButton, cancelButton, firstWorld;
         Label metadata, statusLabel;
         TextField renameField;
-        ScrollView saveList;
+        ListView saveList;
         VisualElement emptyState, footer;
 
         public override string ScreenId => MenuActions.LoadWorldScreen;
@@ -56,28 +54,24 @@ namespace Blockiverse.UI
 
         public void SetSaves(IEnumerable<WorldSaveSummary> saves)
         {
-            var previous = SelectedSave;
             model.SetSaves(saves);
-            visible = model.VisibleSaves;
-            if (previous.HasValue) SelectSave(previous.Value);
             RefreshList();
         }
 
         public void SelectSave(WorldSaveSummary save)
         {
-            for (int i = 0; i < visible.Count; ++i)
-            {
-                if (!visible[i].SameSlot(save)) continue;
-                SelectEntry(i);
-                return;
-            }
+            if (model.Select(save)) RefreshSelectedRow();
         }
 
         public void SelectEntry(int index)
         {
-            if (index < 0 || index >= visible.Count) return;
-            model.SelectVisible(visible[index]);
+            if (model.Select(index)) RefreshSelectedRow();
+        }
+
+        void RefreshSelectedRow()
+        {
             RefreshSelection();
+            saveList?.RefreshItems();
         }
 
         public void SetStatus(string message)
@@ -94,7 +88,8 @@ namespace Blockiverse.UI
             if (!model.SelectedSave.HasValue)
                 return;
 
-            DispatchAction(MenuActions.LoadWorldLoad);
+            DispatchAction(model.SelectedSave.Value.RequiresNewWorld
+                ? MenuActions.TitleNewWorld : MenuActions.LoadWorldLoad);
         }
 
         public void RequestRename() => Request(MenuActions.LoadWorldRename);
@@ -102,7 +97,7 @@ namespace Blockiverse.UI
         public void RequestDelete() => Request(MenuActions.LoadWorldDeleteRequested);
         void Request(string id)
         {
-            if (!SelectedSave.HasValue) return;
+            if (!SelectedSave.HasValue || SelectedSave.Value.RequiresNewWorld) return;
             PlayCue(BlockiverseAudioCue.UiSelect);
             DispatchAction(id);
         }
@@ -123,7 +118,18 @@ namespace Blockiverse.UI
             cancelButton = Require<Button>(root, CancelButtonName, ref allFound);
             statusLabel = Require<Label>(root, StatusLabelName, ref allFound);
             firstWorld = Require<Button>(root, "bv-first-world", ref allFound);
-            saveList = Require<ScrollView>(root, "bv-save-list", ref allFound);
+            saveList = Require<ListView>(root, "bv-save-list", ref allFound);
+            if (saveList != null)
+            {
+                // Only a completed, identity-checked click selects a row. Native pointer-down
+                // selection would retarget an action while the other controller is held.
+                saveList.selectionType = SelectionType.None;
+                saveList.fixedItemHeight = 80;
+                saveList.virtualizationMethod = CollectionVirtualizationMethod.FixedHeight;
+                saveList.makeItem = () => new SaveRow(OnEntryClicked);
+                saveList.bindItem = BindRow;
+                saveList.unbindItem = (element, _) => ((SaveRow)element).ClearBinding();
+            }
             emptyState = Require<VisualElement>(root, "bv-no-worlds", ref allFound);
             var art = Require<VisualElement>(root, "bv-empty-art", ref allFound);
             var icons = FindRigComponent<BlockiverseItemIconLibrary>();
@@ -146,7 +152,7 @@ namespace Blockiverse.UI
                 firstWorld.clicked += OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         void WireSelection(Button button, Action action)
@@ -166,13 +172,18 @@ namespace Blockiverse.UI
                 firstWorld.clicked -= OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
         {
-            UnwireRows();
-            rowBuilder.Clear();
+            if (saveList != null)
+            {
+                saveList.itemsSource = null;
+                saveList.unbindItem = null;
+                saveList.bindItem = null;
+                saveList.makeItem = null;
+            }
             footer = emptyState = null;
             metadata = statusLabel = null;
             renameField = null;
@@ -183,10 +194,11 @@ namespace Blockiverse.UI
         void PlayCue(BlockiverseAudioCue cue) =>
             PlayUiFeedback(cue);
 
-        void OnEntryClicked(ClickEvent evt, int slotIndex)
+        void OnEntryClicked(WorldSaveSummary save)
         {
+            if (!model.Select(save)) return;
             PlayCue(BlockiverseAudioCue.UiSelect);
-            SelectEntry(slotIndex);
+            RefreshSelectedRow();
         }
 
         void OnLoadClicked()
@@ -212,33 +224,46 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale) => RefreshList(preserveRename: true);
 
-        void UnwireRows()
+        sealed class SaveRow : Button
         {
-            foreach (var row in rows)
-                row.UnregisterCallback<ClickEvent, int>(OnEntryClicked);
-            rows.Clear();
+            readonly UiBoundAction<WorldSaveSummary?> action;
+            WorldSaveSummary? bound;
+
+            public SaveRow(Action<WorldSaveSummary> select)
+            {
+                AddToClassList("hs-button");
+                AddToClassList("hs-figures");
+                action = new(this, () => { if (bound.HasValue) select(bound.Value); });
+            }
+
+            public void ClearBinding()
+            {
+                name = string.Empty;
+                bound = null;
+                action.Bind(null);
+            }
+
+            public void Bind(WorldSaveSummary save, int index, bool selected)
+            {
+                bound = save;
+                action.Bind(save);
+                name = SaveEntryNamePrefix + (index + 1);
+                text = UiText.Format(BlockiverseLocalization.Keys.LoadWorldEntry, save.Name, save.DayCount);
+                EnableInClassList(SelectedRowClassName, selected);
+            }
         }
+
+        void BindRow(VisualElement element, int index) =>
+            ((SaveRow)element).Bind(visible[index], index, index == model.SelectedIndex);
 
         void RefreshList(bool preserveRename = false)
         {
             if (saveList == null || emptyState == null) return;
-            UnwireRows();
-            rowBuilder.Begin();
             bool empty = visible.Count == 0;
             emptyState.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
             saveList.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
-            for (int i = 0; i < visible.Count; ++i)
-            {
-                var save = visible[i];
-                var row = rowBuilder.Next<Button>(saveList, save.Identity);
-                row.name = SaveEntryNamePrefix + (i + 1);
-                row.text = UiText.Format(BlockiverseLocalization.Keys.LoadWorldEntry, save.Name, save.DayCount);
-                row.AddToClassList("hs-button");
-                row.AddToClassList("hs-figures");
-                row.RegisterCallback<ClickEvent, int>(OnEntryClicked, i);
-                rows.Add(row);
-            }
-            rowBuilder.End();
+            if (saveList.itemsSource == model.Items) saveList.RefreshItems();
+            else saveList.itemsSource = model.Items;
             RefreshSelection(preserveRename);
         }
 
@@ -252,10 +277,15 @@ namespace Blockiverse.UI
             if (!preserveRename)
                 renameField?.SetValueWithoutNotify(selected?.Name ?? string.Empty);
             if (metadata != null) metadata.text = selected.HasValue ? WorldSaveMetadataText.Build(selected.Value) : string.Empty;
-            SetStatus(string.Empty);
-            for (int i = 0; i < rows.Count; ++i)
-                rows[i].EnableInClassList(SelectedRowClassName,
-                    i < visible.Count && selected.HasValue && visible[i].SameSlot(selected.Value));
+            bool incompatible = selected?.RequiresNewWorld == true;
+            renameField?.SetEnabled(!incompatible);
+            renameButton?.SetEnabled(!incompatible);
+            deleteButton?.SetEnabled(!incompatible);
+            duplicateButton?.SetEnabled(!incompatible);
+            if (loadButton != null)
+                loadButton.text = UiText.Get(incompatible ? BlockiverseLocalization.Keys.TitleNewWorld :
+                    BlockiverseLocalization.Keys.LoadWorldLoad);
+            SetStatus(incompatible ? Blockiverse.Persistence.WorldSaveService.IncompatibleMap : string.Empty);
         }
     }
 }

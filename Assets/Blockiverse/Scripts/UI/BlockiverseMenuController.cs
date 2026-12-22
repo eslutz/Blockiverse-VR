@@ -107,6 +107,8 @@ namespace Blockiverse.UI
         // Pending state lives on the host's own screens — those are the fields the player types
         // into — so the session layer reads it back through here.
         public NewWorldConfig PendingNewWorldConfig => frontend?.PendingNewWorldConfig;
+        public string SelectedTexture => sessionController != null
+            ? sessionController.SelectedTexture : BlockiverseTexturePackPreferences.Token;
         public WorldSaveSummary? LatestSave { get; private set; }
         public WorldSaveSummary? PendingLoadSave => frontend?.PendingLoadSave;
         public string PendingRenameText => frontend?.PendingRenameText ?? string.Empty;
@@ -146,6 +148,11 @@ namespace Blockiverse.UI
         {
             EnsureRouterInitialized();
             HandleAction(actionId);
+#if UNITY_EDITOR || DEBUG
+            if (BlockiverseTrace.Enabled)
+                BlockiverseTrace.Write("pointer", "routed",
+                    $"{{\"action\":\"{BlockiverseTraceRecord.EscapeJson(actionId)}\"}}");
+#endif
         }
 
         void Awake()
@@ -257,7 +264,7 @@ namespace Blockiverse.UI
 
         BlockiverseComfortSettings comfortSettings;
 
-        bool Creative => survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Creative;
+        bool Creative => survivalSync != null && survivalSync.Capabilities.HasBlockCatalog;
         bool HasJournal => !Creative && survivalSync != null && survivalSync.Journal != null;
 
         void RefreshPauseMenu()
@@ -534,6 +541,7 @@ namespace Blockiverse.UI
             {
                 foreach (WorldSaveSummary save in saves)
                 {
+                    if (save.RequiresNewWorld) continue;
                     if (!LatestSave.HasValue || save.LastPlayedUtc > LatestSave.Value.LastPlayedUtc)
                         LatestSave = save;
                 }

@@ -132,7 +132,8 @@ namespace Blockiverse.Gameplay
                 textureSetId,
                 deferInitialRebuild,
                 skyLight,
-                manager != null && manager.World == world ? manager.Emitters : null);
+                manager != null && manager.World == world ? manager.Emitters : null,
+                localViewer != null ? localViewer.transform : null);
 
             ConfigureGlowwickLights();
             if (Application.isPlaying)

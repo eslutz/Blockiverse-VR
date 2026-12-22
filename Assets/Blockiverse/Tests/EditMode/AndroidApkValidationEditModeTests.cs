@@ -7,11 +7,30 @@ using Blockiverse.Editor;
 using Blockiverse.Survival;
 using NUnit.Framework;
 using UnityEditor.Build;
+using UnityEditor.Compilation;
 
 namespace Blockiverse.Tests.EditMode
 {
     public sealed class AndroidApkValidationEditModeTests
     {
+        [Test]
+        public void EditorCompilerDiscoversOwnedAssembliesAndAndroidPlayerExcludesEditorSymbols()
+        {
+            var editor = CompilationPipeline.GetAssemblies(AssembliesType.Editor)
+                .Select(assembly => (assembly.name, assembly.defines));
+            Assert.That(AndroidApkValidation.VerifyCompilerSymbols(editor, player: false), Is.GreaterThan(0));
+
+            var runtime = new[] { "Core", "Networking", "Gameplay", "UI", "VR" }
+                .Select(name => ("Blockiverse." + name, new[] { "UNITY_ANDROID" })).ToList();
+            Assert.That(AndroidApkValidation.VerifyCompilerSymbols(runtime, player: true), Is.EqualTo(5));
+            runtime[0] = ("Blockiverse.Core", new[] { "UNITY_ANDROID", "UNITY_EDITOR" });
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyCompilerSymbols(runtime, player: true));
+            runtime[0] = ("Blockiverse.Core", new[] { "UNITY_STANDALONE" });
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyCompilerSymbols(runtime, player: true));
+            runtime.RemoveAt(0);
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyCompilerSymbols(runtime, player: true));
+        }
+
         [Test]
         public void PilotRequiresDedicatedDevelopmentIdentityAndNeverGlobalDefines()
         {
@@ -135,6 +154,9 @@ namespace Blockiverse.Tests.EditMode
                 pilot.Replace("android:required", "android:unrelated"), "" })
                 Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(invalid, true));
             Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(pilot, false));
+            var gaze = feature.Replace("android.hardware.microphone", "oculus.software.eye_tracking");
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(gaze + ordinary, false));
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(gaze + pilot, true));
         }
 
         [TestCase("RECORD_AUDIO")]

@@ -26,9 +26,7 @@ namespace Blockiverse.Networking
         SurvivalCommandResult ProcessDoor(ulong clientId, uint requestId, BlockPosition position, int expectedOpen, bool sendResponse)
         {
             const SurvivalCommandKind kind = SurvivalCommandKind.ToggleDoor;
-            if (TryRejectDuplicate(clientId, requestId, kind, sendResponse, out var failure) ||
-                TryRejectSurvivalCommandForWorldMode(clientId, requestId, kind, sendResponse, out failure) ||
-                TryRejectOutOfReach(clientId, requestId, kind, position, sendResponse, out failure))
+            if (TryRejectCommand(clientId, requestId, kind, sendResponse, out var failure, position))
                 return failure;
 
             var world = ResolveWorld();

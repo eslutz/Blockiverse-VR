@@ -87,7 +87,7 @@ namespace Blockiverse.VR
             }
             if (interactionController != null)
             {
-                interactionController.LocalEditCompleted += EditFinished;
+                interactionController.EditFeedback += EditFinished;
                 interactionController.PendingEditsReset += ClearEdits;
             }
             ApplyPlayerOccupancyPredicate();
@@ -115,7 +115,7 @@ namespace Blockiverse.VR
             }
             if (interactionController != null)
             {
-                interactionController.LocalEditCompleted -= EditFinished;
+                interactionController.EditFeedback -= EditFinished;
                 interactionController.PendingEditsReset -= ClearEdits;
                 interactionController.ReleasePlayerOccupancy(IsLocalPlayerOccupyingBlock);
             }
@@ -169,6 +169,10 @@ namespace Blockiverse.VR
             var low = survival && localVitals != null ? localVitals.LowVitals : Vital.None;
             DrawPointer(right, head, low);
             DrawPointer(left, head, low);
+#if UNITY_EDITOR || DEBUG
+            right.TracePointer(inputRig);
+            left.TracePointer(inputRig);
+#endif
         }
 
         void Attend(in InteractionAim aim)
@@ -238,27 +242,13 @@ namespace Blockiverse.VR
             if (head == null)
                 return false;
 
-            BlockPosition headPosition = CreativeInteractionController.ToBlockPosition(head.position);
-            return CreativeInteractionController.IsPlayerOccupyingBlock(
-                targetPosition,
-                headPosition,
-                inputRig != null && inputRig.CrouchActive);
+            return BlockiverseNetworkAvatarRig.LocalCapsule(head.position,
+                inputRig.CharacterController, IsCrouching()).Intersects(targetPosition);
         }
 
         // The current interaction mode for this player (resolved from the survival sync).
         public PlayerModeState CurrentMode =>
             survivalSync != null ? survivalSync.CurrentMode : PlayerModeState.Creative;
-        public bool CanToggleSurvivalCreativeMode =>
-            survivalSync != null && survivalSync.CanToggleMode;
-
-        // Flips between survival and creative interaction. Invoked by the mode-toggle menu action.
-        public bool ToggleSurvivalCreativeMode()
-        {
-            if (!isActiveAndEnabled)
-                return false;
-            DiscoverDependencies();
-            return survivalSync != null && survivalSync.ToggleMode();
-        }
 
         bool SurvivalInteractionActive => survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival;
 

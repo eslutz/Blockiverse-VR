@@ -1,7 +1,6 @@
-using System;
-using System.Reflection;
-using UnityEngine;
 using Blockiverse.Core;
+using Blockiverse.MetaPlatform;
+using UnityEngine;
 
 namespace Blockiverse.VR
 {
@@ -9,78 +8,33 @@ namespace Blockiverse.VR
     public sealed class BlockiverseDominantHandResolver : MonoBehaviour
     {
         [SerializeField] BlockiverseComfortSettings comfortSettings;
+        bool resolved;
 
-        public void Configure(BlockiverseComfortSettings settings)
+        public void Configure(BlockiverseComfortSettings settings) => comfortSettings = settings;
+
+        // Run before settings persistence loads in Start. A manual choice or
+        // legacy profile must never be overwritten by a later XR restart.
+        void Awake() => ApplySystemDominantHandIfUnset(MetaControllerHandPreference.Instance);
+
+        public bool ApplySystemDominantHandIfUnset(IControllerHandPreference preference)
         {
-            comfortSettings = settings;
-        }
+            if (resolved) return false;
+            if (comfortSettings == null) comfortSettings = GetComponent<BlockiverseComfortSettings>();
+            if (comfortSettings == null) return false;
+            resolved = true;
+            if (BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.DominantHandPrefsKey) ||
+                BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.SwapSticksPrefsKey))
+                return false;
 
-        void Awake()
-        {
-            ApplySystemDominantHandIfUnset();
-        }
-
-        public bool ApplySystemDominantHandIfUnset()
-        {
-            ResolveSettings();
-
-            if (comfortSettings == null ||
-                BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.DominantHandPrefsKey) ||
-                BlockiversePlayerStorage.HasKey(BlockiverseSettingsPersistence.SwapSticksPrefsKey) ||
-                !TryResolveSystemDominantHand(out BlockiverseControllerRole dominantHand))
+            if (preference.Read() is not { } hand)
             {
+                BlockiverseLog.Info(BlockiverseLogCategory.Bootstrap,
+                    "System hand preference unavailable. Keeping the configured stick layout.", this);
                 return false;
             }
 
-            comfortSettings.SwapSticks = dominantHand == BlockiverseControllerRole.Left;
+            comfortSettings.SwapSticks = hand == BlockiverseControllerRole.Left;
             return true;
-        }
-
-        public static bool TryResolveSystemDominantHand(out BlockiverseControllerRole dominantHand)
-        {
-            dominantHand = BlockiverseControllerRole.Right;
-
-            try
-            {
-                Type inputType = Type.GetType("OVRInput, Oculus.VR");
-                MethodInfo getDominantHand = inputType?.GetMethod(
-                    "GetDominantHand",
-                    BindingFlags.Public | BindingFlags.Static);
-
-                if (getDominantHand == null)
-                    return false;
-
-                object result = getDominantHand.Invoke(null, null);
-                string value = result?.ToString();
-
-                if (string.Equals(value, "LeftHanded", StringComparison.Ordinal))
-                {
-                    dominantHand = BlockiverseControllerRole.Left;
-                    return true;
-                }
-
-                if (string.Equals(value, "RightHanded", StringComparison.Ordinal))
-                {
-                    dominantHand = BlockiverseControllerRole.Right;
-                    return true;
-                }
-            }
-            catch (Exception)
-            {
-                // System dominant-hand lookup is a startup preference hint only; the in-game
-                // Comfort setting remains authoritative and must keep the rig bootable.
-            }
-
-            return false;
-        }
-
-        void ResolveSettings()
-        {
-            if (comfortSettings != null)
-                return;
-
-            comfortSettings = GetComponent<BlockiverseComfortSettings>() ??
-                FindAnyObjectByType<BlockiverseComfortSettings>(FindObjectsInactive.Include);
         }
     }
 }

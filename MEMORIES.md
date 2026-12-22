@@ -2,15 +2,15 @@
 
 Updated 2026-12-22 UTC. Keep durable decisions here and detailed checks in [testing](docs/testing/README.md).
 
-## Quest interaction after Alpha 53
+## Quest interaction and Alpha 55 stabilization
 
-The signed release at `412df78c` predates the wrist redesign. A Touch playtest
-found the permanent HUD, single-hand input and blocked conversation choices.
-The revised [interaction contract](docs/rulesets/voxel_survival_menus.md)
-and [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) cover the replacement.
-Review the candidate before any further Alpha. Verify seated reach, on-device
-contrast, comfort, motion and sustained 72 FPS after release. At spawn the
-Alpha 53 sample averaged 58.19 FPS. It does not identify the cause.
+Alpha 55 at `24d21a70` includes the wrist interface. The protocol 11
+[integration candidate](docs/architecture/player-capabilities.md) requires
+one reviewed PR. Keep the approved signed upload, pilot refresh and physical
+acceptance separate. Review the [controls](docs/rulesets/voxel_survival_menus.md)
+and [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md). Verify seated reach,
+controller recovery, on-device contrast and sustained 72 FPS after release.
+The Alpha 53 spawn sample averaged 58.19 FPS. Measure the candidate separately.
 
 Use Trigger to interact or place and Grip to take, mine or break. The same
 guide and dot show each controller's resolved hit on objects and panels.
@@ -39,7 +39,7 @@ and sends private journal progress. Darkness enables encounters. Bright light fo
 Clara and Della are partners. Kate is a warrior with no rank. See the [guide](docs/living-settlements/README.md)
 and [validation notes](docs/testing/living-settlements.md). Physical Quest checks remain open.
 
-Protocol 10 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
+Protocol 11 sends a private 64-bit discovery mask, 16-bit story masks and host-owned
 social state. Use catalog families, profile indices and personal story ownership.
 Ten residents have 45 permanent bonds. Each perspective uses a reviewed local
 recording shared by Connections and the optional relay. Romance requires current entitled adult solo
@@ -49,7 +49,7 @@ Keep the in-game data, both printable guides and the review site in step.
 
 The [workday](docs/testing/resident-workday.md) begins at Wickkeeper Lodge.
 Use a fresh Survival world, seed 6401 (every new world now has the 384-block core). Clients and servers need matching versions
-and protocol 10. Use host voxel routing for residents.
+and protocol 11. Use host voxel routing for residents.
 
 Ordinary Alpha uses recorded conversations. No microphone, learned notes or
 enrollment. The [recording workflow](scripts/npc_dialogue/README.md) tracks
@@ -57,11 +57,12 @@ reviewed audio, matching timings and package verification for all ten residents.
 Preserve the separate [legacy pilot](docs/testing/private-voice-pilot.md),
 its encrypted data, invitations and spending ledger.
 
-Only the exact source SHA from a verified signed Group 1 Alpha can start the
-two independent [pilot comparisons](docs/testing/resident-benchmark.md).
-Keep wearer checks separate until Eric initiates them. The local pilot may
-only contact Meta for the eligibility check before entry. Require zero
-external traffic during visits and process conversation and memory locally.
+After verifying the signed Alpha, merge its exact main commit into
+`pilot/gen-ai-alpha-refresh`. Preserve the combined app's signer, existing
+ID, enrollment, consent and microphone state. Check OpenAI Realtime,
+MiniCPM-o with Kokoro and PersonaPlex without live conversations or spending.
+Keep local visits offline. The earlier [comparison scenarios](docs/testing/resident-benchmark.md)
+remain useful as human test plans. They do not authorize a live test.
 
 Alpha run 47 stopped before upload because the first cast verifier only
 recognized bundled development data. Keep both Unity layouts in the
@@ -134,7 +135,7 @@ items during automatic pickup. See [mining rules](docs/rulesets/voxel_survival_r
 - Menus and contextual displays use world-space UI Toolkit with the XRI input bridge, native panel coordinates, localized strings and common styles. [ADR 0010](docs/adr/0010-ui-toolkit-runtime-ui.md) and [ADR 0011](docs/adr/0011-unity-localization-adoption.md) cover those decisions. Optional per-screen USS loads by **document name**. Splitting UXML without moving its selectors can leave an unstyled but functioning panel. Test rays, navigation, close and reopen, and both scale extremes.
 - Keep both controllers equivalent for Use and Take. Swap sticks moves the face buttons too. One-controller mode uses the chosen stick for movement and turning. Gate changes on release and recentering. Audio uses the shared gait and live supporting block. Keep circular support at submerged ledges. A shallow supported eye dip can change sight and sound while gravity stays on.
 - The 141 inventory icons, 49 model prefabs and current environment textures are source art. Rebuild the equipped bundles, including their Addressables catalog, during packaging. Local and remote tools map model +Y to the converted OpenXR grip +Z. Keep aiming independent. See the [grip comparison](docs/testing/quest-modernization.md#checking-grip-alignment). Held tools retain individual durability. Grip pickup and a new use press are separate operations. Paletin Bar has its own silver and mint ingot icon and matching equipped mesh.
-- The host owns ground stacks, inventory transfers, stations, world edits and the population. Use protocol **10** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from timed Grip mining. The client waits for the host's world and inventory snapshots from the current connection before entering play. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Check canonical IDs and state data independently from render definitions.
+- The host owns ground stacks, inventory transfers, stations, world edits and the population. Use protocol **11** on both ends. The initial snapshot carries the host’s game mode. Keep Swing progress host-side and separate from timed Grip mining. The client waits for the host's world and inventory snapshots from the current connection before entering play. Wait for network shutdown before recreating the title world. Keep an active save if a write fails. Server avatars require tracking anchors even without a graphics device. Test authority, capacity, position, input limits, rollback and reconnect. Use the versioned [save schema](docs/rulesets/voxel_save_versioning_schema.md). Check canonical IDs and state data independently from render definitions.
 - [Server security](docs/server/security-posture.md) distinguishes admission, Meta identity, encryption and access control. The join secret uses a post-connect nonce challenge. Do not send it with the approval payload. Hold snapshots and gameplay data until authorization. Validate DTLS against the embedded roots. By default a local bookmark can hold the accepted room password in plain text. The LAN preference can remove saved passwords and disable future storage while preserving trust settings. Treat those files as private. Keep server credentials in restricted files. Keep external party chat and ordinary LAN play independent of Meta availability. Signed-in profile use requires current entitlement, identity and an eligible age result. Unknown, late or failed responses must preserve the fallback. Native invitations use the [gated LAN flow](docs/plans/quest-social-sessions.md) and remain disabled.
 - A Mirror Pane displays a bounded local third-person view. The Horizon avatar path depends on an eligible platform session and working tracking providers. A remote peer and the mirror share the tracked block character. Wait for a fresh pose to show remote visuals. Legs remain outside the first-person Meta view.
 

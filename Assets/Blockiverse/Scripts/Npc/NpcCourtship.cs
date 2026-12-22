@@ -325,6 +325,7 @@ namespace Blockiverse.Npc
                 state.milestones |= visit.Milestone;
                 if (!visit.Shared) state.interest = Math.Min(100, state.interest + 8);
                 state.SetMood(NpcMood.Delighted, day);
+                ChangeDuty(member, DutyReason.Completed, visit.At);
                 member.activityUntil = now + 240;
                 member.action = MomentPose(member.kind, visit.Activity);
                 member.facing = (byte)Facing(member.Feet, player.Feet);

@@ -80,25 +80,12 @@ namespace Blockiverse.Networking
                 : RejectPendingCommandLimit(kind, requestId);
         }
 
-        void ReadContainerCommand(ulong client, uint request, SurvivalCommandKind kind, ref FastBufferReader reader)
-        {
-            BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
-            reader.ReadValueSafe(out uint visit);
-            int slot = -1;
-            ItemStack expected = default;
-            if (kind is SurvivalCommandKind.ContainerDeposit or SurvivalCommandKind.ContainerWithdraw &&
-                !SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out slot, out expected))
-                return;
-            if (reader.Position == reader.Length)
-                ProcessContainerCommand(client, request, kind, position, visit, slot, expected, true);
-        }
-
         SurvivalCommandResult ProcessContainerCommand(
             ulong client, uint request, SurvivalCommandKind kind, BlockPosition position, uint visit,
             int slot, ItemStack expected, bool remote)
         {
-            if (TryRejectDuplicate(client, request, kind, remote, out var duplicate))
-                return duplicate;
+            if (TryRejectCommand(client, request, kind, remote, out var denied, position))
+                return denied;
             if (kind == SurvivalCommandKind.ContainerClose)
             {
                 if (containerObservers.TryGetValue(client, out StorageVisit<Inventory> open) && open.Matches(position, visit))
@@ -107,10 +94,6 @@ namespace Blockiverse.Networking
                 SendCommandResult(client, closed, remote);
                 return closed;
             }
-            if (TryRejectSurvivalCommandForWorldMode(client, request, kind, remote, out var modeFailure))
-                return modeFailure;
-            if (TryRejectOutOfReach(client, request, kind, position, remote, out var tooFar))
-                return tooFar;
 
             SurvivalCommandResult Fail(SurvivalCommandFailureReason reason)
             {
@@ -147,7 +130,8 @@ namespace Blockiverse.Networking
             if (deposit && block == BlockRegistry.ToolRack &&
                 (!ResolveItemRegistry().TryGet(expected.ItemId, out ItemDefinition item) || item.Kind != ItemKind.Tool))
                 return Fail(SurvivalCommandFailureReason.InvalidTransfer);
-            SurvivalCommandFailureReason failure = TransferStack(GetInventory(client), current.Model, deposit, slot, expected);
+            SurvivalCommandFailureReason failure = InventoryTransfer.Move(ResolveItemRegistry(),
+                GetInventory(client), current.Model, deposit, slot, expected);
             if (failure != SurvivalCommandFailureReason.None)
             {
                 if (remote)
@@ -169,24 +153,9 @@ namespace Blockiverse.Networking
             return result;
         }
 
-        SurvivalCommandFailureReason TransferStack(Inventory player, Inventory crate, bool deposit, int slot, ItemStack expected)
-        {
-            Inventory source = deposit ? player : crate;
-            Inventory destination = deposit ? crate : player;
-            if (slot < 0 || slot >= source.SlotCount || expected.IsEmpty || !IsValidTransferItem(expected.ItemId))
-                return SurvivalCommandFailureReason.InvalidTransfer;
-            ItemStack actual = source.GetSlot(slot);
-            if (!actual.Equals(expected))
-                return deposit ? SurvivalCommandFailureReason.InvalidTransfer : SurvivalCommandFailureReason.SharedCrateEmpty;
-            if (!destination.TryAddAll(actual))
-                return SurvivalCommandFailureReason.InventoryFull;
-            source.SetSlot(slot, ItemStack.Empty);
-            return SurvivalCommandFailureReason.None;
-        }
-
         bool HasContainerBlock(BlockPosition position)
         {
-            VoxelWorld world = worldManager?.World;
+            VoxelWorld world = ResolveWorldOrNull();
             return world != null && world.Contains(position) && ContainerInventoryStore.IsContainerBlock(world.GetBlock(position));
         }
 

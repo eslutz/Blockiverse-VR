@@ -18,6 +18,7 @@
     "Blockiverse.UI.Toolkit",
     "Blockiverse.VR",
     "Unity.InputSystem",
+    "Unity.PerformanceTesting",
     "Unity.Netcode.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",

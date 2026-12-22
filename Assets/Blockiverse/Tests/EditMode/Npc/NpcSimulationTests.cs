@@ -17,6 +17,60 @@ namespace Blockiverse.Tests.EditMode
             public int LightAt(BlockPosition feet) => Read(feet);
         }
 
+        // Reproducible host-only comparison. Never make CI depend on the
+        // machine's speed. The device gate measures a real settlement separately.
+        [TestCase(15)]
+        [TestCase(2)]
+        public void FixedRouteWithSixtyFourActors(int light)
+        {
+            const int side = 64, warmup = 40, samples = 160;
+            var flat = new VoxelWorld(new WorldBounds(side, 12, side), 16, 6401);
+            for (int x = 0; x < side; x++)
+            for (int z = 0; z < side; z++)
+                flat.SetBlock(new BlockPosition(x, 0, z), BlockRegistry.MeadowTurf, false);
+            var center = new BlockPosition(32, 1, 32);
+            var cast = new NpcActor[NpcCatalog.MaxActors];
+            for (int i = 0; i < cast.Length; i++)
+            {
+                var kind = i < 20 ? (NpcKind)i : i < 56 ? NpcKind.Tuftback : NpcKind.Veilpaw;
+                var at = new BlockPosition(11 + 6 * (i % 8), 1, 11 + 6 * (i / 8));
+                cast[i] = new NpcActor { kind = kind, id = i + 1, Feet = at, Home = at, hp = NpcCatalog.Get(kind).Health };
+            }
+            int probes = 0;
+            var environment = new TestLight { Read = _ => { probes++; return light; } };
+            var host = new NpcSimulation(flat, BlockRegistry.Default, new WorldSites(side, new int[side * side]), center,
+                environment, new NpcSave { populated = true, nextSpawn = 100000, actors = cast, nextId = cast.Length + 1 });
+            var bag = new Inventory();
+            var observers = new NpcPlayer[1];
+            long[] elapsed = new long[samples];
+            long allocated = 0;
+            int decisions = 0, deferred = 0, blocked = 0;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < warmup + samples; i++)
+            {
+                if (i == warmup) probes = 0;
+                int dx = Math.Abs(i % 32 - 16) - 8;
+                observers[0] = new NpcPlayer("walker", Offset(center, dx, 0, 0), bag, moving: true);
+                long memory = GC.GetAllocatedBytesForCurrentThread();
+                long start = timer.ElapsedTicks;
+                bool ran = host.Advance(i * NpcSimulation.Period, light == 15 ? .25f : .75f, observers);
+                long duration = timer.ElapsedTicks - start;
+                if (i >= warmup) allocated += GC.GetAllocatedBytesForCurrentThread() - memory;
+                Assert.That(ran && host.Actors.Count == 64, Is.True);
+                if (i < warmup) continue;
+                elapsed[i - warmup] = duration;
+                decisions += host.LastDecision.Decisions;
+                deferred += host.LastDecision.DeferredPaths;
+                blocked += host.LastDecision.BlockedPaths;
+            }
+            Array.Sort(elapsed);
+            double scale = 1000d / System.Diagnostics.Stopwatch.Frequency;
+            Console.WriteLine($"NPC64 light={light} n={samples} p50={elapsed[79] * scale:F4}ms p95={elapsed[151] * scale:F4}ms " +
+                $"lightReads={probes} decisions={decisions} deferred={deferred} blocked={blocked} bytes={allocated}");
+            Assert.That(decisions, Is.GreaterThanOrEqualTo(samples * 56));
+            Assert.That(host.Save().TryValidate(flat.Bounds, out var reason), Is.True, reason);
+        }
+
         [Test]
         public void OnlyThreeResidentsChangeHairOnTheWorldDay()
         {
@@ -74,6 +128,30 @@ namespace Blockiverse.Tests.EditMode
 
         NpcPlayer Local(int emission = 0) => new(Owner, player, bag, 0, light: player, emission: emission, moving: true, adult: true);
         void Tick(int tick, float time = .8f, int emission = 0) => simulation.Advance(tick, time, new[] { Local(emission) });
+
+        [Test]
+        public void FullDaylightCapsPlayerLightAndRefreshesAfterDark()
+        {
+            int probes = 0;
+            light.Read = cell =>
+            {
+                if (cell == player) probes++;
+                return 15;
+            };
+            Start();
+            Tick(0, emission: int.MaxValue);
+            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(15));
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(probes, Is.EqualTo(1), "Full light must still be cached for this decision.");
+
+            light.Read = _ => 2;
+            Tick(NpcSimulation.Period, emission: int.MaxValue);
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(14));
+            Tick(2 * NpcSimulation.Period);
+            Assert.That(simulation.LightAt(player), Is.EqualTo(2));
+        }
 
         [Test]
         public void PrivateSpeechNeedsAdultSoloPresenceAndSeriousActionsNeedSeparateConfirmation()

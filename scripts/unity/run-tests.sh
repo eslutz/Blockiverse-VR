@@ -161,6 +161,13 @@ run_test_platform() {
   local platform="$1"
   local results_file
   results_file="$(report_path "$platform")"
+  local unity_log="-"
+  if [ "${UNITY_TEST_DIAGNOSTIC_LOGS:-0}" = 1 ]; then
+    unity_log="${results_file%.xml}.log"
+    if [ -f "$unity_log" ]; then
+      mv -- "$unity_log" "$unity_log.previous"
+    fi
+  fi
   local unity_args=(
     "$UNITY_EDITOR"
     -batchmode
@@ -171,7 +178,7 @@ run_test_platform() {
     # The default Performance Testing callback also writes TestResults.xml in
     # the shared player profile. The CLI callback writes only this run's file.
     -perfTestResults "${results_file%.xml}-performance.json"
-    -logFile -
+    -logFile "$unity_log"
   )
 
   if { [ "$platform" = EditMode ] && [ "${UNITY_EDITMODE_NOGRAPHICS:-1}" = 1 ]; } ||

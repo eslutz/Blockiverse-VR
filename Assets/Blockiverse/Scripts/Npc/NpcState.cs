@@ -30,7 +30,7 @@ namespace Blockiverse.Npc
             ForwardX = forwardX;
             ForwardZ = forwardZ;
             Light = light;
-            Emission = emission;
+            Emission = Math.Clamp(emission, 0, NpcCatalog.MaxLight);
             Moving = moving;
             Adult = adult;
         }
@@ -173,6 +173,7 @@ namespace Blockiverse.Npc
         [NonSerialized] public NpcRequest activity;
         [NonSerialized] public BlockPosition intent, lastSeen;
         [NonSerialized] public int stuck;
+        [NonSerialized] internal long separatedSince = -1;
         [NonSerialized] internal NpcNavigation.DaylightPath retreat;
         [NonSerialized] internal NpcNavigation.WalkRoute commute;
 
@@ -210,6 +211,7 @@ namespace Blockiverse.Npc
             actor.arrivedHome = false;
             actor.retreat = default;
             actor.commute = null;
+            actor.separatedSince = -1;
             return actor;
         }
     }

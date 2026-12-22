@@ -50,6 +50,18 @@ namespace Blockiverse.Tests.EditMode
                     @"ResolveNetworkManagerOrNull\(\)\s*\?\?",
                     @"\bchunkAuthoritySync\s*\?\?",
                 }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Authorization.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Containers.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Inventory.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Building.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Harvest.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
+            ("Assets/Blockiverse/Scripts/Networking/MultiplayerSurvivalSync.Possessions.cs",
+                new[] { @"\b(worldManager|chunkAuthoritySync)\s*\?(\.|\?)" }),
             // Was Scripts/UI/SurvivalHudController.cs, re-pointed at the UI Toolkit HUD that
             // replaced it. Note the field list is deliberately short: this rule is about
             // UnityEngine.Object lifetime, so it covers the MonoBehaviour references and the

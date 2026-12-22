@@ -1,3 +1,4 @@
+using Blockiverse.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization.Settings;
@@ -45,13 +46,13 @@ namespace Blockiverse.UI
             // a runtime locale change left every visible label stale. Guarded on HasSettings so
             // scenes and tests that never touch localization never force the package awake.
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         void OnDisable()
         {
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         void OnSelectedLocaleChanged(UnityEngine.Localization.Locale locale)

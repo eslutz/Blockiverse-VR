@@ -15,6 +15,54 @@ namespace Blockiverse.Tests.EditMode
             public int LightAt(BlockPosition feet) => 15;
         }
 
+        [TestCase(123)]
+        [TestCase(42)]
+        [TestCase(6401)]
+        public void FourDaysOfWorkAcrossSettlements(int seed)
+        {
+            var settings = WorldGenerationSettings.CreateSurvivalTerrain(384, 128, 384, 16, seed);
+            var preset = new SurvivalTerrainPreset(BlockRegistry.Default, settings);
+            var world = preset.GenerateNewWorld();
+            var sim = new NpcSimulation(world, BlockRegistry.Default, preset.Sites, settings.SpawnPosition, new Daylight());
+            sim.OpenEntrance = at =>
+            {
+                world.SetBlock(at, BlockRegistry.DoorleafOpen);
+                world.SetBlock(Offset(at, 0, 1, 0), BlockRegistry.DoorleafUpperOpen);
+                return true;
+            };
+            sim.Advance(0, .05f, System.Array.Empty<NpcPlayer>());
+            var staff = sim.Actors.Where(a => a.kind.Worker() || a.kind.Named()).ToArray();
+            var observers = Observer(settings.SpawnPosition);
+            const int length = WorldConstants.TicksPerDay;
+            for (int day = 0; day < 4; day++)
+            {
+                int batches = 0, handoffs = 0;
+                for (int tick = 0; tick < length; tick += NpcSimulation.Period)
+                {
+                    if (!sim.Advance(day * length + tick, (.05f + Time(tick)) % 1, observers)) continue;
+                    batches += sim.LastDecision.Batches;
+                    handoffs += sim.LastDecision.Handoffs;
+                }
+                Assert.That(batches, Is.EqualTo(staff.Sum(a => a.Copy().workshop.completed)));
+                Assert.That(handoffs, Is.EqualTo(3));
+                Assert.That(sim.Day, Is.EqualTo(day));
+                Assert.That(sim.Save().TryValidate(world.Bounds, out var why), Is.True, why);
+                foreach (var actor in staff)
+                {
+                    if (actor.kind == NpcKind.Kate) continue; // Guard duty has no product.
+                    var job = actor.Copy().workshop;
+                    string message = $"Seed {seed}, day {day}, {actor.kind} at {actor.Feet}";
+                    Assert.That(job.completed, Is.Positive, message);
+                    if (actor.kind is NpcKind.Caretaker or NpcKind.Porter or NpcKind.Salvager)
+                        Assert.That(job.handedOff, Is.True, message);
+                    if (actor.kind != NpcKind.Ben) continue;
+                    int Count(ItemId id) => job.stock.Where(s => s.item == id.Value).Sum(s => s.count);
+                    Assert.That(Count(ItemId.RouteBoard), Is.EqualTo(job.completed), message);
+                    Assert.That(Count(ItemId.WorkPlank), Is.EqualTo(4 - 2 * job.completed), message);
+                }
+            }
+        }
+
         [TestCase(192, 6401, 9000)]
         [TestCase(128, 6401, 2000)]
         [TestCase(256, 56502658, 9000)]

@@ -239,7 +239,7 @@ class WorkshopTests(TestCase):
                 guid = re.search(r"^guid: ([0-9a-f]{32})$", meta, re.MULTILINE)[1]
                 self.assertNotIn(guid, guids)
                 guids.add(guid)
-                for setting in ("loadType: 0", "forceToMono: 1", "preloadAudioData: 0"):
+                for setting in ("loadType: 0", "forceToMono: 1", "preloadAudioData: 0", "loadInBackground: 1"):
                     self.assertIn(setting, meta)
                 self.assertNotIn("preloadAudioData: 1", meta)
 

@@ -158,7 +158,7 @@ namespace Blockiverse.UI
             // The five value labels are dynamic text (UiText); static labels update through
             // their own bindings (matrix §4: locale change).
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -188,7 +188,7 @@ namespace Blockiverse.UI
             cancelClickCallback = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
@@ -295,7 +295,8 @@ namespace Blockiverse.UI
 
             Label label = valueLabels[selectorIndex];
             if (label != null)
-                label.text = UiText.Get(CanonicalValueKeyPrefix + ValueGetters[selectorIndex](config));
+                label.text = selectorIndex == ValueGetters.Length - 1 ? config.TextureName :
+                    UiText.Get(CanonicalValueKeyPrefix + ValueGetters[selectorIndex](config));
         }
 
         void SetStatus(string message)

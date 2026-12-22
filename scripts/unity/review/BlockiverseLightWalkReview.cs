@@ -79,7 +79,7 @@ namespace Blockiverse.Tests.PlayMode
                 Time.captureDeltaTime = 1f / 30;
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
-                survival.SetMode(PlayerModeState.Survival);
+                survival.AcceptWorldMode();
                 survival.CommandFeedback += CountPlacement;
                 rig.SetPreviewHand(role);
                 yield return null;

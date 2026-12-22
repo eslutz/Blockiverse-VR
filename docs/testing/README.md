@@ -12,6 +12,45 @@ See [Grove art and gameplay review](grove-art-review.md) for texture pack
 archives, paired tool views, stereo recording and checks for snow, lights
 and liquids.
 
+Use the [protocol 11 capability table](../architecture/player-capabilities.md)
+for session permissions, control recovery and release verification.
+
+## C# diagnostics and review receipts
+
+Use `scripts/unity/run-local-validation.sh` with a licensed editor. It checks
+project-owned C# source and retains fresh EditMode, PlayMode and Android logs
+in the Unity results directory. On success, `validation.json` records their
+hashes, test counts, APK digest and separate counts for project and external
+compiler diagnostics. The local gate uses graphics for both complete suites.
+Archive logs locally only. They can contain machine identifiers.
+
+The Alpha 55 baseline included Unity UAC0009 in debug menu settings and
+preferences. The [Unity 6.7 upgrade guide](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity66)
+separates managed code variants from Development Build. The overlay now uses
+[Debug.isDebugBuild](https://docs.unity.com/en-us/engine/6000.7/script-reference/unityengine/debug/isdebugbuild)
+for menu availability and persistence, including when a development install
+is replaced in place by a release player.
+
+The gate allows zero emitted C# warnings or errors in owned sources. It
+checks spaces for indentation and rejects deprecated development-build
+directives even on an incremental compile. Unity supplies the compiler and
+analyzers. Only warnings emitted during these runs appear in the receipt.
+For a full diagnostics baseline, run on a freshly imported checkout. The
+[EditorConfig](../../.editorconfig) scopes formatting and IDE suggestions
+to project C# files. Review disposal, repeated enumeration, captured locals,
+nullable references and Unity object lifetime before accepting automated
+edits. Serialized fields and Unity callbacks can have external callers.
+Keep those entry points, and edit generators or package inputs when
+generated files or vendor code need correction. No suppression applies to
+the project as a whole.
+
+Unity's compilation pipeline checks the actual Editor assembly set and the
+Android player assembly set without tests. Select Android for the build
+check. Player scripts must receive `UNITY_ANDROID` and exclude `UNITY_EDITOR`.
+The build also rejects Editor and test assemblies in the player. Hosted
+checks validate prefab references for Quest and Linux server configurations.
+Run both checks when changing assembly references or scripting symbols.
+
 ## Survival mining on Quest
 
 - Start with fresh preferences. Confirm Swing, strike a Branchwood Log with alternating
@@ -126,7 +165,7 @@ Automated GitHub Actions validation is optimized for deterministic signals on Gi
 Local validation is optimized for behavior:
 
 - `scripts/unity/run-tests.sh` runs the full local EditMode and PlayMode test gate.
-- `scripts/unity/run-local-validation.sh` runs shell syntax checks, full local Unity tests, and a development APK build.
+- `scripts/unity/run-local-validation.sh` runs the licensed validation gate and records a [review receipt](#c-diagnostics-and-review-receipts).
 - `scripts/unity/build-development-apk.sh` produces a development APK for smoke installation.
 - Release-signed APKs are produced by `.github/workflows/quest-alpha.yml` only, using GitHub Actions secrets and the `meta-alpha` environment.
 
@@ -412,7 +451,7 @@ because Android rejects only a LOWER code, never an equal one.
 
 Match both the application version and the wire protocol on the host and guest.
 A matching `Application.version` alone is insufficient. This revision uses
-protocol 10. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
+protocol 11. See the [multiplayer rules](../rulesets/voxel_multiplayer_networking_ruleset.md).
 
 The scripted entry point is
 `Blockiverse.Editor.BlockiverseBuildSmoke.BuildDevelopmentAndroid()`.

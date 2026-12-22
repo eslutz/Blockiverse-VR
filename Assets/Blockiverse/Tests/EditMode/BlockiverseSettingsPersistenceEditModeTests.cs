@@ -14,6 +14,54 @@ namespace Blockiverse.Tests.EditMode
 
         readonly List<GameObject> objectsToDestroy = new();
 
+        sealed class Preference : IControllerHandPreference
+        {
+            public int Reads;
+            public BlockiverseControllerRole? Hand;
+            public BlockiverseControllerRole? Read()
+            {
+                ++Reads;
+                return Hand;
+            }
+        }
+
+        [TestCase(BlockiverseControllerRole.Left, true)]
+        [TestCase(BlockiverseControllerRole.Right, false)]
+        [TestCase(null, true)]
+        public void FirstRunHandHintOnlySeedsTheLayoutOnce(BlockiverseControllerRole? hand, bool expected)
+        {
+            var root = new GameObject("First run");
+            objectsToDestroy.Add(root);
+            root.SetActive(false);
+            var settings = root.AddComponent<BlockiverseComfortSettings>();
+            settings.SwapSticks = hand != BlockiverseControllerRole.Left;
+            var resolver = root.AddComponent<BlockiverseDominantHandResolver>();
+            var preference = new Preference { Hand = hand };
+            Assert.That(resolver.ApplySystemDominantHandIfUnset(preference), Is.EqualTo(hand.HasValue));
+            Assert.That(settings.SwapSticks, Is.EqualTo(expected));
+            settings.SwapSticks = !expected;
+            Assert.That(resolver.ApplySystemDominantHandIfUnset(preference), Is.False);
+            Assert.That(settings.SwapSticks, Is.EqualTo(!expected));
+            Assert.That(preference.Reads, Is.EqualTo(1));
+        }
+
+        [TestCase(BlockiverseSettingsPersistence.SwapSticksPrefsKey)]
+        [TestCase(BlockiverseSettingsPersistence.DominantHandPrefsKey)]
+        public void ExistingStickChoiceSkipsThePlatform(string key)
+        {
+            BlockiversePlayerStorage.SetInt(key, 1);
+            var root = new GameObject("Saved preferences");
+            objectsToDestroy.Add(root);
+            root.SetActive(false);
+            root.AddComponent<BlockiverseComfortSettings>();
+            var resolver = root.AddComponent<BlockiverseDominantHandResolver>();
+            var preference = new Preference { Hand = BlockiverseControllerRole.Left };
+            Assert.That(resolver.ApplySystemDominantHandIfUnset(preference), Is.False);
+            Assert.That(preference.Reads, Is.Zero);
+            Assert.That(Blockiverse.MetaPlatform.MetaControllerHandPreference.Instance.Read(), Is.Null,
+                "The Editor is not a Quest device and must stay offline.");
+        }
+
         [SetUp]
         public void SetUp()
         {

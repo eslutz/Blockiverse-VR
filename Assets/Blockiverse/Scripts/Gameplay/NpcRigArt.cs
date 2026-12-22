@@ -26,11 +26,17 @@ namespace Blockiverse.Gameplay
         public readonly Vector3[] Pivots;
         public readonly Material Surface;
 
-        public NpcRigArt(NpcKind kind, int variant, int lod)
+        internal static string ModelPath(NpcKind kind, int style) =>
+            $"FieldModels/{NpcCatalog.Get(kind).Id}_{style}";
+
+        // Editor review and synthetic pose tests can explicitly load a rig.
+        public NpcRigArt(NpcKind kind, int variant, int lod) : this(kind, variant, lod,
+            Resources.Load<FieldModel>(ModelPath(kind, Mathf.Clamp(variant, 0, kind.AppearanceCount() - 1)))) { }
+
+        internal NpcRigArt(NpcKind kind, int variant, int lod, FieldModel source)
         {
             string id = NpcCatalog.Get(kind).Id;
             int style = Mathf.Clamp(variant, 0, kind.AppearanceCount() - 1);
-            var source = Resources.Load<FieldModel>($"FieldModels/{id}_{style}");
             if (!source || !source.surface || source.levels == null || source.levels.Length != 3)
                 throw new System.InvalidOperationException($"Missing field model {id} style {style}.");
             Mesh = source.levels[Mathf.Clamp(lod, 0, 2)];

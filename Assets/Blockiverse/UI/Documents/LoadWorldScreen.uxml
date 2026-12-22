@@ -21,8 +21,7 @@
                 </Bindings>
             </engine:Button>
         </engine:VisualElement>
-        <engine:ScrollView name="bv-save-list" class="hs-screen__content" mode="Vertical">
-        </engine:ScrollView>
+        <engine:ListView name="bv-save-list" class="hs-screen__content" />
         <engine:VisualElement name="bv-selection" picking-mode="Ignore">
             <engine:Label name="bv-metadata" picking-mode="Ignore" class="hs-caption hs-figures" />
             <engine:VisualElement class="bv-command-row" picking-mode="Ignore">

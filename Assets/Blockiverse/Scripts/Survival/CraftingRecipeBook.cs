@@ -16,7 +16,7 @@ namespace Blockiverse.Survival
             this.itemRegistry = itemRegistry ?? ItemRegistry.Default;
         }
 
-        public IReadOnlyCollection<CraftingRecipe> All => orderedRecipes;
+        public IReadOnlyList<CraftingRecipe> All => orderedRecipes;
         public static CraftingRecipeBook Default => DefaultRecipeBook.Instance;
 
         // Seconds → ticks for timed (kiln/forge) recipes (§9.3/§9.4).

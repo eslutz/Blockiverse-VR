@@ -204,6 +204,7 @@ namespace Blockiverse.Tests.Networking.EditMode
 
         [TestCase("3")] // No stack contents.
         [TestCase("4")] // No spaced-vegetation preset.
+        [TestCase("10")] // No simulation marker batches, player capsule or stateful edits.
         [TestCase("9")] // No automatic pickup command with a protected empty hand.
         public void IncompatibleInventoryAndTerrainProtocolsAreRejectedBeforeJoining(string version)
         {

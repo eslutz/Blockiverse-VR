@@ -47,6 +47,8 @@ namespace Blockiverse.UI
 
         void Awake() => screen = GetComponent<UiToolkitScreenController>();
 
+        internal void BindViewer(Transform viewer) => headset = viewer;
+
         bool targetLabel;
 
         public void ConfigureTarget(Transform head)

@@ -14,6 +14,12 @@ namespace Blockiverse.Npc
     public static class DutyReason
     {
         public const string Conversation = "conversation";
+        public const string Escort = "escort";
+        public const string Visit = "visit";
+        public const string Completed = "completed";
+        public const string Cancelled = "cancelled";
+        public const string Interrupted = "interrupted";
+        public const string Suspended = "suspended";
         public const string Threat = "threat";
         public const string WeatherShelter = "weather_shelter";
         public const string Evening = "evening";
@@ -22,6 +28,9 @@ namespace Blockiverse.Npc
         public const string CheckLights = "check_lights";
         public const string InspectPath = "inspect_path";
         public const string RouteBlocked = "route_blocked";
+        public const string Planning = "route_planning";
+        public const string Deferred = "route_deferred";
+        public const string Obstructed = "route_obstructed";
         public const string WorkstationOccupied = "workstation_occupied";
         public const string FixtureMissing = "fixture_missing";
         public const string SuppliesMissing = "supplies_missing";
@@ -90,11 +99,6 @@ namespace Blockiverse.Npc
                 if (Commute(nell, stand))
                 {
                     if (nell.action == NpcAction.Walk) RecordDuty(nell, DutyReason.InspectPath, stand);
-                    return true;
-                }
-                if (roads.RouteBusy)
-                {
-                    nell.action = NpcAction.Watch;
                     return true;
                 }
             }
@@ -216,6 +220,7 @@ namespace Blockiverse.Npc
                     if (a.action == NpcAction.Walk) RecordDuty(a, route, goal);
                     else if (a.action == NpcAction.Idle)
                     {
+                        if (blocker == null) sample.IdleWorkers++;
                         // A sealed building can take several host ticks to
                         // exhaust the search budget. Keep watch while it runs.
                         a.action = NpcAction.Guard;
@@ -231,6 +236,7 @@ namespace Blockiverse.Npc
                 }
                 if (blocked || a.stuck >= 3)
                 {
+                    if (blocker == null) sample.IdleWorkers++;
                     job.FailedSide = approach;
                     return PauseJob(a, DutyReason.RouteBlocked, goal);
                 }
@@ -248,6 +254,7 @@ namespace Blockiverse.Npc
                 return PauseJob(a, outcome == NpcWorkshop.WorkOutcome.OutputFull
                     ? DutyReason.OutputFull : DutyReason.SuppliesMissing, target);
             job.FailedSide = 0;
+            sample.Batches += job.Completed - before;
             job.Detouring = job.CheckingLights = false;
             job.WorkerBlocker = null;
             if (a.kind is K.Bram or K.Clara)
@@ -262,7 +269,7 @@ namespace Blockiverse.Npc
 
         // The delivery conversations are already gated on proximity and line
         // of sight. Transfer once on the host, even if the two take many turns.
-        static void DeliverSupplies(NpcActor sender, NpcActor recipient)
+        void DeliverSupplies(NpcActor sender, NpcActor recipient)
         {
             var job = sender.workbench;
             if (job.HandedOff || job.Completed == 0) return;
@@ -272,6 +279,7 @@ namespace Blockiverse.Npc
                 case (K.Porter, K.Artisan): job.Deliver(recipient.workbench, I.WorkPlank, 8); break;
                 case (K.Salvager, K.Archivist): job.Deliver(recipient.workbench, I.InkrootStem, 1); break;
             }
+            if (job.HandedOff) sample.Handoffs++;
         }
     }
 }

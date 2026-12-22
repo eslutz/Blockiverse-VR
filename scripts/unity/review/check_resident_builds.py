@@ -238,6 +238,27 @@ def check_cast_assets(root, paths, speech, people):
     raise ValueError("Missing or stale packaged People/" + next(iter(pending)).decode())
 
 
+def check_game_assets(archive, root):
+    """Check linked IL2CPP types and serialized project resources separately."""
+    metadata = archive.read(METADATA)
+    for component in (b"BlockiverseInputRig", b"BlockiversePlayerBodyManipulator",
+                      b"VoxelWorldRenderer", b"PointerReticle", b"NpcWorldPresenter"):
+        if component not in metadata:
+            raise ValueError(f"Missing linked component {component.decode()}")
+    documents = {path.stem.encode() for path in (GAME / "UI/Documents").glob("*.uxml")}
+    if not documents:
+        raise ValueError("Missing project UI documents")
+    missing = documents | {b"bv-station-pin", b"bv-save-list", b"blockiverse_block_atlas"}
+    for path in root.rglob("*.assets"):
+        if not path.stat().st_size:
+            continue
+        with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            missing = {name for name in missing if data.find(name) < 0}
+        if not missing:
+            return
+    raise ValueError(f"Missing serialized UI or atlas resources {sorted(missing)}")
+
+
 def check_apk(path, private, web_extract, expected):
     with (
         zipfile.ZipFile(path) as archive,
@@ -254,6 +275,7 @@ def check_apk(path, private, web_extract, expected):
         if not private:
             check_ordinary_resources(root)
         check_cast_assets(root, paths, expected[0], GAME / "UI/Resources/People")
+        check_game_assets(archive, root)
     # check_index has just established exact set equality with the packaged clips.
     counts = Counter(key.split(b"/")[1].decode("ascii") for key in expected[0])
     print(

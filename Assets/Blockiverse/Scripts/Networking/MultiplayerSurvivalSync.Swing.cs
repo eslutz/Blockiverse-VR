@@ -280,6 +280,7 @@ namespace Blockiverse.Networking
                 !TryCompletePendingCommandRequest(id, SurvivalCommandKind.HarvestResource, out var pending))
                 return;
             pendingSwingGroups.Remove(id);
+            CommandRetired?.Invoke(id);
             SwingProgress?.Invoke(pending.position, group, work, required);
         }
 

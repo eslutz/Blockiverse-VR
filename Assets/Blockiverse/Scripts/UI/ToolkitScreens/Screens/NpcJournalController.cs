@@ -360,6 +360,13 @@ namespace Blockiverse.UI
             if (inPerson)
             {
                 if (!RefreshMeetingTarget()) return;
+                // A cancelled or missing asset can fail after PlayLine accepted
+                // the request. Restore the full written response on the card.
+                if (talking != null && talking.SpeechUnavailable)
+                {
+                    talking = null;
+                    dirty = true;
+                }
             }
             else if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
             {
@@ -367,6 +374,7 @@ namespace Blockiverse.UI
                 var near = Nearby((NpcKind)index);
                 dirty = near.Id != nearbyId || near.Flags != nearbyFlags;
             }
+            if (!dirty && page == Page.Guide && GuideRecipeChanged()) dirty = true;
             if (!dirty && DirectionStale()) dirty = true;
             if (awaitingReply && Time.unscaledTime > replyDeadline)
             {
@@ -509,18 +517,19 @@ namespace Blockiverse.UI
 
         NpcView Nearby(NpcKind kind)
         {
-            if (sync == null || world == null) return default;
-            var camera = BlockiverseWorldPresentation.ResolveLocalViewer(world);
-            if (camera == null) return default;
-            const float radius = NpcCatalog.Reach + .5f;
-            float best = radius * radius;
+            if (sync == null || world == null || !sync.TryGetLocalFeet(out var feet)) return default;
+            int best = int.MaxValue;
             NpcView nearest = default;
             foreach (var a in sync.VisibleNpcs)
             {
                 if (a.Kind != kind || (focus != 0 && a.Id != focus)) continue;
                 var cell = a.InteractionCell;
-                float d = (new Vector3(cell.X + .5f, cell.Y + 1, cell.Z + .5f) - camera.transform.position).sqrMagnitude;
-                if (d > best) continue;
+                int d = NpcNavigation.Distance2(feet, cell);
+                if (d >= best) continue;
+                bool eligible = inPerson && a.Id == focus
+                    ? NpcReach.CanRemain(world.World, world.Registry, feet, cell)
+                    : NpcReach.CanInteract(world.World, world.Registry, feet, cell);
+                if (!eligible) continue;
                 nearest = a;
                 best = d;
             }

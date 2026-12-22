@@ -23,6 +23,7 @@ namespace Blockiverse.Gameplay
         Vector3 approach;
         bool posingTravel;
         public bool StepContact { get; private set; }
+        public bool Corrected { get; private set; }
         NpcView view;
         NpcRigArt rig;
 
@@ -110,6 +111,7 @@ namespace Blockiverse.Gameplay
 
         public void UpdateView(NpcView next, float time, VoxelWorld world = null)
         {
+            Corrected = false;
             bool first = !initialized || view.Id != next.Id || view.Kind != next.Kind;
             if (first || next.Action != view.Action)
             {
@@ -148,7 +150,8 @@ namespace Blockiverse.Gameplay
                         _ when next.Kind.Worker() || next.Kind.Animal() && next.Kind.Motion() == NpcMotion.Walk => .6f,
                         _ => moveTime
                     };
-                if (first || (to - from).sqrMagnitude > 36) Root.position = from = to;
+                Corrected = !first && (to - from).sqrMagnitude > 36;
+                if (first || Corrected) Root.position = from = to;
             }
             if (first)
             {
@@ -167,7 +170,7 @@ namespace Blockiverse.Gameplay
             PoseBody(time, delta);
         }
 
-        bool movePads, moveWalking;
+        bool distanceDriven, moveWalking;
 
         // Root motion, stride and the footfall contact run every rendered frame,
         // so distant villagers glide instead of stepping at the pose rate.
@@ -198,7 +201,8 @@ namespace Blockiverse.Gameplay
                 bank = Mathf.MoveTowards(bank, Mathf.Clamp(-turn * .52f, -28, 28), delta * 103);
             }
             StepContact = false;
-            if (pads)
+            bool person = view.Kind.Named() || view.Kind.Worker();
+            if (pads || person)
             {
                 float dx = point.x - Root.position.x, dz = point.z - Root.position.z;
                 float distance = Mathf.Sqrt(dx * dx + dz * dz) / Root.localScale.x;
@@ -206,6 +210,7 @@ namespace Blockiverse.Gameplay
                 {
                     NpcKind.Tuftback => .52f, NpcKind.Chimehorn => .72f, NpcKind.Sailbill => .36f,
                     NpcKind.MossbackHare => .72f,
+                    _ when person => 4 * LegReach(view.Kind),
                     _ => Mathf.Clamp(NpcCatalog.Get(view.Kind).Height * .68f, .36f, .82f)
                 };
                 float phase = stridePhase + distance * (2 * Mathf.PI / stride);
@@ -225,15 +230,15 @@ namespace Blockiverse.Gameplay
             else if (view.Kind.Named() || view.Kind.Worker()) point.y += lift * .035f;
             float speed = flying ? 205 : pads ? 275 : 540;
             Root.SetPositionAndRotation(point, Quaternion.RotateTowards(Root.rotation, look, delta * speed));
-            movePads = pads;
-            moveWalking = moving || pads && strideWeight > 0;
+            distanceDriven = pads || person;
+            moveWalking = moving || distanceDriven && strideWeight > 0;
         }
 
         // Joint posing can run below the frame rate for distant rigs.
         public void PoseBody(float time, float delta)
         {
             bool unfolding = time < unfoldUntil;
-            posingTravel = movePads;
+            posingTravel = distanceDriven;
             Pose(view.Kind, unfolding ? NpcAction.Rest : view.Action, time + PhaseOffset(view.Id),
                 unfolding ? unfoldUntil - time : time - actedAt, moveWalking);
             posingTravel = false;

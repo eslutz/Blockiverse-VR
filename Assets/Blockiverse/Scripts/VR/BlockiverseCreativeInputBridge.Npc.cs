@@ -35,8 +35,7 @@ namespace Blockiverse.VR
                     center.z += .25f;
                     extent = new Vector3(width, .85f, h);
                 }
-                if (!new Bounds(center, extent).IntersectRay(ray, out float distance) ||
-                    distance >= limit) continue;
+                if (!InteractionAim.TryVolumeHit(new Bounds(center, extent), ray, limit, out float distance)) continue;
                 limit = distance;
                 found = actor;
             }
@@ -71,7 +70,7 @@ namespace Blockiverse.VR
             if (!FindNpc(survivalSync.VisibleNpcs, ray, travel.magnitude + .22f, true, out var target)) return true;
             var context = survivalSync.DescribeUse(null, default, target);
             if (UseVerbResolver.Resolve(context).Trigger == UseVerb.Strike &&
-                SubmitNpc(new Press(inputRig.ActingHand, ++pressOrder, UseVerb.Strike, actor: target.Id), NpcRequest.Strike))
+                SubmitNpc(new Press(inputRig, inputRig.ActingHand, ++pressOrder, UseVerb.Strike, actor: target.Id), NpcRequest.Strike))
             {
                 inputRig.ReportSwing(inputRig.ActingHand);
                 nextSwing = now + .6;

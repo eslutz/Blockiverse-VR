@@ -23,12 +23,16 @@ namespace Blockiverse.Core
         [SerializeField] BlockiverseControllerRole singleControllerHand = BlockiverseControllerRole.Right;
         [SerializeField] bool swingEnabled = true;
         [SerializeField] bool realPlayerHeightEnabled;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [SerializeField] bool debugOverlayEnabled;
-        public bool DebugOverlayEnabled { get => debugOverlayEnabled; set => debugOverlayEnabled = value; }
-#else
-        public bool DebugOverlayEnabled => false;
-#endif
+
+        // Development Build and the selected managed code variant are independent.
+        // A release player must ignore preferences left by a development install.
+        public static bool DebugOverlayAvailable => Debug.isDebugBuild;
+        public bool DebugOverlayEnabled
+        {
+            get => debugOverlayEnabled && DebugOverlayAvailable;
+            set => debugOverlayEnabled = value && DebugOverlayAvailable;
+        }
 
         public BlockiverseLocomotionMode LocomotionMode
         {

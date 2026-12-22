@@ -23,6 +23,11 @@ namespace Blockiverse.Networking
         WorldTimeClock subscribedStationClock;
         readonly Dictionary<ulong, StorageVisit<SmeltingStationModel>> stationObservers = new();
         StorageVisit<SmeltingStationModel> localStation;
+        // Each peer can retain one previously opened batch in reach. Its
+        // original visit id routes updates but grants no transfer authority.
+        readonly Dictionary<ulong, StorageVisit<SmeltingStationModel>> recipeObservers = new();
+        StorageVisit<SmeltingStationModel> localRecipe;
+        public int StationRevision { get; private set; }
 
         public void CloseStation(BlockPosition position)
         {
@@ -31,15 +36,21 @@ namespace Blockiverse.Networking
 
             if (IsActiveClientOnly())
             {
-                TrySubmitStationCommand(SurvivalCommandKind.StationClose, position, ItemId.None, 0, out _);
-                stationModels.Remove(position);
+                TrySubmitStationCommand(SurvivalCommandKind.StationClose, position, ItemId.None, 0, out bool sent);
+                if (localRecipe.Model != null) stationModels.Remove(localRecipe.Position);
+                localRecipe = sent ? localStation : default;
+                if (!sent) stationModels.Remove(position);
             }
             localStation = default;
+            StationRevision++;
         }
 
         void ClearStationViews()
         {
             stationObservers.Clear();
+            recipeObservers.Clear();
+            localRecipe = default;
+            StationRevision++;
             if (localStation.Model == null)
                 return;
             var position = localStation.Position;
@@ -170,12 +181,15 @@ namespace Blockiverse.Networking
                 }
 
                 SmeltingStationModel model = pair.Value;
+                int before = model.ContentVersion;
                 bool wasActive = model.IsActive;
                 int previousProgressSecond = model.ProgressTicks / SmeltingModel.TicksPerSecond;
                 int previousOutputCount = model.Output.Count;
                 int previousFuelCount = model.Fuel.Count;
 
                 model.Tick(ticks);
+                bool changed = before != model.ContentVersion;
+                if (changed) StationRevision++;
 
                 // Keep client progress moving at most once per simulated second between
                 // state transitions, without giving the UI a second smelting clock.
@@ -183,7 +197,7 @@ namespace Blockiverse.Networking
                     model.Output.Count != previousOutputCount ||
                     model.Fuel.Count != previousFuelCount)
                 {
-                    RefreshStationObservers(model);
+                    RefreshStationObservers(model, changed);
                 }
             }
 
@@ -196,6 +210,12 @@ namespace Blockiverse.Networking
             if (!stationModels.Remove(position))
                 return;
 
+            StationRevision++;
+            if (localRecipe.Model != null && localRecipe.Position == position)
+            {
+                localRecipe = default;
+                return;
+            }
             if (localStation.Position.Equals(position))
                 localStation = default;
             StationRemoved?.Invoke(position);
@@ -241,6 +261,50 @@ namespace Blockiverse.Networking
         public SurvivalCommandResult TrySubmitStationDepositFuel(
             BlockPosition position, ItemId itemId, int count, out bool requestSentToHost, int sourceSlot = -1)
             => TrySubmitStationCommand(SurvivalCommandKind.StationDepositFuel, position, itemId, count, out requestSentToHost, sourceSlot);
+
+        public BlockPosition? RecipeOrigin =>
+            TryResolveClientBlockPosition(ResolveLocalClientId(), out var origin) ? origin : null;
+
+        public (CraftingStation Nearby, SmeltingStationModel Model, int Version) RecipeContext(CraftingRecipe recipe,
+            CraftingStationSet? scanned = null)
+        {
+            var required = recipe.RequiredStation;
+            if (required == CraftingStation.None || !TryResolveClientBlockPosition(ResolveLocalClientId(), out var origin))
+                return default;
+            var world = ResolveWorldOrNull();
+            if (world == null || !(scanned?.Contains(required) ?? StationProximity.ValidateClaim(world, origin, required)))
+                return default;
+            SmeltingStationModel best = null;
+            int bestRank = int.MaxValue, bestDistance = int.MaxValue;
+            BlockPosition previous = default;
+            if (recipe.TimeTicks > 0)
+            {
+                foreach (var entry in stationModels)
+                {
+                    var model = entry.Value;
+                    var at = entry.Key;
+                    if (model.StationType != required || !StationProximity.IsWithinRadius(origin, at) ||
+                        !world.Contains(at) || !StationProximity.TryGetStationForBlock(world.GetBlock(at), out var type) ||
+                        type != required) continue;
+                    int rank = model.ActiveRecipe?.Output.ItemId == recipe.Output.ItemId ? 0 :
+                        model.Output.ItemId == recipe.Output.ItemId ? 1 : model == localStation.Model ? 2 :
+                        model.IsActive ? 4 : 3;
+                    int dx = origin.X - at.X, dy = origin.Y - at.Y, dz = origin.Z - at.Z;
+                    int distance = dx * dx + dy * dy + dz * dz;
+                    if (rank > bestRank || rank == bestRank && (distance > bestDistance ||
+                        distance == bestDistance && (at.X, at.Y, at.Z).CompareTo((previous.X, previous.Y, previous.Z)) >= 0))
+                        continue;
+                    bestRank = rank;
+                    bestDistance = distance;
+                    previous = at;
+                    best = model;
+                }
+            }
+            return (required, best, best?.ContentVersion ?? 0);
+        }
+
+        public SurvivalCommandResult TrySubmitStationChoice(BlockPosition position, ItemId output, out bool sent)
+            => TrySubmitStationCommand(SurvivalCommandKind.StationChooseRecipe, position, output, 1, out sent);
 
         public SurvivalCommandResult TrySubmitStationCollect(BlockPosition position, out bool requestSentToHost)
             => TrySubmitStationCommand(SurvivalCommandKind.StationCollectOutput, position, ItemId.None, 0, out requestSentToHost);
@@ -291,6 +355,8 @@ namespace Blockiverse.Networking
             }
             if (!stationModels.TryGetValue(position, out SmeltingStationModel model))
                 return ItemStack.Empty;
+            if (kind == SurvivalCommandKind.StationChooseRecipe && !item.IsNone)
+                return new ItemStack(item, 1);
             if (kind == SurvivalCommandKind.StationCollectOutput)
                 return model.Output;
             if (kind == SurvivalCommandKind.StationWithdrawFuel && model.Fuel.ItemId == item)
@@ -367,20 +433,23 @@ namespace Blockiverse.Networking
             ItemId itemId = expected.ItemId;
             ReceivedStationCommandRequestCount++;
 
-            if (TryRejectDuplicate(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult duplicate))
-                return duplicate;
+            if (TryRejectCommand(clientId, requestId, commandKind, sendResponse, out var denied))
+                return denied;
 
             if (commandKind == SurvivalCommandKind.StationClose)
             {
                 if (stationObservers.TryGetValue(clientId, out var open) && open.Matches(position, visit))
+                {
                     stationObservers.Remove(clientId);
+                    recipeObservers.Remove(clientId);
+                    if (IsCurrentStation(open) && WithinStationReach(clientId, position) && HasBatch(open.Model))
+                        recipeObservers[clientId] = open;
+                    else SendStationRemovedSnapshot(clientId, position, visit);
+                }
                 var closed = SurvivalCommandResult.Accept(commandKind, requestId);
                 SendCommandResult(clientId, closed, sendResponse);
                 return closed;
             }
-
-            if (TryRejectSurvivalCommandForWorldMode(clientId, requestId, commandKind, sendResponse, out SurvivalCommandResult modeFailure))
-                return modeFailure;
 
             if ((sendResponse || localTrackedHead != null) && !WithinStationReach(clientId, position))
             {
@@ -416,6 +485,16 @@ namespace Blockiverse.Networking
 
             switch (commandKind)
             {
+                case SurvivalCommandKind.StationChooseRecipe:
+                    if (count != 1 || itemId.IsNone || !station.RequiresChoice || !station.TryChoose(itemId))
+                    {
+                        result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.StationRejected, requestId);
+                        SendCommandFailure(clientId, result, sendResponse);
+                        return result;
+                    }
+                    result = SurvivalCommandResult.Accept(commandKind, requestId);
+                    break;
+
                 case SurvivalCommandKind.StationOpen:
                     result = SurvivalCommandResult.Accept(commandKind, requestId);
                     break;
@@ -539,6 +618,7 @@ namespace Blockiverse.Networking
             }
 
             AcceptedStationCommandCount++;
+            StationRevision++;
             SendInventorySnapshot(clientId);
             if (commandKind == SurvivalCommandKind.StationOpen)
             {
@@ -546,6 +626,8 @@ namespace Blockiverse.Networking
                 if (sendResponse)
                 {
                     containerObservers.Remove(clientId);
+                    if (recipeObservers.TryGetValue(clientId, out var previous) && previous.Position == position)
+                        recipeObservers.Remove(clientId);
                     stationObservers[clientId] = opened;
                     SendStationSnapshot(clientId, position, opening: true);
                 }
@@ -577,36 +659,19 @@ namespace Blockiverse.Networking
                 writer.WriteValueSafe(count);
             }, position);
 
-        void ReadStationCommand(ulong clientId, uint requestId, SurvivalCommandKind kind, ref FastBufferReader reader)
-        {
-            BlockPosition position = SurvivalSyncWireCodec.ReadBlockPosition(ref reader);
-            reader.ReadValueSafe(out uint visit);
-            int slot = -1;
-            int count = 0;
-            ItemStack stack = ItemStack.Empty;
-            if (kind is not (SurvivalCommandKind.StationOpen or SurvivalCommandKind.StationClose))
-            {
-                if (StationUsesSlot(kind))
-                {
-                    if (!SurvivalSyncWireCodec.TryReadExpectedSlot(ref reader, out slot, out stack))
-                        return;
-                }
-                else if (!SurvivalSyncWireCodec.TryReadItemStack(ref reader, out stack))
-                    return;
-                if (!reader.TryBeginRead(sizeof(int)))
-                    return;
-                reader.ReadValueSafe(out count);
-            }
-            if (reader.Position == reader.Length && (kind != SurvivalCommandKind.StationOpen || visit == 0))
-                ProcessHostStationCommand(clientId, requestId, kind, position, slot, stack, count, true, visit);
-        }
-
         void SendStationSnapshot(ulong clientId, BlockPosition position, bool opening = false)
         {
             if (!stationObservers.TryGetValue(clientId, out var view) || !view.Position.Equals(position) ||
                 !stationModels.TryGetValue(position, out var station) || !ReferenceEquals(station, view.Model))
                 return;
 
+            SendStationSnapshot(clientId, view, opening);
+        }
+
+        void SendStationSnapshot(ulong clientId, StorageVisit<SmeltingStationModel> view, bool opening)
+        {
+            var station = view.Model;
+            var position = view.Position;
             if (!CanShareInventoryWith(clientId))
                 return;
 
@@ -659,7 +724,15 @@ namespace Blockiverse.Networking
                 model.StationType == type;
         }
 
-        void RefreshStationObservers(SmeltingStationModel changed = null)
+        static bool HasBatch(SmeltingStationModel model)
+        {
+            if (model.IsActive || !model.Output.IsEmpty) return true;
+            for (int i = 0; i < model.InputSlotCount; i++)
+                if (!model.GetInput(i).IsEmpty) return true;
+            return false;
+        }
+
+        void RefreshStationObservers(SmeltingStationModel changed = null, bool contentChanged = true)
         {
             if (localStation.Model != null && !IsActiveClientOnly() &&
                 (!IsCurrentStation(localStation) ||
@@ -669,22 +742,31 @@ namespace Blockiverse.Networking
                 localStation = default;
                 StationRemoved?.Invoke(position);
             }
-            if (stationObservers.Count == 0)
+            if (recipeObservers.Count != 0 && contentChanged)
+                RefreshVisits(recipeObservers, changed, readOnly: true);
+            RefreshVisits(stationObservers, changed, readOnly: false);
+        }
+
+        void RefreshVisits(Dictionary<ulong, StorageVisit<SmeltingStationModel>> visits,
+            SmeltingStationModel changed, bool readOnly)
+        {
+            if (visits.Count == 0)
                 return;
             staleObservers.Clear();
-            foreach (var pair in stationObservers)
+            foreach (var pair in visits)
             {
                 var view = pair.Value;
-                if (!CanShareInventoryWith(pair.Key) || !IsCurrentStation(view) || !WithinStationReach(pair.Key, view.Position))
+                if (!CanShareInventoryWith(pair.Key) || !IsCurrentStation(view) || !WithinStationReach(pair.Key, view.Position) ||
+                    readOnly && !HasBatch(view.Model))
                 {
                     staleObservers.Add(pair.Key);
                     SendStationRemovedSnapshot(pair.Key, view.Position, view.Visit);
                 }
                 else if (ReferenceEquals(view.Model, changed))
-                    SendStationSnapshot(pair.Key, view.Position);
+                    SendStationSnapshot(pair.Key, view, opening: false);
             }
             foreach (ulong client in staleObservers)
-                stationObservers.Remove(client);
+                visits.Remove(client);
         }
 
         void SendStationRemovedSnapshot(ulong clientId, BlockPosition position, uint visit)
@@ -730,8 +812,9 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out int stationTypeValue);
             reader.ReadValueSafe(out uint visit);
             reader.ReadValueSafe(out bool opening);
+            var target = localStation.Matches(position, visit) ? localStation : localRecipe;
             if (opening ? !IsPendingOpen(visit, position, SurvivalCommandKind.StationOpen)
-                        : !localStation.Matches(position, visit))
+                        : !target.Matches(position, visit))
                 return;
             if (stationTypeValue == StationRemovedSnapshotType)
             {
@@ -743,7 +826,7 @@ namespace Blockiverse.Networking
             var stationType = (CraftingStation)stationTypeValue;
             if (ResolveWorldOrNull()?.Contains(position) != true ||
                 !SmeltingStationModel.IsTimedStation(stationType) || !reader.TryBeginRead(sizeof(int)) ||
-                (!opening && localStation.Model.StationType != stationType))
+                (!opening && target.Model.StationType != stationType))
                 return;
             reader.ReadValueSafe(out int inputCount);
             if (inputCount != SmeltingStationModel.InputSlotCountFor(stationType))
@@ -781,8 +864,10 @@ namespace Blockiverse.Networking
 
             if (opening && localStation.Model != null && !localStation.Position.Equals(position))
                 stationModels.Remove(localStation.Position);
+            if (opening && localRecipe.Position == position) localRecipe = default;
             var model = GetOrCreateStationModel(position, stationType);
             model.ApplyHostSnapshot(stationSnapshotInputs, fuel, output, activeRecipe, progressTicks);
+            StationRevision++;
             ReceivedStationSnapshotCount++;
             if (opening)
             {

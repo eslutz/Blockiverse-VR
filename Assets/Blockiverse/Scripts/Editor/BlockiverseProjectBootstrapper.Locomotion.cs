@@ -240,7 +240,7 @@ namespace Blockiverse.Editor
                 snapTurn.rightHandTurnInput = MakeVector2Reader(
                     snapTurn.rightHandTurnInput,
                     "Right Hand Snap Turn",
-                    LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Turn));
+                    LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Move));
                 EditorUtility.SetDirty(snapTurn);
             }
 
@@ -253,7 +253,7 @@ namespace Blockiverse.Editor
                 continuousTurn.rightHandTurnInput = MakeVector2Reader(
                     continuousTurn.rightHandTurnInput,
                     "Right Hand Smooth Turn",
-                    LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Turn));
+                    LoadInputActionReference(BlockiverseInputActionNames.RightHandMap, BlockiverseInputActionNames.Move));
                 EditorUtility.SetDirty(continuousTurn);
             }
         }

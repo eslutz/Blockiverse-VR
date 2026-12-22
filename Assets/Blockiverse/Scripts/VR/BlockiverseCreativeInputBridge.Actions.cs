@@ -17,6 +17,7 @@ namespace Blockiverse.VR
         readonly struct Press
         {
             public readonly Role Hand;
+            public readonly uint Generation;
             public readonly ulong Order;
             public readonly UseVerb Use;
             public readonly TakeVerb Take;
@@ -24,10 +25,11 @@ namespace Blockiverse.VR
             public readonly Vector3 From;
             public readonly ItemId Item;
             public readonly int Actor;
-            public Press(Role hand, ulong order, UseVerb use = default, TakeVerb take = default,
+            public Press(BlockiverseInputRig rig, Role hand, ulong order, UseVerb use = default, TakeVerb take = default,
                 Vector3 from = default, ItemId item = default, int actor = 0)
             {
                 Hand = hand;
+                Generation = rig.InteractionGeneration(hand);
                 Order = order;
                 Use = use;
                 Take = take;
@@ -78,6 +80,11 @@ namespace Blockiverse.VR
 
         void Accepted(Press press)
         {
+#if UNITY_EDITOR || DEBUG
+            if (BlockiverseTrace.Enabled)
+                BlockiverseTrace.Write("pointer", "accepted",
+                    $"{{\"hand\":\"{press.Hand}\",\"use\":\"{press.Use}\",\"take\":\"{press.Take}\",\"order\":{press.Order}}}");
+#endif
             if (inputRig == null) return;
             if (press.Use == UseVerb.Place) InteractionLearning.Placed();
             if (press.Take == TakeVerb.Break) InteractionLearning.Mined();
@@ -85,7 +92,7 @@ namespace Blockiverse.VR
                 groundPresenter.Summon(press.Item, press.From, inputRig.AnchorFor(press.Hand));
             if (press.Use != UseVerb.None) InteractionLearning.Complete(Lesson.Use);
             if (press.Take != TakeVerb.None) InteractionLearning.Complete(Lesson.Take);
-            if (press.Order <= lastAct) return;
+            if (press.Order <= lastAct || !inputRig.CanDeliver(press.Hand, press.Generation)) return;
             lastAct = press.Order;
             if (miningHand != press.Hand && (mining || tunnelling)) CancelMining();
             inputRig.DidAct(press.Hand);
@@ -107,7 +114,7 @@ namespace Blockiverse.VR
                 Accepted(press);
         }
 
-        void EditFinished(uint id, bool accepted)
+        void EditFinished(uint id, bool accepted, BlockChange change)
         {
             if (edits.Remove(id, out var press) && accepted) Accepted(press);
         }
@@ -122,7 +129,8 @@ namespace Blockiverse.VR
         void WorldReply(Press press, bool accepted, string line)
         {
             if (accepted) Accepted(press);
-            if (press.Use == UseVerb.Strike && inputRig != null) inputRig.StrikeFeedback(press.Hand, accepted);
+            if (press.Use == UseVerb.Strike && inputRig != null && inputRig.CanDeliver(press.Hand, press.Generation))
+                inputRig.StrikeFeedback(press.Hand, accepted);
             if (string.IsNullOrEmpty(line)) return;
             if (press.Use == UseVerb.Strike)
             {
@@ -163,7 +171,7 @@ namespace Blockiverse.VR
             var aim = hand.Aim;
             var c = aim.Context;
             var action = aim.Decision.Trigger;
-            var press = new Press(hand.Role, ++pressOrder, action, actor: c.Actor?.Id ?? 0);
+            var press = new Press(inputRig, hand.Role, ++pressOrder, action, actor: c.Actor?.Id ?? 0);
             switch (action)
             {
                 case UseVerb.Select: return;
@@ -223,7 +231,7 @@ namespace Blockiverse.VR
         {
             var aim = hand.Aim;
             var c = aim.Context;
-            var press = new Press(hand.Role, ++pressOrder, take: aim.Decision.Grip, from: aim.PickupOrigin, item: aim.Pickup);
+            var press = new Press(inputRig, hand.Role, ++pressOrder, take: aim.Decision.Grip, from: aim.PickupOrigin, item: aim.Pickup);
             switch (aim.Decision.Grip)
             {
                 case TakeVerb.Stop:

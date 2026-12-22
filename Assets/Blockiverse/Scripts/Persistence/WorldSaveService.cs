@@ -530,6 +530,8 @@ namespace Blockiverse.Persistence
             IReadOnlyList<SavedContainer> containers = request.Containers;
             string difficulty = request.Difficulty;
             string worldPreset = request.WorldPreset;
+            if (!WorldPresetIds.Supports(worldPreset, gameMode))
+                throw new ArgumentException("Unsupported world mode and terrain preset.", nameof(request));
             string textureSet = request.TextureSet;
             WorldSaveExtras extras = request.Extras;
             IReadOnlyList<WorldSavePlayerInventory> additionalPlayerInventories = request.AdditionalPlayerInventories;
@@ -592,14 +594,20 @@ namespace Blockiverse.Persistence
             if (string.IsNullOrWhiteSpace(snapshot.Path))
                 throw new ArgumentException("Save path must be non-empty.", nameof(snapshot));
 
-            Directory.CreateDirectory(snapshot.Path);
+            lock (SlotGate) PublishGeneration(snapshot);
             string sanitizedPath = SanitizeSavePath(snapshot.Path);
+            BlockiverseLog.Info(
+                BlockiverseLogCategory.Persistence,
+                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.ChangedBlocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
+        }
 
+        void WriteGeneration(WorldSaveSnapshot snapshot, string stage, string createdAt)
+        {
             BlockRegistry blockRegistry = BlockRegistry.Default;
             string blockHash = ComputeBlockRegistryHash(blockRegistry);
             string itemHash = ComputeItemRegistryHash(itemRegistry);
             string now = DateTime.UtcNow.ToString("o");
-            string createdAt = GetExistingCreatedAtUtc(snapshot.Path) ?? now;
+            createdAt ??= now;
 
             var manifest = new VxlwManifest
             {
@@ -654,7 +662,7 @@ namespace Blockiverse.Persistence
                 ItemCount = itemRegistry.All.Count
             };
 
-            string dimDir = Path.Combine(snapshot.Path, "dimensions", "main");
+            string dimDir = Path.Combine(stage, "dimensions", "main");
             Directory.CreateDirectory(dimDir);
             WriteJsonAtomic(Path.Combine(dimDir, "dimension.json"), dimension);
             WriteJsonAtomic(Path.Combine(dimDir, "environment.json"), environment);
@@ -662,24 +670,20 @@ namespace Blockiverse.Persistence
             WriteSimulationFile(dimDir, snapshot.Extras);
             WriteStationFile(dimDir, snapshot.Extras?.Stations);
 
-            WriteRegionFiles(snapshot.Path, snapshot);
+            WriteRegionFiles(stage, snapshot);
 
-            string playersDir = Path.Combine(snapshot.Path, "players");
+            string playersDir = Path.Combine(stage, "players");
             Directory.CreateDirectory(playersDir);
             WriteJsonAtomic(Path.Combine(playersDir, "local_player.json"), snapshot.PlayerSave);
             WriteSharedCrateFile(playersDir, snapshot.SharedCrateSave);
             WriteAdditionalPlayerFiles(playersDir, snapshot.AdditionalPlayerSaves);
 
-            string registriesDir = Path.Combine(snapshot.Path, "registries");
+            string registriesDir = Path.Combine(stage, "registries");
             Directory.CreateDirectory(registriesDir);
             WriteJsonAtomic(Path.Combine(registriesDir, "registry-manifest.json"), registryManifest);
 
             // The save picker uses the manifest. Publish it only after the initial world is complete.
-            WriteJsonAtomic(Path.Combine(snapshot.Path, "manifest.json"), manifest, prettyPrint: true);
-
-            BlockiverseLog.Info(
-                BlockiverseLogCategory.Persistence,
-                $"Saved world save file={sanitizedPath} world={snapshot.WorldName} schema={CurrentSchemaVersion} dimensions={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} changedBlocks={snapshot.ChangedBlocks.Length} inventorySlots={snapshot.PlayerSave.SlotCount} occupiedInventorySlots={snapshot.OccupiedInventorySlots}");
+            WriteJsonAtomic(Path.Combine(stage, "manifest.json"), manifest, prettyPrint: true);
         }
 
         // â”€â”€ Load â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -691,7 +695,13 @@ namespace Blockiverse.Persistence
             try
             {
                 if (Directory.Exists(path))
-                    return LoadDirectory(path);
+                {
+                    lock (SlotGate)
+                    {
+                        RecoverGeneration(path);
+                        return LoadDirectory(path);
+                    }
+                }
 
                 // Legacy flat-JSON saves are unsupported: the app is unreleased, so old
                 // formats fail fast instead of migrating.
@@ -745,10 +755,7 @@ namespace Blockiverse.Persistence
             // Alpha 52 changed the settlement baseline without changing schema v1. Applying
             // older edits to the new layout can silently relocate homes and player builds.
             // Flat worlds never stamp settlements. A missing FrontierLimit reads as zero.
-            if (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
-                manifest.FrontierLimit != WorldBounds.FrontierLimit)
-                return FailedLoad(path, IncompatibleMap);
-            if (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint)
+            if (RequiresFreshWorld(manifest))
                 return FailedLoad(path, IncompatibleMap);
 
             // Region cell packing strides by SectionSize; wider chunks would have collided at
@@ -786,8 +793,6 @@ namespace Blockiverse.Persistence
             VxlwEnvironment environment = LoadEnvironmentState(path);
             SavedContainer[] containers = LoadContainerFile(path);
             VxlwSimulationFile simulation = LoadSimulationFile(path);
-            if (manifest.Population != "active" && manifest.Population != "empty")
-                return FailedLoad(path, "This world predates living settlements. Create a new world.");
             if (manifest.Population == "active" && simulation?.Population == null)
                 return FailedLoad(path, "World save is corrupt: missing population.");
             if (manifest.Population == "active" && !simulation.Population.TryValidate(bounds, out string populationReason))
@@ -2033,23 +2038,29 @@ namespace Blockiverse.Persistence
                 _ => WorldFileLimitMiB
             };
             BoundedJsonFile.Write(path, json, limitMiB);
+#if UNITY_EDITOR
+            writer?.Boundary("write " + Path.GetFileName(path));
+#endif
         }
+
+        static bool RequiresFreshWorld(VxlwManifest manifest) =>
+            (manifest.Population != "active" && manifest.Population != "empty") ||
+            !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
+            (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
+             manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
+            (manifest.Population == "active" && manifest.PopulationCatalogHash != Npc.NpcCatalog.Fingerprint);
 
         static string GetExistingCreatedAtUtc(string dirPath)
         {
             string manifestPath = Path.Combine(dirPath, "manifest.json");
             if (!File.Exists(manifestPath))
                 return null;
-
-            try
-            {
-                VxlwManifest existing = JsonUtility.FromJson<VxlwManifest>(ReadSmallJson(manifestPath));
-                return string.IsNullOrWhiteSpace(existing?.CreatedAtUtc) ? null : existing.CreatedAtUtc;
-            }
-            catch
-            {
-                return null;
-            }
+            RejectLink(manifestPath);
+            VxlwManifest existing = JsonUtility.FromJson<VxlwManifest>(ReadSmallJson(manifestPath));
+            if (existing == null || existing.SchemaVersion != CurrentSchemaVersion ||
+                !SupportedTerrain(existing) || RequiresFreshWorld(existing))
+                throw new IOException(IncompatibleMap);
+            return string.IsNullOrWhiteSpace(existing.CreatedAtUtc) ? null : existing.CreatedAtUtc;
         }
 
         WorldLoadResult FailedLoad(string path, string error, string logReason = null)

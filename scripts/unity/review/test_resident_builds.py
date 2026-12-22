@@ -30,6 +30,12 @@ class PlayerLayoutTests(unittest.TestCase):
         self.enterContext(patch.object(check, "GAME", self.root))
         people = self.root / "UI/Resources/People"
         people.mkdir(parents=True)
+        documents = self.root / "UI/Documents"
+        documents.mkdir()
+        (documents / "TestScreen.uxml").touch()
+        self.components = (b"NpcRelationshipState BlockiverseInputRig BlockiversePlayerBodyManipulator "
+                           b"VoxelWorldRenderer PointerReticle NpcWorldPresenter")
+        self.visuals = b"TestScreen bv-station-pin bv-save-list blockiverse_block_atlas"
         speech = b"speech/nell_alder/abc123"
         field = b"fieldsounds/tuftback"
         self.expected = [{speech}, {field}]
@@ -45,10 +51,10 @@ class PlayerLayoutTests(unittest.TestCase):
             index += entry(b"people/" + name, i)
             assets[filename] = key(name) + struct.pack("<I", len(content)) + content
         self.files = {
-            check.METADATA: b"NpcRelationshipState",
+            check.METADATA: self.components,
             self.index: index,
             self.index + ".assets": b"NpcStoryInvite",  # Retained MonoScript name.
-            self.shared: assets["performances.txt"] + assets["speech_timing.bytes"],
+            self.shared: self.visuals + assets["performances.txt"] + assets["speech_timing.bytes"],
             self.guid: assets["stories.json"],
         }
 
@@ -71,13 +77,19 @@ class PlayerLayoutTests(unittest.TestCase):
             (player / "globalgamemanagers").write_bytes(self.files[self.index])
             (player / "resources.assets").write_bytes(self.files[self.shared] + self.files[self.guid])
 
-        files = {check.METADATA: b"NpcRelationshipState", check.PAYLOAD: b"compressed"}
+        files = {check.METADATA: self.components, check.PAYLOAD: b"compressed"}
         with patch.object(check.subprocess, "run", side_effect=extract) as tool:
             self.verify(files)
             tool.assert_called_once()
             self.files[self.guid] = b"stale"
             with self.assertRaisesRegex(ValueError, "stale packaged"):
                 self.verify(files)
+
+    def test_missing_pointer_component_or_document_fails(self):
+        with self.assertRaisesRegex(ValueError, "Missing linked component"):
+            self.verify({**self.files, check.METADATA: self.components.replace(b"PointerReticle", b"")})
+        with self.assertRaisesRegex(ValueError, "Missing serialized UI"):
+            self.verify({**self.files, self.shared: self.files[self.shared].replace(b"TestScreen", b"")})
 
     def test_loose_and_numerically_split_players_verify_without_web_extract(self):
         with patch.object(check.subprocess, "run") as extract:

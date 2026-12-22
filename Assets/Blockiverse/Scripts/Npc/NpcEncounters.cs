@@ -386,7 +386,6 @@ namespace Blockiverse.Npc
                 return;
             }
             int range = AttackRange(a.kind);
-            bool linedUp = !Linear(a.kind) || player.Feet.X == a.x || player.Feet.Z == a.z;
             if (a.kind == NpcKind.Rootlurker && d > 25)
             {
                 a.action = NpcAction.Watch;
@@ -399,7 +398,7 @@ namespace Blockiverse.Npc
                 a.action = NpcAction.Watch;
                 return;
             }
-            if (d <= range * range && linedUp && !Reserved(player.Key, a))
+            if (InAttackPosition(a, player) && !Reserved(player.Key, a))
             {
                 a.action = NpcAction.Telegraph;
                 a.warningEnd = now + WarningTicks(a.kind);
@@ -407,6 +406,28 @@ namespace Blockiverse.Npc
             }
             else if (d > 2) Move(a, player.Feet, NpcAction.Stalk, a.kind == NpcKind.Veilpaw ? 6 : 10);
             else a.action = NpcAction.Watch;
+        }
+
+        static bool InAttackPosition(NpcActor actor, NpcPlayer player)
+        {
+            int range = AttackRange(actor.kind);
+            return Distance2(actor.Feet, player.Feet) <= range * range &&
+                (!Linear(actor.kind) || player.Feet.X == actor.x || player.Feet.Z == actor.z);
+        }
+
+        // Check after each authoritative decision. A stalking step can bring
+        // a target in range before the next decision begins the telegraph.
+        public bool SleepThreatened()
+        {
+            foreach (var actor in actors)
+            {
+                if (!actor.kind.Hostile() || actor.fleeing) continue;
+                if (actor.warningEnd > 0) return true;
+                if (actor.restUntil <= now && actor.target != null && FindPlayer(actor.target, out var player) &&
+                    InAttackPosition(actor, player) && Vulnerable(actor, player) &&
+                    LightAt(player.Feet) <= NpcCatalog.Dark && CanSeeTarget(actor, player)) return true;
+            }
+            return false;
         }
 
         // The caller can move, but the sound stays where the pick hit. A hidden miner

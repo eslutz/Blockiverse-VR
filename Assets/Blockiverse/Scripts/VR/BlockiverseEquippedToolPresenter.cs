@@ -31,6 +31,7 @@ namespace Blockiverse.VR
         AsyncOperationHandle<GameObject> load;
         GameObject instance;
         bool attached;
+        bool visible;
         bool attachedLeft;
         bool loadedToolPrefab;
         bool waitingForArtwork;
@@ -94,21 +95,24 @@ namespace Blockiverse.VR
             if (survival != null)
             {
                 BlockId selected = BlockRegistry.Air;
-                if (tracked && survival.CurrentMode == PlayerModeState.Creative)
+                if (survival.CurrentMode == PlayerModeState.Creative)
                 {
                     creativeBinding.Resolve(this, ref creative, FindObjectsInactive.Include);
                     if (creative != null) selected = creative.SelectedBlockId;
                 }
                 survival.SetLocalToolHand(left, tracked, selected);
-                if (tracked) equipped = survival.LocalEquippedItemId;
+                // A playable world can exist before its first save target is bound.
+                // Only a return to the title route ends ownership of the equipment.
+                if (BlockiverseRuntimeState.AllowWorldInput || !BlockiverseRuntimeState.InTitleWorld)
+                    equipped = survival.LocalEquippedItemId;
             }
-            Show(equipped, tracked ? hand.transform : null);
+            Show(equipped, hand != null ? hand.transform : null, tracked);
             UpdateLightGrip();
         }
 
         void RefreshRemoteTool()
         {
-            string id = remoteRig.HasFreshRemotePose ? remoteRig.EquippedToolId : null;
+            string id = remoteRig.EquippedToolId;
             if (id == null)
             {
                 Show(null, null);
@@ -124,11 +128,12 @@ namespace Blockiverse.VR
             }
             Transform hand = remoteRig.EquippedToolIsLeft ? remoteRig.LeftHandAnchor : remoteRig.RightHandAnchor;
             remoteGrip.SetPositionAndRotation(hand.position, hand.rotation);
-            Show(id, remoteGrip);
+            Show(id, remoteGrip, remoteRig.HasFreshRemotePose && !remoteRig.EquippedToolHidden);
         }
 
-        void Show(string id, Transform target)
+        void Show(string id, Transform target, bool show = false)
         {
+            visible = show && target != null;
             if (target == null)
                 id = null;
 
@@ -138,6 +143,12 @@ namespace Blockiverse.VR
             {
                 // The same remote grip follows either hand. A role swap still needs a
                 // fresh local pose even when the slot and item remain unchanged.
+                if (instance != null && instance.activeSelf != visible)
+                {
+                    if (!visible && portable != BlockRegistry.Air && lights != null)
+                        lights.PutAway(instance.transform);
+                    instance.SetActive(visible);
+                }
                 if (instance != null && (moved || attachedLeft != LeftGrip))
                     AttachAtGrip();
                 else if (waitingForArtwork && Time.unscaledTime >= nextArtworkAttempt)
@@ -192,6 +203,7 @@ namespace Blockiverse.VR
 
         void AttachAtGrip()
         {
+            instance.SetActive(visible);
             attached = true;
             attachedLeft = LeftGrip;
             waitingForArtwork = false;
@@ -226,7 +238,7 @@ namespace Blockiverse.VR
 
         void UpdateLightGrip()
         {
-            if (portable == BlockRegistry.Air || instance == null || grip == null) return;
+            if (!visible || portable == BlockRegistry.Air || instance == null || grip == null) return;
             Transform model = instance.transform;
             if (portable == BlockRegistry.LumenLamp)
             {

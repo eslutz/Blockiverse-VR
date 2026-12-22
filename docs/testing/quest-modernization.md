@@ -422,6 +422,153 @@ player, changes the menu owner and replaces a destroyed haptics component.
 The success and failure cues must fire once on the intended rig. Height reset
 uses the same ownership rule and leaves the other camera offset untouched.
 
+### Alpha 55 body and input verification
+
+**BV-02.** `BlockiverseHeightReset` samples the first usable pose and
+recomposes the XR Origin camera offset from its baseline. Floor tracking
+reports eye height above the floor. Device tracking reports displacement
+from an origin at eye level. Standard mode calibrates to 1.7 m and retains
+subsequent physical head movement. Real height uses the tracked floor
+height. Reset while crouching or seated preserves the stance. The XRI
+body manipulator refreshes the capsule even when stationary. Swimming
+and flight use the down button for descent.
+
+`ResetAndPostureChangesDoNotAccumulateOffsets` exercises 0.8, 1.1, 1.7
+and 2.1 m in both modes. On Quest, repeat reset, sit, stand, crouch,
+recenter, remove the headset and resume. Verify that the floor remains
+stable, descent has no extra camera dip, and the view never drops through
+the floor. Report unexpected offset changes in metres.
+
+**BV-03.** The shared `PlayerCapsule` tests each unit cell against a
+vertical segment with a 0.3 m radius. A tangent support face is legal.
+The host protects the last accepted body while the player is connected.
+Protocol 11 sends body height with the owner pose. A crouch request cannot
+clear space while the accepted pose still has its head there.
+
+Run `CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor`
+and `HostPlaceValidationUsesCrouchAwarePlayerOccupancy`. With another
+Quest, try placing a door, closing it, then placing and undoing beside a
+standing and a crouching guest straddling two cells. Check both door
+halves and confirm that failed edits leave inventory and terrain unchanged.
+
+**BV-04 and BV-11.** XRI movement uses the same tracking-filtered input
+sample as swimming, shore climbing and teleportation. Each controller
+rearms only on a tracked neutral sample. When a selected single controller
+loses tracking, the other controller can open the wrist menu and operate
+Settings. World input still requires the selected controller.
+
+Run `LosingTrackingDisarmsXriMoveUntilStickAndTriggerAreReleased` and the
+two first-launch cases in `ControllerAccessPlayModeTests`. On Quest,
+disconnect each controller in turn with a stick deflected or a trigger
+held, including during teleport aiming. Recover using the spare, open
+Settings from the wrist, scroll, select the available hand and release
+held controls. Confirm there is no movement, turn, teleport or world
+action until a fresh input. Repeat with two controllers and swapped sticks.
+
+**BV-10.** `AndroidOpenXrSettingsAreConfiguredForQuest` checks the
+[Unity OpenXR SRP feature](https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/manual/features/foveated-rendering/foveated-rendering-srp-api.html)
+and rejects competing Meta controls. The XR display may quantize the
+requested level. `ReportedLevel` records provider readback and cannot
+establish a GPU benefit by itself.
+
+After release, compare matched Quest runs at levels 0 and 0.66 with gaze
+disabled. Use the same seed, view, panel, refresh target and warm-up.
+Record the active display provider, requested and reported levels before
+and after suspension, CPU and GPU timings, dropped frames, temperature
+and memory. Read the same peripheral labels with each eye and both eyes
+together. Record legibility and stereo stability separately for Quest 3
+and Quest 3S. These hardware checks remain open until measured.
+
+### Pointer and presentation checks for BV-24, BV-26 to BV-28 and BV-31
+
+Use a fresh local test profile, two tracked Touch controllers and a disposable
+world. Repeat with each controller alone and then together. Repeat the
+contrast and legibility checks in both journal themes. Keep physical results
+separate from simulator results.
+
+The Boot scene binds 22 UXML documents to 23 panels. Both hands have a
+target label built from the same MiningProgress document. Each hand has
+one XRI interaction ray and a single passive 3D reticle. The guide is
+deliberately short. Compare the **dot** with the resolved hit, including
+when a visible NPC stands between the controller and an active dialog.
+The simulator fixtures in `NpcVisitCardRayClickPlayModeTests` cover real
+trigger presses, both hands, held presses and modal transitions.
+
+| Route | Documents and checks |
+| --- | --- |
+| Start | TitleScreen, ControlsScreen, ComfortSettingsScreen. Read the first labels and adjust a slider. Check the tap and the selected hand. |
+| Saves | NewWorldScreen and LoadWorldScreen. Focus the keyboard. Scroll far enough to recycle a row while pressing it. Release on a different row. Neither save should change. |
+| Sessions | LanMultiplayerScreen, ErrorDialog, ConfirmDialog and WorldLoadingScreen. Exercise an unavailable test server and cancel a confirmation. No press should carry through to gameplay. Loading is passive. |
+| World | HotbarStrip, InventoryScreen, CraftingScreen and NpcJournal. Raise either wrist. Press with the other hand. Scroll, pin a recipe and visit Nell. Check that Leave works even when both pointers hover. |
+| Stations | CrateScreen, StationScreen and CatalogScreen. Move one item at a time. Compare world block, dropped item, water and station aim before and after closing a panel. A held trigger cannot activate the world. |
+| Tools and safety | CreativeToolsScreen, PauseScreen and DeathScreen. Cancel a tool without editing. Switch hands, pause, resume and respawn. Check each hand separately and simultaneous inputs. |
+| Passive overlays | GameplayDebug, MiningProgress and StatusToast. Aim through every visible label and subtitle. No collider, hover, shortened reach or intercepted click is allowed. |
+
+For a **development** build only, opt into the existing local rolling
+gameplay trace before launch with `Diagnostics/enable-verbose-trace` under
+the player data directory. Remove the marker before a timing run and
+restart. The `pointer` channel samples the hand, resolved hit, actual
+visible endpoint, XRI hover and use or take action. Compare `sample` to
+`down`, `click`, `routed` and `accepted` by frame and target. A Toolkit
+pointer ID is only an event correlation key within a press. XRI assigns
+its indices dynamically. Use the hand-specific hover and trigger edge
+instead of inferring a hand from that number. The trace never needs audio,
+screen captures or form values. A signed release uses visual checks.
+
+* **BV-24**. Over LAN, submit alternating edits with each hand. Delay and
+  reorder replies, click a menu and interrupt tracking before a reply.
+  Verify the XRI impulse goes only to the originating hand and expired
+  interactions produce none.
+* **BV-26**. Rename the camera hierarchy in a test fixture. The wrist and
+  journal should follow the typed XR Origin camera and offset. A missing
+  binding must fail project validation.
+* **BV-27**. Open the first menu and show a caption during a cold Unity
+  Localization load. Confirm readable fallback labels, no synchronous
+  waits and updated text when the selected locale becomes available.
+* **BV-28**. Equip a sickle and then a lamp. Repeat menu and tracking
+  interruptions 30 times each. Check inactive visuals and lights during
+  interruptions, immediate return of the same item and stable Addressables
+  handles. Switch the item while hidden and leave the world to check release.
+
+### Quest hand preference and generated inputs for BV-35 and BV-36
+
+On Quest, a fresh profile reads the local hand hint once through
+[OVRInput.GetDominantHand](https://developers.meta.com/vr/reference/unity/v210/class_o_v_r_input/).
+The neutral interface returns no value on other platforms or when the
+runtime lacks that setting. In that case the configured layout survives.
+Both the current Swap Sticks and legacy Dominant Hand preference skip the
+lookup. The configured turn hand starts with the tool. Either tracked hand
+can take the next action in two-controller mode.
+
+Use disposable profiles on release IL2CPP to check first launch with left,
+right and unavailable device preferences. Repeat offline. Change Swap Sticks,
+restart with the opposite system preference and check that the saved choice
+wins. Exercise each stick assignment after reconnecting either controller.
+Verify the same hand receives the impulse and suspension stops it. The
+typed [XRI impulse channel](https://docs.unity3d.com/Packages/com.unity.xr.interaction.toolkit@3.7/api/UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics.XRInputDeviceHapticImpulseChannel.html)
+and Unity XR cancellation target the same device.
+
+Run the Editor batch method
+`Blockiverse.Editor.BlockiverseProjectBootstrapper.RegenerateInputBindings`
+twice in an existing generated checkout. Compare hashes of the input asset,
+34 references and their metadata, XR rig prefab, Boot and MultiplayerTest.
+The 72 files should be identical between passes. The normal Android bootstrap
+uses the same action writer, locomotion readers and XR UI module configuration.
+
+| Generated map | Actions | Consumers |
+| --- | --- | --- |
+| XRI Head | Position, Rotation, Tracking State | The head pose driver reads the center eye. The display provider supplies per-eye views. |
+| Both hand maps | Position, Rotation, Tracking State | Tracked pose drivers and controller tracking |
+| Both hand maps | Aim Position, Aim Rotation | Each interaction ray's grip-to-aim origin |
+| Both hand maps | Select, Activate | World trigger and grip arbitration in the rig |
+| Both hand maps | UI Press | XRI click reader and release gate, independent of the world trigger |
+| Both hand maps | Primary Button, Secondary Button | Belt navigation, jump, stand and wrist gesture eligibility |
+| Both hand maps | Crouch | Turn-hand crouch and held descent while swimming or flying |
+| Both hand maps | Move | Shared stick vector for movement, turning and scrolling the hovered list |
+| Both hand maps | Sprint | Movement stick sprint and turn stick wrist invocation |
+| Both hand maps | Teleport Mode, Teleport Select | The ray mediator arms the arc and XRI selection commits on release |
+| Blockiverse Gameplay | Menu | Left controller menu button and recovery release gate |
+
 ### Native preferences across editor processes
 
 `ChangingThreeMixSlidersTogetherSurvivesPauseAndReload` reproduces a
@@ -681,7 +828,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 10 builds for the client and server. The host checks
+- Use matching protocol 11 builds for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.

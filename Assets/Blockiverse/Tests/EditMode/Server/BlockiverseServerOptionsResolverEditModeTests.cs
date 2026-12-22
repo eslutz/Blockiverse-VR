@@ -17,6 +17,17 @@ namespace Blockiverse.Tests.EditMode.Server
                 environment ?? new Dictionary<string, string>(),
                 file ?? new Dictionary<string, string>());
 
+        [TestCase("creative", "survival_terrain", true)]
+        [TestCase("survival", "survival_terrain", true)]
+        [TestCase("creative", "flat_builder", true)]
+        [TestCase("survival", "flat_builder", false)]
+        [TestCase("survival", "unknown", false)]
+        public void ValidatesModeWithTheResolvedPreset(string mode, string preset, bool allowed)
+        {
+            var result = Resolve(arguments: new[] { "--world-gamemode", mode, "--world-preset", preset });
+            Assert.That(result.Succeeded, Is.EqualTo(allowed), string.Join(", ", result.Problems));
+        }
+
         [Test]
         public void DefaultsResolveWithoutAnySource()
         {

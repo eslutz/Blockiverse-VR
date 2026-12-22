@@ -18,6 +18,30 @@ namespace Blockiverse.Tests.EditMode
         static VoxelWorld CoreWorld() => new VoxelWorld(new WorldBounds(64, 128, 64), 16, Seed);
 
         [Test]
+        public void StationaryDemandIsCachedAndEmptyServersReleaseGraduallyWithoutLosingChanges()
+        {
+            var world = CoreWorld();
+            var streamer = new FrontierStreamer(world, Seed) { ViewChunks = 1 };
+            var head = new BlockPosition(-8, 70, 8);
+            streamer.LoadAround(head, 1);
+            world.SetBlock(head, BlockRegistry.Glowwick);
+            for (int i = 0; i < 100; i++) streamer.Update(head);
+            Assert.That(streamer.DemandRebuilds, Is.EqualTo(1));
+            var empty = Array.Empty<BlockPosition>();
+            int loaded = world.FrontierColumnCount;
+            streamer.Update(empty, 1);
+            Assert.That(world.FrontierColumnCount, Is.EqualTo(loaded));
+            streamer.Update(empty, FrontierStreamer.IdleGraceSeconds);
+            Assert.That(world.FrontierColumnCount, Is.EqualTo(loaded - 2));
+            for (int i = 0; i < 100; i++) streamer.Update(empty, 1);
+            Assert.That(world.FrontierColumnCount, Is.Zero);
+            Assert.That(streamer.DemandRebuilds, Is.EqualTo(2));
+            streamer.LoadNow(-1, 0);
+            Assert.That(world.GetBlock(head), Is.EqualTo(BlockRegistry.Glowwick));
+            streamer.UnloadAll();
+        }
+
+        [Test]
         public void LoadsAroundTheFocusAndKeepsEditsAcrossAReload()
         {
             var world = CoreWorld();

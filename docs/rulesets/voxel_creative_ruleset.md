@@ -3,7 +3,10 @@
 Version: 1.0
 Companion documents: `voxel_survival_ruleset.md`, `voxel_survival_menus.md`, `voxel_save_versioning_schema.md`, `voxel_multiplayer_networking_ruleset.md`, and `voxel_audio_vfx_ruleset.md`
 
-This ruleset defines the rule modifications needed to switch the game from Survival mode to Creative mode. Creative mode should reuse the same canonical block, item, terrain, crafting, inventory, world-generation, environment, structure, vegetation, save, networking, and feedback registries used by Survival mode, then apply the overrides below.
+The [protocol 11 capability table](../architecture/player-capabilities.md)
+and sections 0, 2 and 17–20 identify supported Quest behavior. Other design
+examples describe possible extensions. They grant no additional permissions.
+Creative and Survival share world, content and feedback registries.
 
 The Creative rules do not preserve temporary reduced worlds as a separate target. Builder worlds should use canonical presets such as `survival_terrain` and `flat_builder`. Existing working VR interaction behavior should be retained while the underlying world content migrates to the canonical rules.
 
@@ -19,7 +22,7 @@ These behaviors are implementation requirements for Creative mode because they a
 | Block targeting | Use each tracked controller's own interaction ray for the target, highlight, preview and action. Trigger places or uses. Grip breaks. |
 | UI safety | The active panel owns input. A wrist control consumes only the eligible ray. Releasing a press never edits through a control. |
 | Reaching tools | Raise either wrist or click the turn stick. Open Blocks, Tools or Menu. An armed tool owns the next eligible Trigger press. Menu cancels it. |
-| Player collision | Prevent placement inside the local player collision/head space. |
+| Player collision | Check every occupied player capsule for placement, replay and region editing. |
 | Multiplayer | Clients send edit commands to the host; only accepted host deltas apply final world changes. |
 | Feedback | Play final block audio, haptics, and VFX only after an authoritative local edit or accepted host delta. |
 
@@ -36,7 +39,7 @@ Core differences from Survival mode:
 | Resources | Must be gathered, mined, refined, and crafted | Available instantly from catalog |
 | Mining | Tool-dependent, tier-gated, durability-based | Instant or near-instant, no tool requirement |
 | Crafting | Consumes ingredients and uses stations | Optional; all recipes unlocked and free |
-| Inventory | Limited slots and stack sizes | Unlimited catalog access, optional normal inventory |
+| Inventory | Limited slots and stack sizes | Creative catalog |
 | Player damage | Normal damage and survival costs | Disabled by default |
 | Movement | Grounded exploration | Flight available on double jump |
 | Progression | Material tier progression | All tiers available immediately |
@@ -46,38 +49,10 @@ Core differences from Survival mode:
 
 ## 2. Mode flag and rule priority
 
-Creative mode should be represented as a world setting and a player setting.
-
-```ts
-type GameMode = "survival" | "creative";
-
-type PlayerModeState = {
-  playerId: string;
-  gameMode: GameMode;
-  canUseCreativeCatalog: boolean;
-  canFly: boolean;
-  invulnerable: boolean;
-  canUseWorldEditActions: boolean;
-};
-
-type WorldModeState = {
-  defaultGameMode: GameMode;
-  allowModeSwitching: boolean;
-  allowCreativeDrops: boolean;
-  protectSurvivalInventories: boolean;
-};
-```
-
-Rule priority:
-
-```ts
-if player.gameMode == "creative":
-    applyCreativeOverrides()
-else:
-    applySurvivalRules()
-```
-
-Creative rules override Survival rules only for the player using Creative mode. This allows mixed-mode multiplayer worlds where some players are builders or admins and others remain in Survival mode.
+Choose one mode for the entire world. A player accepts that mode on create,
+load, join and resync. Until the player's mode and the authoritative world
+agree, neither the Survival inventory nor the Creative catalog is available.
+A player cannot opt into different permissions from another player.
 
 ---
 
@@ -100,7 +75,7 @@ Creative rules override Survival rules only for the player using Creative mode. 
 | Death | Disabled by default; void death still teleports to safe spawn |
 | Build reach | Increased |
 | Flight | Enabled |
-| Inventory size | Creative catalog plus optional standard inventory |
+| Inventory size | Creative catalog |
 
 Suggested constants:
 
@@ -323,30 +298,9 @@ Removing it in Creative consumes no durability and creates no Survival loot.
 
 ## 6. Inventory behavior in Creative mode
 
-Creative mode can either preserve the normal Survival inventory or replace it with a Creative inventory. The safest implementation is to keep both separate.
-
-```ts
-type CreativeInventoryState = {
-  hotbar: ItemStack[];
-  survivalInventorySnapshot?: ItemStack[];
-  creativeCatalogUnlocked: boolean;
-  selectedCatalogTab: string;
-};
-```
-
-Recommended rule:
-
-```ts
-if switching SURVIVAL -> CREATIVE:
-    save survival inventory snapshot
-    keep hotbar visible
-    enable catalog
-
-if switching CREATIVE -> SURVIVAL:
-    restore survival inventory snapshot
-    remove virtual creative stacks
-    keep only survival-legal items if admin allows conversion
-```
+Keep Survival inventory separate from the Creative catalog. Entering a
+different world applies that world's saved player state. Creative selection
+cannot transfer resources into a Survival world.
 
 ### 6.1 Stack rules
 
@@ -354,7 +308,7 @@ if switching CREATIVE -> SURVIVAL:
 |---|---|
 | Stack limits | Ignored for virtual stacks; normal for physical stacks |
 | Durability metadata | Preserved when copied, ignored when used |
-| Container contents | Copying filled containers requires permission |
+| Container contents | Do not copy inventories, ownership or unique identifiers |
 | Locked slots | Still respected |
 | Item pickup | Allowed, but catalog access makes it optional |
 | Auto pickup | Can be disabled to avoid clutter |
@@ -843,86 +797,20 @@ cropPresets = [
 
 ---
 
-## 17. Survival/Creative conversion rules
+## 17. World transitions
 
-Switching modes can create balance issues. Keep Creative inventory separate from Survival inventory unless the world is explicitly marked as Creative-only.
-
-### 17.1 Switching from Survival to Creative
-
-```ts
-function switchToCreative(player) {
-  player.survivalInventorySnapshot = clone(player.inventory);
-  player.gameMode = "CREATIVE";
-  player.canFly = true;
-  player.invulnerable = true;
-  enableCreativeCatalog(player);
-}
-```
-
-### 17.2 Switching from Creative to Survival
-
-```ts
-function switchToSurvival(player) {
-  removeVirtualCreativeStacks(player);
-  restoreSurvivalInventorySnapshot(player);
-  player.gameMode = "SURVIVAL";
-  player.canFly = false;
-  player.invulnerable = false;
-}
-```
-
-Optional conversion setting:
-
-```ts
-allowCreativeItemsIntoSurvival = false;
-```
-
-If conversion is enabled, validate each stack:
-
-```ts
-stack must have legal itemId
-stack count <= survival stack max
-stack metadata must be survival-legal
-stack must not be virtual
-```
+Accept the world mode as part of restoring the authoritative snapshot.
+Revoke Creative flight, catalog, environment and editing access on entering
+Survival. No in-world conversion or player-specific override is supported.
 
 ---
 
 ## 18. Multiplayer permissions
 
-Creative mode should support role-based permissions.
-
-```ts
-type CreativePermissions = {
-  canUseCreativeCatalog: boolean;
-  canFly: boolean;
-  canUseWorldEditActions: boolean;
-  canBreakProtectedBlocks: boolean;
-  canPlaceProtectedBlocks: boolean;
-  canPlaceFluids: boolean;
-  canPlaceEmberflow: boolean;
-  canCopyContainerContents: boolean;
-  canSwitchOwnMode: boolean;
-  canSwitchOthersMode: boolean;
-};
-```
-
-Suggested roles:
-
-| Role | Permissions |
-|---|---|
-| Survival Player | No Creative permissions |
-| Builder | Catalog, flight, normal placement, no dangerous fluids |
-| Senior Builder | Builder permissions plus fill/replace/copy/paste |
-| Admin | All Creative permissions |
-| Spectator Builder | Flight and inspection only, no block edits |
-
-Protected areas:
-
-```ts
-if area.isProtected and !player.canBuildInProtectedAreas:
-    deny block break/place/world edit action
-```
+Every Creative player can select blocks, fly and submit individual block
+edits. The host validates each request, including undo and redo. Only the
+headset host can change Creative time and weather online. Region tools are
+offline only. A dedicated guest receives no administrative controls.
 
 ---
 
@@ -941,7 +829,7 @@ if area.isProtected and !player.canBuildInProtectedAreas:
 
 Keep region editing offline. Respect host permissions for network actions.
 Wait for host acceptance before changing shared blocks or advancing replay
-history. Verify the expected original block to avoid overwriting another
+history. Verify the expected original block and state to avoid overwriting another
 player's change. Protect occupied cells on direct edits, region operations
 and undo. A failed edit leaves the history available for another attempt.
 The wider catalog, builder roles and permission models elsewhere in this
@@ -951,35 +839,11 @@ specification describe additional capabilities and do not add controls to Quest.
 
 ## 20. Save data rules
 
-Creative mode changes must be stored in world and player save data.
-
-```ts
-type SavedPlayerModeData = {
-  playerId: string;
-  gameMode: GameMode;
-  creativePermissions: CreativePermissions;
-  creativeHotbar: ItemStack[];
-  survivalInventorySnapshot?: ItemStack[];
-  undoHistory?: UndoRecord[];
-};
-
-type SavedWorldModeData = {
-  defaultGameMode: GameMode;
-  allowModeSwitching: boolean;
-  allowCreativeDrops: boolean;
-  worldPreset: string;
-  creativeOnlyWorld: boolean;
-};
-```
-
-Save rule:
-
-```ts
-if world.creativeOnlyWorld:
-    survivalInventorySnapshot not required
-else:
-    keep Survival and Creative inventories separate
-```
+The world manifest carries the mode and preset in the
+[version 1 save format](voxel_save_versioning_schema.md).
+Preserve transferable block state in regions. Clipboard operations exclude
+inventory contents, ownership and unique identities. Undo and redo compare
+both the block ID and state before changing a cell.
 
 ---
 

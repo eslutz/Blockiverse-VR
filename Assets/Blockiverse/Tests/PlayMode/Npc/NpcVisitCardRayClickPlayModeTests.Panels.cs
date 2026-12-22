@@ -187,15 +187,49 @@ namespace Blockiverse.Tests.PlayMode
             var error = Find<ErrorDialogController>();
             var head = left.Head;
             var origin = left.Rig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
-            yield return Until(() => sync.VisibleNpcs.Any(n => n.Kind == NpcKind.Nell), () => "Nell at camp");
-            var nell = sync.VisibleNpcs.First(n => n.Kind == NpcKind.Nell);
+            // A network snapshot can precede the first Addressables completion and
+            // its cell is the destination of a moving presenter. Aim at the live
+            // resident that the player sees, after tracking has rearmed.
+            var presenter = Find<NpcWorldPresenter>();
+            NpcContactBody body = null;
+            yield return Until(() =>
+            {
+                body = presenter.GetComponentsInChildren<NpcContactBody>()
+                    .FirstOrDefault(n => n.View.Kind == NpcKind.Nell && n.View.Id != 0);
+                return body != null && left.Rig.CanUseHand(Role.Left) && !left.Rig.LocomotionSuppressed;
+            }, () => "Nell's rendered contact body at camp and a rearmed left ray");
+            var nell = body.View;
             left.Resident = right.Resident = nell;
-            var at = nell.InteractionCell;
-            var location = new Vector3(at.X + .5f, at.Y + .96f, at.Z + .5f);
+            // The shelter marker can be occupied. Start the visual check on
+            // nearby walkable ground facing the resident, as a visitor would.
+            var manager = Find<CreativeWorldManager>();
+            var nav = new NpcNavigation(manager.World, manager.Registry);
+            var occupied = sync.VisibleNpcs.Select(n => n.Feet).ToHashSet();
+            var feet = (from distance in new[] { 2, 1 }
+                from direction in new[] { Vector3Int.back, Vector3Int.left, Vector3Int.right, Vector3Int.forward }
+                let at = NpcNavigation.Offset(nell.InteractionCell, direction.x * distance, 0, direction.z * distance)
+                where nav.Walkable(at) && !occupied.Contains(at) &&
+                    NpcReach.CanInteract(manager.World, manager.Registry, at, nell.InteractionCell)
+                select at).First();
+            origin.MoveCameraToWorldLocation(new Vector3(feet.X + .5f, feet.Y + 1.6f, feet.Z + .5f));
+            var toward = new Vector3(nell.InteractionCell.X - feet.X, 0, nell.InteractionCell.Z - feet.Z);
+            origin.RotateAroundCameraUsingOriginUp(Vector3.SignedAngle(
+                Vector3.ProjectOnPlane(head.forward, Vector3.up), toward, Vector3.up));
+            BlockiverseRigPlacement.NotifyRelocation(left.Rig.transform);
+            yield return Until(() => left.Rig.CanUseHand(Role.Left) && !left.Rig.LocomotionSuppressed,
+                () => "tracking at the visit approach");
+            Physics.SyncTransforms();
+            var capsule = body.GetComponent<CapsuleCollider>();
+            var location = capsule.bounds.center;
             var from = head.position - Vector3.up * .34f;
             yield return Aim(left, from, (location - from).normalized);
             var aim = bridge.ReadAim(Role.Left);
-            Assert.That(aim.Decision.Trigger, Is.EqualTo(UseVerb.Visit), $"Target {aim.Context.Actor?.Kind} {aim.Decision.Hint}");
+            left.Ray.TryGetCurrent3DRaycastHit(out var contact);
+            Assert.That(aim.Decision.Trigger, Is.EqualTo(UseVerb.Visit),
+                $"Target {aim.Context.Actor?.Kind} {aim.Decision.Hint}. Ray from {from} to {location}, " +
+                $"current resident {capsule.bounds.center} ({body.View.InteractionCell}), physical hit {contact.collider} " +
+                $"at {contact.point}, resolved {aim.HitPoint}, tracked {left.Rig.CanUseHand(Role.Left)}, " +
+                $"suppressed {left.Rig.LocomotionSuppressed}, head {head.position}.");
             Assert.That(aim.Context.Actor?.Id, Is.EqualTo(nell.Id));
             left.Cursor = GameObject.Find("Left pointer hit");
             Assert.That(aim.HitPoint.HasValue, Is.True);
@@ -342,9 +376,10 @@ namespace Blockiverse.Tests.PlayMode
             };
             menu.SetSaveList(saves);
             Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Bay"));
-            var second = saved.Root.Q<Button>("bv-save-2");
+            yield return Until(() => saved.Root.Q<Button>("bv-save-2") != null, () => "virtualized list layout");
             menu.SetSaveList(saves);
-            Assert.That(saved.Root.Q<Button>("bv-save-2"), Is.SameAs(second));
+            yield return Until(() => saved.Root.Q<Button>("bv-save-2") != null, () => "refreshed row");
+            var second = saved.Root.Q<Button>("bv-save-2");
             yield return PointAt(right, saved, saved.Root.Q<Button>("bv-delete"));
             Press(right.Trigger);
             yield return null;
@@ -355,6 +390,27 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.That(menu.Router.HasModal, Is.False, "A press on Bay cannot request deletion of Land.");
+
+            var list = saved.Root.Q<ListView>("bv-save-list");
+            var many = saves.Concat(Enumerable.Range(2, 198).Select(i =>
+                new WorldSaveSummary("Camp " + i, i.ToString(), "creative", "normal", 1,
+                    now.AddHours(-i), now, i.ToString()))).ToArray();
+            menu.SetSaveList(many);
+            yield return Until(() => list.Q<Button>("bv-save-1") != null &&
+                list.Q<ScrollView>().verticalScroller.highValue > 0f, () => "large picker layout");
+            yield return PointAt(right, saved, list.Q<Button>("bv-save-1"));
+            Press(right.Trigger);
+            yield return null;
+            yield return null;
+            list.ScrollToItem(199);
+            yield return Until(() => list.Q<Button>("bv-save-200") != null &&
+                list.Q<Button>("bv-save-1") == null, () => "recycled save rows");
+            Release(right.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(menu.PendingLoadSave?.SlotId, Is.EqualTo("b"), "Scrolling under a held trigger cannot select another world.");
+            yield return PointAndClick(left, saved, list.Q<Button>("bv-save-200"));
+            Assert.That(menu.PendingLoadSave?.SlotId, Is.EqualTo("199"));
             yield return PointAndClick(right, saved, "bv-delete");
             Assert.That(menu.Router.HasModal, Is.True);
             menu.DispatchAction(MenuActions.ConfirmCancel);

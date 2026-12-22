@@ -31,7 +31,7 @@ namespace Blockiverse.UI
         const string StackKey = "ui.common.stack";
         const string StatusConfirmedClassName = "hs-status--confirmed";
         const string StatusRefusedClassName = "hs-status--refused";
-        const float StationScanIntervalSeconds = 0.5f;
+        internal const float StationScanIntervalSeconds = 0.5f;
 
         enum StatusTone
         {
@@ -77,6 +77,8 @@ namespace Blockiverse.UI
         BlockiverseItemIconLibrary iconLibrary;
         float nextStationScanTime;
         CraftingStationSet lastScannedStations;
+        int lastStationRevision;
+        BlockPosition? lastRecipeOrigin;
 
         string statusText = string.Empty;
         StatusTone statusTone = StatusTone.Neutral;
@@ -196,7 +198,7 @@ namespace Blockiverse.UI
             if (repairButton != null) repairButton.clicked += Repair;
             if (closeButton != null) closeButton.clicked += CloseScreen;
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -217,7 +219,7 @@ namespace Blockiverse.UI
                 list.makeItem = null;
             }
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
@@ -299,12 +301,16 @@ namespace Blockiverse.UI
             else
             {
                 Camera head = BlockiverseWorldPresentation.ResolveLocalViewer(worldManager);
-                Transform origin = head != null ? head.transform : transform;
-                stations = StationProximity.ScanNearby(worldManager.World, CreativeInteractionController.ToBlockPosition(origin.position));
+                Transform scanOrigin = head != null ? head.transform : transform;
+                stations = StationProximity.ScanNearby(worldManager.World, CreativeInteractionController.ToBlockPosition(scanOrigin.position));
             }
-            if (stations.Equals(availableStations))
+            int revision = survivalSync != null ? survivalSync.StationRevision : 0;
+            var recipeOrigin = survivalSync != null ? survivalSync.RecipeOrigin : null;
+            if (stations.Equals(availableStations) && revision == lastStationRevision && recipeOrigin == lastRecipeOrigin)
                 return;
 
+            lastRecipeOrigin = recipeOrigin;
+            lastStationRevision = revision;
             lastScannedStations = stations;
             SetAvailableStations(stations);
         }
@@ -377,6 +383,11 @@ namespace Blockiverse.UI
             return result;
         }
 
+        static string FailureText(SurvivalCommandResult command) =>
+            command.CraftingFailureReason == CraftingFailureReason.None
+                ? AimText.Refused(command.FailureReason)
+                : BlockiverseLocalization.DisplayName(command.CraftingFailureReason);
+
         CraftingResult TryCraftAuthoritative(CraftingRecipe recipe)
         {
             SurvivalCommandResult command = survivalSync.TrySubmitCraft(recipe.Output.ItemId, EffectiveStationFor(recipe), out bool sentToHost);
@@ -394,7 +405,7 @@ namespace Blockiverse.UI
                     UiText.Format(
                         CannotCraftKey,
                         itemRegistry.Get(recipe.Output.ItemId).Name,
-                        BlockiverseLocalization.DisplayName(command.CraftingFailureReason)),
+                        FailureText(command)),
                     StatusTone.Refused);
             Refresh();
             if (!sentToHost)
@@ -403,9 +414,10 @@ namespace Blockiverse.UI
             if (command.Accepted)
                 CraftingChanged?.Invoke();
 
-            return acceptedOrPending
-                ? CraftingResult.Success()
-                : CraftingResult.Failure(command.CraftingFailureReason, recipe.Output.ItemId);
+            if (acceptedOrPending) return CraftingResult.Success();
+            var reason = command.CraftingFailureReason;
+            return CraftingResult.Failure(reason == CraftingFailureReason.None
+                ? CraftingFailureReason.CommandRejected : reason, recipe.Output.ItemId);
         }
 
         public bool TryRepairHeldTool(int toolSlotIndex = -1)
@@ -428,7 +440,7 @@ namespace Blockiverse.UI
                     SetStatus(
                         UiText.Format(
                             CannotRepairKey,
-                            BlockiverseLocalization.DisplayName(command.FailureReason)),
+                            FailureText(command)),
                         StatusTone.Refused);
                 Refresh();
                 if (!sentToHost)
@@ -532,9 +544,7 @@ namespace Blockiverse.UI
             }
             else
             {
-                string reason = result.CraftingFailureReason != CraftingFailureReason.None
-                    ? BlockiverseLocalization.DisplayName(result.CraftingFailureReason)
-                    : BlockiverseLocalization.DisplayName(result.FailureReason);
+                string reason = FailureText(result);
                 SetStatus(craft ? UiText.Format(CannotCraftKey, itemRegistry.Get(pendingOutput).Name, reason)
                     : UiText.Format(CannotRepairKey, reason), StatusTone.Refused);
             }

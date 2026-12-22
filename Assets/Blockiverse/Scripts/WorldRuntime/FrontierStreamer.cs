@@ -30,6 +30,19 @@ namespace Blockiverse.Gameplay
         readonly BlockPosition[] single = new BlockPosition[1];
         Task<VoxelWorld> job;
         int jobX, jobZ;
+        readonly List<(int x, int z)> centers = new();
+        readonly Dictionary<(int x, int z), int> demand = new();
+        readonly List<(int x, int z, int distance)> ordered = new();
+        readonly Queue<(int x, int z)> retire = new();
+        const int RetirePerUpdate = 2;
+        public const float IdleGraceSeconds = 5f;
+        float idle;
+        int next, previousRadius = -1;
+        public int DemandRebuilds { get; private set; }
+        static readonly Unity.Profiling.ProfilerMarker DemandMarker = new("Blockiverse.Frontier.Demand");
+        static readonly Unity.Profiling.ProfilerMarker AdoptMarker = new("Blockiverse.Frontier.Adopt");
+        static readonly Unity.Profiling.ProfilerMarker BuildMarker = new("Blockiverse.Frontier.Generate");
+        static readonly Unity.Profiling.ProfilerMarker ReleaseMarker = new("Blockiverse.Frontier.Release");
 
         public FrontierStreamer(VoxelWorld world, int seed)
         {
@@ -68,22 +81,40 @@ namespace Blockiverse.Gameplay
 
         /// <summary>As <see cref="Update(BlockPosition)"/>, keeping the frontier loaded around every
         /// focus: a host keeps each player's area so it can validate their edits.</summary>
-        public int Update(IReadOnlyList<BlockPosition> foci)
+        public int Update(IReadOnlyList<BlockPosition> foci, float elapsed = 0)
         {
+            bool empty = foci == null || foci.Count == 0;
+            idle = empty ? idle + Math.Max(0, elapsed) : 0;
             int loaded = 0;
+            if (!empty || idle >= IdleGraceSeconds)
+            {
+                if (Changed(foci)) RefreshDemand(foci);
+                for (int n = 0; n < RetirePerUpdate && retire.Count > 0; n++)
+                {
+                    var column = retire.Dequeue();
+                    Drop(column.x, column.z);
+                }
+            }
             if (job != null && job.IsCompleted)
             {
                 var done = job;
                 job = null;
-                if (done.Status == TaskStatus.RanToCompletion) { Adopt(done.Result, jobX, jobZ); loaded++; }
-                else BlockiverseLog.Warning(BlockiverseLogCategory.General, $"Frontier column {jobX},{jobZ} failed: {done.Exception?.GetBaseException().Message}");
+                if (done.Status != TaskStatus.RanToCompletion)
+                {
+                    BlockiverseLog.Warning(BlockiverseLogCategory.General,
+                        $"Frontier column {jobX},{jobZ} failed: {done.Exception?.GetBaseException().Message}");
+                    previousRadius = -1;
+                }
+                else if (demand.ContainsKey((jobX, jobZ)) && !world.IsFrontierColumnLoaded(jobX, jobZ))
+                {
+                    Adopt(done.Result, jobX, jobZ);
+                    loaded++;
+                }
             }
-            if (foci == null || foci.Count == 0) return loaded;
-
-            Unload(foci, ViewChunks + Hysteresis);
-
-            if (job == null && Nearest(foci, out int cx, out int cz))
+            while (!empty && job == null && next < ordered.Count)
             {
+                var (cx, cz, _) = ordered[next++];
+                if (world.IsFrontierColumnLoaded(cx, cz)) continue;
                 jobX = cx;
                 jobZ = cz;
                 job = Task.Run(() => Build(cx, cz));
@@ -91,11 +122,67 @@ namespace Blockiverse.Gameplay
             return loaded;
         }
 
+        bool Changed(IReadOnlyList<BlockPosition> foci)
+        {
+            if (ViewChunks != previousRadius || centers.Count != (foci?.Count ?? 0)) return true;
+            for (int i = 0; i < centers.Count; i++)
+                if (centers[i] != (FloorDiv(foci[i].X, Edge), FloorDiv(foci[i].Z, Edge))) return true;
+            return false;
+        }
+
+        void RefreshDemand(IReadOnlyList<BlockPosition> foci)
+        {
+            using var scope = DemandMarker.Auto();
+            DemandRebuilds++;
+            previousRadius = ViewChunks;
+            centers.Clear();
+            demand.Clear();
+            ordered.Clear();
+            retire.Clear();
+            next = 0;
+            int r = ViewChunks;
+            for (int i = 0; i < (foci?.Count ?? 0); i++)
+            {
+                int fx = FloorDiv(foci[i].X, Edge), fz = FloorDiv(foci[i].Z, Edge);
+                centers.Add((fx, fz));
+                for (int dz = -r; dz <= r; dz++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int d = dx * dx + dz * dz;
+                    if (d > r * r || !Allows(fx + dx, fz + dz)) continue;
+                    var key = (fx + dx, fz + dz);
+                    if (!demand.TryGetValue(key, out int old) || old > d) demand[key] = d;
+                }
+            }
+            foreach (var pair in demand)
+                if (!world.IsFrontierColumnLoaded(pair.Key.x, pair.Key.z))
+                    ordered.Add((pair.Key.x, pair.Key.z, pair.Value));
+            ordered.Sort((a, b) => a.distance.CompareTo(b.distance));
+            foreach (var (x, z) in world.FrontierColumns())
+            {
+                bool near = false;
+                foreach (var focus in centers)
+                    if (Math.Abs(x - focus.x) <= r + Hysteresis && Math.Abs(z - focus.z) <= r + Hysteresis)
+                    {
+                        near = true;
+                        break;
+                    }
+                if (!near) retire.Enqueue((x, z));
+            }
+        }
+
         /// <summary>Loads a column on the calling thread. For tests and arrival points.</summary>
         public void LoadNow(int chunkX, int chunkZ)
         {
             if (!Allows(chunkX, chunkZ) || world.IsFrontierColumnLoaded(chunkX, chunkZ)) return;
-            if (job != null && jobX == chunkX && jobZ == chunkZ) job.Wait();
+            previousRadius = -1;
+            if (job != null && jobX == chunkX && jobZ == chunkZ)
+            {
+                var active = job;
+                job = null;
+                Adopt(active.GetAwaiter().GetResult(), chunkX, chunkZ);
+                return;
+            }
             Adopt(Build(chunkX, chunkZ), chunkX, chunkZ);
         }
 
@@ -110,6 +197,7 @@ namespace Blockiverse.Gameplay
 
         public void UnloadAll()
         {
+            previousRadius = -1;
             job?.Wait();
             job = null;
             scratch.Clear();
@@ -120,6 +208,7 @@ namespace Blockiverse.Gameplay
 
         VoxelWorld Build(int chunkX, int chunkZ)
         {
+            using var scope = BuildMarker.Auto();
             var column = new VoxelWorld(new WorldBounds(1, world.Bounds.Height, 1), Edge, world.Seed, world.TerrainRevision);
             column.LoadFrontierColumn(chunkX, chunkZ);
             generator.Generate(column, chunkX, chunkZ);
@@ -128,6 +217,7 @@ namespace Blockiverse.Gameplay
 
         void Adopt(VoxelWorld column, int chunkX, int chunkZ)
         {
+            using var scope = AdoptMarker.Auto();
             if (world.IsFrontierColumnLoaded(chunkX, chunkZ)) return;
             world.AdoptFrontierColumn(column, chunkX, chunkZ);
             world.ReapplyChanges(chunkX, chunkZ);
@@ -136,45 +226,8 @@ namespace Blockiverse.Gameplay
 
         void Drop(int chunkX, int chunkZ)
         {
+            using var scope = ReleaseMarker.Auto();
             if (world.UnloadFrontierColumn(chunkX, chunkZ)) ColumnUnloaded?.Invoke(chunkX, chunkZ);
-        }
-
-        void Unload(IReadOnlyList<BlockPosition> foci, int keep)
-        {
-            if (!world.HasFrontier) return;
-            scratch.Clear();
-            foreach (var (x, z) in world.FrontierColumns())
-            {
-                bool near = false;
-                foreach (var focus in foci)
-                    near |= Math.Abs(x - FloorDiv(focus.X, Edge)) <= keep && Math.Abs(z - FloorDiv(focus.Z, Edge)) <= keep;
-                if (!near) scratch.Add((x, z));
-            }
-            foreach (var (x, z) in scratch) Drop(x, z);
-            scratch.Clear();
-        }
-
-        // The missing column nearest to any focus, in a round view.
-        bool Nearest(IReadOnlyList<BlockPosition> foci, out int bestX, out int bestZ)
-        {
-            int r = ViewChunks, best = int.MaxValue;
-            bestX = bestZ = 0;
-            foreach (var focus in foci)
-            {
-                int fx = FloorDiv(focus.X, Edge), fz = FloorDiv(focus.Z, Edge);
-                for (int dz = -r; dz <= r; dz++)
-                for (int dx = -r; dx <= r; dx++)
-                {
-                    int d = dx * dx + dz * dz;
-                    if (d >= best || d > r * r) continue;
-                    int x = fx + dx, z = fz + dz;
-                    if (!Allows(x, z) || world.IsFrontierColumnLoaded(x, z)) continue;
-                    best = d;
-                    bestX = x;
-                    bestZ = z;
-                }
-            }
-            return best != int.MaxValue;
         }
 
         static int FloorDiv(int value, int size) => value >= 0 ? value / size : -((-value + size - 1) / size);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -264,6 +265,47 @@ namespace Blockiverse.Tests.PlayMode
 
                 heightReset.ResetHeight();
                 Assert.That(origin.CameraYOffset, Is.EqualTo(BlockiverseComfortSettings.FixedStandingEyeHeight).Within(0.01f));
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+            }
+        }
+
+        [TestCase(0.8f)]
+        [TestCase(1.1f)]
+        [TestCase(1.7f)]
+        [TestCase(2.1f)]
+        public void ResetAndPostureChangesDoNotAccumulateOffsets(float trackedHeight)
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            try
+            {
+                origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                var reset = rigObject.AddComponent<BlockiverseHeightReset>();
+                reset.Configure(origin, settings);
+                origin.Camera.transform.localPosition = Vector3.zero;
+                reset.ResetHeight();
+                origin.Camera.transform.localPosition = Vector3.up * trackedHeight;
+                foreach (bool real in new[] { true, false })
+                {
+                    settings.RealPlayerHeightEnabled = real;
+                    float standing = real ? trackedHeight : BlockiverseComfortSettings.FixedStandingEyeHeight;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        reset.UpdateStance(false, false, false, 1f);
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(standing).Within(.001f));
+                        reset.UpdateStance(true, false, false, 1f);
+                        reset.ResetHeight();
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(Mathf.Min(.8f, standing)).Within(.001f));
+                        reset.UpdateStance(false, true, false, 1f);
+                        reset.ResetHeight();
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(Mathf.Min(.82f, standing)).Within(.001f));
+                        reset.UpdateStance(true, false, true, 1f);
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(standing).Within(.001f));
+                    }
+                }
             }
             finally
             {
@@ -895,6 +937,141 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DeferredFeedbackKeepsTheOriginatingHandAndExpiresOnInterruption()
+        {
+            var root = CreateXrOrigin(out _);
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                var settings = root.AddComponent<BlockiverseFeedbackSettings>();
+                settings.HapticIntensity = .5f;
+                var impulses = new List<BlockiverseControllerRole>();
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var child = new GameObject(hand.ToString());
+                    child.transform.SetParent(root.transform, false);
+                    var haptic = child.AddComponent<BlockiverseControllerHaptics>();
+                    haptic.Configure(hand);
+                    haptic.ImpulseRequested += pattern =>
+                    {
+                        if (Mathf.Approximately(pattern.Amplitude, .3f)) impulses.Add(hand);
+                    };
+                }
+                var ui = root.AddComponent<BlockiverseInteractionHaptics>();
+                ui.ConfigureFeedbackSettings(settings);
+                yield return null;
+                InvokePrivate(rig, "ResolveControllerHaptics");
+                rig.SetPreviewHand(BlockiverseControllerRole.Right);
+                InvokePrivate(ui, "RememberEdit", 1u);
+                rig.SetPreviewHand(BlockiverseControllerRole.Left);
+                InvokePrivate(ui, "RememberEdit", 2u);
+                ui.PlayUiClick();
+                var broken = new Blockiverse.Voxel.BlockChange(default, Blockiverse.Voxel.BlockRegistry.LooseLoam,
+                    Blockiverse.Voxel.BlockRegistry.Air);
+                InvokePrivate(ui, "OnEditFeedback", 2u, true, broken);
+                InvokePrivate(ui, "OnEditFeedback", 1u, true, broken);
+                InvokePrivate(ui, "OnEditFeedback", 1u, true, broken);
+                InvokePrivate(ui, "RememberEdit", 3u);
+                InvokePrivate(ui, "OnEditFeedback", 3u, false, broken);
+                InvokePrivate(ui, "RememberEdit", 4u);
+                rig.SetSessionAvailability(true, false, true);
+                rig.SetSessionAvailability(true, true, true);
+                yield return null;
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.False);
+                InvokePrivate(ui, "OnEditFeedback", 4u, true, broken);
+                Assert.That(impulses, Is.EqualTo(new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right }));
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+                DestroyRigImmediate(root);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DelayedCraftAndRepairFeedbackFollowTheSubmittingTrackedHand()
+        {
+            var root = CreateXrOrigin(out _);
+            var actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var left = InputSystem.AddDevice<XRController>();
+            var right = InputSystem.AddDevice<XRController>();
+            try
+            {
+                InputSystem.SetDeviceUsage(left, CommonUsages.LeftHand);
+                InputSystem.SetDeviceUsage(right, CommonUsages.RightHand);
+                BlockiverseRuntimeState.SetRouterState(false, false);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.enabled = false;
+                var impulses = new List<(BlockiverseControllerRole, BlockiverseHapticPattern)>();
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var child = new GameObject(hand.ToString());
+                    child.transform.SetParent(root.transform, false);
+                    child.AddComponent<BlockiverseControllerAnchor>().Configure(hand);
+                    var haptic = child.AddComponent<BlockiverseControllerHaptics>();
+                    haptic.Configure(hand);
+                    haptic.ImpulseRequested += pattern => impulses.Add((hand, pattern));
+                }
+
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var ui = root.AddComponent<BlockiverseInteractionHaptics>();
+                sync.CommandFeedback += (result, _) => ui.PlayCraftResult(result.Accepted);
+                Press(left.isTracked);
+                Press(right.isTracked);
+                Set(left.trackingState, 3);
+                Set(right.trackingState, 3);
+                yield return null;
+                yield return null;
+
+                Press(pad.leftTrigger);
+                yield return null;
+                Assert.That(rig.UiFeedbackHand, Is.EqualTo(BlockiverseControllerRole.Left));
+                InvokePrivate(ui, "RememberCommand", 1u, SurvivalCommandKind.CraftRecipe);
+                InvokePrivate(ui, "RememberCommand", 3u, SurvivalCommandKind.CraftRecipe);
+                Release(pad.leftTrigger);
+                Press(pad.rightTrigger);
+                yield return null;
+                Assert.That(rig.UiFeedbackHand, Is.EqualTo(BlockiverseControllerRole.Right));
+                InvokePrivate(ui, "RememberCommand", 2u, SurvivalCommandKind.RepairTool);
+                Release(pad.rightTrigger);
+                yield return null;
+                impulses.Clear();
+                void Reply(SurvivalCommandResult result) =>
+                    InvokePrivate(sync, "RaiseCommandFeedback", result, default(Blockiverse.Voxel.BlockPosition));
+                Reply(SurvivalCommandResult.Reject(SurvivalCommandKind.RepairTool,
+                    SurvivalCommandFailureReason.RepairRejected, 2));
+                Reply(SurvivalCommandResult.Accept(SurvivalCommandKind.CraftRecipe, 1));
+                Assert.That(sync.FeedbackRequestId, Is.Zero);
+                Set(left.trackingState, 2);
+                yield return null;
+                Set(left.trackingState, 3);
+                yield return null;
+                Assert.That(rig.CanUseHand(BlockiverseControllerRole.Left), Is.True);
+                Reply(SurvivalCommandResult.Accept(SurvivalCommandKind.CraftRecipe, 3));
+                ui.PlayUiTick();
+                Assert.That(impulses, Is.EqualTo(new[]
+                {
+                    (BlockiverseControllerRole.Right, BlockiverseHapticPattern.CraftFail),
+                    (BlockiverseControllerRole.Left, BlockiverseHapticPattern.CraftSuccess),
+                    (BlockiverseControllerRole.Right, BlockiverseHapticPattern.UiTick)
+                }));
+            }
+            finally
+            {
+                DestroyRigImmediate(root);
+                Object.DestroyImmediate(actions);
+                InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(left);
+                InputSystem.RemoveDevice(right);
+                BlockiverseRuntimeState.Reset();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TeleportSnapAndUiRespectOneHapticIntensityAndOnlyTheChosenController()
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);
@@ -1265,9 +1442,24 @@ namespace Blockiverse.Tests.PlayMode
                 rig.LocomotionSuppressed = false;
                 yield return null;
                 Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
+                int arrivals = 0;
+                teleport.locomotionEnded += _ =>
+                {
+                    arrivals++;
+                    // Gravity may queue a constrained move immediately after
+                    // XRI places the origin, with no physics tick in between.
+                    transformer.QueueTransformation(new XROriginMovement { motion = Vector3.down * .01f });
+                };
                 Assert.That(teleport.QueueTeleportRequest(destination), Is.True);
-                yield return null;
-                Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f));
+                // The provider queues a transformation which XRI's body transformer
+                // applies in its own update. Check both delivery and absence of drift.
+                for (int i = 0; i < 2; ++i)
+                    yield return null;
+                Assert.That(arrivals, Is.EqualTo(1));
+                Assert.That(teleport.positionTransformation.targetPosition, Is.EqualTo(destination.destinationPosition));
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f),
+                    $"provider={teleport.locomotionState}, move={rig.CanUseHand(rig.ActiveMoveHand)}, " +
+                    $"suspended={rig.InputSuspended}, suppressed={rig.LocomotionSuppressed}");
 
                 settings.SingleControllerHand = BlockiverseControllerRole.Right;
                 settings.SingleControllerEnabled = true;
@@ -1464,6 +1656,92 @@ namespace Blockiverse.Tests.PlayMode
             poseDriver.enabled = false;
             Object.DestroyImmediate(cameraObject);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LosingTrackingDisarmsXriMoveUntilStickAndTriggerAreReleased()
+        {
+            var rigObject = CreateXrOrigin(out XROrigin origin);
+            var actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var controller = InputSystem.AddDevice<XRController>();
+            try
+            {
+                InputSystem.SetDeviceUsage(controller, CommonUsages.LeftHand);
+                var left = new GameObject("Move controller");
+                left.transform.SetParent(rigObject.transform, false);
+                left.AddComponent<BlockiverseControllerAnchor>().Configure(BlockiverseControllerRole.Left);
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                Press(controller.isTracked);
+                Set(controller.trackingState, 3);
+                yield return null;
+                yield return null;
+                foreach (bool single in new[] { false, true })
+                {
+                    settings.SingleControllerHand = BlockiverseControllerRole.Left;
+                    settings.SingleControllerEnabled = single;
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+                    Press(pad.leftTrigger);
+                    Set(controller.trackingState, 2);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Set(controller.trackingState, 3);
+                    yield return null;
+                    Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Release(pad.leftTrigger);
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+
+                    // The move hand disappears and reports zero only while the
+                    // session is suspended. Reconnect on the first gameplay frame.
+                    rig.SetSessionAvailability(true, false, true);
+                    Set(controller.trackingState, 0);
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    rig.SetSessionAvailability(true, true, true);
+                    yield return null;
+                    Assert.That(rig.InputSuspended, Is.False);
+                    if (!single)
+                        Assert.That(rig.CanUseHand(BlockiverseControllerRole.Right), Is.True);
+                    Set(pad.leftStick, Vector2.up);
+                    Set(controller.trackingState, 3);
+                    yield return null;
+                    Assert.That(rig.CanUseHand(BlockiverseControllerRole.Left), Is.False);
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+                }
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+                InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(controller);
+                BlockiverseRuntimeState.Reset();
+            }
         }
 
         [UnityTest]
@@ -1836,11 +2114,6 @@ namespace Blockiverse.Tests.PlayMode
                 InputActionType.PassThrough,
                 "<Gamepad>/leftStick",
                 expectedControlLayout: "Vector2");
-            leftHand.AddAction(
-                BlockiverseInputActionNames.Turn,
-                InputActionType.PassThrough,
-                "<Gamepad>/leftStick",
-                expectedControlLayout: "Vector2");
             leftHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/leftTrigger");
             leftHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<Gamepad>/leftTrigger");
             leftHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/leftShoulder");
@@ -1854,11 +2127,6 @@ namespace Blockiverse.Tests.PlayMode
             InputActionMap rightHand = actions.AddActionMap(BlockiverseInputActionNames.RightHandMap);
             rightHand.AddAction(
                 BlockiverseInputActionNames.Move,
-                InputActionType.PassThrough,
-                "<Gamepad>/rightStick",
-                expectedControlLayout: "Vector2");
-            rightHand.AddAction(
-                BlockiverseInputActionNames.Turn,
                 InputActionType.PassThrough,
                 "<Gamepad>/rightStick",
                 expectedControlLayout: "Vector2");

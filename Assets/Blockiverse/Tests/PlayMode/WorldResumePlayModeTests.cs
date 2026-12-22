@@ -71,8 +71,8 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(root, Is.Not.EqualTo(Application.persistentDataPath));
             string path = Path.Combine(root, "Saves", "Remote shore.vxlworld");
             Assert.That(Directory.Exists(path), Is.False);
-            var generated = WorldSaveGeneration.GenerateNewWorld(WorldPresetIds.FlatBuilder, 513, 112, 192);
-            var support = new BlockPosition(87, WorldSaveGeneration.FlatBuilderGroundHeight + 1, 161);
+            var generated = WorldSaveGeneration.GenerateNewWorld(WorldPresetIds.SurvivalTerrain, 513, 112, 192);
+            var support = new BlockPosition(87, generated.World.Bounds.Height - 10, 161);
             generated.World.SetBlock(support, BlockRegistry.Graystone);
             var state = new SavedPlayerState
             {
@@ -81,7 +81,7 @@ namespace Blockiverse.Tests.PlayMode
                 Health = 94, Hunger = 100, Thirst = 100, Stamina = 100
             };
             new WorldSaveService().Save(path, "Remote shore", generated.World,
-                gameMode: "survival", worldPreset: WorldPresetIds.FlatBuilder,
+                gameMode: "survival", worldPreset: WorldPresetIds.SurvivalTerrain,
                 extras: new WorldSaveExtras { PlayerState = state });
             try
             {

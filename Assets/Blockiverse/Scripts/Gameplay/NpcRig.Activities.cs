@@ -16,7 +16,7 @@ namespace Blockiverse.Gameplay
         {
             if (action < NpcAction.Eat) return;
             float ease = Mathf.SmoothStep(0, 1, age * 3.6f);
-            float stride = walking ? Mathf.Sin(time * 9.6f) : 0;
+            float stride = walking ? Mathf.Sin(posingTravel ? stridePhase : time * 9.6f) : 0;
             switch (action)
             {
                 case NpcAction.Eat:

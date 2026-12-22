@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Blockiverse.Core;
 
 namespace Blockiverse.Server
 {
@@ -237,6 +238,9 @@ namespace Blockiverse.Server
         // Cross-setting rules that no individual parser can see.
         static void ValidateCombination(BlockiverseServerOptions options, List<string> problems)
         {
+            if (!WorldPresetIds.Supports(options.WorldPreset, options.GameMode))
+                problems.Add("world.preset flat_builder requires world.gamemode creative.");
+
             if (options.RequireSecret && string.IsNullOrWhiteSpace(options.Secret))
             {
                 problems.Add(

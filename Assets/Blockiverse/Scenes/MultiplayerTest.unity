@@ -152,6 +152,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8cfa68dcc6134fb7b7ed4184e1542c77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.Gameplay::Blockiverse.Gameplay.CreativeWorldManager
+  streamFrontier: 1
   textureSet: grove
   initializeDefaultWorldOnAwake: 1
   survivalSyncForLoot: {fileID: 370030342}
@@ -505,10 +506,10 @@ MonoBehaviour:
   m_EnableGamepadInput: 0
   m_EnableJoystickInput: 0
   m_PointAction: {fileID: 0}
-  m_LeftClickAction: {fileID: 11400000, guid: 6c3010da7a31044f2b3087a694aa9c5a, type: 2}
+  m_LeftClickAction: {fileID: 0}
   m_MiddleClickAction: {fileID: 0}
   m_RightClickAction: {fileID: 0}
-  m_ScrollWheelAction: {fileID: 11400000, guid: 2eb8f5a703de4419a962bbfabe645425, type: 2}
+  m_ScrollWheelAction: {fileID: 0}
   m_NavigateAction: {fileID: 0}
   m_SubmitAction: {fileID: 0}
   m_CancelAction: {fileID: 0}

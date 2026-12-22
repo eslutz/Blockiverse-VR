@@ -24,7 +24,6 @@ namespace Blockiverse.VR
         const float DefaultContinuousMoveSpeed = 1.8f;
 
 
-        const float CrouchCameraDropMetersPerSecond = 3.0f;
         const float DefaultSnapTurnDegrees = 45.0f;
         const float DefaultContinuousTurnSpeed = 60.0f;
         const float DefaultJumpHeightMeters = 1.3f;
@@ -57,7 +56,6 @@ namespace Blockiverse.VR
         [SerializeField] CharacterController characterController;
         BlockiverseGaitCycle wiredGaitCycle;
         BlockiversePlayerBodyManipulator playerBodyManipulator;
-        float appliedCrouchCameraDrop;
         [SerializeField] BlockiverseComfortSettings comfortSettings;
         [SerializeField] BlockiverseHeightReset heightReset;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
@@ -124,7 +122,7 @@ namespace Blockiverse.VR
         public TeleportationProvider TeleportationProvider => teleportationProvider;
 
         internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
-            isActiveAndEnabled && !LocomotionSuppressed && !creativeFlightLocomotionActive &&
+            isActiveAndEnabled && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
             (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld || BeltAvailable) &&
             settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
 
@@ -155,24 +153,9 @@ namespace Blockiverse.VR
         public BlockiverseControllerRole ActiveTurnHand => GetTurnHand();
         public float MoveInputMagnitude => MoveInput.magnitude;
 
-        // The raw stick vector, not just its length. The shore-climb assist needs a heading to
-        // know which column to look at, and it only ever fires while the player is actively
-        // pushing toward the bank.
-        public Vector2 MoveInput
-        {
-            get
-            {
-                if (!CanUseHand(GetMoveHand()))
-                    return Vector2.zero;
-                if (SingleControllerEnabled)
-                    return singleMove.manualValue;
+        // XRI and the shore-climb assist consume the same tracking-filtered sample.
+        public Vector2 MoveInput => CanDrive(GetMoveHand()) ? moveInput.manualValue : Vector2.zero;
 
-                string mapName = GetControllerMapName(GetMoveHand());
-                return TryFindAction(mapName, BlockiverseInputActionNames.Move, out InputAction moveAction)
-                    ? moveAction.ReadValue<Vector2>()
-                    : Vector2.zero;
-            }
-        }
         public bool LocomotionSuppressed
         {
             get => locomotionSuppressed || InputSuspended;
@@ -183,7 +166,12 @@ namespace Blockiverse.VR
 
                 locomotionSuppressed = value;
                 if (value)
+                {
                     CancelPendingTeleport();
+                    moveInput.manualValue = turnInput.manualValue = Vector2.zero;
+                }
+                else
+                    leftNeedsRelease = rightNeedsRelease = true;
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
@@ -284,8 +272,11 @@ namespace Blockiverse.VR
             EnableHeadPoseDriver();
         }
 
+        bool runtimeReadersEnabled;
+
         public void RepairRuntimeTracking()
         {
+            runtimeReadersEnabled = true;
             EnsureHeadPoseDriver();
             EnsureControllerPoseDrivers();
             RemoveStaleControllerRayOrigins();
@@ -447,6 +438,7 @@ namespace Blockiverse.VR
             RefreshCachedActions();
             if (WaitingForInput())
                 return;
+            UpdateHandEligibility();
             UpdateStickInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
@@ -487,6 +479,12 @@ namespace Blockiverse.VR
                 return;
             }
 
+            if (cachedActionAsset != null)
+            {
+                // A held input cannot transfer to a newly selected role or hand.
+                leftNeedsRelease = rightNeedsRelease = true;
+                CancelPendingTeleport();
+            }
             ResetControllerState();
             cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
@@ -503,76 +501,20 @@ namespace Blockiverse.VR
             TryFindAction(turnMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
             TryFindAction(moveMap, BlockiverseInputActionNames.Sprint, out cachedSprintAction);
             TryFindAction(turnMap, BlockiverseInputActionNames.PrimaryButton, out cachedPrimaryAction);
-            TryFindAction(turnMap, BlockiverseInputActionNames.Move, out cachedStickAction);
         }
 
-        // Crouch has to be physically real: shrink the collision capsule so the player fits a
-        // one-block opening, and lower the view by the same amount so it reads as crouching.
-        // Without this the crouch toggle changed only block-placement rules and looked broken.
+        // Swimming and flight use the same control for descent, without changing posture.
         void ApplyCrouchState()
         {
-            // While swimming OR flying, crouch is the descend input and nothing else: shrinking the
-            // capsule and dropping the camera would move the VIEW for an input that is supposed to
-            // move the BODY.
-            //
-            // Flight was missing from this guard, and Eric found it on device — descending in
-            // creative flight also crouched him, so releasing the button stood him back up and
-            // shifted his view every time he stopped descending. The ruleset carve-out
-            // (voxel_survival_ruleset.md §5.6) names only swimming, but it states its reason:
-            // crouch's height change is suppressed "because its only meaning there is 'go down'".
-            // Airborne, that reason holds exactly as well, so this follows the rule's principle
-            // rather than contradicting its letter.
-            //
-            // Known trade, made deliberately: IsFlightActive is a persistent mode, not a descent,
-            // so this also removes crouch while merely hovering — you cannot shrink the capsule to
-            // fit a gap mid-flight. That costs a rare manoeuvre; leaving it in costs a view shift
-            // on every descent.
-            bool crouching = CrouchActive && !SwimLocomotionActive && !CreativeFlightLocomotionActive;
-            bool realHeight = comfortSettings != null && comfortSettings.RealPlayerHeightEnabled;
-
-            if (playerBodyManipulator != null)
-            {
-                playerBodyManipulator.Crouching = crouching;
-                // Picked up live so the settings toggle applies without a restart.
-                playerBodyManipulator.UseRealPlayerHeight = realHeight;
-            }
-
-            XROrigin origin = GetComponent<XROrigin>();
-            Transform cameraOffset = origin != null && origin.CameraFloorOffsetObject != null
-                ? origin.CameraFloorOffsetObject.transform
-                : null;
-            if (cameraOffset == null)
-                return;
-
-            float standingHeight = playerBodyManipulator != null
-                ? playerBodyManipulator.StandingCapsuleHeightMeters
-                : BlockiversePlayerBodyManipulator.DefaultStandingCapsuleHeight;
-            float crouchHeight = playerBodyManipulator != null
-                ? playerBodyManipulator.CrouchCapsuleHeightMeters
-                : BlockiversePlayerBodyManipulator.DefaultCrouchCapsuleHeight;
-            float targetDrop = crouching ? Mathf.Max(0.0f, standingHeight - crouchHeight) : 0.0f;
-            if (Sitting && origin.Camera != null)
-                targetDrop = Mathf.Clamp(origin.CameraInOriginSpaceHeight + appliedCrouchCameraDrop - .82f, 0, 1.4f);
-
-            if (Mathf.Approximately(targetDrop, appliedCrouchCameraDrop))
-                return;
-
-            // Ease the view change; an instant vertical jump is uncomfortable in VR.
-            float smoothed = Mathf.MoveTowards(
-                appliedCrouchCameraDrop,
-                targetDrop,
-                Mathf.Max(0.01f, Time.deltaTime) * CrouchCameraDropMetersPerSecond);
-
-            Vector3 localPosition = cameraOffset.localPosition;
-            localPosition.y += appliedCrouchCameraDrop - smoothed;
-            cameraOffset.localPosition = localPosition;
-            appliedCrouchCameraDrop = smoothed;
+            if (heightReset != null)
+                heightReset.UpdateStance(crouchToggled, Sitting, SwimLocomotionActive ||
+                    CreativeFlightLocomotionActive, Time.deltaTime);
         }
 
         void UpdateMenu()
         {
             if ((SingleControllerEnabled && UiHand != BlockiverseControllerRole.Left) ||
-                !IsTrackedOrUnconfigured(BlockiverseControllerRole.Left))
+                !CanUseHand(BlockiverseControllerRole.Left))
                 return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
                 menuPressed?.Invoke();
@@ -674,11 +616,6 @@ namespace Blockiverse.VR
 
             if (origin != null && origin.CameraFloorOffsetObject != null)
                 return origin.CameraFloorOffsetObject.transform;
-
-            Transform cameraOffset = transform.Find("Camera Offset");
-
-            if (cameraOffset != null)
-                return cameraOffset;
 
             Camera camera = origin != null && origin.Camera != null
                 ? origin.Camera
@@ -810,7 +747,7 @@ namespace Blockiverse.VR
             if (heightReset == null)
                 heightReset = gameObject.AddComponent<BlockiverseHeightReset>();
 
-            heightReset.Configure(origin, comfortSettings);
+            heightReset.Configure(origin, comfortSettings, playerBodyManipulator);
 
             ConfigureXriLocomotionProviders();
         }
@@ -890,13 +827,6 @@ namespace Blockiverse.VR
 
         void ConfigureXriProviderInputs()
         {
-            if (SingleControllerEnabled)
-            {
-                ConfigureSingleControllerProviders();
-                BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
-                return;
-            }
-
             if (continuousMoveProvider != null)
             {
                 BlockiverseControllerRole moveHand = GetMoveHand();
@@ -921,12 +851,23 @@ namespace Blockiverse.VR
                     moveHand == BlockiverseControllerRole.Right && hasRightMove
                         ? rightMove
                         : null);
+                // The serialized reference still owns the binding. XRI's runtime bypass
+                // supplies the same eligible sample in both controller configurations.
+                continuousMoveProvider.leftHandMoveInput.bypass =
+                    moveHand == BlockiverseControllerRole.Left ? moveInput : null;
+                continuousMoveProvider.rightHandMoveInput.bypass =
+                    moveHand == BlockiverseControllerRole.Right ? moveInput : null;
             }
 
-            ConfigureTurning();
-
-            if (jumpProvider != null)
-                jumpProvider.jumpInput = jump;
+            // Prefab authoring also calls Configure and ConfigureLocomotion.
+            // Keep its XRI readers and embedded action IDs intact until runtime
+            // repair installs the per-rig manual turn and jump gates.
+            if (runtimeReadersEnabled)
+            {
+                ConfigureTurning();
+                if (jumpProvider != null)
+                    jumpProvider.jumpInput = jump;
+            }
 
             BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
         }
@@ -1110,7 +1051,7 @@ namespace Blockiverse.VR
             return (LayerMask)(GetVoxelTargetingLayerMask().value | passableMask);
         }
 
-        public const float BodyRadiusMeters = 0.3f;
+        public const float BodyRadiusMeters = Blockiverse.Voxel.PlayerCapsule.Radius;
 
         public static void ConfigureCharacterController(CharacterController controller)
         {

@@ -37,6 +37,7 @@ namespace Blockiverse.Networking
         // The sub-tick remainder belongs to this timeline only. Derive the displayed
         // phase from ticks on each frame to avoid accumulating a float error all day.
         double tickAccumulator;
+        double replicaLead;
         long totalElapsedTicks;
         float startNormalizedOffset = DefaultStartNormalizedTime;
         float initialPhase;
@@ -70,6 +71,7 @@ namespace Blockiverse.Networking
         public float NormalizedTime => normalizedTime;
         public float TimeScale => timeScale;
         public long TotalElapsedTicks => totalElapsedTicks;
+        internal uint ControlRevision { get; private set; }
 
         float ElapsedPhase
         {
@@ -95,6 +97,7 @@ namespace Blockiverse.Networking
             initialScale = float.IsFinite(timeScale) ? Mathf.Max(0, timeScale) : 1f;
             configured = true;
             totalElapsedTicks = 0;
+            replicaLead = 0;
             tickAccumulator = 0;
             normalizedTime = startNormalizedOffset = initialPhase;
             this.timeScale = initialScale;
@@ -114,6 +117,7 @@ namespace Blockiverse.Networking
         {
             EnsureConfigured();
             totalElapsedTicks = Math.Max(0L, ticks);
+            replicaLead = 0;
             tickAccumulator = 0;
             normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
         }
@@ -126,13 +130,28 @@ namespace Blockiverse.Networking
             EnsureConfigured();
             normalizedTime = Normalize(value);
             startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
+            ControlRevision++;
         }
 
         public void SetTimeScale(float value)
         {
             EnsureConfigured();
-            if (float.IsFinite(value))
-                timeScale = Mathf.Max(0.0f, value);
+            if (!float.IsFinite(value))
+                return;
+            timeScale = Mathf.Max(0.0f, value);
+            ControlRevision++;
+        }
+
+        // A phase is meaningful at its source tick. Late arrival must not reset the
+        // initial configuration used by ResetForWorld or replay simulation ticks.
+        internal void ApplyHostControls(float phase, float scale, long effectiveTick)
+        {
+            EnsureConfigured();
+            timeScale = scale;
+            double ticksPerDay = (double)dayLengthSeconds * WorldConstants.TicksPerSecond;
+            double advance = scale == 0 ? 0 : (totalElapsedTicks - effectiveTick) / ticksPerDay;
+            normalizedTime = Normalize((float)(phase + advance));
+            startNormalizedOffset = Normalize(normalizedTime - ElapsedPhase);
         }
 
         public void Tick(float deltaSeconds)
@@ -152,11 +171,32 @@ namespace Blockiverse.Networking
                 return;
 
             double ticks = tickAccumulator + (double)deltaSeconds * timeScale * WorldConstants.TicksPerSecond;
+            if (replicaLead > 0)
+            {
+                double held = Math.Min(replicaLead, ticks);
+                ticks -= held;
+                replicaLead -= held;
+            }
             if (ticks > int.MaxValue || totalElapsedTicks >= long.MaxValue - (long)ticks)
                 return;
 
             int elapsed = (int)ticks;
             tickAccumulator = ticks - elapsed;
+            AdvanceTimeline(elapsed);
+        }
+
+        // A periodic correction is not a load. Emit missed ticks through the normal
+        // simulation event. If slightly ahead, wait for the host instead of running
+        // growth, fluid and survival ticks a second time after a rewind.
+        internal void FollowHostTicks(int difference)
+        {
+            replicaLead = Math.Max(0, -difference);
+            tickAccumulator = 0;
+            AdvanceTimeline(Math.Max(0, difference));
+        }
+
+        void AdvanceTimeline(int elapsed)
+        {
             totalElapsedTicks += elapsed;
             normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
             if (elapsed > 0)

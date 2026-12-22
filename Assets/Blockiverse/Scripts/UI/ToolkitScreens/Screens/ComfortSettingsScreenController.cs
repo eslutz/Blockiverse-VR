@@ -4,7 +4,6 @@ using Blockiverse.Gameplay;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 using UnityEngine.UIElements;
 using Role = Blockiverse.Core.BlockiverseControllerRole;
 
@@ -34,7 +33,7 @@ namespace Blockiverse.UI
         int textureIndex;
 
         public override string ScreenId => MenuActions.SettingsScreen;
-        public string SelectedToken => BlockiverseTexturePackPreferences.Token;
+        public string SelectedToken => MenuController != null ? MenuController.SelectedTexture : BlockiverseTexturePackPreferences.Token;
         public int RegisteredElementCallbackCount { get; private set; }
         public void ConfigureSettings(BlockiverseComfortSettings settings) => comfort = settings;
         public void ConfigureFeedbackSettings(BlockiverseFeedbackSettings settings) => mix = settings;
@@ -68,14 +67,12 @@ namespace Blockiverse.UI
             var memories = ExtraButton(close.parent, "memories", "pref-tab");
             close.PlaceInFront(memories);
 #endif
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            ExtraButton(buttons["reduce"].parent, "debug", "pref-choice");
-#endif
+            if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                ExtraButton(buttons["reduce"].parent, "debug", "pref-choice");
             Localize();
             return true;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || (DEBUG && BLOCKIVERSE_PRIVATE_DIALOGUE)
         Button ExtraButton(VisualElement parent, string key, string style)
         {
             var name = "bv-setting-" + key;
@@ -90,7 +87,6 @@ namespace Blockiverse.UI
             buttons[key] = button;
             return button;
         }
-#endif
 
         protected override void OnRegisterCallbacks()
         {
@@ -102,12 +98,12 @@ namespace Blockiverse.UI
                 field?.RegisterValueChangedCallback(OnSlider);
             RegisteredElementCallbackCount = buttons.Count + sliders.Count;
             EnableSliderFeedback();
-            LocalizationSettings.SelectedLocaleChanged += OnLocale;
+            GameTextTable.Ready += OnLocale;
         }
 
         protected override void OnUnregisterCallbacks()
         {
-            LocalizationSettings.SelectedLocaleChanged -= OnLocale;
+            GameTextTable.Ready -= OnLocale;
             foreach (var button in buttons.Values)
                 if (button != null) button.UnregisterCallback<ClickEvent>(OnButton);
             foreach (var field in sliders.Values)
@@ -163,12 +159,7 @@ namespace Blockiverse.UI
 
         void ReadTextures()
         {
-            textures.Clear();
-            foreach (var id in BlockTextureSetIds.MenuOptions)
-                textures.Add((id, UiText.Get("ui.value.canonical." + id)));
-            BlockiverseTexturePackLibrary.EnsurePackRootExists();
-            foreach (var pack in BlockiverseTexturePackLibrary.Installed())
-                textures.Add((pack.Token, pack.Manifest.displayName));
+            TextureCatalog.Populate(textures);
             string requested = SelectedToken;
             textureIndex = textures.FindIndex(pair => pair.token == requested);
             // A temporary fallback must never be saved merely by visiting Settings.
@@ -254,9 +245,9 @@ namespace Blockiverse.UI
                     break;
                 case "swing": c.SwingEnabled = !c.SwingEnabled; break;
                 case "dark": c.DarkJournal = !c.DarkJournal; break;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                case "debug": c.DebugOverlayEnabled = !c.DebugOverlayEnabled; break;
-#endif
+                case "debug" when BlockiverseComfortSettings.DebugOverlayAvailable:
+                    c.DebugOverlayEnabled = !c.DebugOverlayEnabled;
+                    break;
             }
         }
 
@@ -334,10 +325,9 @@ namespace Blockiverse.UI
             values["swing"].text = OnOff(c.SwingEnabled);
             SetSlider("size", c.UiScale);
             values["dark"].text = OnOff(c.DarkJournal);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            buttons["debug"].text = UiText.Get("ui.aim.pair", ("name", Text("debug")),
-                ("detail", OnOff(c.DebugOverlayEnabled)));
-#endif
+            if (BlockiverseComfortSettings.DebugOverlayAvailable)
+                buttons["debug"].text = UiText.Get("ui.aim.pair", ("name", Text("debug")),
+                    ("detail", OnOff(c.DebugOverlayEnabled)));
         }
     }
 }
