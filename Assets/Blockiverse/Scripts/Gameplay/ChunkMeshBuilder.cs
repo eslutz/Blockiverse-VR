@@ -840,8 +840,7 @@ namespace Blockiverse.Gameplay
         readonly VoxelWorld world;
         readonly VoxelSkyLightMap skyLight;
         readonly VoxelEmitterIndex emitters;
-        readonly HashSet<ChunkCoordinate> dirtyChunks = new();
-        readonly Queue<ChunkCoordinate> arrival = new();
+        readonly ChunkWorkQueue dirtyChunks = new();
         readonly List<ChunkCoordinate> drainSnapshot = new();
 
         public ChunkRebuildQueue(VoxelWorld world, VoxelSkyLightMap skyLight = null, VoxelEmitterIndex emitters = null)
@@ -865,20 +864,14 @@ namespace Blockiverse.Gameplay
 
         void OnFlowLevelChanged(BlockPosition p) => MarkBox(p, 1, p.Y, p.Y + 1, 1);
 
-        public void MarkDirty(ChunkCoordinate chunk)
-        {
-            if (dirtyChunks.Add(chunk)) arrival.Enqueue(chunk);
-        }
+        public void MarkDirty(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk);
+        internal void MarkInitial(ChunkCoordinate chunk) => dirtyChunks.Enqueue(chunk, prioritize: true);
+        internal bool HasInitialMeshes => dirtyChunks.HasPriority;
 
         // Drops a single chunk from the dirty set without rebuilding it. The eager spawn-region
         // bake uses this to claim its chunks so the later incremental drain does not rebuild them
         // again. Returns true if the chunk was queued.
-        public bool ClearDirty(ChunkCoordinate chunk)
-        {
-            bool removed = dirtyChunks.Remove(chunk);
-            if (dirtyChunks.Count == 0) arrival.Clear();
-            return removed;
-        }
+        public bool ClearDirty(ChunkCoordinate chunk) => dirtyChunks.Remove(chunk);
 
         public IReadOnlyCollection<ChunkCoordinate> DrainDirtyChunks()
         {
@@ -907,13 +900,8 @@ namespace Blockiverse.Gameplay
             if (dirtyChunks.Count == 0 || maxCount <= 0)
                 return 0;
 
-            // HashSet slot reuse can keep putting a hot cell ahead of older edits.
-            while (destination.Count < maxCount && arrival.Count != 0)
-            {
-                var chunk = arrival.Dequeue();
-                if (dirtyChunks.Remove(chunk)) destination.Add(chunk);
-            }
-            if (dirtyChunks.Count == 0) arrival.Clear();
+            while (destination.Count < maxCount && dirtyChunks.Count > 0)
+                destination.Add(dirtyChunks.Dequeue());
             return destination.Count;
         }
 
