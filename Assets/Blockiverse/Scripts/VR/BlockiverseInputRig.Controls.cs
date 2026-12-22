@@ -68,8 +68,9 @@ namespace Blockiverse.VR
 
         public void BeginWorld()
         {
-            actingHand = BlockiverseDominantHandResolver.TryResolveSystemDominantHand(out var system)
-                ? system : Role.Right;
+            // Startup has already resolved the local preference and saved
+            // overrides. The first successful world interaction can change it.
+            actingHand = GetTurnHand();
             uiFeedbackHand = ActingHand;
             leftPress = rightPress = default;
             ResetControllerState();
