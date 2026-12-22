@@ -12,6 +12,44 @@ namespace Blockiverse.Tests.Networking.PlayMode
 {
     public sealed partial class MultiplayerSessionPlayModeTests
     {
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator LanAndDirectStartupRecoverAnInterruptedFirstSaveBeforeSelectingTheWorld()
+        {
+            yield return LoadMultiplayerTestScene();
+            var host = Object.FindAnyObjectByType<BlockiverseNetworkSession>();
+            var home = CreateCreativeWorldManager("Interrupted first save");
+            ConfigureSurvivalSync(host, ConfigureChunkSync(host, home), home);
+            foreach (bool background in new[] { true, false })
+            {
+                string path = CreateTempSavePath();
+                var persistence = ConfigurePersistence(host, home, path);
+                host.Configure(CreateTestNetworkConfig(NextPort()));
+                var service = new WorldSaveService
+                {
+                    TransactionBoundary = step =>
+                    {
+                        if (step == "publish manifest.json")
+                            throw new System.IO.IOException("Interrupt before commit");
+                    }
+                };
+                Assert.Throws<System.IO.IOException>(() => service.Save(path, "unfinished",
+                    new VoxelWorld(new WorldBounds(256, 128, 256), 16, 555)));
+                bool started = false;
+                if (background)
+                    yield return persistence.StartLanHost(new WorldTransitionCoordinator(), success => started = success);
+                else
+                    started = host.StartHost();
+                Assert.That(started, Is.True, persistence.LastFailureReason);
+                Assert.That(persistence.LastHostLoadAttempted, Is.False);
+                Assert.That(home.World.Seed, Is.EqualTo(6401));
+                host.StopSession();
+                yield return WaitFor(() => !host.NetworkManager.IsListening, "Host did not shut down.");
+                Assert.That(new WorldSaveService().Load(path).Success, Is.True, persistence.LastFailureReason);
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator LateJoinAndResyncRestoreSimulationAtTheBlockSequence()
         {
