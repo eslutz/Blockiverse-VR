@@ -96,6 +96,17 @@ namespace Blockiverse.Tests.EditMode
             guide.SetVisible(true, true);
             Assert.That(body.childCount, Is.EqualTo(1));
             Assert.That(body[0].name, Is.EqualTo(hand == BlockiverseControllerRole.Left ? "bv-left-guide" : "bv-right-guide"));
+            var letters = body[0].Query<Label>(className: "guide-letter").ToList();
+            Assert.That(letters.Count, Is.EqualTo(2));
+            bool left = hand == BlockiverseControllerRole.Left;
+            var upper = letters.Find(l => l.text == (left ? "Y" : "B"));
+            var lower = letters.Find(l => l.text == (left ? "X" : "A"));
+            Assert.That(upper, Is.Not.Null);
+            Assert.That(lower, Is.Not.Null);
+            Assert.That(upper.style.top.value.value, Is.LessThan(lower.style.top.value.value));
+            // In the player's view both face buttons sit inward of the stick.
+            float inward = left ? 1 : -1;
+            Assert.That((upper.style.left.value.value - lower.style.left.value.value) * inward, Is.Positive);
             Assert.That(root.Q<Button>("bv-tips").text, Is.Not.Empty);
             guide.SetVisible(false, false);
             settings.SingleControllerEnabled = false;

@@ -157,22 +157,29 @@ namespace Blockiverse.UI
         // index trigger and inner grip. These are passive shapes, not UI buttons.
         sealed class TouchDrawing : VisualElement
         {
+            // Right-hand face in player view. Mirror once for the left, including
+            // both the printed letters and their discs. The stick sits outboard.
+            static readonly Vector2 Stick = new(111, 70);
+            static readonly Vector2 Upper = new(46, 86);
+            static readonly Vector2 Lower = new(76, 125);
+            static readonly Vector2 SystemButton = new(125, 130);
             readonly bool left;
+
             public TouchDrawing(bool leftHand)
             {
                 left = leftHand;
                 pickingMode = PickingMode.Ignore;
                 AddToClassList("guide-controller");
                 generateVisualContent += DrawController;
-                Letter(ControllerScheme.Upper, 126, 71);
-                Letter(ControllerScheme.Lower, 105, 119);
+                Letter(ControllerScheme.Upper, Upper);
+                Letter(ControllerScheme.Lower, Lower);
             }
 
             Vector2 P(float x, float y) => new(left ? 182 - x : x, y);
 
-            void Letter(ControllerControl control, int x, int y)
+            void Letter(ControllerControl control, Vector2 centre)
             {
-                var at = P(x, y);
+                var at = P(centre.x, centre.y);
                 var letter = new Label(Face(left ? Role.Left : Role.Right, control)) { pickingMode = PickingMode.Ignore };
                 letter.AddToClassList("guide-letter");
                 letter.style.left = at.x - 20;
@@ -208,16 +215,21 @@ namespace Blockiverse.UI
                 pen.BezierCurveTo(P(29, 159), P(44, 213), P(60, 221));
                 pen.LineTo(P(70, 164));
                 Fill(accent);
-                Disc(90, 97, 75, shell);
-                Disc(90, 97, 68, ink);
-                Disc(57, 76, 28, Color.gray);
-                Disc(57, 76, 21, ink);
-                Disc(126, 71, 21, shell);
-                Disc(105, 119, 21, shell);
+                Disc(new Vector2(90, 97), 75, shell);
+                Disc(new Vector2(90, 97), 68, ink);
+                Disc(Stick, 28, Color.gray);
+                Disc(Stick, 21, ink);
+                Disc(Upper, 21, shell);
+                Disc(Lower, 21, shell);
+                Disc(SystemButton, 14, left ? shell : Color.gray);
                 if (!left) return;
-                Disc(57, 130, 14, shell);
                 pen.BeginPath();
-                for (int y = 125; y <= 135; y += 5) { pen.MoveTo(P(51, y)); pen.LineTo(P(63, y)); }
+                for (int offset = -5; offset <= 5; offset += 5)
+                {
+                    float y = SystemButton.y + offset;
+                    pen.MoveTo(P(SystemButton.x - 6, y));
+                    pen.LineTo(P(SystemButton.x + 6, y));
+                }
                 pen.Stroke();
 
                 void Fill(Color colour)
@@ -227,10 +239,10 @@ namespace Blockiverse.UI
                     pen.Fill();
                     pen.Stroke();
                 }
-                void Disc(int x, int y, int r, Color colour)
+                void Disc(Vector2 centre, int r, Color colour)
                 {
                     pen.BeginPath();
-                    pen.Arc(P(x, y), r, Angle.Degrees(0), Angle.Degrees(360));
+                    pen.Arc(P(centre.x, centre.y), r, Angle.Degrees(0), Angle.Degrees(360));
                     Fill(colour);
                 }
             }
