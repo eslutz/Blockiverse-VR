@@ -15,6 +15,7 @@ namespace Blockiverse.Gameplay
             public AudioSource source;
             public NpcAsset<AudioClip> asset;
             public int actor;
+            public bool warning;
             public BlockiverseAudioCategory category;
             public float gain;
             public bool Busy => asset != null || source != null && source.isPlaying;
@@ -127,7 +128,16 @@ namespace Blockiverse.Gameplay
             if (slot == voices.Length)
             {
                 if (!urgent) return;
-                slot = view.Id & 1;
+                // Unity protects higher-priority voices under global pressure.
+                // Apply the same ordering inside this local six-source pool.
+                int weakest = -1;
+                for (int i = 0; i < voices.Length; i++)
+                {
+                    if (voices[i].warning || voices[i].source.priority <= weakest) continue;
+                    weakest = voices[i].source.priority;
+                    slot = i;
+                }
+                if (slot == voices.Length) return;
             }
 
             int look = cue == Cue.Work ? NextWorkTake(kind) :
@@ -136,10 +146,11 @@ namespace Blockiverse.Gameplay
             Release(ref emitter);
             emitter.asset = new NpcAsset<AudioClip>(Recording(view.Kind, view.Action, look));
             emitter.actor = view.Id;
+            emitter.warning = urgent;
             emitter.category = category;
             emitter.gain = cue switch
             {
-                Cue.Warning => .86f,
+                Cue.Warning => .95f,
                 Cue.Recoil => .47f,
                 Cue.Work => .32f,
                 Cue.Startle => .35f,
@@ -147,8 +158,8 @@ namespace Blockiverse.Gameplay
             };
             AudioSource voice = emitter.source;
             voice.transform.position = position;
-            voice.priority = urgent ? 64 : 155;
-            voice.maxDistance = urgent ? WarningRange : cue is Cue.Work or Cue.Startle ? WorkRange : CallRange;
+            BlockiverseAudioCuePlayer.ConfigureSpatial(voice, ReactionRange(view.Kind, view.Action), 1.5f,
+                urgent ? 16 : 155);
             voice.volume = volume * emitter.gain;
             voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
             BeginCue(ref emitter);
@@ -176,6 +187,7 @@ namespace Blockiverse.Gameplay
             emitter.asset?.Dispose();
             emitter.asset = null;
             emitter.actor = 0;
+            emitter.warning = false;
         }
 
         ref Emitter Voice(int slot)
@@ -187,10 +199,6 @@ namespace Blockiverse.Gameplay
                 node.transform.SetParent(transform, false);
                 var source = emitter.source = node.AddComponent<AudioSource>();
                 source.playOnAwake = false;
-                source.spatialBlend = 1;
-                source.dopplerLevel = 0;
-                source.rolloffMode = AudioRolloffMode.Linear;
-                source.minDistance = 1.5f;
             }
             return ref emitter;
         }
@@ -221,8 +229,7 @@ namespace Blockiverse.Gameplay
             emitter.gain = Mathf.Lerp(.18f, .46f, size);
             var voice = emitter.source;
             voice.transform.position = foot;
-            voice.priority = 185;
-            voice.maxDistance = FootfallRange;
+            BlockiverseAudioCuePlayer.ConfigureSpatial(voice, FootfallRange, 1.5f, 185);
             voice.volume = volume * emitter.gain;
             voice.pitch = Mathf.Lerp(1.61f, 1.03f, size) + ((int)(Time.time * 23) % 5 - 2) * .033f;
             voice.clip = clip;
@@ -243,6 +250,7 @@ namespace Blockiverse.Gameplay
 
         void Update()
         {
+            bool warning = false;
             for (int i = 0; i < voices.Length; i++)
             {
                 ref var v = ref voices[i];
@@ -250,12 +258,15 @@ namespace Blockiverse.Gameplay
                 v.source.volume = Gain(v.category) * v.gain;
                 if (v.asset != null && v.source.clip == null) BeginCue(ref v);
                 else if (!v.source.isPlaying && !AudioListener.pause) Release(ref v);
+                warning |= v.warning && v.source.clip != null && v.source.volume > 0f;
             }
+            if (settings != null) settings.SetCreatureWarning(warning);
         }
 
         void OnDisable()
         {
             for (int i = 0; i < voices.Length; i++) Release(ref voices[i]);
+            if (settings != null) settings.SetCreatureWarning(false);
         }
 
         void OnDestroy()

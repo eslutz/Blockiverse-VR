@@ -195,12 +195,7 @@ namespace Blockiverse.Gameplay
                     dialogue = emitter.AddComponent<AudioSource>();
                     dialogue.playOnAwake = false;
                     dialogue.ignoreListenerPause = true;
-                    dialogue.spatialBlend = 1;
-                    dialogue.dopplerLevel = 0;
-                    dialogue.rolloffMode = AudioRolloffMode.Linear;
-                    dialogue.minDistance = 2.7f;
-                    dialogue.maxDistance = 10;
-                    dialogue.priority = 25;
+                    BlockiverseAudioCuePlayer.ConfigureSpatial(dialogue, 10f, 2.7f, 25);
                 }
                 dialogue.transform.position = actor.rig.HeadPosition;
                 dialogue.volume = SpeechGain;
@@ -282,6 +277,8 @@ namespace Blockiverse.Gameplay
             {
                 dialogue.transform.position = head;
                 dialogue.volume = SpeechGain;
+                if (speechSettings != null)
+                    speechSettings.SetResidentSpeech(dialogue.isPlaying && dialogue.volume > 0f);
             }
         }
 
@@ -300,6 +297,7 @@ namespace Blockiverse.Gameplay
             speechText = null;
             if (dialogue != null)
             {
+                if (speechSettings != null) speechSettings.SetResidentSpeech(false);
                 dialogue.Stop();
                 dialogue.clip = null;
             }

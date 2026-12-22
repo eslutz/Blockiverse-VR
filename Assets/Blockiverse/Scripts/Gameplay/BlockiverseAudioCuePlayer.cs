@@ -882,10 +882,13 @@ namespace Blockiverse.Gameplay
         const float DefaultMaxDistanceMeters = 12.0f;
         public const float FootstepDistanceMeters = 8f;
 
-        static void ApplyAttenuation(AudioSource source, float maxDistance)
+        internal static void ConfigureSpatial(AudioSource source, float maxDistance, float minDistance = 1f,
+            int priority = 128)
         {
+            source.spatialBlend = 1f;
+            source.priority = priority;
             source.rolloffMode = AudioRolloffMode.Linear;
-            source.minDistance = 1.0f;
+            source.minDistance = minDistance;
             source.maxDistance = maxDistance;
             // Voxel worlds have no fast-moving sources; Doppler only smears cues.
             source.dopplerLevel = 0f;
@@ -931,7 +934,7 @@ namespace Blockiverse.Gameplay
             if (source.isPlaying)
                 source.Stop();
             source.transform.position = position;
-            ApplyAttenuation(source, MaxDistanceFor(cue));
+            ConfigureSpatial(source, MaxDistanceFor(cue));
             source.clip = clip;
             SetLevel(source, level);
             source.Play();
@@ -959,8 +962,7 @@ namespace Blockiverse.Gameplay
             for (int index = previous; index < desiredCount; index++)
             {
                 var source = CreateSource($"World Audio Source {index + 1:00}", WorldAudioRoot);
-                source.spatialBlend = 1f;
-                ApplyAttenuation(source, DefaultMaxDistanceMeters);
+                ConfigureSpatial(source, DefaultMaxDistanceMeters);
                 worldSpaceSources[index] = source;
             }
         }

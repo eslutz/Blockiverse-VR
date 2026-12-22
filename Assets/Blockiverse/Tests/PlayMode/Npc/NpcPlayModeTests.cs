@@ -126,6 +126,50 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator WarningPressureRetainsDirectionsAndPreemptsOnlyLowerPriorityVoices()
+        {
+            var owner = new GameObject("Field mix under pressure");
+            try
+            {
+                var settings = owner.AddComponent<BlockiverseFeedbackSettings>();
+                settings.NpcDialogueVolume = 0f;
+                settings.WorldVolume = .5f;
+                settings.MasterVolume = .8f;
+                var mix = owner.AddComponent<NpcSoundscape>();
+                NpcView View(int id, NpcAction action) =>
+                    new(id, NpcKind.SlateRattler, default, action, 0, 0, 10, 0, 0);
+                var axes = new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back,
+                    Vector3.up, Vector3.down };
+                for (int i = 0; i < axes.Length; i++)
+                    mix.React(View(i + 1, i < 4 ? NpcAction.Recoil : NpcAction.Telegraph), axes[i] * 3f);
+                var voices = owner.GetComponentsInChildren<AudioSource>();
+                Assert.That(voices.Length, Is.EqualTo(6));
+                CollectionAssert.AreEquivalent(axes.Select(axis => axis * 3f), voices.Select(s => s.transform.position));
+                var additional = new Vector3(1, 3, -2);
+                mix.React(View(7, NpcAction.Telegraph), additional);
+                var warnings = voices.Where(s => s.priority == 16).ToArray();
+                CollectionAssert.AreEquivalent(new[] { Vector3.up * 3f, Vector3.down * 3f, additional },
+                    warnings.Select(s => s.transform.position));
+                foreach (var source in warnings)
+                {
+                    Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                    Assert.That(source.maxDistance, Is.EqualTo(NpcSoundscape.WarningRange));
+                    Assert.That(source.minDistance, Is.EqualTo(1.5f));
+                    Assert.That(source.spatialBlend, Is.EqualTo(1f));
+                    Assert.That(source.dopplerLevel, Is.Zero);
+                    Assert.That(source.volume, Is.EqualTo(.8f * .5f * .8f * .95f).Within(.001f));
+                }
+                settings.WorldVolume = 0f;
+                yield return null;
+                Assert.That(voices.All(s => s.volume == 0f), Is.True);
+                Assert.That(settings.MasterVolume, Is.EqualTo(.8f));
+                mix.enabled = false;
+                Assert.That(voices.All(s => s.clip == null), Is.True);
+            }
+            finally { Object.Destroy(owner); }
+        }
+
+        [UnityTest]
         public IEnumerator WarningsAreBoundedSpatialCuesAndStopAtTheLightBoundary()
         {
             var host = new GameObject("Field mix test");
@@ -299,6 +343,11 @@ namespace Blockiverse.Tests.PlayMode
                 var greeting = source.clip;
                 Assert.That(source.spatialBlend, Is.EqualTo(1));
                 Assert.That(source.ignoreListenerPause, Is.True);
+                Assert.That(source.priority, Is.EqualTo(25));
+                Assert.That(source.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+                Assert.That(source.minDistance, Is.EqualTo(2.7f));
+                Assert.That(source.maxDistance, Is.EqualTo(10f));
+                Assert.That(source.dopplerLevel, Is.Zero);
                 // A recorded greeting must move beyond jaw amplitude even
                 // while the journal is open. Some CI players have no output.
                 if (source.isPlaying)

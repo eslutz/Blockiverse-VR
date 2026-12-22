@@ -139,8 +139,7 @@ namespace Blockiverse.Gameplay
             if (position.HasValue)
             {
                 source.transform.position = position.Value;
-                source.spatialBlend = 1f;
-                ApplyAttenuation(source, MaxDistanceFor(cue));
+                ConfigureSpatial(source, MaxDistanceFor(cue));
             }
             else
             {
@@ -296,8 +295,7 @@ namespace Blockiverse.Gameplay
             if (emberPop == null)
             {
                 emberPop = CreateSource("Emberflow pop", WorldAudioRoot);
-                emberPop.spatialBlend = 1f;
-                ApplyAttenuation(emberPop, MaxDistanceFor(BlockiverseAudioCue.EmberPop));
+                ConfigureSpatial(emberPop, MaxDistanceFor(BlockiverseAudioCue.EmberPop));
             }
             emberPopScale = scale;
             emberPop.transform.position = position;
@@ -313,8 +311,7 @@ namespace Blockiverse.Gameplay
             if (quench == null)
             {
                 quench = CreateSource("Emberflow quench", WorldAudioRoot);
-                quench.spatialBlend = 1f;
-                ApplyAttenuation(quench, MaxDistanceFor(BlockiverseAudioCue.Quench));
+                ConfigureSpatial(quench, MaxDistanceFor(BlockiverseAudioCue.Quench));
             }
             quench.transform.position = position;
             quench.clip = clip;
