@@ -11,6 +11,7 @@ using Blockiverse.Survival;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Compilation;
 using UnityEditor.EngineDiagnostics;
 
 namespace Blockiverse.Editor
@@ -79,9 +80,40 @@ namespace Blockiverse.Editor
                 throw new BuildFailedException("Disable Diagnostic Data Collection in the active Android build profile.");
         }
 
+        // Ask the active Unity compiler for the player compilation universe.
+        // The Editor targeting Android also defines UNITY_ANDROID, so require
+        // UNITY_EDITOR to be absent in the actual player assembly set.
+        public static int VerifyCompilerSymbols(IEnumerable<(string name, string[] defines)> assemblies, bool player)
+        {
+            var required = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "Blockiverse.Core", "Blockiverse.Networking", "Blockiverse.Gameplay", "Blockiverse.UI", "Blockiverse.VR"
+            };
+            int checkedCount = 0;
+            foreach (var (name, defines) in assemblies)
+            {
+                if (!name.StartsWith("Blockiverse.", StringComparison.Ordinal)) continue;
+                bool editor = defines.Contains("UNITY_EDITOR");
+                if (player ? editor || !defines.Contains("UNITY_ANDROID") : !editor)
+                    throw new BuildFailedException($"Unexpected compilation symbols in {name}.");
+                if (player && (name == "Blockiverse.Editor" || name.StartsWith("Blockiverse.Tests.", StringComparison.Ordinal)))
+                    throw new BuildFailedException($"Unexpected player assembly {name}.");
+                required.Remove(name);
+                checkedCount++;
+            }
+            if (required.Count > 0)
+                throw new BuildFailedException("Missing game assemblies: " + string.Join(", ", required));
+            return checkedCount;
+        }
+
         public void OnPreprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.Android) return;
+
+            int checkedCount = VerifyCompilerSymbols(
+                CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies)
+                    .Select(assembly => (assembly.name, assembly.defines)), player: true);
+            UnityEngine.Debug.Log($"Verified UNITY_ANDROID player symbols in {checkedCount} Blockiverse assemblies.");
 
             // Check again at the player boundary, including direct Editor builds.
             VerifyDiagnosticsDisabled(EngineDiagnosticsSettings.enabled);
