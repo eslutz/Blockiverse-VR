@@ -15,12 +15,13 @@ save and start fresh.
   terrain boundary keep both halves and player-placed leaves stay put for late
   joiners.
 - Hosts and guests see a loading screen while distant terrain builds. Wait
-  for the HUD before moving. Both players should stay connected during loading.
+  for loading to finish before moving. Both players should stay connected.
 - Partly used Spark Flares resume burning on load. Fluid simulation drops work
   for areas left behind. Snow, lightning, waterfalls and nearby light sources
   follow the loaded terrain.
-- The pointer dot follows the active hand and the target selected by the
-  trigger. Weather, danger, distance and blocked sight can interrupt a visit.
+- Each Touch controller can point, use and take. Check that the dot on each
+  hand follows the same target as its Trigger. Weather, danger, distance and
+  blocked sight can interrupt a visit.
 
 ## Repeatable desktop checks
 
@@ -89,7 +90,7 @@ client. Switching to the existing incremental mesh builder reduced that
 synchronous work to 0.71 and 0.70 seconds respectively. Total synchronous
 fresh host setup fell from 15.38 to 2.83 seconds. These were single
 instrumented editor runs. The rest of the meshes still have to finish
-before the HUD opens. Verify the host and guest both stay connected, pressing
+before play begins. Verify the host and guest both stay connected, pressing
 Menu cannot skip loading and stopping the session returns to the title.
 
 For a longer wet route, run the compiled voxel and fluid simulation under
@@ -138,10 +139,11 @@ two extra chunks. Both routes below move 14 chunks along X.
 3. Put a lamp across a diagonal corner and compare its light on return. Save
    beside a partly used Spark Flare outside the core. Resume without moving
    and wait for the remaining fuel to expire.
-4. Point at a resident's shoulder, a wall, a dropped item and a menu. Switch
-   right, left, then right, with the beam both on and off. Lose and regain
-   tracking and release teleport. Verify the dot and trigger agree. Check HUD
-   and journal placement at 85%, 100%, 135% and a custom scale.
+4. Point at a resident's shoulder, a wall, a dropped item and a menu with each
+   controller. Aim at two different targets, then alternate hands. Lose and
+   regain tracking and release teleport. Verify that each dot matches the
+   action on that hand. Open either wrist and the turn-stick fallback. Check
+   that the status band never intercepts the ray. Open Pack and the Journal.
 5. Start a visit, step away and block sight. Check early interruptions in a
    storm and near a threat. Record cases you could not trigger as untested.
    Repeat bed placement and guest reconnect with a second player when available.

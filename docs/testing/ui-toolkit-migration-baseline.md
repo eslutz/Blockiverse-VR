@@ -1,5 +1,11 @@
 # UI Toolkit Migration Baseline
 
+**Historical migration record.** The table and tests below describe the move
+from uGUI to UI Toolkit. The [current interaction rules](../rulesets/voxel_survival_menus.md)
+and [December amendment](../adr/0010-ui-toolkit-runtime-ui.md#amendment-2026-12-22-one-pointer-per-controller)
+replace the old HUD, placement and single-hand assumptions. Keep historical
+counts with their original revision.
+
 The reference state the UI Toolkit migration is measured against ([ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md),
 [migration matrix](../ui/menu-migration-matrix.md)).
 

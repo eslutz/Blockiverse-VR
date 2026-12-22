@@ -450,7 +450,7 @@ New worlds use terrain revision 1 with these chunk budgets, staggered conifer
 tiers, a local spawn surface and the original subsoil for that biome. The same
 terrain pass places the [settlements and paths](voxel_living_settlements_ruleset.md)
 before adding starter supplies. Start a fresh world with a population record
-and keep the host and clients on protocol 9.
+and keep the host and clients on protocol 10.
 
 | Biome | Trees / Chunk | Shrubs / Chunk | Ground Cover Chance | Primary Tree Variants | Signature Plants |
 |---|---:|---:|---:|---|---|

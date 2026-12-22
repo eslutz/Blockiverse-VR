@@ -56,7 +56,14 @@ position and a fixed widescreen field of view. Menu and gameplay sounds
 come from the game listener, mixed with the game’s daytime theme. The final
 3.6 seconds show the landscape artwork. The private review includes a shot
 list, file hash and decode checks. Compare the gameplay with the signed
-candidate before using this cut for release.
+build before reuse.
+
+For the interaction update, reject any shot that presents the retired HUD,
+grip chords or old conversation panel as current. Capture an unobstructed
+world view, a readable wrist menu, a visit and a controller hit on an
+ordinary signed build. Keep the private pilot, permission prompts, player
+identifiers and debug displays out of public media. Recheck the final
+screens at headset scale.
 
 ## Release comparison
 

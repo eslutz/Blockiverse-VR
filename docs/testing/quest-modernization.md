@@ -2,6 +2,11 @@
 
 December 2026 • Local review of the Unity game, Linux server and Android build.
 
+For the active controller, menu and packaging checks use the
+[paired walkthrough](paired-quest-walkthrough.md) and
+[interaction contract](../rulesets/voxel_survival_menus.md). The dated findings,
+controls, environment settings and screenshots below document earlier builds.
+
 Use this page to connect the changes to their checks and to the remaining GitHub
 work. [Environment and gait](environment-effects.md) has the replay instructions,
 measurements and limits for sound, motion and weather. [Editor tooling](meta-xr-simulator-and-mcp.md)
@@ -44,34 +49,20 @@ state, store submission and physical devices. Issues #337, #316, #320 and #340 w
 
 ## What a player can do
 
-1. Open **Comfort** and pick **Light** or **Dark**. Return to the world at another
-   time of day. The Field Journal palette is a saved preference. Try UI sizes
-   85%, 100% and 135%. At each size, check that the clock lines up with the
-   left edge of health and stamina, the whole panel sits to the left of all ten
-   hotbar slots, and a longer recipe keeps the same outer right margin.
-2. Open **Screens → Inventory**. Point at two different slots with the two
-   rays. Leave or cancel the last ray, then leave with the remaining ray.
-   The label follows whichever ray remains. Keyboard or controller focus can
-   also show a name. A page change or closing the screen clears the label.
-   Selection alone keeps the slot highlighted.
-3. Select a backpack stack and a hotbar destination, then **Swap**. Use **Hold**
-   to go back to the world with the selected item in the tool hand. **Use**
-   applies items such as a bandage when appropriate. **Drop One** releases one
-   item. With editing enabled, squeeze the tool grip near the drop or point
-   and use grip with trigger. Releasing and pressing again avoids using the
-   item on the same press that picked it up. Check a worn tool's current and
-   maximum durability. Drink from a flask with a lower-numbered slot empty.
-   The empty Water Flask stays in your hand. The same slot rule holds when
-   tilling dry soil consumes a Clean Water Flask.
-4. Pin a recipe, close Crafting and gather ingredients. The pin updates without
-   intercepting the ray. Replacing the pin leaves one recipe. Use a placed
-   container or station, transfer a particular stack, and close the screen
-   before removing the block. Another container cannot inherit its contents.
-5. To try a single controller, enable **Use One Controller** in Comfort and
-   select a hand. The other controller's usual dominance preference survives
-   switching modes. The [menu controls](../rulesets/voxel_survival_menus.md)
-   and [flight controls](../rulesets/voxel_creative_ruleset.md) cover the
-   grip combinations. Centre the stick when switching functions.
+1. Open **Settings → Play**. Try Light and Dark at each end of the UI scale.
+   Change the time of day and restart. Verify the choice stays put.
+2. Raise either wrist or click the turn stick. Point at each Belt row and
+   open Pack. Inspect a name and move a stack. Aim either controller at a
+   block. Grip mines, Trigger uses or places and physical Swing is optional.
+3. Call a drop with Grip or walk near it for automatic collection. The latter
+   keeps the selected item. Drink a flask and verify the empty flask stays
+   in the same slot. Repeat when tilling consumes clean water.
+4. Pin a recipe and check the wrist while gathering ingredients. Try a placed
+   crate, station and shared storage. Verify the selected stack and destination
+   before and after closing each panel.
+5. Select one-controller play on each side. Try the [menu controls](../rulesets/voxel_survival_menus.md)
+   and [flight controls](../rulesets/voxel_creative_ruleset.md). Centre the
+   stick before changing functions. A grip press always remains a world action.
 6. Place a Mirror Pane and face it within six metres. The nearest visible
    face shows the player's full body. A block body follows the tracked pose
    when the optional Horizon profile cannot load. The mirror shows one local
@@ -690,7 +681,7 @@ specific boundaries exercised in this checkout.
   store access lock. Revisit that product decision against the
   [recommended ownership check](https://developers.meta.com/vr/resources/vrc-quest-security-1/)
   before distribution.
-- Use matching protocol 6 builds for the client and server. The host checks
+- Use matching protocol 10 builds for the client and server. The host checks
   admission, reach, slots, stacks, operation limits and world state. The save
   reader bounds input before restoring it. Reconnect files use derived keys
   and migrate legacy identities. Treat old saves and bookmarks as private.

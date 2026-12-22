@@ -450,46 +450,30 @@ a separate 6 cm band on each side of the surface to avoid rapid submersion chang
 
 A teleport onto deep fluid starts at treading depth with no fall momentum.
 Keep the aim ring at the surface. Use the player's capsule height to place the
-torso sample 10 cm below the top, then apply the player's passive sinking
-setting. In the shallows or on a shelf use the supported floor. Reject a
+torso sample 10 cm below the top. In the shallows or on a shelf use the supported
+floor. Reject a
 blocked landing, a stale surface or a landing that puts the eyes within 6 cm
 of the water or lower. Walking off a ledge or falling into water still carries
 the normal entry momentum.
 
-**Swimming is negatively buoyant by default.** A player who is not actively swimming sinks:
-the surface is not a resting state, and treading water is an active act. Descent is a constant
-**velocity** target (never a spring, never an acceleration), so it cannot overshoot, bob, or build
-into a fall, and it stops at the bed. This deliberately inverts default-to-comfort guidance for one
-specific motion, so the escape hatch is first-class: the off switch is the accommodation (see
-Comfort below). The 0.35 m/s default is reasoned, not headset-validated. There is **no breath or
-drowning meter**: persisting one forces a save-schema bump that would hard-refuse every existing
-save, and the pre-release policy has no migrations.
+**Swimming uses neutral buoyancy.** Entry momentum decays toward zero.
+Releasing both vertical controls leaves the player at the resulting depth.
+There is no breath or drowning meter.
 
 | Verb | Input | Freshwater / brine | Emberflow |
 |---|---|---:|---:|
-| Sink, no input | — | 0.35 m/s | 0.20 m/s |
-| Descend | crouch held | 1.2 m/s | 0.6 m/s |
-| Rise | jump held | 1.0 m/s | 0.7 m/s |
+| Hold depth | No input after entry settles | 0 m/s | 0 m/s |
+| Descend | Down held | 1.2 m/s | 0.6 m/s |
+| Rise | Up held | 1.0 m/s | 0.7 m/s |
 | Horizontal | move stick | ×0.55 of walking | ×0.275 of walking |
 
-Emberflow is thicker in every direction: it sinks the player more slowly than water, but it
-does sink them. Combined with its heat damage (§5.4), a molten pool is survivable only if the
-player reacts within a second or two.
+Emberflow slows motion in every direction and deals heat damage (§5.4).
+Both locomotion modes support rise and descent. In water the face buttons
+control vertical movement. Crouch height and the grounded jump are suppressed.
 
-Neither swim input claims a new binding. Rise reuses jump, which is meaningless underwater;
-descend reuses crouch, whose height change is suppressed while swimming because its only
-meaning there is "go down". Rise must remain available in **both** locomotion modes: jump is
-otherwise disabled in Teleport mode, and a player who could descend but not ascend would be
-unable to leave the water.
-
-**Climbing out.** Reaching a bank does not, on its own, get the player out of the water. The swim
-states end the moment the *body* sample reads dry, and that sample sits roughly a metre above the
-capsule base — so control returns while the player's feet are still about a metre below the bank,
-gravity resumes, and they slide back in. None of the usual rescues apply: the character controller's
-step offset is a fraction of that, its step assist requires being grounded and a treading player
-never is, and jump is disabled while swimming.
-
-So a swimmer pushing toward a low bank is lifted onto it:
+**Climbing out.** In Walk, pushing toward a low bank can lift the swimmer
+onto it. Simply reaching the edge must never pull a stationary swimmer out.
+In Teleport, aim for a valid landing on shore.
 
 | Condition | Rule |
 |---|---|
@@ -500,23 +484,10 @@ So a swimmer pushing toward a low bank is lifted onto it:
 | Headroom | The landing needs two clear cells, or the standing capsule would be wedged |
 | Fluids | Never a bank — fluids are not solid, so a swimmer cannot climb onto the lake they are in |
 
-Requiring active forward intent is what makes this **redirected requested motion** rather than
-motion nobody asked for, which is the distinction the comfort argument rests on. It reverses an
-earlier decision against any ledge assist: in-headset testing showed hold-jump-to-rise does not get
-the player out (swim control returns while the feet are still ~1 m below the bank, and none of the
-usual rescues — step offset, grounded step assist, jump — apply to a treading player), so a
-shoreline the terrain says is climbable was inescapable. **The two-block lift still wants a headset
-comfort pass**; the conservative fallback is bounding the surface rise at water level (~1 m lift).
-The engine-level gravity/locomotion traps behind this live in
-`docs/architecture/quest-runtime-engineering-standards.md`.
-
-**Comfort.** Passive sinking is unrequested vertical motion, so the accommodation is
-first-class rather than buried: turning it off restores exact neutral buoyancy — with no input
-the player does not move vertically at all — and the motion vignette engages during passive
-descent just as it does for driven motion. The climb-out assist has its own switch for the same
-reason — it is still an automatic vertical translation — defaulting on, because the alternative is a
-shoreline that traps you. All three live in the Comfort menu
-(`voxel_survival_menus.md` §4.3).
+Validate the two-block lift on a physical headset, including the motion
+shading, diagonal approaches, low overhead blocks, support changes and the
+point where downward gravity resumes. See the [Quest standards](../architecture/quest-runtime-engineering-standards.md)
+and [movement and settings](voxel_survival_menus.md#2-global-ui-input-rules).
 
 Falling into freshwater or brine cancels impact damage; emberflow does not (§12).
 
@@ -550,9 +521,16 @@ mineTicks = ceil(getMineTimeSeconds(block, tool) * 20);
 
 #### Survival mining input
 
-Swing is the default. Move a tracked Quest controller to make contact with a block or plant.
-Either fist works when no tool is equipped. With a tool, strike with its working edge on
-the tool hand. Single-controller mode uses the active hand. Grip still collects loose items.
+Trigger uses the target or equipped item. Grip takes a highlighted drop
+first. Otherwise either Grip begins timed mining on a valid target.
+Press once to finish a single block, press again to cancel or hold to keep
+tunnelling. Aiming away pauses progress for at most 0.2 seconds. Never
+transfer accumulated progress to another block or controller. Changing the
+held slot or item cancels mining. Display progress at the current target.
+
+Physical Swing is available alongside Grip and can be disabled in Settings.
+Either empty fist works. With a tool strike with its working edge in the acting
+hand. Single-controller mode uses the selected controller.
 
 Use the inward component of the contact point's motion over the last 40 ms in tracking
 space. Require 8 cm of travel within 180 ms. Below 0.6 m/s award zero work. Otherwise award
@@ -563,8 +541,9 @@ single extra ceiling tick if reducing hardness by one part per million eliminate
 
 Withdraw at least 6 cm and clear contact to strike again. Both hands share a 200 ms
 cooldown. Target or equipment changes and 1.25 seconds of inactivity end progress.
-Trigger uses the existing timed ray interaction. Both methods use the same tool, drop
-and durability rules.
+Swing and timed mining share the same tool, loot and durability rules.
+See [the controls](voxel_survival_menus.md#2-global-ui-input-rules) for
+acting-hand ownership, simultaneous actions and panel input.
 
 ### 6.2 Harvest Success
 
@@ -902,16 +881,22 @@ Examples:
 
 ### 10.4 Pickup Rules
 
-```ts
-pickupRadius = 2.5 blocks;
-```
+Use either Grip within 19 cm of a drop or point and squeeze Grip to call it
+to that hand. The host checks line of sight and a maximum distance of 2.5
+blocks from the head. On success the item travels toward the initiating hand.
+If it enters a Belt slot, select the collected item.
 
-With block interaction active and the ray clear of menus, squeeze the tool-hand grip
-near a drop or aim at it with grip and trigger. The host checks an unobstructed path and
-the pickup radius. On a successful pickup, the player holds the item when it enters a
-hotbar slot. A backpack stack can be moved to the hotbar through Inventory.
+Automatically collect loose drops within 1.5 blocks of the head in Survival.
+Keep the current Belt slot, any intentionally empty hand and the acting hand
+unchanged. Check at most ten times per second with one outstanding request.
+The host checks reach, clear path, ownership, protection and capacity. Keep
+the player's own discarded stack out of automatic collection until the player
+leaves the radius. Grip can still retrieve it. Other players wait for normal
+drop protection to expire. Retry a blocked line of sight after movement. Show
+Pack full once and wait for a change to the inventory or selected slot.
 
-When picking up items, the host uses this order.
+Add the stack atomically. Leave the entire drop if it cannot fit.
+For automatic collection reserve an empty selected slot. Otherwise use this order.
 
 1. Merge with existing partial stacks first.
 2. Then place into the first empty hotbar slot.
@@ -1055,7 +1040,7 @@ if random() < growthChance:
 | Spark Flare | `spark_flare` | 15 | 45 seconds |
 | Emberflow | `emberflow` | 10 | Permanent fluid light |
 
-Equipping a Glowwick or Lumen Lamp lights the tracked tool hand without
+Equipping a Glowwick or Lumen Lamp lights the tracked acting hand without
 spending an item. The wick is at the tip of the torch. Dipping it into liquid
 puts out the flame until it clears the surface by 6 cm. The lantern hangs upright
 from its handle and stays lit underwater. Stowing, losing tracking or leaving

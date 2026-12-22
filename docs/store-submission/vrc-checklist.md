@@ -11,6 +11,10 @@
 - [ ] App recovers correctly from headset sleep / proximity-sensor undock.
 - [ ] App handles controller disconnect/reconnect gracefully.
 - [ ] App exits cleanly and does not hang on quit.
+- [ ] For the Functional.2, .3, .9 and .10 review, exercise both hands on
+      the wrist, menus, visits and dialogs. Check recovery from tracking
+      loss and system overlays, accurate selection, readable prompts,
+      saving on exit and absence of stranded controls. Record device results.
 - [ ] No placeholder/debug-only UI is visible in the release build (e.g. the performance
       overlay is disabled by default in release).
 
@@ -24,14 +28,17 @@
 ## Comfort
 
 - [ ] Comfort rating in the listing matches in-app behavior.
-- [ ] Teleport + snap turn available; smooth options are opt-in.
-- [ ] Height reset / recenter available.
+- [ ] Verify the first-run Teleport or Walk choice, default snap turn, optional
+      smooth turning, both stick layouts, seated height reset and recentering.
+- [ ] Check neutral buoyancy, assisted bank exit, flight, landing and shading.
 
 ## Tracking & input
 
 - [ ] Uses standard Quest Touch controller bindings.
-- [ ] Menus open headset-relative and within reach.
-- [ ] Haptics fire on key interactions (block break/place).
+- [ ] Reach both wrist poses, the stick-click fallback and every action from
+      either selected controller. Check the same dot across gameplay and UI.
+- [ ] Grip picks up and mines. Trigger uses and selects. Verify matching
+      haptics, both-hand use and zero unintended edits through a panel.
 
 ## Audio
 

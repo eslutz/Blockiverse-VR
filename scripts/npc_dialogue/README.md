@@ -61,7 +61,15 @@ offline Alpha recording handoff.
 
 ## Turn taking and resident memory
 
-The separate private app asks for Android microphone permission once per install. If denied, use Quest app permissions to enable it. During Talk the resident listens with a slight lean and nod, then glances aside while preparing an answer. Quest uses Android VOICE_COMMUNICATION capture, hardware echo cancellation where supported and a delayed PCM reference to suppress playback. Five sustained 20 ms frames of varying near speech can interrupt a pending turn or playback. A cancelled POST may still use its reservation. The PC keeps only finished words from the interrupted reply using the playback cursor, a 100 ms mixer margin and matched word boundaries. An answer still in flight or with uncertain timing contributes no words. If Android voice capture is unavailable, Unity microphone capture alternates between recording and playback. Leaving, loss of focus, a permission change or the silence timeout stops capture.
+The separate private app asks for Android microphone permission after consent.
+Talk remains local. On the visit card choose Speak, then press and hold Speak
+with either Trigger to record. Release over the same control to submit. The
+twelve-second cap stops capture and waits for release. Sliding off, tracking
+loss, Mute, a focus or permission change, or leaving the visit cancels capture.
+Only a fresh hold can start another turn. A cancelled POST may still use its
+reservation. The PC uses the playback cursor and matched word boundaries to
+avoid retaining unheard text. A reply with uncertain timing contributes no
+words to the next turn.
 
 The updated headset keeps 18 personal facts and six short topic summaries per resident in the encrypted vault. A clear turn can suggest one verified phrase. When no new personal fact takes priority it can summarize a discussion as a topic. Repeated notes refresh their position. Names and user edits are protected. The PC chooses at most eight notes for the model by relevance, recency and priority, retaining the latest two topics when available. Settings can edit or forget either type. Turning memory off stops persistence and retrieval, while short conversational context remains available within the active visit. Review files are never a source of memories.
 
@@ -84,7 +92,7 @@ python scripts/npc_dialogue/preview.py --bundled --prepare
 
 - `TestResults/Unity/CharacterPilot/Voices.html` contains the entire English script. Click a resident, filter for a mood or scene, or select **Whole cast**. Choose **Compare cast** to hear the other residents respond to the same situation. For lines shared by Clara and Della, **Same line** compares the two readings. **Both sides** filters the library to the two accounts of a connection. Select a pair and choose **Play both sides** to hear them in sequence. The Journal also links directly to each pair. When the chaptered film is present, select **Watch pair** to see the same two lines on the characters in Unity. **Retake** flags the current performance. Add a time and export notes before closing the tab. The MP3s are small browser copies.
 - The last command prepares two lines per actor using the actual game WAVs. Run the Unity batch method `Blockiverse.Editor.FieldArtReview.Dialogue` with graphics, then `python scripts/npc_dialogue/preview.py --ffmpeg /path/to/ffmpeg --film`. Supply the same `--project` to both Python commands when capturing in an isolated Unity project. `Dialogue.html` embeds all twenty Unity clips. `Blockiverse-voices.wav` is a lossless sampler. With FFmpeg and libass, the optional `--film` switch also creates a captioned MP4 with ten chapters, one per resident. Each pair shows two different emotions. The tooling checks recording digests and decoded frame counts. Keep these review artifacts outside Assets.
-- Keep `NPC Caption Bubbles` on or turn them off independently of `NPC Dialogue Volume`. The performer loads a line on demand, uses sample-timed mouth motion and unloads the decoded audio after playback. Only the reply's spoken part is voiced; its journal detail (passed as `detail:` in the C# source) never enters the script. The journal can still show an objective, trade contents or controls beneath it.
+- Adjust **Captions** independently of **Dialogue** in Settings → Sound. Load a line on demand, animate the mouth with sample timing and unload decoded audio after playback. Keep the objective, trade contents and controls on the visit card. Only the spoken part enters the script.
 
 - The [interactive companion](../art/living/README.md) uses the game recordings with actual simulation responses. `Journal.html` lets you search the reference while `World.html` follows decisions through to their outcome. For new speaking characters, provide a profile, individual delivery, permanent connections, authored lines, a local cast assignment and a private pilot profile. Run the dialogue and simulation fixtures before packaging.
 

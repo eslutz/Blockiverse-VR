@@ -12,7 +12,7 @@ The [interactive test map](../../TestResults/Unity/QuestReview-20261216/After/Ma
 
 | Stop | X, Z | Landmark |
 | --- | --- | --- |
-| A | 96, 96 | Spawn meadow. Check the arms and HUD. Look for grazing animals before leaving dry land. |
+| A | 96, 96 | Spawn meadow. Check the arms and unobstructed view. Look for grazing animals before leaving dry land. |
 | B | 92, 98 | Resin knot four blocks toward lower X and two toward higher Z. |
 | C | 86, 72 | Follow the strip of land to Wickkeeper Camp. Try the face-to-face controls near Nell. |
 | D | 78, 72 | Enter the water beside the camp, then look back at its edge. |
@@ -51,16 +51,49 @@ Open **index.html** in the walk folder to see the numbered screenshots with thei
 
 | Stop | Wearer | Operator |
 | --- | --- | --- |
-| 01 · Pasture | Watch an adult and a young Tuftback graze. Walk behind them, then crouch and view from the side. | Look for visible ground through the wool. Check planted hooves, turns and spatial footsteps. Turn Creatures down and back up. |
+| 01 · Pasture | Watch an adult and a young Tuftback graze. Walk behind them, then crouch and view from the side. | Look for visible ground through the wool. Check planted hooves, turns and spatial footsteps. Turn World down and back up. |
 | 02 · Shore | Walk along the graded edge, watch a fixed post against the water, then swim under the surface. | Check for a dry trench below sea level. Watch the waterline for several seconds from both sides. |
 | 03 · Arms | With both controllers tracked, start with hands at rest. Reach forward, bend both elbows toward the chest, turn palms and repeat for 15 seconds. | Compare the mirror with the intended motion. Check Arms before and after. The flags report available joints, an observed bend and reach assistance. A bent flag alone cannot establish a comfortable pose. |
 | 04 · Glass | Walk past a window from straight on and at a slant. | Check that scenery remains visible behind the pane and its rim. |
 | 05 · Village | Visit the work areas, follow two villagers and return at another time of day. Walk toward a villager, then a large animal. | Count local workers separately from named residents. Check different looks, errands, handoffs, spacing and collision. Check both the normal Survival view and the optional pointer. |
 | 06 · Finds and sky | Inspect a resin knot, stones and the shore. Watch birds while standing still and then turn and walk. | Look for shaped resources, birds appearing in open view, hard turns or wing beats without gliding. |
-| 07 · Visit | Near Nell, point and use the trigger. Try Talk, Ask, Your past, Tell me more and Journal. | Confirm local speech and captions, no microphone request and no progression from questions. Observe movement and jump state. Leave while a reply is playing. |
+| 07 · Visit | Point either Trigger at Nell. Try Talk, Chat, Your past, Tell me more and Back. | Check local speech and captions with no microphone request. Leave during a reply. Verify no quest or relationship change. |
 
-## HUD and journal
+## Interaction checks after Alpha 53
 
-Open **Settings → Comfort → Arrange HUD**. Point at a labeled card, squeeze the grip, move or tilt and release. Try **Cancel**, then save another arrangement and reopen the world. Use **Reset** followed by **Save layout** to restore the defaults. Check the panels at the edges of vision in both themes. In **Controls & view**, check the Survival pointer setting. The beam should end at a character and the unobstructed view should return when the pointer is off. Check that reading, moving between pages and closing the journal are comfortable.
+Use the exact signed candidate once released. Record the version, headset,
+controller mode, seed, route, scale, refresh rate and comfort. A desktop check
+cannot establish seated reach, sunlight contrast or frame time on a headset.
+Keep recordings and microphone input off unless separately authorized.
+
+1. Start fresh Survival at seed 6401. Check the view at rest. The Belt, vitals,
+   clock and recipe pin should be absent until the wrist opens. Look at each
+   raised wrist in turn. Check the status band and select an outer slot with
+   the opposite controller. Click the turn stick and repeat with one hand.
+   Test Light and Dark at 85%, 100% and 135%, seated and standing.
+2. Follow each ray from terrain to a drop, the wrist, Pack, Craft and back.
+   Check a single dot on the actual hit, no dot on empty sky, readable contrast
+   against light and dark surfaces, and no interception by passive information.
+   Verify Grip never selects a control. Crossing a panel with a held trigger
+   must never perform an action behind it. Try both hands at once.
+3. Check both Triggers on Nell, each visible option, Back, a confirmation,
+   Cancel and Leave. Have a resident cross the ray. The cursor and click must
+   agree. Look away briefly, then for a full second. Walk away during a choice.
+   Reopen the visit and check that leaving did not end a relationship.
+4. Try both Grips on a drop, timed mining, hold to tunnel, press to cancel
+   and physical strikes. Confirm the item moves to the acting hand. Pass near
+   a drop with an empty hand and with a tool. Automatic pickup keeps the hand.
+   Drop an item and check it stays down until you leave and return.
+5. Pin a recipe from Guide and check the wrist. Equip from Pack, place and
+   open a crate, transfer a stack, craft by hand and at a bench. Change a
+   selection with one hand while the other holds a press. Check item counts.
+6. Try each controller alone. Reach Menu and Settings through the wrist, reset
+   tips and resume. Check Teleport, Walk, run, jump, crouch, neutral buoyancy,
+   bank exit and Creative flight. Cancel an armed tool. Undo and redo a block.
+   Repeat with swapped sticks. Watch for accidental movement after scrolling.
+7. Open Menu during a save and check completion from Settings. Resume after
+   headset removal and controller loss. Compare solo pause with a live guest.
+   Measure steady FPS, frame times and memory at spawn and on the same route.
+   Stop the wearable test if uncomfortable. Keep missed checks marked open.
 
 Record the world name, the nearest landmark and what changed just before any defect. Link the frame number to the expected behavior and the observed behavior. Use the same spot and action on the next build.

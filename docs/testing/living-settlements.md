@@ -7,9 +7,10 @@ Use a fresh Survival world. [Player route](../living-settlements/README.md) · [
 Start with the [resident workday](resident-workday.md) and the
 [conversation scenarios](resident-benchmark.md). Run `NpcKnowledgeTests`,
 `NpcDialogueTests` and the Boot walk in `NpcPlayModeTests`. With the relay
-unavailable, meet Nell, start her task, select **Ask → Your past → Tell me more**
-and return via **Back → Journal**. Check that the selected answer changes and
-that the reward still needs an explicit turn-in. Repeat after leaving range,
+unavailable, meet Nell, start her task and select **Talk → Your past → Tell me more**.
+Check that **Back** returns to her offers and **Leave** ends the visit. Open the
+Journal from the wrist and verify the task still needs an explicit turn-in.
+Repeat after leaving range,
 during rain, at night and after the quest. Check both partners' introductions
 before asking about their first walk.
 
@@ -264,8 +265,15 @@ The editor generated all 99 combinations of kind, worker appearance and detail l
 
 ## Physical Quest checks still needed
 
+Before travel, try both Touch controllers on Nell, her Talk questions, More,
+a confirmation, Back and Leave. Check that the same dot remains visible at
+the selected point as a resident moves across the ray. Hold one Trigger during
+a refresh. Confirm that only an unchanged choice can activate on release.
+Walk away during an unanswered choice. Verify the visit closes, the relationship
+is unchanged and the next world press uses the correct hand.
+
 1. On Quest 3 and 3S, start seed 6401 from a fresh profile. Approach Glassway from both routes. Record frame time, allocations, memory and temperature during the first arrival and after a sustained loop. Confirm 72 Hz under a crowded market, multiple nearby threats and a remote player. Inspect both eyes for floor contact, LOD changes, held-light brightness and legible silhouettes.
 2. Use seated and standing poses. Repeat with single-controller left and right setups. Read and scroll the longest biography and the connections page in both themes. Check the first and last options, task return directions and placement of a lamp under the gold marker. Recenter and resume after sleep.
-3. Check call direction and warning timing on the headset speakers. Confirm that turning **Creatures** down to zero leaves environmental and UI sounds alone. Test a submerged wick, a lumen lamp, a wall, sunrise and a blocked escape. Light must never cause health loss.
+3. Check call direction and warning timing on the headset speakers. Confirm that turning **World** down to zero silences creatures, weather and UI sounds while retaining music and dialogue. Test a submerged wick, a lumen lamp, a wall, sunrise and a blocked escape. Light must never cause health loss.
 4. Host a shared world, reconnect from a second headset and compare journal privacy, guard wear, partner access and pet ownership. Confirm that someone else cannot claim a reserved animal or trade using another player’s inventory.
 5. Check the offline and unavailable-account cases. Every romance option requires a live entitled adult in solo play. Verify the friendly and neutral choices without affecting any reward. For the separately provisioned [USB pilot](private-voice-pilot.md), confirm the invite, adult entitlement, opt-in and system microphone permission before sending a question. Check lip timing, interruption, speaker distance and the correct memory page. Reopen the app to verify encrypted recall even if the call budget is spent. Use the settings page to edit and forget the fictional note and confirm progression is unchanged.

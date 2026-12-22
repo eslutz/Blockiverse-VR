@@ -16,13 +16,13 @@ See the [private beta review](docs/store-submission/beta-readiness-2026-12-13.md
 - Canonical bounded world presets: `survival_terrain` and `flat_builder`
 - Canonical voxel registries, terrain, caves, resources, structures, vegetation, and environment systems
 - Tracked inventory items, a ten-slot hotbar, crafting, stations, farming, containers and player survival stats
-- Light and Dark Field Journal menus, two-handed play and selectable single-controller controls
+- Light and Dark Field Journal menus, a wrist menu on either side and selectable one-controller play
 - [Living settlements](docs/living-settlements/README.md) with ten voiced neighbors, eleven stories, ten village trades, 21 animals and twelve creatures that retreat from light
 - Personal errands, changing friendships, shared visits and a searchable [Field Guide](docs/field-guide/README.md)
 - Ten cultivated land species and eighteen underwater plants with different growing conditions
-- Survival swing mining by default, with timed Trigger mining in **Settings → Comfort → Controls & view**
-- Material and movement sounds, visible item handling, a passive recipe pin and adjustable audio and comfort settings
-- Local saves for newly created worlds. Start fresh for this expansion. Earlier world saves cannot be opened.
+- Either Trigger to use or place, either Grip to take or mine, and optional physical Swing
+- Ten Belt slots, vitals, time and recipe pin on the wrist, with one pointer per controller across the world and menus
+- Local saves for newly created worlds. Start a fresh Survival world if the older world's generation or population is incompatible.
 - LAN host-authoritative co-op with Meta Horizon avatars or fallback proxies
 - A self-hosted Linux dedicated server, so a world can stay up with nobody wearing a headset
 

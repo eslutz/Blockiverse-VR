@@ -15,16 +15,19 @@ reporting inbox and support mailbox. No response time is promised.
 
 ## What to expect in the first test
 
-- Use Quest Touch controllers. If a controller stops tracking, use the
-  remaining controller to open the menu and review the control mapping.
-- Survival starts with **Swing**. Bring an empty hand or the equipped tool
-  into contact with the block, then draw back before the next strike.
-  Small, controlled motions are enough. For seated play or limited reach,
-  choose **Settings → Comfort → Controls & view → Survival mining → Trigger**.
-  Point with the tool hand and hold the trigger until the bar fills.
-- If nothing happens, check whether your ray is pointing at the journal
-  and whether block editing is enabled. Point at a slot to read its name.
-  Use **Hold** to return to the world with a selected item.
+- Use Touch controllers. Press either Trigger to use a target or select a button.
+  Squeeze either Grip to take a highlighted drop, mine a block or break in Creative.
+  A single Grip press mines one block. Hold it to keep mining. Press again to cancel.
+- Swing mining is also available. Bring an empty hand or the selected tool into
+  contact and draw back before the next strike. Small, controlled motions are enough.
+  Turn Swing off under **Settings → Play** if you prefer Grip alone.
+- Raise either wrist and turn it toward you, or click the turn stick. Read the
+  status band and point at the Belt with the other controller. For one-handed use
+  click the stick and aim at the menu in front of you. Open **How to play** for
+  the current mapping. A lost controller can be replaced in Settings.
+- The short guide shows direction. The dot marks a hit. Move off the wrist and
+  back if you were already pointing through it when it opened. Close a full panel
+  before using world tools. Point at an item to read its name.
 - Worlds have boundaries. The host owns the shared world and its save.
   An ordinary headset session has room for one guest. When the host leaves,
   the guest can return after the host starts the world again.

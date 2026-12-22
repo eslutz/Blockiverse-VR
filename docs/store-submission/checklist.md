@@ -40,8 +40,9 @@ review. Recheck the signed build at release.
 ## Quest 3 and 3S release checks
 
 - [ ] #320 Complete a session using only the left controller, then only the right.
-  Check physical reach, comfort, menu access, building, flight, swing mining,
-  Trigger mining and tracking recovery.
+  Verify seated and standing reach, both wrists, Trigger use on both hands,
+  Grip mining, Swing, one-controller mode, Talk, building, flight and tracking
+  recovery. Check the signed build against the [paired walkthrough](../testing/paired-quest-walkthrough.md).
 - [ ] #340 Capture CPU and GPU frame times with the Mirror Pane visible and hidden
   in solo and multiplayer. Check stereo framing and the signed-in full-body avatar.
 - [ ] #291 Confirm eligible personalized hands, mirror, remote model, late join,

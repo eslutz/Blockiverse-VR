@@ -24,9 +24,9 @@ This page captures the repo rules for Unity/C# code that runs in Quest gameplay,
 
 ## XR UI And Rendering Policy
 
-- Routed game menus, modals, and the gameplay HUD are direct world-space surfaces; composition layers are retained only for the startup splash. The shared-Quad composition menu model was reversed after on-headset failures ([ADR 0006](../adr/0006-quest-openxr-rendering-and-asset-policy.md), Amendment 2026-08-13), and screens are migrating to UI Toolkit ([ADR 0010](../adr/0010-ui-toolkit-runtime-ui.md)). Menus must not add their own `CompositionLayer`, RenderTexture compositor, hidden camera, or custom pointer projection.
-- Controller and ray visuals stay on the normal main-camera render path. Do not add projection-layer cameras for controller rays.
-- UI panels must sit on a layer inside `VrUiRaycastLayerMask` — a panel on Unity's default UI layer (5) renders perfectly and cannot be pointed at.
+- Menus, modals, wrist controls, captions and target labels are direct world-space surfaces. Reserve composition layers for the startup splash. Use [UI Toolkit](../adr/0010-ui-toolkit-runtime-ui.md) on the [main camera](../adr/0006-quest-openxr-rendering-and-asset-policy.md). Never add a hidden camera, RenderTexture compositor or custom pointer projection to a menu.
+- Keep each hand's ray and dot on the main-camera render path. The final transparent pass includes both world interaction and UI layers. A single stereo reticle follows the resolved hit across all targets.
+- Put document input on `BlockiverseProject.PanelLayerIndex` (Unity UI, layer 5). Check the panel mask against both controllers. Passive documents have no collider. Give a mixed document only the input area it uses. Never let world geometry block a routed menu or let a hidden menu intercept the world.
 
 ## Meta Avatars Policy
 
