@@ -70,6 +70,26 @@ namespace Blockiverse.VR
             return Mathf.Max(0.1f, crouching ? Mathf.Min(clampedCrouch, tracked) : tracked);
         }
 
+        // Posture can change while stationary. Keep the same body for both the
+        // next XRI motion and the placement check in the current frame.
+        internal void SyncCapsule()
+        {
+            if (linkedBody == null || characterController == null)
+                return;
+
+            Vector3 bodyGroundPosition = linkedBody.GetBodyGroundLocalPosition();
+            TrackedCapsuleHeight = linkedBody.xrOrigin.CameraInOriginSpaceHeight - bodyGroundPosition.y;
+            float capsuleHeight = CapsuleHeight;
+            if (!Mathf.Approximately(characterController.height, capsuleHeight))
+                characterController.height = capsuleHeight;
+            Vector3 center = new Vector3(
+                bodyGroundPosition.x,
+                bodyGroundPosition.y + capsuleHeight * 0.5f + characterController.skinWidth,
+                bodyGroundPosition.z);
+            if (characterController.center != center)
+                characterController.center = center;
+        }
+
         // Mirrors CharacterControllerBodyManipulator.MoveBody, except the capsule height comes
         // from the game's player size instead of the tracked camera height.
         public override CollisionFlags MoveBody(Vector3 motion)
@@ -77,14 +97,7 @@ namespace Blockiverse.VR
             if (linkedBody == null || characterController == null)
                 return CollisionFlags.None;
 
-            Vector3 bodyGroundPosition = linkedBody.GetBodyGroundLocalPosition();
-            TrackedCapsuleHeight = linkedBody.xrOrigin.CameraInOriginSpaceHeight - bodyGroundPosition.y;
-            float capsuleHeight = CapsuleHeight;
-            characterController.height = capsuleHeight;
-            characterController.center = new Vector3(
-                bodyGroundPosition.x,
-                bodyGroundPosition.y + capsuleHeight * 0.5f + characterController.skinWidth,
-                bodyGroundPosition.z);
+            SyncCapsule();
 
             // Avoid "CharacterController.Move called on inactive controller".
             if (characterController.enabled)

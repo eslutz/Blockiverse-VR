@@ -271,6 +271,47 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
+        [TestCase(0.8f)]
+        [TestCase(1.1f)]
+        [TestCase(1.7f)]
+        [TestCase(2.1f)]
+        public void ResetAndPostureChangesDoNotAccumulateOffsets(float trackedHeight)
+        {
+            GameObject rigObject = CreateXrOrigin(out XROrigin origin);
+            try
+            {
+                origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                var reset = rigObject.AddComponent<BlockiverseHeightReset>();
+                reset.Configure(origin, settings);
+                origin.Camera.transform.localPosition = Vector3.zero;
+                reset.ResetHeight();
+                origin.Camera.transform.localPosition = Vector3.up * trackedHeight;
+                foreach (bool real in new[] { true, false })
+                {
+                    settings.RealPlayerHeightEnabled = real;
+                    float standing = real ? trackedHeight : BlockiverseComfortSettings.FixedStandingEyeHeight;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        reset.UpdateStance(false, false, false, 1f);
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(standing).Within(.001f));
+                        reset.UpdateStance(true, false, false, 1f);
+                        reset.ResetHeight();
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(Mathf.Min(.8f, standing)).Within(.001f));
+                        reset.UpdateStance(false, true, false, 1f);
+                        reset.ResetHeight();
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(Mathf.Min(.82f, standing)).Within(.001f));
+                        reset.UpdateStance(true, false, true, 1f);
+                        Assert.That(origin.CameraInOriginSpaceHeight, Is.EqualTo(standing).Within(.001f));
+                    }
+                }
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+            }
+        }
+
         [Test]
         public void HeightResetCalibratesCameraOffsetForFloorOrigin()
         {

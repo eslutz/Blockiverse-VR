@@ -1,4 +1,6 @@
 using Unity.XR.CoreUtils;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.XR;
 using UnityEngine;
 using Blockiverse.Core;
 
@@ -11,66 +13,104 @@ namespace Blockiverse.VR
         [SerializeField] XROrigin origin;
         [SerializeField] BlockiverseComfortSettings settings;
 
-        public void Configure(XROrigin xrOrigin, BlockiverseComfortSettings comfortSettings)
+        const float StanceSpeed = 3f;
+        const float EyeClearance = .1f;
+        const float SeatedEyeHeight = .82f;
+
+        BlockiversePlayerBodyManipulator body;
+        TrackedPoseDriver head;
+        bool calibrated;
+        bool calibratedForFloor;
+        bool realHeight;
+        bool sitting;
+        bool crouching;
+        float requestedEyeHeight = DefaultStandingEyeHeight;
+        float standingOffset;
+        float drop;
+
+        public void Configure(XROrigin xrOrigin, BlockiverseComfortSettings comfortSettings,
+            BlockiversePlayerBodyManipulator manipulator = null)
         {
+            if (origin != xrOrigin)
+                calibrated = false;
             origin = xrOrigin;
             settings = comfortSettings;
-        }
-        public void ResetHeight()
-        {
-            if (origin == null)
-                return;
-
-            // Real-height mode intentionally keeps the player's own tracked height: normalizing
-            // the view to a standard eye height would defeat the point of the setting. Reset
-            // then just clears any accumulated offset so the raw tracked height drives the view.
-            if (settings != null && settings.RealPlayerHeightEnabled)
-            {
-                ClearCameraOffset();
-                return;
-            }
-
-            ApplyStandingEyeHeight(DefaultStandingEyeHeight);
+            body = manipulator;
+            head = origin != null && origin.Camera != null
+                ? origin.Camera.GetComponent<TrackedPoseDriver>() : null;
         }
 
-        void ClearCameraOffset()
-        {
-            if (origin.RequestedTrackingOriginMode != XROrigin.TrackingOriginMode.Floor)
-                return;
-
-            Transform cameraOffset = origin.CameraFloorOffsetObject != null
-                ? origin.CameraFloorOffsetObject.transform
-                : null;
-            if (cameraOffset == null)
-                return;
-
-            Vector3 offset = cameraOffset.localPosition;
-            offset.y = 0.0f;
-            cameraOffset.localPosition = offset;
-        }
+        public void ResetHeight() => ApplyStandingEyeHeight(DefaultStandingEyeHeight);
 
         public void ApplyStandingEyeHeight(float standingEyeHeight)
         {
-            if (origin == null)
+            requestedEyeHeight = standingEyeHeight;
+            calibrated = false;
+            ApplyHeight(0f);
+        }
+
+        public void UpdateStance(bool crouchRequested, bool seated, bool descending, float deltaTime)
+        {
+            sitting = seated;
+            crouching = seated || (crouchRequested && !descending);
+            ApplyHeight(deltaTime);
+        }
+
+        void ApplyHeight(float deltaTime)
+        {
+            if (origin == null || origin.Camera == null || origin.CameraFloorOffsetObject == null)
                 return;
 
-            origin.CameraYOffset = standingEyeHeight;
-
-            if (origin.RequestedTrackingOriginMode != XROrigin.TrackingOriginMode.Floor)
+            // Never calibrate against a stale pose during headset removal. Keep the
+            // baseline across suspension so returning while ducked cannot raise the view.
+            if (head != null && UnityEngine.InputSystem.InputSystem.GetDevice<XRHMD>() != null && !BlockiverseControllerAnchor.HasTrackedPose(head))
                 return;
 
-            Transform cameraOffset = origin.CameraFloorOffsetObject != null
-                ? origin.CameraFloorOffsetObject.transform
-                : null;
-            if (cameraOffset == null)
+            bool floor = origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Floor ||
+                (origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Unknown &&
+                 origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.Floor);
+            float tracked = origin.Camera.transform.localPosition.y;
+            if (!float.IsFinite(tracked) || (floor && tracked <= 0f))
                 return;
 
-            float trackedEyeHeight = origin.Camera != null
-                ? origin.Camera.transform.localPosition.y
-                : 0.0f;
+            bool useRealHeight = settings != null && settings.RealPlayerHeightEnabled;
+            if (!calibrated || floor != calibratedForFloor || useRealHeight != realHeight)
+            {
+                realHeight = useRealHeight;
+                calibratedForFloor = floor;
+                calibrated = true;
+                // Device tracking reports displacement from a seated zero. Floor
+                // tracking already includes the user's physical height.
+                standingOffset = floor ? (realHeight ? 0f : requestedEyeHeight - tracked) : requestedEyeHeight;
+                origin.CameraYOffset = requestedEyeHeight;
+            }
+
+            float unposedEye = Mathf.Max(BlockiversePlayerBodyManipulator.MinTrackedCapsuleHeight,
+                tracked + standingOffset);
+            float crouchHeight = body != null ? body.CrouchCapsuleHeightMeters :
+                BlockiversePlayerBodyManipulator.DefaultCrouchCapsuleHeight;
+            float targetEye = sitting ? SeatedEyeHeight : crouchHeight - EyeClearance;
+            float targetDrop = crouching ? Mathf.Max(0f, unposedEye - targetEye) : 0f;
+            drop = Mathf.MoveTowards(drop, targetDrop, StanceSpeed * deltaTime);
+            drop = Mathf.Min(drop, unposedEye - BlockiversePlayerBodyManipulator.MinTrackedCapsuleHeight);
+
+            // XROrigin may reset the floor transform on recenter or session recovery.
+            // Recompose from the baseline every frame, never from the previous offset.
+            Transform cameraOffset = origin.CameraFloorOffsetObject.transform;
             Vector3 offset = cameraOffset.localPosition;
-            offset.y = standingEyeHeight - trackedEyeHeight;
-            cameraOffset.localPosition = offset;
+            float desiredOffset = unposedEye - drop - tracked;
+            if (!Mathf.Approximately(offset.y, desiredOffset))
+            {
+                offset.y = desiredOffset;
+                cameraOffset.localPosition = offset;
+            }
+
+            if (body != null)
+            {
+                body.Crouching = crouching;
+                body.UseRealPlayerHeight = realHeight;
+                body.SyncCapsule();
+            }
         }
     }
 }

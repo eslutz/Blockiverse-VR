@@ -24,7 +24,6 @@ namespace Blockiverse.VR
         const float DefaultContinuousMoveSpeed = 1.8f;
 
 
-        const float CrouchCameraDropMetersPerSecond = 3.0f;
         const float DefaultSnapTurnDegrees = 45.0f;
         const float DefaultContinuousTurnSpeed = 60.0f;
         const float DefaultJumpHeightMeters = 1.3f;
@@ -57,7 +56,6 @@ namespace Blockiverse.VR
         [SerializeField] CharacterController characterController;
         BlockiverseGaitCycle wiredGaitCycle;
         BlockiversePlayerBodyManipulator playerBodyManipulator;
-        float appliedCrouchCameraDrop;
         [SerializeField] BlockiverseComfortSettings comfortSettings;
         [SerializeField] BlockiverseHeightReset heightReset;
         [SerializeField] BlockiverseAudioCuePlayer audioCuePlayer;
@@ -506,67 +504,12 @@ namespace Blockiverse.VR
             TryFindAction(turnMap, BlockiverseInputActionNames.Move, out cachedStickAction);
         }
 
-        // Crouch has to be physically real: shrink the collision capsule so the player fits a
-        // one-block opening, and lower the view by the same amount so it reads as crouching.
-        // Without this the crouch toggle changed only block-placement rules and looked broken.
+        // Swimming and flight use the same control for descent, without changing posture.
         void ApplyCrouchState()
         {
-            // While swimming OR flying, crouch is the descend input and nothing else: shrinking the
-            // capsule and dropping the camera would move the VIEW for an input that is supposed to
-            // move the BODY.
-            //
-            // Flight was missing from this guard, and Eric found it on device — descending in
-            // creative flight also crouched him, so releasing the button stood him back up and
-            // shifted his view every time he stopped descending. The ruleset carve-out
-            // (voxel_survival_ruleset.md §5.6) names only swimming, but it states its reason:
-            // crouch's height change is suppressed "because its only meaning there is 'go down'".
-            // Airborne, that reason holds exactly as well, so this follows the rule's principle
-            // rather than contradicting its letter.
-            //
-            // Known trade, made deliberately: IsFlightActive is a persistent mode, not a descent,
-            // so this also removes crouch while merely hovering — you cannot shrink the capsule to
-            // fit a gap mid-flight. That costs a rare manoeuvre; leaving it in costs a view shift
-            // on every descent.
-            bool crouching = CrouchActive && !SwimLocomotionActive && !CreativeFlightLocomotionActive;
-            bool realHeight = comfortSettings != null && comfortSettings.RealPlayerHeightEnabled;
-
-            if (playerBodyManipulator != null)
-            {
-                playerBodyManipulator.Crouching = crouching;
-                // Picked up live so the settings toggle applies without a restart.
-                playerBodyManipulator.UseRealPlayerHeight = realHeight;
-            }
-
-            XROrigin origin = GetComponent<XROrigin>();
-            Transform cameraOffset = origin != null && origin.CameraFloorOffsetObject != null
-                ? origin.CameraFloorOffsetObject.transform
-                : null;
-            if (cameraOffset == null)
-                return;
-
-            float standingHeight = playerBodyManipulator != null
-                ? playerBodyManipulator.StandingCapsuleHeightMeters
-                : BlockiversePlayerBodyManipulator.DefaultStandingCapsuleHeight;
-            float crouchHeight = playerBodyManipulator != null
-                ? playerBodyManipulator.CrouchCapsuleHeightMeters
-                : BlockiversePlayerBodyManipulator.DefaultCrouchCapsuleHeight;
-            float targetDrop = crouching ? Mathf.Max(0.0f, standingHeight - crouchHeight) : 0.0f;
-            if (Sitting && origin.Camera != null)
-                targetDrop = Mathf.Clamp(origin.CameraInOriginSpaceHeight + appliedCrouchCameraDrop - .82f, 0, 1.4f);
-
-            if (Mathf.Approximately(targetDrop, appliedCrouchCameraDrop))
-                return;
-
-            // Ease the view change; an instant vertical jump is uncomfortable in VR.
-            float smoothed = Mathf.MoveTowards(
-                appliedCrouchCameraDrop,
-                targetDrop,
-                Mathf.Max(0.01f, Time.deltaTime) * CrouchCameraDropMetersPerSecond);
-
-            Vector3 localPosition = cameraOffset.localPosition;
-            localPosition.y += appliedCrouchCameraDrop - smoothed;
-            cameraOffset.localPosition = localPosition;
-            appliedCrouchCameraDrop = smoothed;
+            if (heightReset != null)
+                heightReset.UpdateStance(crouchToggled, Sitting, SwimLocomotionActive ||
+                    CreativeFlightLocomotionActive, Time.deltaTime);
         }
 
         void UpdateMenu()
@@ -810,7 +753,7 @@ namespace Blockiverse.VR
             if (heightReset == null)
                 heightReset = gameObject.AddComponent<BlockiverseHeightReset>();
 
-            heightReset.Configure(origin, comfortSettings);
+            heightReset.Configure(origin, comfortSettings, playerBodyManipulator);
 
             ConfigureXriLocomotionProviders();
         }
