@@ -29,7 +29,7 @@ namespace Blockiverse.Npc
         readonly List<NpcActor> actors = new(NpcCatalog.MaxActors);
         readonly Dictionary<string, NpcProfile> profiles = new(StringComparer.Ordinal);
         readonly HashSet<BlockPosition> occupied = new();
-        readonly Dictionary<BlockPosition, int> lightCache = new(512);
+        readonly Dictionary<BlockPosition, int> lightCache = new(640);
         readonly Dictionary<string, BlockPosition> noise = new(StringComparer.Ordinal);
         readonly Dictionary<string, long> noiseExpiry = new(StringComparer.Ordinal);
         readonly Func<BlockPosition, int> lightProbe;
@@ -92,8 +92,7 @@ namespace Blockiverse.Npc
             foreach (var saved in save.actors)
             {
                 var a = saved.Copy();
-                if (a.kind.Named() || a.kind.Worker())
-                    a.workbench = new NpcWorkshop(a.kind, day, a.workshop);
+                InitializeWork(a);
                 if (a.furniture == 0 || a.action is not (NpcAction.Sleep or NpcAction.Sit) ||
                     !RestPlace.Usable(world, RestPlace.At(a.Feet, a.furniture & 15), a.action == NpcAction.Sleep) ||
                     ResidentUsing(RestPlace.At(a.Feet, a.furniture & 15)))
@@ -410,7 +409,7 @@ namespace Blockiverse.Npc
                 variant = (byte)(DeterministicHash.Hash(world.Seed, feet.X, feet.Y, feet.Z, 7124) % kind.AppearanceCount())
             };
             if (kind.Worker()) a.variant = LocalAppearance(a, a.variant);
-            if (kind.Named() || kind.Worker()) a.workbench = new NpcWorkshop(kind, day, default);
+            InitializeWork(a);
             if (kind.Animal() || kind.Hostile()) a.facing = InitialHeading(kind, feet);
             actors.Add(a);
             occupied.Add(feet);
@@ -441,6 +440,13 @@ namespace Blockiverse.Npc
                 if (room == 4 || room == 2 && motion is not (NpcMotion.Ray or NpcMotion.Glide)) break;
             }
             return (byte)(best * 2);
+        }
+
+        void InitializeWork(NpcActor actor)
+        {
+            if (!actor.kind.Named() && !actor.kind.Worker()) return;
+            actor.workbench = new NpcWorkshop(actor.kind, day, actor.workshop);
+            actor.commute = new NpcNavigation.WalkRoute();
         }
 
         void Populate()
