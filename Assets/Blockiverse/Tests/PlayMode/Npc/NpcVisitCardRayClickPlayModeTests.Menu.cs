@@ -1,5 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using Blockiverse.Core;
+using Blockiverse.Gameplay;
 using Blockiverse.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -20,6 +23,47 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest, Timeout(240000)]
         public IEnumerator RightControllerAloneOpensAndResumesFromSettings() =>
             WithTrackedHands(false, Role.Right, false, OneControllerMenu, platform: true);
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator BothControllersKeepTheirPointersAcrossDeathAndFrontEndMenus() =>
+            WithTrackedHands(false, Role.Left, true, FrontEndMenus, platform: true);
+
+        IEnumerator FrontEndMenus(CardVisit left, XRController other)
+        {
+            var right = OtherHand(left, other);
+            var death = Find<DeathScreenController>();
+            var title = Find<TitleScreenController>();
+            var create = Find<NewWorldScreenController>();
+            var lan = Find<LanMultiplayerScreenController>();
+            var health = Find<SurvivalVitalsRuntime>().Vitals;
+            health.ApplyDamage(health.CurrentHealth);
+            yield return Until(() => death.AcceptsInput, () => "death menu");
+            yield return Choose(death, MenuActions.Death(false), MenuActions.DeathReturnToTitle, left, right);
+            yield return Until(() => title.AcceptsInput, () => "title after death");
+
+            var commands = MenuActions.Title(false, false, false);
+            yield return Choose(title, commands, MenuActions.TitleNewWorld, right, left);
+            yield return Until(() => create.AcceptsInput, () => "new world from title");
+            yield return PointAt(left, create, create.Root.Q<Button>("bv-cancel"));
+            yield return PointAndClick(right, create, "bv-cancel");
+            yield return Until(() => title.AcceptsInput, () => "title after cancel");
+
+            yield return Choose(title, commands, MenuActions.TitleMultiplayer, left, right);
+            yield return Until(() => lan.AcceptsInput, () => "LAN from title");
+            yield return PointAt(right, lan, lan.Root.Q<Button>("bv-lan-close"));
+            yield return PointAndClick(left, lan, "bv-lan-close");
+            yield return Until(() => title.AcceptsInput, () => "title after closing LAN");
+
+            // A saved world can shift every button below Continue. Follow the action's current label.
+            IEnumerator Choose(ActionListScreenController panel, IEnumerable<MenuAction> actions,
+                string id, CardVisit hover, CardVisit click)
+            {
+                var label = actions.Single(action => action.ActionId == id).Label;
+                var target = panel.Root.Query<Button>().ToList().Single(button => button.text == label);
+                yield return PointAt(hover, panel, target);
+                yield return PointAndClick(click, panel, target);
+            }
+        }
 
         IEnumerator OneControllerMenu(CardVisit player, XRController other)
         {

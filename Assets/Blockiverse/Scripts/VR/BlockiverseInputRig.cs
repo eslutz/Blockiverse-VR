@@ -83,19 +83,6 @@ namespace Blockiverse.VR
 
         // Last comfort values applied to the XRI providers.
         bool comfortApplied;
-        bool panelOwnsInput;
-        public bool PanelOwnsInput
-        {
-            get => panelOwnsInput;
-            set
-            {
-                if (panelOwnsInput == value) return;
-                panelOwnsInput = value;
-                if (value) wristLeft = wristRight = false;
-                ApplyRayMasks();
-            }
-        }
-
         BlockiverseLocomotionMode lastLocomotionMode;
         bool lastSmoothTurn;
         float lastMoveSpeed;

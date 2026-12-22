@@ -46,7 +46,7 @@ namespace Blockiverse.Tests.PlayMode
             public int Ticks;
             public WristHand ReadWrist(BlockiverseControllerRole role) =>
                 OneController && role != TurnHand ? default : new WristHand(Pose.identity, Aim, Working, Working);
-            public void SetWristReach(bool left, bool right) { LeftReady = left; RightReady = right; }
+            public void SetWorldPanelAccess(bool left, bool right) { LeftReady = left; RightReady = right; }
             public void SignalWrist(BlockiverseControllerRole hand) => Ticks++;
         }
 

@@ -247,13 +247,15 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(confirm.AcceptsInput, Is.True);
             Assert.That(left.Card.enabled, Is.False);
             Assert.That(feelings.affection, Is.EqualTo(affection));
-            yield return PointAndClick(right, confirm,
-                confirm.Root.Query<Button>().ToList().Single(x => x.text == "Cancel"));
+            var cancel = confirm.Root.Query<Button>().ToList().Single(x => x.text == "Cancel");
+            yield return PointAt(left, confirm, cancel);
+            yield return PointAndClick(right, confirm, cancel);
             Assert.That(feelings.affection, Is.EqualTo(affection));
             Assert.That(journal.AcceptsInput, Is.True);
             menu.ShowError("Visit dialog");
             yield return Until(() => error.AcceptsInput, () => "error over card");
             Assert.That(left.Card.enabled, Is.False);
+            yield return PointAt(right, error, error.Root.Q<Button>());
             yield return PointAndClick(left, error, error.Root.Q<Button>());
             Assert.That(journal.AcceptsInput, Is.True);
             Assert.That(bridge.ReadAim(Role.Right).Decision.Trigger, Is.Not.EqualTo(UseVerb.Visit));

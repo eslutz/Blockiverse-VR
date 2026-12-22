@@ -297,24 +297,33 @@ namespace Blockiverse.Tests.PlayMode
                 bridge.Configure(rig, null, null);
                 Physics.SyncTransforms();
                 GameObject leftDot = null, rightDot = null;
-                foreach (var surface in new[] { panel, world, panel, world })
+                foreach (var (exclusive, leftTarget, rightTarget) in new[]
                 {
-                    bool inPanel = surface == panel;
-                    BlockiverseRuntimeState.SetRouterState(false, !inPanel);
-                    rig.PanelOwnsInput = inPanel;
+                    (true, panel, panel), (false, world, world),
+                    (false, world, panel), (false, panel, world),
+                    (true, panel, panel), (false, world, world)
+                })
+                {
+                    BlockiverseRuntimeState.SetRouterState(false, !exclusive);
+                    rig.PanelOwnsInput = exclusive;
+                    if (leftTarget != rightTarget)
+                        rig.SetWorldPanelAccess(leftTarget == panel, rightTarget == panel);
+                    else if (exclusive)
+                        rig.SetWorldPanelAccess(true, false); // A late update from the previous panel must not survive dismissal.
                     yield return null;
                     yield return null;
                     foreach (var role in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
                     {
                         var ray = role == BlockiverseControllerRole.Left ? left : right;
+                        var surface = role == BlockiverseControllerRole.Left ? leftTarget : rightTarget;
+                        bool inPanel = surface == panel;
                         Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
-                        Assert.That(hit.collider.gameObject, Is.SameAs(surface));
+                        Assert.That(hit.collider.gameObject, Is.SameAs(surface), $"{role}, exclusive={exclusive}");
                         var aim = bridge.ReadAim(role);
                         Assert.That(aim.Context.OverUi, Is.EqualTo(inPanel), $"{role} on {surface.name}, " +
                             $"registered = {bridge.RayFor(role) == ray}, available = {rig.CanUseHand(role)}");
                         Assert.That(aim.HitPoint, Is.EqualTo(hit.point));
                         ray.GetComponent<LineRenderer>().enabled = false;
-                        bridge.SendMessage("LateUpdate");
                         var dot = GameObject.Find(role + " pointer hit");
                         PointerRendering.AssertVisible(root.transform, dot, hit.point);
                         var previous = role == BlockiverseControllerRole.Left ? leftDot : rightDot;
@@ -374,13 +383,16 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(bridge.ReadAim(BlockiverseControllerRole.Right).Context.Actor?.Id, Is.EqualTo(7));
                     Assert.That(visual.enabled, Is.True);
                 var dot = GameObject.Find("Right pointer hit").transform;
-                    Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
-                    Assert.That(dot.position.z, Is.EqualTo(2.17f).Within(.03f));
+                Assert.That(dot != null && dot.gameObject.activeSelf, Is.True);
+                Assert.That(dot.position.z, Is.EqualTo(2.17f).Within(.03f));
                 wall.transform.position = new Vector3(2.81f, 161, 1.5f);
                 Physics.SyncTransforms();
                 yield return null;
-                yield return null;
-                Assert.That(bridge.ReadAim(BlockiverseControllerRole.Right).Context.Actor, Is.Null);
+                var wallAim = bridge.ReadAim(BlockiverseControllerRole.Right);
+                Assert.That(wallAim.Context.Actor, Is.Null);
+                Assert.That(wallAim.HitPoint, Is.Not.Null);
+                Assert.That(dot.position, Is.EqualTo(wallAim.HitPoint.Value),
+                    "The first sample on the nearer wall must also move the dot.");
                 Assert.That(visual.enabled, Is.True);
                 Assert.That(dot.gameObject.activeSelf, Is.True);
                 Assert.That(dot.position.z, Is.EqualTo(1f).Within(.01f));
@@ -394,7 +406,7 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator MenuModeKeepsInteractionRayVisualAtDefaultLengthWhenUiIsMissed()
+        public IEnumerator GuideLengthAndReachStayTheSameAcrossWorldAndMenuMisses()
         {
             var bridgeObject = new GameObject("Creative Input Bridge");
             var rayObject = new GameObject("Interaction Ray");
@@ -410,26 +422,29 @@ namespace Blockiverse.Tests.PlayMode
 
                 lineRenderer.enabled = true;
                 lineVisual.enabled = true;
-                lineVisual.overrideInteractorLineLength = false;
-                lineVisual.lineLength = 10.0f;
+                BlockiverseRayDefaults.ConfigureInteractionRay(ray, ray.transform, 0);
+                BlockiverseRayDefaults.StylePointer(ray);
 
                 BlockiverseRuntimeState.SetRouterState(isGamePaused: true, allowWorldInput: false);
                 bridge.Configure(rig, ray, null);
                 CreativeInputBridgeUpdateMethod.Invoke(bridge, null);
                 yield return null;
 
-                Assert.That(lineRenderer.enabled, Is.True);
-                Assert.That(lineVisual.enabled, Is.True);
-                Assert.That(lineVisual.overrideInteractorLineLength, Is.False,
-                    "A menu-mode ray with no UI hit should keep the normal XRI line length; shortening it hides ray/menu alignment defects.");
-                Assert.That(lineVisual.lineLength, Is.EqualTo(10.0f).Within(0.001f));
+                AssertGuideAndReach();
 
                 BlockiverseRuntimeState.SetRouterState(isGamePaused: false, allowWorldInput: true);
                 CreativeInputBridgeUpdateMethod.Invoke(bridge, null);
 
-                Assert.That(lineVisual.overrideInteractorLineLength, Is.False,
-                    "World/block interaction mode should restore the normal XRI line visual length behavior.");
-                Assert.That(lineVisual.lineLength, Is.EqualTo(10.0f).Within(0.001f));
+                AssertGuideAndReach();
+
+                void AssertGuideAndReach()
+                {
+                    Assert.That(lineRenderer.enabled && lineVisual.enabled, Is.True);
+                    Assert.That(lineVisual.overrideInteractorLineLength, Is.True);
+                    Assert.That(lineVisual.lineLength, Is.EqualTo(BlockiverseRayDefaults.PointerLength).Within(.001f));
+                    Assert.That(ray.maxRaycastDistance, Is.EqualTo(CreativeInteractionController.MaxBlockInteractionReachMeters));
+                    Assert.That(ray.TryGetCurrent3DRaycastHit(out _), Is.False);
+                }
             }
             finally
             {

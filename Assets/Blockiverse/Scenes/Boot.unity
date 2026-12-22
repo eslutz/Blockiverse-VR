@@ -3081,7 +3081,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1679370191}
   - component: {fileID: 1679370195}
-  - component: {fileID: 1679370194}
   - component: {fileID: 1679370193}
   - component: {fileID: 1679370192}
   m_Layer: 5
@@ -3122,7 +3121,7 @@ MonoBehaviour:
   - {fileID: 7433441132597879392, guid: 05e997701b3f24862ada139efdf827e0, type: 3}
   - {fileID: 7433441132597879392, guid: 857a11421cf3c413591f35cbadb264e3, type: 3}
   - {fileID: 7433441132597879392, guid: 8002cc78743dc4a8a829cc0c086730c9, type: 3}
-  panelCollider: {fileID: 1679370194}
+  panelCollider: {fileID: 0}
   host: {fileID: 667404328}
 --- !u!114 &1679370193
 MonoBehaviour:
@@ -3144,27 +3143,6 @@ MonoBehaviour:
   followYawThresholdDegrees: 30
   followDistanceThresholdMeters: 1.5
   followSmoothingSeconds: 0.35
---- !u!65 &1679370194
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1679370190}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 3
-  m_Size: {x: 9, y: 5, z: 0.01}
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1679370195
 MonoBehaviour:
   m_ObjectHideFlags: 0

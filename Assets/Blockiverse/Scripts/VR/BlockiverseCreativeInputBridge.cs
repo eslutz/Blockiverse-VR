@@ -164,20 +164,17 @@ namespace Blockiverse.VR
                 survivalSync.CollectNearbyDrops(head.position, Time.unscaledTime);
             if (interactionController != null)
                 interactionController.ShowHandPreviews(right.Aim, left.Aim);
+
+            // Publish the mark with the same sample used for actions and previews.
+            var low = survival && localVitals != null ? localVitals.LowVitals : Vital.None;
+            DrawPointer(right, head, low);
+            DrawPointer(left, head, low);
         }
 
         void Attend(in InteractionAim aim)
         {
             if (aim.Decision.Trigger == UseVerb.Visit && aim.Context.Actor is { } actor)
                 population.Attend(actor.Id, false, false);
-        }
-
-        void LateUpdate()
-        {
-            var eye = inputRig != null && inputRig.HeadPoseDriver != null ? inputRig.HeadPoseDriver.transform : null;
-            var low = SurvivalInteractionActive && localVitals != null ? localVitals.LowVitals : Vital.None;
-            DrawPointer(right, eye, low);
-            DrawPointer(left, eye, low);
         }
 
         void DrawPointer(Hand hand, Transform eye, Vital low)

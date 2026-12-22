@@ -7,6 +7,44 @@ namespace Blockiverse.VR
 {
     public sealed partial class BlockiverseInputRig : IControllerContext
     {
+        bool allowLeftPanel, allowRightPanel;
+        bool panelOwnsInput;
+
+        public bool PanelOwnsInput
+        {
+            get => panelOwnsInput;
+            set
+            {
+                if (panelOwnsInput == value) return;
+                panelOwnsInput = value;
+                if (value) allowLeftPanel = allowRightPanel = false;
+                ApplyRayMasks();
+            }
+        }
+
+        public void SetWorldPanelAccess(bool left, bool right)
+        {
+            // A panel sharing the world ray cannot claim it during a modal or a transition.
+            if (PanelOwnsInput || (allowLeftPanel == left && allowRightPanel == right)) return;
+            allowLeftPanel = left;
+            allowRightPanel = right;
+            ApplyRayMasks();
+        }
+
+        void ApplyRayMasks()
+        {
+            if (leftInteractionRay != null) leftInteractionRay.raycastMask = MaskFor(Role.Left);
+            if (rightInteractionRay != null) rightInteractionRay.raycastMask = MaskFor(Role.Right);
+        }
+
+        LayerMask MaskFor(Role hand)
+        {
+            const int panel = BlockiverseProject.PanelLayerMask;
+            if (PanelOwnsInput) return panel;
+            bool shared = hand == Role.Left ? allowLeftPanel : allowRightPanel;
+            return GetVoxelInteractionRaycastLayerMask().value | (shared ? panel : 0);
+        }
+
         public bool BeltAvailable { get; set; }
         public bool ScrollOwnsStick { get; set; }
         public Vector2 ScrollAxis => CanUseHand(GetTurnHand()) && !LocomotionSuppressed

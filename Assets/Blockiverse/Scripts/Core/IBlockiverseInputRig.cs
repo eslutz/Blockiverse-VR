@@ -8,6 +8,13 @@ namespace Blockiverse.Core
         void CommitSettings();
     }
 
+    // One shared interaction surface can allow either ray to hit UI and the world.
+    // Exclusive menus take both rays until the router returns control to the world.
+    public interface IWorldPanelInput
+    {
+        void SetWorldPanelAccess(bool left, bool right);
+    }
+
     public interface IControllerContext
     {
         bool CanStartFlight { get; }

@@ -137,13 +137,9 @@ namespace Blockiverse.UI
                     AttachWristPanel(controller, cameraOffset);
         }
 
-        public bool IsWristProfile(UiToolkitScreenController controller) =>
-            screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) &&
-            attribute.PlacementProfile == UiToolkitPlacementProfile.Wrist;
-
-        bool IsHudProfile(UiToolkitScreenController controller) =>
-            screenAttributes.TryGetValue(controller, out UiToolkitScreenAttribute attribute) &&
-            attribute.PlacementProfile is UiToolkitPlacementProfile.Hud or UiToolkitPlacementProfile.Target;
+        UiToolkitPlacementProfile PlacementOf(UiToolkitScreenController controller) =>
+            screenAttributes.TryGetValue(controller, out var declaration)
+                ? declaration.PlacementProfile : UiToolkitPlacementProfile.Menu;
 
         void ApplyJournalTheme(bool dark)
         {
@@ -277,8 +273,7 @@ namespace Blockiverse.UI
         }
 
         bool CanReceiveInput(UiToolkitScreenController screen, string id, string target) =>
-            id == target && id != MenuActions.WorldLoadingScreen &&
-            (!screenAttributes.TryGetValue(screen, out var declaration) || !declaration.NonInteractive);
+            id == target && (!screenAttributes.TryGetValue(screen, out var declaration) || !declaration.NonInteractive);
 
 
         // Screen visibility for the whole menu system. The semantics were copied from the
@@ -345,17 +340,17 @@ namespace Blockiverse.UI
 
         void ApplyPlacementFor(string screenId, UiToolkitScreenController controller, UiToolkitScreenController anchor)
         {
-            // The wrist launcher sets its own pose exactly once on summon.
-            if (IsHudProfile(controller) || IsWristProfile(controller))
+            var profile = PlacementOf(controller);
+            if (profile is UiToolkitPlacementProfile.Hud or UiToolkitPlacementProfile.Target or UiToolkitPlacementProfile.Wrist)
                 return;
 
             WorldSpaceUiPlacementController placement = controller.GetComponent<WorldSpaceUiPlacementController>();
             if (placement == null)
                 return;
 
-            if (!IsAnchoredMenuScreen(screenId))
+            if (profile != UiToolkitPlacementProfile.Menu)
             {
-                if (screenId == MenuActions.WorldLoadingScreen)
+                if (profile == UiToolkitPlacementProfile.Overlay)
                     placement.SetPlacementMode(BlockiversePanelPlacementMode.LazyFollow);
                 placement.OnShown(recenter: true);
                 return;
@@ -391,19 +386,13 @@ namespace Blockiverse.UI
 
         UiToolkitScreenController FindVisibleAnchoredScreen()
         {
-            foreach (var (screenId, controller) in screens)
+            foreach (var (_, controller) in screens)
             {
-                if (controller.IsVisible && IsAnchoredMenuScreen(screenId))
+                if (controller.IsVisible && PlacementOf(controller) == UiToolkitPlacementProfile.Menu)
                     return controller;
             }
 
             return null;
-        }
-
-        static bool IsAnchoredMenuScreen(string screenId)
-        {
-            return !string.Equals(screenId, MenuActions.GameplayHudScreen, StringComparison.Ordinal) &&
-                !string.Equals(screenId, MenuActions.WorldLoadingScreen, StringComparison.Ordinal);
         }
 
         bool SessionActive()
@@ -458,9 +447,9 @@ namespace Blockiverse.UI
             titleMenuPose = pose;
             hasTitleMenuPose = true;
 
-            foreach (var (screenId, controller) in screens)
+            foreach (var (_, controller) in screens)
             {
-                if (!IsAnchoredMenuScreen(screenId))
+                if (PlacementOf(controller) != UiToolkitPlacementProfile.Menu)
                     continue;
 
                 WorldSpaceUiPlacementController placement = controller.GetComponent<WorldSpaceUiPlacementController>();
@@ -472,10 +461,7 @@ namespace Blockiverse.UI
         public void RefreshCreativeEnvironmentControls() =>
             FindScreen<IUiToolkitCreativeToolsScreen>()?.RefreshEnvironmentControls();
 
-        // Cycles the held hotbar slot from the support hand's face buttons. Resolved through
-        // FindScreen rather than a cached field for the same reason every other screen verb is:
-        // the strip is one of the panels this host instantiates, and a stale reference after a
-        // regeneration would silently stop the buttons working with nothing to show for it.
+        // Resolve the belt again after a panel rebuild.
         public void CycleHotbarSlot(int delta)
         {
             HotbarStripController strip = FindScreen<HotbarStripController>();

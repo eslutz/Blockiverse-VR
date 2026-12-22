@@ -603,6 +603,14 @@ to the enclosing rectangle as layout changes. Keep passive areas outside that
 rectangle. With no active group visible, disable the plane. Screens must
 never draw a cursor, change the pointer mask or perform their own hit test.
 
+The input bridge publishes each dot in the same update as the selected hit.
+The rig owns both ray masks. A panel that shares input with the world supplies
+each hand’s eligibility to `UpdateWorldPanelAccess`. The common surface waits
+for a clear ray and releases access when hidden or detached. An exclusive
+panel takes both rays and rejects late requests from a shared panel. On return,
+both hands point into the world until an eligible surface requests access again.
+The generator omits colliders from read-only displays, including world loading.
+
 ## 10. Menu Implementation Notes
 
 ### 10.1 Pause Behavior

@@ -198,10 +198,7 @@ namespace Blockiverse.Editor
 
             if (attribute.NonInteractive)
             {
-                // A read-only strip (mining bar, status toast) must never intercept rays: it
-                // shares the routed gameplay screen, so its collider would be enabled the
-                // whole session, floating in front of the player's face on the interaction
-                // layer. No collider at all is the correct shape.
+                // Read-only panels never take a ray. Remove any collider from an older bake.
                 var stale = panelObject.GetComponent<BoxCollider>();
 
                 if (stale != null)

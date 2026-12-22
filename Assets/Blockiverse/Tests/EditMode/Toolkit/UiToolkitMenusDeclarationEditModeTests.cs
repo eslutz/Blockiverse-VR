@@ -138,6 +138,18 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void PassiveDisplaysNeverGenerateInputSurfaces()
+        {
+            foreach (var screen in Declarations)
+            {
+                if (screen.Attribute.PlacementProfile is UiToolkitPlacementProfile.Menu or UiToolkitPlacementProfile.Wrist)
+                    continue;
+                Assert.That(screen.Attribute.NonInteractive, Is.True,
+                    $"{screen.ControllerType.Name} must never intercept an interaction ray.");
+            }
+        }
+
+        [Test]
         public void WorldLoadingIsTheOnlyOverlayProfileScreen()
         {
             var overlays = Declarations

@@ -14,7 +14,7 @@ namespace Blockiverse.UI
         // Optional development readout. Player-facing surfaces use the profiles below or Menu.
         Hud = 1,
 
-        // World-loading overlay: placed like Menu but never accepts input.
+        // A temporary display that follows the player independently of a menu's pose.
         Overlay = 2,
 
         // A fixed pose captured by either wrist or by a turn-stick click.

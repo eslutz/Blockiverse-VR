@@ -29,7 +29,6 @@ namespace Blockiverse.VR
 
         HandActions leftButtons, rightButtons;
         BlockiverseLocomotionRayMediator leftMediator, rightMediator;
-        bool wristLeft, wristRight;
         internal bool Mining { get; set; }
         float leftSwingUntil, rightSwingUntil;
         internal void ReportSwing(Role hand)
@@ -60,28 +59,6 @@ namespace Blockiverse.VR
                 (buttons.Working && !RayTargetsUi(ray));
             return new WristHand(new Pose(anchor.transform.position, anchor.transform.rotation), new Ray(origin, direction),
                 buttons.Busy || (hand == Role.Left && cachedMenuAction?.IsPressed() == true), working);
-        }
-
-        public void SetWristReach(bool left, bool right)
-        {
-            if (wristLeft == left && wristRight == right) return;
-            wristLeft = left;
-            wristRight = right;
-            ApplyRayMasks();
-        }
-
-        void ApplyRayMasks()
-        {
-            if (leftInteractionRay != null) leftInteractionRay.raycastMask = MaskFor(Role.Left);
-            if (rightInteractionRay != null) rightInteractionRay.raycastMask = MaskFor(Role.Right);
-        }
-
-        LayerMask MaskFor(Role hand)
-        {
-            const int panel = BlockiverseProject.PanelLayerMask;
-            if (PanelOwnsInput) return panel;
-            bool wrist = hand == Role.Left ? wristLeft : wristRight;
-            return GetVoxelInteractionRaycastLayerMask().value | (wrist ? panel : 0);
         }
 
         public void SignalWrist(Role hand)

@@ -168,11 +168,22 @@ namespace Blockiverse.UI
         Vector3 defaultPanelSize, defaultPanelCenter;
         bool surfaceReady = true;
         bool leftReady, rightReady;
+        IWorldPanelInput worldPanelInput;
+
+        protected void UpdateWorldPanelAccess(IWorldPanelInput input,
+            bool left, in Ray leftRay, bool right, in Ray rightRay)
+        {
+            if (worldPanelInput != input) ResetPointerEntry();
+            worldPanelInput = input;
+            input.SetWorldPanelAccess(
+                EnterWhenClear(BlockiverseControllerRole.Left, left, leftRay),
+                EnterWhenClear(BlockiverseControllerRole.Right, right, rightRay));
+        }
 
         // A surface that appears during play must not take an existing press.
         // Wait for the free ray to clear the actual input box. This only arms
         // the interactor. XRI still owns every hover, hit and press.
-        protected bool EnterWhenClear(BlockiverseControllerRole hand, bool eligible, in Ray ray)
+        bool EnterWhenClear(BlockiverseControllerRole hand, bool eligible, in Ray ray)
         {
             ref bool ready = ref (hand == BlockiverseControllerRole.Left ? ref leftReady : ref rightReady);
             if (!eligible || panelCollider is not BoxCollider { enabled: true } box)
@@ -183,7 +194,12 @@ namespace Blockiverse.UI
             return ready = !new Bounds(box.center, box.size).IntersectRay(local);
         }
 
-        protected void ResetPointerEntry() => leftReady = rightReady = false;
+        protected void ResetPointerEntry()
+        {
+            leftReady = rightReady = false;
+            worldPanelInput?.SetWorldPanelAccess(false, false);
+            worldPanelInput = null;
+        }
 
         void BindInputSurfaces(VisualElement root)
         {

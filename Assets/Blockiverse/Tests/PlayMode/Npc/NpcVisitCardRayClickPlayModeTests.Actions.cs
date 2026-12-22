@@ -140,6 +140,8 @@ namespace Blockiverse.Tests.PlayMode
             Supply((43, ItemId.ClayLump, 3));
             Begin();
             yield return Use(left, Toward(box), UseVerb.OpenContainer);
+            yield return Until(() => crate.AcceptsInput, () => "open crate");
+            yield return PointAt(left, crate, crate.Root.Q("bv-pack-slot-34"));
             yield return Click(right, crate, "bv-pack-slot-34");
             Assert.That(storage.GetSlot(0), Is.EqualTo(new ItemStack(ItemId.ClayLump, 3)));
             Assert.That(sync.LocalInventory.GetSlot(43).IsEmpty, Is.True);

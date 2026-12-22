@@ -80,10 +80,6 @@ namespace Blockiverse.UI
         {
             launcher.Close();
             popup?.AddToClassList("hb-closed");
-            if (MenuController != null)
-            {
-                Source?.SetWristReach(false, false);
-            }
             RefreshInputCollider();
         }
 
@@ -121,9 +117,8 @@ namespace Blockiverse.UI
             }
             transform.SetPositionAndRotation(launcher.Anchor.position, launcher.Anchor.rotation);
             transform.localScale = Vector3.one * (WorldSpaceUiPlacementController.BasePanelScale * launcher.Size);
-            input.SetWristReach(
-                EnterWhenClear(Role.Left, launcher.CanPoint(Role.Left, left), left.Aim),
-                EnterWhenClear(Role.Right, launcher.CanPoint(Role.Right, right), right.Aim));
+            UpdateWorldPanelAccess(input, launcher.CanPoint(Role.Left, left), left.Aim,
+                launcher.CanPoint(Role.Right, right), right.Aim);
             if (Time.unscaledTime >= refreshAt) RefreshStatus(false);
         }
 

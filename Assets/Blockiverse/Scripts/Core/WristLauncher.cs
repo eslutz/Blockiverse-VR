@@ -4,14 +4,13 @@ using Role = Blockiverse.Core.BlockiverseControllerRole;
 namespace Blockiverse.Core
 {
     // UI consumes poses and the current input state, never the XR provider or a simulated cursor.
-    public interface IWristInput
+    public interface IWristInput : IWorldPanelInput
     {
         bool WristUnavailable { get; }
         bool OneController { get; }
         Role TurnHand { get; }
         bool WristClick { get; }
         WristHand ReadWrist(Role hand);
-        void SetWristReach(bool left, bool right);
         void SignalWrist(Role hand);
     }
 
