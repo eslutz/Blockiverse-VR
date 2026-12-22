@@ -44,7 +44,7 @@ namespace Blockiverse.VR
         [SerializeField] BlockiverseControllerRole role;
 
         static readonly System.Collections.Generic.List<InputDevice> DeviceScratch = new();
-        InputDevice cachedDevice;
+        readonly XRInputDeviceHapticImpulseChannel channel = new();
         BlockiverseInputRig rig;
         BlockiverseFeedbackSettings settings;
         double impulseEndsAt;
@@ -70,8 +70,8 @@ namespace Blockiverse.VR
 
         internal void StopActiveImpulse()
         {
-            if (cachedDevice.isValid && Time.realtimeSinceStartupAsDouble < impulseEndsAt)
-                cachedDevice.StopHaptics();
+            if (channel.device.isValid && Time.realtimeSinceStartupAsDouble < impulseEndsAt)
+                channel.device.StopHaptics();
             impulseEndsAt = 0;
         }
 
@@ -81,7 +81,7 @@ namespace Blockiverse.VR
         {
             StopActiveImpulse();
             role = controllerRole;
-            cachedDevice = default;
+            channel.device = default;
         }
 
         public bool SendPattern(BlockiverseHapticPattern pattern, BlockiverseFeedbackSettings source = null)
@@ -98,8 +98,7 @@ namespace Blockiverse.VR
                 return false;
 
             ImpulseRequested?.Invoke(pattern);
-            if (!TryGetCachedImpulseDevice(out InputDevice device) ||
-                !device.SendHapticImpulse(0u, pattern.Amplitude, pattern.DurationSeconds))
+            if (!EnsureChannel() || !channel.SendHapticImpulse(pattern.Amplitude, pattern.DurationSeconds, 0f))
                 return false;
 
             impulseEndsAt = Time.realtimeSinceStartupAsDouble + pattern.DurationSeconds;
@@ -114,13 +113,9 @@ namespace Blockiverse.VR
         public bool SendImpulse(float amplitude, float durationSeconds) =>
             SendPattern(new BlockiverseHapticPattern(amplitude, durationSeconds));
 
-        bool TryGetCachedImpulseDevice(out InputDevice device)
+        bool EnsureChannel()
         {
-            if (SupportsImpulse(cachedDevice))
-            {
-                device = cachedDevice;
-                return true;
-            }
+            if (SupportsImpulse(channel.device)) return true;
 
             InputDeviceCharacteristics hand = role == BlockiverseControllerRole.Left
                 ? InputDeviceCharacteristics.Left
@@ -136,13 +131,12 @@ namespace Blockiverse.VR
             {
                 if (SupportsImpulse(candidate))
                 {
-                    cachedDevice = candidate;
-                    device = candidate;
+                    channel.device = candidate;
                     return true;
                 }
             }
 
-            device = default;
+            channel.device = default;
             return false;
         }
 

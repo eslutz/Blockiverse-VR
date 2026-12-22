@@ -1261,7 +1261,8 @@ namespace Blockiverse.Tests.EditMode
             foreach (XRRayInteractor ray in prefab.GetComponentsInChildren<XRRayInteractor>(true))
             {
                 AssertButtonReaderUsesGeneratedReference(ray.uiPressInput, $"{ray.name} UI press", allowUnused: true);
-                AssertValueReaderUsesGeneratedReference(ray.uiScrollInput, $"{ray.name} UI scroll", allowUnused: true);
+                Assert.That(ray.uiScrollInput.inputSourceMode, Is.EqualTo(XRInputValueReader.InputSourceMode.Unused),
+                    $"{ray.name} must not inject scroll events in addition to the hovered list's stick reader.");
                 AssertButtonReaderUsesGeneratedReference(ray.selectInput, $"{ray.name} select", allowUnused: true);
             }
 
@@ -1282,10 +1283,15 @@ namespace Blockiverse.Tests.EditMode
             AssertValueReaderUsesGeneratedReference(snapTurn.rightHandTurnInput, "Right hand snap turn", allowUnused: false);
             AssertValueReaderUsesGeneratedReference(continuousTurn.leftHandTurnInput, "Left hand smooth turn", allowUnused: true);
             AssertValueReaderUsesGeneratedReference(continuousTurn.rightHandTurnInput, "Right hand smooth turn", allowUnused: false);
+            var rightStick = inputRig.InputActions.FindActionMap(BlockiverseInputActionNames.RightHandMap)
+                .FindAction(BlockiverseInputActionNames.Move);
+            Assert.That(snapTurn.rightHandTurnInput.inputActionReference.action, Is.SameAs(rightStick));
+            Assert.That(continuousTurn.rightHandTurnInput.inputActionReference.action, Is.SameAs(rightStick));
 
+            foreach (var path in new[] { BlockiverseProject.BootScenePath, BlockiverseProject.MultiplayerTestScenePath })
             try
             {
-                Scene scene = EditorSceneManager.OpenScene(BlockiverseProject.BootScenePath, OpenSceneMode.Single);
+                Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
                 XRUIInputModule inputModule = scene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<XRUIInputModule>(true))
                     .SingleOrDefault();
@@ -1293,10 +1299,9 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(inputModule, Is.Not.Null);
                 Assert.That(inputModule.leftClickAction, Is.Null);
                 Assert.That(inputModule.scrollWheelAction, Is.Null);
-                Assert.That(inputModule.navigateAction, Is.Null,
-                    "Boot XRUIInputModule must not bind Navigate: the ray owns UI selection.");
-                Assert.That(inputModule.submitAction, Is.Null,
-                    "Boot XRUIInputModule must not bind Submit: UI Press already produces the pointer click and Submit double-fires the selected Button.");
+                Assert.That(inputModule.navigateAction, Is.Null, path);
+                Assert.That(inputModule.submitAction, Is.Null, path);
+                Assert.That(inputModule.enableXRInput, Is.True, path);
             }
             finally
             {

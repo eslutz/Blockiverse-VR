@@ -2000,11 +2000,6 @@ namespace Blockiverse.Tests.PlayMode
                 InputActionType.PassThrough,
                 "<Gamepad>/leftStick",
                 expectedControlLayout: "Vector2");
-            leftHand.AddAction(
-                BlockiverseInputActionNames.Turn,
-                InputActionType.PassThrough,
-                "<Gamepad>/leftStick",
-                expectedControlLayout: "Vector2");
             leftHand.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, "<Gamepad>/leftTrigger");
             leftHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<Gamepad>/leftTrigger");
             leftHand.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, "<Gamepad>/leftShoulder");
@@ -2018,11 +2013,6 @@ namespace Blockiverse.Tests.PlayMode
             InputActionMap rightHand = actions.AddActionMap(BlockiverseInputActionNames.RightHandMap);
             rightHand.AddAction(
                 BlockiverseInputActionNames.Move,
-                InputActionType.PassThrough,
-                "<Gamepad>/rightStick",
-                expectedControlLayout: "Vector2");
-            rightHand.AddAction(
-                BlockiverseInputActionNames.Turn,
                 InputActionType.PassThrough,
                 "<Gamepad>/rightStick",
                 expectedControlLayout: "Vector2");

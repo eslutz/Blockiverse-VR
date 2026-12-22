@@ -21,10 +21,10 @@ namespace Blockiverse.Tests.EditMode
             actions = ScriptableObject.CreateInstance<InputActionAsset>();
             InputActionMap rightHand = actions.AddActionMap(BlockiverseInputActionNames.RightHandMap);
             rightHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<XRController>{RightHand}/triggerPressed");
-            rightHand.AddAction(BlockiverseInputActionNames.UiScroll, InputActionType.Value, "<XRController>{RightHand}/thumbstick");
+            rightHand.AddAction("UI Scroll", InputActionType.Value, "<XRController>{RightHand}/thumbstick");
             InputActionMap leftHand = actions.AddActionMap(BlockiverseInputActionNames.LeftHandMap);
             leftHand.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, "<XRController>{LeftHand}/triggerPressed");
-            leftHand.AddAction(BlockiverseInputActionNames.UiScroll, InputActionType.Value, "<XRController>{LeftHand}/thumbstick");
+            leftHand.AddAction("UI Scroll", InputActionType.Value, "<XRController>{LeftHand}/thumbstick");
 
             eventSystemObject = new GameObject("Test EventSystem", typeof(EventSystem), typeof(XRUIInputModule));
         }
@@ -47,7 +47,7 @@ namespace Blockiverse.Tests.EditMode
             InputActionReference press = InputActionReference.Create(
                 actions.FindActionMap(BlockiverseInputActionNames.RightHandMap).FindAction(BlockiverseInputActionNames.UiPress));
             InputActionReference scroll = InputActionReference.Create(
-                actions.FindActionMap(BlockiverseInputActionNames.RightHandMap).FindAction(BlockiverseInputActionNames.UiScroll));
+                actions.FindActionMap(BlockiverseInputActionNames.RightHandMap).FindAction("UI Scroll"));
 
             try
             {

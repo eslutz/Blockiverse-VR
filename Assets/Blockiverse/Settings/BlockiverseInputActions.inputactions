@@ -25,42 +25,6 @@
                     "initialStateCheck": true
                 },
                 {
-                    "name": "Left Eye Position",
-                    "type": "PassThrough",
-                    "id": "57741e02-a4f8-b436-a030-01eb7cffaea4",
-                    "expectedControlType": "Vector3",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Left Eye Rotation",
-                    "type": "PassThrough",
-                    "id": "4cfcf1ef-097d-3438-8c0a-10ffd0dbe04e",
-                    "expectedControlType": "Quaternion",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Right Eye Position",
-                    "type": "PassThrough",
-                    "id": "3c24bec2-f9a2-413b-9123-0a6176399da2",
-                    "expectedControlType": "Vector3",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Right Eye Rotation",
-                    "type": "PassThrough",
-                    "id": "e796f5f4-e20a-9b36-b0bb-4304fda489ea",
-                    "expectedControlType": "Quaternion",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
                     "name": "Tracking State",
                     "type": "PassThrough",
                     "id": "536cbc25-f756-423d-b021-bc68924870fd",
@@ -90,50 +54,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Rotation",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "2d85365b-bf1f-fd34-8e29-59f2aa7d3dfd",
-                    "path": "<XRHMD>/leftEyePosition",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Left Eye Position",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "166a3d0c-dcf9-033d-a5bb-4412a02e34ba",
-                    "path": "<XRHMD>/leftEyeRotation",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Left Eye Rotation",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "b1ba31df-606c-2a30-b484-1377313f98ee",
-                    "path": "<XRHMD>/rightEyePosition",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Right Eye Position",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "12d885e8-8be8-d634-92ea-335015a871d0",
-                    "path": "<XRHMD>/rightEyeRotation",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Right Eye Rotation",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -171,15 +91,6 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": true
-                },
-                {
-                    "name": "Is Tracked",
-                    "type": "Button",
-                    "id": "cd5caa5c-4353-e53e-be20-6646edf5c51b",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
                 },
                 {
                     "name": "Tracking State",
@@ -236,36 +147,9 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "UI Scroll",
-                    "type": "PassThrough",
-                    "id": "efe9b64d-053f-1332-b61d-8451d6a1cb35",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Haptic Device",
-                    "type": "PassThrough",
-                    "id": "8f8787e0-edb2-7c38-9271-77a81e29c07c",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
                     "name": "Move",
                     "type": "PassThrough",
                     "id": "42a82468-b188-e531-8cf0-3dcd0e2bd938",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Turn",
-                    "type": "PassThrough",
-                    "id": "cd1b0d50-c168-0535-8d67-d1d58b0c5636",
                     "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
@@ -351,17 +235,6 @@
                 },
                 {
                     "name": "",
-                    "id": "1ac226bc-bd31-d930-b0d6-cf534f845b35",
-                    "path": "<XRController>{LeftHand}/isTracked",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Is Tracked",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "d4150e53-0ed7-d035-a9e0-c05a5c2f0a0e",
                     "path": "<XRController>{LeftHand}/trackingState",
                     "interactions": "",
@@ -428,45 +301,12 @@
                 },
                 {
                     "name": "",
-                    "id": "ec7b68f1-ff2d-eb39-8132-ea126a3303ca",
-                    "path": "<XRController>{LeftHand}/thumbstick",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "UI Scroll",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "65212dd9-4aed-f83a-9390-423ac4b9d328",
-                    "path": "<XRController>{LeftHand}/*",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Haptic Device",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "b7cfb823-cbba-693c-b0ea-10d580dced94",
                     "path": "<XRController>{LeftHand}/thumbstick",
                     "interactions": "",
                     "processors": "stickDeadzone(min=0.2,max=0.95)",
                     "groups": "",
                     "action": "Move",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "06bf04fa-c95f-2432-8b0c-2861086993d1",
-                    "path": "<XRController>{LeftHand}/thumbstick",
-                    "interactions": "",
-                    "processors": "stickDeadzone(min=0.2,max=0.95)",
-                    "groups": "",
-                    "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -583,15 +423,6 @@
                     "initialStateCheck": true
                 },
                 {
-                    "name": "Is Tracked",
-                    "type": "Button",
-                    "id": "10d86f03-7d70-bb32-a76d-90d619822837",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Tracking State",
                     "type": "PassThrough",
                     "id": "e0fc6039-8b08-d23f-94fb-5365bad86c7c",
@@ -646,36 +477,9 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "UI Scroll",
-                    "type": "PassThrough",
-                    "id": "2a78a93f-ccbf-6d3f-b998-e9b58cf75549",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Haptic Device",
-                    "type": "PassThrough",
-                    "id": "40e4b195-e981-b932-a63f-f14d84bf9e3d",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
                     "name": "Move",
                     "type": "PassThrough",
                     "id": "d20c8dd1-cf35-6738-af5c-68e5ac15275a",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
-                    "name": "Turn",
-                    "type": "PassThrough",
-                    "id": "1cfcb471-c8ca-f83f-b7d9-f689b793e922",
                     "expectedControlType": "Vector2",
                     "processors": "",
                     "interactions": "",
@@ -761,17 +565,6 @@
                 },
                 {
                     "name": "",
-                    "id": "cabb2bee-ad5e-9834-8263-e38dfde103d5",
-                    "path": "<XRController>{RightHand}/isTracked",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Is Tracked",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "fc5f8608-653b-b931-abd1-de31ebca5f47",
                     "path": "<XRController>{RightHand}/trackingState",
                     "interactions": "",
@@ -838,45 +631,12 @@
                 },
                 {
                     "name": "",
-                    "id": "ce6855a6-c919-1d32-9298-3e46d8262780",
-                    "path": "<XRController>{RightHand}/thumbstick",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "UI Scroll",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "29088ac9-f753-2435-adad-ce5ce7919a61",
-                    "path": "<XRController>{RightHand}/*",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Haptic Device",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "b5fd06e7-7a01-323e-8a9d-a4c82f7a54f5",
                     "path": "<XRController>{RightHand}/thumbstick",
                     "interactions": "",
                     "processors": "stickDeadzone(min=0.2,max=0.95)",
                     "groups": "",
                     "action": "Move",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "30eb2ec8-5a38-e73b-9545-b97866f77963",
-                    "path": "<XRController>{RightHand}/thumbstick",
-                    "interactions": "",
-                    "processors": "stickDeadzone(min=0.2,max=0.95)",
-                    "groups": "",
-                    "action": "Turn",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

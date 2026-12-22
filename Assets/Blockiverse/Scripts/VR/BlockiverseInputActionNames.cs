@@ -9,23 +9,15 @@ namespace Blockiverse.VR
 
         public const string Position = "Position";
         public const string Rotation = "Rotation";
-        public const string LeftEyePosition = "Left Eye Position";
-        public const string LeftEyeRotation = "Left Eye Rotation";
-        public const string RightEyePosition = "Right Eye Position";
-        public const string RightEyeRotation = "Right Eye Rotation";
         public const string AimPosition = "Aim Position";
         public const string AimRotation = "Aim Rotation";
-        public const string IsTracked = "Is Tracked";
         public const string TrackingState = "Tracking State";
         public const string Select = "Select";
         public const string Activate = "Activate";
         public const string PrimaryButton = "Primary Button";
         public const string SecondaryButton = "Secondary Button";
         public const string UiPress = "UI Press";
-        public const string UiScroll = "UI Scroll";
-        public const string HapticDevice = "Haptic Device";
         public const string Move = "Move";
-        public const string Turn = "Turn";
         public const string TeleportMode = "Teleport Mode";
         public const string TeleportSelect = "Teleport Select";
         public const string Menu = "Menu";

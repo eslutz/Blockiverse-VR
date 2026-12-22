@@ -48,7 +48,6 @@ namespace Blockiverse.Tests.PlayMode
                 InputActionMap leftHandMap = inputActions.AddActionMap(BlockiverseInputActionNames.LeftHandMap);
                 leftHandMap.AddAction(BlockiverseInputActionNames.Position, InputActionType.PassThrough, expectedControlLayout: "Vector3");
                 leftHandMap.AddAction(BlockiverseInputActionNames.Rotation, InputActionType.PassThrough, expectedControlLayout: "Quaternion");
-                leftHandMap.AddAction(BlockiverseInputActionNames.IsTracked, InputActionType.Button);
 
                 BlockiverseInputRig inputRig = rigObject.AddComponent<BlockiverseInputRig>();
                 inputRig.Configure(inputActions);

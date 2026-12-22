@@ -1335,37 +1335,6 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
             return layer >= 0 ? layer : BlockiverseProject.XrVisualProjectionLayerIndex;
         }
 
-        static void AddControllerMap(InputActionAsset asset, string mapName, string controllerPath)
-        {
-            InputActionMap map = asset.AddActionMap(mapName);
-            map.AddAction(BlockiverseInputActionNames.Position, InputActionType.PassThrough, $"{controllerPath}/devicePosition", expectedControlLayout: "Vector3");
-            map.AddAction(BlockiverseInputActionNames.Rotation, InputActionType.PassThrough, $"{controllerPath}/deviceRotation", expectedControlLayout: "Quaternion");
-            map.AddAction(BlockiverseInputActionNames.IsTracked, InputActionType.Button, $"{controllerPath}/isTracked");
-            map.AddAction(BlockiverseInputActionNames.TrackingState, InputActionType.PassThrough, $"{controllerPath}/trackingState", expectedControlLayout: "Integer");
-            map.AddAction(BlockiverseInputActionNames.Select, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Use}");
-            map.AddAction(BlockiverseInputActionNames.Activate, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Take}");
-            map.AddAction(BlockiverseInputActionNames.PrimaryButton, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Primary}");
-            map.AddAction(BlockiverseInputActionNames.SecondaryButton, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Secondary}");
-
-            map.AddAction(BlockiverseInputActionNames.UiPress, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Use}");
-            map.AddAction(BlockiverseInputActionNames.UiScroll, InputActionType.PassThrough, $"{controllerPath}/{ControllerScheme.Axis}", expectedControlLayout: "Vector2");
-            map.AddAction(BlockiverseInputActionNames.HapticDevice, InputActionType.PassThrough, $"{controllerPath}/*");
-            InputAction move = map.AddAction(BlockiverseInputActionNames.Move, InputActionType.PassThrough, expectedControlLayout: "Vector2");
-            move.AddBinding($"{controllerPath}/{ControllerScheme.Axis}", processors: StickDeadzoneProcessor);
-            InputAction turn = map.AddAction(BlockiverseInputActionNames.Turn, InputActionType.PassThrough, expectedControlLayout: "Vector2");
-            turn.AddBinding($"{controllerPath}/{ControllerScheme.Axis}", processors: StickDeadzoneProcessor);
-            map.AddAction(BlockiverseInputActionNames.Sprint, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Click}");
-            map.AddAction(BlockiverseInputActionNames.Crouch, InputActionType.Button, $"{controllerPath}/{ControllerScheme.Secondary}");
-            AddThumbstickYComposite(map.AddAction(BlockiverseInputActionNames.TeleportMode, InputActionType.Button), controllerPath);
-            AddThumbstickYComposite(map.AddAction(BlockiverseInputActionNames.TeleportSelect, InputActionType.Button), controllerPath);
-        }
-
-        static void AddGameplayMap(InputActionAsset asset)
-        {
-            InputActionMap map = asset.AddActionMap(BlockiverseInputActionNames.GameplayMap);
-            map.AddAction(BlockiverseInputActionNames.Menu, InputActionType.Button, "<XRController>{LeftHand}/" + ControllerScheme.Menu);
-        }
-
         static XRGeneralSettings EnsureXrGeneralSettings(BuildTargetGroup targetGroup)
         {
             Type settingsType = typeof(XRGeneralSettingsPerBuildTarget);

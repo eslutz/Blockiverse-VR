@@ -1,5 +1,7 @@
+using System.IO;
 using System.Linq;
 using Blockiverse.Core;
+using Blockiverse.Editor;
 using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEditor;
@@ -62,6 +64,25 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void RegeneratingInputProducesTheSameAssetAndNoOrphanReferences()
+        {
+            string first = BlockiverseProjectBootstrapper.BuildDeterministicInputActionsJson();
+            Assert.That(BlockiverseProjectBootstrapper.BuildDeterministicInputActionsJson(), Is.EqualTo(first));
+            Assert.That(File.ReadAllText(BlockiverseProject.InputActionsAssetPath).Replace("\r\n", "\n"),
+                Is.EqualTo(first.Replace("\r\n", "\n")));
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(BlockiverseProject.InputActionsAssetPath);
+            var expected = asset.actionMaps.SelectMany(map => map.actions.Select(action =>
+                BlockiverseInputActionReferencePaths.GetReferencePath(map.name, action.name))).ToArray();
+            Assert.That(expected, Has.Length.EqualTo(34));
+            var actual = AssetDatabase.FindAssets("t:InputActionReference",
+                new[] { BlockiverseProject.InputActionReferencesFolderPath }).Select(AssetDatabase.GUIDToAssetPath);
+            Assert.That(actual, Is.EquivalentTo(expected));
+            foreach (var hand in new[] { BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.RightHandMap })
+            foreach (var retired in new[] { "Is Tracked", "UI Scroll", "Turn", "Haptic Device" })
+                AssertNoAction(asset, hand, retired);
+        }
+
+        [Test]
         public void InputActionIdsAreDeterministicAndReferencesAreGenerated()
         {
             InputActionAsset asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(
@@ -87,10 +108,6 @@ namespace Blockiverse.Tests.EditMode
         {
             AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Position, "<XRHMD>/centerEyePosition");
             AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.Rotation, "<XRHMD>/centerEyeRotation");
-            AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyePosition, "<XRHMD>/leftEyePosition");
-            AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.LeftEyeRotation, "<XRHMD>/leftEyeRotation");
-            AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyePosition, "<XRHMD>/rightEyePosition");
-            AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.RightEyeRotation, "<XRHMD>/rightEyeRotation");
             AssertAction(asset, BlockiverseInputActionNames.HeadMap, BlockiverseInputActionNames.TrackingState, "<XRHMD>/trackingState");
             AssertAction(asset, BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.AimPosition, "<XRController>{LeftHand}/pointerPosition");
             AssertAction(asset, BlockiverseInputActionNames.LeftHandMap, BlockiverseInputActionNames.AimRotation, "<XRController>{LeftHand}/pointerRotation");
@@ -114,17 +131,13 @@ namespace Blockiverse.Tests.EditMode
 
             AssertAction(asset, mapName, BlockiverseInputActionNames.Position, $"{controllerPath}/devicePosition");
             AssertAction(asset, mapName, BlockiverseInputActionNames.Rotation, $"{controllerPath}/deviceRotation");
-            AssertAction(asset, mapName, BlockiverseInputActionNames.IsTracked, $"{controllerPath}/isTracked");
             AssertAction(asset, mapName, BlockiverseInputActionNames.TrackingState, $"{controllerPath}/trackingState");
             AssertAction(asset, mapName, BlockiverseInputActionNames.Select, $"{controllerPath}/triggerPressed");
             AssertAction(asset, mapName, BlockiverseInputActionNames.Activate, $"{controllerPath}/gripPressed");
             AssertControllerRoleActions(asset, mapName, handUsage);
 
             AssertAction(asset, mapName, BlockiverseInputActionNames.UiPress, $"{controllerPath}/triggerPressed");
-            AssertAction(asset, mapName, BlockiverseInputActionNames.UiScroll, $"{controllerPath}/thumbstick");
-            AssertAction(asset, mapName, BlockiverseInputActionNames.HapticDevice, $"{controllerPath}/*");
             AssertActionWithProcessor(asset, mapName, BlockiverseInputActionNames.Move, $"{controllerPath}/thumbstick", StickDeadzoneProcessor);
-            AssertActionWithProcessor(asset, mapName, BlockiverseInputActionNames.Turn, $"{controllerPath}/thumbstick", StickDeadzoneProcessor);
             // Teleport Mode and Teleport Select are now thumbstick-up composites (push forward to
             // aim, release to teleport), not trigger or A button.
             AssertActionContainsPath(asset, mapName, BlockiverseInputActionNames.TeleportMode, "thumbstick");

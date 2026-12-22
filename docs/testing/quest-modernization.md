@@ -530,6 +530,45 @@ screen captures or form values. A signed release uses visual checks.
   interruptions, immediate return of the same item and stable Addressables
   handles. Switch the item while hidden and leave the world to check release.
 
+### Quest hand preference and generated inputs for BV-35 and BV-36
+
+On Quest, a fresh profile reads the local hand hint once through
+[OVRInput.GetDominantHand](https://developers.meta.com/vr/reference/unity/v210/class_o_v_r_input/).
+The neutral interface returns no value on other platforms or when the
+runtime lacks that setting. In that case the configured layout survives.
+Both the current Swap Sticks and legacy Dominant Hand preference skip the
+lookup. The configured turn hand starts with the tool. Either tracked hand
+can take the next action in two-controller mode.
+
+Use disposable profiles on release IL2CPP to check first launch with left,
+right and unavailable device preferences. Repeat offline. Change Swap Sticks,
+restart with the opposite system preference and check that the saved choice
+wins. Exercise each stick assignment after reconnecting either controller.
+Verify the same hand receives the impulse and suspension stops it. The
+typed [XRI impulse channel](https://docs.unity3d.com/Packages/com.unity.xr.interaction.toolkit@3.7/api/UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics.XRInputDeviceHapticImpulseChannel.html)
+and Unity XR cancellation target the same device.
+
+Run the Editor batch method
+`Blockiverse.Editor.BlockiverseProjectBootstrapper.RegenerateInputBindings`
+twice in an existing generated checkout. Compare hashes of the input asset,
+34 references and their metadata, XR rig prefab, Boot and MultiplayerTest.
+The 72 files should be identical between passes. The normal Android bootstrap
+uses the same action writer, locomotion readers and XR UI module configuration.
+
+| Generated map | Actions | Consumers |
+| --- | --- | --- |
+| XRI Head | Position, Rotation, Tracking State | The head pose driver reads the center eye. The display provider supplies per-eye views. |
+| Both hand maps | Position, Rotation, Tracking State | Tracked pose drivers and controller tracking |
+| Both hand maps | Aim Position, Aim Rotation | Each interaction ray's grip-to-aim origin |
+| Both hand maps | Select, Activate | World trigger and grip arbitration in the rig |
+| Both hand maps | UI Press | XRI click reader and release gate, independent of the world trigger |
+| Both hand maps | Primary Button, Secondary Button | Belt navigation, jump, stand and wrist gesture eligibility |
+| Both hand maps | Crouch | Turn-hand crouch and held descent while swimming or flying |
+| Both hand maps | Move | Shared stick vector for movement, turning and scrolling the hovered list |
+| Both hand maps | Sprint | Movement stick sprint and turn stick wrist invocation |
+| Both hand maps | Teleport Mode, Teleport Select | The ray mediator arms the arc and XRI selection commits on release |
+| Blockiverse Gameplay | Menu | Left controller menu button and recovery release gate |
+
 ### Native preferences across editor processes
 
 `ChangingThreeMixSlidersTogetherSurvivesPauseAndReload` reproduces a
