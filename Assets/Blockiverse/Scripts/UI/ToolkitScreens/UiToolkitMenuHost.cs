@@ -7,6 +7,7 @@ using Blockiverse.Persistence;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using UnityEngine;
+using Unity.XR.CoreUtils;
 
 namespace Blockiverse.UI
 {
@@ -62,16 +63,17 @@ namespace Blockiverse.UI
 
         // Panels belong to their authored rig even if a preview or second scene
         // temporarily owns the global active player.
-        Transform CameraOffset()
+        public bool TryResolveViewer(out Transform head)
         {
-            if (menuController != null)
-            {
-                var owner = menuController.GetComponentInParent<BlockiversePlayerRigAnchor>();
-                if (owner != null)
-                    return owner.transform.Find("Camera Offset");
-            }
-            return BlockiversePlayerRigAnchor.TryGetRigTransform(out var rig)
-                ? rig.Find("Camera Offset") : null;
+            head = null;
+            var origin = menuController != null ? menuController.GetComponentInParent<XROrigin>(true) : null;
+            if (origin == null || origin.CameraFloorOffsetObject == null || origin.Camera == null)
+                return false;
+            var offset = origin.CameraFloorOffsetObject.transform;
+            if (!offset.IsChildOf(origin.transform) || !origin.Camera.transform.IsChildOf(offset))
+                return false;
+            head = origin.Camera.transform;
+            return true;
         }
 
         void AttachHudPanels()
@@ -79,15 +81,20 @@ namespace Blockiverse.UI
             if (hudPanelsAttached)
                 return;
 
-            var cameraOffset = CameraOffset();
-            if (cameraOffset == null)
+            if (!TryResolveViewer(out Transform head))
+            {
+                if (wristPanel != null)
+                    BlockiverseLog.Error(BlockiverseLogCategory.Bootstrap,
+                        "Cannot attach panels. Bind the menu's XR Origin camera under its floor offset.", context: this);
                 return;
+            }
 
-            Transform head = cameraOffset.Find("Main Camera") ?? cameraOffset;
             foreach (var (_, controller) in screens)
             {
+                if (controller.TryGetComponent(out WorldSpaceUiPlacementController placement))
+                    placement.BindViewer(head);
                 AttachHudPanel(controller, head);
-                AttachWristPanel(controller, cameraOffset);
+                AttachWristPanel(controller, head);
             }
 
             hudPanelsAttached = true;
@@ -117,24 +124,23 @@ namespace Blockiverse.UI
             panel.localRotation = Quaternion.Euler(attribute.HudPitchDegrees, attribute.HudYawDegrees, attribute.HudRollDegrees);
         }
 
-        void AttachWristPanel(UiToolkitScreenController controller, Transform cameraOffset)
+        void AttachWristPanel(UiToolkitScreenController controller, Transform head)
         {
             if (!screenAttributes.TryGetValue(controller, out var attribute) ||
                 attribute.PlacementProfile != UiToolkitPlacementProfile.Wrist)
                 return;
 
             if (controller is HotbarStripController wrist)
-                wrist.ConfigureWrist(cameraOffset.Find("Main Camera"), comfortSettings);
+                wrist.ConfigureWrist(head, comfortSettings);
         }
 
         void ReattachWristPanels()
         {
             if (!hudPanelsAttached)
                 return;
-            var cameraOffset = CameraOffset();
-            if (cameraOffset != null)
+            if (TryResolveViewer(out var head))
                 foreach (var (_, controller) in screens)
-                    AttachWristPanel(controller, cameraOffset);
+                    AttachWristPanel(controller, head);
         }
 
         UiToolkitPlacementProfile PlacementOf(UiToolkitScreenController controller) =>

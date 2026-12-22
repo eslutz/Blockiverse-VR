@@ -16,7 +16,9 @@ namespace Blockiverse.Editor
         // error, no failing test, just an inert menu frontend on device.
         static void EnsureXrRigGameMenus(GameObject rig, BlockiverseInputRig inputRig)
         {
-            Transform cameraOffset = rig.transform.Find("Camera Offset");
+            var origin = rig.GetComponent<Unity.XR.CoreUtils.XROrigin>();
+            Transform cameraOffset = origin != null && origin.CameraFloorOffsetObject != null
+                ? origin.CameraFloorOffsetObject.transform : null;
 
             if (cameraOffset == null)
                 return;

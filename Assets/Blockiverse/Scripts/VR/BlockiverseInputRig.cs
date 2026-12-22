@@ -614,11 +614,6 @@ namespace Blockiverse.VR
             if (origin != null && origin.CameraFloorOffsetObject != null)
                 return origin.CameraFloorOffsetObject.transform;
 
-            Transform cameraOffset = transform.Find("Camera Offset");
-
-            if (cameraOffset != null)
-                return cameraOffset;
-
             Camera camera = origin != null && origin.Camera != null
                 ? origin.Camera
                 : GetComponentInChildren<Camera>(true);

@@ -33,6 +33,37 @@ namespace Blockiverse.Tests.EditMode
     public sealed class BlockiverseRigPrefabTests
     {
         [Test]
+        public void ViewerTracksTypedOriginAndRejectsBrokenBindings()
+        {
+            var root = new GameObject("Test rig");
+            root.SetActive(false);
+            try
+            {
+                var xr = root.AddComponent<XROrigin>();
+                var host = root.AddComponent<UiToolkitMenuHost>();
+                host.Configure(root.AddComponent<BlockiverseMenuController>());
+                var offset = new GameObject("Camera Offset");
+                offset.transform.SetParent(root.transform, false);
+                xr.CameraFloorOffsetObject = offset;
+                Assert.That(host.TryResolveViewer(out _), Is.False);
+                var camera = new GameObject("Main Camera").AddComponent<Camera>();
+                camera.transform.SetParent(offset.transform, false);
+                xr.Camera = camera;
+                offset.name = "Tracking space";
+                camera.name = "Eyes";
+                Assert.That(host.TryResolveViewer(out var viewer), Is.True);
+                Assert.That(viewer, Is.SameAs(camera.transform));
+                camera.transform.SetParent(root.transform, false);
+                Assert.That(host.TryResolveViewer(out _), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+
+        [Test]
         public void BootLocomotionAndInventoryShareTheSceneWorld()
         {
             Scene scene = SceneManager.GetSceneByPath(BlockiverseProject.BootScenePath);
@@ -93,6 +124,9 @@ namespace Blockiverse.Tests.EditMode
                 var bridge = Single<SurvivalFeedbackBridge>();
                 var gait = Single<BlockiverseGaitCycle>();
                 var ui = Single<UiToolkitMenuHost>();
+                var xr = Single<XROrigin>();
+                Assert.That(ui.TryResolveViewer(out var viewer), Is.True);
+                Assert.That(viewer, Is.SameAs(xr.Camera.transform));
                 Assert.That(Reference(world, "survivalSyncForLoot"), Is.EqualTo(sync));
                 Assert.That(Reference(Single<BlockiverseCreativeInputBridge>(), "survivalSync"), Is.EqualTo(sync));
                 Assert.That(Reference(Single<BlockiverseHandLightDriver>(), "worldManager"), Is.EqualTo(world));

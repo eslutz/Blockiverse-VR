@@ -84,6 +84,8 @@ namespace Blockiverse.Editor
             GameObject hostObject = EnsureChild(root.transform, UiToolkitMenuHostName);
             UiToolkitMenuHost host = EnsureComponent<UiToolkitMenuHost>(hostObject);
             host.Configure(FindSceneComponent<BlockiverseMenuController>(scene));
+            if (host.MenuController != null && !host.TryResolveViewer(out _))
+                throw new System.InvalidOperationException("The menu XR Origin must own a camera under its floor offset.");
             EditorUtility.SetDirty(host);
 
             List<UiToolkitScreenDeclaration> declarations = EnumerateUiToolkitScreenDeclarations();
