@@ -222,7 +222,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(sync.VisibleGroundItems.Count, Is.EqualTo(1));
                 Assert.That(sync.GroundItems.Items[0].Stack.Count, Is.EqualTo(1));
                 Vector3 point = sync.VisibleGroundItems[0].Position;
-                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(point));
+                // The palm can grab a nearby stack while the pointer is looking past it.
+                var palm = point + hand.transform.right * 0.15f;
+                InputState.Change(device.devicePosition, hand.transform.parent.InverseTransformPoint(palm));
                 yield return null;
                 yield return null;
                 Assert.That(Vector3.Distance(hand.transform.position, point), Is.LessThan(0.19f), State());
@@ -269,6 +271,10 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(grip.isPressed && trigger.isPressed, Is.True, State());
                 Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State());
+                var flight = drops.transform.Find("Collected item");
+                Assert.That(flight != null && flight.gameObject.activeSelf, Is.True, State());
+                Assert.That(Vector3.Distance(flight.position, point), Is.LessThan(.001f),
+                    "A direct pickup must start at the stack, even when the pointer is aimed elsewhere.");
                 Assert.That(sync.EquippedItem.ItemId, Is.EqualTo(ItemId.FieldBandage), State());
                 Assert.That(sync.EquippedItem.Count, Is.EqualTo(1));
                 Assert.That(health.CurrentHealth, Is.EqualTo(beforePickup), State());
@@ -288,17 +294,31 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(trigger.isPressed || grip.isPressed, Is.False, State());
                 Assert.That(input.TryGetInteractionRayPose(hand.Role, out var origin, out var direction), Is.True);
-                Vector3 aimed = origin + direction * 0.7f;
+                // Put the next drop beyond automatic collection but in front of the support.
+                var bridge = input.GetComponent<BlockiverseCreativeInputBridge>();
+                var ray = bridge.RayFor(hand.Role);
+                Assert.That(ray.TryGetCurrent3DRaycastHit(out var floorHit), Is.True, State());
+                Assert.That(floorHit.collider, Is.SameAs(support));
+                Vector3 onRay = origin + direction * (floorHit.distance - .15f);
+                Vector3 aimed = onRay + Vector3.Cross(Vector3.up, direction).normalized * .07f;
+                Assert.That(Vector3.Distance(head.position, aimed),
+                    Is.InRange(MultiplayerSurvivalSync.CollectionRadius + .01f, MultiplayerSurvivalSync.PickupRadius));
                 Assert.That(Vector3.Distance(hand.transform.position, aimed), Is.GreaterThan(0.2f));
                 ItemStack tool = ItemRegistry.Default.CreateItemStack(ItemId.FlintAxe);
                 sync.GroundItems.Spawn(tool, aimed.x, aimed.y, aimed.z,
                     manager.WorldTimeClock?.TotalElapsedTicks ?? 0);
                 yield return null;
+                var aim = bridge.ReadAim(hand.Role);
+                Assert.That(aim.Context.Drop, Is.EqualTo(sync.VisibleGroundItems.Single().Id), State());
+                Assert.That(aim.HitPoint.HasValue, Is.True, State());
+                Assert.That(Vector3.Distance(aim.HitPoint.Value, onRay), Is.LessThan(.002f),
+                    "A volume hit must keep the dot on the pointer.");
                 Press(grip);
                 yield return null;
-                input.TryGetInteractionRayPose(hand.Role, out var current, out var forward);
-                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State() +
-                    $" target={aimed} now={current + forward * 0.7f}, kind={sync.LastCommandResult.CommandKind}");
+                Assert.That(sync.VisibleGroundItems.Count, Is.Zero, State());
+                Assert.That(flight.gameObject.activeSelf, Is.True, State());
+                Assert.That(Vector3.Distance(flight.position, aimed), Is.LessThan(.001f),
+                    "The pickup must start at the stack, even for a glancing hit.");
                 Assert.That(sync.EquippedItem, Is.EqualTo(tool), State());
                 yield return Until(() => hand.transform.Find("flint_axe") != null, "aimed tool in hand", State);
                 Release(grip);

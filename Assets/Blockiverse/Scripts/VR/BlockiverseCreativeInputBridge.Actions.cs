@@ -223,7 +223,7 @@ namespace Blockiverse.VR
         {
             var aim = hand.Aim;
             var c = aim.Context;
-            var press = new Press(hand.Role, ++pressOrder, take: aim.Decision.Grip, from: aim.Point, item: aim.Pickup);
+            var press = new Press(hand.Role, ++pressOrder, take: aim.Decision.Grip, from: aim.PickupOrigin, item: aim.Pickup);
             switch (aim.Decision.Grip)
             {
                 case TakeVerb.Stop:

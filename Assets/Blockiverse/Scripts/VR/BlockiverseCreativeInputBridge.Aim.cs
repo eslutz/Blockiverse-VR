@@ -182,14 +182,14 @@ namespace Blockiverse.VR
                 if (!c.Mining && !(tunnelling && role == miningHand) && items != null && items.Count > 0 && head != null &&
                     inputRig.AnchorFor(role) is { IsTracked: true } anchor)
                 {
-                    c.Drop = BlockiverseGroundItemPresenter.FindTarget(items, head.position, anchor.transform.position,
-                    path, trace.Range, directOnly: false);
-                    for (int i = 0; c.Drop != 0 && i < items.Count; ++i)
+                    var drop = BlockiverseGroundItemPresenter.FindTarget(items, head.position, anchor.transform.position,
+                        path, trace.Range, directOnly: false);
+                    if (drop.Id != 0)
                     {
-                        if (items[i].Id != c.Drop) continue;
-                        aim.Pickup = hand.DropItem(items[i].ItemId);
-                        trace.Consider(items[i].Position, BlockiverseGroundItemPresenter.AimRadius);
-                        break;
+                        c.Drop = drop.Id;
+                        aim.Pickup = hand.DropItem(drop.ItemId);
+                        aim.PickupOrigin = drop.Position;
+                        trace.Consider(drop.Position, BlockiverseGroundItemPresenter.AimRadius);
                     }
                 }
                 if (fluid && !useSurface && TryCell(first, out var water) &&

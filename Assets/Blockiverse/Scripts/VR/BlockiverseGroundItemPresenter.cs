@@ -21,10 +21,10 @@ namespace Blockiverse.VR
         BlockiverseItemIconLibrary icons;
         int visibleCount;
 
-        public static long FindTarget(IReadOnlyList<GroundItemView> items, Vector3 head,
+        public static GroundItemView FindTarget(IReadOnlyList<GroundItemView> items, Vector3 head,
             Vector3 hand, Ray ray, float obstruction, bool directOnly)
         {
-            long target = 0;
+            GroundItemView target = default;
             float closest = float.PositiveInfinity;
             for (int i = 0; i < items.Count; i++)
             {
@@ -40,7 +40,7 @@ namespace Blockiverse.VR
                     if (score < closest)
                     {
                         closest = score;
-                        target = item.Id;
+                        target = item;
                     }
                     continue;
                 }
@@ -51,7 +51,7 @@ namespace Blockiverse.VR
                     (ray.GetPoint(depth) - item.Position).sqrMagnitude > AimRadius * AimRadius)
                     continue;
                 closest = depth;
-                target = item.Id;
+                target = item;
             }
             return target;
         }
