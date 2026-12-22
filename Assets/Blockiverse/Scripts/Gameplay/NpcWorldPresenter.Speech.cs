@@ -15,6 +15,14 @@ namespace Blockiverse.Gameplay
         BlockiverseFeedbackSettings speechSettings;
         AudioSource dialogue;
         AudioClip transient;
+        NpcAsset<AudioClip> recording, greeting;
+        NpcSpeechBank bank;
+        NpcKind? warmedKind;
+        bool waitingForLine;
+        float waitingSeconds;
+        string pendingPath;
+        public bool PreparingSpeech => waitingForLine;
+        public bool SpeechUnavailable { get; private set; }
         NpcSpeechMotion motion;
         string speechText;
         public (NpcKind Kind, string Text, float Progress) Speech =>
@@ -27,13 +35,13 @@ namespace Blockiverse.Gameplay
 
         // Caption reading time can outlast playback. Microphone gating follows
         // the audio, including the frame before the mixer has started the clip.
-        public bool ReplyPlaying(int id) => speaker == id && dialogue != null && dialogue.clip != null &&
-            (dialogue.isPlaying || elapsed < .12f);
+        public bool ReplyPlaying(int id) => speaker == id && (waitingForLine ||
+            dialogue != null && dialogue.clip != null && (dialogue.isPlaying || elapsed < .12f));
 
         // Leave a margin for the mixer queue. Only complete words can enter the next prompt.
         public int PlayedMilliseconds(int actor)
         {
-            if (!ReplyPlaying(actor) || !dialogue.isPlaying || dialogue.mute || dialogue.volume <= 0 ||
+            if (!ReplyPlaying(actor) || dialogue == null || !dialogue.isPlaying || dialogue.mute || dialogue.volume <= 0 ||
                 dialogue.clip.frequency <= 0) return 0;
             return Mathf.Clamp((int)(1000L * dialogue.timeSamples / dialogue.clip.frequency) - 100, 0, 18000);
         }
@@ -46,25 +54,44 @@ namespace Blockiverse.Gameplay
             return "Speech/" + NpcCatalog.Get(kind).Id + "/" + id;
         }
 
-        static System.Collections.Generic.Dictionary<string, (NpcMood, string)> cues;
+        void PrepareSpeech(NpcKind? closest)
+        {
+            if (closest == null && speaker == 0)
+            {
+                greeting?.Dispose();
+                greeting = null;
+                warmedKind = null;
+                bank?.Dispose();
+                bank = null;
+                return;
+            }
+            bank ??= new NpcSpeechBank();
+            if (closest == null || closest == warmedKind || speaker != 0) return;
+            greeting?.Dispose();
+            warmedKind = closest;
+            var kind = closest.Value;
+            greeting = new NpcAsset<AudioClip>(RecordingPath(kind, NpcLines.Musing(kind)));
+        }
+
+#if UNITY_EDITOR
+        static System.Collections.Generic.Dictionary<string, (NpcMood, string)> reviewCues;
+        public static bool TryDirection(string recording, ref NpcMood mood, ref string gesture)
+        {
+            if (reviewCues == null)
+            {
+                var asset = Resources.Load<TextAsset>("People/performances");
+                reviewCues = NpcSpeechBank.ReadDirections(asset != null ? asset.text : null);
+            }
+            return TryDirection(reviewCues, recording, ref mood, ref gesture);
+        }
+#endif
 
         // Only a line in the cast script is speech. Network errors, items,
         // route coordinates and inventory messages stay on the journal page.
-        public static bool TryDirection(string recording, ref NpcMood mood, ref string gesture)
+        static bool TryDirection(System.Collections.Generic.Dictionary<string, (NpcMood, string)> cues,
+            string recording, ref NpcMood mood, ref string gesture)
         {
-            if (cues == null)
-            {
-                var asset = Resources.Load<TextAsset>("People/performances");
-                if (asset == null) return false;
-                cues = new System.Collections.Generic.Dictionary<string, (NpcMood, string)>(StringComparer.Ordinal);
-                foreach (string row in asset.text.Split('\n'))
-                {
-                    string[] fields = row.TrimEnd('\r').Split(' ');
-                    if (fields.Length == 3 && Enum.TryParse(fields[1], out NpcMood tone))
-                        cues.Add("Speech/" + fields[0], (tone, fields[2]));
-                }
-            }
-            if (!cues.TryGetValue(recording, out var direction)) return false;
+            if (cues == null || !cues.TryGetValue(recording, out var direction)) return false;
             if (mood is not (NpcMood.Hurt or NpcMood.Angry or NpcMood.Uneasy) ||
                 direction.Item1 is NpcMood.Hurt or NpcMood.Angry or NpcMood.Reflective)
             {
@@ -90,13 +117,15 @@ namespace Blockiverse.Gameplay
         {
             // Journal feedback is synchronous and can arrive before LateUpdate.
             // Bind this frame's speaker even when opening the panel paused time.
-            if (!isActiveAndEnabled || !kind.Named() || !SyncViews() || !actors.TryGetValue(id, out var actor) ||
-                actor.state.Kind != kind || string.IsNullOrWhiteSpace(line)) return false;
+            if (!isActiveAndEnabled || !kind.Named() || !SyncViews() || !Observed(id, kind) ||
+                string.IsNullOrWhiteSpace(line)) return false;
             // Callers pass only spoken words (NpcResult.Spoken), never journal detail.
             var words = line.Trim();
-            string file = RecordingPath(kind, words);
-            if (generated == null && !TryDirection(file, ref mood, ref gesture)) return false;
+            string file = generated == null ? RecordingPath(kind, words) : null;
+            if (file != null && bank?.Ready == true && bank.Cues?.ContainsKey(file) != true) return false;
             StopLine();
+            SpeechUnavailable = false;
+            if (file != null) PrepareSpeech(kind);
             speaker = id;
             speakerKind = kind;
             expression = mood;
@@ -105,13 +134,59 @@ namespace Blockiverse.Gameplay
             transient = generated;
             if (generated != null && timing != null && timing.SampleCount == generated.samples &&
                 generated.frequency == NpcSpeechMotion.Frequency) motion = timing;
-            var clip = generated != null ? generated : Resources.Load<AudioClip>(file);
+            pendingPath = file;
+            waitingForLine = true;
+            waitingSeconds = 0;
             speechBinding.Resolve(this, ref speechSettings);
             duration = Mathf.Clamp(1 + words.Length / 15f, 2.2f, 14f);
-            if (clip != null && (generated != null || clip.LoadAudioData()))
+            speechText = words;
+            if (actors.TryGetValue(id, out var actor) && actor.state.Kind == kind)
+                BeginPlayback(actor);
+            return true;
+        }
+
+        bool Observed(int id, NpcKind kind)
+        {
+            for (int i = 0; i < sync.VisibleNpcs.Count; i++)
+                if (sync.VisibleNpcs[i].Id == id) return sync.VisibleNpcs[i].Kind == kind;
+            return false;
+        }
+
+        void BeginPlayback(Actor actor)
+        {
+            var clip = transient;
+            if (pendingPath != null)
             {
-                if (generated == null)
-                    motion = NpcSpeechMotion.Recording(file, clip.samples, clip.frequency);
+                if (!bank.Ready) return;
+                if (recording == null)
+                {
+                    if (!TryDirection(bank.Cues, pendingPath, ref expression, ref delivery))
+                    {
+                        SpeechUnavailable = true;
+                        StopLine();
+                        return;
+                    }
+                    if (greeting?.Path == pendingPath)
+                    {
+                        recording = greeting;
+                        greeting = null;
+                    }
+                    else recording = new NpcAsset<AudioClip>(pendingPath);
+                }
+                if (!recording.Ready) return;
+                clip = recording.Value;
+                if (clip != null)
+                {
+                    if (clip.loadState == AudioDataLoadState.Unloaded && !clip.LoadAudioData()) clip = null;
+                    if (clip != null && clip.loadState == AudioDataLoadState.Loading) return;
+                    if (clip != null && clip.loadState != AudioDataLoadState.Loaded) clip = null;
+                }
+            }
+            waitingForLine = false;
+            if (clip != null)
+            {
+                if (pendingPath != null)
+                    motion = NpcSpeechMotion.Recording(bank.Tracks, pendingPath, clip.samples, clip.frequency);
                 duration = Mathf.Max(duration, clip.length + .25f);
                 if (dialogue == null)
                 {
@@ -132,8 +207,6 @@ namespace Blockiverse.Gameplay
                 dialogue.clip = clip;
                 dialogue.Play();
             }
-            speechText = words;
-            return true;
         }
 
         float SpeechGain => speechSettings != null ? speechSettings.ResolveVolume(BlockiverseAudioCategory.NpcDialogue) : 1;
@@ -162,8 +235,28 @@ namespace Blockiverse.Gameplay
 
         void AnimateSpeaker()
         {
+            bank?.Poll();
             if (speaker == 0) return;
             float delta = Time.unscaledDeltaTime;
+            if (waitingForLine)
+            {
+                waitingSeconds += delta;
+                if (!Observed(speaker, speakerKind) || waitingSeconds >= 10)
+                {
+                    SpeechUnavailable = true;
+                    StopLine();
+                    return;
+                }
+                if (!actors.TryGetValue(speaker, out var current) || current.state.Kind != speakerKind) return;
+                if ((current.rig.HeadPosition - viewer.transform.position).sqrMagnitude > 25)
+                {
+                    SpeechUnavailable = true;
+                    StopLine();
+                    return;
+                }
+                BeginPlayback(current);
+                if (speaker == 0 || waitingForLine) return;
+            }
             elapsed += delta;
             if (elapsed > duration || !actors.TryGetValue(speaker, out var actor) ||
                 actor.state.Kind != speakerKind || (actor.rig.HeadPosition - viewer.transform.position).sqrMagnitude > 25)
@@ -201,17 +294,17 @@ namespace Blockiverse.Gameplay
                 actor.nextPose = 0;
             }
             motion = null;
+            pendingPath = null;
+            waitingForLine = false;
             speaker = 0;
             speechText = null;
             if (dialogue != null)
             {
-                var previous = dialogue.clip;
                 dialogue.Stop();
                 dialogue.clip = null;
-                // The single local speaker owns the authored Resources clip.
-                // Keep only the current line decoded when browsing the cast.
-                if (transient == null && previous != null) previous.UnloadAudioData();
             }
+            recording?.Dispose();
+            recording = null;
             if (transient != null) Destroy(transient);
             transient = null;
             Array.Clear(amplitude, 0, amplitude.Length);

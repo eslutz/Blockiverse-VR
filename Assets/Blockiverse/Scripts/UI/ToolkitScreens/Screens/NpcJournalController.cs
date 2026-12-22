@@ -360,6 +360,13 @@ namespace Blockiverse.UI
             if (inPerson)
             {
                 if (!RefreshMeetingTarget()) return;
+                // A cancelled or missing asset can fail after PlayLine accepted
+                // the request. Restore the full written response on the card.
+                if (talking != null && talking.SpeechUnavailable)
+                {
+                    talking = null;
+                    dirty = true;
+                }
             }
             else if (!dirty && sync != null && sync.ActorSample != observed && (page == Page.People || page == Page.Wildlife))
             {

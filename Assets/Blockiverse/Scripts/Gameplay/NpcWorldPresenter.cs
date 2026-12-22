@@ -28,7 +28,21 @@ namespace Blockiverse.Gameplay
         readonly Dictionary<int, Actor> actors = new();
         readonly Stack<Actor> pool = new();
         readonly List<int> stale = new();
-        readonly Dictionary<(NpcKind, int, int), NpcRigArt> models = new();
+        sealed class Model
+        {
+            public NpcAsset<FieldModel> asset;
+            public NpcAsset<AudioClip> warning;
+            public readonly NpcRigArt[] tiers = new NpcRigArt[3];
+            public bool waiting, failed;
+            public long seen;
+        }
+
+        readonly Dictionary<(NpcKind, int), Model> models = new();
+        readonly List<(NpcKind, int)> obsolete = new();
+        int waitingModels;
+        public int ResidentModelCount => models.Count;
+        public static int ResidentResourceCount => NpcAsset<FieldModel>.ResourceCount +
+            NpcAsset<AudioClip>.ResourceCount + NpcAsset<TextAsset>.ResourceCount;
         MultiplayerSurvivalSync sync;
         CreativeWorldManager world;
         Camera viewer;
@@ -80,7 +94,7 @@ namespace Blockiverse.Gameplay
             if (viewer == null) return false;
 
             long sample = sync.ActorSample;
-            if (sample != last || lastViewRevision != sync.LocalViewRevision)
+            if (sample != last || lastViewRevision != sync.LocalViewRevision || ModelCompleted())
             {
                 last = sample;
                 lastViewRevision = sync.LocalViewRevision;
@@ -125,7 +139,7 @@ namespace Blockiverse.Gameplay
             foreach (var entry in actors)
             {
                 var actor = entry.Value;
-                if (entry.Key != speaker)
+                if (entry.Key != speaker || waitingForLine)
                 {
 #if ENABLE_PROFILER
                     Vector3 previous = actor.rig.Root.position;
@@ -142,7 +156,7 @@ namespace Blockiverse.Gameplay
                         NpcSoundscape.FootfallRange * NpcSoundscape.FootfallRange)
                         audioField.Footfall(actor.state, actor.rig.Root.position, world.World);
                 }
-                if (actor.nextPose <= clock && entry.Key != speaker)
+                if (actor.nextPose <= clock && (entry.Key != speaker || waitingForLine))
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
                     actor.rig.PoseBody(clock, Mathf.Max(clock - actor.posedAt, Time.deltaTime));
@@ -188,6 +202,8 @@ namespace Blockiverse.Gameplay
         {
             var views = sync.VisibleNpcs;
             var eye = viewer.transform.position;
+            NpcKind? closest = null;
+            float closestSquared = NearDetailRange * NearDetailRange;
             if (markerMaterial == null && (sync.Journal?.accepted > 0 || sync.VisibleBeds.Count > 0))
             {
                 var shader = Resources.Load<Shader>("LivingPalette");
@@ -209,17 +225,22 @@ namespace Blockiverse.Gameplay
                 Vector3 center = new(state.Feet.X + .5f, state.Feet.Y + .8f, state.Feet.Z + .5f);
                 float d = (center - eye).sqrMagnitude;
                 if (d > NpcCatalog.ViewRadius * NpcCatalog.ViewRadius) continue;
+                if (state.Kind.Named() && d < closestSquared)
+                {
+                    closest = state.Kind;
+                    closestSquared = d;
+                }
                 bool known = actors.TryGetValue(state.Id, out var actor);
                 int lod = DetailLevel(d, known && actor.state.Id == state.Id ? actor.lod : -1);
                 // Resolve the field model before activating anything, so a missing
                 // or invalid asset skips this actor instead of showing a rig with no
                 // mesh. A known actor that fails is left unsampled and recycled below.
-                NpcRigArt model = null;
-                if (!known || actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
-                    actor.state.Variant != state.Variant)
+                var model = ResolveModel(state.Kind, state.Variant, lod, sample);
+                if (model == null) continue;
+                if (known && actor.state.Kind != state.Kind && actor.audible)
                 {
-                    model = ResolveModel(state.Kind, state.Variant, lod);
-                    if (model == null) continue;
+                    if (audioField != null) audioField.Silence(state.Id);
+                    actor.audible = false;
                 }
                 if (!known)
                 {
@@ -232,7 +253,8 @@ namespace Blockiverse.Gameplay
                     actor.state = default;
                     actors.Add(state.Id, actor);
                 }
-                if (model != null)
+                if (!known || actor.state.Id != state.Id || actor.lod != lod || actor.state.Kind != state.Kind ||
+                    actor.state.Variant != state.Variant)
                 {
                     actor.rig.SetModel(model);
                     actor.lod = lod;
@@ -272,27 +294,68 @@ namespace Blockiverse.Gameplay
                 Recycle(actors[id]);
                 actors.Remove(id);
             }
+            TrimModels(sample);
+            PrepareSpeech(closest);
         }
 
-        // Returns null when the asset is missing or invalid. The failure is cached
-        // so it is logged once per appearance and LOD, not on every refresh.
-        NpcRigArt ResolveModel(NpcKind kind, int variant, int lod)
+        bool ModelCompleted()
         {
-            var key = (kind, variant % kind.AppearanceCount(), lod);
-            if (models.TryGetValue(key, out var model)) return model;
+            if (waitingModels == 0) return false;
+            foreach (var entry in models.Values)
+                if (entry.waiting && entry.asset.Ready) return true;
+            return false;
+        }
+
+        void TrimModels(long keep)
+        {
+            obsolete.Clear();
+            foreach (var pair in models)
+                if (pair.Value.seen != keep) obsolete.Add(pair.Key);
+            foreach (var key in obsolete)
+            {
+                var entry = models[key];
+                if (entry.waiting) waitingModels--;
+                entry.warning?.Dispose();
+                entry.asset.Dispose();
+                models.Remove(key);
+            }
+        }
+
+        // One imported resource owns all three distance tiers. A completion
+        // causes a fresh view lookup, never a callback into a recycled rig.
+        NpcRigArt ResolveModel(NpcKind kind, int variant, int lod, long sample)
+        {
+            var key = (kind, variant % kind.AppearanceCount());
+            if (!models.TryGetValue(key, out var entry))
+            {
+                var path = NpcRigArt.ModelPath(kind, key.Item2);
+                entry = new Model { asset = new NpcAsset<FieldModel>(path), waiting = true };
+                // Warm urgent sounds at sight range, before the shorter hearing
+                // range. Nearby appearances lease the same imported recording.
+                if (kind.Hostile())
+                    entry.warning = new NpcAsset<AudioClip>(NpcSoundscape.Recording(kind, NpcAction.Telegraph));
+                models.Add(key, entry);
+                waitingModels++;
+            }
+            entry.seen = sample;
+            if (entry.failed || !entry.asset.Ready) return null;
+            if (entry.waiting)
+            {
+                waitingModels--;
+                entry.waiting = false;
+            }
             try
             {
-                model = new NpcRigArt(key.Item1, key.Item2, lod);
+                return entry.tiers[lod] ??= new NpcRigArt(kind, key.Item2, lod, entry.asset.Value);
             }
             catch (System.Exception exception)
             {
                 BlockiverseLog.Error(BlockiverseLogCategory.Assets,
                     $"NPC field model for {kind} style {key.Item2} LOD {lod} could not be loaded; skipping actors that use it.",
                     exception, this);
-                model = null;
+                entry.failed = true;
+                return null;
             }
-            models.Add(key, model);
-            return model;
         }
 
         void Recycle(Actor actor)
@@ -306,12 +369,14 @@ namespace Blockiverse.Gameplay
         void RecycleAll()
         {
             StopLine();
+            PrepareSpeech(null);
             marks?.Hide();
             gardens?.Hide();
             gardens?.Sway(clock);
             shadows?.Draw();
             foreach (var pair in actors) Recycle(pair.Value);
             actors.Clear();
+            TrimModels(-1);
             last = -1;
         }
 
@@ -324,7 +389,6 @@ namespace Blockiverse.Gameplay
             marks?.Dispose();
             gardens?.Dispose();
             shadows?.Dispose();
-            models.Clear();
             if (markerMaterial != null) Destroy(markerMaterial);
             while (pool.Count > 0)
             {

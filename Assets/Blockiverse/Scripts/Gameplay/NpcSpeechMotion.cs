@@ -42,20 +42,19 @@ namespace Blockiverse.Gameplay
 
         // One byte per 10 ms of a reviewed recording, indexed by the same
         // speaker and caption hash as the WAV. Expand only the current line.
-        static Dictionary<string, (int Samples, byte[] Track)> recorded;
-
-        static Dictionary<string, (int, byte[])> LoadRecordings()
+        internal static Dictionary<string, (int Samples, byte[] Track)> ReadRecordings(byte[] bytes,
+            System.Threading.CancellationToken token = default)
         {
             var entries = new Dictionary<string, (int, byte[])>(StringComparer.Ordinal);
-            var asset = Resources.Load<TextAsset>("People/speech_timing");
-            if (asset == null) return entries;
-            using var stream = new MemoryStream(asset.bytes, false);
+            if (bytes == null) return entries;
+            using var stream = new MemoryStream(bytes, false);
             using var reader = new BinaryReader(stream);
             try
             {
                 if (reader.ReadUInt32() != 0x314D5642) return entries; // BVM1
                 while (stream.Position < stream.Length)
                 {
+                    token.ThrowIfCancellationRequested();
                     int size = reader.ReadByte();
                     if (size < 1 || size > 127) throw new InvalidDataException();
                     string path = "Speech/" + Encoding.ASCII.GetString(reader.ReadBytes(size));
@@ -78,10 +77,23 @@ namespace Blockiverse.Gameplay
             return entries;
         }
 
+#if UNITY_EDITOR
+        static Dictionary<string, (int Samples, byte[] Track)> reviewTracks;
         public static NpcSpeechMotion Recording(string path, int samples, int frequency)
         {
-            if (string.IsNullOrEmpty(path) || frequency != Frequency) return null;
-            recorded ??= LoadRecordings();
+            if (reviewTracks == null)
+            {
+                var asset = Resources.Load<TextAsset>("People/speech_timing");
+                reviewTracks = ReadRecordings(asset != null ? asset.bytes : null);
+            }
+            return Recording(reviewTracks, path, samples, frequency);
+        }
+#endif
+
+        internal static NpcSpeechMotion Recording(Dictionary<string, (int Samples, byte[] Track)> recorded,
+            string path, int samples, int frequency)
+        {
+            if (recorded == null || string.IsNullOrEmpty(path) || frequency != Frequency) return null;
             if (!recorded.TryGetValue(path, out var entry) || entry.Samples != samples) return null;
 
             var raw = new NpcMouthPose[entry.Track.Length];

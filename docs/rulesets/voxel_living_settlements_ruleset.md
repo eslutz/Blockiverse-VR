@@ -201,6 +201,14 @@ with positional playback. Name the speaker in the shared rolling caption.
 Keep two lines at most and use the caption size chosen in Settings → Sound.
 Dialogue volume and caption visibility are independent.
 
+The presenter loads field meshes and audio asynchronously. Keep one model per
+visible appearance across its three distance tiers. Warm warnings at sight
+range and the closest resident's opening recording inside eight metres.
+Playing a line requires the same observed actor and species when the request
+finishes. Cancelled requests never start playback. Retire decoded speech,
+appearance data and field sounds as their last consumer leaves. Keep the
+written response available when a recording or its direction is unavailable.
+
 Use the [offline recording and review tools](../../scripts/npc_dialogue/README.md) to regenerate the line manifest, review alternatives and check each WAV. For a private conversation, the PC can synthesize the approved sentence with the same local cast and independently transcribe it before releasing the buffer. The optional provider voice route is a separate casting test.
 
 ### Private conversation pilot

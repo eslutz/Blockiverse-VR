@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Blockiverse.Core;
 using Blockiverse.Npc;
 using UnityEngine;
@@ -14,9 +13,11 @@ namespace Blockiverse.Gameplay
         struct Emitter
         {
             public AudioSource source;
+            public NpcAsset<AudioClip> asset;
             public int actor;
             public BlockiverseAudioCategory category;
             public float gain;
+            public bool Busy => asset != null || source != null && source.isPlaying;
         }
 
         // Presentation radii in metres, shared with NpcWorldPresenter. A cue's
@@ -42,7 +43,6 @@ namespace Blockiverse.Gameplay
         }
 
         readonly Emitter[] voices = new Emitter[6];
-        readonly Dictionary<(NpcKind, Cue, int), AudioClip> clips = new();
         readonly float[] nextCall = new float[NpcCatalog.SpeciesCount];
         float nextWork, nextAmbient, nextStartle, nextStep;
         SceneBinding<BlockiverseAudioCuePlayer> surfaceBinding;
@@ -88,7 +88,7 @@ namespace Blockiverse.Gameplay
         public void React(NpcView view, Vector3 position, bool changed = true)
         {
             var cue = Select(view.Kind, view.Action);
-            if (changed && view.Kind.Hostile()) Silence(view.Id);
+            if (changed) Silence(view.Id);
             if (cue == Cue.None || BlockiverseRuntimeState.IsGamePaused) return;
             float now = Time.time;
             int kind = (int)view.Kind;
@@ -123,7 +123,7 @@ namespace Blockiverse.Gameplay
             if (volume <= 0) return;
             bool urgent = cue == Cue.Warning;
             int slot = urgent ? 0 : 2;
-            while (slot < voices.Length && voices[slot].source != null && voices[slot].source.isPlaying) slot++;
+            while (slot < voices.Length && voices[slot].Busy) slot++;
             if (slot == voices.Length)
             {
                 if (!urgent) return;
@@ -132,15 +132,9 @@ namespace Blockiverse.Gameplay
 
             int look = cue == Cue.Work ? NextWorkTake(kind) :
                 cue == Cue.Startle ? view.Variant % view.Kind.AppearanceCount() : 0;
-            var key = (view.Kind, cue, look);
-            if (!clips.TryGetValue(key, out var clip))
-            {
-                clip = Resources.Load<AudioClip>(Recording(view.Kind, view.Action, look));
-                clips.Add(key, clip);
-            }
-            if (clip == null) return;
-
             ref Emitter emitter = ref Voice(slot);
+            Release(ref emitter);
+            emitter.asset = new NpcAsset<AudioClip>(Recording(view.Kind, view.Action, look));
             emitter.actor = view.Id;
             emitter.category = category;
             emitter.gain = cue switch
@@ -152,14 +146,36 @@ namespace Blockiverse.Gameplay
                 _ => .38f
             };
             AudioSource voice = emitter.source;
-            voice.Stop();
             voice.transform.position = position;
             voice.priority = urgent ? 64 : 155;
             voice.maxDistance = urgent ? WarningRange : cue is Cue.Work or Cue.Startle ? WorkRange : CallRange;
             voice.volume = volume * emitter.gain;
             voice.pitch = (view.Young ? 1.19f : 1f) + ((view.Id + (int)now) % 9 - 4) * .014f;
-            voice.clip = clip;
-            voice.Play();
+            BeginCue(ref emitter);
+        }
+
+        static void BeginCue(ref Emitter emitter)
+        {
+            if (!emitter.asset.Ready || BlockiverseRuntimeState.IsGamePaused) return;
+            if (emitter.asset.Value == null)
+            {
+                Release(ref emitter);
+                return;
+            }
+            emitter.source.clip = emitter.asset.Value;
+            emitter.source.Play();
+        }
+
+        static void Release(ref Emitter emitter)
+        {
+            if (emitter.source != null)
+            {
+                emitter.source.Stop();
+                emitter.source.clip = null;
+            }
+            emitter.asset?.Dispose();
+            emitter.asset = null;
+            emitter.actor = 0;
         }
 
         ref Emitter Voice(int slot)
@@ -185,7 +201,7 @@ namespace Blockiverse.Gameplay
         {
             if (BlockiverseRuntimeState.IsGamePaused || Time.time < nextStep || !view.Kind.Animal()) return;
             int slot = voices.Length - 1;
-            while (slot >= 4 && voices[slot].source != null && voices[slot].source.isPlaying) slot--;
+            while (slot >= 4 && voices[slot].Busy) slot--;
             if (slot < 4) return;
             var probe = new Bounds(foot + Vector3.up * .25f, new Vector3(.35f, .5f, .35f));
             if (!BlockiverseLocomotionFeedback.TryResolveSurface(world, probe, out var surface)) return;
@@ -221,10 +237,7 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < voices.Length; i++)
             {
                 ref var v = ref voices[i];
-                if (v.actor != actorId || v.source == null) continue;
-                v.source.Stop();
-                v.source.clip = null;
-                v.actor = 0;
+                if (v.actor == actorId) Release(ref v);
             }
         }
 
@@ -233,9 +246,16 @@ namespace Blockiverse.Gameplay
             for (int i = 0; i < voices.Length; i++)
             {
                 ref var v = ref voices[i];
-                if (v.source == null || !v.source.isPlaying) continue;
+                if (v.source == null || v.actor == 0) continue;
                 v.source.volume = Gain(v.category) * v.gain;
+                if (v.asset != null && v.source.clip == null) BeginCue(ref v);
+                else if (!v.source.isPlaying && !AudioListener.pause) Release(ref v);
             }
+        }
+
+        void OnDisable()
+        {
+            for (int i = 0; i < voices.Length; i++) Release(ref voices[i]);
         }
 
         void OnDestroy()
