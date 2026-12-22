@@ -129,12 +129,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 markers.Saplings[0].AccumulatedTicks = 11;
                 markers.BerrybushRegrowth = System.Array.Empty<VxlwBerrybushRegrowth>();
                 home.RestoreSimulationState(markers);
-                chunks.RequestWorldResync();
+                // The guest predicted the next few ticks before it learned of a freeze.
+                // Waiting for a frozen clock to catch up would leave those ticks permanently applied.
+                replica.WorldTimeClock.AdvanceRuntime(.1f);
+                Assert.That(replica.WorldTimeClock.TotalElapsedTicks, Is.GreaterThan(home.WorldTimeClock.TotalElapsedTicks));
+                home.WorldTimeClock.SetTimeScale(0f);
+                hostChunks.TickEnvironmentResync(0f);
                 yield return WaitFor(() => chunks.Diagnostics.AppliedGenerationSnapshotCount >= 2 &&
                     chunks.HasHostGenerationSnapshotForSession, "Replacement world did not finish.");
                 replica.FillSaveExtras(loaded);
                 Assert.That(loaded.Saplings[0].AccumulatedTicks, Is.EqualTo(11));
                 Assert.That(loaded.BerrybushRegrowth, Is.Empty);
+                Assert.That(replica.WorldTimeClock.TimeScale, Is.Zero);
+                Assert.That(replica.WorldTimeClock.NormalizedTime, Is.EqualTo(home.WorldTimeClock.NormalizedTime).Within(.0001f));
                 Assert.That(replica.WorldTimeClock.TotalElapsedTicks, Is.EqualTo(home.WorldTimeClock.TotalElapsedTicks));
             }
             finally

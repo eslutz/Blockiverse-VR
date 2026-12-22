@@ -436,7 +436,7 @@ namespace Blockiverse.Networking
             }
 
             environmentResyncTimer += Mathf.Max(0.0f, deltaSeconds);
-            uint revision = worldManager?.WorldTimeClock != null ? worldManager.WorldTimeClock.ControlRevision : 0;
+            uint revision = worldManager != null && worldManager.WorldTimeClock != null ? worldManager.WorldTimeClock.ControlRevision : 0;
             if (environmentResyncTimer < EnvironmentResyncIntervalSeconds && revision == sentControlRevision)
                 return;
 
@@ -1820,9 +1820,15 @@ namespace Blockiverse.Networking
             if (clock != null && AppliedGenerationSnapshotCount > 0)
             {
                 long difference = snapshot.WorldTimeTicks - clock.TotalElapsedTicks;
-                if (Math.Abs(difference) > SnapshotBatchStallTimeoutSeconds * WorldConstants.TicksPerSecond)
+                // Normally the guest can wait out a small lead. When the host freezes
+                // it will never catch up. Rebuild the authoritative markers instead of
+                // rewinding ticks in-place and running growth or fluid events twice.
+                bool frozenAhead = snapshot.TimeScale == 0f && difference < 0;
+                if (frozenAhead)
+                    ApplyClockControls(snapshot);
+                if (frozenAhead || Math.Abs(difference) > SnapshotBatchStallTimeoutSeconds * WorldConstants.TicksPerSecond)
                 {
-                    // A long suspension needs fresh markers instead of unbounded catch-up.
+                    // A long suspension also needs fresh markers instead of unbounded catch-up.
                     // Keep the request queued if the previous resync is still cooling down.
                     needsSimulationResync = true;
                     hasHostGenerationSnapshotForSession = false;

@@ -493,7 +493,9 @@ When a client connects after the host already has changed blocks:
 5. Replace all growth and regrowth queues with captured progress, including empty queues. Restore weather and the clock. Cell state carries spent flare fuel. The fluid simulation resumes at the captured tick.
 6. Apply newer environment corrections and replay buffered deltas after the snapshot sequence.
    A forward correction advances simulation by the missing ticks. A peer running ahead waits for
-   the host. A gap over 20 seconds of simulation requests fresh markers to bound catch-up cost.
+   the host. A frozen host cannot catch up, so a peer with a lead requests an authoritative
+   snapshot before resuming interaction. A gap over 20 seconds also requests fresh markers
+   to bound catch-up cost.
 7. Mark the world ready and accept the host's player capabilities. The independent inventory handshake also has to finish before gameplay.
 
 Before starting a LAN host, render the loading screen and wait for the outstanding
