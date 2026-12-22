@@ -111,18 +111,17 @@ namespace Blockiverse.Tests.PlayMode
             WithTrackedHands(occluded, pressing, dual);
 
         IEnumerator WithTrackedHands(bool occluded, Role pressing, bool dual,
-            Func<CardVisit, XRController, IEnumerator> exercise = null, bool creative = false)
+            Func<CardVisit, XRController, IEnumerator> exercise = null, bool creative = false, bool platform = false)
         {
-            // The generic XRController layout has no trigger. Add only the control the rig's
-            // UI Press action binds; with no pointer pose the ray keeps its measured grip-to-aim
-            // fallback offset.
+            // Use the production action bindings, including the measured grip-to-aim fallback
+            // for a controller that does not report an explicit pointer pose.
             InputSystem.RegisterLayout(@"{
                 ""name"": """ + ControllerLayout + @""", ""extend"": ""XRController"",
                 ""controls"": [
                     {""name"":""triggerPressed"", ""layout"":""Button""},
-                {""name"":""thumbstickClicked"", ""layout"":""Button""},
+                    {""name"":""thumbstickClicked"", ""layout"":""Button""},
                     {""name"":""thumbstick"", ""layout"":""Stick""},
-                {""name"":""gripPressed"", ""layout"":""Button""}
+                    {""name"":""gripPressed"", ""layout"":""Button""}
                 ]
             }");
             var device = (XRController)InputSystem.AddDevice(ControllerLayout);
@@ -241,8 +240,7 @@ namespace Blockiverse.Tests.PlayMode
                         cleared.enabled = true;
                 }
                 menu.ClosePeopleScreen();
-                // Closing the visit puts back the layers it found. Writing them afterwards is the
-                // net under a regression that would leave every panel unclickable for later tests.
+                // Restore the fixture baseline even after an assertion failure.
                 if (panelInput != null)
                     panelInput.interactionLayers = shippedLayers;
                 driver.positionInput = originalPosition;
@@ -295,15 +293,15 @@ namespace Blockiverse.Tests.PlayMode
                 while (transition != null && transition.IsTransitioning &&
                        Time.realtimeSinceStartupAsDouble < deadline) yield return null;
                 rig.CharacterController.enabled = false;
-                if (creative)
+                if (creative || platform)
                 {
                     var bounds = world.World.Bounds;
                     // The fixture exercises Fly on and off. Stand on solid ground while
                     // measuring the world-space ray so gravity cannot carry the rig away.
                     int x = bounds.Width / 2, z = bounds.Depth / 2, floor = bounds.Height - 7;
-                    var platform = new BlockPosition(x, floor, z);
-                    world.World.SetBlock(platform, BlockRegistry.Graystone);
-                    world.Presentation.RebuildSpawnRegion(platform);
+                    var floorCell = new BlockPosition(x, floor, z);
+                    world.World.SetBlock(floorCell, BlockRegistry.Graystone);
+                    world.Presentation.RebuildSpawnRegion(floorCell);
                     Physics.SyncTransforms();
                     Assert.That(Physics.Raycast(new Vector3(x + .5f, floor + 2, z + .5f), Vector3.down,
                         1.2f, BlockiverseProject.InteractionLayerMask), Is.True, "The test platform needs a cooked collider.");
@@ -311,7 +309,7 @@ namespace Blockiverse.Tests.PlayMode
                         floor + 1.01f + origin.CameraInOriginSpaceHeight, z + .5f));
                     rig.CharacterController.enabled = true;
                     yield return Until(() => rig.GravityProvider.isGrounded,
-                        () => $"a supported player at {platform}, head {origin.Camera.transform.position}");
+                        () => $"a supported player at {floorCell}, head {origin.Camera.transform.position}");
                 }
                 else
                 {

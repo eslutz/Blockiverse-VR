@@ -28,15 +28,7 @@ namespace Blockiverse.UI
 
         public void TogglePin(ItemId output)
         {
-            if (recipeBook == null || Pin == null || !recipeBook.TryGetByOutput(output, out var recipe)) return;
-            RecipePinSource source = recipe.RequiredStation switch
-            {
-                CraftingStation.Campfire => RecipePinSource.Campfire,
-                CraftingStation.PrepBoard => RecipePinSource.PrepBoard,
-                CraftingStation.ClayKiln or CraftingStation.BellowsForge => RecipePinSource.SmeltingStation,
-                _ => RecipePinSource.Crafting,
-            };
-            Pin.Toggle(output, source);
+            if (Pin == null || !Pin.TryToggleRecipe(output)) return;
             Refresh();
             if (Pin.HasPin) ScrollToTop();
             PlayFeedback(Pin.HasPin ? BlockiverseAudioCue.UiPin : BlockiverseAudioCue.UiUnpin);
@@ -53,6 +45,8 @@ namespace Blockiverse.UI
             readonly Button pin = new();
             readonly Label location = new() { pickingMode = PickingMode.Ignore };
             readonly StringBuilder text = new();
+            readonly UiBoundAction<ItemId> craftAction;
+            readonly UiBoundAction<(ItemId, bool)> pinAction;
             ItemId output;
 
             public RecipeRow(Action<ItemId> make, Action<ItemId> toggle)
@@ -78,14 +72,16 @@ namespace Blockiverse.UI
                 Add(location);
                 Add(craft);
                 Add(pin);
-                craft.clicked += () => make(output);
-                pin.clicked += () => toggle(output);
+                craftAction = new(craft, () => make(output));
+                pinAction = new(pin, () => toggle(output));
             }
 
             public void Bind(CraftingRecipe recipe, CraftingFailureReason reason, bool pinned, bool waiting,
                 Inventory inventory, ItemRegistry items, BlockiverseItemIconLibrary art)
             {
                 output = recipe.Output.ItemId;
+                craftAction.Bind(output);
+                pinAction.Bind((output, pinned));
                 name = "bv-recipe-" + output.Value;
                 pin.name = "bv-pin-" + output.Value;
                 craft.name = "bv-craft-" + output.Value;

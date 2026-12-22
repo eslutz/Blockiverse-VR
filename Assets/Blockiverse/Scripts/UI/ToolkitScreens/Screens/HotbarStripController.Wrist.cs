@@ -247,6 +247,9 @@ namespace Blockiverse.UI
             MenuController.OnMenuPressed();
         }
 
+        string RecentId(int index) => blocks != null && index < blocks.Recent.Count
+            ? BlockRegistry.Default.Get(blocks.Recent[index]).CanonicalId : null;
+
         void RefreshBlocks()
         {
             if (blocks == null) return;
@@ -256,8 +259,9 @@ namespace Blockiverse.UI
                 slots[i].SetEnabled(i < count);
                 slots[i].EnableInClassList(OccupiedClass, i < count);
                 slotCounts[i].AddToClassList(CountHiddenClass);
-                var art = i < count && iconLibrary != null
-                    ? iconLibrary.ResolveArtwork(BlockRegistry.Default.Get(blocks.Recent[i]).CanonicalId) : default;
+                string id = RecentId(i);
+                slotActions[i]?.Bind(id);
+                var art = id != null && iconLibrary != null ? iconLibrary.ResolveArtwork(id) : default;
                 JournalItemArt.Apply(slotIcons[i], art);
                 lastValid[i] = false;
             }

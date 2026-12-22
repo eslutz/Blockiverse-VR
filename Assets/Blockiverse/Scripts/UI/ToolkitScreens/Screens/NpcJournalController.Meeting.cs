@@ -103,9 +103,11 @@ namespace Blockiverse.UI
         void Note(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
-            var note = new Label(text) { pickingMode = PickingMode.Ignore, enableRichText = false };
+            var note = rows.Next<Label>(meetingRows);
+            note.pickingMode = PickingMode.Ignore;
+            note.enableRichText = false;
+            note.text = text;
             note.AddToClassList("npc-note");
-            meetingRows.Add(note);
         }
 
         void DrawMeeting()

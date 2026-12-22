@@ -115,6 +115,38 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             Assert.That(wrist.IsWristMenuOpen, Is.False);
             Assert.That(wrist.GetComponent<Collider>().enabled, Is.False);
+
+            // Return to a long Guide page through the wrist, then scroll its text with the turn stick.
+            var journal = player.Journal;
+            const string key = "Blockiverse.Journal.LastPage";
+            bool hadBookmark = BlockiversePlayerStorage.HasKey(key);
+            string saved = BlockiversePlayerStorage.GetString(key);
+            try
+            {
+                BlockiversePlayerStorage.SetString(key, "Guide/crafting/stout_pole");
+                Press(stick);
+                yield return null;
+                Release(stick);
+                yield return Until(() => wrist.IsWristMenuOpen, () => "the launcher for the Journal");
+                yield return PointAndClick(player, wrist, wrist.Root.Q("bv-tile-1"));
+                yield return Until(() => journal.AcceptsInput, () => "the Journal after Trigger on its tile");
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Stout Pole"));
+                var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
+                yield return PointAt(player, journal, notes.contentViewport);
+                InputState.Change(axis, Vector2.down);
+                yield return Until(() => notes.scrollOffset.y > 30f, () => "the bookmarked page to scroll");
+                InputState.Change(axis, Vector2.up);
+                yield return Until(() => notes.scrollOffset.y < 2f, () => "return to the start of the page");
+                InputState.Change(axis, Vector2.zero);
+                yield return PointAndClick(player, journal, journal.Root.Q("bv-close"));
+                yield return Until(() => BlockiverseRuntimeState.AllowWorldInput, () => "world input after Journal");
+            }
+            finally
+            {
+                InputState.Change(axis, Vector2.zero);
+                if (hadBookmark) BlockiversePlayerStorage.SetString(key, saved);
+                else BlockiversePlayerStorage.DeleteKey(key);
+            }
         }
 
         static CardVisit OtherHand(CardVisit player, XRController other)
@@ -165,7 +197,14 @@ namespace Blockiverse.Tests.PlayMode
             yield return Until(() => journal.AcceptsInput, () => "a fresh click after release");
             Assert.That(left.Rig.ActingHand, Is.EqualTo(Role.Left));
             Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True);
-            yield return PointAndClick(right, journal, "bv-section-Talk");
+            var talk = journal.Root.Q<Button>("bv-section-Talk");
+            yield return PointAt(right, journal, talk);
+            // A host snapshot can land between aiming and pressing. Unchanged actions keep their target.
+            sync.RestoreLocalInventory(sync.LocalInventory, sync.SelectedHotbarSlotIndex);
+            yield return null;
+            yield return null;
+            Assert.That(journal.Root.Q<Button>("bv-section-Talk"), Is.SameAs(talk));
+            yield return PointAndClick(right, journal, talk);
             yield return PointAndClick(left, journal, "bv-offer-Talk");
             yield return PointAndClick(right, journal, "bv-section-Offers");
             yield return PointAndClick(left, journal, "bv-section-More");
@@ -316,9 +355,8 @@ namespace Blockiverse.Tests.PlayMode
             yield return PointAndClick(player, panel, target);
         }
 
-        IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
+        IEnumerator PointAt(CardVisit player, Component panel, VisualElement target)
         {
-            var originalSlot = player.Sync.SelectedHotbarSlotIndex;
             var head = player.Head;
             var forward = Quaternion.Euler(0, head.eulerAngles.y, 0);
             float side = player.PressingHand == Role.Left ? 1 : -1;
@@ -349,6 +387,13 @@ namespace Blockiverse.Tests.PlayMode
             player.Cursor = dot;
             PointerRendering.AssertVisible(head, dot, hit.point);
             Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
+        }
+
+        IEnumerator PointAndClick(CardVisit player, Component panel, VisualElement target, bool checkGrip = false)
+        {
+            var originalSlot = player.Sync.SelectedHotbarSlotIndex;
+            yield return PointAt(player, panel, target);
+            string context = $"{target.name} on {panel.name} with {player.PressingHand}";
             if (checkGrip)
             {
                 var grip = player.Device.GetChildControl<ButtonControl>("gripPressed");
@@ -363,6 +408,14 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(visualTree, Is.Not.Null, target.name + " was replaced while aiming");
             int clicks = 0;
             string path = "";
+            int activations = 0;
+            void Activated()
+            {
+                ++activations;
+                path += " activated";
+            }
+            var button = target as Button;
+            if (button != null) button.clicked += Activated;
             void Down(PointerDownEvent evt) => path += " down " + Describe(evt.target as VisualElement);
             void Up(PointerUpEvent evt) => path += " up " + Describe(evt.target as VisualElement);
             void Click(ClickEvent evt)
@@ -385,7 +438,11 @@ namespace Blockiverse.Tests.PlayMode
             visualTree.UnregisterCallback<PointerDownEvent>(Down, TrickleDown.TrickleDown);
             visualTree.UnregisterCallback<PointerUpEvent>(Up, TrickleDown.TrickleDown);
             visualTree.UnregisterCallback<ClickEvent>(Click, TrickleDown.TrickleDown);
-            Assert.That(clicks, Is.EqualTo(1), $"{context}, expected one click on {target.name}. Saw{path}.");
+            if (button != null) button.clicked -= Activated;
+            if (button != null)
+                Assert.That(activations, Is.EqualTo(1), $"{context}, expected a single button activation. Saw{path}.");
+            Assert.That(clicks, Is.EqualTo(1), $"{context}, expected one click on {target.name}. " +
+                $"Saw{path}. Attached {target.panel != null}, enabled {target.enabledInHierarchy}, active {panel.gameObject.activeInHierarchy}.");
         }
     }
 }

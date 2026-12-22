@@ -39,7 +39,7 @@ namespace Blockiverse.UI
 
         bool hasHotbar;
 
-        readonly EventCallback<ClickEvent>[] slotClickCallbacks = new EventCallback<ClickEvent>[SlotCount];
+        readonly UiBoundAction<string>[] slotActions = new UiBoundAction<string>[SlotCount];
 
         public override string ScreenId => MenuActions.GameplayHudScreen;
 
@@ -154,14 +154,6 @@ namespace Blockiverse.UI
             return allFound;
         }
 
-        // One ClickEvent per slot, the same array-of-callbacks/Unregister-before-clear pattern
-        // InventoryScreenController uses for its own slots — old callbacks are unregistered before
-        // a rebuild so the registration balance cannot drift across re-attaches. Cycling still
-        // arrives from Input Actions through SelectNext/SelectPrevious; this is the second, faster
-        // path the report calls out ("Most selection should happen through controller Input
-        // Actions", picking an arbitrary slot by ray is the on-demand case). The inventory
-        // subscription is keyed on the sync instance in BindFromScene rather than on attach,
-        // because it must survive the tree being rebuilt.
         string SlotName(int index)
         {
             if (Creative && blocks != null && index >= 0 && index < blocks.Recent.Count)
@@ -184,25 +176,15 @@ namespace Blockiverse.UI
                     continue;
 
                 int slotIndex = i;
-                slotClickCallbacks[i] = _ =>
+                slotActions[i] = new(slots[i], () =>
                 {
-                    if (MenuController != null && (!launcher.Open || !AcceptsInput)) return;
+                    if (!hasHotbar || MenuController != null && (!launcher.Open || !AcceptsInput)) return;
                     PlayFeedback(BlockiverseAudioCue.UiSlot);
                     SelectSlot(slotIndex);
-                };
-                slots[i].RegisterCallback(slotClickCallbacks[i]);
-                slots[i].RegisterCallback<NavigationSubmitEvent>(OnSubmit);
+                });
+                if (Creative) slotActions[i].Bind(RecentId(i));
+                else if (lastValid[i]) slotActions[i].Bind(lastStacks[i].ItemId.Value);
             }
-        }
-
-        void OnSubmit(NavigationSubmitEvent evt)
-        {
-            int index = System.Array.IndexOf(slots, evt.currentTarget as VisualElement);
-            if (index < 0 || !hasHotbar)
-                return;
-            SelectSlot(index);
-            PlayFeedback(BlockiverseAudioCue.UiSlot);
-            evt.StopPropagation();
         }
 
         protected override void OnUnregisterCallbacks()
@@ -212,12 +194,8 @@ namespace Blockiverse.UI
             if (tiles[2] != null) tiles[2].clicked -= MenuTile;
             for (int i = 0; i < SlotCount; i++)
             {
-                if (slots[i] == null || slotClickCallbacks[i] == null)
-                    continue;
-
-                slots[i].UnregisterCallback(slotClickCallbacks[i]);
-                slots[i].UnregisterCallback<NavigationSubmitEvent>(OnSubmit);
-                slotClickCallbacks[i] = null;
+                slotActions[i]?.Unbind();
+                slotActions[i] = null;
             }
         }
 
@@ -329,6 +307,7 @@ namespace Blockiverse.UI
                 if (lastValid[i] && lastStacks[i].Equals(stack))
                     continue;
 
+                slotActions[i]?.Bind(stack.ItemId.Value);
                 lastStacks[i] = stack;
                 lastValid[i] = true;
                 ApplySlot(i, stack);

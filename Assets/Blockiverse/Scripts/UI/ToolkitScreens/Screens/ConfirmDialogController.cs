@@ -25,13 +25,12 @@ namespace Blockiverse.UI
         string pendingTitle;
         IReadOnlyList<MenuAction> pendingActions;
 
-        readonly List<string> renderedActionIds = new();
-        readonly List<(Button button, EventCallback<ClickEvent> callback)> renderedButtons = new();
+        readonly UiActionButtons buttons = new();
 
         public override string ScreenId => MenuActions.ConfirmModal;
 
         // Ordered ids of the rendered buttons (mirrors BlockiverseActionMenu.ActionIds).
-        public IReadOnlyList<string> RenderedActionIds => renderedActionIds;
+        public IReadOnlyList<string> RenderedActionIds => buttons.Ids;
 
         public void SetActionMenu(string title, IReadOnlyList<MenuAction> actions)
         {
@@ -48,10 +47,10 @@ namespace Blockiverse.UI
         // directly (mirrors driving BlockiverseActionMenu via onClick.Invoke()).
         public void InvokeRenderedAction(int index)
         {
-            if (index < 0 || index >= renderedActionIds.Count)
+            if (index < 0 || index >= buttons.Ids.Count)
                 return;
 
-            string actionId = renderedActionIds[index];
+            string actionId = buttons.Ids[index];
             if (string.IsNullOrEmpty(actionId))
                 return;
 
@@ -78,33 +77,19 @@ namespace Blockiverse.UI
             promptLabel = Require<Label>(root, "bv-confirm-prompt", ref allFound);
             actionsContainer = Require<VisualElement>(root, "bv-confirm-actions", ref allFound);
 
-            if (pendingActions != null)
-                RenderMenu();
-
             return allFound;
         }
 
-        protected override void OnRegisterCallbacks()
-        {
-            // Buttons are dynamic: RenderMenu wires each ClickEvent callback as it builds the
-            // button, and OnUnregisterCallbacks releases them, so nothing static registers here.
-        }
+        protected override void OnRegisterCallbacks() => RenderMenu();
 
-        protected override void OnUnregisterCallbacks()
-        {
-            ReleaseRenderedButtons();
-        }
+        protected override void OnUnregisterCallbacks() => buttons.Clear();
 
         protected override void OnDetach()
         {
             promptLabel = null;
             actionsContainer = null;
-            renderedActionIds.Clear();
         }
 
-        // Full rebuild on every push, mirroring BlockiverseActionMenu.SetMenu: the same modal
-        // is re-pushed with different labels (default Confirm/Cancel vs. per-flow copy) and
-        // the button set must always reflect exactly the latest list.
         void RenderMenu()
         {
             if (pendingActions == null)
@@ -116,39 +101,9 @@ namespace Blockiverse.UI
             if (actionsContainer == null)
                 return;
 
-            ReleaseRenderedButtons();
             actionsContainer.EnableInClassList("movement-choices", pendingActions.Count > 0 &&
                 pendingActions[0].ActionId == MenuActions.ChooseTeleport);
-            actionsContainer.Clear();
-            renderedActionIds.Clear();
-
-            for (int i = 0; i < pendingActions.Count; i++)
-            {
-                MenuAction action = pendingActions[i];
-
-                Button button = new Button();
-                button.name = $"bv-confirm-action-{i}";
-                // MenuAction.Label resolves LabelKey through the shared localization source and
-                // returns keyless custom labels (RequestConfirm's per-flow copy) verbatim.
-                button.text = action.Label;
-                button.AddToClassList("hs-button");
-
-                int index = i;
-                EventCallback<ClickEvent> callback = _ => InvokeRenderedAction(index);
-                button.RegisterCallback(callback);
-
-                actionsContainer.Add(button);
-                renderedButtons.Add((button, callback));
-                renderedActionIds.Add(action.ActionId);
-            }
-        }
-
-        void ReleaseRenderedButtons()
-        {
-            foreach ((Button button, EventCallback<ClickEvent> callback) in renderedButtons)
-                button.UnregisterCallback(callback);
-
-            renderedButtons.Clear();
+            buttons.Render(actionsContainer, pendingTitle, pendingActions, "bv-confirm-action-", InvokeRenderedAction);
         }
     }
 }

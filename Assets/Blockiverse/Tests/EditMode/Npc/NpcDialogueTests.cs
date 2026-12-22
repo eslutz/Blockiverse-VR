@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Blockiverse.Editor;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.Survival;
 using Blockiverse.UI;
 using NUnit.Framework;
 using UnityEngine;
@@ -165,16 +166,26 @@ namespace Blockiverse.Tests.EditMode
             string digest = BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(raw)))
                 .Replace("-", "").ToLowerInvariant();
             Assert.That(book.registry, Is.EqualTo(digest), "Run FieldGuideExport.Export and scripts/field_guide.py.");
-            var recipes = Blockiverse.Survival.CraftingRecipeBook.Default.All;
+            var recipes = CraftingRecipeBook.Default.All;
+            var pin = new RecipePinState(CraftingRecipeBook.Default);
             Assert.That(book.Search("", "Recipes").Count, Is.EqualTo(recipes.Count));
             foreach (var recipe in recipes)
             {
                 var entry = book.Find("crafting/" + recipe.Output.ItemId.Value);
                 Assert.That(entry, Is.Not.Null);
+                Assert.That(entry.RecipeOutput, Is.EqualTo(recipe.Output.ItemId));
+                Assert.That(pin.TryToggleRecipe(entry.RecipeOutput), Is.True, entry.slug);
+                Assert.That(pin.PinnedOutputId, Is.EqualTo(entry.RecipeOutput));
+                Assert.That(pin.RequiredStation, Is.EqualTo(recipe.RequiredStation));
                 Assert.That(entry.subtitle, Is.EqualTo(Blockiverse.Survival.CraftingStationNames.DisplayName(recipe.RequiredStation)));
                 foreach (var cost in recipe.AggregatedIngredients)
                     Assert.That(entry.body, Does.Contain(Blockiverse.Survival.ItemRegistry.Default.Get(cost.ItemId).Name));
             }
+            var last = pin.PinnedOutputId;
+            foreach (var entry in book.entries.Where(x => x.Section != "Recipes"))
+                Assert.That(entry.RecipeOutput.IsNone, Is.True, entry.slug);
+            Assert.That(pin.TryToggleRecipe(new ItemId("no_recipe")), Is.False);
+            Assert.That(pin.PinnedOutputId, Is.EqualTo(last));
             foreach (var entry in book.entries)
                 foreach (string key in entry.related)
                     Assert.That(book.Find(key), Is.Not.Null, key);

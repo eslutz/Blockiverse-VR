@@ -323,6 +323,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rig.PanelOwnsInput, Is.True);
                 Assert.That(panelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask),
                     "A visit and a journal share one panel input policy.");
+                Click(journal.Root, "People");
+                yield return null;
+                yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Does.Contain("Nell Alder"));
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").image, Is.Not.Null);
                 Assert.That(journal.Root.Q("bv-npc-actions").Query<Button>().ToList().Select(b => b.text),
@@ -330,12 +333,8 @@ namespace Blockiverse.Tests.PlayMode
                 FieldJournalPlayModeTests.CapturePanel("NPC-01-Nell", journal);
                 var notes = journal.Root.Q<ScrollView>("bv-npc-notes");
                 Assert.That(notes.contentViewport.layout.height, Is.GreaterThan(150f));
-                Click(journal.Root, "Down");
-                yield return null;
-                Assert.That(notes.scrollOffset.y, Is.GreaterThan(20f));
-                Click(journal.Root, "Up");
-                yield return null;
-                Assert.That(notes.scrollOffset.y, Is.LessThan(2f));
+                Assert.That(notes.verticalScroller.highValue, Is.GreaterThan(20f));
+                Assert.That(notes.verticalScrollerVisibility, Is.EqualTo(ScrollerVisibility.Auto));
                 Click(journal.Root, "Tasks");
                 yield return null;
                 yield return null;
@@ -355,12 +354,30 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(journal.Root.Q<Label>("bv-npc-subtitle").text, Does.Contain("Campfire"));
                 Assert.That(journal.Root.Q<Image>("bv-npc-art").sprite, Is.Not.Null);
                 FieldJournalPlayModeTests.CapturePanel("NPC-06-Guide-Light", journal);
+                Click(journal.Root, "Pin");
+                yield return null;
+                Assert.That(sync.RecipePin.PinnedOutputId, Is.EqualTo(ItemId.SpringStew));
+                Assert.That(sync.RecipePin.Source, Is.EqualTo(RecipePinSource.Campfire));
                 Click(journal.Root, "Related");
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Anchor Cress Clipping"));
                 Click(journal.Root, "Back");
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Spring Stew"));
+                Click(journal.Root, "Close");
+                yield return null;
+                Assert.That(BlockiversePlayerStorage.GetString("Blockiverse.Journal.LastPage"),
+                    Is.EqualTo("Guide/crafting/spring_stew"));
+                menu.OnMenuPressed();
+                menu.DispatchAction(MenuActions.MenuJournal);
+                yield return null;
+                yield return null;
+                Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("Spring Stew"));
+                query = journal.Root.Q<TextField>("bv-field-query");
+                Assert.That(query.value, Is.Empty);
+                Click(journal.Root, "Unpin");
+                yield return null;
+                Assert.That(sync.RecipePin.HasPin, Is.False);
                 query.value = "zznomatch";
                 yield return null;
                 Assert.That(journal.Root.Q<Label>("bv-npc-heading").text, Is.EqualTo("No matching pages"));
@@ -385,6 +402,8 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Assert.That(menu.IsActiveScreen(MenuActions.PeopleScreen), Is.True);
+                Click(journal.Root, "People");
+                yield return null;
                 Click(journal.Root, "Caretakers");
                 yield return null;
                 yield return null;

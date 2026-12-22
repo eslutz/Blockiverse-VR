@@ -34,10 +34,6 @@
                     <engine:ScrollView name="bv-npc-notes" mode="Vertical">
                         <engine:Label name="bv-npc-body" class="hs-secondary" picking-mode="Ignore" />
                     </engine:ScrollView>
-                    <engine:VisualElement name="bv-npc-pages" picking-mode="Ignore">
-                        <engine:Button name="bv-npc-up" text="Up" class="hs-button" />
-                        <engine:Button name="bv-npc-down" text="Down" class="hs-button" />
-                    </engine:VisualElement>
                 </engine:VisualElement>
                 <engine:Label name="bv-npc-reply" class="hs-caption" picking-mode="Ignore" />
                 <engine:VisualElement name="bv-npc-actions" class="npc-actions" picking-mode="Ignore" />

@@ -23,7 +23,7 @@ namespace Blockiverse.UI
         string pendingTitle;
         readonly List<MenuAction> actions = new();
         string status;
-        readonly List<(Button button, EventCallback<ClickEvent> callback)> buttons = new();
+        readonly UiActionButtons buttons = new();
 
         protected virtual ItemId CoverItem => ItemId.None;
 
@@ -164,7 +164,7 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks() => RenderActions();
 
-        protected override void OnUnregisterCallbacks() => UnregisterButtons();
+        protected override void OnUnregisterCallbacks() => buttons.Clear();
 
         protected override void OnDetach()
         {
@@ -173,33 +173,13 @@ namespace Blockiverse.UI
             actionsView = null;
         }
 
-        void UnregisterButtons()
-        {
-            foreach ((Button button, EventCallback<ClickEvent> callback) in buttons)
-                button.UnregisterCallback(callback);
-            buttons.Clear();
-        }
-
         void RenderActions()
         {
             if (actionsView == null || pendingTitle == null)
                 return;
 
-            UnregisterButtons();
-            actionsView.Clear();
-            for (int i = 0; i < actions.Count; i++)
-            {
-                MenuAction action = actions[i];
-                var button = new Button { name = $"bv-action-{i}", text = action.Label };
-                button.AddToClassList("hs-button");
-                if (i == 0 && !CoverItem.IsNone)
-                    button.AddToClassList("hs-button--primary");
-                string actionId = action.ActionId;
-                EventCallback<ClickEvent> callback = _ => PressAction(actionId);
-                button.RegisterCallback(callback);
-                buttons.Add((button, callback));
-                actionsView.Add(button);
-            }
+            buttons.Render(actionsView, pendingTitle, actions, "bv-action-",
+                index => PressAction(buttons.Ids[index]), !CoverItem.IsNone);
         }
     }
 }

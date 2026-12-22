@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Blockiverse.Gameplay;
 using Blockiverse.Npc;
+using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -86,14 +87,14 @@ namespace Blockiverse.UI
 
             int slice = index / ResultsPerPage;
             int count = (matches.Count + ResultsPerPage - 1) / ResultsPerPage;
-            var pager = new VisualElement();
+            var pager = rows.Next<VisualElement>(list);
             pager.AddToClassList(PagerClass);
-            list.Add(pager);
             Choice(pager, "‹", () => ShowResult((slice - 1) * ResultsPerPage));
             pager[0].SetEnabled(slice > 0);
-            var current = new Label($"{slice + 1} / {count}") { pickingMode = PickingMode.Ignore };
+            var current = rows.Next<Label>(pager);
+            current.text = $"{slice + 1} / {count}";
+            current.pickingMode = PickingMode.Ignore;
             current.AddToClassList("hs-secondary");
-            pager.Add(current);
             Choice(pager, "›", () => ShowResult((slice + 1) * ResultsPerPage));
             pager[2].SetEnabled(slice + 1 < count);
             for (int i = slice * ResultsPerPage; i < Mathf.Min(matches.Count, (slice + 1) * ResultsPerPage); i++)
@@ -103,8 +104,7 @@ namespace Blockiverse.UI
                 bool duplicate = (i > 0 && entry.title == matches[i-1].title) ||
                     (i+1 < matches.Count && entry.title == matches[i+1].title);
                 string title = duplicate && entry.Section == "Recipes" ? entry.title + " · Recipe" : entry.title;
-                Choice(list, title, () => ShowResult(choice), i == index);
-                list.contentContainer[list.contentContainer.childCount - 1].AddToClassList(SearchResultClass);
+                Choice(list, title, () => ShowResult(choice), i == index).AddToClassList(SearchResultClass);
             }
             var active = matches[index];
             heading.text = active.title;
@@ -112,6 +112,14 @@ namespace Blockiverse.UI
             body.text = active.body;
             if (previous.Count != 0) Choice(options, "Back", Back);
             if (active.related.Length > 0) Choice(options, "Related", () => Related(active));
+            var output = active.RecipeOutput;
+            if (!output.IsNone && sync != null && sync.RecipePin is { } pin && sync.LocalInventory != null)
+            {
+                bool pinned = pin.PinnedOutputId == output;
+                Choice(options, UiText.Get(pinned ? "ui.journal.unpin" : "ui.journal.pin"),
+                    () => pin.TryToggleRecipe(output), pinned,
+                    pinned ? BlockiverseAudioCue.UiUnpin : BlockiverseAudioCue.UiPin);
+            }
             if (!string.IsNullOrEmpty(active.actor)) ShowSubject(active.actor);
             else if (!string.IsNullOrEmpty(active.icon) && guideIcons != null)
             {

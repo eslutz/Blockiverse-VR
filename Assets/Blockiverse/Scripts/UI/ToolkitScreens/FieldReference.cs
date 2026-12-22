@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Blockiverse.Survival;
 using UnityEngine;
 
 namespace Blockiverse.UI
@@ -24,6 +25,18 @@ namespace Blockiverse.UI
                 "Recipes" => "Recipes",
                 _ => "Materials"
             };
+
+            public ItemId RecipeOutput
+            {
+                get
+                {
+                    const string prefix = "crafting/";
+                    if (Section != "Recipes" || slug?.StartsWith(prefix, StringComparison.Ordinal) != true)
+                        return ItemId.None;
+                    string id = slug.Substring(prefix.Length);
+                    return string.IsNullOrWhiteSpace(id) ? ItemId.None : new ItemId(id);
+                }
+            }
 
             internal int Match(string[] terms)
             {

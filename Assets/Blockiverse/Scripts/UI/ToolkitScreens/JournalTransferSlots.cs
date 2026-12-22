@@ -17,6 +17,14 @@ namespace Blockiverse.UI
         sealed class Cell
         {
             public Button Button;
+            public UiBoundAction<(ItemStack, int, int)> Command;
+            public (ItemStack, int, int) Key;
+
+            public void Bind(ItemStack stack, int slot, int selection)
+            {
+                Key = (stack, slot, selection);
+                Command?.Bind(Key);
+            }
             public VisualElement Icon;
             public Label Count;
             public ItemStack Stack;
@@ -132,8 +140,9 @@ namespace Blockiverse.UI
             var button = cells[index]?.Button;
             activeNames.Add(button);
             if (button == null) return;
-            button.RegisterCallback<ClickEvent, int>(Click, index);
-            button.RegisterCallback<NavigationSubmitEvent, int>(Submit, index);
+            var cell = cells[index];
+            cell.Command = new(button, () => Activate(index));
+            cell.Command.Bind(cell.Key);
         }
 
         public void Unregister()
@@ -142,8 +151,8 @@ namespace Blockiverse.UI
             foreach (var cell in cells)
             {
                 if (cell == null) continue;
-                cell.Button.UnregisterCallback<ClickEvent, int>(Click);
-                cell.Button.UnregisterCallback<NavigationSubmitEvent, int>(Submit);
+                cell.Command?.Unbind();
+                cell.Command = null;
             }
             select = take = null;
             action = null;
@@ -162,13 +171,6 @@ namespace Blockiverse.UI
         {
             foreach (var cell in cells)
                 if (cell != null) cell.Drawn = false;
-        }
-
-        void Click(ClickEvent evt, int index) => Activate(index);
-        void Submit(NavigationSubmitEvent evt, int index)
-        {
-            evt.StopPropagation();
-            Activate(index);
         }
 
         int Index(int index) => index < Belt ? index < beltCount ? index : -1 : index - Belt + beltCount;
@@ -203,6 +205,7 @@ namespace Blockiverse.UI
                 int slot = Index(i);
                 bool valid = inventory != null && slot >= 0 && slot < inventory.SlotCount;
                 var stack = valid ? inventory.GetSlot(slot) : ItemStack.Empty;
+                cell.Bind(stack, slot, selected);
                 Draw(cell, stack, library, enabled && valid);
                 cell.Button.EnableInClassList("hs-button--selected", valid && (slot == held || slot == selected));
                 cell.Button.EnableInClassList("pack-slot--worn", valid && slot == worn && !stack.IsEmpty);
@@ -216,6 +219,7 @@ namespace Blockiverse.UI
             if (cell == null) return;
             cell.Button.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             cell.Button.EnableInClassList("pack-slot--destination", destination);
+            cell.Bind(stack, index, showDestinations ? destination ? 1 : 0 : -1);
             Draw(cell, visible ? stack : ItemStack.Empty, library, visible && enabled);
         }
 

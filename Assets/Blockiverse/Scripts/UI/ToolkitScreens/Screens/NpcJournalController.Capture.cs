@@ -90,9 +90,10 @@ namespace Blockiverse.UI
                 if (step == VoiceStep.Ready)
                 {
                     Note("Up to 12 seconds per hold. Move off Speak to cancel.");
-                    speak = new Button { text = "Speak", name = "bv-hold-to-talk" };
+                    speak = rows.Next<Button>(meetingActions, "bv-hold-to-talk");
+                    speak.text = "Speak";
+                    speak.name = "bv-hold-to-talk";
                     speak.AddToClassList("hs-button");
-                    meetingActions.Add(speak);
                     hold = new UiHoldPress(speak, MenuController.Controls, StartCapture, ReleaseCapture);
                 }
                 else Choice(meetingActions, "Speak", () => { }).SetEnabled(false);
