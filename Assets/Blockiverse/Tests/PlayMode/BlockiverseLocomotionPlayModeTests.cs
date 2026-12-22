@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
+using Blockiverse.Networking;
 using Blockiverse.UI;
 using Blockiverse.VR;
 using NUnit.Framework;
@@ -986,6 +987,87 @@ namespace Blockiverse.Tests.PlayMode
             {
                 BlockiverseRuntimeState.Reset();
                 DestroyRigImmediate(root);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DelayedCraftAndRepairFeedbackFollowTheSubmittingTrackedHand()
+        {
+            var root = CreateXrOrigin(out _);
+            var actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var left = InputSystem.AddDevice<XRController>();
+            var right = InputSystem.AddDevice<XRController>();
+            try
+            {
+                InputSystem.SetDeviceUsage(left, CommonUsages.LeftHand);
+                InputSystem.SetDeviceUsage(right, CommonUsages.RightHand);
+                BlockiverseRuntimeState.SetRouterState(false, false);
+                var sync = root.AddComponent<MultiplayerSurvivalSync>();
+                sync.enabled = false;
+                var impulses = new List<(BlockiverseControllerRole, BlockiverseHapticPattern)>();
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var child = new GameObject(hand.ToString());
+                    child.transform.SetParent(root.transform, false);
+                    child.AddComponent<BlockiverseControllerAnchor>().Configure(hand);
+                    var haptic = child.AddComponent<BlockiverseControllerHaptics>();
+                    haptic.Configure(hand);
+                    haptic.ImpulseRequested += pattern => impulses.Add((hand, pattern));
+                }
+
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                var ui = root.AddComponent<BlockiverseInteractionHaptics>();
+                sync.CommandFeedback += (result, _) => ui.PlayCraftResult(result.Accepted);
+                Press(left.isTracked);
+                Press(right.isTracked);
+                Set(left.trackingState, 3);
+                Set(right.trackingState, 3);
+                yield return null;
+                yield return null;
+
+                Press(pad.leftTrigger);
+                yield return null;
+                Assert.That(rig.UiFeedbackHand, Is.EqualTo(BlockiverseControllerRole.Left));
+                InvokePrivate(ui, "RememberCommand", 1u, SurvivalCommandKind.CraftRecipe);
+                InvokePrivate(ui, "RememberCommand", 3u, SurvivalCommandKind.CraftRecipe);
+                Release(pad.leftTrigger);
+                Press(pad.rightTrigger);
+                yield return null;
+                Assert.That(rig.UiFeedbackHand, Is.EqualTo(BlockiverseControllerRole.Right));
+                InvokePrivate(ui, "RememberCommand", 2u, SurvivalCommandKind.RepairTool);
+                Release(pad.rightTrigger);
+                yield return null;
+                impulses.Clear();
+                void Reply(SurvivalCommandResult result) =>
+                    InvokePrivate(sync, "RaiseCommandFeedback", result, default(Blockiverse.Voxel.BlockPosition));
+                Reply(SurvivalCommandResult.Reject(SurvivalCommandKind.RepairTool,
+                    SurvivalCommandFailureReason.RepairRejected, 2));
+                Reply(SurvivalCommandResult.Accept(SurvivalCommandKind.CraftRecipe, 1));
+                Assert.That(sync.FeedbackRequestId, Is.Zero);
+                Set(left.trackingState, 2);
+                yield return null;
+                Set(left.trackingState, 3);
+                yield return null;
+                Assert.That(rig.CanUseHand(BlockiverseControllerRole.Left), Is.True);
+                Reply(SurvivalCommandResult.Accept(SurvivalCommandKind.CraftRecipe, 3));
+                ui.PlayUiTick();
+                Assert.That(impulses, Is.EqualTo(new[]
+                {
+                    (BlockiverseControllerRole.Right, BlockiverseHapticPattern.CraftFail),
+                    (BlockiverseControllerRole.Left, BlockiverseHapticPattern.CraftSuccess),
+                    (BlockiverseControllerRole.Right, BlockiverseHapticPattern.UiTick)
+                }));
+            }
+            finally
+            {
+                DestroyRigImmediate(root);
+                Object.DestroyImmediate(actions);
+                InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(left);
+                InputSystem.RemoveDevice(right);
+                BlockiverseRuntimeState.Reset();
             }
         }
 

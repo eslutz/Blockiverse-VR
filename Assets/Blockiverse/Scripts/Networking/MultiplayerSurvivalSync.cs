@@ -536,7 +536,27 @@ namespace Blockiverse.Networking
         /// </summary>
         public RecipePinState RecipePin { get; } = new(CraftingRecipeBook.Default);
 
+        // Identifies only the reply currently being delivered, including UI opened
+        // by that reply. Preserve the caller when a listener issues a local command.
+        public uint FeedbackRequestId { get; private set; }
+
         void RaiseCommandFeedback(SurvivalCommandResult result, BlockPosition position)
+        {
+            uint previous = FeedbackRequestId;
+            FeedbackRequestId = result.RequestId;
+            try
+            {
+                PublishCommandFeedback(result, position);
+            }
+            finally
+            {
+                FeedbackRequestId = previous;
+                if (result.RequestId != 0)
+                    CommandRetired?.Invoke(result.RequestId);
+            }
+        }
+
+        void PublishCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
             // Proximity rejections are local collection state. Only a full
             // Pack needs a message. Manual pickups retain all feedback.
@@ -2189,6 +2209,7 @@ namespace Blockiverse.Networking
             ForgetPopulationClient(clientId);
             containerObservers.Remove(clientId);
             stationObservers.Remove(clientId);
+            recipeObservers.Remove(clientId);
             processedRequestsByClientId.Remove(clientId);
             swings.Remove(clientId);
             hostCommandRateLimiter.RemoveClient(clientId);

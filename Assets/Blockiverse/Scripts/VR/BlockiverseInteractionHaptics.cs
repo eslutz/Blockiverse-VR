@@ -183,11 +183,9 @@ namespace Blockiverse.VR
         void RememberEdit(uint id) => Remember(edits, id);
         void RetireCommand(uint id) => commands.Remove(id);
 
-        void RememberCommand(uint id, SurvivalCommandKind kind)
-        {
-            if (PatternFor(kind).HasValue)
-                Remember(commands, id);
-        }
+        // Screens may emit feedback from the reply even if the command has
+        // no world pattern. Keep the origin until every listener has returned.
+        void RememberCommand(uint id, SurvivalCommandKind _) => Remember(commands, id);
 
         void Remember(Dictionary<uint, (Role hand, uint generation)> pending, uint id)
         {
@@ -208,25 +206,24 @@ namespace Blockiverse.VR
             _ => null
         };
 
-        void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position) =>
-            Finish(commands, result.RequestId, result.Accepted, PatternFor(result.CommandKind));
-
-        void OnEditFeedback(uint id, bool accepted, BlockChange change) =>
-            Finish(edits, id, accepted, change.NewBlock == BlockRegistry.Air
-                ? BlockiverseHapticPattern.BlockBreak : BlockiverseHapticPattern.BlockPlace);
-
-        void Finish(Dictionary<uint, (Role hand, uint generation)> pending, uint id, bool accepted,
-            BlockiverseHapticPattern? pattern)
+        void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position)
         {
+            if (result.Accepted && PatternFor(result.CommandKind) is { } pattern)
+                SendPattern(pattern, requestId: result.RequestId);
+        }
+
+        void OnEditFeedback(uint id, bool accepted, BlockChange change)
+        {
+            var pattern = change.NewBlock == BlockRegistry.Air
+                ? BlockiverseHapticPattern.BlockBreak : BlockiverseHapticPattern.BlockPlace;
             if (id == 0)
             {
-                if (accepted && pattern.HasValue) SendPattern(pattern.Value);
+                if (accepted) SendPattern(pattern);
                 return;
             }
-            if (!pending.Remove(id, out var origin) || !accepted || !pattern.HasValue ||
-                inputRig == null || !inputRig.CanDeliver(origin.hand, origin.generation))
-                return;
-            SendPattern(pattern.Value, recipient: origin.hand);
+            if (edits.Remove(id, out var origin) && accepted && inputRig != null &&
+                inputRig.CanDeliver(origin.hand, origin.generation))
+                SendPattern(pattern, recipient: origin.hand);
         }
 
         void OnWarning(VitalWarning warning)
@@ -255,10 +252,17 @@ namespace Blockiverse.VR
             SendPattern(BlockiverseHapticPattern.PlayerDeath);
         }
 
-        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false, Role? recipient = null)
+        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false, Role? recipient = null, uint requestId = 0)
         {
             if (!isActiveAndEnabled || (inputRig != null && inputRig.InputSuspended))
                 return;
+            if (ui && survivalSync != null) requestId = survivalSync.FeedbackRequestId;
+            if (requestId != 0)
+            {
+                if (!commands.TryGetValue(requestId, out var origin) || inputRig == null ||
+                    !inputRig.CanDeliver(origin.hand, origin.generation)) return;
+                recipient = origin.hand;
+            }
             PatternRequested?.Invoke(pattern);
 
             Role? role = recipient ?? (ui && inputRig != null ? inputRig.UiFeedbackHand : null);
