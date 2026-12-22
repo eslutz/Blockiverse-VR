@@ -23,7 +23,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
     enum Scenario
     {
         LeftHand, RightHand, DropBandage, NextTool, ThunderPair,
-        CampRain, CampSave, CampLeave, CampConfirm, CampContinue, CampRestored,
+        CampRain, WristMenu, WristPack, CampLeave, CampConfirm, CampContinue, CampRestored,
         FocusTeleport, FocusLost, FocusAbsent, FocusReady, FocusWater,
         NewWorld, Meadow, Dawn, Noon, Dusk, Night, Clear, Overcast, Fog, Drizzle,
         Cave, HalfRoof, RampDusk, RampDawn, Gravel, Flurry,
@@ -32,10 +32,10 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         FullMoon, WaningGibbous, LastQuarter, WaningCrescent,
         Rain, Roof, Glass, Outside, Storm, Strike, Reduced, Restore, Snow, Blizzard,
         Fire, Torch, RemoveFire, Wade, Swim, Surface, Emberflow, ExitPool,
-        Walk, Smooth, Bob, Pause, Resume, Mute, Unmute, Hot, Cold, DisableWater,
-        EnableWater, Music, QuietMusic, Ambience, QuietAmbient, Menu, End,
+        Walk, Slow, Fast, Pause, Resume, Mute, Unmute, Hot, Cold, DisableWater,
+        EnableWater, Music, QuietMusic, Ambience, QuietWorld, Menu, End,
         Molten, Quench, QuenchClear, LowHealth, Death, Respawn, Brine, Canopy,
-        Eat, Drink, Bandage, Materials, Classic, Modern, DisableAudio, EnableAudio, MuteAll, UnmuteAll, Duo, QuietCold, PartlyCloudy, MusicGap, Ranges
+        Eat, Drink, Bandage, Materials, MutedEdits, RestoredEdits, DisableAudio, EnableAudio, MuteAll, UnmuteAll, Duo, QuietCold, PartlyCloudy, MusicGap, Ranges
     }
 
     // Optional desktop input fixture in BlockiverseControllerReview.cs.
@@ -58,8 +58,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         if (!Enabled)
             return;
         BlockiversePlayerStorage.BeginTestRun();
-        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ControllerMappingPopupSeenPrefKey, 1);
-        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 1);
+        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.MovementChosenPrefKey, 1);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -137,7 +136,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         {
             music.TrackStarted += TrackBegan;
             sound.MusicVolume = .5f;
-            sound.AmbienceVolume = 0f;
+            sound.WorldVolume = 0f;
             RotateTake(32);
         }
         AudioSettings.GetDSPBufferSize(out int samples, out int buffers);
@@ -315,7 +314,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
             return 80;
         if (destination == "AfterExtra" && scene is (Scenario.Rain or Scenario.BrinePond))
             return 25;
-        return scene is Scenario.Wade or Scenario.Swim or Scenario.Surface or Scenario.Smooth or Scenario.Bob ? 30 : 12;
+        return scene is Scenario.Wade or Scenario.Swim or Scenario.Surface or Scenario.Slow or Scenario.Fast ? 30 : 12;
     }
 
     void Run(Scenario scene)
@@ -381,7 +380,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
             !manager.Presentation.SpawnRegionReady || rig.LocomotionSuppressed)
         {
             if (Time.realtimeSinceStartup - start > 150f)
-                throw new TimeoutException("The gameplay HUD or the spawn region did not become ready.");
+                throw new TimeoutException("The player controls or spawn region did not become ready.");
             yield return null;
         }
 
@@ -396,10 +395,9 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         manager.WorldTimeClock.SetTimeScale(0f);
         manager.WorldTimeClock.SetNormalizedTime(.25f);
         manager.SetWeather(WeatherState.Clear);
-        rig.ComfortSettings.SwimPassiveSinkEnabled = false;
+        rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Glide;
         sound.MusicVolume = destination == "AfterMix" ? .5f : 0f;
-        if (destination == "AfterPace")
-            sound.AmbienceVolume = 0f;
+        sound.WorldVolume = destination == "AfterMix" ? 0f : 1f;
 
         // The spawn region is ready before the background mesh queue has
         // drained. Preserve normal per-frame budgets during initial loading.
@@ -438,8 +436,21 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         Debug.Log($"[Environment review] Entered {manager.GameMode} through New World");
     }
 
+    bool restoreWorldMix;
+
     void WorldSpace(Scenario action)
     {
+        // Footsteps and ambience share the World slider. Isolate just the gait measurements
+        // at the weather source, as for range measurements, so silence after stopping is real.
+        bool measuringSteps = action is Scenario.Walk or Scenario.Gravel ||
+            samplingLane && action is (Scenario.Slow or Scenario.Fast);
+        if (weatherFeedback != null && (measuringSteps || samplingLane))
+            weatherFeedback.enabled = !measuringSteps;
+        if (restoreWorldMix)
+        {
+            sound.WorldVolume = 1f;
+            restoreWorldMix = false;
+        }
         if ((int)action >= (int)Scenario.NewMoon && (int)action <= (int)Scenario.WaningCrescent)
         {
             manager.SetWeather(WeatherState.Clear);
@@ -557,11 +568,11 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
             case Scenario.Drink: Consume(ItemId.CleanWaterFlask); break;
             case Scenario.Bandage: Consume(ItemId.FieldBandage); break;
             case Scenario.Materials:
-            case Scenario.Classic:
-            case Scenario.Modern:
+            case Scenario.MutedEdits:
+            case Scenario.RestoredEdits:
                 if (destination != "AfterExtra" || manager.GameMode != WorldGameMode.Creative)
                     throw new InvalidOperationException("Block edit review requires a private Creative session.");
-                sound.ClassicBlockSoundsEnabled = action == Scenario.Classic;
+                sound.WorldVolume = action == Scenario.MutedEdits ? 0f : 1f;
                 StartCoroutine(EditMaterials());
                 break;
             case Scenario.LowHealth: vitals.Vitals.ApplyDamage(Math.Max(0, vitals.Vitals.CurrentHealth - 9)); break;
@@ -609,8 +620,8 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
             case Scenario.Surface:
                 Move(x + 10, y - .95f, z + 2);
                 break;
-            case Scenario.MuteAll: sound.MuteAll = true; break;
-            case Scenario.UnmuteAll: sound.MuteAll = false; break;
+            case Scenario.MuteAll: sound.MasterVolume = 0f; break;
+            case Scenario.UnmuteAll: sound.MasterVolume = 1f; break;
             case Scenario.DisableAudio: cues.enabled = false; break;
             case Scenario.EnableAudio: cues.enabled = true; break;
             case Scenario.QuietCold: manager.SetWeather(WeatherState.Clear); break;
@@ -639,25 +650,26 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
                 samplingLane = true;
                 break;
             case Scenario.Walk:
-                rig.ComfortSettings.GlideStyle = GlideStyle.Bobbing;
+                rig.ComfortSettings.Pace = MovePace.Normal;
                 Move(x, y + .04f, z);
                 samplingLane = true;
                 break;
-            case Scenario.Smooth: rig.ComfortSettings.GlideStyle = GlideStyle.Smooth; break;
-            case Scenario.Bob: rig.ComfortSettings.GlideStyle = GlideStyle.Bobbing; break;
-            case Scenario.Reduced: sound.ReducedParticles = sound.ReducedFlash = true; break;
-            case Scenario.Restore: sound.ReducedParticles = sound.ReducedFlash = false; break;
+            case Scenario.Slow: rig.ComfortSettings.Pace = MovePace.Slow; break;
+            case Scenario.Fast: rig.ComfortSettings.Pace = MovePace.Fast; break;
+            case Scenario.Reduced: sound.ReduceEffects = true; break;
+            case Scenario.Restore: sound.ReduceEffects = false; break;
             case Scenario.Pause: menu.OnMenuPressed(); break;
             case Scenario.Resume: menu.DispatchAction(MenuActions.PauseResume); break;
-            case Scenario.Mute: sound.WeatherVolume = 0; break;
-            case Scenario.Unmute: sound.WeatherVolume = 1; break;
+            case Scenario.Mute: sound.WorldVolume = 0; break;
+            case Scenario.Unmute: sound.WorldVolume = 1; break;
             case Scenario.MusicGap: break;
             case Scenario.Ranges: StartCoroutine(MeasureRanges()); break;
             case Scenario.Music: sound.MusicVolume = .5f; break;
             case Scenario.QuietMusic: sound.MusicVolume = 0; break;
             case Scenario.Ambience:
-            case Scenario.QuietAmbient:
-                sound.AmbienceVolume = action == Scenario.Ambience ? 1f : 0f;
+            case Scenario.QuietWorld:
+                restoreWorldMix = action == Scenario.QuietWorld;
+                sound.WorldVolume = restoreWorldMix ? 0f : 1f;
                 break;
             case Scenario.Menu:
                 samplingLane = false;
@@ -759,7 +771,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
             bool removed = edit.TryBreakBlock(cell);
             yield return new WaitForSecondsRealtime(.51f);
             bool restored = removed && edit.UndoLast();
-            Note("edit", $"{BlockRegistry.Default.Get(block).CanonicalId} {removed} {restored} {sound.ClassicBlockSoundsEnabled}");
+            Note("edit", $"{BlockRegistry.Default.Get(block).CanonicalId} {removed} {restored} {sound.WorldVolume == 0f}");
             yield return new WaitForSecondsRealtime(.53f);
         }
         manager.World.SetBlock(cell, BlockRegistry.Air);
@@ -882,7 +894,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
         string state = FormattableString.Invariant($"head={head.position.x:F2},{head.position.y:F2},{head.position.z:F2} active={BlockiverseRuntimeState.AllowWorldInput} weather={local.Weather} temp={local.Temperature:F2} precip={local.Precipitation} fog={RenderSettings.fogDensity:F4} sky={RenderSettings.ambientIntensity:F3} sun={lighting?.SunLight?.intensity:F3} flash={lighting?.ActiveSkyFlashIntensity:F3} rate={weather?.CurrentEmissionRate:F1} rain={weather?.ActiveKind} swim={rig.SwimProvider?.State} fluid={rig.SwimProvider?.Family} blend={water?.SubmergedBlend:F3} bubbles={bubbles?.CurrentEmissionRate:F1} loops={cues.ActiveLoopCount} mute={AudioListener.pause}");
         var sky = RenderSettings.skybox;
         float stars = sky != null && sky.HasProperty("_StarVisibility") ? sky.GetFloat("_StarVisibility") : -1f;
-        state += FormattableString.Invariant($" shelter={weatherFeedback.Exposure.Shelter} warmth={air?.TemperatureEffect} plume={air?.FireParticles} air={air?.ThermalParticles} live={bubbles?.LiveCount} stars={stars:F3} light={RenderSettings.ambientLight.grayscale:F4} hp={vitals?.Vitals.CurrentHealth} ambient={sound.AmbienceVolume:F2} reduced={sound.ReducedParticles} music={music?.CurrentContext}");
+        state += FormattableString.Invariant($" shelter={weatherFeedback.Exposure.Shelter} warmth={air?.TemperatureEffect} plume={air?.FireParticles} air={air?.ThermalParticles} live={bubbles?.LiveCount} stars={stars:F3} light={RenderSettings.ambientLight.grayscale:F4} hp={vitals?.Vitals.CurrentHealth} worldVolume={sound.WorldVolume:F2} reduced={sound.ReduceEffects} music={music?.CurrentContext}");
         var lunar = sky != null && sky.HasProperty("_LunarLight") ? sky.GetVector("_LunarLight") : Vector4.zero;
         state += FormattableString.Invariant($" lunar={lunar.x:F3},{lunar.y:F3},{lunar.z:F3},{lunar.w:F3}");
         state += $" moon={lighting?.MoonPhaseIndex} rings={water?.RippleCount} eye={water?.EyeUnderwater} steam={air?.SteamParticles ?? 0} title={menu.IsActiveScreen(MenuActions.TitleScreen)}";
@@ -972,7 +984,7 @@ public sealed partial class BlockiverseEnvironmentReview : MonoBehaviour
     void RotateTake(int seconds)
     {
         // Allocate first and switch directly. Writing the previous WAV can take longer
-        // than one mixer block and a stride can cross from Smooth into Bob mid-sound.
+        // than one mixer block and a stride can cross from Slow into Fast mid-sound.
         int rate = AudioSettings.outputSampleRate;
         Take next = rate > 0 && seconds > 0 ? new Take { Rate = rate, Data = new float[rate * seconds] } : null;
         var take = Interlocked.Exchange(ref active, next);

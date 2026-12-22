@@ -67,7 +67,7 @@ namespace Blockiverse.Tests.PlayMode
             survival = Find<MultiplayerSurvivalSync>();
             lights = Find<GlowwickLightManager>();
             origin = Find<XROrigin>();
-            var originalHand = rig.ComfortSettings.DominantHand;
+            var originalHand = rig.ActingHand;
             role = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_LIGHT_WALK_LEFT") == "1"
                 ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right;
             bool asyncCompile = ShaderUtil.allowAsyncCompilation;
@@ -80,10 +80,10 @@ namespace Blockiverse.Tests.PlayMode
                 menu.EnterGameplay();
                 manager.SetGameMode(WorldGameMode.Survival);
                 survival.SetMode(PlayerModeState.Survival);
-                rig.BreakPressed.AddListener(CountTrigger);
-                rig.ComfortSettings.DominantHand = role;
+                survival.CommandFeedback += CountPlacement;
+                rig.SetPreviewHand(role);
                 yield return null;
-                Assert.That(rig.ActiveToolHand, Is.EqualTo(role));
+                Assert.That(rig.ActingHand, Is.EqualTo(role));
                 hand = Find<BlockiverseEquippedToolPresenter>().ToolHand.transform;
                 if (Left) palmOffset.x *= -1;
                 input = InputSystem.AddDevice<XRSimulatedController>();
@@ -114,7 +114,7 @@ namespace Blockiverse.Tests.PlayMode
                 camera.aspect = buffer.width / (float)buffer.height;
                 pixels = new Texture2D(buffer.width, buffer.height, TextureFormat.RGB24, false);
                 yield return Pose(6, 12);
-                Assert.That(rig.CanUseToolHand, Is.True);
+                Assert.That(rig.CanUseHand(role), Is.True);
                 Assert.That(lights.CarriedLight, Is.Null);
                 Capture("empty");
                 movie = System.Environment.GetEnvironmentVariable("BLOCKIVERSE_WORKSHOP_MOVIE") == "1";
@@ -137,8 +137,8 @@ namespace Blockiverse.Tests.PlayMode
                 var player = Find<BlockiverseAudioCuePlayer>();
                 if (player != null) player.CuePlayed -= LogSound;
                 File.WriteAllText(Path.Combine(output, "sound.txt"), soundLog.ToString());
-                rig.BreakPressed.RemoveListener(CountTrigger);
-                rig.ComfortSettings.DominantHand = originalHand;
+                survival.CommandFeedback -= CountPlacement;
+                rig.SetPreviewHand(originalHand);
                 if (camera != null) camera.targetTexture = null;
                 if (buffer != null) RenderTexture.ReleaseTemporary(buffer);
                 if (pixels != null) Object.Destroy(pixels);
@@ -151,7 +151,10 @@ namespace Blockiverse.Tests.PlayMode
             }
         }
 
-        void CountTrigger() => presses++;
+        void CountPlacement(SurvivalCommandResult result, BlockPosition _)
+        {
+            if (result.Accepted && result.CommandKind == SurvivalCommandKind.PlaceBlock) presses++;
+        }
 
         void Workbench()
         {
@@ -244,14 +247,15 @@ namespace Blockiverse.Tests.PlayMode
             var stand = new BlockPosition(x, floor, 7);
             var target = new BlockPosition(x, floor + 1, 7);
             Assert.That(manager.World.GetBlock(target), Is.EqualTo(BlockRegistry.Air));
-            yield return Pose(x, 24, true);
-            Assert.That(rig.PlaceModifierActive, Is.True);
+            yield return Pose(x, 24);
             var ray = Left ? rig.LeftInteractionRay : rig.RightInteractionRay;
             Assert.That(ray.TryGetCurrent3DRaycastHit(out var hit), Is.True);
             Assert.That(hit.collider.GetComponentInParent<VoxelChunkTarget>().TryGetHitBlock(hit, out var actual), Is.True);
             Assert.That(actual, Is.EqualTo(stand), "Aim at the upper face of the bench.");
             Assert.That(hit.normal.y, Is.GreaterThan(.99f));
-            var preview = Find<PlacementPreview>();
+            var preview = System.Array.Find(Object.FindObjectsByType<PlacementPreview>(FindObjectsInactive.Include),
+                candidate => candidate.IsVisible && candidate.CurrentPosition == target);
+            Assert.That(preview, Is.Not.Null);
             Assert.That(preview.IsVisible, Is.True);
             Assert.That(preview.CurrentPosition, Is.EqualTo(target));
             Assert.That(preview.GetComponent<Collider>(), Is.Null);
@@ -260,7 +264,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(preview.GetComponent<Renderer>().sharedMaterial.renderQueue, Is.GreaterThanOrEqualTo(3000));
             Capture("aim_" + name);
             int before = presses;
-            yield return Pose(x, 3, true, true);
+            yield return Pose(x, 3, trigger: true);
             yield return Pose(x, 34);
             Capture("placed_" + name);
             Assert.That(presses, Is.EqualTo(before + 1));
@@ -339,7 +343,7 @@ namespace Blockiverse.Tests.PlayMode
             // feed both columns, without directly calling the VFX or audio APIs.
             var player = Find<BlockiverseAudioCuePlayer>();
             var mix = player.FeedbackSettings;
-            bool original = mix.ReducedParticles;
+            bool original = mix.ReduceEffects;
             var world = manager.World;
             eye.z += .79f;
             camera.fieldOfView = 69;
@@ -359,7 +363,7 @@ namespace Blockiverse.Tests.PlayMode
             manager.Presentation.RebuildDirty();
             try
             {
-                mix.ReducedParticles = false;
+                mix.ReduceEffects = false;
                 yield return Pose(7, 135);
                 var local = Find<BlockiverseLocalAtmosphere>();
                 Assert.That(local, Is.Not.Null);
@@ -374,11 +378,11 @@ namespace Blockiverse.Tests.PlayMode
                 Capture("both");
                 Record("falls");
                 yield return Pose(7, 90);
-                mix.ReducedParticles = true;
+                mix.ReduceEffects = true;
                 yield return Pose(7, 60);
                 BothSounds();
                 Assert.That(local.SprayParticles, Is.Zero, "Reduced effects should leave the sound alone.");
-                mix.ReducedParticles = false;
+                mix.ReduceEffects = false;
                 yield return Pose(7, 90);
                 Assert.That(local.SprayParticles, Is.Positive);
                 EndRecording(8);
@@ -453,7 +457,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(player.IsLoopActive(BlockiverseAudioCue.MoltenShore), Is.True);
                 Capture("pools");
             }
-            finally { mix.ReducedParticles = original; }
+            finally { mix.ReduceEffects = original; }
         }
 
         void Capture(string name, Vector3? vantage = null, Vector3? target = null)

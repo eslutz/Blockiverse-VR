@@ -25,8 +25,7 @@ public sealed class BlockiversePopulationReview : MonoBehaviour
     {
         if (!Enabled) return;
         BlockiversePlayerStorage.BeginTestRun();
-        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ControllerMappingPopupSeenPrefKey, 1);
-        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 1);
+        BlockiversePlayerStorage.SetInt(BlockiverseMenuController.MovementChosenPrefKey, 1);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

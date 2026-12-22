@@ -34,8 +34,7 @@ namespace Blockiverse.Tests.PlayMode
                 NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port >= 1024, Is.True);
             string password = Environment.GetEnvironmentVariable("BLOCKIVERSE_LOOPBACK_TEST_KEY");
             Assert.That(password?.Length == 32, Is.True, "Expected the disposable server test key.");
-            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ControllerMappingPopupSeenPrefKey, 1);
-            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 1);
+            BlockiversePlayerStorage.SetInt(BlockiverseMenuController.MovementChosenPrefKey, 1);
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
             yield return null;
             var menu = Object.FindAnyObjectByType<BlockiverseMenuController>();
@@ -127,7 +126,7 @@ namespace Blockiverse.Tests.PlayMode
                     $"generation={world.HasHostGenerationSnapshotForSession} " +
                     $"inventory={inventory.Diagnostics.ReceivedInventorySnapshotCount} " +
                     $"environment={world.Diagnostics.AppliedEnvironmentSnapshotCount} " +
-                    $"hud={menu.IsActiveScreen(MenuActions.GameplayHudScreen)} preWorldGameplay={enteredBeforeSnapshots}";
+                    $"world={menu.IsActiveScreen(MenuActions.GameplayHudScreen)} preWorldGameplay={enteredBeforeSnapshots}";
                 Debug.Log("[Dedicated loopback] " + progress);
                 Assert.That(Ready(), Is.True, progress);
                 Assert.That(session.IsServer, Is.False);

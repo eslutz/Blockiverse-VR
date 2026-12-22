@@ -40,15 +40,14 @@ namespace Blockiverse.Tests.PlayMode
             if (write)
             {
                 Assert.That(PlayerPrefs.HasKey(proof), Is.False);
-                Assert.That(PlayerPrefs.HasKey("Blockiverse.Settings.WeatherVolume"), Is.False);
+                Assert.That(PlayerPrefs.HasKey("Blockiverse.Settings.WorldVolume"), Is.False);
                 PlayerPrefs.SetString(proof, token);
-                BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ControllerMappingPopupSeenPrefKey, 1);
-                BlockiversePlayerStorage.SetInt(BlockiverseMenuController.ComfortScreenSeenPrefKey, 1);
+                BlockiversePlayerStorage.SetInt(BlockiverseMenuController.MovementChosenPrefKey, 1);
             }
             else
             {
                 Assert.That(PlayerPrefs.GetString(proof), Is.EqualTo(token));
-                Assert.That(PlayerPrefs.GetFloat("Blockiverse.Settings.WeatherVolume", -1), Is.EqualTo(.75f));
+                Assert.That(PlayerPrefs.GetFloat("Blockiverse.Settings.WorldVolume", -1), Is.EqualTo(.75f));
             }
 
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
@@ -57,53 +56,49 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(menu.IsActiveScreen(MenuActions.TitleScreen), Is.True);
             menu.DispatchAction(MenuActions.TitleSettings);
             yield return null;
-            menu.DispatchAction(MenuActions.SettingsOpenComfort);
-            yield return null;
-            var comfort = Object.FindAnyObjectByType<ComfortSettingsScreenController>(FindObjectsInactive.Include);
-            Assert.That(comfort.IsVisible && comfort.AcceptsInput, Is.True);
-            var dark = comfort.Root.Q<JournalChoice>("bv-comfort-dark-journal");
-            if (write)
-                dark.value = true;
-            yield return null;
-            Assert.That(dark.value, Is.True);
-            Assert.That(Object.FindAnyObjectByType<BlockiverseComfortSettings>().DarkJournal, Is.True);
-            menu.DispatchAction(MenuActions.ComfortSettingsClose);
-            yield return null;
-            menu.DispatchAction(MenuActions.SettingsOpenAudio);
-            yield return null;
-            var page = Object.FindAnyObjectByType<AudioSettingsScreenController>(FindObjectsInactive.Include);
+            var page = Object.FindAnyObjectByType<ComfortSettingsScreenController>(FindObjectsInactive.Include);
             Assert.That(page.IsVisible && page.AcceptsInput, Is.True);
-            var classic = page.Root.Q<Toggle>("bv-audio-classic-block-sounds");
-            var weather = page.Root.Q<Slider>("bv-audio-weather-volume");
-            var ambience = page.Root.Q<Slider>("bv-audio-ambience-volume");
-            var music = page.Root.Q<Slider>("bv-audio-music-volume");
+            void Click(string id)
+            {
+                var button = page.Root.Q<Button>("bv-setting-" + id);
+                using var click = ClickEvent.GetPooled();
+                click.target = button;
+                button.SendEvent(click);
+            }
+            if (write) Click("dark");
+            yield return null;
+            Assert.That(Object.FindAnyObjectByType<BlockiverseComfortSettings>().DarkJournal, Is.True);
+            Click("sound");
+            yield return null;
+            var world = page.Root.Q<Slider>("bv-setting-world");
+            var voices = page.Root.Q<Slider>("bv-setting-voices");
+            var music = page.Root.Q<Slider>("bv-setting-music");
             if (write)
             {
                 var profile = Object.FindAnyObjectByType<BlockiverseSettingsPersistence>();
-                classic.value = true;
-                weather.value = 1f;
-                ambience.value = .5f;
+                Click("reduce");
+                world.value = 1f;
+                voices.value = .5f;
                 music.value = .75f;
                 yield return null;
                 profile.SendMessage("OnApplicationPause", true);
                 Assert.That(PlayerPrefs.GetFloat("Blockiverse.Settings.MusicVolume"), Is.EqualTo(.75f));
-                weather.value = .75f;
-                ambience.value = .25f;
+                world.value = .75f;
+                voices.value = .25f;
                 music.value = .5f;
                 yield return null;
                 profile.SendMessage("OnApplicationPause", true);
             }
-
             var settings = Object.FindAnyObjectByType<BlockiverseFeedbackSettings>();
-            Assert.That(settings.ClassicBlockSoundsEnabled && classic.value, Is.True);
-            Assert.That(settings.WeatherVolume, Is.EqualTo(.75f));
-            Assert.That(settings.AmbienceVolume, Is.EqualTo(.25f));
+            Assert.That(settings.ReduceEffects, Is.True);
+            Assert.That(settings.WorldVolume, Is.EqualTo(.75f));
+            Assert.That(settings.NpcDialogueVolume, Is.EqualTo(.25f));
             Assert.That(settings.MusicVolume, Is.EqualTo(.5f));
-            Assert.That(weather.value, Is.EqualTo(settings.WeatherVolume));
-            Assert.That(ambience.value, Is.EqualTo(settings.AmbienceVolume));
+            Assert.That(world.value, Is.EqualTo(settings.WorldVolume));
+            Assert.That(voices.value, Is.EqualTo(settings.NpcDialogueVolume));
             Assert.That(music.value, Is.EqualTo(settings.MusicVolume));
-            Assert.That(PlayerPrefs.GetFloat("Blockiverse.Settings.WeatherVolume"), Is.EqualTo(.75f));
-            Debug.Log($"[Preference restart] {pass} confirmed Dark, Classic, weather 75%, ambience 25%, music 50%.");
+            Assert.That(PlayerPrefs.GetFloat("Blockiverse.Settings.WorldVolume"), Is.EqualTo(.75f));
+            Debug.Log($"[Preference restart] {pass} confirmed Dark, Reduce effects, World 75%, Voices 25%, Music 50%.");
         }
     }
 }

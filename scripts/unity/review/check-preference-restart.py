@@ -16,9 +16,12 @@ PRODUCT = b"  productName: Blockiverse VR"
 
 def check(project, bash):
     project = project.resolve(strict=True)
-    scratch = (ROOT / ".tmp").resolve(strict=True)
-    if (os.name != "nt" or scratch.parent != ROOT or project.parent != scratch or
-            project.samefile(ROOT) or not (project / "Library").is_dir()):
+    # An isolated checkout may test its own fixture before the changes reach the primary
+    # checkout. Always compare settings with the primary project, including in that case.
+    primary = ROOT.parent.parent if ROOT == project and ROOT.parent.name == ".tmp" else ROOT
+    scratch = (primary / ".tmp").resolve(strict=True)
+    if (os.name != "nt" or scratch.parent != primary or project.parent != scratch or
+            project.samefile(primary) or not (project / "Library").is_dir()):
         raise ValueError("Use an imported, isolated Windows project immediately under .tmp")
     settings = project / "ProjectSettings/ProjectSettings.asset"
     runner = project / "scripts/unity/run-tests.sh"
@@ -31,7 +34,7 @@ def check(project, bash):
         if path.resolve() != path or not path.is_relative_to(project):
             raise ValueError("Links or junctions are not supported")
     if (lock.exists() or fixture.exists() or meta.exists() or
-            settings.samefile(ROOT / "ProjectSettings/ProjectSettings.asset")):
+            settings.samefile(primary / "ProjectSettings/ProjectSettings.asset")):
         raise RuntimeError("Use a closed project with independent settings and without the fixture")
     initial = settings.read_bytes()
     if initial.splitlines().count(COMPANY) != 1 or initial.splitlines().count(PRODUCT) != 1:

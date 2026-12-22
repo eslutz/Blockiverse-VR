@@ -105,9 +105,9 @@ class TestDesktopReplay(unittest.TestCase):
     def test_hand_record_matches_the_controller_script(self):
         row = controller_scenarios.sample({
             "frame": "101", "seconds": "5.5",
-            "value": "HUD Left Left Left Left 1 3 4 5 6 0 0 0 0 1 0 0 0 reedwood_mallet 1 0 0 0 0 65"})
+            "value": "World Left Left Left Left 1 3 4 5 6 0 0 0 0 1 0 0 0 reedwood_mallet 1 0 0 0 0 65"})
         self.assertEqual(row.health, 65)
-        self.assertEqual((row.toolHand, row.item, row.art, row.x, row.y, row.z),
+        self.assertEqual((row.actingHand, row.item, row.art, row.x, row.y, row.z),
                          ("Left", "reedwood_mallet", 1, 3, 4, 5))
 
     def test_landing_recordings_require_the_correct_material_and_entry_cue(self):

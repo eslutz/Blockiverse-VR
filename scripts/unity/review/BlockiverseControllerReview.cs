@@ -18,13 +18,11 @@ public sealed partial class BlockiverseEnvironmentReview
 {
     MultiplayerSurvivalSync local;
     BlockiverseEquippedToolPresenter art;
-    CreativeInteractionController editing;
     BlockiverseCreativeFlightController flight;
-    GameplayHudController wrist;
-    JournalClockController journal;
+    HotbarStripController wrist;
     BoxCollider wristCollider;
-    GameplayScreensScreenController hub;
     InventoryScreenController bag;
+    CatalogScreenController catalog;
     Button destinationButton;
     bool hovered;
     Vector3 lastButtonTarget;
@@ -41,7 +39,6 @@ public sealed partial class BlockiverseEnvironmentReview
     bool watchingLandings;
     BlockiverseVfxCuePlayer reviewEffects;
     GameObject ring;
-    HotbarStripController strip;
     Sprite toolIcon;
 
     void ObserveTool()
@@ -63,7 +60,7 @@ public sealed partial class BlockiverseEnvironmentReview
         Vector3 handle = hand.InverseTransformDirection(item.up);
         Vector3 grip = floor.InverseTransformPoint(hand.position);
         Vector3 axis = floor.InverseTransformDirection(hand.forward);
-        rig.TryGetActiveInteractionRayPose(out _, out var ray);
+        rig.TryGetInteractionRayPose(rig.ActingHand, out _, out var ray);
         ray = floor.InverseTransformDirection(ray);
         var bounds = mesh.sharedMesh.bounds;
         var min = Vector3.positiveInfinity;
@@ -76,7 +73,7 @@ public sealed partial class BlockiverseEnvironmentReview
             min = Vector3.Min(min, projected);
             max = Vector3.Max(max, projected);
         }
-        Note("geometry", FormattableString.Invariant($"{id} {rig.ActiveToolHand} {grip.x:F4} {grip.y:F4} {grip.z:F4} {axis.x:F4} {axis.y:F4} {axis.z:F4} {ray.x:F4} {ray.y:F4} {ray.z:F4} {handle.x:F4} {handle.y:F4} {handle.z:F4} {min.x:F4} {min.y:F4} {min.z:F4} {max.x:F4} {max.y:F4} {max.z:F4}"));
+        Note("geometry", FormattableString.Invariant($"{id} {rig.ActingHand} {grip.x:F4} {grip.y:F4} {grip.z:F4} {axis.x:F4} {axis.y:F4} {axis.z:F4} {ray.x:F4} {ray.y:F4} {ray.z:F4} {handle.x:F4} {handle.y:F4} {handle.z:F4} {min.x:F4} {min.y:F4} {min.z:F4} {max.x:F4} {max.y:F4} {max.z:F4}"));
     }
 
     partial void PrepareHand(Scenario scene)
@@ -86,8 +83,7 @@ public sealed partial class BlockiverseEnvironmentReview
             if (scene == Scenario.FocusTeleport)
             {
                 rig.ComfortSettings.LocomotionMode = BlockiverseLocomotionMode.Teleport;
-                sound.AmbienceVolume = 0f;
-                sound.ReducedParticles = rig.ActiveToolHand == BlockiverseControllerRole.Right;
+                sound.ReduceEffects = rig.ActingHand == BlockiverseControllerRole.Right;
                 manager.WorldTimeClock.SetTimeScale(1f);
                 var startingBag = local.LocalInventory.Copy();
                 startingBag.SetSlot(0, ItemRegistry.Default.CreateItemStack(ItemId.ReedwoodMallet));
@@ -151,28 +147,24 @@ public sealed partial class BlockiverseEnvironmentReview
         Move(x, y + .04f, z);
         local = FindAnyObjectByType<MultiplayerSurvivalSync>();
         art = rig.GetComponent<BlockiverseEquippedToolPresenter>();
-        editing = FindAnyObjectByType<CreativeInteractionController>();
         flight = FindAnyObjectByType<BlockiverseCreativeFlightController>();
-        wrist = FindAnyObjectByType<GameplayHudController>();
+        wrist = FindAnyObjectByType<HotbarStripController>(FindObjectsInactive.Include);
         wristCollider = wrist.GetComponent<BoxCollider>();
+        catalog = FindAnyObjectByType<CatalogScreenController>(FindObjectsInactive.Include);
+        pause = FindAnyObjectByType<PauseScreenController>(FindObjectsInactive.Include);
         if (destination == "CampReturn")
         {
-            journal = FindAnyObjectByType<JournalClockController>(FindObjectsInactive.Include);
-            pause = FindAnyObjectByType<PauseScreenController>(FindObjectsInactive.Include);
             title = FindAnyObjectByType<TitleScreenController>(FindObjectsInactive.Include);
             confirm = FindAnyObjectByType<ConfirmDialogController>(FindObjectsInactive.Include);
             session = FindAnyObjectByType<BlockiverseWorldSessionController>();
         }
-        hub = FindAnyObjectByType<GameplayScreensScreenController>();
-        bag = FindAnyObjectByType<InventoryScreenController>();
+        bag = FindAnyObjectByType<InventoryScreenController>(FindObjectsInactive.Include);
         var settings = rig.ComfortSettings;
         settings.SingleControllerHand = scene == Scenario.LeftHand ? BlockiverseControllerRole.Left : BlockiverseControllerRole.Right;
         settings.SingleControllerEnabled = true;
         settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
         settings.SmoothTurnEnabled = false;
-        settings.SnapTurnDegrees = 45;
-        settings.PlaceModifierToggleEnabled = settings.SprintToggleEnabled = settings.CrouchToggleEnabled = false;
-        editing.SetBlockEditingEnabled(true);
+        settings.SnapAmount = TurnAmount.Medium;
         if (ReviewingLanding)
         {
             avatar = rig.GetComponent<BlockiverseNetworkAvatarRig>();
@@ -182,7 +174,6 @@ public sealed partial class BlockiverseEnvironmentReview
             ring = reviewRay.TeleportRay.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals.XRInteractorLineVisual>().reticle;
             if (!watchingLandings)
             {
-                strip = FindAnyObjectByType<HotbarStripController>(FindObjectsInactive.Include);
                 toolIcon = rig.GetComponent<BlockiverseItemIconLibrary>().ResolveArtwork(ItemId.ReedwoodMallet.Value).Sprite;
                 reviewEffects = rig.GetComponent<BlockiverseVfxCuePlayer>();
                 reviewEffects.CuePlayed += OnLandingEffect;
@@ -238,19 +229,22 @@ public sealed partial class BlockiverseEnvironmentReview
         }
         string screen = menu.Router.InputTarget == MenuActions.ConfirmModal ? "Confirm" :
             menu.IsActiveScreen(MenuActions.TitleScreen) ? "Title" :
-            menu.IsActiveScreen(MenuActions.GameplayHudScreen) ? "HUD" :
-            menu.IsActiveScreen(MenuActions.GameplayScreensScreen) ? "Screens" :
+            menu.IsActiveScreen(MenuActions.GameplayHudScreen) ? (wrist.IsWristMenuOpen ? "Wrist" : "World") :
             menu.IsActiveScreen(MenuActions.InventoryScreen) ? "Inventory" :
             menu.IsActiveScreen(MenuActions.CatalogScreen) ? "Blocks" :
             menu.IsActiveScreen(MenuActions.PauseScreen) ? "Pause" : "Other";
         bool inventory = screen == "Inventory";
-        if (screen == "Screens")
-            ObserveDestination(hub, destination == "HandsCreative" ? "bv-action-3" : "bv-action-0", "button");
+        if (screen == "Wrist")
+            ObserveDestination(wrist, stage == nameof(Scenario.WristMenu) ? "bv-tile-2" : "bv-tile-0", "button");
         else if (inventory)
         {
-            bool hold = local.SelectedHotbarSlotIndex == 2;
-            ObserveDestination(bag, hold ? "bv-hold-use" : "bv-slot-3", hold ? "hold" : "mallet");
+            bool selectedTool = local.SelectedHotbarSlotIndex == 2;
+            ObserveDestination(bag, selectedTool ? "bv-close" : "bv-slot-3", selectedTool ? "close" : "mallet");
         }
+        else if (screen == "Blocks")
+            ObserveDestination(catalog, "bv-close", "close");
+        else if (screen == "Pause" && stage != nameof(Scenario.CampLeave))
+            ObserveAction(pause, BlockiverseLocalization.Keys.PauseResume, "resume");
         else if (destination == "CampReturn")
             ObserveCampButton(screen);
         else
@@ -269,7 +263,7 @@ public sealed partial class BlockiverseEnvironmentReview
             if (stage == nameof(Scenario.FocusWater))
             {
                 var swim = rig.SwimProvider;
-                Note("tread", FormattableString.Invariant($"{pos.y:F4} {head.position.y:F4} {swim.VerticalVelocity:F4} {Bit(swim.GravityLockHeld)} {Bit(swim.Submersion.BodySubmerged)} {Bit(swim.Submersion.HeadSubmerged)} {Bit(water.EyeUnderwater)} {water.SubmergedBlend:F3} {Bit(cues.IsLoopActive(BlockiverseAudioCue.SubmergedLoop))} {water.BubbleVolume?.CurrentEmissionRate ?? 0:F1} {Bit(rig.ComfortSettings.SwimPassiveSinkEnabled)}"));
+                Note("tread", FormattableString.Invariant($"{pos.y:F4} {head.position.y:F4} {swim.VerticalVelocity:F4} {Bit(swim.GravityLockHeld)} {Bit(swim.Submersion.BodySubmerged)} {Bit(swim.Submersion.HeadSubmerged)} {Bit(water.EyeUnderwater)} {water.SubmergedBlend:F3} {Bit(cues.IsLoopActive(BlockiverseAudioCue.SubmergedLoop))} {water.BubbleVolume?.CurrentEmissionRate ?? 0:F1} {Bit(swim.VerticalVelocity < -.01f && !rig.CrouchHeldRaw)}"));
             }
             var arc = reviewRay.TeleportRay;
             bool hit = arc.isActiveAndEnabled && arc.hasSelection;
@@ -281,7 +275,7 @@ public sealed partial class BlockiverseEnvironmentReview
                 Note("arc", FormattableString.Invariant($"{point.x:F4} {point.y:F4} {point.z:F4} {axis.x:F4} {axis.y:F4} {axis.z:F4}"));
             }
             Vector3 target = hit && arc.TryGetCurrent3DRaycastHit(out var result) ? result.point : Vector3.zero;
-            var slot = strip.Root?.Q<VisualElement>("bv-hotbar-slot-0");
+            var slot = wrist.Root?.Q<VisualElement>("bv-hotbar-slot-0");
             var icon = slot?.Q<VisualElement>("bv-hotbar-slot-0-icon");
             bool occupied = toolIcon != null && icon != null && icon.style.backgroundImage.value.sprite == toolIcon &&
                 slot.ClassListContains("hb-slot--occupied") && slot.ClassListContains("hb-slot--selected");
@@ -291,7 +285,7 @@ public sealed partial class BlockiverseEnvironmentReview
         }
         if (destination == "CampReturn")
             ObserveCampState(screen, shown);
-        Note("hand", FormattableString.Invariant($"{screen} {rig.ActiveMoveHand} {rig.ActiveTurnHand} {rig.ActiveToolHand} {rig.ActiveUiHand} {Bit(rig.CanUseToolHand)} {pos.x:F4} {pos.y:F4} {pos.z:F4} {root.eulerAngles.y:F2} {rig.MoveInputMagnitude:F3} {Bit(rig.SprintActive)} {Bit(rig.CrouchHeldRaw)} {Bit(rig.PlaceModifierActive)} {Bit(editing.BlockEditingEnabled)} {Bit(flight != null && flight.IsFlightActive)} {local.SelectedHotbarSlotIndex} {local.VisibleGroundItems.Count} {(held.IsEmpty ? "-" : held.ItemId.Value)} {Bit(shown)} {Bit(hovered)} {Bit(covered)} {Bit(selected)} {Bit(!string.IsNullOrWhiteSpace(label))} {vitals.Vitals.CurrentHealth}"));
+        Note("hand", FormattableString.Invariant($"{screen} {rig.ActiveMoveHand} {rig.ActiveTurnHand} {rig.ActingHand} {rig.UiHand} {Bit(rig.CanUseHand(rig.ActingHand))} {pos.x:F4} {pos.y:F4} {pos.z:F4} {root.eulerAngles.y:F2} {rig.MoveInputMagnitude:F3} {Bit(rig.SprintActive)} {Bit(rig.CrouchActive)} {Bit(rig.TakeHeld(rig.ActingHand))} {Bit(BlockiverseRuntimeState.AllowWorldInput)} {Bit(flight != null && flight.IsFlightActive)} {local.SelectedHotbarSlotIndex} {local.VisibleGroundItems.Count} {(held.IsEmpty ? "-" : held.ItemId.Value)} {Bit(shown)} {Bit(hovered)} {Bit(covered)} {Bit(selected)} {Bit(!string.IsNullOrWhiteSpace(label))} {vitals.Vitals.CurrentHealth}"));
     }
 
     PauseScreenController pause;
@@ -308,10 +302,8 @@ public sealed partial class BlockiverseEnvironmentReview
             ObserveDestination(confirm, "bv-confirm-action-0", "accept");
             return;
         }
-        if (screen == "Pause" && stage == nameof(Scenario.CampSave))
-            ObserveAction(pause, BlockiverseLocalization.Keys.PauseSaveGame, "save");
-        else if (screen == "Pause" && stage == nameof(Scenario.CampLeave))
-            ObserveAction(pause, BlockiverseLocalization.Keys.PauseReturnToTitle, "leave");
+        if (screen == "Pause" && stage == nameof(Scenario.CampLeave))
+            ObserveAction(pause, "ui.menu.exit", "leave");
         else if (screen == "Title" && stage == nameof(Scenario.CampContinue))
             ObserveAction(title, BlockiverseLocalization.Keys.TitleContinue, "continue");
         else
@@ -346,13 +338,15 @@ public sealed partial class BlockiverseEnvironmentReview
         var world = manager.World;
         bool marked = world != null && world.Bounds.Contains(CampMarker) &&
                       world.GetBlock(CampMarker) == BlockRegistry.LumenQuartzCluster;
-        bool saved = screen == "Pause" && pause.Root?.Q<Label>("bv-status")?.text ==
-                     BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveSucceeded);
-        bool live = screen == "HUD" && BlockiverseRuntimeState.AllowWorldInput && !rig.LocomotionSuppressed &&
+        string status = screen == "Pause" ? pause.Root?.Q<Label>("bv-status")?.text : null;
+        string pattern = BlockiverseLocalization.Text("ui.menu.saved", "Saved {time}");
+        bool saved = !string.IsNullOrEmpty(status) && pattern.Contains("{time}") &&
+                     status.StartsWith(pattern.Split('{')[0], StringComparison.Ordinal) &&
+                     status.Length == pattern.Length - "{time}".Length + 5;
+        bool live = screen == "World" && BlockiverseRuntimeState.AllowWorldInput && !rig.LocomotionSuppressed &&
                     manager.Presentation != null && manager.Presentation.SpawnRegionReady;
-        string reading = live ? journal.Root?.Q<Label>("bv-day-time")?.text : null;
-        int colon = reading?.IndexOf(':') ?? -1;
-        string time = colon >= 2 && colon + 2 < reading.Length ? reading.Substring(colon - 2, 5) : "-";
+        int minutes = live ? WorldTimeClock.ClockMinutes(manager.WorldTimeClock.NormalizedTime) : 0;
+        string time = live ? $"{minutes / 60:00}:{minutes % 60:00}" : "-";
         Note("camp", $"screen={screen} time={time} live={live} marked={marked} saved={saved} session={session.HasActiveSession} " +
             $"seed={world?.Seed} ticks={manager.WorldTimeClock?.TotalElapsedTicks} weather={manager.CurrentWeatherState} " +
             $"rain={cues.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop)} loops={cues.ActiveLoopCount} " +
@@ -374,13 +368,8 @@ public sealed partial class BlockiverseEnvironmentReview
             button.RegisterCallback<PointerEnterEvent>(EnteredButton);
             button.RegisterCallback<PointerLeaveEvent>(LeftButton);
         }
-
-        // A world-space element's worldBound already has panel scale and
-        // orientation applied. Start in root pixels before transforming once.
-        Vector2 offset = button.ChangeCoordinatesTo(root, button.layout.size * .5f) - root.layout.size * .5f;
-        Vector3 target = document.transform.TransformPoint(new Vector3(
-            offset.x * panel.size.x / document.worldSpaceSize.x,
-            -offset.y * panel.size.y / document.worldSpaceSize.y, 0));
+        var centre = new Vector3(button.layout.width * .5f, button.layout.height * .5f, 0);
+        Vector3 target = document.transform.TransformPoint(button.worldTransform.MultiplyPoint3x4(centre));
         Vector3 point = origin.CameraFloorOffsetObject.transform.InverseTransformPoint(target);
         if (point.z > 0 && (lastButtonTarget - point).sqrMagnitude > 1e-6f)
         {
