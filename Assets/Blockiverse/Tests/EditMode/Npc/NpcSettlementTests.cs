@@ -496,9 +496,11 @@ namespace Blockiverse.Tests.EditMode
                     Assert.That(File.ReadAllText(manifest), Is.EqualTo(incompatible));
                 }
                 File.WriteAllText(manifest, saved.Replace("\"Population\"", "\"Unsupported\""));
+                byte[] original = File.ReadAllBytes(manifest);
                 var old = service.Load(path);
                 Assert.That(old.Success, Is.False);
-                Assert.That(old.Error, Does.Contain("predates"));
+                Assert.That(old.Error, Is.EqualTo(WorldSaveService.IncompatibleMap));
+                Assert.That(File.ReadAllBytes(manifest), Is.EqualTo(original));
             }
             finally
             {
