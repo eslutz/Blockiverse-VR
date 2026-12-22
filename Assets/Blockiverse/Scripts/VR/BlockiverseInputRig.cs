@@ -272,8 +272,11 @@ namespace Blockiverse.VR
             EnableHeadPoseDriver();
         }
 
+        bool runtimeReadersEnabled;
+
         public void RepairRuntimeTracking()
         {
+            runtimeReadersEnabled = true;
             EnsureHeadPoseDriver();
             EnsureControllerPoseDrivers();
             RemoveStaleControllerRayOrigins();
@@ -856,10 +859,15 @@ namespace Blockiverse.VR
                     moveHand == BlockiverseControllerRole.Right ? moveInput : null;
             }
 
-            ConfigureTurning();
-
-            if (jumpProvider != null)
-                jumpProvider.jumpInput = jump;
+            // Prefab authoring also calls Configure and ConfigureLocomotion.
+            // Keep its XRI readers and embedded action IDs intact until runtime
+            // repair installs the per-rig manual turn and jump gates.
+            if (runtimeReadersEnabled)
+            {
+                ConfigureTurning();
+                if (jumpProvider != null)
+                    jumpProvider.jumpInput = jump;
+            }
 
             BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
         }

@@ -1185,6 +1185,49 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ReconfiguringRigPreservesSerializedTurnAndJumpActions()
+        {
+            // Exercise both configuration calls used by the full bootstrap.
+            // Unload without saving so the test never writes the shipping prefab.
+            var root = PrefabUtility.LoadPrefabContents(BlockiverseProject.XrRigPrefabPath);
+            try
+            {
+                var rig = root.GetComponent<BlockiverseInputRig>();
+                string[] EmbeddedIds()
+                {
+                    using var snap = new SerializedObject(rig.SnapTurnProvider);
+                    using var smooth = new SerializedObject(rig.ContinuousTurnProvider);
+                    using var jump = new SerializedObject(rig.JumpProvider);
+                    return new[]
+                    {
+                        snap.FindProperty("m_LeftHandTurnInput.m_InputAction.m_Id").stringValue,
+                        snap.FindProperty("m_RightHandTurnInput.m_InputAction.m_Id").stringValue,
+                        smooth.FindProperty("m_LeftHandTurnInput.m_InputAction.m_Id").stringValue,
+                        smooth.FindProperty("m_RightHandTurnInput.m_InputAction.m_Id").stringValue,
+                        jump.FindProperty("m_JumpInput.m_InputActionPerformed.m_Id").stringValue,
+                        jump.FindProperty("m_JumpInput.m_InputActionValue.m_Id").stringValue
+                    };
+                }
+
+                var authored = EmbeddedIds();
+                Assert.That(authored.All(id => System.Guid.TryParse(id, out _)), Is.True);
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    rig.Configure(rig.InputActions);
+                    rig.ConfigureLocomotion(rig.TeleportationProvider, rig.SnapTurnProvider,
+                        root.GetComponent<BlockiverseHeightReset>(), rig.ContinuousMoveProvider,
+                        rig.LocomotionMediator, rig.BodyTransformer, rig.ComfortSettings, rig.ContinuousTurnProvider,
+                        rig.GravityProvider, rig.JumpProvider, rig.CharacterController);
+                    Assert.That(EmbeddedIds(), Is.EqualTo(authored));
+                }
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        [Test]
         public void XrRigRuntimeRepairReusesInputActionReferences()
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BlockiverseProject.XrRigPrefabPath);
@@ -1220,6 +1263,12 @@ namespace Blockiverse.Tests.EditMode
                 Assert.That(rightInteractionRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
                 Assert.That(rightTeleportRay.rayOriginTransform, Is.SameAs(rightControllerRayOrigin));
 
+                bool left = inputRig.ActiveTurnHand == BlockiverseControllerRole.Left;
+                var snap = inputRig.SnapTurnProvider;
+                var smooth = inputRig.ContinuousTurnProvider;
+                var turn = left ? snap.leftHandTurnInput : snap.rightHandTurnInput;
+                Assert.That(turn.inputSourceMode, Is.EqualTo(XRInputValueReader.InputSourceMode.ManualValue));
+                Assert.That(left ? smooth.leftHandTurnInput : smooth.rightHandTurnInput, Is.SameAs(turn));
                 var jump = inputRig.JumpProvider.jumpInput;
                 InputActionReference uiPressReference = rightInteractionRay.uiPressInput.inputActionReferencePerformed;
                 InputActionReference teleportReference = rightTeleportRay.selectInput.inputActionReferencePerformed;
@@ -1230,6 +1279,7 @@ namespace Blockiverse.Tests.EditMode
 
                 inputRig.RepairRuntimeTracking();
 
+                Assert.That(left ? snap.leftHandTurnInput : snap.rightHandTurnInput, Is.SameAs(turn));
                 Assert.That(inputRig.JumpProvider.jumpInput, Is.SameAs(jump));
                 Assert.That(rightInteractionRay.uiPressInput.inputActionReferencePerformed,
                     Is.SameAs(uiPressReference),
