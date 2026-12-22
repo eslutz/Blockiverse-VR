@@ -7,6 +7,14 @@ using static Blockiverse.Npc.NpcNavigation;
 
 namespace Blockiverse.Npc
 {
+    // Observations of one host update. Never serialized and never an input
+    // to gameplay. The same sample is available to the headless fixture.
+    public struct NpcDecisionSample
+    {
+        public int Decisions, LateTicks, DeferredPaths, BlockedPaths, FailedPaths, QueuedPaths;
+        public int IdleWorkers, Batches, Handoffs;
+    }
+
     // Owned exclusively by a host, including solo play. The caller supplies fresh
     // player observations, authoritative bags and a renderer-independent light field.
     public sealed partial class NpcSimulation
@@ -29,6 +37,8 @@ namespace Blockiverse.Npc
         int nextId = 1, day, searches;
         const int MaxSearches = 14;
         NpcActor firstDeferred;
+        NpcDecisionSample sample;
+        public NpcDecisionSample LastDecision => sample;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
@@ -263,6 +273,7 @@ namespace Blockiverse.Npc
         public bool Advance(long tick, float normalizedTime, IReadOnlyList<NpcPlayer> observations)
         {
             if (tick < nextUpdate) return false;
+            sample = default;
             now = tick;
             nextUpdate = tick + Period;
             players = observations ?? Array.Empty<NpcPlayer>();
@@ -333,6 +344,7 @@ namespace Blockiverse.Npc
                     actors.RemoveAt(i);
                     continue;
                 }
+                sample.Decisions++;
                 Hunt(a);
             }
             // Rotate only after a saturated tick. Remember the actor rather
@@ -353,6 +365,9 @@ namespace Blockiverse.Npc
                     continue;
                 }
                 bool near = NearAny(a.Feet, NpcCatalog.UnseenRadius);
+                sample.Decisions++;
+                if (a.nextDecision > 0)
+                    sample.LateTicks = Math.Max(sample.LateTicks, (int)Math.Min(int.MaxValue, now - a.nextDecision));
                 // Keep a travelling person on schedule while a player waits at
                 // their destination. Sleeping and working actors stay coarse.
                 bool travelling = a.kind.Named() && (a.action == NpcAction.Walk || a.activityPlayer != null) ||
@@ -373,6 +388,7 @@ namespace Blockiverse.Npc
                 if (a.kind.Animal()) Tend(a, near);
                 else Routine(a, near);
             }
+            sample.QueuedPaths = roads?.QueueDepth ?? 0;
             return true;
         }
 
@@ -541,6 +557,7 @@ namespace Blockiverse.Npc
                 if (searches >= MaxSearches)
                 {
                     firstDeferred ??= a;
+                    sample.DeferredPaths++;
                     a.nextDecision = now + Period;
                     return NpcNavigation.RouteResult.Deferred;
                 }
@@ -556,6 +573,7 @@ namespace Blockiverse.Npc
                 escape ? a.lastSeen : (BlockPosition?)null, a.kind.Motion()))
             {
                 a.stuck++;
+                sample.BlockedPaths++;
                 a.nextMove = now + 8;
                 return NpcNavigation.RouteResult.Obstructed;
             }

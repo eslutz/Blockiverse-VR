@@ -59,6 +59,43 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ResidentStrideAndContactCountFollowTravelAcrossPoseRates()
+        {
+            var root = new GameObject("Resident stride");
+            try
+            {
+                var rig = new NpcRig(root.transform);
+                foreach (var kind in new[] { NpcKind.Clara, NpcKind.Bram, NpcKind.Porter })
+                foreach (int interval in new[] { 1, 3, 7 })
+                {
+                    rig.SetModel(new NpcRigArt(kind, 0, 0));
+                    rig.Root.gameObject.SetActive(true);
+                    NpcView At(int z, NpcAction action) =>
+                        new(1, kind, new BlockPosition(1, 1, z), action, 0, 0, 8, 0);
+                    rig.UpdateView(At(1, NpcAction.Idle), 0);
+                    rig.UpdateView(At(2, kind == NpcKind.Porter ? NpcAction.Carry : NpcAction.Walk), 1);
+                    int contacts = 0;
+                    for (int frame = 1; frame <= 72; frame++)
+                    {
+                        var from = rig.Root.position;
+                        float time = 1 + frame / 72f;
+                        rig.Move(time, 1 / 72f);
+                        if (frame % interval == 0) rig.PoseBody(time, interval / 72f);
+                        if (rig.StepContact) contacts++;
+                        Assert.That(Vector3.Distance(rig.Root.position, from), Is.LessThan(.04f));
+                    }
+                    Assert.That(contacts, Is.EqualTo(2), $"{kind}, interval {interval}");
+                    Assert.That(rig.Corrected, Is.False);
+                    rig.UpdateView(At(10, NpcAction.Idle), 2);
+                    Assert.That(rig.Corrected, Is.True);
+                    rig.ReturnToPool();
+                }
+                yield return null;
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
         public IEnumerator DistanceDrivenHoovesStopWhenGrazing()
         {
             var root = new GameObject("Gait");

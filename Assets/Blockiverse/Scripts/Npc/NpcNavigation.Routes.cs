@@ -23,6 +23,7 @@ namespace Blockiverse.Npc
         const int RouteNodes = 4096;
         int routeBudget;
         readonly Queue<WalkRoute> requests = new();
+        internal int QueueDepth => requests.Count + (planning == null ? 0 : 1);
         IReadOnlyList<BlockPosition[]> trails;
         readonly List<BlockPosition> junctions = new();
         int[,] distances;
@@ -217,9 +218,15 @@ namespace Blockiverse.Npc
                 roads.BeginRoadTick(now, occupied);
             }
             var result = roads.Route(actor, destination, now, occupied, out var step);
-            if (result == NpcNavigation.RouteResult.Unreachable) return false;
+            if (result == NpcNavigation.RouteResult.Unreachable)
+            {
+                sample.FailedPaths++;
+                return false;
+            }
             if (result != NpcNavigation.RouteResult.Step)
             {
+                if (result == NpcNavigation.RouteResult.Obstructed) sample.BlockedPaths++;
+                else sample.DeferredPaths++;
                 RecordDuty(actor, result switch
                 {
                     NpcNavigation.RouteResult.Waiting => DutyReason.Planning,
@@ -233,6 +240,7 @@ namespace Blockiverse.Npc
             var trip = actor.commute;
             if (occupied.Contains(step) && (step == destination || !MakeRoom(actor.Feet, step, default, 0)))
             {
+                sample.BlockedPaths++;
                 RecordDuty(actor, DutyReason.Obstructed, step);
                 if (step == destination)
                 {

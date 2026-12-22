@@ -36,8 +36,15 @@ namespace Blockiverse.Tests.EditMode
             const int length = WorldConstants.TicksPerDay;
             for (int day = 0; day < 4; day++)
             {
+                int batches = 0, handoffs = 0;
                 for (int tick = 0; tick < length; tick += NpcSimulation.Period)
-                    sim.Advance(day * length + tick, (.05f + Time(tick)) % 1, observers);
+                {
+                    if (!sim.Advance(day * length + tick, (.05f + Time(tick)) % 1, observers)) continue;
+                    batches += sim.LastDecision.Batches;
+                    handoffs += sim.LastDecision.Handoffs;
+                }
+                Assert.That(batches, Is.EqualTo(staff.Sum(a => a.Copy().workshop.completed)));
+                Assert.That(handoffs, Is.EqualTo(3));
                 Assert.That(sim.Day, Is.EqualTo(day));
                 Assert.That(sim.Save().TryValidate(world.Bounds, out var why), Is.True, why);
                 foreach (var actor in staff)

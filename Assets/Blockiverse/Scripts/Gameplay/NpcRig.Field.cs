@@ -29,7 +29,7 @@ namespace Blockiverse.Gameplay
                 PoseResident(kind, action, time, age, walking, breath);
                 return;
             }
-            float phase = time * 7.9f;
+            float phase = posingTravel ? stridePhase : time * 7.9f;
             float step = walking ? Mathf.Sin(phase) : 0;
             float talking = action == NpcAction.Talk ? Mathf.SmoothStep(0, 1, age * 4) : 0;
             float work = action == NpcAction.Work ? .53f + .47f * Mathf.Sin(time * 3.1f) : 0;
@@ -123,10 +123,10 @@ namespace Blockiverse.Gameplay
             Vector3 start = spine + Quaternion.Euler(pitch, 0, 0) * (hip - spine);
             float lift = reach * .48f * Mathf.Max(0, Mathf.Cos(phase));
             float advance = Mathf.Sin(phase);
-            if (posingTravel && view.Kind == NpcKind.Tuftback)
+            if (posingTravel && (view.Kind == NpcKind.Tuftback || view.Kind.Named() || view.Kind.Worker()))
             {
-                // Retract a planted hoof at ground speed over half a stride.
-                // Swing the unloaded hoof forward on an arc.
+                // Retract a planted foot at ground speed over half a stride.
+                // Swing the unloaded foot forward on an arc.
                 float stance = Mathf.Repeat(phase - .5f * Mathf.PI, 2 * Mathf.PI) / Mathf.PI;
                 if (stance <= 1) advance = 1 - 2 * stance;
             }

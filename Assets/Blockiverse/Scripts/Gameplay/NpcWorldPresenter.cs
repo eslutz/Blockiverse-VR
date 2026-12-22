@@ -3,6 +3,7 @@ using Blockiverse.Core;
 using Blockiverse.Networking;
 using Blockiverse.Npc;
 using Blockiverse.Voxel;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Blockiverse.Gameplay
@@ -17,7 +18,7 @@ namespace Blockiverse.Gameplay
             public NpcView state;
             public int lod;
             public bool audible;
-            public float nextPose;
+            public float nextPose, posedAt;
             public long sample;
             public int attentionFrame = -10;
             public float attentionStart;
@@ -102,12 +103,23 @@ namespace Blockiverse.Gameplay
         }
 
         static readonly Unity.Profiling.ProfilerMarker PoseMarker = new("Blockiverse.Npc.Present");
+#if ENABLE_PROFILER
+        static ProfilerCounterValue<int> contacts = new("Blockiverse.Npc.FootContacts");
+        static ProfilerCounterValue<int> poseAge = new("Blockiverse.Npc.MaxPoseAgeMs");
+        static ProfilerCounterValue<int> movement = new("Blockiverse.Npc.MaxMovementMm");
+        static ProfilerCounterValue<int> corrections = new(ProfilerCategory.Scripts, "Blockiverse.Npc.Corrections",
+            ProfilerMarkerDataUnit.Count, ProfilerCounterOptions.FlushOnEndOfFrame | ProfilerCounterOptions.ResetToZeroOnFlush);
+        static ProfilerCounterValue<int> speechDrift = new("Blockiverse.Npc.SpeechDriftMs");
+#endif
 
         void LateUpdate()
         {
             using var marker = PoseMarker.Auto();
             if (!SyncViews()) return;
             if (!BlockiverseRuntimeState.IsGamePaused) clock += Time.deltaTime;
+#if ENABLE_PROFILER
+            poseAge.Value = movement.Value = contacts.Value = speechDrift.Value = 0;
+#endif
             AnimateSpeaker();
             if (BlockiverseRuntimeState.IsGamePaused) return;
             foreach (var entry in actors)
@@ -115,7 +127,16 @@ namespace Blockiverse.Gameplay
                 var actor = entry.Value;
                 if (entry.Key != speaker)
                 {
+#if ENABLE_PROFILER
+                    Vector3 previous = actor.rig.Root.position;
+                    poseAge.Value = Mathf.Max(poseAge.Value, Mathf.RoundToInt(1000 * (clock - actor.posedAt)));
+#endif
                     actor.rig.Move(clock, Time.deltaTime);
+#if ENABLE_PROFILER
+                    movement.Value = Mathf.Max(movement.Value,
+                        Mathf.RoundToInt(1000 * Vector3.Distance(previous, actor.rig.Root.position)));
+                    if (actor.rig.StepContact) contacts.Value++;
+#endif
                     if (actor.audible && actor.rig.StepContact && audioField != null &&
                         (actor.rig.Root.position - viewer.transform.position).sqrMagnitude <
                         NpcSoundscape.FootfallRange * NpcSoundscape.FootfallRange)
@@ -124,7 +145,8 @@ namespace Blockiverse.Gameplay
                 if (actor.nextPose <= clock && entry.Key != speaker)
                 {
                     float interval = actor.lod == 0 ? 0 : actor.lod == 1 ? 1 / 24f : 1 / 10f;
-                    actor.rig.PoseBody(clock, Mathf.Max(interval, Time.deltaTime));
+                    actor.rig.PoseBody(clock, Mathf.Max(clock - actor.posedAt, Time.deltaTime));
+                    actor.posedAt = clock;
                     if (actor.lod == 0 && actor.state.Kind.Named() && sync.Journal != null)
                     {
                         var mood = sync.Journal.Feelings(actor.state.Kind).mood;
@@ -133,7 +155,9 @@ namespace Blockiverse.Gameplay
                                 mood, actor.hearing, actor.thinking, Time.deltaTime);
                         else actor.rig.Express(mood);
                     }
-                    actor.nextPose = clock + interval;
+                    // Preserve fractional cadence through ordinary frame jitter.
+                    actor.nextPose = actor.nextPose > 0 && actor.nextPose + interval > clock
+                        ? actor.nextPose + interval : clock + interval;
                 }
                 if (actor.lod == 0 && gardens != null)
                     gardens.Pass(actor.rig.Root, actor.state.Kind, clock);
@@ -203,6 +227,7 @@ namespace Blockiverse.Gameplay
                     if (actor.body == null) actor.body = NpcContactBody.Attach(actor.rig.Root);
                     actor.rig.Root.gameObject.SetActive(true);
                     actor.nextPose = 0;
+                    actor.posedAt = clock;
                     actor.audible = false;
                     actor.state = default;
                     actors.Add(state.Id, actor);
@@ -230,6 +255,9 @@ namespace Blockiverse.Gameplay
                     actor.audible = audible;
                 }
                 actor.rig.UpdateView(state, clock, world.World);
+#if ENABLE_PROFILER
+                if (actor.rig.Corrected) corrections.Value++;
+#endif
                 actor.body.Bind(state);
                 if (actor.state.Id != state.Id || actor.state.Light != state.Light)
                     actor.rig.SetLight(.16f + .84f * state.Light / 15f);

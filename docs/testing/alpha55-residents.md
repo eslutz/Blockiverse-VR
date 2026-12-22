@@ -29,3 +29,27 @@ The unchanged probe found Kate still talking at ticks 64 and 1196 before the fix
 The audit's ten direct 96-tick calls to the population caused five hits. That program bypasses the host rest coordinator, so it remains an unsafe-stride control. The new path evaluates NPCs at their ordinary four-tick cadence and publishes one resulting sample per accelerated range. Four engine-free tests covered an existing threat, an approaching attacker, expiring protection and a safe sanctuary. They observed no hit before the warning elapsed and a subsequent valid hit for each exposed target.
 
 The [PlayMode fixture](../../Assets/Blockiverse/Tests/PlayMode/Networking/MultiplayerSessionPlayModeTests.Rest.cs) exercises the real clock and rest coordinator at the fortieth tick of a 96-tick batch. Verify it alongside the LAN replay and bed interruption fixtures in the licensed run. Dedicated replay, device costs during acceleration and physical warning visibility require separate evidence.
+
+## BV-13 and BV-14 — Recovery and Talk
+
+All three movement regressions failed before remediation. Removing support under enclosed Nell moved her to a disconnected room. Fourteen real searches caused a following pet to jump instead of waiting. A second observer could watch a distant pet vanish. The new fixtures verify safe waiting and recovery, a single legal retry step, and offscreen catch-up after the witness leaves.
+
+The reach fixture kept a conversation at four blocks while rejecting a new action there. Sight obstruction and moving to five blocks end presence. The same test rejected Talk beside a hostile. The existing visit matrix caught a regression when a weather check initially prevented Owen's sheltered meeting. Weather still interrupts attention and allows the sheltered meeting.
+
+## BV-32 — Population benchmark and profiler
+
+`NpcSimulationTests.FixedRouteWithSixtyFourActors` reconstructs the documented 160-step fixed-light method. The original benchmark program was unavailable. The new fixture uses a flat 64-square world, seed 6401, one moving observer on a 16-block route, all ten residents and ten workers, 36 Tuftbacks, and eight Veilpaws. Spawns are disabled. Forty updates warm the simulation, then 160 samples time only `Advance`. Each run processed 10,240 decisions. Actual work and handoff counters are checked against the saved products in the separate populated four-day test.
+
+| Light | Light reads | Allocations before and after, 160 calls | Desktop p50 range | Desktop p95 range |
+| --- | --- | --- | --- | --- |
+| 15 | 33,776 | 11,720 B to 0 B | 0.1814–0.1838 ms | 0.2303–0.2633 ms |
+| 2 | 1,280 | 512 B to 0 B | 0.0220–0.0275 ms | 0.0455–0.0546 ms |
+
+Three runs used .NET 10 Release with tiered compilation disabled, measured via Stopwatch and GC.GetAllocatedBytesForCurrentThread. The change removes captured predicates on repeated activity decisions and reuses activity labels. Dynamic JIT warmup, Editor instrumentation, a physical Quest, replication, production lighting and populated terrain can all materially change timings. Keep the 0.5 ms p95 device gate open.
+
+The profiler uses the installed [Unity Profiling Core 1.0.3 counters](https://docs.unity3d.com/Packages/com.unity.profiling.core@1.0/manual/profilercounter-guide.html). In a Development Player capture `Blockiverse.Npc.Advance`, `Publish`, `SendSnapshot`, `ReceiveSnapshot` and `Present`. Inspect the following counters under the same prefix.
+
+- `Decisions`, `MaxDecisionDelayTicks`, `PathQueue`, `DeferredPaths`, `BlockedPaths`, `FailedPaths`, `IdleWorkerDecisions`, `CompletedBatches`, `SupplyHandoffs`. Idle counts eligible decisions spent waiting on a workstation route. A queue is sampled after each tick. Decision delay measures lateness against the scheduled decision.
+- `MaxMovementMm`, `MaxPoseAgeMs`, `Corrections`, `FootContacts` and `SpeechDriftMs`. Corrections count noninitial snaps beyond six metres. Speech drift compares mixer position with the unscaled presentation clock. Gestures and mouth poses follow the mixer during playback.
+
+Run `ResidentStrideAndContactCountFollowTravelAcrossPoseRates` with the existing hoof test. While traversing the populated route, inspect work, carrying, stairs, standing, seating, sleeping, attack warnings and a speaking actor at both detail boundaries. Movement and foot contact follow distance every frame. The existing pooled Unity rig retains its 24 and 10 Hz distant pose limits while preserving fractional cadence. Device measurements must establish any benefit from a replacement animation system.

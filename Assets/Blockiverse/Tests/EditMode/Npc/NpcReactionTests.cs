@@ -339,6 +339,8 @@ namespace Blockiverse.Tests.EditMode
             var pet = Get(sim, 1);
             Assert.That(pet.Feet, Is.EqualTo(at));
             Assert.That(pet.stuck, Is.Zero);
+            Assert.That(sim.LastDecision.DeferredPaths, Is.EqualTo(1));
+            Assert.That(sim.LastDecision.BlockedPaths, Is.Zero);
             sim.Advance(NpcSimulation.Period, Noon, players);
             Assert.That(pet.Feet, Is.EqualTo(Offset(at, -1, 0, 0)));
         }

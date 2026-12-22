@@ -220,6 +220,7 @@ namespace Blockiverse.Npc
                     if (a.action == NpcAction.Walk) RecordDuty(a, route, goal);
                     else if (a.action == NpcAction.Idle)
                     {
+                        if (blocker == null) sample.IdleWorkers++;
                         // A sealed building can take several host ticks to
                         // exhaust the search budget. Keep watch while it runs.
                         a.action = NpcAction.Guard;
@@ -235,6 +236,7 @@ namespace Blockiverse.Npc
                 }
                 if (blocked || a.stuck >= 3)
                 {
+                    if (blocker == null) sample.IdleWorkers++;
                     job.FailedSide = approach;
                     return PauseJob(a, DutyReason.RouteBlocked, goal);
                 }
@@ -252,6 +254,7 @@ namespace Blockiverse.Npc
                 return PauseJob(a, outcome == NpcWorkshop.WorkOutcome.OutputFull
                     ? DutyReason.OutputFull : DutyReason.SuppliesMissing, target);
             job.FailedSide = 0;
+            sample.Batches += job.Completed - before;
             job.Detouring = job.CheckingLights = false;
             job.WorkerBlocker = null;
             if (a.kind is K.Bram or K.Clara)
@@ -266,7 +269,7 @@ namespace Blockiverse.Npc
 
         // The delivery conversations are already gated on proximity and line
         // of sight. Transfer once on the host, even if the two take many turns.
-        static void DeliverSupplies(NpcActor sender, NpcActor recipient)
+        void DeliverSupplies(NpcActor sender, NpcActor recipient)
         {
             var job = sender.workbench;
             if (job.HandedOff || job.Completed == 0) return;
@@ -276,6 +279,7 @@ namespace Blockiverse.Npc
                 case (K.Porter, K.Artisan): job.Deliver(recipient.workbench, I.WorkPlank, 8); break;
                 case (K.Salvager, K.Archivist): job.Deliver(recipient.workbench, I.InkrootStem, 1); break;
             }
+            if (job.HandedOff) sample.Handoffs++;
         }
     }
 }

@@ -6,6 +6,8 @@ namespace Blockiverse.Gameplay
 {
     public sealed partial class NpcRig
     {
+        static float LegReach(NpcKind kind) => kind == NpcKind.Bram ? .268f : .253f;
+
         // The wrists carry the props. Keep their orientation independent of
         // elbow flexion so a lifted lamp still hangs below its handle.
         void PoseResident(NpcKind kind, NpcAction action, float time, float age, bool walking, float breath)
@@ -21,9 +23,10 @@ namespace Blockiverse.Gameplay
             float gaze = Mathf.Sin(time * 1.2f);
             float lift = .55f + .45f * Mathf.Sin(time * 2.94f);
             float task = work * lift;
-            float phase = time * (kind == NpcKind.Bram ? 8.76f : 9.62f);
-            float step = walking ? Mathf.Sin(phase) : 0;
-            float reach = walking ? (kind == NpcKind.Bram ? .268f : .253f) : 0;
+            float phase = posingTravel ? stridePhase : time * (kind == NpcKind.Bram ? 8.76f : 9.62f);
+            float weight = posingTravel ? strideWeight : walking ? 1 : 0;
+            float step = weight * Mathf.Sin(phase);
+            float reach = weight * LegReach(kind);
             var offset = walking ? Vector3.down * (.012f + .028f * step * step) : Vector3.zero;
             joints[(int)Joint.Root].localPosition = offset;
             Plant(Joint.LeftLeg, Joint.LeftFoot, Joint.LeftAnkle, 0, offset, phase, reach, 0, true);

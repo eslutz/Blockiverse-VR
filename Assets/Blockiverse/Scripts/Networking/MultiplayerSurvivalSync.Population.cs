@@ -7,6 +7,7 @@ using Blockiverse.Npc;
 using Blockiverse.Survival;
 using Blockiverse.Voxel;
 using Unity.Netcode;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Blockiverse.Networking
@@ -25,6 +26,22 @@ namespace Blockiverse.Networking
         // Profiler markers for the Quest frame-time budget in docs/testing/living-settlements.md.
         static readonly Unity.Profiling.ProfilerMarker AdvanceMarker = new("Blockiverse.Npc.Advance");
         static readonly Unity.Profiling.ProfilerMarker PublishMarker = new("Blockiverse.Npc.Publish");
+#if ENABLE_PROFILER
+        // Aggregate all accelerated decisions in a frame. A queue and the
+        // worst late decision are gauges, never summed over a sleep range.
+        static ProfilerCounterValue<int> CountNpc(string metric) =>
+            new(ProfilerCategory.Scripts, "Blockiverse.Npc." + metric, ProfilerMarkerDataUnit.Count,
+                ProfilerCounterOptions.FlushOnEndOfFrame | ProfilerCounterOptions.ResetToZeroOnFlush);
+        static ProfilerCounterValue<int> decisions = CountNpc("Decisions");
+        static ProfilerCounterValue<int> late = CountNpc("MaxDecisionDelayTicks");
+        static ProfilerCounterValue<int> pending = CountNpc("PathQueue");
+        static ProfilerCounterValue<int> deferred = CountNpc("DeferredPaths");
+        static ProfilerCounterValue<int> blocked = CountNpc("BlockedPaths");
+        static ProfilerCounterValue<int> failed = CountNpc("FailedPaths");
+        static ProfilerCounterValue<int> idle = CountNpc("IdleWorkerDecisions");
+        static ProfilerCounterValue<int> batches = CountNpc("CompletedBatches");
+        static ProfilerCounterValue<int> handoffs = CountNpc("SupplyHandoffs");
+#endif
         VoxelWorld populationWorld;
         NpcSimulation population;
         long populationTick = -1;
@@ -217,7 +234,20 @@ namespace Blockiverse.Networking
             population.Storm = weather is WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm or
                 WorldGen.WeatherState.HeavySnow or WorldGen.WeatherState.Blizzard;
             using (AdvanceMarker.Auto())
-                return population.Advance(populationTick, clock.NormalizedTime, npcPlayers);
+                if (!population.Advance(populationTick, clock.NormalizedTime, npcPlayers)) return false;
+#if ENABLE_PROFILER
+            var metrics = population.LastDecision;
+            decisions.Value += metrics.Decisions;
+            late.Value = Math.Max(late.Value, metrics.LateTicks);
+            pending.Value = metrics.QueuedPaths;
+            deferred.Value += metrics.DeferredPaths;
+            blocked.Value += metrics.BlockedPaths;
+            failed.Value += metrics.FailedPaths;
+            idle.Value += metrics.IdleWorkers;
+            batches.Value += metrics.Batches;
+            handoffs.Value += metrics.Handoffs;
+#endif
+            return true;
         }
 
         void PublishPopulation()

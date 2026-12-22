@@ -35,7 +35,7 @@ namespace Blockiverse.Npc
     // spend the time there, and with whom.
     public readonly struct NpcActivity
     {
-        public readonly string Id;
+        public readonly string Id, Duty;
         public readonly NpcSlot Slot;
         public readonly NpcAction Action;
         public readonly int Weight, Ticks;
@@ -47,6 +47,7 @@ namespace Blockiverse.Npc
             bool dry, bool partner, params NpcKind[] who)
         {
             Id = id;
+            Duty = "activity_" + id;
             Slot = slot;
             Action = action;
             Weight = weight;
@@ -90,16 +91,20 @@ namespace Blockiverse.Npc
         };
 
         // Pure and seed-stable: the same actor, day and slot always pick the same entry.
-        public static int Choose(int seed, int day, int actor, NpcKind kind, NpcSlot slot, bool wet, Func<NpcActivity, bool> usable)
+        public static int Choose(int seed, int day, int actor, NpcKind kind, NpcSlot slot, bool wet, Func<NpcActivity, bool> usable) =>
+            Choose(seed, day, actor, kind, slot, wet, usable, static (test, act) => test(act));
+
+        internal static int Choose<T>(int seed, int day, int actor, NpcKind kind, NpcSlot slot, bool wet,
+            T state, Func<T, NpcActivity, bool> usable)
         {
             int total = 0;
             for (int i = 0; i < All.Length; i++)
-                if (Eligible(All[i], kind, slot, wet) && usable(All[i])) total += All[i].Weight;
+                if (Eligible(All[i], kind, slot, wet) && usable(state, All[i])) total += All[i].Weight;
             if (total == 0) return -1;
             int roll = (int)(DeterministicHash.Hash(seed, day, actor, (int)slot, 8823) % (uint)total);
             for (int i = 0; i < All.Length; i++)
             {
-                if (!Eligible(All[i], kind, slot, wet) || !usable(All[i])) continue;
+                if (!Eligible(All[i], kind, slot, wet) || !usable(state, All[i])) continue;
                 roll -= All[i].Weight;
                 if (roll < 0) return i;
             }
@@ -135,13 +140,14 @@ namespace Blockiverse.Npc
             if (a.pastimeSlot == (byte)slot && a.pastimeDay == day) return false;
             a.pastimeSlot = (byte)slot;
             a.pastimeDay = day;
-            int pick = NpcActivities.Choose(world.Seed, day, a.id, a.kind, slot, Wet, act => Usable(a, act));
+            int pick = NpcActivities.Choose(world.Seed, day, a.id, a.kind, slot, Wet, (host: this, actor: a),
+                static (state, act) => state.host.Usable(state.actor, act));
             a.pastime = pick;
             if (pick < 0) return false;
             var chosen = NpcActivities.All[pick];
             a.pastimeUntil = now + chosen.Ticks;
             Hold(a, chosen);
-            RecordDuty(a, "activity_" + chosen.Id, a.Feet);
+            RecordDuty(a, chosen.Duty, a.Feet);
             return true;
         }
 
