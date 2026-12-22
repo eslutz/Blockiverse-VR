@@ -67,12 +67,19 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var origin = CreateTrackingSource("Swing tracking", new Vector3(12, 11, 12), Quaternion.identity);
-            float previousFrame = Time.captureDeltaTime;
             try
             {
-                // Step the pose stream at its production cadence. A slow editor frame can
-                // exceed the host's 250 ms freshness budget even over local loopback.
-                Time.captureDeltaTime = 1f / 30f;
+                // A busy editor can take longer than the 250 ms contact budget between
+                // frames. Time.captureDeltaTime only steps scaled time. Drive the two
+                // rigs from one simulated 30 Hz clock, independent of command cadence.
+                int frame = Time.frameCount;
+                double epoch = Time.unscaledTimeAsDouble;
+                System.Func<double> poseTime = () => epoch + (Time.frameCount - frame) / 30d;
+                var clock = typeof(BlockiverseNetworkAvatarRig).GetField("poseTimeProvider",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.That(clock, Is.Not.Null);
+                clock.SetValue(owner, poseTime);
+                clock.SetValue(copy, poseTime);
                 var eye = BindSwingHands(client, origin.transform, out var left, out var right);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var head) &&
                     IsClose(head, eye.position), "Missing tracked guest head.");
@@ -90,7 +97,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                         SwingPoint + Vector3.back * .12f, Vector3.back, group);
                     yield return WaitFor(() => progress.Count > count, "Missing swing reply at " + now);
                     Assert.That(progress[count], Is.EqualTo((SwingLog, group, earned, earned == 0 ? 0 : 256)),
-                        $"Unexpected work at {now}. Pose age {Time.unscaledTime - copy.LastRemotePoseTime:F3}s, " +
+                        $"Unexpected work at {now}. Pose age at reply {poseTime() - copy.LastRemotePoseTime:F3}s, " +
                         $"guest {client.EquippedItem}, host {inventory.GetSlot(0)}, left {useLeft}.");
                 }
 
@@ -114,7 +121,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return Hit(false, 64);
                 left.IsTracked = true;
                 owner.enabled = false;
-                yield return WaitFor(() => copy.IsPoseStale, "Old pose never expired.", timeoutSeconds: 30f);
+                yield return WaitFor(() => poseTime() - copy.LastRemotePoseTime > .25,
+                    "Missing gap in swing tracking.");
+                Assert.That(copy.HasFreshRemotePose, Is.True, "Avatar must still be visible.");
+                yield return Hit(false, 0); // visible avatar, pose too old to mine
+                epoch += 3.1;
+                yield return WaitFor(() => copy.IsPoseStale, "Old pose never expired.");
                 yield return Hit(false, 0);
                 owner.enabled = true;
                 yield return WaitFor(() => copy.HasFreshRemotePose, "Pose did not resume.");
@@ -144,7 +156,6 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
             finally
             {
-                Time.captureDeltaTime = previousFrame;
                 Object.Destroy(origin);
             }
         }

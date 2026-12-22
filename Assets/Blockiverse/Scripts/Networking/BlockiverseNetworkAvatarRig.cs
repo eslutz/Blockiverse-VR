@@ -88,6 +88,9 @@ namespace Blockiverse.Networking
         AvatarPose targetRemotePose = AvatarPose.Default;
         AvatarPose smoothedRemotePose = AvatarPose.Default;
         bool hasRemotePose;
+        // Keep sending, admission and contact freshness on the same unscaled clock.
+        Func<double> poseTimeProvider = null;
+        double PoseTimeSeconds => poseTimeProvider?.Invoke() ?? Time.unscaledTimeAsDouble;
         float nextPoseSendTime;
         readonly PerClientRequestRateLimiter poseRate = new(60, 1d);
 
@@ -118,7 +121,7 @@ namespace Blockiverse.Networking
         public event Action<AvatarPose> RemotePoseAccepted;
         public string EquippedToolId { get; private set; }
         public bool EquippedToolIsLeft => equippedTool.Left;
-        bool RemotePoseExpired => Time.unscaledTime - LastRemotePoseTime > stalenessThreshold;
+        bool RemotePoseExpired => (float)PoseTimeSeconds - LastRemotePoseTime > stalenessThreshold;
         public bool HasFreshRemotePose => hasRemotePose && !IsPoseStale && !RemotePoseExpired;
 
         public bool FallbackProxyEnabled => fallbackProxyEnabled;
@@ -200,7 +203,7 @@ namespace Blockiverse.Networking
             }
             else
             {
-                LastRemotePoseTime = Time.unscaledTime;
+                LastRemotePoseTime = (float)PoseTimeSeconds;
                 ApplySmoothedRemotePose(snap: true);
                 if (IsClient)
                     RemoteClientRigSpawned?.Invoke(this);
@@ -397,10 +400,11 @@ namespace Blockiverse.Networking
         {
             float minInterval = poseSendRateHz <= 0.0f ? 0.0f : 1.0f / poseSendRateHz;
 
-            if (minInterval > 0.0f && Time.unscaledTime < nextPoseSendTime)
+            float now = (float)PoseTimeSeconds;
+            if (minInterval > 0.0f && now < nextPoseSendTime)
                 return;
 
-            nextPoseSendTime = Time.unscaledTime + minInterval;
+            nextPoseSendTime = now + minInterval;
             AvatarPose pose = AvatarPose.FromTransforms(
                 transform,
                 headAnchor,
@@ -438,7 +442,7 @@ namespace Blockiverse.Networking
         {
             if (trackedHands > (LeftTracked | RightTracked) || !CanShareAvatarWith(OwnerClientId) ||
                 pose.Sequence == 0 || !pose.IsUsable ||
-                !poseRate.TryConsume(OwnerClientId, Time.unscaledTimeAsDouble))
+                !poseRate.TryConsume(OwnerClientId, PoseTimeSeconds))
                 return;
 
             // A headless server also needs the latest report for reach checks. Drop
@@ -476,7 +480,7 @@ namespace Blockiverse.Networking
 
             bool resume = !HasFreshRemotePose;
             targetRemotePose = pose;
-            LastRemotePoseTime = Time.unscaledTime;
+            LastRemotePoseTime = (float)PoseTimeSeconds;
             if (resume)
             {
                 // Restore the hands at the new position before showing an equipped item.
@@ -536,7 +540,7 @@ namespace Blockiverse.Networking
             head = hand = default;
             // Rendering may continue interpolating through a short network stall.
             // Interaction needs a recent authenticated sample, never the displayed fallback.
-            if (!isActiveAndEnabled || !HasFreshRemotePose || Time.unscaledTime - LastRemotePoseTime > .25f ||
+            if (!isActiveAndEnabled || !HasFreshRemotePose || (float)PoseTimeSeconds - LastRemotePoseTime > .25f ||
                 (remoteTrackedHands & (left ? LeftTracked : RightTracked)) == 0 ||
                 requestedToolSlot != slot || (tool && requestedToolLeft != left))
                 return false;
