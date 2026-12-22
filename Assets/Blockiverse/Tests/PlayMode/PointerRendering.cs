@@ -1,12 +1,42 @@
 using Blockiverse.Core;
+using Blockiverse.VR;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 
 namespace Blockiverse.Tests.PlayMode
 {
     internal static class PointerRendering
     {
+        // Batch-mode cameras render manually and can skip Application.onBeforeRender.
+        // Exercise XRI's registered callback without supplying line geometry from the test.
+        static readonly System.Reflection.MethodInfo beforeRender =
+            typeof(XRInteractorLineVisual).GetMethod("OnBeforeRenderLineVisual",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        internal static void CheckGuide(XRRayInteractor ray)
+        {
+            var visual = ray.GetComponent<XRInteractorLineVisual>();
+            var line = ray.GetComponent<LineRenderer>();
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(line, Is.Not.Null);
+            Assert.That(visual.isActiveAndEnabled, Is.True);
+            Assert.That(beforeRender, Is.Not.Null, "Check XRI's pre-render callback after a package update.");
+            beforeRender.Invoke(visual, null);
+            Assert.That(line.enabled && line.useWorldSpace, Is.True);
+            Assert.That(line.positionCount, Is.GreaterThanOrEqualTo(2));
+            Assert.That(line.widthMultiplier, Is.GreaterThan(0f));
+            var pivot = ray.rayOriginTransform != null ? ray.rayOriginTransform : ray.transform;
+            var start = line.GetPosition(0);
+            var axis = line.GetPosition(line.positionCount - 1) - start;
+            Assert.That(Vector3.Distance(pivot.position, start), Is.LessThan(.001f));
+            Assert.That(Vector3.Angle(pivot.forward, axis), Is.LessThan(1f));
+            float reach = ray.TryGetCurrent3DRaycastHit(out var hit) ? hit.distance : ray.maxRaycastDistance;
+            Assert.That(axis.magnitude, Is.EqualTo(Mathf.Min(reach, BlockiverseRayDefaults.PointerLength)).Within(.002f));
+        }
+
         // A transform at the contact point does not prove the player sees a hit.
         // Render a small crop through the project's actual camera pipeline, twice
         // in the same frame. Require both a white centre and a dark silhouette.

@@ -449,6 +449,10 @@ pixel and depth with `[PointerPreview]`. The Journal fixture uses the
 same camera helper for the player view and orthographic page close-ups
 in `TestResults/Unity/Journal`. The visibility assertions run without
 the export flag. Only the synthetic editor fixtures write these files.
+Manual camera renders can miss Unity’s pre-render event. The tracked
+fixture invokes XRI’s registered line update before sampling each aim.
+It checks the resulting guide start, direction, width and length without
+writing any points or changing controller reach.
 
 Remove any temporary ray diagnostic scenes or build scripts once the issue is reproduced in the real game path. Stub ray worlds are not part of the validation gate.
 

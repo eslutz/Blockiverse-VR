@@ -669,6 +669,7 @@ namespace Blockiverse.Tests.PlayMode
             SetGripPose(visit, origin - grip * offsetPosition, grip);
             yield return null;
             yield return null;
+            PointerRendering.CheckGuide(visit.Ray);
         }
 
         static void SetGripPose(CardVisit visit, Vector3 position, Quaternion rotation)
