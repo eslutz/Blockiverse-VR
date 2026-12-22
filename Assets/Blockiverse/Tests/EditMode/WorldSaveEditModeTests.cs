@@ -30,6 +30,7 @@ namespace Blockiverse.Tests.EditMode
                 string manifest = Path.Combine(path, "manifest.json");
                 string incompatible = File.ReadAllText(manifest).Replace("\"creative\"", "\"survival\"");
                 File.WriteAllText(manifest, incompatible);
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.True);
                 Assert.That(service.Load(path).Success, Is.False);
                 Assert.That(WorldSaveService.TryReadSaveInfo(path).Compatible, Is.False);
                 Assert.That(File.ReadAllText(manifest), Is.EqualTo(incompatible));
@@ -62,6 +63,7 @@ namespace Blockiverse.Tests.EditMode
                     .Replace("\"PopulationCatalogHash\"", "\"oldCatalog\""));
                 var files = Directory.GetFiles(path, "*", SearchOption.AllDirectories);
                 var before = files.ToDictionary(f => f, File.ReadAllBytes);
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.True);
                 var result = service.Load(path);
                 Assert.That(result.Success, Is.EqualTo(flat), result.Error);
                 if (!flat)
@@ -2236,6 +2238,45 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase("create root")]
+        [TestCase("create staging")]
+        public void HostCanReuseAnEmptySlotBeforeTheInitialMarker(string point)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                var world = CreateDefaultWorld();
+                var interrupted = new WorldSaveService
+                {
+                    TransactionBoundary = action => { if (action == point) throw new IOException(action); }
+                };
+                Assert.Throws<IOException>(() => interrupted.Save(path, "Unfinished", world));
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.False);
+                Assert.That(Directory.GetFileSystemEntries(path), Is.Empty);
+                var service = new WorldSaveService();
+                service.Save(path, "Restarted", world);
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.True);
+                Assert.That(service.Load(path).Data.WorldName, Is.EqualTo("Restarted"));
+            }
+            finally { DeleteIfExists(path); }
+        }
+
+        [TestCase("manifest.json")]
+        [TestCase("other.data")]
+        public void HostNeverReusesASlotWithUnrecognizedData(string fileName)
+        {
+            string path = CreateTempSavePath();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(path, ".vxl-transaction", "next"));
+                string file = Path.Combine(path, fileName);
+                File.WriteAllText(file, "unrecognized");
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.True);
+                Assert.That(File.ReadAllText(file), Is.EqualTo("unrecognized"));
+            }
+            finally { DeleteIfExists(path); }
+        }
+
         [TestCase("initial")]
         [TestCase("prepared")]
         [TestCase("publish players")]
@@ -2250,8 +2291,8 @@ namespace Blockiverse.Tests.EditMode
                     TransactionBoundary = action => { if (action == point) throw new IOException(action); }
                 };
                 Assert.Throws<IOException>(() => service.Save(path, "New", CreateDefaultWorld()));
-                WorldSaveService.RecoverSlot(path);
-                WorldSaveService.RecoverSlot(path);
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.False);
+                Assert.That(WorldSaveService.HasSlotDataAfterRecovery(path), Is.False);
                 Assert.That(Directory.Exists(path), Is.False);
             }
             finally { DeleteIfExists(path); }

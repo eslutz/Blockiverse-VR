@@ -140,14 +140,6 @@ namespace Blockiverse.Networking
 
         PreparedWorld? stagedHost;
 
-        // An interrupted initial publication can leave a directory, even a manifest,
-        // without a committed generation. Recover before deciding whether to generate.
-        static bool HasHostedSlot(string path)
-        {
-            WorldSaveService.RecoverSlot(path);
-            return File.Exists(path) || Directory.Exists(path);
-        }
-
         // UI hosts run the expensive stage before NGO starts listening. The same
         // HostStartPreparing callback still checks authority and adopts the world.
         // Dedicated startup and non-UI callers can run that callback synchronously.
@@ -159,7 +151,7 @@ namespace Blockiverse.Networking
             bool started = false;
             yield return transition.Run(autoSaveTask, token =>
             {
-                if (HasHostedSlot(path))
+                if (WorldSaveService.HasSlotDataAfterRecovery(path))
                     return PreparedWorld.Load(path, token);
                 return new PreparedWorld(path, GenerateFreshWorld(settings));
             }, ready =>
@@ -207,7 +199,7 @@ namespace Blockiverse.Networking
 
             string path = ResolveSavePath();
 
-            if (stagedHost.HasValue ? stagedHost.Value.Save == null : !HasHostedSlot(path))
+            if (stagedHost.HasValue ? stagedHost.Value.Save == null : !WorldSaveService.HasSlotDataAfterRecovery(path))
             {
                 return InitializeFreshMultiplayerWorldBeforeHostStart(path, out failureReason);
             }

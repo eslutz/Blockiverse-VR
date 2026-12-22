@@ -57,13 +57,30 @@ namespace Blockiverse.Persistence
             else File.Move(source, target);
         }
 
-        // Recovery never uses paths from a journal. A missing backup means either that
-        // component has not moved yet, or that its rollback already completed.
-        public static void RecoverSlot(string path)
+        // Decide under the same lock as publication. Before the first marker is
+        // flushed a crash can leave only the root, with or without staging. Only
+        // an empty directory may be reused. Send all other data through Load.
+        public static bool HasSlotDataAfterRecovery(string path)
         {
-            lock (SlotGate) RecoverGeneration(path);
+            lock (SlotGate)
+            {
+                RecoverGeneration(path);
+                try { RejectLink(path); }
+                catch (FileNotFoundException) { return false; }
+                catch (DirectoryNotFoundException) { return false; }
+                if (File.Exists(path)) return true;
+                bool hasData = false;
+                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+                {
+                    RejectLink(entry);
+                    hasData = true;
+                }
+                return hasData;
+            }
         }
 
+        // Recovery never uses paths from a journal. A missing backup means either that
+        // component has not moved yet, or that its rollback already completed.
         static void RecoverGeneration(string root, bool discardStaging = false)
         {
             if (!Directory.Exists(root)) return;
@@ -108,6 +125,7 @@ namespace Blockiverse.Persistence
             RecoverGeneration(root, discardStaging: true);
             bool initial = !Directory.Exists(root);
             Directory.CreateDirectory(root);
+            if (initial) Boundary("create root");
             string createdAt = GetExistingCreatedAtUtc(root);
             string tx = Path.Combine(root, TransactionFolder);
             string next = Path.Combine(tx, "next");
@@ -115,6 +133,7 @@ namespace Blockiverse.Persistence
             Directory.CreateDirectory(next);
             if (initial)
             {
+                Boundary("create staging");
                 using (var marker = File.Create(Path.Combine(tx, "initial"))) marker.Flush(true);
                 Boundary("initial");
             }
