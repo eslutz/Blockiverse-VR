@@ -6,30 +6,114 @@ namespace Blockiverse.Npc
 {
     public sealed partial class NpcNavigation
     {
-        // Long walks can start on the opposite side of a bridge or doorway
-        // from the goal. Compute the whole route with a single shared A*
-        // workspace, sliced over host ticks. Only the remaining steps belong
-        // to the individual walker. They never go into a save or a packet.
+        internal enum RouteResult { Step, Waiting, Deferred, Obstructed, Unreachable }
+
+        // One sliced A* workspace serves every traveller. Cache only the
+        // current segment on a walker. No path goes into a save or packet.
         internal sealed class WalkRoute
         {
             public readonly BlockPosition[] steps = new BlockPosition[256];
-            public BlockPosition goal, from, avoid;
+            public BlockPosition goal, segment, from, avoid;
             public int left, waits;
             public long retry;
+            public bool pending;
         }
 
         WalkRoute planning;
         const int RouteNodes = 4096;
         int routeBudget;
-        internal bool RouteBusy => planning != null || routeBudget == 0;
+        readonly Queue<WalkRoute> requests = new();
+        IReadOnlyList<BlockPosition[]> trails;
+        readonly List<BlockPosition> junctions = new();
+        int[,] distances;
 
-        internal NpcNavigation ForCommuters() =>
-            new(world, registry, RouteNodes) { CanOpenEntrance = this.CanOpenEntrance };
+        internal NpcNavigation ForCommuters(IReadOnlyList<BlockPosition[]> paths)
+        {
+            var navigator = new NpcNavigation(world, registry, RouteNodes) { CanOpenEntrance = this.CanOpenEntrance };
+            navigator.Connect(paths);
+            return navigator;
+        }
+
+        // Generated trail endpoints form a tiny graph (currently five towns).
+        // Freeze only its distances. Individual steps still check live terrain,
+        // bridges, doors and occupancy, including when a path has been edited.
+        void Connect(IReadOnlyList<BlockPosition[]> paths)
+        {
+            trails = paths;
+            foreach (var path in paths)
+            {
+                if (!junctions.Contains(path[0])) junctions.Add(path[0]);
+                if (!junctions.Contains(path[^1])) junctions.Add(path[^1]);
+            }
+            int n = junctions.Count;
+            distances = new int[n, n];
+            for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                distances[i, j] = i == j ? 0 : int.MaxValue / 4;
+            foreach (var path in paths)
+            {
+                int start = junctions.IndexOf(path[0]), end = junctions.IndexOf(path[^1]);
+                distances[start, end] = distances[end, start] = path.Length - 1;
+            }
+            for (int k = 0; k < n; k++)
+            for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+                distances[i, j] = Math.Min(distances[i, j], distances[i, k] + distances[k, j]);
+        }
+
+        BlockPosition Segment(BlockPosition feet, BlockPosition goal)
+        {
+            const int span = 32;
+            if (Distance2(feet, goal) <= span * span) return goal;
+            int town = -1, nearest = 24 * 24;
+            for (int i = 0; i < junctions.Count; i++)
+            {
+                int distance = Distance2(junctions[i], goal);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                town = i;
+            }
+            if (town < 0 || Distance2(feet, junctions[town]) <= 16 * 16) return goal;
+            var target = goal;
+            int best = int.MaxValue / 4;
+            foreach (var path in trails)
+            {
+                int last = path.Length - 1;
+                int left = distances[junctions.IndexOf(path[0]), town];
+                int right = distances[junctions.IndexOf(path[last]), town];
+                for (int i = 0; i <= last; i++)
+                {
+                    int distance = Distance2(feet, path[i]);
+                    if (distance > 24 * 24) continue;
+                    bool forward = right + last - i < left + i;
+                    int score = distance + (forward ? right + last - i : left + i);
+                    if (score >= best) continue;
+                    var at = path[forward ? Math.Min(i + span, last) : Math.Max(i - span, 0)];
+                    if (Distance2(feet, at) < 9 || !Walkable(at)) continue;
+                    best = score;
+                    target = at;
+                }
+            }
+            return target;
+        }
 
         internal void BeginRoadTick(long tick, HashSet<BlockPosition> occupied)
         {
             routeBudget = 96;
             if (planning != null) Extend(tick, occupied);
+            while (planning == null && routeBudget > 0 && requests.Count > 0)
+                Start(requests.Dequeue(), tick, occupied);
+        }
+
+        void Start(WalkRoute trip, long tick, HashSet<BlockPosition> occupied)
+        {
+            trip.pending = false;
+            trip.segment = Segment(trip.from, trip.goal);
+            planning = trip;
+            count = queued = 0;
+            visited.Clear();
+            Offer(trip.from, default, 0, 0, -1);
+            Extend(tick, occupied);
         }
 
         void Extend(long tick, HashSet<BlockPosition> occupied)
@@ -40,7 +124,7 @@ namespace Blockiverse.Npc
                 routeBudget--;
                 int index = heap[0];
                 var n = Pop();
-                if (n.cell == planning.goal)
+                if (n.cell == planning.segment)
                 {
                     // A route longer than the step buffer keeps its first steps: the walker
                     // follows them and plans the rest from where they end. Steps are read
@@ -65,7 +149,7 @@ namespace Blockiverse.Npc
                     // A person ahead can move before we arrive. Prefer the
                     // clear lane when one exists, but keep the crossing usable.
                     int cost = n.cost + 10 + Math.Abs(n.cell.Y - at.Y) * 3 + (occupied.Contains(at) ? 20 : 0);
-                    Offer(at, default, cost, cost + Estimate(at, planning.goal), index);
+                    Offer(at, default, cost, cost + Estimate(at, planning.segment), index);
                 }
             }
             // A failed search must not keep the detour constraint. Otherwise every
@@ -75,7 +159,7 @@ namespace Blockiverse.Npc
             planning = null;
         }
 
-        internal bool Route(NpcActor actor, BlockPosition goal, long tick, HashSet<BlockPosition> occupied,
+        internal RouteResult Route(NpcActor actor, BlockPosition goal, long tick, HashSet<BlockPosition> occupied,
             out BlockPosition next)
         {
             next = actor.Feet;
@@ -92,18 +176,20 @@ namespace Blockiverse.Npc
             }
             if (trip == null || trip.left == 0)
             {
-                if (trip != null && planning == trip) return true;
-                if (planning != null || routeBudget == 0 || trip != null && trip.retry > tick || !Walkable(goal))
-                    return false;
+                if (trip != null && planning == trip) return RouteResult.Waiting;
+                if (trip != null && trip.retry > tick || !Walkable(goal)) return RouteResult.Unreachable;
                 trip = actor.commute ??= new WalkRoute();
                 trip.from = actor.Feet;
                 trip.goal = goal;
-                planning = trip;
-                count = queued = 0;
-                visited.Clear();
-                Offer(trip.from, default, 0, 0, -1);
-                Extend(tick, occupied);
-                if (trip.left == 0) return planning == trip;
+                if (trip.pending) return RouteResult.Deferred;
+                if (planning != null || routeBudget == 0)
+                {
+                    requests.Enqueue(trip);
+                    trip.pending = true;
+                    return RouteResult.Deferred;
+                }
+                Start(trip, tick, occupied);
+                if (trip.left == 0) return planning == trip ? RouteResult.Waiting : RouteResult.Unreachable;
             }
             var to = trip.steps[trip.left - 1];
             // A new wall, opened door, missing bridge or occupied step can
@@ -111,10 +197,10 @@ namespace Blockiverse.Npc
             if (!Step(actor.Feet, to.X - actor.x, to.Z - actor.z, out var step) || step != to)
             {
                 trip.left = 0;
-                return false;
+                return RouteResult.Obstructed;
             }
             next = to;
-            return true;
+            return RouteResult.Step;
         }
     }
 
@@ -127,18 +213,27 @@ namespace Blockiverse.Npc
         {
             if (roads == null)
             {
-                roads = residentNav.ForCommuters();
+                roads = residentNav.ForCommuters(sites.Trails);
                 roads.BeginRoadTick(now, occupied);
             }
-            if (!roads.Route(actor, destination, now, occupied, out var step)) return false;
-            if (step == actor.Feet)
+            var result = roads.Route(actor, destination, now, occupied, out var step);
+            if (result == NpcNavigation.RouteResult.Unreachable) return false;
+            if (result != NpcNavigation.RouteResult.Step)
             {
+                RecordDuty(actor, result switch
+                {
+                    NpcNavigation.RouteResult.Waiting => DutyReason.Planning,
+                    NpcNavigation.RouteResult.Deferred => DutyReason.Deferred,
+                    _ => DutyReason.Obstructed
+                }, destination);
+                actor.nextDecision = now + Period;
                 actor.action = NpcAction.Idle;
                 return true;
             }
             var trip = actor.commute;
             if (occupied.Contains(step) && (step == destination || !MakeRoom(actor.Feet, step, default, 0)))
             {
+                RecordDuty(actor, DutyReason.Obstructed, step);
                 if (step == destination)
                 {
                     trip.left = 0;

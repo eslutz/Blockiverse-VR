@@ -28,6 +28,9 @@ namespace Blockiverse.Npc
         public const string CheckLights = "check_lights";
         public const string InspectPath = "inspect_path";
         public const string RouteBlocked = "route_blocked";
+        public const string Planning = "route_planning";
+        public const string Deferred = "route_deferred";
+        public const string Obstructed = "route_obstructed";
         public const string WorkstationOccupied = "workstation_occupied";
         public const string FixtureMissing = "fixture_missing";
         public const string SuppliesMissing = "supplies_missing";
@@ -96,11 +99,6 @@ namespace Blockiverse.Npc
                 if (Commute(nell, stand))
                 {
                     if (nell.action == NpcAction.Walk) RecordDuty(nell, DutyReason.InspectPath, stand);
-                    return true;
-                }
-                if (roads.RouteBusy)
-                {
-                    nell.action = NpcAction.Watch;
                     return true;
                 }
             }
