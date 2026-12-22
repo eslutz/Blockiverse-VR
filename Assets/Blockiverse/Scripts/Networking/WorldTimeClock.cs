@@ -37,6 +37,7 @@ namespace Blockiverse.Networking
         // The sub-tick remainder belongs to this timeline only. Derive the displayed
         // phase from ticks on each frame to avoid accumulating a float error all day.
         double tickAccumulator;
+        double replicaLead;
         long totalElapsedTicks;
         float startNormalizedOffset = DefaultStartNormalizedTime;
         float initialPhase;
@@ -95,6 +96,7 @@ namespace Blockiverse.Networking
             initialScale = float.IsFinite(timeScale) ? Mathf.Max(0, timeScale) : 1f;
             configured = true;
             totalElapsedTicks = 0;
+            replicaLead = 0;
             tickAccumulator = 0;
             normalizedTime = startNormalizedOffset = initialPhase;
             this.timeScale = initialScale;
@@ -114,6 +116,7 @@ namespace Blockiverse.Networking
         {
             EnsureConfigured();
             totalElapsedTicks = Math.Max(0L, ticks);
+            replicaLead = 0;
             tickAccumulator = 0;
             normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
         }
@@ -152,11 +155,32 @@ namespace Blockiverse.Networking
                 return;
 
             double ticks = tickAccumulator + (double)deltaSeconds * timeScale * WorldConstants.TicksPerSecond;
+            if (replicaLead > 0)
+            {
+                double held = Math.Min(replicaLead, ticks);
+                ticks -= held;
+                replicaLead -= held;
+            }
             if (ticks > int.MaxValue || totalElapsedTicks >= long.MaxValue - (long)ticks)
                 return;
 
             int elapsed = (int)ticks;
             tickAccumulator = ticks - elapsed;
+            AdvanceTimeline(elapsed);
+        }
+
+        // A periodic correction is not a load. Emit missed ticks through the normal
+        // simulation event. If slightly ahead, wait for the host instead of running
+        // growth, fluid and survival ticks a second time after a rewind.
+        internal void FollowHostTicks(int difference)
+        {
+            replicaLead = Math.Max(0, -difference);
+            tickAccumulator = 0;
+            AdvanceTimeline(Math.Max(0, difference));
+        }
+
+        void AdvanceTimeline(int elapsed)
+        {
             totalElapsedTicks += elapsed;
             normalizedTime = Normalize(startNormalizedOffset + ElapsedPhase);
             if (elapsed > 0)

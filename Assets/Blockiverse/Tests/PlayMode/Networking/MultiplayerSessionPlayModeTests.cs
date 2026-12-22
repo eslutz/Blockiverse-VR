@@ -1485,10 +1485,23 @@ namespace Blockiverse.Tests.Networking.PlayMode
             Assert.That(lateJoinSync.Diagnostics.PendingMutationRequestCount, Is.Zero);
             Assert.That(lateJoinSync.Diagnostics.LastAppliedChunkDeltaSequence, Is.EqualTo(2));
 
+            // The cell ID agrees, but the peer has stale metadata. A rejected request
+            // must be able to clear state, even when SetBlock itself is a no-op.
+            clientWorldManager.World.SetBlockState(stalePosition, BlockState.Persistent);
+            var mismatched = new BlockMutationRequest(clientSession.LocalClientId, stalePosition,
+                BlockRegistry.Graystone, BlockRegistry.Air);
+            clientSync.TrySubmitMutation(mismatched, out _, out bool correcting);
+            Assert.That(correcting, Is.True);
+            yield return WaitFor(() => clientSync.Diagnostics.ReceivedMutationRejectionCount == 3,
+                "Missing correction for a stale Creative request.");
+            Assert.That(clientWorldManager.World.GetBlock(stalePosition), Is.EqualTo(BlockRegistry.LooseLoam));
+            Assert.That(clientWorldManager.World.GetBlockState(stalePosition), Is.EqualTo(BlockState.Default));
+
             clientSession.StopSession();
             yield return WaitFor(
                 () => !clientSession.NetworkManager.IsListening,
                 "Client did not stop after chunk authority sync validation.");
+            Assert.That(clientPlayer.Capabilities.CanFly || clientPlayer.Capabilities.HasBlockCatalog, Is.False);
             Assert.That(clientSync.HasHostGenerationSnapshotForSession, Is.False);
             Assert.That(clientSync.Diagnostics.PendingMutationRequestCount, Is.Zero);
             Assert.That(clientSync.Diagnostics.LastSentMutationRequestId, Is.Zero);

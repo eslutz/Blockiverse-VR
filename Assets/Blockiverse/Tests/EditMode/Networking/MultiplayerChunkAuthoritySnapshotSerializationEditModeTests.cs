@@ -50,8 +50,11 @@ namespace Blockiverse.Tests.Networking.EditMode
                 hostDeltaSequence: 9u,
                 changedBlockCount: 3,
                 snapshotId: 17u,
-                batchCount: 1,
-                gameMode: mode);
+                batchCount: 3,
+                gameMode: mode,
+                markerCount: 126,
+                environment: new MultiplayerChunkAuthoritySync.EnvironmentSnapshotState(
+                    WeatherState.HeavySnow, 124, 56u, 50_000L));
 
             var writer = new FastBufferWriter(MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes, Allocator.Temp);
             try
@@ -76,6 +79,8 @@ namespace Blockiverse.Tests.Networking.EditMode
                     Assert.That(actual.ChangedBlockCount, Is.EqualTo(expected.ChangedBlockCount));
                     Assert.That(actual.SnapshotId, Is.EqualTo(expected.SnapshotId));
                     Assert.That(actual.BatchCount, Is.EqualTo(expected.BatchCount));
+                    Assert.That(actual.MarkerCount, Is.EqualTo(expected.MarkerCount));
+                    Assert.That(actual.Environment, Is.EqualTo(expected.Environment));
                 }
                 finally
                 {
@@ -86,6 +91,24 @@ namespace Blockiverse.Tests.Networking.EditMode
             {
                 writer.Dispose();
             }
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(126, 1)]
+        [TestCase(1, 0)]
+        [TestCase(0, 2)]
+        [TestCase(int.MaxValue, 0)]
+        public void SnapshotHeaderRejectsImpossibleMarkerSets(int markers, int batches)
+        {
+            var header = new MultiplayerChunkAuthoritySync.WorldSnapshotHeader(
+                CreativeWorldGenerationPreset.SurvivalLite, 32, 16, 32, 16, 4404, 5,
+                new BlockPosition(16, 6, 16), 1u, 0, batchCount: batches, markerCount: markers);
+            using var writer = new FastBufferWriter(MultiplayerChunkAuthoritySync.WorldSnapshotHeaderBytes, Allocator.Temp);
+            var output = writer;
+            MultiplayerChunkAuthoritySync.WriteWorldSnapshotHeader(ref output, header);
+            using var reader = new FastBufferReader(writer, Allocator.Temp);
+            var input = reader;
+            Assert.That(MultiplayerChunkAuthoritySync.TryReadWorldSnapshotHeader(ref input, out _), Is.False);
         }
 
         [Test]

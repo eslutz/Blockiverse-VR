@@ -212,6 +212,7 @@ namespace Blockiverse.Networking
         float environmentResyncTimer;
         float chunkDeltaGapTimer;
         float resyncRequestCooldownTimer;
+        bool needsSimulationResync;
         float clientRecoveryElapsedSeconds;
         Func<double> hostMutationTimeProvider;
 
@@ -670,6 +671,7 @@ namespace Blockiverse.Networking
             ObserveAbandonedSnapshotTask(pendingSnapshot);
             pendingSnapshot = null;
             ResetClientChunkDeltaState();
+            nextMutationRequestId = 1;
             ResetPendingMutationRequests();
             ResetClientRecoveryState();
         }
@@ -1122,9 +1124,9 @@ namespace Blockiverse.Networking
                 worldManager.Renderer.RebuildSpawnRegion(snapshot.Settings.SpawnPosition);
 
             LastAppliedChunkDeltaSequence = snapshot.HostDeltaSequence;
-            CompleteGenerationSnapshot();
             AppliedGenerationSnapshotCount++;
-            if (worldManager.SurvivalSession != null)
+            CompleteGenerationSnapshot();
+            if (hasHostGenerationSnapshotForSession && worldManager.SurvivalSession != null)
                 worldManager.SurvivalSession.AcceptWorldMode();
         }
 
@@ -1326,7 +1328,7 @@ namespace Blockiverse.Networking
         {
             pendingMutationRequests.Clear();
             LocalMutationsReset?.Invoke();
-            nextMutationRequestId = 1;
+            // Keep request IDs unique across resyncs until this connection closes.
             LastSentMutationRequestId = 0;
             LastCompletedMutationRequestId = 0;
         }
@@ -1334,6 +1336,7 @@ namespace Blockiverse.Networking
         void ResetClientChunkDeltaState()
         {
             pendingEnvironment = null;
+            needsSimulationResync = false;
             bufferedChunkDeltas.Clear();
             LastAppliedChunkDeltaSequence = 0;
             chunkDeltaGapTimer = 0.0f;
@@ -1365,7 +1368,7 @@ namespace Blockiverse.Networking
             // long as requests keep ageing out.
             bool requestsTimedOut = ExpireTimedOutMutationRequests();
             bool snapshotStalled = HasStalledSnapshotTransfer(step);
-            bool needsResync = requestsTimedOut || snapshotStalled;
+            bool needsResync = requestsTimedOut || snapshotStalled || needsSimulationResync;
 
             // A buffered delta means an earlier sequence never arrived. Reliable delivery makes
             // that rare, but a handler that threw on the host, or a snapshot that landed stale,
@@ -1784,21 +1787,42 @@ namespace Blockiverse.Networking
             if (pendingEnvironment is EnvironmentSnapshotState snapshot)
             {
                 pendingEnvironment = null;
-                ApplyEnvironmentSnapshot(snapshot);
+                if (!ApplyEnvironmentSnapshot(snapshot))
+                    return;
             }
             ApplyBufferedChunkDeltas();
             hasHostGenerationSnapshotForSession = true;
         }
 
-        void ApplyEnvironmentSnapshot(EnvironmentSnapshotState snapshot)
+        bool ApplyEnvironmentSnapshot(EnvironmentSnapshotState snapshot)
         {
             if (worldManager == null)
-                return;
+                return false;
+
+            WorldTimeClock clock = worldManager.WorldTimeClock;
+            if (clock != null && AppliedGenerationSnapshotCount > 0)
+            {
+                long difference = snapshot.WorldTimeTicks - clock.TotalElapsedTicks;
+                if (Math.Abs(difference) > SnapshotBatchStallTimeoutSeconds * WorldConstants.TicksPerSecond)
+                {
+                    // A long suspension needs fresh markers instead of unbounded catch-up.
+                    // Keep the request queued if the previous resync is still cooling down.
+                    needsSimulationResync = true;
+                    hasHostGenerationSnapshotForSession = false;
+                    RequestWorldResync();
+                    return false;
+                }
+                clock.FollowHostTicks((int)difference);
+                if (difference < 0)
+                    return true;
+            }
+            else
+                worldManager.RestoreWorldTimeTicks(snapshot.WorldTimeTicks);
 
             worldManager.RestoreWeatherSyncState(
                 new WeatherSyncState(snapshot.WeatherState, snapshot.WeatherTicks, snapshot.WeatherRngState));
-            worldManager.RestoreWorldTimeTicks(snapshot.WorldTimeTicks);
             AppliedEnvironmentSnapshotCount++;
+            return true;
         }
 
         void ApplyAuthoritativeBlock(
