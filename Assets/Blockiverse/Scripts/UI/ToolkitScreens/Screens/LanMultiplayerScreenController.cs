@@ -1297,7 +1297,7 @@ namespace Blockiverse.UI
 
         void ComputeControlState(out bool canStart, out bool canStop)
         {
-            canStart = session != null && !preparing &&
+            canStart = session != null && session.isActiveAndEnabled && !preparing &&
                 !session.NetworkManager.IsListening &&
                 !session.NetworkManager.ShutdownInProgress;
             canStop = session != null &&
@@ -1345,7 +1345,7 @@ namespace Blockiverse.UI
         void CancelPreparation()
         {
             transition.Cancel();
-            if (preparation != null) StopCoroutine(preparation);
+            if (preparation != null && session != null) session.StopCoroutine(preparation);
             preparation = null;
             preparing = false;
         }
@@ -1367,7 +1367,9 @@ namespace Blockiverse.UI
             else
                 SetStatus(join == null ? UiText.Get(Keys.StartingHost) :
                     BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusLoadingWorld));
-            preparation = StartCoroutine(PrepareSession(join));
+            // The loading route may hide or deactivate this screen. The bound
+            // session owns preparation until it finishes, stops or is replaced.
+            preparation = session.StartCoroutine(PrepareSession(join));
         }
 
         IEnumerator PrepareSession(Action join)
