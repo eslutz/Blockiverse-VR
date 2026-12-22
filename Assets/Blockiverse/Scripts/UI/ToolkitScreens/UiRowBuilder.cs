@@ -18,7 +18,7 @@ namespace Blockiverse.UI
             foreach (var parent in parents) counts[parent] = 0;
         }
 
-        public T Next<T>(VisualElement parent, string key = null) where T : VisualElement, new()
+        public T Next<T>(VisualElement parent, object key = null) where T : VisualElement, new()
         {
             var container = parent.contentContainer;
             if (!counts.TryGetValue(container, out int index)) parents.Add(container);

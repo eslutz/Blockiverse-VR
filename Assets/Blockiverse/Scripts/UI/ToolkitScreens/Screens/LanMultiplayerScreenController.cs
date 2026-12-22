@@ -135,16 +135,15 @@ namespace Blockiverse.UI
         Label discoveryStatusLabel;
         readonly List<Button> discoveryButtons = new();
 
-        // One closure per slot, registered clear-then-add against the exact buttons it was added
-        // to: rebuilding closures on every refresh leaks handlers onto the buttons.
-        readonly List<Action> discoveryClicked = new();
-        readonly List<Button> registeredDiscoveryButtons = new();
+        // Reused rows keep their element and focus. A press belongs to the
+        // endpoint that was displayed, even if discovery refreshes during it.
+        UiBoundAction<(BlockiverseDiscoveredSession host, string lobby, bool open)>[] discoveryActions;
+        UiBoundAction<(string lobby, BlockiverseDiscoveredSession host)> inviteAction, dismissAction;
 
         // Saved servers (the bookmark store), same slot mechanics as discovery.
         Label bookmarkHeadingLabel;
         readonly List<Button> bookmarkButtons = new();
-        readonly List<Action> bookmarkClicked = new();
-        readonly List<Button> registeredBookmarkButtons = new();
+        UiBoundAction<(string address, bool tls)>[] bookmarkActions;
 
         bool discoveryListening;
         float nextSessionSearchTime;
@@ -266,8 +265,6 @@ namespace Blockiverse.UI
 
             ApplyRuntimeTexts();
             RefreshStatus();
-            RefreshDiscoveryList();
-            RefreshBookmarkList();
             return allFound;
         }
 
@@ -275,8 +272,8 @@ namespace Blockiverse.UI
         {
             if (inviteButton != null)
             {
-                inviteButton.clicked += UseInvite;
-                cancelInviteButton.clicked += CancelInvite;
+                inviteAction = new(inviteButton, UseInvite);
+                dismissAction = new(cancelInviteButton, CancelInvite);
             }
             if (hostButton != null)
                 hostButton.clicked += StartLanHost;
@@ -296,8 +293,11 @@ namespace Blockiverse.UI
             addressField?.RegisterValueChangedCallback(AddressChanged);
             encryptionToggle?.RegisterValueChangedCallback(TransportChanged);
             rememberPasswordsToggle?.RegisterValueChangedCallback(RememberPasswordsChanged);
-            RegisterDiscoveryCallbacks();
-            RegisterBookmarkCallbacks();
+            discoveryActions = UiBoundAction<(BlockiverseDiscoveredSession, string, bool)>
+                .Wire(discoveryButtons, JoinDisplayedSession);
+            bookmarkActions = UiBoundAction<(string, bool)>.Wire(bookmarkButtons, JoinRememberedServer);
+            RefreshDiscoveryList();
+            RefreshBookmarkList();
 
             // Dynamic text set through UiText goes stale on a live language switch; static
             // labels update through their native bindings and need nothing here.
@@ -307,11 +307,9 @@ namespace Blockiverse.UI
 
         protected override void OnUnregisterCallbacks()
         {
-            if (inviteButton != null)
-            {
-                inviteButton.clicked -= UseInvite;
-                cancelInviteButton.clicked -= CancelInvite;
-            }
+            inviteAction?.Unbind();
+            dismissAction?.Unbind();
+            inviteAction = dismissAction = null;
             if (hostButton != null)
                 hostButton.clicked -= StartLanHost;
 
@@ -330,8 +328,12 @@ namespace Blockiverse.UI
             addressField?.UnregisterValueChangedCallback(AddressChanged);
             encryptionToggle?.UnregisterValueChangedCallback(TransportChanged);
             rememberPasswordsToggle?.UnregisterValueChangedCallback(RememberPasswordsChanged);
-            UnregisterDiscoveryCallbacks();
-            UnregisterBookmarkCallbacks();
+            if (discoveryActions != null)
+                foreach (var action in discoveryActions) action?.Unbind();
+            if (bookmarkActions != null)
+                foreach (var action in bookmarkActions) action?.Unbind();
+            discoveryActions = null;
+            bookmarkActions = null;
 
             if (LocalizationSettings.HasSettings)
                 LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
@@ -425,6 +427,8 @@ namespace Blockiverse.UI
             reconnectButton.style.display = cancel ? DisplayStyle.None : DisplayStyle.Flex;
             if (!show)
             {
+                inviteAction?.Bind(default);
+                dismissAction?.Bind(default);
                 if (leaveFirst && discoveryStatusLabel != null)
                     discoveryStatusLabel.text = "Quest invite waiting. Save and exit before joining.";
                 else
@@ -439,6 +443,9 @@ namespace Blockiverse.UI
                 inviteAddress = $"Quest invite · {displayedHost.Address}:{displayedHost.Port} · Same Wi-Fi required";
             }
             if (slot < 0) displayedHost = default;
+            var target = (guest ? displayedLobby : invites.Lobby, displayedHost);
+            inviteAction?.Bind(target);
+            dismissAction?.Bind(target);
             inviteButton.text = guest ? "Join invite" : invites.Busy ? "Opening…" : "Invite on Quest";
             inviteButton.SetEnabled(guest ? slot >= 0 : !invites.Busy);
             cancelInviteButton.text = guest ? "Decline" : "Stop invites";
@@ -688,7 +695,9 @@ namespace Blockiverse.UI
         public void JoinRememberedServer(int index)
         {
             IReadOnlyList<BlockiverseServerBookmark> servers = BlockiverseServerBookmarkStore.Load();
-            if (index < 0 || index >= servers.Count || servers[index] == null)
+            if (index < 0 || index >= servers.Count || servers[index] == null ||
+                index >= savedServers.Count || savedServers[index] == null ||
+                savedServers[index].address != servers[index].address || savedServers[index].useTls != servers[index].useTls)
             {
                 SetStatus(UiText.Get(Keys.Unavailable));
                 PlayFeedback(BlockiverseAudioCue.UiCancel);
@@ -913,12 +922,14 @@ namespace Blockiverse.UI
                 button.style.display = hasSession ? DisplayStyle.Flex : DisplayStyle.None;
                 // A full session stays listed but unjoinable — seeing it greyed out explains
                 // more than it silently vanishing.
-                button.SetEnabled(hasSession && sessions[index].HasRoom);
+                var host = hasSession ? sessions[index] : default;
+                discoveryActions?[index]?.Bind((host, host.Lobby, hasSession && host.HasRoom));
+                button.SetEnabled(hasSession && host.HasRoom);
 
                 if (!hasSession)
                     continue;
 
-                BlockiverseDiscoveredSession discovered = sessions[index];
+                BlockiverseDiscoveredSession discovered = host;
                 button.text = discovered.HasRoom
                     ? UiText.Format(
                         Keys.DiscoveryEntry,
@@ -973,6 +984,7 @@ namespace Blockiverse.UI
 
                 BlockiverseServerBookmark bookmark = index < servers.Count ? servers[index] : null;
                 bool hasBookmark = bookmark != null && !string.IsNullOrWhiteSpace(bookmark.address);
+                bookmarkActions?[index]?.Bind(hasBookmark ? (bookmark.address, bookmark.useTls) : default);
                 button.style.display = hasBookmark ? DisplayStyle.Flex : DisplayStyle.None;
                 button.SetEnabled(hasBookmark && canStart);
 
@@ -993,80 +1005,13 @@ namespace Blockiverse.UI
                 bookmarkHeadingLabel.style.display = visibleCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        void RegisterBookmarkCallbacks()
+        void JoinDisplayedSession(int slot)
         {
-            UnregisterBookmarkCallbacks();
-
-            for (int index = 0; index < bookmarkButtons.Count; index++)
-            {
-                Button button = bookmarkButtons[index];
-                if (button == null)
-                {
-                    bookmarkClicked.Add(null);
-                    registeredBookmarkButtons.Add(null);
-                    continue;
-                }
-
-                int slot = index;
-                Action callback = () => JoinRememberedServer(slot);
-                button.clicked += callback;
-                bookmarkClicked.Add(callback);
-                registeredBookmarkButtons.Add(button);
-            }
-        }
-
-        void UnregisterBookmarkCallbacks()
-        {
-            for (int index = 0; index < registeredBookmarkButtons.Count && index < bookmarkClicked.Count; index++)
-            {
-                Button button = registeredBookmarkButtons[index];
-                Action callback = bookmarkClicked[index];
-
-                if (button != null && callback != null)
-                    button.clicked -= callback;
-            }
-
-            registeredBookmarkButtons.Clear();
-            bookmarkClicked.Clear();
-        }
-
-        void RegisterDiscoveryCallbacks()
-        {
-            // Clear-then-add: adding without removing first is how a menu button ends up firing
-            // N times per click.
-            UnregisterDiscoveryCallbacks();
-
-            for (int index = 0; index < discoveryButtons.Count; index++)
-            {
-                Button button = discoveryButtons[index];
-                if (button == null)
-                {
-                    discoveryClicked.Add(null);
-                    registeredDiscoveryButtons.Add(null);
-                    continue;
-                }
-
-                int slot = index;
-                Action callback = () => JoinDiscoveredSession(slot);
-                button.clicked += callback;
-                discoveryClicked.Add(callback);
-                registeredDiscoveryButtons.Add(button);
-            }
-        }
-
-        void UnregisterDiscoveryCallbacks()
-        {
-            for (int index = 0; index < registeredDiscoveryButtons.Count && index < discoveryClicked.Count; index++)
-            {
-                Button button = registeredDiscoveryButtons[index];
-                Action callback = discoveryClicked[index];
-
-                if (button != null && callback != null)
-                    button.clicked -= callback;
-            }
-
-            registeredDiscoveryButtons.Clear();
-            discoveryClicked.Clear();
+            var hosts = DiscoveredSessions;
+            if (slot < 0 || slot >= hosts.Count) return;
+            var host = hosts[slot];
+            if (!host.HasRoom || !discoveryActions[slot].Matches((host, host.Lobby, true))) return;
+            JoinDiscoveredSession(slot);
         }
 
         void StartDiscoveryListening()

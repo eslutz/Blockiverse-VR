@@ -27,9 +27,22 @@ namespace Blockiverse.UI
             control.RegisterCallback<NavigationSubmitEvent>(Submit);
         }
 
+        public static UiBoundAction<T>[] Wire(IReadOnlyList<Button> controls, Action<int> onSelect)
+        {
+            var actions = new UiBoundAction<T>[controls.Count];
+            for (int i = 0; i < controls.Count; ++i)
+            {
+                int index = i;
+                if (controls[i] != null) actions[i] = new(controls[i], () => onSelect(index));
+            }
+            return actions;
+        }
+
+        public bool Matches(T current) => EqualityComparer<T>.Default.Equals(current, binding);
+
         public void Bind(T next)
         {
-            if (EqualityComparer<T>.Default.Equals(next, binding)) return;
+            if (Matches(next)) return;
             binding = next;
             ++version;
         }

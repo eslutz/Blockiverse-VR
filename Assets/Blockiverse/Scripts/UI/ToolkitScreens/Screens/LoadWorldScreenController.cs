@@ -26,6 +26,8 @@ namespace Blockiverse.UI
 
         readonly SaveListModel model = new();
         readonly List<Button> rows = new();
+        readonly UiRowBuilder rowBuilder = new();
+        readonly List<UiBoundAction<WorldSaveSummary?>> selectionActions = new();
         IReadOnlyList<WorldSaveSummary> visible = Array.Empty<WorldSaveSummary>();
         Button loadButton, renameButton, duplicateButton, deleteButton, cancelButton, firstWorld;
         Label metadata, statusLabel;
@@ -135,10 +137,10 @@ namespace Blockiverse.UI
 
         protected override void OnRegisterCallbacks()
         {
-            if (renameButton != null) renameButton.clicked += RequestRename;
-            if (duplicateButton != null) duplicateButton.clicked += RequestDuplicate;
-            if (deleteButton != null) deleteButton.clicked += RequestDelete;
-            loadButton?.RegisterCallback<ClickEvent>(OnLoadClicked);
+            WireSelection(renameButton, RequestRename);
+            WireSelection(duplicateButton, RequestDuplicate);
+            WireSelection(deleteButton, RequestDelete);
+            WireSelection(loadButton, OnLoadClicked);
             cancelButton?.RegisterCallback<ClickEvent>(OnCancelClicked);
             if (firstWorld != null)
                 firstWorld.clicked += OnFirstWorldClicked;
@@ -147,12 +149,18 @@ namespace Blockiverse.UI
                 LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
         }
 
+        void WireSelection(Button button, Action action)
+        {
+            if (button == null) return;
+            var target = new UiBoundAction<WorldSaveSummary?>(button, action);
+            target.Bind(SelectedSave);
+            selectionActions.Add(target);
+        }
+
         protected override void OnUnregisterCallbacks()
         {
-            if (renameButton != null) renameButton.clicked -= RequestRename;
-            if (duplicateButton != null) duplicateButton.clicked -= RequestDuplicate;
-            if (deleteButton != null) deleteButton.clicked -= RequestDelete;
-            loadButton?.UnregisterCallback<ClickEvent>(OnLoadClicked);
+            foreach (var action in selectionActions) action.Unbind();
+            selectionActions.Clear();
             cancelButton?.UnregisterCallback<ClickEvent>(OnCancelClicked);
             if (firstWorld != null)
                 firstWorld.clicked -= OnFirstWorldClicked;
@@ -163,7 +171,8 @@ namespace Blockiverse.UI
 
         protected override void OnDetach()
         {
-            ClearRows();
+            UnwireRows();
+            rowBuilder.Clear();
             footer = emptyState = null;
             metadata = statusLabel = null;
             renameField = null;
@@ -180,7 +189,7 @@ namespace Blockiverse.UI
             SelectEntry(slotIndex);
         }
 
-        void OnLoadClicked(ClickEvent evt)
+        void OnLoadClicked()
         {
             PlayCue(BlockiverseAudioCue.UiConfirm);
             RequestLoad();
@@ -203,35 +212,33 @@ namespace Blockiverse.UI
 
         void OnSelectedLocaleChanged(Locale locale) => RefreshList(preserveRename: true);
 
-        void ClearRows()
+        void UnwireRows()
         {
             foreach (var row in rows)
                 row.UnregisterCallback<ClickEvent, int>(OnEntryClicked);
             rows.Clear();
-            saveList?.Clear();
         }
 
         void RefreshList(bool preserveRename = false)
         {
             if (saveList == null || emptyState == null) return;
-            ClearRows();
+            UnwireRows();
+            rowBuilder.Begin();
             bool empty = visible.Count == 0;
             emptyState.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
             saveList.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
             for (int i = 0; i < visible.Count; ++i)
             {
                 var save = visible[i];
-                var row = new Button
-                {
-                    name = SaveEntryNamePrefix + (i + 1),
-                    text = UiText.Format(BlockiverseLocalization.Keys.LoadWorldEntry, save.Name, save.DayCount)
-                };
+                var row = rowBuilder.Next<Button>(saveList, save.Identity);
+                row.name = SaveEntryNamePrefix + (i + 1);
+                row.text = UiText.Format(BlockiverseLocalization.Keys.LoadWorldEntry, save.Name, save.DayCount);
                 row.AddToClassList("hs-button");
                 row.AddToClassList("hs-figures");
                 row.RegisterCallback<ClickEvent, int>(OnEntryClicked, i);
-                saveList.Add(row);
                 rows.Add(row);
             }
+            rowBuilder.End();
             RefreshSelection(preserveRename);
         }
 
@@ -239,6 +246,7 @@ namespace Blockiverse.UI
         {
             if (footer == null) return;
             var selected = SelectedSave;
+            foreach (var action in selectionActions) action.Bind(selected);
             footer.style.display = selected.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             footer.SetEnabled(selected.HasValue);
             if (!preserveRename)

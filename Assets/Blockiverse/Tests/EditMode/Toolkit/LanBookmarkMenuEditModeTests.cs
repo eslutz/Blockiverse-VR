@@ -207,6 +207,21 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void ABookmarkReplacedOnDiskCannotRedirectAVisibleRow()
+        {
+            BlockiverseServerBookmarkStore.Remember("10.0.0.1:7777");
+            controller.RefreshBookmarkList();
+            var field = root.Q<TextField>("bv-lan-address");
+            string before = field.value;
+            BlockiverseServerBookmarkStore.Remember("10.0.0.2:7777");
+            controller.JoinRememberedServer(0);
+            Assert.That(field.value, Is.EqualTo(before));
+            controller.RefreshBookmarkList();
+            controller.JoinRememberedServer(0);
+            Assert.That(field.value, Is.EqualTo("10.0.0.2:7777"));
+        }
+
+        [Test]
         public void JoinRememberedServerRejectsAnInvalidIndexWithoutThrowing()
         {
             controller.RefreshBookmarkList();

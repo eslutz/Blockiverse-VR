@@ -54,7 +54,7 @@ namespace Blockiverse.UI
         EventCallback<ClickEvent> previousPageClickCallback;
         EventCallback<ClickEvent> nextPageClickCallback;
         EventCallback<ClickEvent> closeClickCallback;
-        EventCallback<ClickEvent>[] entryClickCallbacks;
+        UiBoundAction<BlockId?>[] entries;
         EventCallback<ChangeEvent<string>> searchChangedCallback;
 
         public override string ScreenId => MenuActions.CatalogScreen;
@@ -130,13 +130,9 @@ namespace Blockiverse.UI
             nextPageButton?.RegisterCallback(nextPageClickCallback);
             closeButton?.RegisterCallback(closeClickCallback);
 
-            entryClickCallbacks = new EventCallback<ClickEvent>[EntryCount];
-            for (int i = 0; i < EntryCount; i++)
-            {
-                int index = i;
-                entryClickCallbacks[i] = _ => SelectEntry(index);
-                entryButtons[i]?.RegisterCallback(entryClickCallbacks[i]);
-            }
+            entries = UiBoundAction<BlockId?>.Wire(entryButtons, SelectEntry);
+            for (int i = 0; i < entries.Length; ++i)
+                entries[i]?.Bind(i < pageBlocks.Count ? pageBlocks[i] : null);
 
             searchChangedCallback = _ => ApplySearchFilter();
             searchField?.RegisterValueChangedCallback(searchChangedCallback);
@@ -160,13 +156,9 @@ namespace Blockiverse.UI
             nextPageClickCallback = null;
             closeClickCallback = null;
 
-            for (int i = 0; i < EntryCount; i++)
-            {
-                if (entryClickCallbacks != null && entryClickCallbacks[i] != null)
-                    entryButtons[i]?.UnregisterCallback(entryClickCallbacks[i]);
-            }
-
-            entryClickCallbacks = null;
+            if (entries != null)
+                foreach (var entry in entries) entry?.Unbind();
+            entries = null;
 
             if (searchChangedCallback != null)
                 searchField?.UnregisterValueChangedCallback(searchChangedCallback);
@@ -267,6 +259,7 @@ namespace Blockiverse.UI
                     continue;
 
                 bool hasEntry = i < pageBlocks.Count;
+                entries?[i]?.Bind(hasEntry ? pageBlocks[i] : null);
                 // Hidden, never collapsed: the grid keeps its geometry on short pages so entry
                 // positions never reflow (the uGUI grid was absolutely positioned).
                 entry.style.visibility = hasEntry ? Visibility.Visible : Visibility.Hidden;

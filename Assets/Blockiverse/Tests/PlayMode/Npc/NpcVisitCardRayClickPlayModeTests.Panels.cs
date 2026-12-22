@@ -263,6 +263,68 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest, Timeout(300000)]
+        public IEnumerator APressCannotTransferToAnotherBlockOrAnotherSave() =>
+            WithTrackedHands(false, Role.Right, true, SwitchRows, creative: true);
+
+        IEnumerator SwitchRows(CardVisit right, XRController other)
+        {
+            var left = OtherHand(right, other);
+            var menu = right.Menu;
+            var catalog = Find<CatalogScreenController>();
+            var belt = Find<CreativeHotbar>();
+            menu.OpenCatalogScreen();
+            yield return Until(() => catalog.AcceptsInput, () => "Creative catalog");
+            var first = catalog.Root.Q<Button>("bv-entry-1");
+            var before = belt.SelectedBlockId;
+            yield return PointAt(left, catalog, first);
+            string original = first.text;
+            Press(left.Trigger);
+            yield return null;
+            yield return null;
+            yield return PointAndClick(right, catalog, "bv-category-next");
+            Assert.That(first.text, Is.Not.EqualTo(original));
+            Assert.That(first, Is.SameAs(catalog.Root.Q<Button>("bv-entry-1")));
+            Release(left.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(belt.SelectedBlockId, Is.EqualTo(before), "A held trigger selected a new category's block.");
+            Assert.That(first.ClassListContains("hs-button--selected"), Is.False);
+            yield return PointAndClick(left, catalog, first);
+            Assert.That(first.ClassListContains("hs-button--selected"), Is.True);
+            yield return PointAndClick(right, catalog, "bv-close");
+
+            var saved = Find<LoadWorldScreenController>();
+            menu.DispatchAction(MenuActions.TitleLoadWorld);
+            yield return Until(() => saved.AcceptsInput, () => "Saved worlds");
+            var now = new System.DateTime(2026, 1, 1);
+            var saves = new[]
+            {
+                new WorldSaveSummary("Bay", "16", "creative", "normal", 3, now, now, "a"),
+                new WorldSaveSummary("Land", "17", "creative", "normal", 2, now.AddHours(-1), now, "b")
+            };
+            menu.SetSaveList(saves);
+            Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Bay"));
+            var second = saved.Root.Q<Button>("bv-save-2");
+            menu.SetSaveList(saves);
+            Assert.That(saved.Root.Q<Button>("bv-save-2"), Is.SameAs(second));
+            yield return PointAt(right, saved, saved.Root.Q<Button>("bv-delete"));
+            Press(right.Trigger);
+            yield return null;
+            yield return null;
+            yield return PointAndClick(left, saved, second);
+            Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Land"));
+            Release(right.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(menu.Router.HasModal, Is.False, "A press on Bay cannot request deletion of Land.");
+            yield return PointAndClick(right, saved, "bv-delete");
+            Assert.That(menu.Router.HasModal, Is.True);
+            menu.DispatchAction(MenuActions.ConfirmCancel);
+            menu.DispatchAction(MenuActions.LoadWorldCancel);
+            Assert.That(menu.Router.HasModal, Is.False);
+        }
+
+        [UnityTest, Timeout(300000)]
         public IEnumerator CreativeToolsUseBothLiveRaysAndCancelWithoutEditing() =>
             WithTrackedHands(false, Role.Right, true, CreativeTools, creative: true);
 
