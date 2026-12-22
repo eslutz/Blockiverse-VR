@@ -304,6 +304,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8cfa68dcc6134fb7b7ed4184e1542c77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Blockiverse.WorldRuntime::Blockiverse.Gameplay.CreativeWorldManager
+  streamFrontier: 1
   textureSet: grove
   initializeDefaultWorldOnAwake: 0
   survivalSyncForLoot: {fileID: 392794918}
