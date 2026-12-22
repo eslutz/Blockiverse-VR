@@ -71,8 +71,6 @@ namespace Blockiverse.VR
                 UpdateHand(Role.Left, ref leftNeedsRelease);
                 UpdateHand(Role.Right, ref rightNeedsRelease);
             }
-            if (!CanDrive(GetMoveHand()))
-                CancelPendingTeleport();
         }
 
         void UpdateHand(Role role, ref bool needsRelease)

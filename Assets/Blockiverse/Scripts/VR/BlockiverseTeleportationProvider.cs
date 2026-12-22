@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
@@ -7,6 +8,7 @@ namespace Blockiverse.VR
     // XRI can deliver SelectExited after the provider has updated. A valid
     // request then belongs to the next frame, even if the ray is already off.
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(XRInteractionUpdateOrder.k_LocomotionProviders)]
     public sealed class BlockiverseTeleportationProvider : TeleportationProvider
     {
         BlockiverseInputRig rig;

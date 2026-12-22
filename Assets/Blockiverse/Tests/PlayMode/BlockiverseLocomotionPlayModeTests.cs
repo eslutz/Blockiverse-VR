@@ -1307,8 +1307,13 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(origin.transform.position.x, Is.EqualTo(start.x).Within(0.01f));
                 Assert.That(teleport.QueueTeleportRequest(destination), Is.True);
-                yield return null;
-                Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f));
+                // The provider queues a transformation which XRI's body transformer
+                // applies in its own update. Check both delivery and absence of drift.
+                for (int i = 0; i < 2; ++i)
+                    yield return null;
+                Assert.That(origin.transform.position.x, Is.EqualTo(start.x + 2f).Within(0.01f),
+                    $"provider={teleport.locomotionState}, move={rig.CanUseHand(rig.ActiveMoveHand)}, " +
+                    $"suspended={rig.InputSuspended}, suppressed={rig.LocomotionSuppressed}");
 
                 settings.SingleControllerHand = BlockiverseControllerRole.Right;
                 settings.SingleControllerEnabled = true;
