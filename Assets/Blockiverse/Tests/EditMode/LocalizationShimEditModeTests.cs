@@ -23,6 +23,18 @@ namespace Blockiverse.Tests.EditMode
     // interpolated "$"{a} / {b}"" would still match the table's own pattern.
     public sealed class LocalizationShimEditModeTests
     {
+        [Test]
+        public void DynamicTextUsesOneTableAndDoesNotLeakMissingKeys()
+        {
+            const string key = "ui.status.survival.inventory_full";
+            Assert.That(GameTextTable.Entry(key), Is.Not.Null);
+            Assert.That(UiText.Get(key), Is.EqualTo(BlockiverseLocalization.Text(key)));
+            const string missing = "ui.test.no_translation";
+            Assert.That(UiText.Get(missing), Is.EqualTo("No translation"));
+            Assert.That(BlockiverseLocalization.Text(missing), Is.EqualTo("No translation"));
+            Assert.That(BlockiverseLocalization.Text(missing, "Specific fallback"), Is.EqualTo("Specific fallback"));
+        }
+
         readonly List<UnityEngine.Object> objectsToDestroy = new();
 
         [TearDown]

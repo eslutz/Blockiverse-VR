@@ -304,7 +304,7 @@ namespace Blockiverse.UI
             // Dynamic text set through UiText goes stale on a live language switch; static
             // labels update through their native bindings and need nothing here.
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -338,7 +338,7 @@ namespace Blockiverse.UI
             bookmarkActions = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()

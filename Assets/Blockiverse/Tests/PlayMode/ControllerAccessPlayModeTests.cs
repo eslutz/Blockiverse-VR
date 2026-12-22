@@ -18,6 +18,19 @@ namespace Blockiverse.Tests.PlayMode
     public sealed class ControllerAccessPlayModeTests : InputTestFixture
     {
         [UnityTest]
+        public IEnumerator DynamicLabelsAndSubtitlesCanReadBeforePreloadCompletes()
+        {
+            const string key = "ui.status.survival.inventory_full";
+            GameTextTable.Preload();
+            Assert.That(BlockiverseLocalization.Text(key), Is.Not.Empty.And.Not.EqualTo(key));
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (!GameTextTable.IsReady && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(GameTextTable.IsReady, Is.True);
+            Assert.That(BlockiverseLocalization.Text(key), Is.Not.Empty.And.Not.EqualTo(key));
+        }
+
+        [UnityTest]
         public IEnumerator LeftOnlyPlayerCanChooseControlsOnFirstLaunch() => FirstLaunch(Role.Left);
 
         [UnityTest]

@@ -4,7 +4,6 @@ using Blockiverse.Gameplay;
 using Blockiverse.UI.Toolkit;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 using UnityEngine.UIElements;
 using Role = Blockiverse.Core.BlockiverseControllerRole;
 
@@ -34,7 +33,7 @@ namespace Blockiverse.UI
         int textureIndex;
 
         public override string ScreenId => MenuActions.SettingsScreen;
-        public string SelectedToken => BlockiverseTexturePackPreferences.Token;
+        public string SelectedToken => MenuController?.SelectedTexture ?? BlockiverseTexturePackPreferences.Token;
         public int RegisteredElementCallbackCount { get; private set; }
         public void ConfigureSettings(BlockiverseComfortSettings settings) => comfort = settings;
         public void ConfigureFeedbackSettings(BlockiverseFeedbackSettings settings) => mix = settings;
@@ -102,12 +101,12 @@ namespace Blockiverse.UI
                 field?.RegisterValueChangedCallback(OnSlider);
             RegisteredElementCallbackCount = buttons.Count + sliders.Count;
             EnableSliderFeedback();
-            LocalizationSettings.SelectedLocaleChanged += OnLocale;
+            GameTextTable.Ready += OnLocale;
         }
 
         protected override void OnUnregisterCallbacks()
         {
-            LocalizationSettings.SelectedLocaleChanged -= OnLocale;
+            GameTextTable.Ready -= OnLocale;
             foreach (var button in buttons.Values)
                 if (button != null) button.UnregisterCallback<ClickEvent>(OnButton);
             foreach (var field in sliders.Values)
@@ -163,12 +162,7 @@ namespace Blockiverse.UI
 
         void ReadTextures()
         {
-            textures.Clear();
-            foreach (var id in BlockTextureSetIds.MenuOptions)
-                textures.Add((id, UiText.Get("ui.value.canonical." + id)));
-            BlockiverseTexturePackLibrary.EnsurePackRootExists();
-            foreach (var pack in BlockiverseTexturePackLibrary.Installed())
-                textures.Add((pack.Token, pack.Manifest.displayName));
+            TextureCatalog.Populate(textures);
             string requested = SelectedToken;
             textureIndex = textures.FindIndex(pair => pair.token == requested);
             // A temporary fallback must never be saved merely by visiting Settings.

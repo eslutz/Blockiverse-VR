@@ -203,7 +203,7 @@ namespace Blockiverse.UI
             // change); the status keeps its last message — formatted statuses cannot be
             // re-derived, exactly like the uGUI panel's TMP label.
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -220,7 +220,7 @@ namespace Blockiverse.UI
             daySpeedChangedCallback = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()

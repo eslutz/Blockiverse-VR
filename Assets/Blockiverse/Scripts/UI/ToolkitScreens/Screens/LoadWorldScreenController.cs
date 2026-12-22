@@ -147,7 +147,7 @@ namespace Blockiverse.UI
                 firstWorld.clicked += OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         void WireSelection(Button button, Action action)
@@ -167,7 +167,7 @@ namespace Blockiverse.UI
                 firstWorld.clicked -= OnFirstWorldClicked;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()

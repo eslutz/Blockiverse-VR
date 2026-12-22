@@ -230,7 +230,7 @@ namespace Blockiverse.UI
             closeButton?.RegisterCallback(closeCallback);
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -242,7 +242,7 @@ namespace Blockiverse.UI
             closeCallback = null;
 
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()

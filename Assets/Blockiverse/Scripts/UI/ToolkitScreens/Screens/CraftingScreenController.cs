@@ -196,7 +196,7 @@ namespace Blockiverse.UI
             if (repairButton != null) repairButton.clicked += Repair;
             if (closeButton != null) closeButton.clicked += CloseScreen;
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -217,7 +217,7 @@ namespace Blockiverse.UI
                 list.makeItem = null;
             }
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()

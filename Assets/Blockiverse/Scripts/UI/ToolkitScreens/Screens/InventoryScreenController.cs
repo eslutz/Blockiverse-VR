@@ -353,7 +353,7 @@ namespace Blockiverse.UI
             if (wear != null) wear.clicked += ToggleGuard;
             if (dropOne != null) dropOne.clicked += DropOne;
             if (close != null) close.clicked += SimulateClose;
-            if (LocalizationSettings.HasSettings) LocalizationSettings.SelectedLocaleChanged += LocaleChanged;
+            if (LocalizationSettings.HasSettings) GameTextTable.Ready += LocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -364,7 +364,7 @@ namespace Blockiverse.UI
             if (wear != null) wear.clicked -= ToggleGuard;
             if (dropOne != null) dropOne.clicked -= DropOne;
             if (close != null) close.clicked -= SimulateClose;
-            if (LocalizationSettings.HasSettings) LocalizationSettings.SelectedLocaleChanged -= LocaleChanged;
+            if (LocalizationSettings.HasSettings) GameTextTable.Ready -= LocaleChanged;
         }
 
         public void SimulateClose() => MenuController?.CloseInventoryScreen();

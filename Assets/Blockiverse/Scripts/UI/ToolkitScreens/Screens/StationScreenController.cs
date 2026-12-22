@@ -200,7 +200,7 @@ namespace Blockiverse.UI
                 pinButton.clicked += PinStationRecipe;
             closeButton?.RegisterCallback(closeClickCallback);
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged += OnSelectedLocaleChanged;
+                GameTextTable.Ready += OnSelectedLocaleChanged;
         }
 
         protected override void OnUnregisterCallbacks()
@@ -216,7 +216,7 @@ namespace Blockiverse.UI
                 closeButton?.UnregisterCallback(closeClickCallback);
             closeClickCallback = null;
             if (LocalizationSettings.HasSettings)
-                LocalizationSettings.SelectedLocaleChanged -= OnSelectedLocaleChanged;
+                GameTextTable.Ready -= OnSelectedLocaleChanged;
         }
 
         protected override void OnDetach()
@@ -485,12 +485,14 @@ namespace Blockiverse.UI
             if (recipeChoices == null) return;
             recipeChoices.Clear();
             recipeChoices.style.display = station.RequiresChoice ? DisplayStyle.Flex : DisplayStyle.None;
-            var fuel = station.Fuel.IsEmpty ? ItemId.Embercoal : station.Fuel.ItemId;
+
             foreach (var recipe in station.Choices)
             {
                 var output = recipe.Output.ItemId;
                 var registry = itemRegistry ?? ItemRegistry.Default;
-                int cost = SmeltingModel.FuelUnitsRequired(recipe.TimeTicks, fuel, station.StationType);
+                var ready = new RecipeReadiness(recipe, null, station.StationType, station);
+                int cost = ready.FuelUnits;
+                var fuel = ready.Fuel;
                 var button = new Button(() =>
                 {
                     if (pending != 0 || survivalSync == null || station == null || !station.RequiresChoice) return;
@@ -500,7 +502,7 @@ namespace Blockiverse.UI
                 button.text = $"{recipe.Output.Count} × {registry.Get(output).Name}  ·  {cost} × {registry.Get(fuel).Name}";
                 button.AddToClassList("hs-button");
                 button.style.flexGrow = 1;
-                button.SetEnabled(pending == 0 && survivalSync != null && station.CanStart(recipe));
+                button.SetEnabled(pending == 0 && survivalSync != null && ready.CanStart);
                 recipeChoices.Add(button);
             }
         }

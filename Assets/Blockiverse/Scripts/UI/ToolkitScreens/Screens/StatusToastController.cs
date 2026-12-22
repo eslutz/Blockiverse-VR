@@ -69,6 +69,7 @@ namespace Blockiverse.UI
         SurvivalFeedbackBridge feedback;
         SurvivalVitalsRuntime vitals;
         string pendingText = string.Empty;
+        string pendingSubtitleKey;
         string instruction = string.Empty;
         Lesson? coaching;
         float statusVisibleUntil;
@@ -133,6 +134,7 @@ namespace Blockiverse.UI
 
         public void SetStatusText(string message)
         {
+            pendingSubtitleKey = null;
             pendingText = message ?? string.Empty;
             ApplyDisplay();
         }
@@ -255,7 +257,8 @@ namespace Blockiverse.UI
             pointer = Host?.PointerSource;
             if (pointer != null) pointer.AimFeedback += OnAimFeedback;
             feedback = FindRigComponent<SurvivalFeedbackBridge>();
-            if (feedback != null) feedback.ToastRequested += ShowRest;
+            if (feedback != null) feedback.ToastRequested += ShowSubtitle;
+            GameTextTable.Ready += RefreshSubtitle;
             vitals = FindNetworkComponent<SurvivalVitalsRuntime>();
             if (vitals != null) vitals.VitalWarningRaised += Warn;
             subscribedSync = FindNetworkComponent<MultiplayerSurvivalSync>();
@@ -277,6 +280,20 @@ namespace Blockiverse.UI
                 ShowTimedStatus(recorded ? UiText.Get("ui.aim.recorded", ("name", name)) : name, StatusSeverity.Info);
             }
             else ShowTimedStatus(AimText.Reason(aim), StatusSeverity.Refused);
+        }
+
+        void ShowSubtitle(string message)
+        {
+            ShowRest(message);
+            if (pendingText == message && activeSeverity == StatusSeverity.Info)
+                pendingSubtitleKey = feedback.LastToastKey;
+        }
+
+        void RefreshSubtitle(UnityEngine.Localization.Locale _)
+        {
+            if (pendingSubtitleKey == null || statusVisibleUntil <= Time.unscaledTime) return;
+            pendingText = UiText.Get(pendingSubtitleKey);
+            ApplyDisplay();
         }
 
         void ShowRest(string message) => ShowTimedStatus(message, StatusSeverity.Info);
@@ -311,7 +328,8 @@ namespace Blockiverse.UI
         {
             if (pointer != null) pointer.AimFeedback -= OnAimFeedback;
             pointer = null;
-            if (feedback != null) feedback.ToastRequested -= ShowRest;
+            if (feedback != null) feedback.ToastRequested -= ShowSubtitle;
+            GameTextTable.Ready -= RefreshSubtitle;
             feedback = null;
             if (vitals != null) vitals.VitalWarningRaised -= Warn;
             vitals = null;

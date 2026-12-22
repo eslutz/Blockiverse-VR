@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
+using Blockiverse.Core;
 using UnityEngine.Localization.Tables;
 
 namespace Blockiverse.UI.Toolkit
@@ -21,15 +20,10 @@ namespace Blockiverse.UI.Toolkit
     //    port 8080 must never render as "8,080".
     public static class UiText
     {
-        const string TableName = "UI";
-
-        static StringTable cachedTable;
-        static bool localeHookInstalled;
-
         public static string Get(string key)
         {
-            StringTableEntry entry = ResolveEntry(key);
-            return entry?.Value ?? key;
+            StringTableEntry entry = GameTextTable.Entry(key);
+            return entry?.Value ?? GameTextTable.Fallback(key);
         }
 
         // TRANSITIONAL (dies at the uGUI cutover): positional formatting over the migrated
@@ -40,20 +34,20 @@ namespace Blockiverse.UI.Toolkit
         // identifiers must be pre-stringified invariant by the caller, same as everywhere.
         public static string Format(string key, params object[] args)
         {
-            StringTableEntry entry = ResolveEntry(key);
+            StringTableEntry entry = GameTextTable.Entry(key);
 
             if (entry == null)
-                return key;
+                return GameTextTable.Fallback(key);
 
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, entry.Value, args);
         }
 
         public static string Get(string key, params (string name, object value)[] args)
         {
-            StringTableEntry entry = ResolveEntry(key);
+            StringTableEntry entry = GameTextTable.Entry(key);
 
             if (entry == null)
-                return key;
+                return GameTextTable.Fallback(key);
 
             var named = new Dictionary<string, object>(args.Length, StringComparer.Ordinal);
 
@@ -64,39 +58,6 @@ namespace Blockiverse.UI.Toolkit
             // the entry's own locale; migrated Smart-off entries would ignore the dictionary,
             // which is why new-screen entries must be authored Smart.
             return entry.GetLocalizedString(new object[] { named });
-        }
-
-        static StringTableEntry ResolveEntry(string key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return null;
-
-            if (cachedTable == null)
-            {
-                // Spike findings (pinned by the LocalizationSpike tests): initialization must be
-                // forced, and the locale must be passed explicitly — no selection pass runs
-                // outside Play mode.
-                LocalizationSettings.InitializationOperation.WaitForCompletion();
-
-                Locale locale = LocalizationSettings.SelectedLocale
-                    ?? LocalizationSettings.ProjectLocale
-                    ?? LocalizationSettings.AvailableLocales.GetLocale("en");
-
-                if (locale == null)
-                    return null;
-
-                cachedTable = LocalizationSettings.StringDatabase
-                    .GetTableAsync(TableName, locale)
-                    .WaitForCompletion();
-
-                if (!localeHookInstalled)
-                {
-                    LocalizationSettings.SelectedLocaleChanged += _ => cachedTable = null;
-                    localeHookInstalled = true;
-                }
-            }
-
-            return cachedTable?.GetEntry(key);
         }
     }
 }
