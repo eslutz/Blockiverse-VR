@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Blockiverse.Voxel;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -111,6 +112,8 @@ namespace Blockiverse.Networking
         BlockiverseServerAuthGate authGate;
         const byte LeftTracked = 1, RightTracked = 2;
         byte remoteTrackedHands;
+        float remoteBodyHeight;
+        CharacterController localBody;
         int requestedToolSlot = -1;
         bool requestedToolLeft;
         int lastSentToolSlot = int.MinValue;
@@ -191,6 +194,7 @@ namespace Blockiverse.Networking
             poseRate.Clear();
             requestedToolSlot = -1;
             remoteTrackedHands = 0;
+            remoteBodyHeight = 0f;
             lastSentToolSlot = int.MinValue;
             if (authGate != null)
                 authGate.ClientAuthorized += SendEquipmentTo;
@@ -417,7 +421,9 @@ namespace Blockiverse.Networking
             byte hands = 0;
             if (IsControllerTracked(leftHandTrackingSource)) hands |= LeftTracked;
             if (IsControllerTracked(rightHandTrackingSource)) hands |= RightTracked;
-            SubmitAvatarPoseRpc(pose, hands);
+            if (rootTrackingSource != null && (localBody == null || localBody.transform != rootTrackingSource))
+                localBody = rootTrackingSource.GetComponent<CharacterController>();
+            SubmitAvatarPoseRpc(pose, hands, localBody != null ? localBody.height : PlayerCapsule.StandingHeight);
         }
 
         uint AllocatePoseSequence()
@@ -438,9 +444,11 @@ namespace Blockiverse.Networking
         // InvokePermission.Owner preserves the old [ServerRpc] default (which required
         // ownership): only the player this rig belongs to may publish its pose.
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void SubmitAvatarPoseRpc(AvatarPose pose, byte trackedHands)
+        void SubmitAvatarPoseRpc(AvatarPose pose, byte trackedHands, float bodyHeight)
         {
-            if (trackedHands > (LeftTracked | RightTracked) || !CanShareAvatarWith(OwnerClientId) ||
+            if (!float.IsFinite(bodyHeight) || bodyHeight < PlayerCapsule.Radius * 2f ||
+                bodyHeight > PlayerCapsule.MaximumHeight ||
+                trackedHands > (LeftTracked | RightTracked) || !CanShareAvatarWith(OwnerClientId) ||
                 pose.Sequence == 0 || !pose.IsUsable ||
                 !poseRate.TryConsume(OwnerClientId, PoseTimeSeconds))
                 return;
@@ -450,6 +458,7 @@ namespace Blockiverse.Networking
             if (!IsOwner && !TryApplyRemotePose(pose))
                 return;
             remoteTrackedHands = trackedHands;
+            remoteBodyHeight = bodyHeight;
             foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
             {
                 if (clientId == NetworkManager.ServerClientId || clientId == OwnerClientId ||
@@ -548,6 +557,30 @@ namespace Blockiverse.Networking
             head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
             hand = pose.RootPosition + pose.RootRotation * (left ? pose.LeftHandLocalPosition : pose.RightHandLocalPosition);
             return true;
+        }
+
+        public static PlayerCapsule LocalCapsule(Vector3 head, CharacterController body, bool crouching)
+        {
+            // Head-only rigs (including the desktop simulator) have no XR body.
+            float height = body != null ? body.height :
+                crouching ? PlayerCapsule.CrouchHeight : PlayerCapsule.StandingHeight;
+            float feet = body != null ? body.transform.TransformPoint(body.center).y - height * .5f :
+                head.y - height + .1f;
+            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet));
+        }
+
+        internal bool RemoteBodyOccupies(BlockPosition cell, bool crouching)
+        {
+            // Protect the last accepted pose even while packets are delayed. Rendering
+            // interpolates, and a placement request must never shrink this body.
+            if (!hasRemotePose)
+                return false;
+            AvatarPose pose = targetRemotePose;
+            Vector3 head = pose.RootPosition + pose.RootRotation * pose.HeadLocalPosition;
+            float feet = pose.RootPosition.y;
+            float height = remoteBodyHeight > 0f ? remoteBodyHeight :
+                crouching ? PlayerCapsule.CrouchHeight : PlayerCapsule.StandingHeight;
+            return new PlayerCapsule(head.x, feet, head.z, Mathf.Max(height, head.y - feet)).Intersects(cell);
         }
 
         public static bool TryResolvePlayerHeadWorldPosition(NetworkObject playerObject, out Vector3 position)

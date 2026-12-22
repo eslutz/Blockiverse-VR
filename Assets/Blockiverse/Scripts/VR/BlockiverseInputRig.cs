@@ -1053,7 +1053,7 @@ namespace Blockiverse.VR
             return (LayerMask)(GetVoxelTargetingLayerMask().value | passableMask);
         }
 
-        public const float BodyRadiusMeters = 0.3f;
+        public const float BodyRadiusMeters = Blockiverse.Voxel.PlayerCapsule.Radius;
 
         public static void ConfigureCharacterController(CharacterController controller)
         {

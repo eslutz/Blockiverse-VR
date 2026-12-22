@@ -1281,6 +1281,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
             MultiplayerChunkAuthoritySync clientSync = ConfigureChunkSync(clientSession, clientWorldManager);
             MultiplayerChunkAuthoritySync observerSync = ConfigureChunkSync(observerClientSession, observerWorldManager);
             MultiplayerChunkAuthoritySync lateJoinSync = ConfigureChunkSync(lateJoinClientSession, lateJoinWorldManager);
+            MultiplayerSurvivalSync clientPlayer = ConfigureSurvivalSync(clientSession, clientSync, clientWorldManager);
+            clientWorldManager.SetGameMode(WorldGameMode.Survival);
             var editPosition = new BlockPosition(2, 2, 2);
             var stalePosition = new BlockPosition(3, 2, 2);
             var postLateJoinPosition = new BlockPosition(4, 2, 2);
@@ -1322,6 +1324,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
                       observerWorldManager.World.Seed == hostWorldManager.World.Seed &&
                       observerWorldManager.World.GetBlock(stalePosition) == BlockRegistry.LooseLoam,
                 "Connected clients did not replace local generation with the host-owned world snapshot.");
+            Assert.That(clientPlayer.CurrentMode, Is.EqualTo(PlayerModeState.Creative));
+            Assert.That(clientPlayer.CanUseCreativeMode, Is.True);
+            Assert.That(clientPlayer.ToggleMode(), Is.False, "Joining a Creative world is not a voluntary mode change.");
             yield return WaitForTrackedGuest(hostSession, clientSession);
 
             BlockMutationResult requestResult = clientSync.TrySubmitMutation(
@@ -3715,6 +3720,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 Assert.That(hostInventory.GetSlot(0).Count, Is.EqualTo(3));
 
                 survivalSync.ConfigureLocalCrouchStateProvider(() => true);
+                // A crouch flag alone cannot free the voxel still containing the head.
+                AssertRejectedLocalCommand(survivalSync.TrySubmitPlace(headPosition, out bool transitioning, equippedSlotIndex: 0),
+                    transitioning, SurvivalCommandFailureReason.PlacementRejected);
+                cameraObject.transform.position = new Vector3(3.5f, 4.8f, 3.5f);
                 SurvivalCommandResult crouchingHead = survivalSync.TrySubmitPlace(headPosition, out bool crouchingHeadSent, equippedSlotIndex: 0);
 
                 AssertAcceptedLocalCommand(crouchingHead, crouchingHeadSent);

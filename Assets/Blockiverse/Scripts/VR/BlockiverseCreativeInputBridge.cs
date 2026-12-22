@@ -238,11 +238,8 @@ namespace Blockiverse.VR
             if (head == null)
                 return false;
 
-            BlockPosition headPosition = CreativeInteractionController.ToBlockPosition(head.position);
-            return CreativeInteractionController.IsPlayerOccupyingBlock(
-                targetPosition,
-                headPosition,
-                inputRig != null && inputRig.CrouchActive);
+            return BlockiverseNetworkAvatarRig.LocalCapsule(head.position,
+                inputRig.CharacterController, IsCrouching()).Intersects(targetPosition);
         }
 
         // The current interaction mode for this player (resolved from the survival sync).

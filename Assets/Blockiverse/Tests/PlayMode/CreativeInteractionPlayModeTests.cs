@@ -284,8 +284,7 @@ namespace Blockiverse.Tests.PlayMode
                     hotbar,
                     null,
                     null);
-                controller.ConfigurePlayerOccupancy(position =>
-                    CreativeInteractionController.IsPlayerOccupyingBlock(position, new BlockPosition(1, 2, 1), crouching: false));
+                controller.ConfigurePlayerOccupancy(new PlayerCapsule(1.5f, 1f, 1.5f, 1.8f).Intersects);
 
                 Assert.That(controller.TryPlaceBlock(new BlockPosition(3, 1, 1), Vector3.right), Is.False);
                 Assert.That(controller.TryPlaceBlock(new BlockPosition(1, 0, 1), Vector3.up), Is.False);
@@ -295,6 +294,20 @@ namespace Blockiverse.Tests.PlayMode
                 Object.DestroyImmediate(controllerObject);
                 Object.DestroyImmediate(hotbarObject);
             }
+        }
+
+        [Test]
+        public void CapsuleProtectsPartialCellsWithoutBlockingClearCornersOrSupportingFloor()
+        {
+            var body = new PlayerCapsule(-.25f, 0f, .25f, 2.1f);
+            Assert.That(body.Intersects(new BlockPosition(0, 0, 0)), Is.True, "side overlap");
+            Assert.That(body.Intersects(new BlockPosition(0, 0, -1)), Is.False, "clear diagonal");
+            Assert.That(body.Intersects(new BlockPosition(-1, 2, 0)), Is.True, "tall eye");
+            Assert.That(body.Intersects(new BlockPosition(-1, -1, 0)), Is.False, "support");
+            Assert.That(body.Intersects(new BlockPosition(0, 2, 0)), Is.False, "rounded top");
+            var crouched = new PlayerCapsule(.5f, 0f, .5f, .9f);
+            Assert.That(crouched.Intersects(new BlockPosition(0, 0, 0)), Is.True);
+            Assert.That(crouched.Intersects(new BlockPosition(0, 1, 0)), Is.False);
         }
 
         [Test]
@@ -312,16 +325,13 @@ namespace Blockiverse.Tests.PlayMode
                 CreativeInteractionController controller = controllerObject.AddComponent<CreativeInteractionController>();
                 controller.Configure(world, BlockRegistry.CreateDefault(), hotbar, null, null);
 
-                BlockPosition playerHead = new(1, 2, 1);
-                controller.ConfigurePlayerOccupancy(position =>
-                    CreativeInteractionController.IsPlayerOccupyingBlock(position, playerHead, crouching: false));
+                controller.ConfigurePlayerOccupancy(new PlayerCapsule(1.5f, 1f, 1.5f, 1.8f).Intersects);
 
                 Assert.That(controller.CanPlaceBlock(new BlockPosition(1, 1, 1)), Is.False);
                 Assert.That(controller.CanPlaceBlock(new BlockPosition(1, 2, 1)), Is.False);
                 Assert.That(controller.CanPlaceBlock(new BlockPosition(2, 1, 1)), Is.True);
 
-                controller.ConfigurePlayerOccupancy(position =>
-                    CreativeInteractionController.IsPlayerOccupyingBlock(position, playerHead, crouching: true));
+                controller.ConfigurePlayerOccupancy(new PlayerCapsule(1.5f, 1f, 1.5f, .9f).Intersects);
 
                 Assert.That(controller.CanPlaceBlock(new BlockPosition(1, 1, 1)), Is.False);
                 Assert.That(controller.CanPlaceBlock(new BlockPosition(1, 2, 1)), Is.True);

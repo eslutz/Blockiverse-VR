@@ -16,14 +16,14 @@ namespace Blockiverse.VR
     {
         // Slightly under two blocks so the capsule clears a two-block opening with the skin
         // width and floating-point slack the CharacterController needs.
-        public const float DefaultStandingCapsuleHeight = 1.8f;
+        public const float DefaultStandingCapsuleHeight = Blockiverse.Voxel.PlayerCapsule.StandingHeight;
 
         // Slightly under one block so crouching clears a one-block opening.
-        public const float DefaultCrouchCapsuleHeight = 0.9f;
+        public const float DefaultCrouchCapsuleHeight = Blockiverse.Voxel.PlayerCapsule.CrouchHeight;
 
         // Guards against a degenerate capsule if tracking reports a nonsense camera height.
         public const float MinTrackedCapsuleHeight = 0.4f;
-        public const float MaxTrackedCapsuleHeight = 2.4f;
+        public const float MaxTrackedCapsuleHeight = Blockiverse.Voxel.PlayerCapsule.MaximumHeight;
 
         [SerializeField] float standingCapsuleHeight = DefaultStandingCapsuleHeight;
         [SerializeField] float crouchCapsuleHeight = DefaultCrouchCapsuleHeight;
