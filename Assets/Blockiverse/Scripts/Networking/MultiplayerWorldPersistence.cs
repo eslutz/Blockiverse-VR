@@ -140,6 +140,10 @@ namespace Blockiverse.Networking
 
         bool RestoreSavedWorldBeforeHostStart(out string failureReason)
         {
+            // A previous session may have detached during an asynchronous save.
+            // Never load that slot until the last committed snapshot is available.
+            WaitForAutoSave();
+            lastAutoSaveTime = Time.unscaledTime;
             CanCreateFreshLanWorld = false;
             failureReason = string.Empty;
             LastHostLoadAttempted = false;
@@ -476,10 +480,11 @@ namespace Blockiverse.Networking
             if (!ShouldStartHostAutoSave(session != null, subscribed, Time.unscaledTime, lastAutoSaveTime))
                 return;
 
-            lastAutoSaveTime = Time.unscaledTime;
-
-            if (session.NetworkManager == null || !session.NetworkManager.IsListening)
+            if (session.NetworkManager == null || !session.NetworkManager.IsListening ||
+                session.NetworkManager.ShutdownInProgress || !session.NetworkManager.IsServer)
                 return;
+
+            lastAutoSaveTime = Time.unscaledTime;
 
             if (!ResolveAuthorityBoundary().CanSaveMultiplayerWorld || worldManager == null || worldManager.World == null)
                 return;
@@ -571,6 +576,7 @@ namespace Blockiverse.Networking
             WaitForAutoSave();
 
             new WorldSaveService().Save(CaptureCurrentMultiplayerWorldSnapshot(path));
+            lastAutoSaveTime = Time.unscaledTime;
         }
 
         WorldSaveService.WorldSaveSnapshot CaptureCurrentMultiplayerWorldSnapshot(string path)
@@ -732,12 +738,14 @@ namespace Blockiverse.Networking
 
         void Unsubscribe()
         {
-            if (!subscribed || session == null)
-                return;
-
+            // Both Configure and OnDisable release the current save path. The writer
+            // only touches immutable snapshots, so it can finish without another frame.
+            WaitForAutoSave();
+            if (!subscribed) return;
+            subscribed = false;
+            if (session == null) return;
             session.HostStartPreparing -= RestoreSavedWorldBeforeHostStart;
             session.HostShutdownPreparing -= SaveWorldBeforeHostShutdown;
-            subscribed = false;
         }
 
         static bool TryResolveTrustedSavePath(string candidate, out string fullPath)

@@ -67,8 +67,12 @@ namespace Blockiverse.Tests.Networking.PlayMode
             var owner = GetPlayerObject(guest.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var copy = GetPlayerObject(host.NetworkManager, id).GetComponent<BlockiverseNetworkAvatarRig>();
             var origin = CreateTrackingSource("Swing tracking", new Vector3(12, 11, 12), Quaternion.identity);
+            float previousFrame = Time.captureDeltaTime;
             try
             {
+                // Step the pose stream at its production cadence. A slow editor frame can
+                // exceed the host's 250 ms freshness budget even over local loopback.
+                Time.captureDeltaTime = 1f / 30f;
                 var eye = BindSwingHands(client, origin.transform, out var left, out var right);
                 yield return WaitFor(() => host.TryResolvePlayerHeadWorldPosition(id, out var head) &&
                     IsClose(head, eye.position), "Missing tracked guest head.");
@@ -86,7 +90,8 @@ namespace Blockiverse.Tests.Networking.PlayMode
                         SwingPoint + Vector3.back * .12f, Vector3.back, group);
                     yield return WaitFor(() => progress.Count > count, "Missing swing reply at " + now);
                     Assert.That(progress[count], Is.EqualTo((SwingLog, group, earned, earned == 0 ? 0 : 256)),
-                        "Unexpected work at " + now);
+                        $"Unexpected work at {now}. Pose age {Time.unscaledTime - copy.LastRemotePoseTime:F3}s, " +
+                        $"guest {client.EquippedItem}, host {inventory.GetSlot(0)}, left {useLeft}.");
                 }
 
                 yield return Hit(false, 64);
@@ -109,7 +114,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
                 yield return Hit(false, 64);
                 left.IsTracked = true;
                 owner.enabled = false;
-                yield return WaitFor(() => copy.IsPoseStale, "Old pose never expired.");
+                yield return WaitFor(() => copy.IsPoseStale, "Old pose never expired.", timeoutSeconds: 30f);
                 yield return Hit(false, 0);
                 owner.enabled = true;
                 yield return WaitFor(() => copy.HasFreshRemotePose, "Pose did not resume.");
@@ -139,6 +144,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
             finally
             {
+                Time.captureDeltaTime = previousFrame;
                 Object.Destroy(origin);
             }
         }
