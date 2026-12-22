@@ -101,6 +101,8 @@ The adjacent standing cell stays available to the occupant. A single byte record
 
 At night a player can use a free bed. Each client has one claim. Living, fully joined Survival players count, including a playing host and idle players. Loading players, the dedicated server process and those awaiting respawn do not count. A disconnect releases the claim. Once everyone is sleeping the host advances up to 96 ordinary world ticks at a time, waits for the other peers to replay the range and confirms the clock and weather at the end. Standing, taking damage, losing a bed, flooding or another active player joining stops further advances until the conditions hold again. Only check-in with Owen changes the inn respawn preference.
 
+An active attack warning or a hostile in position to strike a vulnerable target prevents sleep. During acceleration the host checks again after every four-tick population decision, including the batch endpoint. A threat wakes the whole group. The peers acknowledge only the ticks actually elapsed. The host keeps time stopped until those acknowledgements or their timeout, then the full attack warning runs at ordinary speed. Repeated attempts to use the bed cannot extend an active warning. Protocol 11 uses state 4 in the existing 41-byte `Blockiverse.Rest.State` message for a threatened sleeper.
+
 ### Workshops and supplies
 
 The [furnishing pass](../../Assets/Blockiverse/Scripts/WorldGen/SettlementFurnishings.cs) adds equipment and sleeping porches to fresh Survival worlds as tracked edits. Saves and late joiners replay those edits. Removing a station leaves a vacancy. Replacing it at the same post reopens the job. A resident has to reach a free side of the station before starting work.

@@ -28,6 +28,7 @@ namespace Blockiverse.Networking
         VoxelWorld populationWorld;
         NpcSimulation population;
         long populationTick = -1;
+        int observationFrame = -1;
         NpcProfile journal;
         long nextPredictedStrike;
 
@@ -61,6 +62,7 @@ namespace Blockiverse.Networking
             previousHead.Clear();
             wetWicks.Clear();
             populationTick = lastNpcSnapshot = -1;
+            observationFrame = -1;
             journal = null;
             SurveyPoint = default;
             populationWorld = worldManager?.World;
@@ -183,8 +185,14 @@ namespace Blockiverse.Networking
             if (IsActiveClientOnly() || context.Sites == null) return;
             if (populationWorld != context.World || population == null) RestorePopulation(null);
             var clock = context.WorldTimeClock;
-            if (population == null || clock == null || clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return;
-            populationTick = clock.TotalElapsedTicks;
+            if (population == null || clock == null ||
+                populationTick >= 0 && clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return;
+            if (AdvancePopulation(clock)) PublishPopulation();
+        }
+
+        void ObservePopulation()
+        {
+            observationFrame = Time.frameCount;
             npcPlayers.Clear();
             populationClients.Clear();
             unobservedClients.Clear();
@@ -196,15 +204,24 @@ namespace Blockiverse.Networking
                     if ((id != manager.LocalClientId || manager.IsHost) && CanShareInventoryWith(id)) ObserveClient(id);
             }
             else if (!BlockiverseRuntimeState.InTitleWorld) ObserveClient(ResolveLocalClientId());
+        }
 
-            var weather = context.GetWeatherSyncState().State;
+        // The host observes the rigs once per frame. Accelerated ticks can run
+        // several decisions against those poses before publishing one sample.
+        bool AdvancePopulation(WorldTimeClock clock)
+        {
+            if (observationFrame != Time.frameCount) ObservePopulation();
+            populationTick = clock.TotalElapsedTicks;
+            var weather = worldManager.GetWeatherSyncState().State;
             population.Wet = weather is WorldGen.WeatherState.LightRain or WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm;
             population.Storm = weather is WorldGen.WeatherState.HeavyRain or WorldGen.WeatherState.Thunderstorm or
                 WorldGen.WeatherState.HeavySnow or WorldGen.WeatherState.Blizzard;
-            bool advanced;
             using (AdvanceMarker.Auto())
-                advanced = population.Advance(populationTick, clock.NormalizedTime, npcPlayers);
-            if (!advanced) return;
+                return population.Advance(populationTick, clock.NormalizedTime, npcPlayers);
+        }
+
+        void PublishPopulation()
+        {
             using var publishing = PublishMarker.Auto();
             for (int i = 0; i < npcPlayers.Count; i++)
             {

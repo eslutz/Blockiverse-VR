@@ -260,6 +260,45 @@ namespace Blockiverse.Tests.EditMode
 
         static readonly BlockPosition FlatSpawn = new(8, 1, 8);
 
+        [TestCase(1, 0)]    // Attack already imminent at bedtime.
+        [TestCase(8, 0)]    // A stalker closes the distance during the batch.
+        [TestCase(1, 40)]   // Entry protection expires before dawn.
+        public void SleepStopsBeforeAWarningCanBeSkipped(int distance, int protection)
+        {
+            var feet = new BlockPosition(4, 1, 4);
+            var sim = Sim(Flat(32), KateSpawn, .75f, Actor(NpcKind.Veilpaw, Offset(feet, 0, 0, distance)));
+            var players = At(feet);
+            sim.Profile(Key).safeUntil = protection;
+            int hits = 0;
+            sim.Damage += (_, _) => hits++;
+            int tick = 0;
+            sim.Advance(tick, .75f, players);
+            while (tick < 96 && !sim.SleepThreatened())
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(sim.SleepThreatened(), Is.True);
+            Assert.That(tick, distance == 1 && protection == 0 ? Is.Zero : Is.Positive);
+            Assert.That(hits, Is.Zero);
+            int wake = tick;
+            while (tick < wake + NpcCatalog.AttackWarning - NpcSimulation.Period)
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(hits, Is.Zero, "Every tick of the warning must run at ordinary speed.");
+            for (int n = 0; n < 3 && hits == 0; n++)
+                sim.Advance(tick += NpcSimulation.Period, .75f, players);
+            Assert.That(hits, Is.EqualTo(1), "Waking must not grant immunity.");
+        }
+
+        [Test]
+        public void HostilesOutsideASanctuaryDoNotInterruptProtectedSleep()
+        {
+            var sim = Sim(Flat(32), KateSpawn, .75f, Actor(NpcKind.Veilpaw, Offset(KateSpawn, 9, 0, 0)));
+            var players = At(Offset(KateSpawn, 8, 0, 0));
+            for (int tick = 0; tick <= 96; tick += NpcSimulation.Period)
+            {
+                sim.Advance(tick, .75f, players);
+                Assert.That(sim.SleepThreatened(), Is.False);
+            }
+        }
+
         [TestCase(9, 0, true)]
         [TestCase(7, 6, true)]
         [TestCase(8, 4, false)]

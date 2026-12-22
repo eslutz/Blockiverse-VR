@@ -33,6 +33,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, Claim> resting = new();
         readonly HashSet<ulong> readyToRest = new(), awaitingSleepAck = new(), respawning = new();
         readonly List<ulong> restScratch = new();
+        readonly HashSet<ulong> threatenedSleepers = new();
         long sentThrough;
         bool restDirty, announcedReady;
         double ackDeadline, peerDeadline;
@@ -63,6 +64,7 @@ namespace Blockiverse.Networking
             lastActive = lastSleeping = 0;
             sentThrough = 0;
             resting.Clear();
+            threatenedSleepers.Clear();
             readyToRest.Clear();
             awaitingSleepAck.Clear();
             respawning.Clear();
@@ -132,6 +134,11 @@ namespace Blockiverse.Networking
                     PublishRest(id, rejected: true);
                     return false;
                 }
+                if (claim.Sleeping && population?.SleepThreatened() == true)
+                {
+                    PublishRest(id, threatened: true);
+                    return false;
+                }
                 resting[id] = claim;
             }
             else
@@ -169,13 +176,29 @@ namespace Blockiverse.Networking
             (id == ResolveLocalClientId() || readyToRest.Contains(id));
 
         Func<bool> continueSleep;
+        bool SleepDecision(WorldTimeClock clock)
+        {
+            if (population == null || populationWorld != worldManager.World || populationTick < 0 ||
+                clock.TotalElapsedTicks < populationTick + NpcSimulation.Period) return true;
+            return !AdvancePopulation(clock) || !population.SleepThreatened();
+        }
+
         bool StillSleeping()
         {
             if (restDirty || worldManager == null || worldManager.World == null) return false;
             foreach (var entry in resting.Values)
                 if (entry.Sleeping && !RestPlace.Usable(worldManager.World, entry.Place, true))
                     return false;
-            return true;
+            return SleepDecision(worldManager.WorldTimeClock);
+        }
+
+        void WakeForThreat()
+        {
+            foreach (var pair in resting)
+                if (pair.Value.Sleeping) threatenedSleepers.Add(pair.Key);
+            foreach (var id in threatenedSleepers) resting.Remove(id);
+            lastSleeping = 0;
+            restDirty = true;
         }
 
         void UpdateRest()
@@ -201,6 +224,7 @@ namespace Blockiverse.Networking
             bool hosting = CanProcessHostRequests();
             bool day = WorldTimeClock.IsDay(clock.NormalizedTime);
             restScratch.Clear();
+            threatenedSleepers.Clear();
             int sleeping = 0;
             foreach (var pair in resting)
             {
@@ -227,7 +251,8 @@ namespace Blockiverse.Networking
             restDirty |= sleeping != lastSleeping || active != lastActive;
             lastSleeping = sleeping;
             lastActive = active;
-            bool consensus = sleeping > 0 && active == sleeping && clock.TimeScale > 0 && !day;
+            if (sleeping > 0 && population?.SleepThreatened() == true) WakeForThreat();
+            bool consensus = lastSleeping > 0 && active == lastSleeping && clock.TimeScale > 0 && !day;
             if (awaitingSleepAck.Count > 0 && HostCommandTimeSeconds > ackDeadline)
             {
                 resting.Clear();
@@ -247,19 +272,30 @@ namespace Blockiverse.Networking
             {
                 clock.Sleeping = true;
                 restDirty = false;
+                long sample = populationTick;
                 clock.AdvanceSleep(SleepBatch, stillSleeping: continueSleep ??= StillSleeping);
+                // The callback precedes a tick. Include a decision due on the
+                // final tick too. The clock stays frozen through range ACKs,
+                // so a fresh telegraph keeps its full normal-time duration.
+                SleepDecision(clock);
+                if (populationTick != sample)
+                {
+                    if (population.SleepThreatened()) WakeForThreat();
+                    PublishPopulation();
+                }
                 sentThrough = clock.TotalElapsedTicks;
                 ackDeadline = HostCommandTimeSeconds + 5;
             }
             if (!batch && !restDirty) return;
             if (!batch) restDirty = false;
-            if (!hosting || net.IsHost) PublishRest(ResolveLocalClientId());
+            ulong local = ResolveLocalClientId();
+            if (!hosting || net.IsHost) PublishRest(local, threatened: threatenedSleepers.Contains(local));
             if (!hosting) return;
             foreach (ulong id in net.ConnectedClientsIds)
             {
                 if (id == net.LocalClientId || !CanShareInventoryWith(id) || !readyToRest.Contains(id)) continue;
                 if (batch) awaitingSleepAck.Add(id);
-                PublishRest(id, first: batch ? first : -1);
+                PublishRest(id, first: batch ? first : -1, threatened: threatenedSleepers.Contains(id));
             }
             if (!clock.Sleeping && sentThrough > 0)
             {
@@ -268,10 +304,10 @@ namespace Blockiverse.Networking
             }
         }
 
-        void PublishRest(ulong id, bool rejected = false, long first = -1)
+        void PublishRest(ulong id, bool rejected = false, long first = -1, bool threatened = false)
         {
             bool used = resting.TryGetValue(id, out var c);
-            byte state = (byte)(rejected ? 3 : !used ? 0 : c.Sleeping ? 2 : 1);
+            byte state = (byte)(threatened ? 4 : rejected ? 3 : !used ? 0 : c.Sleeping ? 2 : 1);
             if (id == ResolveLocalClientId())
             {
                 ApplyLocalRest(state, c.Place, lastSleeping, lastActive);
@@ -303,7 +339,7 @@ namespace Blockiverse.Networking
             r.ReadValueSafe(out long first);
             r.ReadValueSafe(out long end);
             var clock = worldManager.WorldTimeClock;
-            if (worldManager.World.Seed != seed || state > 3 || clock == null) return;
+            if (worldManager.World.Seed != seed || state > 4 || clock == null) return;
             ApplyLocalRest(state, new BlockPosition(x, y, z), count, active);
             if (first < 0) { clock.Sleeping = false; return; }
             if (end <= first || end - first > SleepBatch || first > clock.TotalElapsedTicks + SleepBatch) return;
@@ -316,6 +352,12 @@ namespace Blockiverse.Networking
         int shownSleep, shownActive;
         void ApplyLocalRest(byte state, BlockPosition p, int count, int active)
         {
+            if (state == 4)
+            {
+                RestRequestFinished?.Invoke(false);
+                RestFeedback?.Invoke("A hostile is nearby. Find safety before sleeping.");
+                state = 0;
+            }
             if (state is 1 or 2 or 3) RestRequestFinished?.Invoke(state != 3);
             if (state == 3) { RestFeedback?.Invoke("Use a free seat or a clear bed at night within reach."); return; }
             bool changed = LocalResting != (state > 0) || count != shownSleep || active != shownActive;
