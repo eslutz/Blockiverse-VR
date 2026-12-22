@@ -28,7 +28,7 @@ namespace Blockiverse.Npc
         IReadOnlyList<NpcPlayer> players = Array.Empty<NpcPlayer>();
         int nextId = 1, day, searches;
         const int MaxSearches = 14;
-        bool searchRefused;
+        NpcActor firstDeferred;
         long now, nextSpawn, nextUpdate;
         float phase;
         bool populated;
@@ -335,8 +335,15 @@ namespace Blockiverse.Npc
                 }
                 Hunt(a);
             }
-            for (int i = actors.Count - 1; i >= 0; i--)
+            // Rotate only after a saturated tick. Remember the actor rather
+            // than an index because spawns and removals can change the order.
+            int first = firstDeferred == null ? -1 : actors.IndexOf(firstDeferred);
+            if (first < 0) first = actors.Count - 1;
+            firstDeferred = null;
+            for (int turn = 0, count = actors.Count; turn < count; turn++)
             {
+                int i = first - turn;
+                if (i < 0) i += actors.Count;
                 var a = actors[i];
                 if (a.kind.Hostile() || now < a.nextDecision) continue;
                 // ADR 0013: frozen while its frontier column is not loaded; nothing to stand on.
@@ -480,11 +487,14 @@ namespace Blockiverse.Npc
 
         bool Relocate(NpcActor a, BlockPosition at, int radius)
         {
-            // In view, prefer a cell a body could plausibly reach: up one, a short
-            // fall, or a neighbour one or two real steps away. Only an unseen actor
-            // may jump to any floor in the box.
-            if ((!NearAny(at, NpcCatalog.UnseenRadius) || !nav.FindConnectedFloor(at, out var p, occupied)) &&
-                !nav.FindFloor(at, radius, out p, occupied)) return false;
+            // An enclosed resident stays put until the player repairs the
+            // floor or opens a route. Check the actual landing cell too.
+            BlockPosition p;
+            if (a.Feet != at || !nav.FindConnectedFloor(a.Feet, out p, occupied))
+            {
+                if (NearAny(a.Feet, NpcCatalog.UnseenRadius) || !nav.FindFloor(at, radius, out p, occupied) ||
+                    !OutsideEveryView(p)) return false;
+            }
             a.furniture = 0;
             occupied.Remove(a.Feet);
             a.Feet = p;
@@ -514,11 +524,14 @@ namespace Blockiverse.Npc
             return true;
         }
 
-        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false)
+        bool Move(NpcActor a, BlockPosition goal, NpcAction action, int duration, bool escape = false, bool urgent = false) =>
+            TryMove(a, goal, action, duration, escape, urgent) == NpcNavigation.RouteResult.Step;
+
+        NpcNavigation.RouteResult TryMove(NpcActor a, BlockPosition goal, NpcAction action,
+            int duration, bool escape = false, bool urgent = false)
         {
-            searchRefused = false;
-            if (now < a.nextMove || (!escape && a.Feet == goal)) return false;
-            if (escape && ContinueRetreat(a, duration)) return true;
+            if (now < a.nextMove || (!escape && a.Feet == goal)) return NpcNavigation.RouteResult.Waiting;
+            if (escape && ContinueRetreat(a, duration)) return NpcNavigation.RouteResult.Step;
             a.retreat = default;
             // Hostiles have their own cap and always search. Everyone else shares
             // MaxSearches per step, except a person fleeing a threat. A refused
@@ -527,8 +540,9 @@ namespace Blockiverse.Npc
             {
                 if (searches >= MaxSearches)
                 {
-                    searchRefused = true;
-                    return false;
+                    firstDeferred ??= a;
+                    a.nextDecision = now + Period;
+                    return NpcNavigation.RouteResult.Deferred;
                 }
                 searches++;
             }
@@ -543,16 +557,16 @@ namespace Blockiverse.Npc
             {
                 a.stuck++;
                 a.nextMove = now + 8;
-                return false;
+                return NpcNavigation.RouteResult.Obstructed;
             }
             if (a.kind.Hostile() && !escape && LightAt(next) > NpcCatalog.Dark)
             {
                 a.action = NpcAction.Hesitate;
-                return false;
+                return NpcNavigation.RouteResult.Waiting;
             }
             if (escape) a.retreat = nav.Continuation;
             StepTo(a, next, action, duration);
-            return true;
+            return a.Feet == next ? NpcNavigation.RouteResult.Step : NpcNavigation.RouteResult.Obstructed;
         }
 
         void StepTo(NpcActor a, BlockPosition next, NpcAction action, int duration)

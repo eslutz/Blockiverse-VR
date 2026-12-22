@@ -173,7 +173,8 @@ namespace Blockiverse.Npc
                 if (a.kind.Named() && atWork != NpcAction.Warn && Distance2(a.Feet, destination) > 4 &&
                     Commute(a, destination)) return;
                 var next = a.kind.Named() ? RoadWaypoint(a.Feet, destination) : destination;
-                if (Move(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn)) return;
+                var movement = TryMove(a, next, NpcAction.Walk, 10, urgent: atWork == NpcAction.Warn);
+                if (movement is NpcNavigation.RouteResult.Step or NpcNavigation.RouteResult.Deferred) return;
                 if (a.stuck > 3 && nav.FindFloor(destination, 3, out var detour, occupied))
                     Move(a, detour, NpcAction.Walk, 12);
             }
@@ -196,8 +197,7 @@ namespace Blockiverse.Npc
                     break;
                 }
             }
-            a.nextMove = now + (searchRefused ? Period : 20 + a.id % 12);
-            searchRefused = false;
+            a.nextMove = now + 20 + a.id % 12;
         }
 
         // A short local search cannot see a distant bridge around a bend. Aim a

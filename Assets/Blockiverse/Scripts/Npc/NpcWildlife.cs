@@ -54,15 +54,20 @@ namespace Blockiverse.Npc
         // in front of anyone. If no such cell exists it waits where it is.
         void CatchUp(NpcActor pet, NpcPlayer owner)
         {
+            if (pet.separatedSince < 0) pet.separatedSince = now;
+            if (now - pet.separatedSince < 2 * WorldConstants.TicksPerSecond ||
+                NearAny(pet.Feet, 4) || !OutsideEveryView(pet.Feet)) return;
             for (int i = 0; i < 12; i++)
             {
                 uint roll = Roll(9301 + i, pet.id);
                 var probe = Offset(owner.Feet, (int)(roll % 13) - 6, 0, (int)(roll / 13 % 13) - 6);
-                if (!nav.FindConnectedFloor(probe, out var cell, occupied) || !UnseenSpawn(cell, owner, 4)) continue;
+                if (!nav.FindConnectedFloor(probe, out var cell, occupied) || !UnseenSpawn(cell, owner, 4) ||
+                    !nav.Clear(cell, owner.Feet)) continue;
                 occupied.Remove(pet.Feet);
                 pet.Feet = cell;
                 occupied.Add(cell);
                 pet.stuck = 0;
+                pet.separatedSince = -1;
                 pet.action = NpcAction.Follow;
                 return;
             }
@@ -96,12 +101,15 @@ namespace Blockiverse.Npc
                 a.idleUntil = 0;
                 if (Distance2(a.Feet, owner.Feet) > 4)
                 {
-                    if (Move(a, owner.Feet, NpcAction.Follow, 8) && a.stuck <= 3 &&
-                        Distance2(a.Feet, owner.Feet) <= PetLeash * PetLeash) return;
-                    CatchUp(a, owner);
+                    var result = TryMove(a, owner.Feet, NpcAction.Follow, 8);
+                    if (result is NpcNavigation.RouteResult.Deferred or NpcNavigation.RouteResult.Waiting) return;
+                    if (Distance2(a.Feet, owner.Feet) > PetLeash * PetLeash || a.stuck > 3)
+                        CatchUp(a, owner);
+                    else a.separatedSince = -1;
                     return;
                 }
             }
+            a.separatedSince = -1;
             if (!near || a.stay)
             {
                 a.action = NpcAction.Rest;

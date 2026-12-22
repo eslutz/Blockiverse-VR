@@ -128,7 +128,7 @@ namespace Blockiverse.Npc
         }
 
         // Escape from a cell that has become impassable without passing through
-        // walls: the same column first, then neighbours reached by legal steps.
+        // walls: the same column first, then one legal step to a neighbour.
         public bool FindConnectedFloor(BlockPosition from, out BlockPosition cell, HashSet<BlockPosition> occupied = null)
         {
             bool Free(BlockPosition p) => Walkable(p) && (occupied == null || !occupied.Contains(p));
@@ -138,25 +138,10 @@ namespace Blockiverse.Npc
             {
                 cell = Offset(from, 0, -dy, 0);
                 if (Free(cell)) return true;
-                if (!world.Contains(cell) || registry.Get(world.GetBlock(cell)).HasGroundCollider) break;
+                if (!Open(cell) || occupied?.Contains(cell) == true) break;
             }
             for (int i = 0; i < 4; i++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                var side = Offset(from, Dx[i], dy, Dz[i]);
-                if (!world.Contains(side) || !Walkable(side)) continue;
-                if (Free(side))
-                {
-                    cell = side;
-                    return true;
-                }
-                for (int j = 0; j < 4; j++)
-                    if (Step(side, Dx[j], Dz[j], out var next) && next != from && Free(next))
-                    {
-                        cell = next;
-                        return true;
-                    }
-            }
+                if (Step(from, Dx[i], Dz[i], out cell) && Free(cell)) return true;
             cell = default;
             return false;
         }

@@ -66,6 +66,11 @@ namespace Blockiverse.Npc
         {
             if (!world.Contains(at) || occupied.Contains(at) || Distance2(at, player.Feet) > 32 * 32 ||
                 NearAny(at, minimum)) return false;
+            return OutsideEveryView(at);
+        }
+
+        bool OutsideEveryView(BlockPosition at)
+        {
             for (int n = 0; n < players.Count; n++)
             {
                 var p = players[n];
@@ -74,7 +79,8 @@ namespace Blockiverse.Npc
                 // snapshots. Never assume that distant sky is hidden by terrain.
                 int dx = at.X - p.Feet.X, dz = at.Z - p.Feet.Z;
                 float dot = dx * p.ForwardX + dz * p.ForwardZ;
-                if (Distance2(at, p.Feet) <= 48 * 48 && (dot >= 0 || dot * dot < .09f * (dx * dx + dz * dz)))
+                if (Distance2(at, p.Feet) <= NpcCatalog.UnseenRadius * NpcCatalog.UnseenRadius &&
+                    (dot >= 0 || dot * dot < .09f * (dx * dx + dz * dz)))
                     return false;
             }
             return true;

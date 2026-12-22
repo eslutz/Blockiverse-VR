@@ -95,7 +95,7 @@ Residents react to players. A resident turns toward a player within four blocks 
 
 Station work takes time. Each batch needs about 20 seconds (400 ticks) of work at the station, and its materials are spent only when it finishes. The kiln keeps its recipe's firing time. A resident whose station is occupied, missing a fixture or short of supplies walks to it first and waits beside it. Workers return to their rounds.
 
-Grazing, digging, resting and cowering animals keep watching for predators and noise. A following pet that falls more than 24 blocks behind, or is stuck, rejoins its owner from a cell nobody is facing.
+Grazing, digging, resting and cowering animals keep watching for predators and noise. A following pet that falls more than 24 blocks behind or remains physically blocked can rejoin after two seconds of separation. Both its starting cell and landing cell must be outside every observer's view and away from nearby players. A deferred path search earns a retry on the next tick without counting as a blocked step. A resident stranded by a nearby edit waits for a legal step or connected floor, even if a disconnected room is just across a wall.
 
 The adjacent standing cell stays available to the occupant. A single byte records the relative seat or pillow and optional table or shelf. If there is no surface, a clear standing cell can hold the prop. The importer separates each original hand object using the ranges from `python scripts/art/living/grips.py`. Rebuild that index when changing a character's topology. The pooled character returns the same object to the wrist on standing. Personal effects cannot become inventory loot.
 

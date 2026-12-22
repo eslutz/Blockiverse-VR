@@ -260,6 +260,84 @@ namespace Blockiverse.Tests.EditMode
 
         static readonly BlockPosition FlatSpawn = new(8, 1, 8);
 
+        [Test]
+        public void AVisibleResidentWaitsForConnectedGroundAfterFloorRemoval()
+        {
+            var world = Flat(32);
+            var at = new BlockPosition(20, 1, 16);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, at));
+            var players = new[] { At(KateSpawn)[0], new NpcPlayer("witness", Offset(at, 4, 0, 0), new Inventory()) };
+            world.SetBlock(Offset(at, 0, -1, 0), BlockRegistry.Air);
+            for (int x = -1; x <= 1; x++)
+            for (int z = -1; z <= 1; z++)
+            for (int y = 0; y < 6; y++)
+                if (x != 0 || z != 0) world.SetBlock(Offset(at, x, y, z), BlockRegistry.Graystone);
+            var nell = Get(sim, 1);
+            nell.nextMove = 99;
+            for (int tick = 0; tick <= 48; tick += NpcSimulation.Period)
+            {
+                sim.Advance(tick, Noon, players);
+                Assert.That(nell.Feet, Is.EqualTo(at));
+            }
+            world.SetBlock(Offset(at, 0, -1, 0), BlockRegistry.MeadowTurf);
+            sim.Advance(52, Noon, players);
+            Assert.That(nell.Feet, Is.EqualTo(at));
+            Assert.That(new NpcNavigation(world, BlockRegistry.Default).Walkable(nell.Feet), Is.True);
+        }
+
+        static NpcActor FollowingPet(BlockPosition at)
+        {
+            var pet = Actor(NpcKind.Tuftback, at);
+            pet.owner = Key;
+            pet.feeds = 2;
+            pet.following = true;
+            return pet;
+        }
+
+        [Test]
+        public void ADeferredPetWaitsForItsTurnAndFollowsWithARealStep()
+        {
+            var world = Flat(32);
+            var at = Offset(KateSpawn, 3, 0, 0);
+            var cast = new NpcActor[15];
+            cast[0] = FollowingPet(at);
+            // Fourteen real paths consume the tick's non-urgent budget.
+            for (int i = 1; i < cast.Length; i++)
+            {
+                cast[i] = Actor(NpcKind.Tuftback, new BlockPosition(i + 2, 1, 4));
+                cast[i].Home = Offset(cast[i].Feet, 0, 0, 8);
+            }
+            var sim = Sim(world, KateSpawn, Noon, cast);
+            var players = At(KateSpawn);
+            sim.Advance(0, Noon, players);
+            var pet = Get(sim, 1);
+            Assert.That(pet.Feet, Is.EqualTo(at));
+            Assert.That(pet.stuck, Is.Zero);
+            sim.Advance(NpcSimulation.Period, Noon, players);
+            Assert.That(pet.Feet, Is.EqualTo(Offset(at, -1, 0, 0)));
+        }
+
+        [Test]
+        public void ASecondObserverCanPreventDistantPetCatchUp()
+        {
+            var world = Flat(48);
+            var at = new BlockPosition(3, 1, 4);
+            var sim = Sim(world, KateSpawn, Noon, FollowingPet(at));
+            var owner = At(new BlockPosition(40, 1, 40));
+            var witness = new NpcPlayer("witness", Offset(at, 0, 0, -3), new Inventory());
+            var observers = new[] { owner[0], witness };
+            var pet = Get(sim, 1);
+            for (int tick = 0; tick <= 60; tick += NpcSimulation.Period)
+            {
+                var before = pet.Feet;
+                sim.Advance(tick, Noon, observers);
+                Assert.That(Distance2(before, pet.Feet), Is.LessThanOrEqualTo(1));
+            }
+            for (int tick = 64; tick <= 180; tick += NpcSimulation.Period)
+                sim.Advance(tick, Noon, owner);
+            Assert.That(Distance2(pet.Feet, owner[0].Feet), Is.LessThanOrEqualTo(12 * 12));
+        }
+
         [TestCase(1, 0)]    // Attack already imminent at bedtime.
         [TestCase(8, 0)]    // A stalker closes the distance during the batch.
         [TestCase(1, 40)]   // Entry protection expires before dawn.
