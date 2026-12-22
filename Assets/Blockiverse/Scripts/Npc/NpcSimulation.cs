@@ -283,6 +283,9 @@ namespace Blockiverse.Npc
             phase = normalizedTime;
             if (!populated)
             {
+                // Initial settlement placement uses the same occupied-cell
+                // exclusion as later wildlife spawns and navigation.
+                for (int i = 0; i < players.Count; i++) occupied.Add(players[i].Feet);
                 Populate();
                 populated = true;
             }
