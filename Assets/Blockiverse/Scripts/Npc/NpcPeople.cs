@@ -42,7 +42,7 @@ namespace Blockiverse.Npc
                 if (!FindPlayer(listenerKey, out var player)) return false;
                 attention = player.Feet;
             }
-            return now < attentiveUntil && ConversationAllowed(a, attention);
+            return now < attentiveUntil && ConversationAllowed(a, attention, retaining: true);
         }
 
         void Routine(NpcActor a, bool near)
@@ -243,16 +243,18 @@ namespace Blockiverse.Npc
         // up to a minute, and lets go at once for a threat or a storm.
         const int ConversationCap = 1200;
 
-        bool ConversationAllowed(NpcActor a, BlockPosition feet) =>
-            !Storm && NpcReach.Within(feet, a.InteractionCell) &&
-            nav.Clear(Offset(feet, 0, 1, 0), Offset(a.InteractionCell, 0, 1, 0)) && !HostileInSight(a);
+        bool ConversationAllowed(NpcActor a, BlockPosition feet, bool retaining = false) =>
+            (retaining ? nav.CanRemain(feet, a.InteractionCell) : nav.CanInteract(feet, a.InteractionCell)) &&
+            ConversationSafe(a);
+
+        bool ConversationSafe(NpcActor actor) => !Storm && !HostileInSight(actor);
 
         bool HoldConversation(NpcActor a)
         {
             if (a.talkingTo == null) return false;
             // The initial reply protects a conversation from routine scheduling only.
             if (now - a.talkStarted >= ConversationCap || !FindPlayer(a.talkingTo, out var player) ||
-                !ConversationAllowed(a, player.Feet))
+                !ConversationAllowed(a, player.Feet, retaining: true))
             {
                 a.talkingTo = null;
                 a.talkUntil = 0;

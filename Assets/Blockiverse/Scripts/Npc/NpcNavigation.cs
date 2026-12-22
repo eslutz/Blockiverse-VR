@@ -185,6 +185,9 @@ namespace Blockiverse.Npc
         public bool CanInteract(BlockPosition feet, BlockPosition target) =>
             NpcReach.CanInteract(world, registry, feet, target);
 
+        public bool CanRemain(BlockPosition feet, BlockPosition target) =>
+            NpcReach.CanRemain(world, registry, feet, target);
+
         public bool Clear(BlockPosition from, BlockPosition to, bool light = false) =>
             Clear(world, registry, from, to, light);
 
@@ -342,7 +345,17 @@ namespace Blockiverse.Npc
         // the same line of sight, including seated and sleeping residents.
         public static bool CanInteract(VoxelWorld world, BlockRegistry registry,
             BlockPosition feet, BlockPosition interactionCell) =>
-            world != null && registry != null && Within(feet, interactionCell) &&
+            Eligible(world, registry, feet, interactionCell, NpcCatalog.Reach);
+
+        // Extra room to lean is for an established meeting only. Every action
+        // (including a second Talk) must still pass the ordinary host check.
+        public static bool CanRemain(VoxelWorld world, BlockRegistry registry,
+            BlockPosition feet, BlockPosition interactionCell) =>
+            Eligible(world, registry, feet, interactionCell, NpcCatalog.PresenceRadius);
+
+        static bool Eligible(VoxelWorld world, BlockRegistry registry,
+            BlockPosition feet, BlockPosition interactionCell, float radius) =>
+            world != null && registry != null && Within(feet, interactionCell, radius) &&
             NpcNavigation.Clear(world, registry, NpcNavigation.Offset(feet, 0, 1, 0),
                 NpcNavigation.Offset(interactionCell, 0, 1, 0));
 

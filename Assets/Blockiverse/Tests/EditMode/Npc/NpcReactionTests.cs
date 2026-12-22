@@ -261,6 +261,32 @@ namespace Blockiverse.Tests.EditMode
         static readonly BlockPosition FlatSpawn = new(8, 1, 8);
 
         [Test]
+        public void PresenceRetainsConversationWithoutGrantingExtraActionReach()
+        {
+            var world = Flat(32);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, KateSpawn));
+            var nell = Get(sim, 1);
+            nell.nextMove = 200;
+            var start = At(Offset(KateSpawn, 3, 0, 0));
+            var edge = At(Offset(KateSpawn, 4, 0, 0));
+            var away = At(Offset(KateSpawn, 5, 0, 0));
+            sim.Advance(0, Noon, start);
+            Assert.That(sim.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.True);
+            sim.Advance(4, Noon, edge);
+            Assert.That(nell.action, Is.EqualTo(NpcAction.Talk));
+            Assert.That(sim.Request(edge[0], 1, NpcRequest.Talk).Accepted, Is.False);
+            sim.Advance(8, Noon, away);
+            Assert.That(nell.talkingTo, Is.Null);
+            world.SetBlock(Offset(KateSpawn, 1, 1, 0), BlockRegistry.Graystone);
+            Assert.That(sim.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.False);
+            Assert.That(NpcReach.CanRemain(world, BlockRegistry.Default, edge[0].Feet, nell.InteractionCell), Is.False);
+            world.SetBlock(Offset(KateSpawn, 1, 1, 0), BlockRegistry.Air);
+            var threatened = Sim(world, KateSpawn, Noon, Actor(NpcKind.Nell, KateSpawn),
+                PinnedVeilpaw(Offset(KateSpawn, -2, 0, 0)));
+            Assert.That(threatened.Request(start[0], 1, NpcRequest.Talk).Accepted, Is.False);
+        }
+
+        [Test]
         public void AVisibleResidentWaitsForConnectedGroundAfterFloorRemoval()
         {
             var world = Flat(32);
