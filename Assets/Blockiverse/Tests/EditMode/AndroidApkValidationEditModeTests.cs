@@ -154,6 +154,9 @@ namespace Blockiverse.Tests.EditMode
                 pilot.Replace("android:required", "android:unrelated"), "" })
                 Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(invalid, true));
             Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(pilot, false));
+            var gaze = feature.Replace("android.hardware.microphone", "oculus.software.eye_tracking");
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(gaze + ordinary, false));
+            Assert.Throws<BuildFailedException>(() => AndroidApkValidation.VerifyPromptPolicy(gaze + pilot, true));
         }
 
         [TestCase("RECORD_AUDIO")]

@@ -269,6 +269,8 @@ namespace Blockiverse.Editor
         // library or another SDK can override the source manifest at merge time.
         public static void VerifyPromptPolicy(string tree, bool privatePilot)
         {
+            if (tree.Contains("\"oculus.software.eye_tracking\""))
+                throw new BuildFailedException("Fixed foveation must not declare an eye tracking feature.");
             int microphones = 0, prompts = 0;
             foreach (string element in Regex.Split(tree, @"(?m)^[ \t]*E: "))
             {

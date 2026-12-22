@@ -1001,6 +1001,16 @@ const string MultiplayerSessionMenuName = "Multiplayer Session Menu";
                 }
 
                 feature.enabled = true;
+                // The OpenXR editor defaults this to true, independently of the
+                // display's runtime flags. Opt out before manifest generation.
+                if (feature is UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature foveation)
+                {
+                    using var settings = new SerializedObject(foveation);
+                    var gaze = settings.FindProperty("useEyeTracking") ??
+                        throw new InvalidOperationException("Missing OpenXR eye tracking configuration.");
+                    gaze.boolValue = false;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                }
                 EditorUtility.SetDirty(feature);
             }
 
