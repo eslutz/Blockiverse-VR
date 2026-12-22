@@ -30,7 +30,7 @@ namespace Blockiverse.Npc
             ForwardX = forwardX;
             ForwardZ = forwardZ;
             Light = light;
-            Emission = emission;
+            Emission = Math.Clamp(emission, 0, NpcCatalog.MaxLight);
             Moving = moving;
             Adult = adult;
         }

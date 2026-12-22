@@ -95,6 +95,7 @@ namespace Blockiverse.Npc
         // happen beyond UnseenRadius, which leaves a margin for relocation.
         public const int ViewRadius = 42;
         public const int UnseenRadius = 48;
+        internal const int MaxLight = 15;
         public const int Dark = 4;
         public const int Repel = 6;
         public const int DarkRecovery = 2 * WorldConstants.TicksPerSecond;

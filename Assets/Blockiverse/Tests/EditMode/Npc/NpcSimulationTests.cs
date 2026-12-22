@@ -130,6 +130,30 @@ namespace Blockiverse.Tests.EditMode
         void Tick(int tick, float time = .8f, int emission = 0) => simulation.Advance(tick, time, new[] { Local(emission) });
 
         [Test]
+        public void FullDaylightCapsPlayerLightAndRefreshesAfterDark()
+        {
+            int probes = 0;
+            light.Read = cell =>
+            {
+                if (cell == player) probes++;
+                return 15;
+            };
+            Start();
+            Tick(0, emission: int.MaxValue);
+            Assert.That(Local(int.MaxValue).Emission, Is.EqualTo(15));
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(probes, Is.EqualTo(1), "Full light must still be cached for this decision.");
+
+            light.Read = _ => 2;
+            Tick(NpcSimulation.Period, emission: int.MaxValue);
+            Assert.That(simulation.LightAt(player), Is.EqualTo(15));
+            Assert.That(simulation.LightAt(Offset(player, 1, 0, 0)), Is.EqualTo(14));
+            Tick(2 * NpcSimulation.Period);
+            Assert.That(simulation.LightAt(player), Is.EqualTo(2));
+        }
+
+        [Test]
         public void PrivateSpeechNeedsAdultSoloPresenceAndSeriousActionsNeedSeparateConfirmation()
         {
             Start(Actor(NpcKind.Nell));

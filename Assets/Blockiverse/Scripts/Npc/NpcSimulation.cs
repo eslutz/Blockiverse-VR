@@ -483,13 +483,17 @@ namespace Blockiverse.Npc
         public int LightAt(BlockPosition cell)
         {
             if (lightCache.TryGetValue(cell, out int light)) return light;
-            light = StakeLight(cell, environment.LightAt(cell));
-            for (int i = 0; i < players.Count; i++)
+            light = environment.LightAt(cell);
+            if (light < NpcCatalog.MaxLight)
             {
-                NpcPlayer p = players[i];
-                if (p.Emission <= light) continue;
-                int value = p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell)));
-                if (value > light && nav.Clear(p.Light, cell, true)) light = value;
+                light = StakeLight(cell, light);
+                for (int i = 0; i < players.Count; i++)
+                {
+                    NpcPlayer p = players[i];
+                    if (p.Emission <= light) continue;
+                    int value = p.Emission - (int)Math.Ceiling(Math.Sqrt(Distance2(p.Light, cell)));
+                    if (value > light && nav.Clear(p.Light, cell, true)) light = value;
+                }
             }
             lightCache[cell] = light;
             return light;
