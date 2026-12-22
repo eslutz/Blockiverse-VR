@@ -47,6 +47,10 @@ namespace Blockiverse.VR
         {
             requestedEyeHeight = standingEyeHeight;
             calibrated = false;
+            // The settings panel may be ready before the origin has a camera.
+            // Store the device-origin reference now and defer pose calibration.
+            if (origin != null && origin.Camera == null)
+                origin.CameraYOffset = standingEyeHeight;
             ApplyHeight(0f);
         }
 
