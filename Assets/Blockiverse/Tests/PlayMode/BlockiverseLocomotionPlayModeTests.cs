@@ -936,6 +936,60 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DeferredFeedbackKeepsTheOriginatingHandAndExpiresOnInterruption()
+        {
+            var root = CreateXrOrigin(out _);
+            try
+            {
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                var rig = root.AddComponent<BlockiverseInputRig>();
+                var settings = root.AddComponent<BlockiverseFeedbackSettings>();
+                settings.HapticIntensity = .5f;
+                var impulses = new List<BlockiverseControllerRole>();
+                foreach (var hand in new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right })
+                {
+                    var child = new GameObject(hand.ToString());
+                    child.transform.SetParent(root.transform, false);
+                    var haptic = child.AddComponent<BlockiverseControllerHaptics>();
+                    haptic.Configure(hand);
+                    haptic.ImpulseRequested += pattern =>
+                    {
+                        if (Mathf.Approximately(pattern.Amplitude, .3f)) impulses.Add(hand);
+                    };
+                }
+                var ui = root.AddComponent<BlockiverseInteractionHaptics>();
+                ui.ConfigureFeedbackSettings(settings);
+                yield return null;
+                InvokePrivate(rig, "ResolveControllerHaptics");
+                rig.SetPreviewHand(BlockiverseControllerRole.Right);
+                InvokePrivate(ui, "RememberEdit", 1u);
+                rig.SetPreviewHand(BlockiverseControllerRole.Left);
+                InvokePrivate(ui, "RememberEdit", 2u);
+                ui.PlayUiClick();
+                var broken = new Blockiverse.Voxel.BlockChange(default, Blockiverse.Voxel.BlockRegistry.LooseLoam,
+                    Blockiverse.Voxel.BlockRegistry.Air);
+                InvokePrivate(ui, "OnEditFeedback", 2u, true, broken);
+                InvokePrivate(ui, "OnEditFeedback", 1u, true, broken);
+                InvokePrivate(ui, "OnEditFeedback", 1u, true, broken);
+                InvokePrivate(ui, "RememberEdit", 3u);
+                InvokePrivate(ui, "OnEditFeedback", 3u, false, broken);
+                InvokePrivate(ui, "RememberEdit", 4u);
+                rig.SetSessionAvailability(true, false, true);
+                rig.SetSessionAvailability(true, true, true);
+                yield return null;
+                yield return null;
+                Assert.That(rig.InputSuspended, Is.False);
+                InvokePrivate(ui, "OnEditFeedback", 4u, true, broken);
+                Assert.That(impulses, Is.EqualTo(new[] { BlockiverseControllerRole.Left, BlockiverseControllerRole.Right }));
+            }
+            finally
+            {
+                BlockiverseRuntimeState.Reset();
+                DestroyRigImmediate(root);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TeleportSnapAndUiRespectOneHapticIntensityAndOnlyTheChosenController()
         {
             GameObject rigObject = CreateXrOrigin(out XROrigin origin);

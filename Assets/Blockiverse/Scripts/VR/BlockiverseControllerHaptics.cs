@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.XR;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 
@@ -38,7 +39,7 @@ namespace Blockiverse.VR
         }
     }
 
-    public sealed class BlockiverseControllerHaptics : MonoBehaviour
+    public sealed class BlockiverseControllerHaptics : MonoBehaviour, IXRHapticImpulseChannel
     {
         [SerializeField] BlockiverseControllerRole role;
 
@@ -104,6 +105,11 @@ namespace Blockiverse.VR
             impulseEndsAt = Time.realtimeSinceStartupAsDouble + pattern.DurationSeconds;
             return true;
         }
+
+        // XRI channel semantics allow devices to ignore frequency. Use the XR
+        // device for both delivery and explicit cancellation on tracking loss.
+        bool IXRHapticImpulseChannel.SendHapticImpulse(float amplitude, float duration, float frequency) =>
+            SendImpulse(amplitude, duration);
 
         public bool SendImpulse(float amplitude, float durationSeconds) =>
             SendPattern(new BlockiverseHapticPattern(amplitude, durationSeconds));

@@ -87,7 +87,7 @@ namespace Blockiverse.VR
             }
             if (interactionController != null)
             {
-                interactionController.LocalEditCompleted += EditFinished;
+                interactionController.EditFeedback += EditFinished;
                 interactionController.PendingEditsReset += ClearEdits;
             }
             ApplyPlayerOccupancyPredicate();
@@ -115,7 +115,7 @@ namespace Blockiverse.VR
             }
             if (interactionController != null)
             {
-                interactionController.LocalEditCompleted -= EditFinished;
+                interactionController.EditFeedback -= EditFinished;
                 interactionController.PendingEditsReset -= ClearEdits;
                 interactionController.ReleasePlayerOccupancy(IsLocalPlayerOccupyingBlock);
             }

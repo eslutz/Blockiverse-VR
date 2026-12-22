@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Role = Blockiverse.Core.BlockiverseControllerRole;
 using Blockiverse.Core;
 using Blockiverse.Gameplay;
 using Blockiverse.Networking;
@@ -9,8 +11,8 @@ using UnityEngine;
 namespace Blockiverse.VR
 {
     /// <summary>
-    /// Plays controller haptics on the dominant hand in response to creative block mutations,
-    /// mirroring <see cref="BlockiverseAudioCuePlayer"/> so feedback stays decoupled from edit logic.
+    /// Resolves feedback to the controller that submitted each request. The two network
+    /// channels allocate independent IDs, and their lifecycle events bound these maps.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BlockiverseInteractionHaptics : MonoBehaviour, IBlockiverseInteractionHaptics
@@ -25,6 +27,8 @@ namespace Blockiverse.VR
         BlockiverseInputRig inputRig;
         SceneBinding<MultiplayerSurvivalSync> syncBinding;
         SceneBinding<SurvivalVitalsRuntime> vitalsBinding;
+        readonly Dictionary<uint, (Role hand, uint generation)> edits = new();
+        readonly Dictionary<uint, (Role hand, uint generation)> commands = new();
         bool subscribed;
         bool subscribedToSurvival;
         bool subscribedToVitals;
@@ -107,12 +111,16 @@ namespace Blockiverse.VR
                 return;
             if (!subscribed && interactionController != null)
             {
-                interactionController.BlockMutationApplied += OnBlockMutationApplied;
+                interactionController.LocalEditSubmitted += RememberEdit;
+                interactionController.EditFeedback += OnEditFeedback;
+                interactionController.PendingEditsReset += edits.Clear;
                 subscribed = true;
             }
 
             if (!subscribedToSurvival && survivalSync != null)
             {
+                survivalSync.CommandSubmitted += RememberCommand;
+                survivalSync.CommandRetired += RetireCommand;
                 survivalSync.CommandFeedback += OnSurvivalCommandFeedback;
                 subscribedToSurvival = true;
             }
@@ -123,11 +131,21 @@ namespace Blockiverse.VR
         void Unsubscribe()
         {
             if (subscribed && interactionController != null)
-                interactionController.BlockMutationApplied -= OnBlockMutationApplied;
+            {
+                interactionController.LocalEditSubmitted -= RememberEdit;
+                interactionController.EditFeedback -= OnEditFeedback;
+                interactionController.PendingEditsReset -= edits.Clear;
+            }
+            edits.Clear();
             subscribed = false;
 
             if (subscribedToSurvival && survivalSync != null)
+            {
+                survivalSync.CommandSubmitted -= RememberCommand;
+                survivalSync.CommandRetired -= RetireCommand;
                 survivalSync.CommandFeedback -= OnSurvivalCommandFeedback;
+            }
+            commands.Clear();
             subscribedToSurvival = false;
 
             UnsubscribeVitals();
@@ -162,30 +180,53 @@ namespace Blockiverse.VR
 
         // Survival break/place resolve through the host-authoritative command channel rather
         // than the creative controller; mirror the same break/place buzz for them.
-        void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position)
-        {
-            if (!result.Accepted)
-                return;
+        void RememberEdit(uint id) => Remember(edits, id);
+        void RetireCommand(uint id) => commands.Remove(id);
 
-            switch (result.CommandKind)
+        void RememberCommand(uint id, SurvivalCommandKind kind)
+        {
+            if (PatternFor(kind).HasValue)
+                Remember(commands, id);
+        }
+
+        void Remember(Dictionary<uint, (Role hand, uint generation)> pending, uint id)
+        {
+            if (inputRig == null || id == 0) return;
+            Role hand = inputRig.PressingHand ?? (BlockiverseRuntimeState.AllowWorldInput
+                ? inputRig.ActingHand : inputRig.UiFeedbackHand);
+            if (inputRig.CanUseHand(hand))
+                pending[id] = (hand, inputRig.InteractionGeneration(hand));
+        }
+
+        static BlockiverseHapticPattern? PatternFor(SurvivalCommandKind kind) => kind switch
+        {
+            SurvivalCommandKind.HarvestResource => BlockiverseHapticPattern.BlockBreak,
+            SurvivalCommandKind.PickupItem => BlockiverseHapticPattern.Pickup,
+            SurvivalCommandKind.DropItem or SurvivalCommandKind.UseConsumable => BlockiverseHapticPattern.UiClick,
+            SurvivalCommandKind.PlaceBlock or SurvivalCommandKind.StripLog or SurvivalCommandKind.TillSoil
+                or SurvivalCommandKind.PlantSeed => BlockiverseHapticPattern.BlockPlace,
+            _ => null
+        };
+
+        void OnSurvivalCommandFeedback(SurvivalCommandResult result, BlockPosition position) =>
+            Finish(commands, result.RequestId, result.Accepted, PatternFor(result.CommandKind));
+
+        void OnEditFeedback(uint id, bool accepted, BlockChange change) =>
+            Finish(edits, id, accepted, change.NewBlock == BlockRegistry.Air
+                ? BlockiverseHapticPattern.BlockBreak : BlockiverseHapticPattern.BlockPlace);
+
+        void Finish(Dictionary<uint, (Role hand, uint generation)> pending, uint id, bool accepted,
+            BlockiverseHapticPattern? pattern)
+        {
+            if (id == 0)
             {
-                case SurvivalCommandKind.HarvestResource:
-                    SendPattern(BlockiverseHapticPattern.BlockBreak);
-                    break;
-                case SurvivalCommandKind.PickupItem:
-                    SendPattern(BlockiverseHapticPattern.Pickup);
-                    break;
-                case SurvivalCommandKind.DropItem:
-                case SurvivalCommandKind.UseConsumable:
-                    SendPattern(BlockiverseHapticPattern.UiClick);
-                    break;
-                case SurvivalCommandKind.PlaceBlock:
-                case SurvivalCommandKind.StripLog:
-                case SurvivalCommandKind.TillSoil:
-                case SurvivalCommandKind.PlantSeed:
-                    SendPattern(BlockiverseHapticPattern.BlockPlace);
-                    break;
+                if (accepted && pattern.HasValue) SendPattern(pattern.Value);
+                return;
             }
+            if (!pending.Remove(id, out var origin) || !accepted || !pattern.HasValue ||
+                inputRig == null || !inputRig.CanDeliver(origin.hand, origin.generation))
+                return;
+            SendPattern(pattern.Value, recipient: origin.hand);
         }
 
         void OnWarning(VitalWarning warning)
@@ -214,23 +255,15 @@ namespace Blockiverse.VR
             SendPattern(BlockiverseHapticPattern.PlayerDeath);
         }
 
-        void OnBlockMutationApplied(BlockChange change)
-        {
-            SendPattern(
-                change.NewBlock == BlockRegistry.Air
-                    ? BlockiverseHapticPattern.BlockBreak
-                    : BlockiverseHapticPattern.BlockPlace);
-        }
-
-        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false)
+        void SendPattern(BlockiverseHapticPattern pattern, bool ui = false, Role? recipient = null)
         {
             if (!isActiveAndEnabled || (inputRig != null && inputRig.InputSuspended))
                 return;
             PatternRequested?.Invoke(pattern);
 
-            BlockiverseControllerHaptics receiver = ui && inputRig != null
-                ? inputRig.UiFeedbackHand == BlockiverseControllerRole.Left
-                    ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics
+            Role? role = recipient ?? (ui && inputRig != null ? inputRig.UiFeedbackHand : null);
+            BlockiverseControllerHaptics receiver = role.HasValue && inputRig != null
+                ? role.Value == Role.Left ? inputRig.LeftControllerHaptics : inputRig.RightControllerHaptics
                 : DominantHandHaptics;
             if (receiver == null)
                 return;

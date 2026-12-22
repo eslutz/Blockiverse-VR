@@ -24,6 +24,10 @@ namespace Blockiverse.VR
         BlockiverseControllerAnchor rightAnchor;
         InputAction cachedPrimaryAction;
         bool leftNeedsRelease, rightNeedsRelease;
+        uint leftGeneration, rightGeneration;
+        internal uint InteractionGeneration(Role hand) => hand == Role.Left ? leftGeneration : rightGeneration;
+        internal bool CanDeliver(Role hand, uint generation) => isActiveAndEnabled &&
+            InteractionGeneration(hand) == generation && CanUseHand(hand);
         Role? previousUiHand;
         bool cachedSingleController;
         bool lastSingleController;
@@ -65,7 +69,10 @@ namespace Blockiverse.VR
             }
             previousUiHand = ui;
             if (heightReset != null && !heightReset.HasTrackedHead)
-                leftNeedsRelease = rightNeedsRelease = true;
+            {
+                Disarm(Role.Left, ref leftNeedsRelease);
+                Disarm(Role.Right, ref rightNeedsRelease);
+            }
             else
             {
                 UpdateHand(Role.Left, ref leftNeedsRelease);
@@ -73,10 +80,19 @@ namespace Blockiverse.VR
             }
         }
 
+        void Disarm(Role role, ref bool needsRelease)
+        {
+            if (needsRelease) return;
+            needsRelease = true;
+            if (role == Role.Left) leftGeneration++;
+            else rightGeneration++;
+            GetHapticsForRole(role)?.StopActiveImpulse();
+        }
+
         void UpdateHand(Role role, ref bool needsRelease)
         {
             if (!IsTrackedOrUnconfigured(role))
-                needsRelease = true;
+                Disarm(role, ref needsRelease);
             else if (needsRelease && (role != Role.Left || cachedMenuAction?.IsPressed() != true) &&
                 HandAtRest(GetControllerMapName(role)))
                 needsRelease = false;
@@ -101,6 +117,8 @@ namespace Blockiverse.VR
 
         void ResetControllerState()
         {
+            leftGeneration++;
+            rightGeneration++;
             sprintActive = crouchHeld = crouchToggled = false;
             waitForUpRelease = waitForDownRelease = false;
             stick = default;

@@ -17,7 +17,8 @@ namespace Blockiverse.Gameplay
         public WorldEditService Edits { get; } = new();
         readonly HashSet<uint> pendingEdits = new();
         uint pendingReplay;
-        public event Action<uint, bool> LocalEditCompleted;
+        public event Action<uint> LocalEditSubmitted;
+        public event Action<uint, bool, BlockChange> EditFeedback;
         public event Action PendingEditsReset;
         public BlockId? SelectedBlock => hotbar != null ? hotbar.SelectedBlockId : null;
 
@@ -236,11 +237,12 @@ namespace Blockiverse.Gameplay
             if (sent)
             {
                 pendingReplay = result.RpcRequestId;
+                LocalEditSubmitted?.Invoke(pendingReplay);
                 return WorldEditResult.Pending;
             }
             if (!result.Accepted) return WorldEditResult.Conflict;
             RebuildChangedChunks();
-            if (command.HasAppliedChange) BlockMutationApplied?.Invoke(command.AppliedChange);
+            if (command.HasAppliedChange) PublishEdit(0, true, command.AppliedChange);
             return WorldEditResult.Success;
         }
 
@@ -258,7 +260,12 @@ namespace Blockiverse.Gameplay
             }
             else return;
 
-            LocalEditCompleted?.Invoke(id, accepted);
+            PublishEdit(id, accepted, change);
+        }
+
+        void PublishEdit(uint id, bool accepted, BlockChange change)
+        {
+            EditFeedback?.Invoke(id, accepted, change);
             if (accepted) BlockMutationApplied?.Invoke(change);
         }
 
@@ -369,14 +376,15 @@ namespace Blockiverse.Gameplay
             BlockMutationResult result = SubmitMutation(request, out SetBlockCommand command, out bool requestSentToHost);
             LastMutationResult = result;
 
-            if (requestSentToHost && pushUndo) pendingEdits.Add(result.RpcRequestId);
+            if (requestSentToHost && pushUndo && pendingEdits.Add(result.RpcRequestId))
+                LocalEditSubmitted?.Invoke(result.RpcRequestId);
             if (!result.Accepted) return requestSentToHost;
             if (pushUndo && command.HasAppliedChange) Edits.History.RecordBlock(command.AppliedChange);
 
             RebuildChangedChunks();
 
             if (command.HasAppliedChange)
-                BlockMutationApplied?.Invoke(command.AppliedChange);
+                PublishEdit(0, true, command.AppliedChange);
 
             return true;
         }

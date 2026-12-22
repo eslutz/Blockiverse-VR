@@ -93,9 +93,14 @@ namespace Blockiverse.VR
                 return;
             }
             CancelMining();
-            var result = survivalSync.TrySubmitHarvest(miningTarget, out var sent);
-            if (held && (result.Accepted || sent))
-                BeginTunnel(sent ? result.RequestId : 0);
+            inputRig.PressingHand = miningHand;
+            try
+            {
+                var result = survivalSync.TrySubmitHarvest(miningTarget, out var sent);
+                if (held && (result.Accepted || sent))
+                    BeginTunnel(sent ? result.RequestId : 0);
+            }
+            finally { inputRig.PressingHand = null; }
         }
 
         void BeginTunnel(uint id)
