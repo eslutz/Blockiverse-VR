@@ -308,6 +308,43 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void SuspendAndQuitCannotPublishThePendingLandingPose()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-deferred-" + System.Guid.NewGuid().ToString("N"));
+            SetStaticField("savesRoot", tempRoot);
+            string path = Path.Combine(tempRoot, "Deferred.vxlworld");
+            var service = new WorldSaveService();
+            var pose = new SavedPlayerState
+            {
+                PositionX = 12.5f, PositionY = 10, PositionZ = 7.5f, YawDegrees = 90,
+                Health = 73, Hunger = 41, Thirst = 28, Stamina = 66
+            };
+            service.Save(path, "Deferred", CreateFlatBuilderWorld(4401), gameMode: "creative",
+                worldPreset: WorldPresetIds.FlatBuilder, extras: new WorldSaveExtras { PlayerState = pose });
+            var manifest = Path.Combine(path, "manifest.json");
+            string before = File.ReadAllText(manifest);
+            var loaded = service.Load(path);
+            Assert.That(loaded.Success, Is.True, loaded.Error);
+            var session = CreateSessionController(CreateWorldManager());
+            InvokePrivateMethod(session, "BeginWorldTransition");
+            InvokePrivateMethod(session, "ApplyLoadedWorld", path, loaded, WorldSaveGeneration.Regenerate(loaded.Data), true);
+            Assert.That(session.CurrentSavePath, Is.EqualTo(path));
+
+            InvokeUnityMessage(session, "OnApplicationPause", true);
+            InvokeUnityMessage(session, "OnApplicationQuit");
+            Assert.That(session.SaveCurrentWorld(), Is.False);
+            InvokeUnityMessage(session, "OnDisable");
+            Assert.That(session.HasActiveSession, Is.False);
+            InvokeUnityMessage(session, "OnApplicationQuit");
+            Assert.That(File.ReadAllText(manifest), Is.EqualTo(before));
+            var saved = service.Load(path).Data.PlayerState;
+            Assert.That(saved.PositionX, Is.EqualTo(pose.PositionX));
+            Assert.That(saved.PositionY, Is.EqualTo(pose.PositionY));
+            Assert.That(saved.PositionZ, Is.EqualTo(pose.PositionZ));
+            Assert.That(saved.YawDegrees, Is.EqualTo(pose.YawDegrees));
+        }
+
+        [Test]
         public void LoadSaveRestoresSavedWorldAndEntersActiveSession()
         {
             tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-session-controller-" + System.Guid.NewGuid().ToString("N"));

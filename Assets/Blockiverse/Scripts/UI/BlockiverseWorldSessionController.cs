@@ -80,6 +80,9 @@ namespace Blockiverse.UI
             if (activeTransition != null)
                 StopCoroutine(activeTransition);
             activeTransition = null;
+            // A cancelled landing never becomes the active gameplay session.
+            // OnApplicationQuit can run after OnDisable.
+            BindSaveTarget(null, null);
             worldTransitionInProgress = false;
             SetTransitionLocomotionBlocked(false);
             if (menuController != null && menuController.IsActiveScreen(MenuActions.WorldLoadingScreen))
@@ -367,7 +370,9 @@ namespace Blockiverse.UI
             ResolveReferences();
             WaitForAutoSave();
 
-            if (!OwnsSaveTarget())
+            // Drain a queued first save, but never capture the previous rig pose
+            // while the spawn colliders and comfort relocation are still pending.
+            if (worldTransitionInProgress || !OwnsSaveTarget())
                 return false;
 
             // Stamp before the attempt so a persistent failure logs once per autosave interval,
