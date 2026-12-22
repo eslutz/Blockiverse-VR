@@ -235,11 +235,7 @@ jobs:
         run: |
           python3 -B scripts/npc_dialogue/recordings.py --release
           (cd "$ARTIFACT_DIR" && sha256sum --check checksums.txt)
-          protocol="$(sed -nE 's/^[[:space:]]*public const int ApprovalPayloadProtocolVersion = ([0-9]+);[[:space:]]*$/\1/p' Assets/Blockiverse/Scripts/Networking/BlockiverseNetworkSession.cs)"
-          if [[ "$protocol" != 9 ]]; then
-            echo "::error::Group 1 requires the protocol 9 approval handshake."
-            exit 1
-          fi
+          protocol="$(bash scripts/check-alpha-protocol.sh)"
           receipt="$ARTIFACT_DIR/package-validation.md"
           {
             echo "## Signed Alpha package checks passed"

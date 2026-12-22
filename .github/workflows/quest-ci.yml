@@ -41,6 +41,7 @@ jobs:
           grep -q 'rc -> store' docs/architecture/branching-and-release.md
           test -f .github/workflows/quest-ci.yml
           test -f .github/workflows/quest-alpha.yml
+          bash scripts/check-alpha-protocol.sh
           test -f .github/workflows/quest-promote.yml
           test -f .github/workflows/server-release.yml
           test ! -f .github/workflows/meta-release.yml
