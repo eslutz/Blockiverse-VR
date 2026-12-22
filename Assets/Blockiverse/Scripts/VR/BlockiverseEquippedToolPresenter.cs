@@ -101,7 +101,10 @@ namespace Blockiverse.VR
                     if (creative != null) selected = creative.SelectedBlockId;
                 }
                 survival.SetLocalToolHand(left, tracked, selected);
-                if (!BlockiverseRuntimeState.InTitleWorld) equipped = survival.LocalEquippedItemId;
+                // A playable world can exist before its first save target is bound.
+                // Only a return to the title route ends ownership of the equipment.
+                if (BlockiverseRuntimeState.AllowWorldInput || !BlockiverseRuntimeState.InTitleWorld)
+                    equipped = survival.LocalEquippedItemId;
             }
             Show(equipped, hand != null ? hand.transform : null, tracked);
             UpdateLightGrip();

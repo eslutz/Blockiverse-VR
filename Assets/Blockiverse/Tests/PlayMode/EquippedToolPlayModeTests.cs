@@ -194,6 +194,7 @@ namespace Blockiverse.Tests.PlayMode
             var role = settings.SingleControllerHand;
             GameObject floor = null;
             string State() => $"tracked={hand.IsTracked}, allowed={BlockiverseRuntimeState.AllowWorldInput}, " +
+                $"title={BlockiverseRuntimeState.InTitleWorld}, item={sync.LocalEquippedItemId}, " +
                 $"slot={sync.SelectedHotbarSlotIndex}, result={sync.LastCommandResult.FailureReason}, " +
                 $"role={input.ActingHand}, grip={grip.isPressed}, trigger={trigger.isPressed}, " +
                 $"ray={input.TryGetInteractionRayPose(hand.Role, out _, out _)}, hand={hand.transform.position}, " +
