@@ -34,7 +34,7 @@ namespace Blockiverse.UI
         int lastMinute = -1, lastBiome = -1;
         long lastDay = -1;
         bool lastCreative;
-        bool Creative => survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Creative;
+        bool Creative => survivalSync != null && survivalSync.Capabilities.HasBlockCatalog;
         public bool IsWristMenuOpen => launcher.Open;
 
         IWristInput wristSource;

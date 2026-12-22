@@ -92,6 +92,7 @@ namespace Blockiverse.Networking
         string CurrentWeatherState { get; }
         CreativeWorldGenerationPreset GenerationPreset { get; }
         void ConfigureAuthoritySync(MultiplayerChunkAuthoritySync sync);
+        MultiplayerSurvivalSync SurvivalSession { get; }
         void BindLootRecipient(MultiplayerSurvivalSync sync);
         void ReleaseLootRecipient(MultiplayerSurvivalSync sync);
         void InitializeGeneratedWorld(BlockRegistry registry, WorldGenerationSettings settings, VoxelWorld world,

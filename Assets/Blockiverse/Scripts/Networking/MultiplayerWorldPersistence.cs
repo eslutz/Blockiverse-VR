@@ -243,6 +243,7 @@ namespace Blockiverse.Networking
                         result.Data.PlayerInventory != null ? result.Data.PlayerInventory.SelectedHotbarSlotIndex : 0);
                     survivalSync.RestoreSharedCrateInventory(result.Data.SharedCrateInventory);
                     survivalSync.RestorePersistedRemoteInventories(result.Data.MultiplayerPlayerInventories);
+                    survivalSync.AcceptWorldMode();
                 }
 
                 // Remembered so a process with no vitals runtime round-trips it rather than
@@ -321,7 +322,10 @@ namespace Blockiverse.Networking
                     generated.ContainerLoot, generated.Sites, deferInitialRendererRebuild: Application.isPlaying);
                 worldManager.SetGameMode(FreshWorldOverride?.GameMode ?? WorldGameMode.Survival);
                 if (survivalSync != null)
+                {
                     survivalSync.ResetForNewWorld();
+                    survivalSync.AcceptWorldMode();
+                }
             }
             catch (Exception exception)
             {

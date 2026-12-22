@@ -43,7 +43,7 @@ namespace Blockiverse.UI
 
         bool IsLiveInventory => survivalSync != null && ReferenceEquals(inventory, survivalSync.LocalInventory);
         bool Busy => pendingRequest != 0 || guardPending;
-        bool CanAct => !Busy && IsLiveInventory && survivalSync.CurrentMode == PlayerModeState.Survival;
+        bool CanAct => !Busy && IsLiveInventory && survivalSync.Capabilities.HasInventory;
         int Worn => survivalSync != null ? survivalSync.Journal?.bodySlot ?? -1 : -1;
         ItemStack Selected => inventory != null && SelectedSlotIndex < inventory.SlotCount
             ? inventory.GetSlot(SelectedSlotIndex) : ItemStack.Empty;

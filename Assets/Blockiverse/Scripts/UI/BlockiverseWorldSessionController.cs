@@ -254,7 +254,7 @@ namespace Blockiverse.UI
         internal void UnloadActiveSessionToTitleWorld()
         {
             if (survivalSync != null)
-                survivalSync.RecipePin.Clear();
+                survivalSync.LeaveWorld();
             inputRig?.RestoreCreativeFlight(false);
             BindSaveTarget(null, null);
             currentDifficulty = string.Empty;
@@ -304,7 +304,7 @@ namespace Blockiverse.UI
             }
 
             if (survivalSync != null)
-                survivalSync.RecipePin.Clear();
+                survivalSync.LeaveWorld();
             inputRig?.RestoreCreativeFlight(false);
             BindSaveTarget(null, null);
             currentDifficulty = string.Empty;
@@ -1120,16 +1120,14 @@ namespace Blockiverse.UI
             if (survivalSync == null || worldManager == null)
                 return;
 
-            bool creative = worldManager.GameMode == WorldGameMode.Creative;
-
-            survivalSync.SetMode(creative ? PlayerModeState.Creative : PlayerModeState.Survival);
+            survivalSync.AcceptWorldMode();
 
             // Without this the pause menu's Creative Tools entry can never appear: the permission
             // flag defaults to false and ConfigurePauseMenuPermissions had no caller anywhere in
             // the project, so the whole screen -- weather, time of day, region tools -- shipped
             // unreachable.
             if (menuController != null)
-                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: creative);
+                menuController.ConfigurePauseMenuPermissions(canOpenCreativeTools: survivalSync.Capabilities.CanEditBlocks);
         }
 
         /// <summary>

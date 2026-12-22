@@ -23,6 +23,15 @@ namespace Blockiverse.Networking
         // saves these as the player's real inventory instead of the creative scratch slots.
         public System.Collections.Generic.IReadOnlyList<ItemStack> SurvivalSnapshotSlots => survivalSnapshot;
 
+        // The host owns a guest's inventory. Its snapshot may arrive before or after
+        // generation. Never clear it or restore a previous local world's stash over it.
+        internal void AcceptRemoteMode(PlayerModeState accepted)
+        {
+            survivalSnapshot = null;
+            survivalSnapshotSlotCount = 0;
+            mode = accepted;
+        }
+
         public bool SwitchToCreative(Inventory activeInventory)
         {
             if (activeInventory == null) throw new ArgumentNullException(nameof(activeInventory));

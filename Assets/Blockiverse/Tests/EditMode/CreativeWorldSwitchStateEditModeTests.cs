@@ -129,6 +129,41 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(clock.TotalElapsedTicks, Is.Zero);
         }
 
+        [TestCase(false, false, true, true)]
+        [TestCase(true, false, true, false)]
+        [TestCase(true, true, false, false)]
+        public void CreativeCapabilitiesRespectWorldOwnership(bool online, bool guest, bool environment, bool region)
+        {
+            var creative = new PlayerCapabilities(WorldGameMode.Creative, PlayerModeState.Creative, online, guest);
+            Assert.That(creative.HasBlockCatalog && creative.CanEditBlocks && creative.CanFly &&
+                creative.CanReplayLocalEdits, Is.True);
+            Assert.That(creative.CanControlEnvironment, Is.EqualTo(environment));
+            Assert.That(creative.CanEditRegions, Is.EqualTo(region));
+            Assert.That(creative.HasInventory || creative.HasVitals || creative.CanConsume, Is.False);
+            var survival = new PlayerCapabilities(WorldGameMode.Survival, PlayerModeState.Survival, online, guest);
+            Assert.That(survival.HasInventory && survival.HasVitals && survival.CanConsume, Is.True);
+            Assert.That(survival.HasBlockCatalog || survival.CanFly || survival.CanEditBlocks ||
+                survival.CanEditRegions || survival.CanReplayLocalEdits || survival.CanControlEnvironment, Is.False);
+        }
+
+        [Test]
+        public void WorldAdoptionIsIdempotentAndExitDropsCreativePermissions()
+        {
+            var manager = CreateWorldManagerWithEmptyWorld(WorldGameMode.Creative);
+            var sync = CreateRoot("Player").AddComponent<MultiplayerSurvivalSync>();
+            sync.Configure(null, null, manager);
+            sync.AcceptWorldMode();
+            sync.AcceptWorldMode();
+            Assert.That(sync.Capabilities.HasBlockCatalog, Is.True);
+            Assert.That(sync.TrySubmitUseConsumable(out _).FailureReason,
+                Is.EqualTo(SurvivalCommandFailureReason.GameModeRejected));
+            sync.LeaveWorld();
+            manager.SetGameMode(WorldGameMode.Survival);
+            sync.AcceptWorldMode();
+            Assert.That(sync.Capabilities.HasInventory, Is.True);
+            Assert.That(sync.Capabilities.CanFly || sync.Capabilities.HasBlockCatalog, Is.False);
+        }
+
         [Test]
         public void SurvivalWorldDeniesPauseModeToggleIntoCreative()
         {

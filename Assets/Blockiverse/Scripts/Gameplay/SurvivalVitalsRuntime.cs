@@ -221,7 +221,7 @@ namespace Blockiverse.Gameplay
 
         // Vitals only deplete (and hazards only damage) in survival mode; creative players are immune.
         bool InSurvivalMode =>
-            survivalSync != null && survivalSync.CurrentMode == PlayerModeState.Survival &&
+            survivalSync != null && survivalSync.Capabilities.HasVitals &&
             (!worldBinding.HasBound || worldManager != null);
 
         void OnEncounterDamage(int damage)

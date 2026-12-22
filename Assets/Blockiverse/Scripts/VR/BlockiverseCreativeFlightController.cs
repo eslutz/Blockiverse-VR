@@ -173,7 +173,7 @@ namespace Blockiverse.VR
             if ((worldBinding.HasBound && worldManager == null) || (syncBinding.HasBound && survivalSync == null))
                 return false;
             if (survivalSync != null)
-                return survivalSync.CurrentMode == PlayerModeState.Creative;
+                return survivalSync.Capabilities.CanFly;
 
             return worldManager != null && worldManager.GameMode == WorldGameMode.Creative;
         }
