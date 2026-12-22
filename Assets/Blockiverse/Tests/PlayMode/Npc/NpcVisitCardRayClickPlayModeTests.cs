@@ -581,7 +581,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(Vector3.Distance(seen.point, point), Is.LessThan(.01f),
                     $"The XRI controller ray hit the card at {seen.point}, not on the {TargetLabel} button at {point}.");
             var dot = GameObject.Find(visit.PressingHand + " pointer hit");
-                PointerRendering.AssertVisible(visit.Head, dot, seen.point);
+                PointerRendering.AssertVisible(visit.Head, dot, seen.point, "Visit-" + TargetLabel);
                 if (capsule != null)
                 {
                     Assert.That(capsule.Raycast(new Ray(aimFrom, -normal), out RaycastHit body, standoff), Is.True,

@@ -442,6 +442,14 @@ Run [the paired walkthrough](paired-quest-walkthrough.md) with each controller.
   rendered hits in `NpcVisitCardRayClickPlayModeTests`. A test that directly
   invokes a menu action cannot establish ray picking or cursor visibility.
 
+For opt-in desktop images, set `BLOCKIVERSE_JOURNAL_PREVIEWS=1` for the
+graphics-enabled PlayMode run. The tracked-input fixture saves 95-degree
+centre-eye frames in `TestResults/Unity/Pointers` and logs the projected
+pixel and depth with `[PointerPreview]`. The Journal fixture uses the
+same camera helper for the player view and orthographic page close-ups
+in `TestResults/Unity/Journal`. The visibility assertions run without
+the export flag. Only the synthetic editor fixtures write these files.
+
 Remove any temporary ray diagnostic scenes or build scripts once the issue is reproduced in the real game path. Stub ray worlds are not part of the validation gate.
 
 ## Writing Tests That Can Actually Fail

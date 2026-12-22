@@ -198,7 +198,8 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(aim.Decision.Trigger, Is.EqualTo(UseVerb.Visit), $"Target {aim.Context.Actor?.Kind} {aim.Decision.Hint}");
             Assert.That(aim.Context.Actor?.Id, Is.EqualTo(nell.Id));
             left.Cursor = GameObject.Find("Left pointer hit");
-            Assert.That(left.Cursor, Is.Not.Null);
+            Assert.That(aim.HitPoint.HasValue, Is.True);
+            PointerRendering.AssertVisible(head, left.Cursor, aim.HitPoint.Value, "World-Visit");
             Press(left.Trigger);
             yield return Until(() => journal.IsVisible, () => "card after left Trigger on Nell");
             Assert.That(journal.AcceptsInput, Is.False, "The opening press cannot press a card button.");
@@ -208,6 +209,17 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(sync.Journal.Feelings(NpcKind.Nell).met, Is.True);
             var talk = journal.Root.Q<Button>("bv-section-Talk");
             yield return PointAt(right, journal, talk);
+            var rightPoint = right.Cursor.transform.position;
+            yield return PointAt(left, journal, FindTarget(journal));
+            Assert.That(left.Cursor, Is.Not.SameAs(right.Cursor));
+            Assert.That(Vector3.Distance(left.Cursor.transform.position, rightPoint), Is.GreaterThan(.01f));
+            Assert.That(right.Cursor.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(right.Cursor.transform.position, rightPoint), Is.LessThan(.003f));
+            // A miss clears only the departing pointer. The other hand can still click.
+            yield return Aim(left, from, -head.forward);
+            Assert.That(left.Ray.TryGetCurrent3DRaycastHit(out _), Is.False);
+            Assert.That(left.Cursor.activeInHierarchy, Is.False);
+            PointerRendering.AssertVisible(head, right.Cursor, rightPoint);
             // A host snapshot can land between aiming and pressing. Unchanged actions keep their target.
             sync.RestoreLocalInventory(sync.LocalInventory, sync.SelectedHotbarSlotIndex);
             yield return null;
@@ -412,7 +424,7 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(aim.Tool, Is.EqualTo(tool));
                 Assert.That(aim.Outline, Is.EqualTo(cell));
                 Assert.That(aim.HitPoint.HasValue, Is.True);
-                PointerRendering.AssertVisible(head, player.Cursor, aim.HitPoint.Value);
+                PointerRendering.AssertVisible(head, player.Cursor, aim.HitPoint.Value, "World-" + tool);
                 Press(player.Trigger);
                 yield return null;
                 yield return null;
@@ -460,7 +472,7 @@ namespace Blockiverse.Tests.PlayMode
             var dot = GameObject.Find(player.PressingHand + " pointer hit");
             if (player.Cursor != null) Assert.That(dot, Is.SameAs(player.Cursor));
             player.Cursor = dot;
-            PointerRendering.AssertVisible(head, dot, hit.point);
+            PointerRendering.AssertVisible(head, dot, hit.point, panel.GetType().Name + "-" + target.name);
             Assert.That(player.PanelInput.interactionLayers.value, Is.EqualTo(BlockiverseProject.PanelLayerMask));
         }
 

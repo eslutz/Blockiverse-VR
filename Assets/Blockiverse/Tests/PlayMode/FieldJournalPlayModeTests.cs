@@ -307,7 +307,7 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(mining.IsShowingTarget, Is.False, "No aim must leave the view clear.");
                     Assert.That(Find<LeftTargetLabelController>().GetComponent<Collider>(), Is.Null);
                     CapturePanel(theme + "-Wrist", hud);
-                    CaptureFromEye(theme + "-Wrist-Eye");
+                    PlayModePreview.FromEye(theme + "-Wrist-Eye", Camera.main.transform);
 
                     Dispatch(slot, PointerEnterEvent.GetPooled());
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintPickaxe).Name));
@@ -1670,65 +1670,12 @@ namespace Blockiverse.Tests.PlayMode
 
         internal static void CapturePanel(string name, UiToolkitScreenController screen)
         {
-            if (Environment.GetEnvironmentVariable("BLOCKIVERSE_JOURNAL_PREVIEWS") != "1")
-                return;
+            if (!PlayModePreview.Enabled) return;
             if (screen.TryMeasureContentFit(out float overflow, out bool scrolls))
                 Debug.Log($"[JournalFit] {name} delta={overflow:0.0} scroll={scrolls}");
             UIDocument doc = screen.GetComponent<UIDocument>();
             Vector2 size = doc.worldSpaceSize * screen.transform.localScale.x / doc.panelSettings.referenceSpritePixelsPerUnit;
-            Capture(name, screen.transform.position - screen.transform.forward, screen.transform.rotation,
-                size + new Vector2(0.06f, 0.06f));
-        }
-
-        static void CaptureFromEye(string name)
-        {
-            Transform head = Camera.main.transform;
-            Capture(name, head.position, head.rotation, new Vector2(1.56f, 1.56f), perspective: true);
-        }
-
-        static void Capture(string name, Vector3 position, Quaternion rotation, Vector2 frame,
-            bool perspective = false)
-        {
-#if UNITY_EDITOR
-            if (Environment.GetEnvironmentVariable("BLOCKIVERSE_JOURNAL_PREVIEWS") != "1")
-                return;
-            var cameraObject = new GameObject("Journal layout review");
-            RenderTexture previous = RenderTexture.active;
-            var target = RenderTexture.GetTemporary(Mathf.RoundToInt(frame.x * 1100), Mathf.RoundToInt(frame.y * 1100), 24);
-            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
-            try
-            {
-                var camera = cameraObject.AddComponent<Camera>();
-                camera.enabled = false;
-                camera.stereoTargetEye = StereoTargetEyeMask.None;
-                // Page captures isolate the panel. Eye captures keep its position in the scene.
-                camera.nearClipPlane = perspective ? .04f : .8f;
-                camera.farClipPlane = 1.4f;
-                camera.orthographic = !perspective;
-                camera.fieldOfView = 95f;
-                camera.orthographicSize = frame.y * .5f;
-                camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(0.24f, 0.33f, 0.3f);
-                camera.cullingMask = BlockiverseProject.WorldUiRenderMask;
-                camera.transform.SetPositionAndRotation(position, rotation);
-                camera.targetTexture = target;
-                camera.Render();
-                RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
-                pixels.Apply();
-                string folder = Path.Combine("TestResults", "Unity", "Journal");
-                Directory.CreateDirectory(folder);
-                File.WriteAllBytes(Path.Combine(folder, name + ".png"), pixels.EncodeToPNG());
-                camera.targetTexture = null;
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(target);
-                Object.Destroy(pixels);
-                Object.Destroy(cameraObject);
-            }
-#endif
+            PlayModePreview.Panel(name, screen.transform, size + new Vector2(0.06f, 0.06f));
         }
     }
 }

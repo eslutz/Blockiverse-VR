@@ -10,7 +10,7 @@ namespace Blockiverse.Tests.PlayMode
         // A transform at the contact point does not prove the player sees a hit.
         // Render a small crop through the project's actual camera pipeline, twice
         // in the same frame. Require both a white centre and a dark silhouette.
-        internal static void AssertVisible(Transform observer, GameObject dot, Vector3 point)
+        internal static void AssertVisible(Transform observer, GameObject dot, Vector3 point, string sample = null)
         {
             Assert.That(dot, Is.Not.Null);
             Assert.That(dot.activeInHierarchy, Is.True);
@@ -20,6 +20,12 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(surface.enabled, Is.True);
             Assert.That(surface.sharedMaterial.renderQueue, Is.GreaterThanOrEqualTo((int)RenderQueue.Overlay));
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            if (sample != null && PlayModePreview.Enabled)
+            {
+                // Keep both controllers in the player view. Isolate them only for the pixel test below.
+                var slug = System.Text.RegularExpressions.Regex.Replace(sample, @"[^A-Za-z0-9_-]", "-");
+                PlayModePreview.FromEye(dot.name.Split(' ')[0] + "-" + slug, observer, point);
+            }
             const int side = 96, mid = side / 2;
             var eye = new GameObject("Reticle visibility test");
             var previous = RenderTexture.active;
