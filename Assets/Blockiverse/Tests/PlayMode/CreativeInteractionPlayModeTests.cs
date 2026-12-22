@@ -27,6 +27,35 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [Test]
+        public void RecentBlocksReloadFromTheIsolatedPlayerProfile()
+        {
+            const string key = "Blockiverse.Creative.Recent.v1";
+            Assert.That(BlockiversePlayerStorage.Root, Is.Not.EqualTo(Application.persistentDataPath));
+            bool hadValue = BlockiversePlayerStorage.HasKey(key);
+            string previous = BlockiversePlayerStorage.GetString(key);
+            var first = new GameObject("Creative Belt");
+            var second = new GameObject("Reopened Belt");
+            try
+            {
+                BlockiversePlayerStorage.DeleteKey(key);
+                var belt = first.AddComponent<CreativeHotbar>();
+                Assert.That(belt.SelectedBlockId, Is.EqualTo(BlockRegistry.MeadowTurf));
+                Assert.That(belt.SelectBlock(BlockRegistry.Graystone), Is.True);
+                Assert.That(BlockiversePlayerStorage.GetString(key), Is.EqualTo(belt.SaveRecent()));
+                var reloaded = second.AddComponent<CreativeHotbar>();
+                Assert.That(reloaded.SelectedBlockId, Is.EqualTo(BlockRegistry.Graystone));
+                Assert.That(reloaded.Recent, Is.EqualTo(belt.Recent));
+            }
+            finally
+            {
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+                if (hadValue) BlockiversePlayerStorage.SetString(key, previous);
+                else BlockiversePlayerStorage.DeleteKey(key);
+            }
+        }
+
+        [Test]
         public void FaceNormalPlacementChoosesAdjacentCoordinate()
         {
             Assert.That(

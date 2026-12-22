@@ -39,7 +39,7 @@
                 </engine:VisualElement>
                 <engine:Label name="bv-pin" class="hb-caption hb-pin" picking-mode="Ignore" />
             </engine:VisualElement>
-            <engine:VisualElement name="bv-tiles" class="hb-line hb-tiles" picking-mode="Ignore">
+            <engine:VisualElement name="bv-tiles" class="hb-line hb-tiles bv-input-surface" picking-mode="Ignore">
                 <engine:Button name="bv-tile-0" class="hs-button hb-tile">
                     <bv:JournalSymbol name="bv-icon-0" symbol="Pack" class="hb-glyph" picking-mode="Ignore" />
                     <engine:Label name="bv-tile-text-0" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
@@ -53,7 +53,10 @@
                     <engine:Label name="bv-tile-text-2" class="hs-semibold hb-tile-name" picking-mode="Ignore" />
                 </engine:Button>
             </engine:VisualElement>
-            <engine:VisualElement name="bv-hotbar-strip" class="hb-strip" picking-mode="Ignore">
+            <engine:VisualElement class="hb-name-row" picking-mode="Ignore">
+                <engine:Label name="bv-slot-name" class="hs-slot-name hb-name" picking-mode="Ignore" />
+            </engine:VisualElement>
+            <engine:VisualElement name="bv-hotbar-strip" class="hb-strip bv-input-surface" picking-mode="Ignore">
                 <engine:VisualElement class="hb-line hb-row" picking-mode="Ignore">
                     <engine:VisualElement name="bv-hotbar-slot-0" class="hs-slot hb-slot" focusable="true" picking-mode="Position">
                         <engine:VisualElement name="bv-hotbar-slot-0-icon" picking-mode="Ignore" class="hs-slot__icon" />
@@ -108,9 +111,6 @@
                         <bv:JournalSymbol symbol="Pointer" class="hs-slot__pointer" picking-mode="Ignore" />
                     </engine:VisualElement>
                 </engine:VisualElement>
-            </engine:VisualElement>
-            <engine:VisualElement class="hs-name-anchor" picking-mode="Ignore">
-                <engine:Label name="bv-slot-name" picking-mode="Ignore" class="hs-paper hs-slot-name" />
             </engine:VisualElement>
         </engine:VisualElement>
     </engine:VisualElement>

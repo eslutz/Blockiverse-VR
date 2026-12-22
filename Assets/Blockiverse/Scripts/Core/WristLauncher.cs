@@ -35,9 +35,8 @@ namespace Blockiverse.Core
     public sealed class WristLauncher
     {
         public const float Arm = .60f, Release = .36f, ArmSeconds = .25f, DismissSeconds = .15f;
-        public const int WidthPixels = 445, HeightPixels = 410, StatusPixels = 140;
+        public const int WidthPixels = 445, HeightPixels = 410;
         public const float Width = WidthPixels * .001f, Height = HeightPixels * .001f;
-        public const float ActionHeight = (HeightPixels - StatusPixels) * .001f;
         public const float Offset = .17f;
         const float Look = .819152f;  // cos(35 degrees)
         const float Away = .573576f;  // cos(55 degrees)
@@ -82,14 +81,14 @@ namespace Blockiverse.Core
 
         Glance leftGlance, rightGlance;
         float awaySince = -1;
-        bool allowLeft, allowRight;
 
         public bool Open { get; private set; }
         public bool InFront { get; private set; }
         public Role Summoner { get; private set; }
         public Pose Anchor { get; private set; }
         public float Size { get; private set; }
-        public bool CanPoint(Role hand) => Open && (hand == Role.Left ? allowLeft : allowRight);
+        public bool CanPoint(Role hand, in WristHand sample) =>
+            Open && sample.Tracked && !sample.Working && (InFront || Summoner != hand);
 
         public void Close()
         {
@@ -98,7 +97,7 @@ namespace Blockiverse.Core
                 leftGlance.Disarm();
                 rightGlance.Disarm();
             }
-            Open = allowLeft = allowRight = false;
+            Open = false;
             awaySince = -1;
         }
 
@@ -122,12 +121,7 @@ namespace Blockiverse.Core
                     if (now - awaySince >= DismissSeconds) { Close(); return false; }
                 }
                 else awaySince = -1;
-                if (!click)
-                {
-                    UpdateEntry(ref allowLeft, left, Role.Left);
-                    UpdateEntry(ref allowRight, right, Role.Right);
-                    return false;
-                }
+                if (!click) return false;
             }
 
             bool l = leftGlance.Ready(now, head, left, working);
@@ -159,28 +153,10 @@ namespace Blockiverse.Core
             Anchor = new Pose(point, Quaternion.LookRotation(point - eye, Vector3.up));
             awaySince = -1;
             Open = true;
-            allowLeft = allowRight = false;
-            UpdateEntry(ref allowLeft, left, Role.Left);
-            UpdateEntry(ref allowRight, right, Role.Right);
             return true;
         }
 
         static bool Near(WristHand hand, Vector3 point) => hand.Tracked &&
             Vector3.Dot((point - hand.Aim.origin).normalized, hand.Aim.direction) > .990268f;
-
-        void UpdateEntry(ref bool enabled, WristHand sample, Role role)
-        {
-            if (!sample.Tracked || sample.Working || (!InFront && Summoner == role))
-            {
-                enabled = false;
-                return;
-            }
-            if (enabled) return;
-            var inv = Quaternion.Inverse(Anchor.rotation);
-            Vector3 o = inv * (sample.Aim.origin - Anchor.position), d = inv * sample.Aim.direction;
-            if (d.z <= .001f || o.z >= 0) { enabled = true; return; }
-            var at = o - d * (o.z / d.z);
-            enabled = Mathf.Abs(at.x) > Width * Size * .5f || Mathf.Abs(at.y) > Height * Size * .5f;
-        }
     }
 }

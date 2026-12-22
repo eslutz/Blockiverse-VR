@@ -183,12 +183,8 @@ namespace Blockiverse.Tests.EditMode.Toolkit
                     float expectedX = attribute.WidthPixels / pixelsPerUnit;
                     float expectedY = attribute.HeightPixels / pixelsPerUnit;
                     var expectedCenter = Vector3.zero;
-                    if (attribute.PlacementProfile == UiToolkitPlacementProfile.Wrist)
-                    {
-                        const float activeHeight = 270 / pixelsPerUnit;
-                        expectedCenter.y = -(expectedY - activeHeight) * .5f;
-                        expectedY = activeHeight;
-                    }
+                // Every interactive document starts centred at its declared size.
+                // Actual layout bounds are covered in PlayMode after attachment.
                     if ((panel.ColliderCenter - expectedCenter).sqrMagnitude > 1e-8f)
                         drift.Add($"{type.Name}: collider centre {panel.ColliderCenter}, expected {expectedCenter}");
 

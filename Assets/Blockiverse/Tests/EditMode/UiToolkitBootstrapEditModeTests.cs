@@ -324,10 +324,10 @@ namespace Blockiverse.Tests.EditMode
                         document.worldSpaceSize.y / pixelsPerUnit * panel.transform.localScale.y;
 
                     Assert.That(worldSize.x, Is.EqualTo(documentMetresWide).Within(0.001f), panel.name);
-                    float passive = declaration.PassiveTopPixels / pixelsPerUnit * panel.transform.localScale.y;
-                    Assert.That(worldSize.y, Is.EqualTo(documentMetresHigh - passive).Within(.001f), panel.name);
-                    Assert.That(collider.center.y * panel.transform.localScale.y,
-                        Is.EqualTo(-.5f * passive).Within(.001f), panel.name);
+                    // The disabled template bounds the document. Runtime layout can
+                    // narrow it to the active groups as they become visible.
+                    Assert.That(worldSize.y, Is.EqualTo(documentMetresHigh).Within(.001f), panel.name);
+                    Assert.That(collider.center, Is.EqualTo(Vector3.zero), panel.name);
                 }
 
                 Assert.That(collidersChecked, Is.GreaterThan(0),

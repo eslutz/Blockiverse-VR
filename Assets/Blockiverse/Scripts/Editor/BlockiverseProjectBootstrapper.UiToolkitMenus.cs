@@ -209,14 +209,12 @@ namespace Blockiverse.Editor
             }
             else
             {
-                if (attribute.PassiveTopPixels < 0 || attribute.InputHeightPixels <= 0)
-                    throw new InvalidOperationException($"Invalid input surface on {attribute.PanelName}.");
                 collider = EnsureComponent<BoxCollider>(panelObject);
                 collider.size = new Vector3(
                     attribute.WidthPixels / UiToolkitPixelsPerUnit,
-                    attribute.InputHeightPixels / UiToolkitPixelsPerUnit,
+                    attribute.HeightPixels / UiToolkitPixelsPerUnit,
                     UiToolkitPanelColliderDepth);
-                collider.center = Vector3.down * (attribute.PassiveTopPixels * .5f / UiToolkitPixelsPerUnit);
+                collider.center = Vector3.zero;
                 collider.isTrigger = true;
                 // Routed screens start hidden; the controller enables the collider with input.
                 collider.enabled = false;

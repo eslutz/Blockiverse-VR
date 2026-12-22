@@ -63,11 +63,6 @@ namespace Blockiverse.UI
         public int WidthPixels { get; }
         public int HeightPixels { get; }
 
-        // Top strip reserved for read-only content on a mixed panel. All of the
-        // remaining area is a single input surface, independent of placement.
-        public int PassiveTopPixels { get; set; }
-        public int InputHeightPixels => NonInteractive ? 0 : HeightPixels - PassiveTopPixels;
-
         public UiToolkitPlacementProfile PlacementProfile { get; }
 
         // The optional development readout uses the legacy head-relative profile.

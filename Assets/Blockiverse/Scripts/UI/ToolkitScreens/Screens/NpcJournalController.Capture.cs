@@ -166,9 +166,9 @@ namespace Blockiverse.UI
             if (HasMicrophone()) { Ready(); return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
             const string asked = "Blockiverse.MicrophoneRequested";
-            if (PlayerPrefs.GetInt(asked) != 0) { PermissionDenied(); return; }
-            PlayerPrefs.SetInt(asked, 1);
-            PlayerPrefs.Save();
+            if (BlockiversePlayerStorage.GetInt(asked) != 0) { PermissionDenied(); return; }
+            BlockiversePlayerStorage.SetInt(asked, 1);
+            BlockiversePlayerStorage.Save();
             SetPermissionPending(true);
             var callbacks = new UnityEngine.Android.PermissionCallbacks();
             Guid visit = visitIdentity;

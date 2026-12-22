@@ -151,7 +151,9 @@ namespace Blockiverse.UI
                     break;
                 case Mark.Drop:
                     pen.MoveTo(Point(12, 1));
-                    pen.BezierCurveTo(Point(-17, 32), Point(41, 27), Point(12, 1));
+                    pen.BezierCurveTo(Point(10, 6), Point(4, 10), Point(4, 15));
+                pen.BezierCurveTo(Point(4, 25), Point(20, 25), Point(20, 15));
+                pen.BezierCurveTo(Point(20, 10), Point(14, 6), Point(12, 1));
                     break;
                 case Mark.Food:
                     pen.MoveTo(Point(11, 7));

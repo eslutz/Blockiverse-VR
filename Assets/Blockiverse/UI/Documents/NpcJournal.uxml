@@ -1,13 +1,13 @@
 <engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
     <engine:VisualElement name="bv-screen-root" class="hs-screen">
-        <engine:VisualElement name="bv-visit" class="npc-visit" picking-mode="Ignore">
+        <engine:VisualElement name="bv-visit" class="npc-visit bv-input-surface" picking-mode="Ignore">
             <engine:Label name="bv-visit-title" class="hs-heading" picking-mode="Ignore" />
             <engine:Label name="bv-visit-status" class="hs-body" picking-mode="Ignore" />
             <engine:ScrollView name="bv-visit-rows" mode="Vertical" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" touch-scroll-behavior="Clamped" />
             <engine:Label name="bv-visit-text" class="hs-body" picking-mode="Ignore" />
             <engine:VisualElement name="bv-visit-actions" class="npc-row" picking-mode="Ignore" />
         </engine:VisualElement>
-        <engine:VisualElement class="hs-screen__header npc-row" picking-mode="Ignore">
+        <engine:VisualElement class="hs-screen__header npc-row bv-input-surface" picking-mode="Ignore">
             <engine:Label class="hs-screen__title npc-title" text="Journal" picking-mode="Ignore">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="UI" entry="ui.journal.people" />
@@ -24,7 +24,7 @@
             <engine:TextField name="bv-field-query" class="hs-field" max-length="48" />
             <engine:VisualElement name="bv-field-categories" class="npc-row" picking-mode="Ignore" />
         </engine:VisualElement>
-        <engine:VisualElement name="bv-content" class="hs-screen__content npc-pages" picking-mode="Ignore">
+        <engine:VisualElement name="bv-content" class="hs-screen__content npc-pages bv-input-surface" picking-mode="Ignore">
             <engine:ScrollView name="bv-npc-list" mode="Vertical" />
             <engine:VisualElement class="npc-right" picking-mode="Ignore">
                 <engine:Label name="bv-npc-heading" class="hs-screen__title" picking-mode="Ignore" />

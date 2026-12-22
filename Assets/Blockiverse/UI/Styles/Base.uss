@@ -534,12 +534,6 @@
     color: var(--hs-panel);
 }
 
-.hs-name-anchor {
-    position: absolute;
-    align-items: center;
-    justify-content: flex-end;
-}
-
 .hs-slot-name {
     display: none;
     font-size: var(--hs-type-body);

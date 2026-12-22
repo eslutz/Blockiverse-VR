@@ -62,6 +62,15 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(BlockiverseRuntimeState.AllowWorldInput, Is.True);
             Assert.That(opposite.raycastMask.value, Is.EqualTo(BlockiverseProject.VoxelInteractionRaycastLayerMask));
             Assert.That(player.Ray.raycastMask.value & BlockiverseProject.PanelLayerMask, Is.Not.Zero);
+            // The ray passes through the status band to the world, even though
+            // the same controller can select the controls directly below it.
+            var status = wrist.Root.Q("bv-status-band");
+            var wristBox = wrist.GetComponent<BoxCollider>();
+            var from = head.position + forward * new Vector3(-.09f * side, -.12f, .11f);
+            yield return Aim(player, from, (CentreInWorld(wrist, status) - from).normalized);
+            Assert.That(player.Ray.TryGetCurrent3DRaycastHit(out var top) && top.collider == wristBox, Is.False);
+            Assert.That(wristBox.size.y, Is.EqualTo(2.7f).Within(.02f));
+            Assert.That(wristBox.center.y, Is.EqualTo(-.7f).Within(.02f));
             yield return PointAndClick(player, wrist, wrist.Root.Q("bv-hotbar-slot-" + slot), true);
             Assert.That(player.Sync.SelectedHotbarSlotIndex, Is.EqualTo(slot));
             Assert.That(wrist.IsWristMenuOpen, Is.True);
@@ -272,6 +281,9 @@ namespace Blockiverse.Tests.PlayMode
             var menu = right.Menu;
             var catalog = Find<CatalogScreenController>();
             var belt = Find<CreativeHotbar>();
+            // Establish a distinct starting item regardless of what the
+            // preceding test selected on the saved Creative Belt.
+            belt.LoadRecent(string.Empty);
             menu.OpenCatalogScreen();
             yield return Until(() => catalog.AcceptsInput, () => "Creative catalog");
             var first = catalog.Root.Q<Button>("bv-entry-1");
@@ -291,6 +303,7 @@ namespace Blockiverse.Tests.PlayMode
             Assert.That(first.ClassListContains("hs-button--selected"), Is.False);
             yield return PointAndClick(left, catalog, first);
             Assert.That(first.ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(belt.SelectedBlockId, Is.Not.EqualTo(before));
             yield return PointAndClick(right, catalog, "bv-close");
 
             var saved = Find<LoadWorldScreenController>();

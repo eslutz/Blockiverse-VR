@@ -97,8 +97,10 @@ namespace Blockiverse.UI
                 return;
             }
             bool wasOpen = launcher.Open;
+            var left = input.ReadWrist(Role.Left);
+            var right = input.ReadWrist(Role.Right);
             bool summoned = launcher.Tick(Time.unscaledTime, new Pose(head.position, head.rotation),
-                input.ReadWrist(Role.Left), input.ReadWrist(Role.Right), false, input.OneController,
+                left, right, false, input.OneController,
                 input.TurnHand, input.WristClick, comfort != null ? comfort.UiScale : 1);
             if (!launcher.Open)
             {
@@ -108,6 +110,7 @@ namespace Blockiverse.UI
 
             if (summoned)
             {
+                ResetPointerEntry();
                 popup.RemoveFromClassList("hb-closed");
                 InteractionLearning.Complete(Lesson.Wrist);
                 input.SignalWrist(launcher.Summoner);
@@ -116,9 +119,11 @@ namespace Blockiverse.UI
                 RefreshStatus(true);
                 RefreshInputCollider();
             }
-            input.SetWristReach(launcher.CanPoint(Role.Left), launcher.CanPoint(Role.Right));
             transform.SetPositionAndRotation(launcher.Anchor.position, launcher.Anchor.rotation);
             transform.localScale = Vector3.one * (WorldSpaceUiPlacementController.BasePanelScale * launcher.Size);
+            input.SetWristReach(
+                EnterWhenClear(Role.Left, launcher.CanPoint(Role.Left, left), left.Aim),
+                EnterWhenClear(Role.Right, launcher.CanPoint(Role.Right, right), right.Aim));
             if (Time.unscaledTime >= refreshAt) RefreshStatus(false);
         }
 

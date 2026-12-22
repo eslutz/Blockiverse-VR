@@ -97,7 +97,7 @@ namespace Blockiverse.UI
             meetingTitle = Require<Label>(root, "bv-visit-title", ref found);
             meetingText = Require<Label>(root, "bv-visit-text", ref found);
             meetingActions = Require<VisualElement>(root, "bv-visit-actions", ref found);
-            meetingPanel = Require<VisualElement>(root, "bv-visit", ref found);
+            Require<VisualElement>(root, "bv-visit", ref found);
             meetingRows = Require<ScrollView>(root, "bv-visit-rows", ref found);
             meetingStatus = Require<Label>(root, "bv-visit-status", ref found);
             if (meetingText != null) meetingText.enableRichText = false;
@@ -151,7 +151,7 @@ namespace Blockiverse.UI
             searchBox = null;
             guideRow = categories = null;
             guideIcons = null;
-            meetingPanel = meetingActions = null;
+            meetingActions = null;
             meetingStatus = meetingTitle = meetingText = null;
             meetingRows = null;
         }

@@ -4,9 +4,9 @@
 
 ## A good first visit
 
-Find a resident in People and ask what they need. Tasks keeps your place. Once you’ve met two people, stand near one and choose Ask about in Connections. Visit the other to hear both sides of the story.
+Check People in the Journal to find a resident. Walk over and use Trigger to visit. Tasks keeps your place. Once you’ve met two people, choose **Talk** and look for **Ask about** under **More topics**. Visit the other resident to hear both sides of the story.
 
-During a visit, choose **Ask** and try **Your past**. If you want to hear the
+During a visit, choose **Talk** and try **Your past**. If you want to hear the
 rest, choose **Tell me more** before changing the subject. Come back after
 finishing a task to hear what changed. A neighbor who needs space may wait
 until another day to answer.
@@ -25,7 +25,7 @@ Friendship gives you the full story and its rewards. In eligible adult solo play
 
 ## Meeting a friend
 
-In Feelings, choose Special outing or a group activity. Follow the flower marker and close the journal so the others can travel. When everyone is there, open the host’s page and choose the activity. A meal uses one Flatbread at the table. You can cancel without losing it.
+During a visit, choose **More → Feelings → Special outing** or look under **More → Plans** for group activities. Follow the flower marker and close the visit so the others can travel. When everyone is there, visit the host and choose **Join**. A meal uses one Flatbread at the table. You can cancel without losing it.
 
 ## The garden walk
 

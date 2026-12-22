@@ -1,6 +1,6 @@
 /* Metres at the one-metre pose. The launcher scales all rows together at the wrist. */
 .hb-popup { width: 445px; height: 410px; flex-shrink: 0; justify-content: space-between; overflow: visible; }
-.hb-status { width: 100%; height: 110px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }
+.hb-status { width: 100%; height: 110px; margin-bottom: 30px; flex-shrink: 0; justify-content: center; padding: 1px 9px; }
 .hb-line, .hb-meter { flex-direction: row; align-items: center; justify-content: center; }
 .hb-meters { justify-content: space-evenly; height: 36px; }
 .hb-meter { flex-shrink: 0; }
@@ -20,6 +20,18 @@
 .hb-tiles .hb-tile { flex-direction: column; flex-grow: 0; flex-shrink: 0; width: 128px; height: 80px; min-height: 80px; margin: 0; padding: 0; justify-content: center; align-items: center; }
 .hb-glyph { width: 31px; height: 31px; margin-bottom: 3px; color: var(--hs-accent); }
 .hb-tile-name { font-size: 21px; color: var(--hs-ink); padding: 0; margin: 0; -unity-text-align: middle-center; }
+.hb-name-row { height: 30px; flex-shrink: 0; justify-content: center; align-items: center; }
+.hs-slot-name.hb-name {
+    margin: 0;
+    padding: 0 12px;
+    height: 28px;
+    border-radius: 14px;
+    background-color: var(--hs-panel);
+    font-size: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 .hb-strip { height: 160px; justify-content: space-between; }
 .hb-row { height: 65px; justify-content: space-between; }
 .hb-row .hb-slot { width: 65px; height: 65px; margin: 0; }

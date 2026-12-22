@@ -28,8 +28,9 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.Tick(.26f, Head, a, b, false, false, Role.Right, false, 1), Is.True);
             Assert.That(menu.Summoner, Is.EqualTo(wrist));
             Assert.That(menu.InFront, Is.False);
-            Assert.That(menu.CanPoint(wrist), Is.False);
-            Assert.That(menu.CanPoint(wrist == Role.Left ? Role.Right : Role.Left), Is.True);
+            Assert.That(menu.CanPoint(wrist, wrist == Role.Left ? a : b), Is.False);
+            Assert.That(menu.CanPoint(wrist == Role.Left ? Role.Right : Role.Left,
+                wrist == Role.Left ? b : a), Is.True);
             var where = menu.Anchor;
             menu.Tick(50, Head, Hand(Role.Left, false), Hand(Role.Right, false), false, false, Role.Right, false, 1);
             Assert.That(menu.Open, Is.True, "Lowering the wrist or waiting must not hide a menu in view.");
@@ -39,7 +40,7 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.Open, Is.True);
             menu.Tick(51.16f, away, a, b, false, false, Role.Right, false, 1);
             Assert.That(menu.Open, Is.False);
-            Assert.That(menu.CanPoint(Role.Left) || menu.CanPoint(Role.Right), Is.False);
+            Assert.That(menu.CanPoint(Role.Left, a) || menu.CanPoint(Role.Right, b), Is.False);
         }
 
         [Test]
@@ -59,32 +60,24 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(menu.Tick(11.26f, Head, left, default, false, true, Role.Left, false, 1), Is.True);
             Assert.That(menu.InFront, Is.True);
             Assert.That(Vector3.Distance(menu.Anchor.position, Head.position), Is.EqualTo(1f).Within(.001f));
-            Assert.That(menu.CanPoint(Role.Left), Is.True);
+            Assert.That(menu.CanPoint(Role.Left, left), Is.True);
         }
 
         [TestCase(.85f)]
         [TestCase(1f)]
         [TestCase(1.35f)]
-        public void ClickOpensAtOneMetreAndRequiresReleaseBeforeEntry(float scale)
+        public void ClickOpensAtOneMetreForFreeTrackedHands(float scale)
         {
             var menu = new WristLauncher();
             var right = Hand(Role.Right);
             var held = Hand(Role.Left, false, false, true);
             Assert.That(menu.Tick(0, Head, held, right, false, false, Role.Right, true, scale), Is.True);
             Assert.That(menu.Size, Is.EqualTo(scale).Within(.001f));
-            Assert.That(menu.CanPoint(Role.Left), Is.False);
-            var aimed = new WristHand(held.Grip, new Ray(Head.position, menu.Anchor.position - Head.position), false, false);
-            menu.Tick(1, Head, aimed, right, false, false, Role.Right, false, scale);
-            Assert.That(menu.CanPoint(Role.Left), Is.False, "Release on a newly appeared button must never select it.");
-            menu.Tick(2, Head, Hand(Role.Left), right, false, false, Role.Right, false, scale);
-            Assert.That(menu.CanPoint(Role.Left), Is.True);
-            menu.Tick(2.1f, Head, held, right, false, false, Role.Right, false, scale);
-            Assert.That(menu.CanPoint(Role.Left), Is.False, "The wrist must relinquish a hand that starts work.");
-            menu.Tick(2.2f, Head, aimed, right, false, false, Role.Right, false, scale);
-            Assert.That(menu.CanPoint(Role.Left), Is.False, "Finishing over a button is not an intentional entry.");
-            menu.Tick(2.3f, Head, Hand(Role.Left), right, false, false, Role.Right, false, scale);
-            Assert.That(menu.CanPoint(Role.Left), Is.True);
-            menu.Tick(3, Head, aimed, right, false, false, Role.Right, true, scale);
+            Assert.That(menu.CanPoint(Role.Left, held), Is.False);
+            Assert.That(menu.CanPoint(Role.Left, default), Is.False);
+            Assert.That(menu.CanPoint(Role.Left, Hand(Role.Left)), Is.True);
+            Assert.That(menu.CanPoint(Role.Right, right), Is.True);
+            menu.Tick(3, Head, held, right, false, false, Role.Right, true, scale);
             Assert.That(menu.Open, Is.False);
         }
     }

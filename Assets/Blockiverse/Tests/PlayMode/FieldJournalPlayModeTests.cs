@@ -41,11 +41,11 @@ namespace Blockiverse.Tests.PlayMode
                     return pressed;
                 }
             }
-            public bool LeftReady, RightReady;
+            public bool LeftReady, RightReady, Working;
+            public Ray Aim = new(Vector3.zero, Vector3.up);
             public int Ticks;
             public WristHand ReadWrist(BlockiverseControllerRole role) =>
-                OneController && role != TurnHand ? default :
-                new WristHand(Pose.identity, new Ray(Vector3.zero, Vector3.up), false, false);
+                OneController && role != TurnHand ? default : new WristHand(Pose.identity, Aim, Working, Working);
             public void SetWristReach(bool left, bool right) { LeftReady = left; RightReady = right; }
             public void SignalWrist(BlockiverseControllerRole hand) => Ticks++;
         }
@@ -306,14 +306,19 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(mining.GetComponent<Collider>(), Is.Null);
                     Assert.That(mining.IsShowingTarget, Is.False, "No aim must leave the view clear.");
                     Assert.That(Find<LeftTargetLabelController>().GetComponent<Collider>(), Is.Null);
-                    CaptureHud(theme + "-Wrist");
+                    CapturePanel(theme + "-Wrist", hud);
+                    CaptureFromEye(theme + "-Wrist-Eye");
 
                     Dispatch(slot, PointerEnterEvent.GetPooled());
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintPickaxe).Name));
                     yield return null;
                     Assert.That(Vector2.Distance(InPanel(slot, hud.Root).center, rest), Is.LessThan(0.25f));
                     Assert.That(hud.GetComponent<UIDocument>().pivotReferenceSize, Is.EqualTo(PivotReferenceSize.Layout));
-                    CaptureHud(theme + "-Hover");
+                    var bounds = InPanel(tip, hud.Root);
+                    Assert.That(bounds.height, Is.GreaterThan(0));
+                    Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(InPanel(hud.Root.Q("bv-tiles"), hud.Root).yMax));
+                    Assert.That(bounds.yMax, Is.LessThanOrEqualTo(InPanel(slot, hud.Root).yMin));
+                    CapturePanel(theme + "-Hover", hud);
                     var secondSlot = hud.Root.Q("bv-hotbar-slot-1");
                     Dispatch(secondSlot, PointerEnterEvent.GetPooled(), 2);
                     Assert.That(tip.text, Is.EqualTo(ItemRegistry.Default.Get(ItemId.FlintSpade).Name));
@@ -503,6 +508,79 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MarkedGroupsMoveTheInputPlaneWithTheirLayout()
+        {
+            yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
+            yield return null;
+            var menu = Find<BlockiverseMenuController>();
+            var wrist = Find<HotbarStripController>();
+            var box = wrist.GetComponent<BoxCollider>();
+            var input = new TestWrists { OneController = true };
+            wrist.ConfigureWrist(Camera.main.transform, Find<BlockiverseComfortSettings>(), input);
+            menu.EnterGameplay();
+            yield return null;
+            input.Click = true;
+            yield return null;
+            yield return null;
+            Assert.That(wrist.IsWristMenuOpen && box.enabled, Is.True);
+            var groups = wrist.Root.Query<VisualElement>(className: "bv-input-surface").ToList();
+            Assert.That(groups.Count, Is.GreaterThan(1));
+            var originalSize = box.size;
+            var originalCenter = box.center;
+            var head = Camera.main.transform;
+            var through = new Ray(head.position, box.transform.TransformPoint(box.center) - head.position);
+            input.Aim = through;
+            input.Working = true;
+            yield return null;
+            yield return null;
+            Assert.That(input.RightReady, Is.False, "Starting work must release the panel.");
+            input.Working = false;
+            yield return null;
+            yield return null;
+            Assert.That(input.RightReady, Is.False, "Releasing on a button is not a new entry.");
+            var status = wrist.Root.Q("bv-status-band");
+            var at = status.worldTransform.MultiplyPoint3x4(status.contentRect.center);
+            input.Aim = new Ray(head.position, wrist.transform.TransformPoint(at) - head.position);
+            yield return null;
+            yield return null;
+            Assert.That(input.RightReady, Is.True, "Moving through a passive band must clear the input area.");
+            input.Aim = through;
+            yield return null;
+            yield return null;
+            Assert.That(input.RightReady, Is.True, "Deliberately entering a control after clearing it must work.");
+
+            foreach (var group in groups) group.style.display = DisplayStyle.None;
+            yield return null;
+            yield return null;
+            Assert.That(box.enabled || input.RightReady, Is.False,
+                "When every group is hidden no invisible plane may catch a ray.");
+
+            var first = groups[0];
+            first.style.display = DisplayStyle.Flex;
+            first.style.width = 370;
+            first.style.marginLeft = 20;
+            yield return null;
+            yield return null;
+            Assert.That(box.enabled, Is.True);
+            Assert.That(box.size.x, Is.EqualTo(3.7f).Within(.015f));
+            Assert.That(box.size.y, Is.LessThan(originalSize.y));
+            var before = box.center.x;
+            first.style.marginLeft = 42;
+            yield return null;
+            yield return null;
+            Assert.That(box.center.x - before, Is.EqualTo(.22f).Within(.015f));
+
+            first.style.marginLeft = first.style.width = StyleKeyword.Null;
+            foreach (var group in groups) group.style.display = StyleKeyword.Null;
+            yield return null;
+            yield return null;
+            Assert.That(Vector3.Distance(originalSize, box.size), Is.LessThan(.015f));
+            Assert.That(Vector3.Distance(originalCenter, box.center), Is.LessThan(.015f));
+            menu.ShowTitleScreen();
+            Assert.That(box.enabled, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator EitherTurnStickCanLaunchWithoutWearingAPanel()
         {
             yield return BlockiversePlayModeSceneTestUtility.LoadSceneSingle("Boot");
@@ -520,6 +598,7 @@ namespace Blockiverse.Tests.PlayMode
                 yield return null;
                 Assert.That(collider.enabled, Is.False);
                 input.Click = true;
+                yield return null;
                 yield return null;
                 Assert.That(wrist.IsWristMenuOpen, Is.True);
                 Assert.That(collider.enabled, Is.True);
@@ -1601,13 +1680,14 @@ namespace Blockiverse.Tests.PlayMode
                 size + new Vector2(0.06f, 0.06f));
         }
 
-        static void CaptureHud(string name)
+        static void CaptureFromEye(string name)
         {
             Transform head = Camera.main.transform;
-            Capture(name, head.position, head.rotation, new Vector2(2.3f, 1.64f));
+            Capture(name, head.position, head.rotation, new Vector2(1.56f, 1.56f), perspective: true);
         }
 
-        static void Capture(string name, Vector3 position, Quaternion rotation, Vector2 frame)
+        static void Capture(string name, Vector3 position, Quaternion rotation, Vector2 frame,
+            bool perspective = false)
         {
 #if UNITY_EDITOR
             if (Environment.GetEnvironmentVariable("BLOCKIVERSE_JOURNAL_PREVIEWS") != "1")
@@ -1621,11 +1701,12 @@ namespace Blockiverse.Tests.PlayMode
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.enabled = false;
                 camera.stereoTargetEye = StereoTargetEyeMask.None;
-                // Review this page at its depth, excluding the forearm and distant menus.
-                camera.nearClipPlane = 0.80f;
-                camera.farClipPlane = 1.40f;
-                camera.orthographic = true;
-                camera.orthographicSize = frame.y * 0.5f;
+                // Page captures isolate the panel. Eye captures keep its position in the scene.
+                camera.nearClipPlane = perspective ? .04f : .8f;
+                camera.farClipPlane = 1.4f;
+                camera.orthographic = !perspective;
+                camera.fieldOfView = 95f;
+                camera.orthographicSize = frame.y * .5f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = new Color(0.24f, 0.33f, 0.3f);
                 camera.cullingMask = BlockiverseProject.WorldUiRenderMask;

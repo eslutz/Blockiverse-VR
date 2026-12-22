@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Blockiverse.Core;
 using Blockiverse.Voxel;
 using TMPro;
 using UnityEngine;
@@ -164,7 +165,7 @@ namespace Blockiverse.Gameplay
                     recent.Remove(blockId);
                     recent.Insert(0, blockId);
                     if (recent.Count > BeltSize) recent.RemoveAt(BeltSize);
-                    if (useDeviceBelt) PlayerPrefs.SetString(RecentKey, SaveRecent());
+                    if (useDeviceBelt) BlockiversePlayerStorage.SetString(RecentKey, SaveRecent());
                     SelectIndex(i);
                     return true;
                 }
@@ -238,7 +239,7 @@ namespace Blockiverse.Gameplay
             {
                 ConfigureFromDefaultCatalog(selectedBlockLabel);
                 useDeviceBelt = Application.isPlaying;
-                if (useDeviceBelt) LoadRecent(PlayerPrefs.GetString(RecentKey, string.Empty));
+                if (useDeviceBelt) LoadRecent(BlockiversePlayerStorage.GetString(RecentKey, string.Empty));
             }
 
             Hide(playFeedback: false);

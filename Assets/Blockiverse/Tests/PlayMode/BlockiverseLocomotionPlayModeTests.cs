@@ -586,6 +586,9 @@ namespace Blockiverse.Tests.PlayMode
         [UnityTest]
         public IEnumerator CentreRearmsStepsAndTurnsAndAListOnlyScrolls()
         {
+            // A step uses real ground and clearance queries. Do not inherit
+            // collision geometry from the previous multiplayer scene.
+            yield return BlockiversePlayModeSceneTestUtility.LoadEmptyPhysicsScene();
             var player = CreateXrOrigin(out var origin);
             origin.Camera.transform.localPosition = Vector3.up * 1.7f;
             var actions = CreateTestActions();
@@ -610,6 +613,9 @@ namespace Blockiverse.Tests.PlayMode
                 Assert.That(rig.GravityProvider.isGrounded, Is.True);
                 Assert.That(rig.JumpProvider.enabled, Is.True, "Jump is available on land in Teleport.");
                 var start = origin.transform.position;
+                Assert.That(VoxelTeleportationArea.TryStep(rig.CharacterController, Vector2.right, null, out var landing),
+                    Is.True, "The test floor must provide a clear destination.");
+                Assert.That(landing.x - start.x, Is.EqualTo(.8f).Within(.02f));
                 Set(pad.leftStick, Vector2.right);
                 for (int i = 0; i < 6; ++i) yield return null;
                 Assert.That(origin.transform.position.x - start.x, Is.EqualTo(.8f).Within(.02f));

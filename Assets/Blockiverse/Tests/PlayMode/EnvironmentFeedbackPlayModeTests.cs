@@ -718,13 +718,15 @@ namespace Blockiverse.Tests.PlayMode
             settings.WorldVolume = 0f;
             yield return null;
             Assert.That(drizzle.mute, Is.True);
-            Assert.That(fireSource.mute, Is.False);
+            Assert.That(fireSource.mute, Is.True, "World includes fire and weather.");
             settings.WorldVolume = 1f;
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.3f));
             yield return new WaitForSeconds(.55f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(2));
             Assert.That(audio.IsLoopActive(BlockiverseAudioCue.RainHeavyLoop), Is.False);
             Assert.That(drizzle.mute, Is.False);
+            Assert.That(fireSource.mute, Is.False);
+            Assert.That(fireSource.transform.position, Is.EqualTo(fire));
             feedback.SendMessage("UpdatePrecipitationLoop", Rain(.8f));
             feedback.QueueThunder(34f);
             Assert.That(audio.ActiveLoopCount, Is.EqualTo(3));

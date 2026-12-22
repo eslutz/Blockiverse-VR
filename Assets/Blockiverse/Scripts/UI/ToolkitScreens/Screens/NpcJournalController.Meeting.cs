@@ -11,7 +11,7 @@ namespace Blockiverse.UI
     public sealed partial class NpcJournalController
     {
         Label meetingTitle, meetingStatus, meetingText;
-        VisualElement meetingPanel, meetingActions;
+        VisualElement meetingActions;
         ScrollView meetingRows;
         readonly List<NpcMenuItem> menu = new();
         readonly List<NpcMenuItem> live = new();
@@ -29,7 +29,6 @@ namespace Blockiverse.UI
             ShowSection(Group.Offers);
             visitPlacement = GetComponent<WorldSpaceUiPlacementController>();
             Root.AddToClassList("npc-meeting");
-            SetInputSurface(meetingPanel);
             // One reading pose for the entire conversation. Paging never tracks the head.
             if (visitPlacement != null) visitPlacement.PlaceConversation(true);
             if (((NpcKind)index).Named()) VisitOpened(id);
@@ -43,7 +42,6 @@ namespace Blockiverse.UI
             visitIdentity = System.Guid.Empty;
             Root?.RemoveFromClassList("npc-meeting");
             Root?.RemoveFromClassList("npc-listening");
-            SetInputSurface(null);
             if (visitPlacement != null) visitPlacement.SetReadingDistance(true);
         }
 
