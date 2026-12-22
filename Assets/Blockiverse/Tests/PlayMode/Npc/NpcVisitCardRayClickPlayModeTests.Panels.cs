@@ -376,9 +376,10 @@ namespace Blockiverse.Tests.PlayMode
             };
             menu.SetSaveList(saves);
             Assert.That(menu.PendingLoadSave?.Name, Is.EqualTo("Bay"));
-            var second = saved.Root.Q<Button>("bv-save-2");
+            yield return Until(() => saved.Root.Q<Button>("bv-save-2") != null, () => "virtualized list layout");
             menu.SetSaveList(saves);
-            Assert.That(saved.Root.Q<Button>("bv-save-2"), Is.SameAs(second));
+            yield return Until(() => saved.Root.Q<Button>("bv-save-2") != null, () => "refreshed row");
+            var second = saved.Root.Q<Button>("bv-save-2");
             yield return PointAt(right, saved, saved.Root.Q<Button>("bv-delete"));
             Press(right.Trigger);
             yield return null;
@@ -389,6 +390,27 @@ namespace Blockiverse.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.That(menu.Router.HasModal, Is.False, "A press on Bay cannot request deletion of Land.");
+
+            var list = saved.Root.Q<ListView>("bv-save-list");
+            var many = saves.Concat(Enumerable.Range(2, 198).Select(i =>
+                new WorldSaveSummary("Camp " + i, i.ToString(), "creative", "normal", 1,
+                    now.AddHours(-i), now, i.ToString()))).ToArray();
+            menu.SetSaveList(many);
+            yield return Until(() => list.Q<Button>("bv-save-1") != null &&
+                list.Q<ScrollView>().verticalScroller.highValue > 0f, () => "large picker layout");
+            yield return PointAt(right, saved, list.Q<Button>("bv-save-1"));
+            Press(right.Trigger);
+            yield return null;
+            yield return null;
+            list.ScrollToItem(199);
+            yield return Until(() => list.Q<Button>("bv-save-200") != null &&
+                list.Q<Button>("bv-save-1") == null, () => "recycled save rows");
+            Release(right.Trigger);
+            yield return null;
+            yield return null;
+            Assert.That(menu.PendingLoadSave?.SlotId, Is.EqualTo("b"), "Scrolling under a held trigger cannot select another world.");
+            yield return PointAndClick(left, saved, list.Q<Button>("bv-save-200"));
+            Assert.That(menu.PendingLoadSave?.SlotId, Is.EqualTo("199"));
             yield return PointAndClick(right, saved, "bv-delete");
             Assert.That(menu.Router.HasModal, Is.True);
             menu.DispatchAction(MenuActions.ConfirmCancel);

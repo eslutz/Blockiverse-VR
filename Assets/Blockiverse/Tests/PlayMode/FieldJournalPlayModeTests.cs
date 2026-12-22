@@ -1572,7 +1572,8 @@ namespace Blockiverse.Tests.PlayMode
                             worlds.SetSaves(samples);
                             yield return null;
                             yield return null;
-                        Assert.That(page.Root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.EqualTo(7));
+                            var saves = page.Root.Q<ListView>("bv-save-list");
+                            Assert.That(saves.itemsSource.Count, Is.EqualTo(7));
                             Assert.That(page.Root.Q("bv-no-worlds").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
                     var cancelRect = InPanel(page.Root.Q("bv-cancel"), page.Root);
                     foreach (var action in new[] { "bv-load", "bv-duplicate", "bv-delete" })
@@ -1582,7 +1583,10 @@ namespace Blockiverse.Tests.PlayMode
                         Assert.That(rect.yMax, Is.LessThanOrEqualTo(cancelRect.yMin), action);
                     }
                             CapturePanel((dark ? "Dark-" : "Light-") + "saved_worlds", worlds);
-                        Dispatch(page.Root.Q<Button>("bv-save-7"), ClickEvent.GetPooled());
+                            saves.ScrollToItem(6);
+                            yield return null;
+                            yield return null;
+                            Dispatch(saves.Q<Button>("bv-save-7"), ClickEvent.GetPooled());
                             Assert.That(worlds.SelectedSave?.Name, Is.EqualTo("Old Mill"));
                             worlds.SetSaves(Array.Empty<WorldSaveSummary>());
                             yield return null;

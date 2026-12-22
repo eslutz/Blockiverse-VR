@@ -5,7 +5,7 @@ using System.Linq;
 namespace Blockiverse.UI
 {
     // A summary row for the Load World list (voxel_survival_menus §6.4). A DTO populated from save
-    // manifests; the list model only sorts, filters, and selects.
+    // manifests; slot identity survives list refreshes and virtualization.
     public readonly struct WorldSaveSummary
     {
         public WorldSaveSummary(string name, string seed, string gameMode, string difficulty, int dayCount, DateTime lastPlayedUtc, DateTime createdUtc, string slotId = null, bool requiresNewWorld = false)
@@ -41,109 +41,29 @@ namespace Blockiverse.UI
         internal bool SameSlot(WorldSaveSummary other) => Identity == other.Identity;
     }
 
-    public enum SaveSortMode
-    {
-        LastPlayed,
-        Name,
-        Day,
-        Mode,
-        Created,
-    }
-
-    // Sort/filter/select model behind the Load World menu (§6.4). VisibleSaves applies the search
-    // filter then the sort; selection is kept stable across re-sorts when the selected save remains
-    // visible.
     public sealed class SaveListModel
     {
-        readonly List<WorldSaveSummary> saves = new();
+        internal List<WorldSaveSummary> Items { get; private set; } = new();
+        public IReadOnlyList<WorldSaveSummary> VisibleSaves => Items;
+        public int SelectedIndex { get; private set; } = -1;
+        public WorldSaveSummary? SelectedSave => SelectedIndex < 0 ? null : Items[SelectedIndex];
 
-        public SaveListModel(IEnumerable<WorldSaveSummary> initialSaves = null)
+        public void SetSaves(IEnumerable<WorldSaveSummary> saves)
         {
-            if (initialSaves != null)
-                saves.AddRange(initialSaves);
-            SelectFirst();
+            var previous = SelectedSave;
+            // Stable ties retain enumeration order, including copies of the same world.
+            Items = saves?.OrderByDescending(save => save.LastPlayedUtc).ToList() ?? new();
+            SelectedIndex = Items.Count == 0 ? -1 : 0;
+            if (previous.HasValue) Select(previous.Value);
         }
 
-        public SaveSortMode SortMode { get; private set; } = SaveSortMode.LastPlayed;
-        public string SearchText { get; private set; } = string.Empty;
-        public WorldSaveSummary? SelectedSave { get; private set; }
-        public bool HasSaves => saves.Count > 0;
+        public bool Select(WorldSaveSummary save) => Select(Items.FindIndex(entry => entry.SameSlot(save)));
 
-        public IReadOnlyList<WorldSaveSummary> VisibleSaves => BuildVisible();
-
-        public void SetSaves(IEnumerable<WorldSaveSummary> updatedSaves)
+        public bool Select(int index)
         {
-            saves.Clear();
-            if (updatedSaves != null)
-                saves.AddRange(updatedSaves);
-            SelectFirst();
+            if (index < 0 || index >= Items.Count) return false;
+            SelectedIndex = index;
+            return true;
         }
-
-        public void SetSort(SaveSortMode mode)
-        {
-            SortMode = mode;
-            KeepSelectionVisibleOrReset();
-        }
-
-        public void SetSearch(string searchText)
-        {
-            SearchText = searchText?.Trim() ?? string.Empty;
-            KeepSelectionVisibleOrReset();
-        }
-
-        public bool Select(string name)
-        {
-            foreach (WorldSaveSummary save in BuildVisible())
-            {
-                if (string.Equals(save.Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    SelectedSave = save;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        internal void SelectVisible(WorldSaveSummary summary) => SelectedSave = summary;
-
-        public void SelectFirst()
-        {
-            IReadOnlyList<WorldSaveSummary> visible = BuildVisible();
-            SelectedSave = visible.Count > 0 ? visible[0] : (WorldSaveSummary?)null;
-        }
-
-        void KeepSelectionVisibleOrReset()
-        {
-            if (SelectedSave.HasValue && BuildVisible().Any(s => s.SameSlot(SelectedSave.Value)))
-                return;
-
-            SelectFirst();
-        }
-
-        List<WorldSaveSummary> BuildVisible()
-        {
-            IEnumerable<WorldSaveSummary> filtered = saves;
-
-            if (!string.IsNullOrEmpty(SearchText))
-            {
-                filtered = filtered.Where(s =>
-                    Contains(s.Name, SearchText) ||
-                    Contains(s.Seed, SearchText) ||
-                    Contains(s.GameMode, SearchText));
-            }
-
-            return SortMode switch
-            {
-                SaveSortMode.Name => filtered.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-                SaveSortMode.Day => filtered.OrderByDescending(s => s.DayCount).ToList(),
-                SaveSortMode.Mode => filtered.OrderBy(s => s.GameMode, StringComparer.OrdinalIgnoreCase).ToList(),
-                SaveSortMode.Created => filtered.OrderByDescending(s => s.CreatedUtc).ToList(),
-                _ => filtered.OrderByDescending(s => s.LastPlayedUtc).ToList(),
-            };
-        }
-
-        static bool Contains(string value, string term) =>
-            value != null && value.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

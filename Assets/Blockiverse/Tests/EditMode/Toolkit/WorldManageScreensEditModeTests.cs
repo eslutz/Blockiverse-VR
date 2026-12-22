@@ -29,6 +29,15 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseRuntimeState.Reset();
         }
 
+        // A detached document has no layout pass. Exercise the native row factory and binder directly.
+        static Button Row(VisualElement root, int index)
+        {
+            var list = root.Q<ListView>("bv-save-list");
+            var button = (Button)list.makeItem();
+            list.bindItem(button, index);
+            return button;
+        }
+
         [Test]
         public void LoadWorldRendersSaveRowsAndSelectsNewestByDefault()
         {
@@ -40,15 +49,21 @@ namespace Blockiverse.Tests.EditMode
                 Save("Old Camp", 3, CreatedUtc.AddDays(1)),
             });
 
-            Button firstRow = root.Q<Button>("bv-save-1");
-            Button secondRow = root.Q<Button>("bv-save-2");
-            Button thirdRow = root.Q<Button>("bv-save-3");
+            Button firstRow = Row(root, 0);
+            Button secondRow = Row(root, 1);
+            var list = root.Q<ListView>("bv-save-list");
+            Assert.That(list.itemsSource.Count, Is.EqualTo(2));
 
             Assert.That(firstRow.text, Does.Contain("Meadow Home"));
             Assert.That(firstRow.text, Does.Contain("Day 12"));
             Assert.That(firstRow.style.display.value, Is.EqualTo(DisplayStyle.Flex));
             Assert.That(secondRow.text, Does.Contain("Old Camp"));
-            Assert.That(thirdRow, Is.Null);
+            list.unbindItem(secondRow, 1);
+            list.bindItem(secondRow, 0);
+            Assert.That(secondRow.name, Is.EqualTo("bv-save-1"));
+            Assert.That(secondRow.text, Is.EqualTo(firstRow.text));
+            Assert.That(secondRow.ClassListContains("hs-button--selected"), Is.True);
+            list.bindItem(secondRow, 1);
 
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("Meadow Home"));
             Assert.That(firstRow.ClassListContains("hs-button--selected"), Is.True);
@@ -66,7 +81,7 @@ namespace Blockiverse.Tests.EditMode
             screen.SetSaves(Array.Empty<WorldSaveSummary>());
 
             Assert.That(screen.SelectedSave, Is.Null);
-            Assert.That(root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.Zero);
+            Assert.That(root.Q<ListView>("bv-save-list").itemsSource.Count, Is.Zero);
             Assert.That(root.Q("bv-selection").enabledSelf, Is.False);
             Assert.That(root.Q("bv-selection").style.display.value, Is.EqualTo(DisplayStyle.None));
 
@@ -86,8 +101,8 @@ namespace Blockiverse.Tests.EditMode
             });
             screen.SelectEntry(1);
             Assert.That(screen.SelectedSave?.SlotId, Is.EqualTo("B.vxlworld"));
-            Assert.That(root.Q<Button>("bv-save-1").ClassListContains("hs-button--selected"), Is.False);
-            Assert.That(root.Q<Button>("bv-save-2").ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(Row(root, 0).ClassListContains("hs-button--selected"), Is.False);
+            Assert.That(Row(root, 1).ClassListContains("hs-button--selected"), Is.True);
         }
 
         [Test]
@@ -106,8 +121,8 @@ namespace Blockiverse.Tests.EditMode
             screen.SelectEntry(2);
 
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World C"));
-            Assert.That(root.Q<Button>("bv-save-3").ClassListContains("hs-button--selected"), Is.True);
-            Assert.That(root.Q<Button>("bv-save-1").ClassListContains("hs-button--selected"), Is.False);
+            Assert.That(Row(root, 2).ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(Row(root, 0).ClassListContains("hs-button--selected"), Is.False);
             Assert.That(screen.PendingRenameText, Is.EqualTo("World C"));
 
             // Negative control: clicking an empty slot leaves the selection alone.
@@ -124,14 +139,14 @@ namespace Blockiverse.Tests.EditMode
                 saves.Add(Save("World " + i, i, CreatedUtc.AddDays(i)));
             screen.SetSaves(saves);
             Assert.That(screen.NextName, Is.EqualTo("World 18"));
-            Assert.That(root.Q<ScrollView>("bv-save-list").contentContainer.childCount, Is.EqualTo(17));
+            Assert.That(root.Q<ListView>("bv-save-list").itemsSource.Count, Is.EqualTo(17));
             screen.SelectEntry(16);
             Assert.That(screen.SelectedSave?.Name, Is.EqualTo("World 1"));
             saves.RemoveAt(1);
             screen.SetSaves(saves);
             Assert.That(screen.NextName, Is.EqualTo("World 2"));
-            Assert.That(root.Q<Button>("bv-save-16").ClassListContains("hs-button--selected"), Is.True);
-            Assert.That(root.Q("bv-save-17"), Is.Null);
+            Assert.That(Row(root, 15).ClassListContains("hs-button--selected"), Is.True);
+            Assert.That(root.Q<ListView>("bv-save-list").itemsSource.Count, Is.EqualTo(16));
         }
 
         [Test]
