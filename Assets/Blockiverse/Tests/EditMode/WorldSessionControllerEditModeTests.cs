@@ -138,10 +138,77 @@ namespace Blockiverse.Tests.EditMode
             menuController.EnterGameplay();
             menuController.OnMenuPressed();
             Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo(UiText.Get("ui.menu.saving")));
+            menuController.DispatchAction(MenuActions.PauseSettings);
             InvokePrivateMethod(controller, "WaitForAutoSave");
             InvokeUnityMessage(menuController, "Update");
+            Assert.That(menuController.IsActiveScreen(MenuActions.SettingsScreen), Is.True);
+            menuController.CloseSettingsScreen();
+            Assert.That(menuController.IsActiveScreen(MenuActions.PauseScreen), Is.True);
             Assert.That(frontend.Statuses[MenuActions.PauseScreen], Does.Match(@"^Saved \d{2}:\d{2}$"));
             Assert.That(Directory.Exists(savePath), Is.True);
+        }
+
+        [Test]
+        public void OpeningMenuDuringAWritePersistsTheNewestSnapshotInOrder()
+        {
+            tempRoot = Path.Combine(Path.GetTempPath(), "blockiverse-save-writer-" + System.Guid.NewGuid().ToString("N"));
+            string savePath = Path.Combine(tempRoot, "Reopened Menu.vxlworld");
+            var world = CreateWorldManager().World;
+            var service = new WorldSaveService();
+            var edited = new BlockPosition(2, 2, 2);
+            using var started = new System.Threading.ManualResetEventSlim();
+            using var finish = new System.Threading.ManualResetEventSlim();
+            int writes = 0;
+            var writer = new WorldSaveWriter(snapshot =>
+            {
+                if (System.Threading.Interlocked.Increment(ref writes) == 1)
+                {
+                    started.Set();
+                    if (!finish.Wait(15000)) throw new System.TimeoutException("Waiting for the second snapshot.");
+                }
+                service.Save(snapshot);
+            });
+            var first = writer.Enqueue(service.CaptureSnapshot(savePath, "Original", world));
+            try
+            {
+                Assert.That(started.Wait(10000), Is.True);
+                world.SetBlock(edited, BlockRegistry.Graystone);
+                var second = writer.Enqueue(service.CaptureSnapshot(savePath, "Intermediate", world));
+                world.SetBlock(edited, BlockRegistry.LumenQuartzCluster);
+                var third = writer.Enqueue(service.CaptureSnapshot(savePath, "Latest", world));
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(third, Is.SameAs(first));
+                Assert.That(third.IsCompleted, Is.False);
+                Assert.That(writes, Is.EqualTo(1));
+                Assert.Throws<System.InvalidOperationException>(() =>
+                    writer.Enqueue(service.CaptureSnapshot(savePath + "-other", "Different", world)));
+            }
+            finally
+            {
+                finish.Set();
+                first.GetAwaiter().GetResult();
+            }
+            Assert.That(writes, Is.EqualTo(2));
+            WorldLoadResult result = service.Load(savePath);
+            Assert.That(result.Success, Is.True, result.Error);
+            var loaded = WorldSaveGeneration.Regenerate(result.Data).World;
+            result.ApplyTo(loaded);
+            Assert.That(loaded.GetBlock(edited), Is.EqualTo(BlockRegistry.LumenQuartzCluster));
+        }
+
+        [Test]
+        public void FailedWriteDoesNotPoisonTheNextRequest()
+        {
+            int writes = 0;
+            var writer = new WorldSaveWriter(_ =>
+            {
+                if (++writes == 1) throw new IOException("Storage unavailable");
+            });
+            var snapshot = new WorldSaveService().CaptureSnapshot("TestSlot", "Test", CreateWorldManager().World);
+            var failed = writer.Enqueue(snapshot);
+            Assert.Throws<IOException>(() => failed.GetAwaiter().GetResult());
+            Assert.That(writer.Enqueue(snapshot).GetAwaiter().GetResult(), Is.GreaterThan(System.DateTime.MinValue));
+            Assert.That(writes, Is.EqualTo(2));
         }
 
         [Test]
@@ -152,12 +219,13 @@ namespace Blockiverse.Tests.EditMode
             BlockiverseWorldSessionController controller = CreateSessionController(worldManager, menuController);
             menuController.EnterGameplay();
             menuController.OnMenuPressed();
-            SetPrivateField(controller, "autoSaveTask", Task.CompletedTask);
+            var written = new System.DateTime(2026, 12, 21, 19, 23, 45);
+            SetPrivateField(controller, "autoSaveTask", Task.FromResult(written));
             SetPrivateField(controller, "autoSaveWorldName", "Autosave Success");
             InvokePrivateMethod(controller, "CompleteAutoSaveIfReady");
-            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Does.Match(@"^Saved \d{2}:\d{2}$"));
+            Assert.That(frontend.Statuses[MenuActions.PauseScreen], Is.EqualTo("Saved 19:23"));
 
-            SetPrivateField(controller, "autoSaveTask", Task.FromException(new IOException("autosave failed")));
+            SetPrivateField(controller, "autoSaveTask", Task.FromException<System.DateTime>(new IOException("autosave failed")));
             SetPrivateField(controller, "autoSaveWorldName", "Autosave Failure");
             LogAssert.Expect(LogType.Error, "[Blockiverse][Persistence] Failed to autosave world session name=Autosave Failure exception=IOException");
             InvokePrivateMethod(controller, "CompleteAutoSaveIfReady");

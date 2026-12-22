@@ -573,7 +573,7 @@ namespace Blockiverse.UI
                 router.ClearToRoot(router.ScreenStack[0]);
         }
 
-        Task menuSave;
+        Task<DateTime> menuSave;
         bool overlayPause;
         bool wasSuspended;
 
@@ -603,16 +603,23 @@ namespace Blockiverse.UI
                 return;
             }
 
-            if (menuSave == null) ReportAutoSave(false);
+            if (menuSave == null) ReportAutoSave(null);
             else SetPauseStatus(UiText.Get("ui.menu.saving"));
         }
 
-        internal void ReportAutoSave(bool success)
+        internal void ReportAutoSave(DateTime? written)
         {
-            if (!IsActiveScreen(MenuActions.PauseScreen)) return;
-            SetPauseStatus(success
-                ? UiText.Get("ui.menu.saved", ("time", DateTime.Now.ToString("HH:mm")))
-                : BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveFailed));
+            // The Menu can be covered by Settings or Help while its writer finishes.
+            // Update its stored header without navigating away from the active screen.
+            if (router == null) return;
+            for (int i = 0; i < router.ScreenDepth; i++)
+            {
+                if (router.ScreenStack[i].ScreenId != MenuActions.PauseScreen) continue;
+                SetPauseStatus(written.HasValue
+                    ? UiText.Get("ui.menu.saved", ("time", written.Value.ToString("HH:mm")))
+                    : BlockiverseLocalization.Text(BlockiverseLocalization.Keys.StatusSaveFailed));
+                return;
+            }
         }
 
         void HandleSuspension()
@@ -984,7 +991,7 @@ namespace Blockiverse.UI
         {
             if (menuSave != null && menuSave.IsCompleted)
             {
-                ReportAutoSave(menuSave.Status == TaskStatus.RanToCompletion);
+                ReportAutoSave(menuSave.Status == TaskStatus.RanToCompletion ? menuSave.Result : null);
                 menuSave = null;
             }
             if (router != null) HandleSuspension();

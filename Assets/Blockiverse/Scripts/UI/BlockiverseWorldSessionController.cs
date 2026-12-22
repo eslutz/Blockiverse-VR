@@ -67,7 +67,8 @@ namespace Blockiverse.UI
         readonly Dictionary<string, string> savePathsBySlot = new(StringComparer.Ordinal);
         float lastSaveTime;
         bool worldTransitionInProgress;
-        Task autoSaveTask;
+        readonly WorldSaveWriter saveWriter = new();
+        Task<DateTime> autoSaveTask;
         string autoSaveWorldName;
 
         internal CreativeWorldManager BoundWorld => worldManager;
@@ -366,18 +367,17 @@ namespace Blockiverse.UI
             }
         }
 
-        public Task RequestMenuSave()
+        public Task<DateTime> RequestMenuSave()
         {
             if (worldTransitionInProgress || !OwnsSaveTarget()) return null;
             CompleteAutoSaveIfReady();
-            StartAutoSave();
-            return autoSaveTask;
+            return StartAutoSave(fromMenu: true);
         }
 
-        void StartAutoSave()
+        Task<DateTime> StartAutoSave(bool fromMenu = false)
         {
-            if (autoSaveTask != null || worldTransitionInProgress || !OwnsSaveTarget())
-                return;
+            if ((!fromMenu && autoSaveTask != null) || worldTransitionInProgress || !OwnsSaveTarget())
+                return null;
 
             using ProfilerMarker.AutoScope scope = StartAutoSaveMarker.Auto();
 
@@ -388,16 +388,18 @@ namespace Blockiverse.UI
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentWorldSaveSnapshot();
+                var completion = saveWriter.Enqueue(snapshot);
                 autoSaveWorldName = currentWorldName;
-                autoSaveTask = Task.Run(() => new WorldSaveService().Save(snapshot));
+                return autoSaveTask = completion;
             }
             catch (Exception exception)
             {
-                ReportAutoSaveStatus(success: false);
+                ReportAutoSaveStatus(null);
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
                     $"Failed to start autosave world session name={currentWorldName} exception={exception.GetType().Name}",
                     context: this);
+                return null;
             }
         }
 
@@ -410,13 +412,13 @@ namespace Blockiverse.UI
 
             try
             {
-                autoSaveTask.GetAwaiter().GetResult();
+                DateTime written = autoSaveTask.GetAwaiter().GetResult();
                 RefreshSaveList();
-                ReportAutoSaveStatus(success: true);
+                ReportAutoSaveStatus(written);
             }
             catch (Exception exception)
             {
-                ReportAutoSaveStatus(success: false);
+                ReportAutoSaveStatus(null);
                 BlockiverseLog.Error(
                     BlockiverseLogCategory.Persistence,
                     $"Failed to autosave world session name={autoSaveWorldName} exception={exception.GetType().Name}",
@@ -429,10 +431,10 @@ namespace Blockiverse.UI
             }
         }
 
-        void ReportAutoSaveStatus(bool success)
+        void ReportAutoSaveStatus(DateTime? written)
         {
             if (menuController != null)
-                menuController.ReportAutoSave(success);
+                menuController.ReportAutoSave(written);
         }
 
         void WaitForAutoSave()

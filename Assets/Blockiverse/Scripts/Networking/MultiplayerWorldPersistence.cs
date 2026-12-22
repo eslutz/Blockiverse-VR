@@ -51,7 +51,8 @@ namespace Blockiverse.Networking
         public bool CanCreateFreshLanWorld { get; private set; }
         bool subscribed;
         float lastAutoSaveTime;
-        Task autoSaveTask;
+        readonly WorldSaveWriter saveWriter = new();
+        Task<DateTime> autoSaveTask;
         string autoSavePath;
 
         // Mirrors the single-player defaults in BlockiverseWorldSessionController so fresh
@@ -495,16 +496,17 @@ namespace Blockiverse.Networking
             isSubscribed &&
             WorldSaveService.ShouldAutoSave(currentUnscaledTime - lastAutoSaveTime);
 
-        void StartAutoSave(string path)
+        Task<DateTime> StartAutoSave(string path, bool fromMenu = false)
         {
-            if (autoSaveTask != null)
-                return;
+            if (!fromMenu && autoSaveTask != null)
+                return null;
 
             try
             {
                 WorldSaveService.WorldSaveSnapshot snapshot = CaptureCurrentMultiplayerWorldSnapshot(path);
+                var completion = saveWriter.Enqueue(snapshot);
                 autoSavePath = path;
-                autoSaveTask = Task.Run(() => new WorldSaveService().Save(snapshot));
+                return autoSaveTask = completion;
             }
             catch (Exception exception)
             {
@@ -512,11 +514,12 @@ namespace Blockiverse.Networking
                     BlockiverseLogCategory.Persistence,
                     $"Failed to start autosave multiplayer host world file={SanitizeSavePath(path)} exception={exception.GetType().Name}",
                     context: this);
+                return null;
             }
         }
 
         // Reuse the normal writer so a menu can never race an autosave or grant a guest authority.
-        public Task RequestMenuSave()
+        public Task<DateTime> RequestMenuSave()
         {
             ResolveReferences();
             if (session == null || !BlockiverseNetworkSession.IsWorldOwningMode(session.CurrentMode) ||
@@ -525,8 +528,7 @@ namespace Blockiverse.Networking
                 worldManager == null || worldManager.World == null) return null;
             CompleteAutoSaveIfReady();
             lastAutoSaveTime = Time.unscaledTime;
-            StartAutoSave(ResolveSavePath());
-            return autoSaveTask;
+            return StartAutoSave(ResolveSavePath(), fromMenu: true);
         }
 
         // The admin console uses the same authority and save path.
