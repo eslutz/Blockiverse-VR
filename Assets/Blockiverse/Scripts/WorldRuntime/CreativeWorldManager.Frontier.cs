@@ -105,7 +105,7 @@ namespace Blockiverse.Gameplay
             SurvivalSession?.CollectPlayerHeads(frontierHeads);
             foreach (var head in frontierHeads)
                 frontierFoci.Add(new BlockPosition(Mathf.FloorToInt(head.x), Mathf.FloorToInt(head.y), Mathf.FloorToInt(head.z)));
-            frontier.Update(frontierFoci);
+            frontier.Update(frontierFoci, Time.unscaledDeltaTime);
             if (frontierHeads.Count > 0) WatchEdge(frontierFoci[0]);
         }
 

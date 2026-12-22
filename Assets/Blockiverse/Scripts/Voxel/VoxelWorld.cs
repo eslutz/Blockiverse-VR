@@ -90,6 +90,32 @@ namespace Blockiverse.Voxel
         public HashSet<BlockPosition>.Enumerator RestPlaces() => restPlaces.GetEnumerator();
         static bool RestPlace(BlockId id) => Furniture.IsSeat(id) || id == BlockRegistry.Bedroll || id == BlockRegistry.WoodenBed;
         readonly Dictionary<BlockPosition, BlockChange> changedBlocks = new();
+        readonly Dictionary<long, HashSet<BlockPosition>> editsByColumn = new();
+        readonly Dictionary<long, HashSet<BlockPosition>> statesByColumn = new();
+
+        void Index(Dictionary<long, HashSet<BlockPosition>> index, BlockPosition cell, bool add)
+        {
+            if (InCoreColumn(cell.X, cell.Z)) return;
+            long key = ColumnKey(cell.X >> Shift, cell.Z >> Shift);
+            if (!index.TryGetValue(key, out var cells))
+            {
+                if (!add) return;
+                index.Add(key, cells = new HashSet<BlockPosition>());
+            }
+            if (add) cells.Add(cell);
+            else if (cells.Remove(cell) && cells.Count == 0) index.Remove(key);
+        }
+
+        void StoreChange(BlockChange change)
+        {
+            changedBlocks[change.Position] = change;
+            Index(editsByColumn, change.Position, true);
+        }
+
+        void ForgetChange(BlockPosition cell)
+        {
+            if (changedBlocks.Remove(cell)) Index(editsByColumn, cell, false);
+        }
 
         // Per-block state (save schema v1). SPARSE on purpose: the overwhelming majority of blocks
         // carry BlockState.Default, and a parallel array over the whole world would cost one int
@@ -231,14 +257,13 @@ namespace Blockiverse.Voxel
             // writes such state on a delta of the block that is there, which an unloaded cell can
             // no longer tell it. Keep the identity as a no-op change (previous == new): the same
             // redundant delta the save writes for state-only cells, and a no-op when reapplied.
-            foreach (var entry in blockStates)
-            {
-                var p = entry.Key;
-                if (entry.Value == BlockState.Default || p.X < x0 || p.X >= x0 + Edge || p.Z < z0 || p.Z >= z0 + Edge ||
-                    changedBlocks.ContainsKey(p)) continue;
-                BlockId block = GetBlock(p);
-                changedBlocks[p] = new BlockChange(p, block, block);
-            }
+            if (statesByColumn.TryGetValue(key, out var stateCells))
+                foreach (var p in stateCells)
+                {
+                    if (changedBlocks.ContainsKey(p)) continue;
+                    BlockId block = GetBlock(p);
+                    StoreChange(new BlockChange(p, block, block));
+                }
             frontier.Remove(key);
             lastKey = long.MinValue;
             restPlaces.RemoveWhere(p => p.X >= x0 && p.X < x0 + Edge && p.Z >= z0 && p.Z < z0 + Edge);
@@ -251,13 +276,12 @@ namespace Blockiverse.Voxel
         public int ReapplyChanges(int chunkX, int chunkZ)
         {
             var column = Column(chunkX, chunkZ);
-            if (column == null || changedBlocks.Count == 0) return 0;
+            if (column == null || !editsByColumn.TryGetValue(ColumnKey(chunkX, chunkZ), out var edits)) return 0;
             int applied = 0;
             List<BlockChange> corrected = null;
-            foreach (var change in changedBlocks.Values)
+            foreach (var p in edits)
             {
-                var p = change.Position;
-                if (p.X >> Shift != chunkX || p.Z >> Shift != chunkZ || p.Y < 0 || p.Y >= Bounds.Height) continue;
+                var change = changedBlocks[p];
                 ref var chunk = ref column[p.Y >> Shift];
                 int local = Local(p.X, p.Y, p.Z);
                 BlockId generated = chunk == null ? BlockRegistry.Air : chunk.Get(local);
@@ -274,7 +298,7 @@ namespace Blockiverse.Voxel
             if (corrected != null)
                 foreach (var change in corrected)
                 {
-                    if (change.PreviousBlock == change.NewBlock) changedBlocks.Remove(change.Position);
+                    if (change.PreviousBlock == change.NewBlock) ForgetChange(change.Position);
                     else changedBlocks[change.Position] = change;
                 }
             return applied;
@@ -291,8 +315,8 @@ namespace Blockiverse.Voxel
             if (changedBlocks.TryGetValue(position, out var existing))
                 changedBlocks[position] = new BlockChange(position, existing.PreviousBlock, block);
             else
-                changedBlocks[position] = new BlockChange(position, UnknownBlock, block);
-            blockStates.Remove(position);
+                StoreChange(new BlockChange(position, UnknownBlock, block));
+            SetBlockState(position, BlockState.Default);
         }
 
         /// <summary>
@@ -369,9 +393,14 @@ namespace Blockiverse.Voxel
         public void SetBlockState(BlockPosition position, int state)
         {
             if (state == BlockState.Default)
-                blockStates.Remove(position);
+            {
+                if (blockStates.Remove(position)) Index(statesByColumn, position, false);
+            }
             else
+            {
                 blockStates[position] = state;
+                Index(statesByColumn, position, true);
+            }
         }
 
         /// <summary>Every block position carrying non-default state. Persistence enumerates this.</summary>
@@ -591,6 +620,7 @@ namespace Blockiverse.Voxel
         public void ClearChangedBlocks()
         {
             changedBlocks.Clear();
+            editsByColumn.Clear();
         }
 
         void RecordChangedBlock(BlockChange change)
@@ -602,7 +632,7 @@ namespace Blockiverse.Voxel
             {
                 if (existingChange.PreviousBlock == change.NewBlock)
                 {
-                    changedBlocks.Remove(change.Position);
+                    ForgetChange(change.Position);
                     return;
                 }
 
@@ -613,7 +643,7 @@ namespace Blockiverse.Voxel
                 return;
             }
 
-            changedBlocks[change.Position] = change;
+            StoreChange(change);
         }
 
         public bool IsChunkEmpty(ChunkCoordinate chunk)
