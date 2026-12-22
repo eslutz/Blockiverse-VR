@@ -204,7 +204,6 @@ namespace Blockiverse.Persistence
                     if (manifest == null ||
                         string.IsNullOrWhiteSpace(manifest.WorldName) ||
                         manifest.SchemaVersion != CurrentSchemaVersion ||
-                        (manifest.Population != "active" && manifest.Population != "empty") ||
                         !SupportedTerrain(manifest) ||
                         !WorldBounds.FitsRuntimeBudget(manifest.Width, manifest.Height, manifest.Depth) ||
                         manifest.ChunkSize <= 0 || manifest.ChunkSize > SectionSize)

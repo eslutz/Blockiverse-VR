@@ -59,6 +59,11 @@ namespace Blockiverse.Persistence
 
         // Recovery never uses paths from a journal. A missing backup means either that
         // component has not moved yet, or that its rollback already completed.
+        public static void RecoverSlot(string path)
+        {
+            lock (SlotGate) RecoverGeneration(path);
+        }
+
         static void RecoverGeneration(string root, bool discardStaging = false)
         {
             if (!Directory.Exists(root)) return;
@@ -91,19 +96,28 @@ namespace Blockiverse.Persistence
             else if (writer != null && !discardStaging)
                 return; // An unpublished writer can re-enter through the picker.
             foreach (string _ in FilesIn(tx)) { } // refuse linked trees before recursive removal
+            bool abandoned = File.Exists(Path.Combine(tx, "initial")) && !File.Exists(Path.Combine(tx, "committed"));
             Directory.Delete(tx, recursive: true);
+            if (abandoned && Directory.GetFileSystemEntries(root).Length == 0)
+                Directory.Delete(root, recursive: false);
         }
 
         void PublishGeneration(WorldSaveSnapshot snapshot)
         {
             string root = snapshot.Path;
-            Directory.CreateDirectory(root);
             RecoverGeneration(root, discardStaging: true);
+            bool initial = !Directory.Exists(root);
+            Directory.CreateDirectory(root);
             string createdAt = GetExistingCreatedAtUtc(root);
             string tx = Path.Combine(root, TransactionFolder);
             string next = Path.Combine(tx, "next");
             string prior = Path.Combine(tx, "prior");
             Directory.CreateDirectory(next);
+            if (initial)
+            {
+                using (var marker = File.Create(Path.Combine(tx, "initial"))) marker.Flush(true);
+                Boundary("initial");
+            }
             Directory.CreateDirectory(prior);
             var journal = new StringBuilder().AppendLine(Guid.NewGuid().ToString("N"));
             foreach (string part in Parts)

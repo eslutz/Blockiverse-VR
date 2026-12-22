@@ -2236,6 +2236,27 @@ namespace Blockiverse.Tests.EditMode
             }
         }
 
+        [TestCase("initial")]
+        [TestCase("prepared")]
+        [TestCase("publish players")]
+        [TestCase("publish manifest.json")]
+        public void AbandonedFirstGenerationDoesNotBlockHostStartup(string point)
+        {
+            var path = CreateTempSavePath();
+            try
+            {
+                var service = new WorldSaveService
+                {
+                    TransactionBoundary = action => { if (action == point) throw new IOException(action); }
+                };
+                Assert.Throws<IOException>(() => service.Save(path, "New", CreateDefaultWorld()));
+                WorldSaveService.RecoverSlot(path);
+                WorldSaveService.RecoverSlot(path);
+                Assert.That(Directory.Exists(path), Is.False);
+            }
+            finally { DeleteIfExists(path); }
+        }
+
         sealed class Daylight : Blockiverse.Npc.INpcEnvironment
         {
             public int LightAt(BlockPosition position) => 15;

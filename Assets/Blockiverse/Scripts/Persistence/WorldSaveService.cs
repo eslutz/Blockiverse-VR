@@ -793,8 +793,6 @@ namespace Blockiverse.Persistence
             VxlwEnvironment environment = LoadEnvironmentState(path);
             SavedContainer[] containers = LoadContainerFile(path);
             VxlwSimulationFile simulation = LoadSimulationFile(path);
-            if (manifest.Population != "active" && manifest.Population != "empty")
-                return FailedLoad(path, "This world predates living settlements. Create a new world.");
             if (manifest.Population == "active" && simulation?.Population == null)
                 return FailedLoad(path, "World save is corrupt: missing population.");
             if (manifest.Population == "active" && !simulation.Population.TryValidate(bounds, out string populationReason))
@@ -2046,6 +2044,7 @@ namespace Blockiverse.Persistence
         }
 
         static bool RequiresFreshWorld(VxlwManifest manifest) =>
+            (manifest.Population != "active" && manifest.Population != "empty") ||
             !WorldPresetIds.Supports(manifest.WorldPreset, string.IsNullOrEmpty(manifest.GameMode) ? "survival" : manifest.GameMode) ||
             (WorldPresetIds.Normalize(manifest.WorldPreset) != WorldPresetIds.FlatBuilder &&
              manifest.FrontierLimit != WorldBounds.FrontierLimit) ||
