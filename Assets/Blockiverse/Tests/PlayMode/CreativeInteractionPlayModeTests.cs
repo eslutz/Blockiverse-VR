@@ -10,6 +10,36 @@ namespace Blockiverse.Tests.PlayMode
 {
     public sealed class CreativeInteractionPlayModeTests
     {
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator EditingAndSimulationShareOneFrameBudget()
+        {
+            var go = new GameObject("Frame budget test");
+            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            try
+            {
+                var renderer = go.AddComponent<VoxelWorldRenderer>();
+                var world = new VoxelWorld(new WorldBounds(48, 16, 16), 16, 5);
+                renderer.Configure(world, BlockRegistry.Default, material, -1);
+                renderer.VisualRebuildBudget = 1;
+                renderer.ColliderRebuildBudget = 1;
+                for (int i = 0; i < 3; i++)
+                    world.SetBlock(new BlockPosition(16 * i + 2, 2, 2), BlockRegistry.Graystone);
+                for (int i = 0; i < 6; i++) renderer.RebuildDirty();
+                Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(2));
+                yield return null;
+                renderer.RebuildDirty();
+                Assert.That(renderer.PendingVisualRebuildCount, Is.EqualTo(1));
+                yield return null;
+                renderer.RebuildDirty();
+                Assert.That(renderer.PendingVisualRebuildCount, Is.Zero);
+            }
+            finally
+            {
+                Object.Destroy(go);
+                Object.Destroy(material);
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {

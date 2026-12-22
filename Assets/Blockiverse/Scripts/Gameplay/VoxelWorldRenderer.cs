@@ -17,7 +17,7 @@ namespace Blockiverse.Gameplay
         static readonly ProfilerMarker RebuildChunkMarker = new("Blockiverse.VoxelWorldRenderer.RebuildChunk");
 
         // MeshCollider cooking is the expensive part of a rebuild on Quest; cap how many colliders
-        // are rebaked per RebuildDirty call / frame and let the rest catch up over later frames.
+        // are rebaked per rendered frame and let the rest catch up over later frames.
         public const int DefaultColliderRebuildBudget = 4;
         public const int DefaultVisualRebuildBudget = 8;
 
@@ -31,6 +31,17 @@ namespace Blockiverse.Gameplay
         readonly Dictionary<ChunkCoordinate, GameObject> fluidObjects = new();
         readonly Dictionary<ChunkCoordinate, int> chunkTriangleCounts = new();
         readonly Queue<ChunkCoordinate> pendingColliderRebuilds = new();
+        readonly Queue<ChunkCoordinate> nearbyColliders = new();
+        static readonly ProfilerMarker CookMarker = new("Blockiverse.VoxelWorldRenderer.Cook");
+        Transform viewer;
+        int budgetFrame = -1, meshesUsed, cooksUsed, serviceOrder;
+
+        void BeginFrame()
+        {
+            if (Application.isPlaying && Time.frameCount == budgetFrame) return;
+            budgetFrame = Time.frameCount;
+            meshesUsed = cooksUsed = 0;
+        }
         readonly HashSet<ChunkCoordinate> pendingColliderSet = new();
         readonly Queue<ChunkCoordinate> pendingFluidColliderRebuilds = new();
         readonly HashSet<ChunkCoordinate> pendingFluidColliderSet = new();
@@ -123,7 +134,7 @@ namespace Blockiverse.Gameplay
 
         // Colliders awaiting a (throttled) rebake. Visual meshes are always current.
         public int PendingColliderRebuildCount =>
-            pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
+            nearbyColliders.Count + pendingColliderRebuilds.Count + pendingFluidColliderRebuilds.Count + pendingFoliageColliderRebuilds.Count;
         public int PendingVisualRebuildCount => rebuildQueue?.Count ?? 0;
 
         // Maximum MeshCollider rebakes performed per RebuildDirty call and per frame.
@@ -148,8 +159,10 @@ namespace Blockiverse.Gameplay
             // cave detection read it. Optional so renderer-only tests keep their existing calls;
             // when null the renderer builds its own map as it always did.
             VoxelSkyLightMap sharedSkyLight = null,
-            VoxelEmitterIndex sharedEmitters = null)
+            VoxelEmitterIndex sharedEmitters = null, Transform localViewer = null)
         {
+            viewer = localViewer;
+            budgetFrame = -1;
             // Reconfiguring onto a new world (new/load from the menus) must not leave the old
             // world's chunk meshes, queue subscription, or material behind.
             rebuildQueue?.Detach();
@@ -212,7 +225,7 @@ namespace Blockiverse.Gameplay
 
             // A fresh world needs full collision immediately (spawn, teleport, walking), so flush
             // every queued collider rebuild rather than throttling the initial bake.
-            ProcessPendingColliderRebuilds(int.MaxValue);
+            CookPending(int.MaxValue, false);
 
             initialMeshes.Clear();
             SpawnRegionReady = true;
@@ -295,7 +308,7 @@ namespace Blockiverse.Gameplay
             // Bake colliders for exactly the spawn chunks just meshed (a bounded budget equal to
             // the currently-pending count): a fresh deferred world has no other pending colliders,
             // and we must never trigger an unbounded world-wide flush on this path.
-            ProcessPendingColliderRebuilds(PendingColliderRebuildCount);
+            CookPending(PendingColliderRebuildCount, false);
 
             RefreshStats();
             SpawnRegionReady = true;
@@ -311,7 +324,13 @@ namespace Blockiverse.Gameplay
 
             using ProfilerMarker.AutoScope scope = RebuildDirtyMarker.Auto();
 
-            int visualBudget = Math.Max(1, VisualRebuildBudget);
+            BeginFrame();
+            int visualBudget = Math.Max(1, VisualRebuildBudget) - meshesUsed;
+            if (visualBudget <= 0)
+            {
+                ProcessPendingColliderRebuilds(ColliderRebuildBudget);
+                return;
+            }
             if (initialMeshes.Count == 0)
             {
                 rebuildQueue.DrainDirtyChunks(dirtyChunkScratch, visualBudget);
@@ -334,6 +353,7 @@ namespace Blockiverse.Gameplay
                 }
             }
 
+            meshesUsed += dirtyChunkScratch.Count;
             foreach (ChunkCoordinate chunk in dirtyChunkScratch)
                 RebuildChunk(chunk);
 
@@ -732,8 +752,19 @@ namespace Blockiverse.Gameplay
 
         void EnqueueColliderRebuild(ChunkCoordinate chunk)
         {
-            if (pendingColliderSet.Add(chunk))
-                pendingColliderRebuilds.Enqueue(chunk);
+            if (!pendingColliderSet.Add(chunk)) return;
+            if (viewer != null)
+            {
+                var head = viewer.position;
+                int size = world.ChunkSize;
+                if (Math.Abs(chunk.X - Mathf.FloorToInt(head.x / size)) <= 1 &&
+                    Math.Abs(chunk.Z - Mathf.FloorToInt(head.z / size)) <= 1)
+                {
+                    nearbyColliders.Enqueue(chunk);
+                    return;
+                }
+            }
+            pendingColliderRebuilds.Enqueue(chunk);
         }
 
         void EnqueueFluidColliderRebuild(ChunkCoordinate chunk)
@@ -746,36 +777,40 @@ namespace Blockiverse.Gameplay
         // forces PhysX to recook from the refilled geometry).
         public void ProcessPendingColliderRebuilds(int budget)
         {
-            int processed = 0;
-            while (processed < budget &&
-                   (pendingColliderRebuilds.Count > 0 ||
-                    pendingFluidColliderRebuilds.Count > 0 ||
-                    pendingFoliageColliderRebuilds.Count > 0))
-            {
-                if (pendingColliderRebuilds.Count > 0)
-                {
-                    if (ProcessNextSolidColliderRebuild())
-                        processed++;
-                    continue;
-                }
-
-                if (pendingFluidColliderRebuilds.Count > 0)
-                {
-                    if (ProcessNextFluidColliderRebuild())
-                        processed++;
-                    continue;
-                }
-
-                // Foliage is last: it never blocks movement, so a frame that runs out of budget
-                // should spend it on geometry the player can actually walk into.
-                if (ProcessNextFoliageColliderRebuild())
-                    processed++;
-            }
+            BeginFrame();
+            int available = Application.isPlaying ? Math.Min(budget, ColliderRebuildBudget - cooksUsed) : budget;
+            if (available > 0) CookPending(available, true);
         }
 
-        bool ProcessNextSolidColliderRebuild()
+        void CookPending(int budget, bool chargeFrame)
         {
-            ChunkCoordinate chunk = pendingColliderRebuilds.Dequeue();
+            using var scope = CookMarker.Auto();
+            int completed = 0;
+            while (completed < budget && PendingColliderRebuildCount > 0)
+            {
+                // Reserve periodic turns for distant solids and non-blocking targets.
+                int turn = serviceOrder++ & 7;
+                bool processed;
+                if (turn == 6 && pendingFluidColliderRebuilds.Count > 0)
+                    processed = ProcessNextFluidColliderRebuild();
+                else if (turn == 7 && pendingFoliageColliderRebuilds.Count > 0)
+                    processed = ProcessNextFoliageColliderRebuild();
+                else if (nearbyColliders.Count > 0 && (turn != 5 || pendingColliderRebuilds.Count == 0))
+                    processed = ProcessNextSolidColliderRebuild(nearbyColliders);
+                else if (pendingColliderRebuilds.Count > 0)
+                    processed = ProcessNextSolidColliderRebuild(pendingColliderRebuilds);
+                else if (pendingFluidColliderRebuilds.Count > 0)
+                    processed = ProcessNextFluidColliderRebuild();
+                else
+                    processed = ProcessNextFoliageColliderRebuild();
+                if (processed) completed++;
+            }
+            if (chargeFrame) cooksUsed += completed;
+        }
+
+        bool ProcessNextSolidColliderRebuild(Queue<ChunkCoordinate> queue)
+        {
+            ChunkCoordinate chunk = queue.Dequeue();
             pendingColliderSet.Remove(chunk);
 
             if (!chunkObjects.TryGetValue(chunk, out GameObject chunkObject) || chunkObject == null)
@@ -987,6 +1022,7 @@ namespace Blockiverse.Gameplay
             fluidObjects.Clear();
             foliageObjects.Clear();
             chunkTriangleCounts.Clear();
+            nearbyColliders.Clear();
             pendingColliderRebuilds.Clear();
             pendingColliderSet.Clear();
             pendingFluidColliderRebuilds.Clear();
