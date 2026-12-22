@@ -124,8 +124,7 @@ namespace Blockiverse.VR
         public bool TryReadUiPress(BlockiverseControllerRole hand, out bool held)
         {
             held = false;
-            if (InputSuspended || !isActiveAndEnabled || (SingleControllerEnabled && UiHand != hand) ||
-                !IsTrackedOrUnconfigured(hand) ||
+            if (!isActiveAndEnabled || !CanUseHand(hand) ||
                 !TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var action) ||
                 !action.enabled) return false;
             held = action.IsPressed();
@@ -133,7 +132,7 @@ namespace Blockiverse.VR
         }
 
         bool PressedOn(BlockiverseControllerRole hand) =>
-            IsTrackedOrUnconfigured(hand) &&
+            CanUseHand(hand) &&
             TryFindAction(GetControllerMapName(hand), BlockiverseInputActionNames.UiPress, out var press) &&
             press.IsPressed();
 
@@ -148,9 +147,10 @@ namespace Blockiverse.VR
                     HandAtRest(GetControllerMapName(hand));
             }
 
-            return cachedMenuAction?.IsPressed() != true &&
-                HandAtRest(BlockiverseInputActionNames.LeftHandMap) &&
-                HandAtRest(BlockiverseInputActionNames.RightHandMap);
+            return (!IsTrackedOrUnconfigured(BlockiverseControllerRole.Left) ||
+                    (cachedMenuAction?.IsPressed() != true && HandAtRest(BlockiverseInputActionNames.LeftHandMap))) &&
+                (!IsTrackedOrUnconfigured(BlockiverseControllerRole.Right) ||
+                    HandAtRest(BlockiverseInputActionNames.RightHandMap));
         }
 
         bool HandAtRest(string map)

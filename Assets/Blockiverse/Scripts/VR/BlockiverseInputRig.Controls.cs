@@ -47,8 +47,7 @@ namespace Blockiverse.VR
 
         public bool BeltAvailable { get; set; }
         public bool ScrollOwnsStick { get; set; }
-        public Vector2 ScrollAxis => CanUseHand(GetTurnHand()) && !LocomotionSuppressed
-            ? cachedStickAction?.ReadValue<Vector2>() ?? default : default;
+        public Vector2 ScrollAxis => CanUseHand(UiHand) ? StickValue(UiHand) : default;
 
         // One input sample per hand before UI dispatch. Recheck the live gate at
         // dispatch as well. A trigger that opens or closes UI cannot edit a block.
@@ -60,7 +59,7 @@ namespace Blockiverse.VR
         }
 
         HandPress leftPress, rightPress;
-        public bool TakeHeld(Role hand) => CanUseHand(hand) &&
+        public bool TakeHeld(Role hand) => CanDrive(hand) &&
             (hand == Role.Left ? leftButtons.Take : rightButtons.Take)?.IsPressed() == true;
 
         internal event System.Action WorldEntered;
@@ -104,7 +103,7 @@ namespace Blockiverse.VR
                 (hand == Role.Left ? leftButtons.Teleport : rightButtons.Teleport)?.IsPressed() == true;
         }
 
-        internal bool CanInteract(Role hand) => CanUseHand(hand) && !LocomotionSuppressed &&
+        internal bool CanInteract(Role hand) => CanDrive(hand) &&
             BlockiverseRuntimeState.AllowWorldInput && !Teleporting(hand) && !PanelOwnsInput &&
             !BlockiverseKeyboardHandVisibilityController.KeyboardVisible;
 
@@ -138,7 +137,7 @@ namespace Blockiverse.VR
         }
 
         bool OnPanel => RayTargetsUi(leftInteractionRay) || RayTargetsUi(rightInteractionRay);
-        bool FaceAvailable => !LocomotionSuppressed && CanUseHand(GetTurnHand()) && !OnPanel;
+        bool FaceAvailable => CanDrive(GetTurnHand()) && !OnPanel;
         internal bool Resting { get; set; }
         internal bool StandPressed { get; private set; }
         internal bool UpPressed { get; private set; }
@@ -180,7 +179,7 @@ namespace Blockiverse.VR
 
         void UpdateSprintInput()
         {
-            if (LocomotionSuppressed || !CanUseHand(GetMoveHand()) || MoveInputMagnitude <= StickNeutralThreshold ||
+            if (!CanDrive(GetMoveHand()) || MoveInputMagnitude <= StickNeutralThreshold ||
                 !CreativeFlightLocomotionActive && comfortSettings != null &&
                 comfortSettings.LocomotionMode == BlockiverseLocomotionMode.Teleport)
                 sprintActive = false;

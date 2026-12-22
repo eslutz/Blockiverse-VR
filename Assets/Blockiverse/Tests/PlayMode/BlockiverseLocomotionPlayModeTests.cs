@@ -1508,6 +1508,70 @@ namespace Blockiverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LosingTrackingDisarmsXriMoveUntilStickAndTriggerAreReleased()
+        {
+            var rigObject = CreateXrOrigin(out XROrigin origin);
+            var actions = CreateTestActions();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            var controller = InputSystem.AddDevice<XRController>();
+            try
+            {
+                InputSystem.SetDeviceUsage(controller, CommonUsages.LeftHand);
+                var left = new GameObject("Move controller");
+                left.transform.SetParent(rigObject.transform, false);
+                left.AddComponent<BlockiverseControllerAnchor>().Configure(BlockiverseControllerRole.Left);
+                var settings = rigObject.AddComponent<BlockiverseComfortSettings>();
+                settings.LocomotionMode = BlockiverseLocomotionMode.Glide;
+                ConfigureXriLocomotionStack(rigObject, origin, out var transformer, out var mediator,
+                    out var teleport, out var move, out var turn);
+                var rig = rigObject.AddComponent<BlockiverseInputRig>();
+                rig.Configure(actions);
+                rig.ConfigureLocomotion(teleport, turn, null, move, mediator, transformer, settings);
+                BlockiverseRuntimeState.SetRouterState(false, true);
+                Press(controller.isTracked);
+                Set(controller.trackingState, 3);
+                yield return null;
+                yield return null;
+                foreach (bool single in new[] { false, true })
+                {
+                    settings.SingleControllerHand = BlockiverseControllerRole.Left;
+                    settings.SingleControllerEnabled = single;
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+                    Press(pad.leftTrigger);
+                    Set(controller.trackingState, 2);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Set(controller.trackingState, 3);
+                    yield return null;
+                    Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue(), Is.EqualTo(Vector2.zero));
+                    Release(pad.leftTrigger);
+                    Set(pad.leftStick, Vector2.zero);
+                    yield return null;
+                    Set(pad.leftStick, Vector2.up);
+                    yield return null;
+                    Assert.That(move.leftHandMoveInput.ReadValue().y, Is.GreaterThan(.8f));
+                }
+            }
+            finally
+            {
+                DestroyRigImmediate(rigObject);
+                Object.DestroyImmediate(actions);
+                InputSystem.RemoveDevice(pad);
+                InputSystem.RemoveDevice(controller);
+                BlockiverseRuntimeState.Reset();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ControllerPoseDriverAppliesTrackedPose()
         {
             GameObject controllerObject = new("Left Controller");

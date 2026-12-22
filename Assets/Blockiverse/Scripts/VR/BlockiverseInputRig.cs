@@ -122,7 +122,7 @@ namespace Blockiverse.VR
         public TeleportationProvider TeleportationProvider => teleportationProvider;
 
         internal bool CanBeginTeleport(BlockiverseComfortSettings settings) =>
-            isActiveAndEnabled && !LocomotionSuppressed && !creativeFlightLocomotionActive &&
+            isActiveAndEnabled && CanDrive(GetMoveHand()) && !creativeFlightLocomotionActive &&
             (BlockiverseRuntimeState.AllowWorldInput || BlockiverseRuntimeState.InTitleWorld || BeltAvailable) &&
             settings != null && settings.LocomotionMode == BlockiverseLocomotionMode.Teleport;
 
@@ -153,24 +153,9 @@ namespace Blockiverse.VR
         public BlockiverseControllerRole ActiveTurnHand => GetTurnHand();
         public float MoveInputMagnitude => MoveInput.magnitude;
 
-        // The raw stick vector, not just its length. The shore-climb assist needs a heading to
-        // know which column to look at, and it only ever fires while the player is actively
-        // pushing toward the bank.
-        public Vector2 MoveInput
-        {
-            get
-            {
-                if (!CanUseHand(GetMoveHand()))
-                    return Vector2.zero;
-                if (SingleControllerEnabled)
-                    return singleMove.manualValue;
+        // XRI and the shore-climb assist consume the same tracking-filtered sample.
+        public Vector2 MoveInput => CanDrive(GetMoveHand()) ? moveInput.manualValue : Vector2.zero;
 
-                string mapName = GetControllerMapName(GetMoveHand());
-                return TryFindAction(mapName, BlockiverseInputActionNames.Move, out InputAction moveAction)
-                    ? moveAction.ReadValue<Vector2>()
-                    : Vector2.zero;
-            }
-        }
         public bool LocomotionSuppressed
         {
             get => locomotionSuppressed || InputSuspended;
@@ -181,7 +166,12 @@ namespace Blockiverse.VR
 
                 locomotionSuppressed = value;
                 if (value)
+                {
                     CancelPendingTeleport();
+                    moveInput.manualValue = turnInput.manualValue = Vector2.zero;
+                }
+                else
+                    leftNeedsRelease = rightNeedsRelease = true;
                 comfortApplied = false;
                 ApplyComfortSettingsToProviders();
                 UpdateTurnProviderEnabledState();
@@ -445,6 +435,7 @@ namespace Blockiverse.VR
             RefreshCachedActions();
             if (WaitingForInput())
                 return;
+            UpdateHandEligibility();
             UpdateStickInput();
             WireGaitMoveIntent();
             UpdateSprintInput();
@@ -485,6 +476,12 @@ namespace Blockiverse.VR
                 return;
             }
 
+            if (cachedActionAsset != null)
+            {
+                // A held input cannot transfer to a newly selected role or hand.
+                leftNeedsRelease = rightNeedsRelease = true;
+                CancelPendingTeleport();
+            }
             ResetControllerState();
             cachedSingleController = SingleControllerEnabled;
             cachedActionAsset = inputActions;
@@ -501,7 +498,6 @@ namespace Blockiverse.VR
             TryFindAction(turnMap, BlockiverseInputActionNames.Crouch, out cachedCrouchAction);
             TryFindAction(moveMap, BlockiverseInputActionNames.Sprint, out cachedSprintAction);
             TryFindAction(turnMap, BlockiverseInputActionNames.PrimaryButton, out cachedPrimaryAction);
-            TryFindAction(turnMap, BlockiverseInputActionNames.Move, out cachedStickAction);
         }
 
         // Swimming and flight use the same control for descent, without changing posture.
@@ -515,7 +511,7 @@ namespace Blockiverse.VR
         void UpdateMenu()
         {
             if ((SingleControllerEnabled && UiHand != BlockiverseControllerRole.Left) ||
-                !IsTrackedOrUnconfigured(BlockiverseControllerRole.Left))
+                !CanUseHand(BlockiverseControllerRole.Left))
                 return;
             if (cachedMenuAction != null && cachedMenuAction.WasPressedThisFrame())
                 menuPressed?.Invoke();
@@ -833,13 +829,6 @@ namespace Blockiverse.VR
 
         void ConfigureXriProviderInputs()
         {
-            if (SingleControllerEnabled)
-            {
-                ConfigureSingleControllerProviders();
-                BlockiverseXrUiInputConfigurator.ConfigureForRig(this);
-                return;
-            }
-
             if (continuousMoveProvider != null)
             {
                 BlockiverseControllerRole moveHand = GetMoveHand();
@@ -864,6 +853,12 @@ namespace Blockiverse.VR
                     moveHand == BlockiverseControllerRole.Right && hasRightMove
                         ? rightMove
                         : null);
+                // The serialized reference still owns the binding. XRI's runtime bypass
+                // supplies the same eligible sample in both controller configurations.
+                continuousMoveProvider.leftHandMoveInput.bypass =
+                    moveHand == BlockiverseControllerRole.Left ? moveInput : null;
+                continuousMoveProvider.rightHandMoveInput.bypass =
+                    moveHand == BlockiverseControllerRole.Right ? moveInput : null;
             }
 
             ConfigureTurning();

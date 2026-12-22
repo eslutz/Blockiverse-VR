@@ -109,8 +109,13 @@ namespace Blockiverse.Tests.PlayMode
                     Assert.That(rig.ActingHand, Is.EqualTo(available));
                     settings.SingleControllerHand = preferred;
                     yield return null;
-                    Assert.That(rig.CanUseHand(available), Is.False);
-                    Assert.That(active.gameObject.activeInHierarchy, Is.False);
+                    Assert.That(rig.UiHand, Is.EqualTo(available), "Recovery starts before a menu owns input.");
+                    Assert.That(((IWristInput)rig).TurnHand, Is.EqualTo(available));
+                    Assert.That(rig.CanUseHand(available), Is.True);
+                    Assert.That(active.gameObject.activeInHierarchy, Is.True);
+                    Assert.That(rig.ActingHand, Is.EqualTo(preferred), "The spare must not acquire world actions.");
+                    Assert.That(rig.AllowsTeleport(available), Is.False);
+                    Assert.That(rig.MoveInput, Is.EqualTo(Vector2.zero));
                     Assert.That(rig.CanUseHand(preferred), Is.False);
                     menu.OnMenuPressed();
                     yield return null;

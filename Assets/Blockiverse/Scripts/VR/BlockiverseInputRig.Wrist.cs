@@ -45,12 +45,12 @@ namespace Blockiverse.VR
             (rightMediator != null && rightMediator.TeleportActive);
 
         bool IWristInput.OneController => SingleControllerEnabled;
-        Role IWristInput.TurnHand => GetTurnHand();
+        Role IWristInput.TurnHand => UiHand;
 
         public WristHand ReadWrist(Role hand)
         {
             var anchor = AnchorFor(hand);
-            if (!IsTracked(anchor) || (SingleControllerEnabled && hand != GetTurnHand()) ||
+            if (!IsTracked(anchor) || !CanUseHand(hand) ||
                 !TryGetInteractionRayPose(hand, out var origin, out var direction)) return default;
             var buttons = hand == Role.Left ? leftButtons : rightButtons;
             var ray = hand == Role.Left ? leftInteractionRay : rightInteractionRay;
@@ -69,8 +69,8 @@ namespace Blockiverse.VR
 
         void UpdateWristShortcut()
         {
-            if (WristUnavailable || !IsTrackedOrUnconfigured(GetTurnHand())) return;
-            var buttons = GetTurnHand() == Role.Left ? leftButtons : rightButtons;
+            if (WristUnavailable || !CanUseHand(UiHand)) return;
+            var buttons = UiHand == Role.Left ? leftButtons : rightButtons;
             if (buttons.Click?.WasPressedThisFrame() != true) return;
             if (SingleControllerEnabled && (buttons.Stick?.ReadValue<Vector2>() ?? default).sqrMagnitude >
                 StickNeutralThreshold * StickNeutralThreshold) return;

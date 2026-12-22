@@ -19,6 +19,7 @@ namespace Blockiverse.VR
 
         BlockiversePlayerBodyManipulator body;
         TrackedPoseDriver head;
+        bool headsetBound;
         bool calibrated;
         bool calibratedForFloor;
         bool realHeight;
@@ -56,6 +57,18 @@ namespace Blockiverse.VR
             ApplyHeight(deltaTime);
         }
 
+        internal bool HasTrackedHead
+        {
+            get
+            {
+                // A desktop rig may have no HMD. Once bound, losing the entire
+                // device must not silently switch the live rig to desktop rules.
+                headsetBound |= head != null && head.trackingStateInput.action is { } tracking &&
+                    tracking.controls.Count != 0;
+                return !headsetBound || BlockiverseControllerAnchor.HasTrackedPose(head);
+            }
+        }
+
         void ApplyHeight(float deltaTime)
         {
             if (origin == null || origin.Camera == null || origin.CameraFloorOffsetObject == null)
@@ -63,13 +76,14 @@ namespace Blockiverse.VR
 
             // Never calibrate against a stale pose during headset removal. Keep the
             // baseline across suspension so returning while ducked cannot raise the view.
-            if (head != null && UnityEngine.InputSystem.InputSystem.GetDevice<XRHMD>() != null && !BlockiverseControllerAnchor.HasTrackedPose(head))
+            if (!HasTrackedHead)
                 return;
 
+            float tracked = origin.Camera.transform.localPosition.y;
             bool floor = origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Floor ||
                 (origin.CurrentTrackingOriginMode == TrackingOriginModeFlags.Unknown &&
-                 origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.Floor);
-            float tracked = origin.Camera.transform.localPosition.y;
+                    (origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.Floor ||
+                     origin.RequestedTrackingOriginMode == XROrigin.TrackingOriginMode.NotSpecified && tracked > 0f));
             if (!float.IsFinite(tracked) || (floor && tracked <= 0f))
                 return;
 
