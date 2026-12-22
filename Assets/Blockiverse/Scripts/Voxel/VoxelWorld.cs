@@ -5,14 +5,20 @@ namespace Blockiverse.Voxel
 {
     public readonly struct BlockChange
     {
-        public BlockChange(BlockPosition position, BlockId previousBlock, BlockId newBlock)
+        public BlockChange(BlockPosition position, BlockId previousBlock, BlockId newBlock,
+            int previousState = BlockState.Default, int newState = BlockState.Default)
         {
             Position = position;
             PreviousBlock = previousBlock;
+            PreviousState = previousState;
+            NewState = newState;
             NewBlock = newBlock;
         }
 
         public BlockPosition Position { get; }
+        public int PreviousState { get; }
+        public int NewState { get; }
+        public BlockChange Reverse() => new(Position, NewBlock, PreviousBlock, NewState, PreviousState);
         public BlockId PreviousBlock { get; }
         public BlockId NewBlock { get; }
     }
@@ -382,6 +388,12 @@ namespace Blockiverse.Voxel
                 BlockChanged?.Invoke(change);
         }
 
+        public void ApplyCell(BlockChange edit)
+        {
+            if (WriteCell(edit.Position, edit.NewBlock, true, out _, edit.NewState))
+                BlockChanged?.Invoke(edit);
+        }
+
         // The authority preflights both cells. Apply an ordered edit as one operation so
         // even the first mesh, light or navigation callback sees the entire fixture.
         // Do not use this for snapshot loading or world generation (already per cell).
@@ -395,7 +407,7 @@ namespace Blockiverse.Voxel
             // as RecordUnloadedPlayerEdit does for the reverse arrangement.
             if (paired && !Contains(other) && Bounds.WithinLimit(other))
             {
-                bool written = WriteCell(edit.Position, edit.NewBlock, true, out var only);
+                bool written = WriteCell(edit.Position, edit.NewBlock, true, out var only, edit.NewState);
                 RecordUnloadedChange(other, next);
                 if (written) BlockChanged?.Invoke(only);
                 return;
@@ -403,24 +415,34 @@ namespace Blockiverse.Voxel
             if (paired) EnsureInBounds(other);
             // Clients can skip logging core edits, but each loaded frontier cell
             // needs its own record to survive regeneration, even across the seam.
-            bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange || !Bounds.Contains(edit.Position), out var change);
+            bool primary = WriteCell(edit.Position, edit.NewBlock, trackChange || !Bounds.Contains(edit.Position), out var change, edit.NewState);
             BlockChange companion = default;
             bool secondary = paired && WriteCell(other, next, trackChange || !Bounds.Contains(other), out companion);
             if (primary) BlockChanged?.Invoke(change);
             if (secondary) BlockChanged?.Invoke(companion);
         }
 
-        bool WriteCell(BlockPosition position, BlockId block, bool trackChange, out BlockChange change)
+        bool WriteCell(BlockPosition position, BlockId block, bool trackChange, out BlockChange change, int? requestedState = null)
         {
-
             var store = Store(position, out int index);
             int local = Local(position.X, position.Y, position.Z);
             var chunk = store[index];
             BlockId previous = chunk == null ? BlockRegistry.Air : chunk.Get(local);
 
-            change = new BlockChange(position, previous, block);
-            if (previous == block)
+            int state = requestedState ?? BlockState.Default;
+            if (previous == block && !requestedState.HasValue)
+            {
+                change = default;
                 return false;
+            }
+            int previousState = blockStates.Count == 0 ? BlockState.Default : GetBlockState(position);
+            change = new BlockChange(position, previous, block, previousState, state);
+            if (previous == block)
+            {
+                if (previousState == state) return false;
+                SetBlockState(position, state);
+                return true;
+            }
 
             if (chunk == null) store[index] = chunk = new Chunk(BlockRegistry.Air);
             chunk.Set(local, block);
@@ -431,7 +453,7 @@ namespace Blockiverse.Voxel
             // player-placed (persistent) leaf that is broken and replaced would hand its exemption
             // to whatever is placed next, and the new block would silently inherit behaviour
             // nobody set on it.
-            blockStates.Remove(position);
+            SetBlockState(position, state);
 
             if (trackChange)
                 RecordChangedBlock(change);
@@ -640,8 +662,11 @@ namespace Blockiverse.Voxel
     {
         BlockChange? appliedChange;
 
-        public SetBlockCommand(BlockPosition position, BlockId newBlock)
+        readonly int state;
+
+        public SetBlockCommand(BlockPosition position, BlockId newBlock, int? newState = null)
         {
+            state = newState ?? BlockState.ForPlacement(newBlock, BlockRegistry.Default);
             Position = position;
             NewBlock = newBlock;
         }
@@ -657,7 +682,7 @@ namespace Blockiverse.Voxel
                 throw new ArgumentNullException(nameof(world));
 
             BlockId previous = world.GetBlock(Position);
-            var change = new BlockChange(Position, previous, NewBlock);
+            var change = new BlockChange(Position, previous, NewBlock, world.GetBlockState(Position), state);
             world.ApplyPlayerEdit(change, trackChange: true);
             appliedChange = change;
             return appliedChange.Value;
@@ -670,7 +695,7 @@ namespace Blockiverse.Voxel
             if (!appliedChange.HasValue)
                 throw new InvalidOperationException("Cannot undo a block command before it has executed.");
 
-            world.ApplyPlayerEdit(new BlockChange(Position, NewBlock, appliedChange.Value.PreviousBlock), trackChange: true);
+            world.ApplyPlayerEdit(appliedChange.Value.Reverse(), trackChange: true);
         }
     }
 }

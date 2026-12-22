@@ -90,7 +90,8 @@ namespace Blockiverse.Voxel
         PendingRequestLimitReached,
         // The host's view of the requesting player's head is too far from the edited block
         // (ruleset §16). Host-side only — the local preview path uses its own reach check.
-        OutOfReach
+        OutOfReach,
+        PlayerOccupied
     }
 
     public readonly struct BlockMutationRequest : IEquatable<BlockMutationRequest>
@@ -110,8 +111,10 @@ namespace Blockiverse.Voxel
             BlockPosition position,
             BlockId newBlock,
             BlockId expectedCurrentBlock,
-            bool hasExpectedCurrentBlock)
+            bool hasExpectedCurrentBlock, int expectedState = -1, int newState = 0)
         {
+            ExpectedState = expectedState;
+            NewState = newState;
             RequestingClientId = requestingClientId;
             Position = position;
             NewBlock = newBlock;
@@ -122,6 +125,11 @@ namespace Blockiverse.Voxel
         public ulong RequestingClientId { get; }
         public BlockPosition Position { get; }
         public BlockId NewBlock { get; }
+        public BlockMutationRequest(ulong client, BlockChange edit)
+            : this(client, edit.Position, edit.NewBlock, edit.PreviousBlock, true, edit.PreviousState, edit.NewState) { }
+
+        public int ExpectedState { get; }
+        public int NewState { get; }
         public BlockId ExpectedCurrentBlock { get; }
         public bool HasExpectedCurrentBlock { get; }
 
@@ -130,6 +138,7 @@ namespace Blockiverse.Voxel
             return RequestingClientId == other.RequestingClientId &&
                    Position == other.Position &&
                    NewBlock == other.NewBlock &&
+                   ExpectedState == other.ExpectedState && NewState == other.NewState &&
                    ExpectedCurrentBlock == other.ExpectedCurrentBlock &&
                    HasExpectedCurrentBlock == other.HasExpectedCurrentBlock;
         }
@@ -141,7 +150,7 @@ namespace Blockiverse.Voxel
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(RequestingClientId, Position, NewBlock, ExpectedCurrentBlock, HasExpectedCurrentBlock);
+            return HashCode.Combine(RequestingClientId, Position, NewBlock, ExpectedCurrentBlock, HasExpectedCurrentBlock, ExpectedState, NewState);
         }
     }
 
@@ -294,7 +303,10 @@ namespace Blockiverse.Voxel
 
             BlockId previousBlock = world.GetBlock(request.Position);
 
-            if (request.HasExpectedCurrentBlock && previousBlock != request.ExpectedCurrentBlock)
+            int previousState = world.GetBlockState(request.Position);
+            if (request.HasExpectedCurrentBlock && (previousBlock != request.ExpectedCurrentBlock ||
+                request.ExpectedState >= 0 && (request.ExpectedState != previousState ||
+                    !BlockState.ValidForReplay(request.NewBlock, request.NewState, registry))))
             {
                 return BlockMutationResult.Reject(
                     BlockMutationRejectionReason.ExpectedBlockMismatch,
@@ -310,7 +322,9 @@ namespace Blockiverse.Voxel
                     $"Block already matches requested value at {request.Position}");
             }
 
-            var change = new BlockChange(request.Position, previousBlock, request.NewBlock);
+            int state = request.HasExpectedCurrentBlock && request.ExpectedState >= 0
+                ? request.NewState : BlockState.ForPlacement(request.NewBlock, registry);
+            var change = new BlockChange(request.Position, previousBlock, request.NewBlock, previousState, state);
             if (!Furniture.ValidFootprint(world, change))
                 return BlockMutationResult.Reject(BlockMutationRejectionReason.ExpectedBlockMismatch, chunk,
                     "The second cell is occupied, outside the world or no longer matches the fixture.");
@@ -340,30 +354,8 @@ namespace Blockiverse.Voxel
             if (!validation.Accepted)
                 return validation;
 
-            var command = new SetBlockCommand(request.Position, request.NewBlock);
+            var command = new SetBlockCommand(request.Position, request.NewBlock, validation.Change.NewState);
             BlockChange change = command.Execute(world);
-
-            // This gate is the only way a PLAYER edit reaches the world — worldgen writes to
-            // VoxelWorld directly — so it is the one place that can tell "someone built this" from
-            // "the generator grew this". Blocks that decay without support need that distinction:
-            // a felled tree's orphaned canopy should rot, a hand-built hedge should not.
-            //
-            // Recorded only for blocks that actually decay. Marking every placement would be a
-            // truer reading of the bit's name but would put one dictionary entry on every block a
-            // creative session places, to answer a question nothing asks of them.
-            // Recorded only for blocks that actually decay. Marking every placement would be a
-            // truer reading of the bit's name but would put one dictionary entry on every block a
-            // creative session places, to answer a question nothing asks of them.
-            //
-            // NOT gated on "a delta exists here". An earlier version was, on the theory that state
-            // riding on the delta could then never be orphaned — but VoxelWorld.RecordChangedBlock
-            // DELETES the delta when an edit reverts a position to its original block, so breaking
-            // a worldgen leaf and placing one back left state with no delta and lost the bit on
-            // reload. Persistence now stores state independently of the delta set, which removes
-            // the coupling instead of guarding it.
-            if (registry.TryGet(request.NewBlock, out BlockDefinition placed) && placed.DecaysWithoutSupport)
-                world.SetBlockState(request.Position, BlockState.Persistent);
-
             appliedCommand = command;
             return BlockMutationResult.Accept(change, validation.Chunk);
         }

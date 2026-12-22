@@ -16,6 +16,29 @@ namespace Blockiverse.Tests.EditMode
             service = new WorldEditService();
         }
 
+        [Test]
+        public void PersistentFoliageSurvivesClipboardDeletionAndReplayAndRejectsStateConflicts()
+        {
+            var a = new BlockPosition(6, 4, 6);
+            var b = new BlockPosition(8, 4, 8);
+            world.SetBlock(a, BlockRegistry.Leafmoss);
+            world.SetBlockState(a, BlockState.Persistent);
+            Assert.That(service.Copy(world, a, a), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(service.Paste(world, b), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlockState(b), Is.EqualTo(BlockState.Persistent));
+            Assert.That(service.Delete(world, a, a), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlockState(a), Is.EqualTo(BlockState.Persistent));
+            world.SetBlockState(a, 0);
+            Assert.That(service.Redo(world), Is.EqualTo(WorldEditResult.Conflict));
+            Assert.That(service.Fill(world, a, a, BlockRegistry.Leafmoss), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlockState(a), Is.EqualTo(BlockState.Persistent));
+            Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Success));
+            Assert.That(world.GetBlockState(a), Is.Zero);
+            world.SetBlockState(b, 0);
+            Assert.That(service.Undo(world), Is.EqualTo(WorldEditResult.Conflict));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void SpawnsAreSingleUndoableEditsWithAtomicBoundaryAndOccupancyChecks(bool tree)

@@ -26,6 +26,18 @@ namespace Blockiverse.Voxel
         /// the player can see. This bit is what separates the two.</summary>
         public const int Persistent = 1 << 0;
 
+        // Only durable voxel properties transfer. Containers, owners and simulation
+        // identities live outside this value and are never part of a clipboard.
+        public static int ForPlacement(BlockId block, BlockRegistry registry, int source = Default)
+        {
+            if (registry.TryGet(block, out var definition) && definition.DecaysWithoutSupport)
+                return Persistent;
+            return block == BlockRegistry.SparkFlare ? BurnFlare(source, 0, false) : Default;
+        }
+
+        public static bool ValidForReplay(BlockId block, int state, BlockRegistry registry) =>
+            state == Default || state == ForPlacement(block, registry, state);
+
         public static bool IsPersistent(int state) => (state & Persistent) != 0;
 
         // Spark flares store spent fuel in thirds of a simulation tick. This

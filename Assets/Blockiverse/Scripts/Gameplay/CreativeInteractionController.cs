@@ -212,15 +212,6 @@ namespace Blockiverse.Gameplay
             return true;
         }
 
-        public static bool IsPlayerOccupyingBlock(BlockPosition targetPosition, BlockPosition playerHeadPosition, bool crouching)
-        {
-            if (targetPosition.X != playerHeadPosition.X || targetPosition.Z != playerHeadPosition.Z)
-                return false;
-
-            int feetY = playerHeadPosition.Y - 1;
-            return targetPosition.Y == feetY || (!crouching && targetPosition.Y == playerHeadPosition.Y);
-        }
-
         public bool UndoLast() => Replay(true) is WorldEditResult.Success or WorldEditResult.Pending;
         public bool RedoLast() => Replay(false) is WorldEditResult.Success or WorldEditResult.Pending;
 
@@ -239,8 +230,7 @@ namespace Blockiverse.Gameplay
 
         WorldEditResult ReplayBlock(BlockChange edit)
         {
-            var request = new BlockMutationRequest(ResolveEffectiveBoundary().LocalClientId,
-                edit.Position, edit.NewBlock, edit.PreviousBlock);
+            var request = new BlockMutationRequest(ResolveEffectiveBoundary().LocalClientId, edit);
             var result = SubmitMutation(request, out var command, out var sent);
             LastMutationResult = result;
             if (sent)
