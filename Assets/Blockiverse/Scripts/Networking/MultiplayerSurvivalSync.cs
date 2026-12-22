@@ -657,7 +657,8 @@ namespace Blockiverse.Networking
                 bool guest = IsActiveClientOnly();
                 if (guest && (chunkAuthoritySync == null || !chunkAuthoritySync.HasHostGenerationSnapshotForSession))
                     return default;
-                return new PlayerCapabilities(worldManager?.GameMode ?? WorldGameMode.Survival,
+                var context = worldManager;
+                return new PlayerCapabilities(context != null ? context.GameMode : WorldGameMode.Survival,
                     CurrentMode, guest || CanProcessHostRequests(), guest);
             }
         }

@@ -303,7 +303,7 @@ namespace Blockiverse.Networking
         {
             ownDrops.Clear();
             ResetCollection();
-            groundWorld = worldManager?.World;
+            groundWorld = ResolveWorldOrNull();
             groundRevision = -1;
             groundView.Clear();
             groundSnapshotDirty = true;
@@ -313,7 +313,7 @@ namespace Blockiverse.Networking
         // Clear old items before accepting the new world's first item.
         void EnsureGroundWorld()
         {
-            if (ReferenceEquals(groundWorld, worldManager?.World))
+            if (ReferenceEquals(groundWorld, ResolveWorldOrNull()))
                 return;
             groundItems?.Clear();
             ResetGroundView();

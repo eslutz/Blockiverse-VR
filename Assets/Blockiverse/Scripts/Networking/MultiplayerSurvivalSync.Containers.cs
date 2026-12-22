@@ -155,7 +155,7 @@ namespace Blockiverse.Networking
 
         bool HasContainerBlock(BlockPosition position)
         {
-            VoxelWorld world = worldManager?.World;
+            VoxelWorld world = ResolveWorldOrNull();
             return world != null && world.Contains(position) && ContainerInventoryStore.IsContainerBlock(world.GetBlock(position));
         }
 

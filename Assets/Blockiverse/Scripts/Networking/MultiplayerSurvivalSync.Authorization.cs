@@ -63,7 +63,8 @@ namespace Blockiverse.Networking
         {
             result = default;
 
-            if (sendResponse ? worldManager?.GameMode == WorldGameMode.Survival : Capabilities.HasInventory)
+            var context = worldManager;
+            if (sendResponse ? context != null && context.GameMode == WorldGameMode.Survival : Capabilities.HasInventory)
                 return false;
 
             result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.GameModeRejected, requestId);
