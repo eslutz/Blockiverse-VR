@@ -14,7 +14,7 @@ namespace Blockiverse.Tests.PlayMode
         public System.Collections.IEnumerator EditingAndSimulationShareOneFrameBudget()
         {
             var go = new GameObject("Frame budget test");
-            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            var material = CreateBlockAtlasMaterial(out var atlas);
             try
             {
                 var renderer = go.AddComponent<VoxelWorldRenderer>();
@@ -37,6 +37,7 @@ namespace Blockiverse.Tests.PlayMode
             {
                 Object.Destroy(go);
                 Object.Destroy(material);
+                Object.Destroy(atlas);
             }
         }
 

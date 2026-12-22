@@ -217,7 +217,7 @@ namespace Blockiverse.UI
             CraftingStation nearby = CraftingStation.None, SmeltingStationModel model = null)
         {
             var ready = new RecipeReadiness(recipe, inventory, nearby, model);
-            if (ready.Processing) return UiText.Get("ui.status.station.active");
+            if (ready.Processing) return UiText.Get("ui.common.active");
             if (ready.OutputBlocked) return BlockiverseLocalization.DisplayName(CraftingFailureReason.OutputBlocked);
             int count = 0;
             string needed = "";

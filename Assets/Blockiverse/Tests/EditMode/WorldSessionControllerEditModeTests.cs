@@ -351,6 +351,19 @@ namespace Blockiverse.Tests.EditMode
                 "\"tilePixels\":32,\"baseTextureSet\":\"enhanced\"}");
             Assert.That(controller.LoadSave(savePath), Is.True);
             Assert.That(worldManager.TextureSet, Is.EqualTo(BlockiverseTextureSelection.ForPack(archiveId)));
+            Assert.That(worldManager.RequestedTextureSet, Is.EqualTo("ai_simplified"));
+            var preference = BlockiverseTexturePackPreferences.Token;
+            try
+            {
+                BlockiverseTexturePackPreferences.Token = BlockiverseTextureSelection.ForPack(archiveId);
+                var config = new NewWorldConfig();
+                Assert.That(config.TextureSet, Is.EqualTo(BlockiverseTextureSelection.ForPack(archiveId)));
+                Assert.That(config.TextureName, Is.EqualTo("Archive"));
+                config.CycleTextureSet();
+                Assert.That(config.TextureSet, Is.EqualTo(BlockTextureSetIds.Grove));
+                Assert.That(worldManager.RequestedTextureSet, Is.EqualTo("ai_simplified"));
+            }
+            finally { BlockiverseTexturePackPreferences.Token = preference; }
             Assert.That(controller.SaveCurrentWorld(), Is.True);
             Assert.That(new WorldSaveService().Load(savePath).Data.TextureSet, Is.EqualTo("ai_simplified"));
         }
@@ -527,7 +540,8 @@ namespace Blockiverse.Tests.EditMode
             Assert.That(WorldSaveService.EnumerateSaves(tempRoot), Has.Count.EqualTo(2));
             Assert.That(WorldSaveService.TryDeleteSave(renamed), Is.True);
             Assert.That(service.Load(source).Success, Is.True);
-            Assert.That(Directory.GetDirectories(tempRoot), Has.Length.EqualTo(1));
+            Assert.That(Directory.GetDirectories(tempRoot), Is.EquivalentTo(new[] { source,
+                Path.Combine(tempRoot, "Home.vxlworld") }), "The corrupt slot must stay untouched.");
         }
 
         [Test]

@@ -33,7 +33,7 @@ namespace Blockiverse.UI
         int textureIndex;
 
         public override string ScreenId => MenuActions.SettingsScreen;
-        public string SelectedToken => MenuController?.SelectedTexture ?? BlockiverseTexturePackPreferences.Token;
+        public string SelectedToken => MenuController != null ? MenuController.SelectedTexture : BlockiverseTexturePackPreferences.Token;
         public int RegisteredElementCallbackCount { get; private set; }
         public void ConfigureSettings(BlockiverseComfortSettings settings) => comfort = settings;
         public void ConfigureFeedbackSettings(BlockiverseFeedbackSettings settings) => mix = settings;
