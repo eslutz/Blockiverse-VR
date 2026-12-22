@@ -479,6 +479,57 @@ and memory. Read the same peripheral labels with each eye and both eyes
 together. Record legibility and stereo stability separately for Quest 3
 and Quest 3S. These hardware checks remain open until measured.
 
+### Pointer and presentation checks for BV-24, BV-26 to BV-28 and BV-31
+
+Use a fresh local test profile, two tracked Touch controllers and a disposable
+world. Repeat with each controller alone and then together. Repeat the
+contrast and legibility checks in both journal themes. Keep physical results
+separate from simulator results.
+
+The Boot scene binds 22 UXML documents to 23 panels. Both hands have a
+target label built from the same MiningProgress document. Each hand has
+one XRI interaction ray and a single passive 3D reticle. The guide is
+deliberately short. Compare the **dot** with the resolved hit, including
+when a visible NPC stands between the controller and an active dialog.
+The simulator fixtures in `NpcVisitCardRayClickPlayModeTests` cover real
+trigger presses, both hands, held presses and modal transitions.
+
+| Route | Documents and checks |
+| --- | --- |
+| Start | TitleScreen, ControlsScreen, ComfortSettingsScreen. Read the first labels and adjust a slider. Check the tap and the selected hand. |
+| Saves | NewWorldScreen and LoadWorldScreen. Focus the keyboard. Scroll far enough to recycle a row while pressing it. Release on a different row. Neither save should change. |
+| Sessions | LanMultiplayerScreen, ErrorDialog, ConfirmDialog and WorldLoadingScreen. Exercise an unavailable test server and cancel a confirmation. No press should carry through to gameplay. Loading is passive. |
+| World | HotbarStrip, InventoryScreen, CraftingScreen and NpcJournal. Raise either wrist. Press with the other hand. Scroll, pin a recipe and visit Nell. Check that Leave works even when both pointers hover. |
+| Stations | CrateScreen, StationScreen and CatalogScreen. Move one item at a time. Compare world block, dropped item, water and station aim before and after closing a panel. A held trigger cannot activate the world. |
+| Tools and safety | CreativeToolsScreen, PauseScreen and DeathScreen. Cancel a tool without editing. Switch hands, pause, resume and respawn. Check each hand separately and simultaneous inputs. |
+| Passive overlays | GameplayDebug, MiningProgress and StatusToast. Aim through every visible label and subtitle. No collider, hover, shortened reach or intercepted click is allowed. |
+
+For a **development** build only, opt into the existing local rolling
+gameplay trace before launch with `Diagnostics/enable-verbose-trace` under
+the player data directory. Remove the marker before a timing run and
+restart. The `pointer` channel samples the hand, resolved hit, actual
+visible endpoint, XRI hover and use or take action. Compare `sample` to
+`down`, `click`, `routed` and `accepted` by frame and target. A Toolkit
+pointer ID is only an event correlation key within a press. XRI assigns
+its indices dynamically. Use the hand-specific hover and trigger edge
+instead of inferring a hand from that number. The trace never needs audio,
+screen captures or form values. A signed release uses visual checks.
+
+* **BV-24**. Over LAN, submit alternating edits with each hand. Delay and
+  reorder replies, click a menu and interrupt tracking before a reply.
+  Verify the XRI impulse goes only to the originating hand and expired
+  interactions produce none.
+* **BV-26**. Rename the camera hierarchy in a test fixture. The wrist and
+  journal should follow the typed XR Origin camera and offset. A missing
+  binding must fail project validation.
+* **BV-27**. Open the first menu and show a caption during a cold Unity
+  Localization load. Confirm readable fallback labels, no synchronous
+  waits and updated text when the selected locale becomes available.
+* **BV-28**. Equip a sickle and then a lamp. Repeat menu and tracking
+  interruptions 30 times each. Check inactive visuals and lights during
+  interruptions, immediate return of the same item and stable Addressables
+  handles. Switch the item while hidden and leave the world to check release.
+
 ### Native preferences across editor processes
 
 `ChangingThreeMixSlidersTogetherSurvivesPauseAndReload` reproduces a

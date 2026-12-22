@@ -92,7 +92,7 @@ namespace Blockiverse.Core
                 if (editorTable == null)
                     editorTable = UnityEditor.AssetDatabase.LoadAssetAtPath<StringTable>(
                         "Assets/Blockiverse/Localization/Tables/UI_en.asset");
-                return editorTable?.GetEntry(key);
+                return editorTable != null ? editorTable.GetEntry(key) : null;
             }
 #endif
             if (!started) Preload();
