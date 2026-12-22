@@ -678,7 +678,10 @@ namespace Blockiverse.Tests.Networking.PlayMode
             host.Configure(CreateTestNetworkConfig(NextPort()));
             lan.StartLanHost();
             yield return WaitFor(() => menu.IsActiveScreen(MenuActions.WorldLoadingScreen),
-                "The initial view was never queued.");
+                "The loading screen did not appear before world preparation.");
+            var view = host.GetComponent<MultiplayerChunkAuthoritySync>();
+            yield return WaitFor(() => host.NetworkManager.IsHost && view.InitialViewPending,
+                "The host did not begin its initial view while loading.");
             lan.StopSession();
             yield return WaitFor(() => !host.NetworkManager.IsListening && menu.IsActiveScreen(MenuActions.TitleScreen),
                 "A stopped session left the loading screen open.");
@@ -3590,7 +3593,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
         public void OfflineBucketFillAndPourMutateWorldAndInventory()
         {
             GameObject syncObject = new("Offline Bucket Survival Sync");
-            CreativeWorldManager worldManager = CreateCreativeWorldManager(
+            CreativeWorldManager worldManager = CreateSurvivalWorldManager(
                 "Offline Bucket World",
                 new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 6310, groundHeight: 2));
             MultiplayerChunkAuthoritySync chunkSync = syncObject.AddComponent<MultiplayerChunkAuthoritySync>();
@@ -3662,8 +3665,9 @@ namespace Blockiverse.Tests.Networking.PlayMode
             }
         }
 
-        [Test]
-        public void HostRejectsPlaceFromEmptySlotWithoutWorldMutation()
+        [TestCase(WorldGameMode.Survival, SurvivalCommandFailureReason.NotPlaceable)]
+        [TestCase(WorldGameMode.Creative, SurvivalCommandFailureReason.GameModeRejected)]
+        public void HostRejectsPlaceFromEmptySlotWithoutWorldMutation(WorldGameMode mode, SurvivalCommandFailureReason expected)
         {
             GameObject syncObject = new("Empty Place Survival Sync");
             CreativeWorldManager worldManager = null;
@@ -3671,16 +3675,17 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
-                    "Empty Place World",
-                    new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7911, groundHeight: 2));
+                var settings = new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7911, groundHeight: 2);
+                worldManager = mode == WorldGameMode.Survival
+                    ? CreateSurvivalWorldManager("Empty Place World", settings)
+                    : CreateCreativeWorldManager("Creative command boundary", settings);
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Air);
 
                 MultiplayerSurvivalSync survivalSync = ConfigureOfflineSurvivalSync(syncObject, worldManager);
 
                 SurvivalCommandResult result = survivalSync.TrySubmitPlace(targetPosition, out bool requestSentToHost, equippedSlotIndex: 0);
 
-                AssertRejectedLocalCommand(result, requestSentToHost, SurvivalCommandFailureReason.NotPlaceable);
+                AssertRejectedLocalCommand(result, requestSentToHost, expected);
                 Assert.That(worldManager.World.GetBlock(targetPosition), Is.EqualTo(BlockRegistry.Air));
                 Assert.That(survivalSync.Diagnostics.AcceptedPlaceCount, Is.Zero);
                 Assert.That(survivalSync.Diagnostics.RejectedCommandCount, Is.EqualTo(1));
@@ -3702,7 +3707,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Block Place World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7912, groundHeight: 2));
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Air);
@@ -3738,7 +3743,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Crouch Place World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7913, groundHeight: 2));
                 worldManager.World.SetBlock(feetPosition, BlockRegistry.Air);
@@ -3860,7 +3865,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Tillable World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7913, groundHeight: 2));
                 worldManager.World.SetBlock(targetPosition, BlockRegistry.Graystone);
@@ -3895,7 +3900,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Untended Plant World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7914, groundHeight: 2));
                 worldManager.World.SetBlock(soilPosition, BlockRegistry.LooseLoam);
@@ -3932,7 +3937,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "No Mend Bench World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7915, groundHeight: 2));
                 cameraObject = CreateMainCamera("No Mend Bench Camera", new Vector3(3.5f, 4.5f, 3.5f));
@@ -3969,7 +3974,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Non-Fuel Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 7916, groundHeight: 2));
                 worldManager.World.SetBlock(stationPosition, BlockRegistry.ClayKiln);
@@ -4056,7 +4061,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Durable Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8813, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4104,7 +4109,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Withdraw Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8814, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4169,7 +4174,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
 
             try
             {
-                worldManager = CreateCreativeWorldManager(
+                worldManager = CreateSurvivalWorldManager(
                     "Break Station World",
                     new WorldGenerationSettings(width: 8, height: 8, depth: 8, chunkSize: 4, seed: 8815, groundHeight: 2));
                 var stationPosition = new BlockPosition(2, 4, 2);
@@ -4296,7 +4301,7 @@ namespace Blockiverse.Tests.Networking.PlayMode
             BlockiverseNetworkSession hostSession = UnityEngine.Object.FindAnyObjectByType<BlockiverseNetworkSession>();
             Assert.That(hostSession, Is.Not.Null);
 
-            CreativeWorldManager hostWorldManager = CreateCreativeWorldManager("Host Panel Routing World");
+            CreativeWorldManager hostWorldManager = CreateSurvivalWorldManager("Host Panel Routing World");
             MultiplayerChunkAuthoritySync hostChunkSync = ConfigureChunkSync(hostSession, hostWorldManager);
             MultiplayerSurvivalSync hostSurvivalSync = ConfigureSurvivalSync(hostSession, hostChunkSync, hostWorldManager);
 
