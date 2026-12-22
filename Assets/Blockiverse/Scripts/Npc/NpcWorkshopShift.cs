@@ -14,6 +14,12 @@ namespace Blockiverse.Npc
     public static class DutyReason
     {
         public const string Conversation = "conversation";
+        public const string Escort = "escort";
+        public const string Visit = "visit";
+        public const string Completed = "completed";
+        public const string Cancelled = "cancelled";
+        public const string Interrupted = "interrupted";
+        public const string Suspended = "suspended";
         public const string Threat = "threat";
         public const string WeatherShelter = "weather_shelter";
         public const string Evening = "evening";

@@ -64,6 +64,24 @@ namespace Blockiverse.Tests.EditMode
             profile.completed = profile.objectives = profile.accepted;
         }
 
+        [Test]
+        public void VisitTakesOverFromTalkAndCancellationReleasesItsMembers()
+        {
+            Start(K.Bram);
+            Advance(Player());
+            var host = Person(K.Bram);
+            Assert.That(Ask(K.Bram, R.Talk).Accepted, Is.True);
+            Assert.That(Ask(K.Bram, R.Outing).Accepted, Is.True);
+            simulation.ListenTo(host.id, Center, Key);
+            simulation.Advance(tick + NpcSimulation.Period, .25f, new[] { Player() });
+            Assert.That(host.action, Is.EqualTo(NpcAction.Watch));
+            Assert.That(host.talkingTo, Is.Null);
+            Assert.That(host.activityPlayer, Is.EqualTo(Key));
+            Assert.That(Ask(K.Bram, R.CancelVisit).Accepted, Is.True);
+            Assert.That(host.activityPlayer, Is.Null);
+            Assert.That(host.activityUntil, Is.Zero);
+        }
+
         [TestCase(K.Mara, -20, 3, 1)]
         [TestCase(K.Mara, 0, 2, 1)]
         [TestCase(K.Mara, 80, 2, 2)]

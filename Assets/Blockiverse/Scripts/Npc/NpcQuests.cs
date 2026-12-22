@@ -255,19 +255,20 @@ namespace Blockiverse.Npc
                 {
                     // Standing has its own answer. The other causes share the recorded line.
                     if (state.Standing < Bond.Friendly) return NpcResult.No(NpcLines.TooSoon(a.kind));
-                    if (a.restUntil > now || !string.IsNullOrEmpty(a.owner) || p.expeditionDay == day)
+                    if (a.restUntil > now || !string.IsNullOrEmpty(a.owner) || a.activityPlayer != null || p.expeditionDay == day)
                         return NpcResult.No("I go out with friends once a day. Let me get some rest first.");
                     a.owner = player.Key;
                     p.expeditionDay = day;
                     a.following = true;
-                    a.endTrip = now + ExpeditionTicks;
+                    // Zero persists a pending departure if saved before Patrol runs.
+                    a.endTrip = 0;
                     a.restUntil = 0;
+                    ChangeDuty(a, DutyReason.Escort, player.Feet);
                     return NpcResult.Yes(NpcLines.ExpeditionStart);
                 }
                 if (request == NpcRequest.Dismiss && a.owner == player.Key)
                 {
-                    a.owner = null;
-                    a.following = false;
+                    EndEscort(a, DutyReason.Cancelled, recover: false);
                     return NpcResult.Yes("See you back on the road.");
                 }
             }

@@ -218,6 +218,39 @@ namespace Blockiverse.Tests.EditMode
         }
 
         [Test]
+        public void AcceptingAnEscortReleasesConversationAndStartsThreeMinutesAtFirstDecision()
+        {
+            var world = Flat(32);
+            var sim = Sim(world, KateSpawn, Noon, Actor(NpcKind.Kate, KateSpawn));
+            var players = Bystander;
+            var player = players[0];
+            var kate = Get(sim, 1);
+            var bond = sim.Profile(Key).Feelings(NpcKind.Kate);
+            bond.trust = bond.respect = bond.affection = bond.interest = 80;
+            bond.met = true;
+            kate.nextDecision = 40;
+            sim.Advance(0, Noon, players);
+            Assert.That(sim.Request(player, kate.id, NpcRequest.Talk).Accepted, Is.True);
+            sim.ListenTo(kate.id, player.Feet, Key);
+            Assert.That(sim.Request(player, kate.id, NpcRequest.Invite).Accepted, Is.True);
+            Assert.That(kate.talkingTo, Is.Null);
+            Assert.That(kate.talkUntil, Is.Zero);
+            sim.ListenTo(kate.id, player.Feet, Key);
+            sim.Advance(4, Noon, players);
+            Assert.That(kate.action, Is.EqualTo(NpcAction.Guide));
+            Assert.That(kate.endTrip, Is.EqualTo(4 + NpcSimulation.ExpeditionTicks));
+
+            var save = sim.Save();
+            Assert.That(save.TryValidate(world.Bounds, out var why), Is.True, why);
+            var resumed = new NpcSimulation(world, BlockRegistry.Default, new WorldSites(32, new int[1024]),
+                KateSpawn, new Dark(), save);
+            resumed.Advance(kate.endTrip - 4, Noon, players);
+            Assert.That(Get(resumed, 1).following, Is.True);
+            resumed.Advance(kate.endTrip, Noon, players);
+            Assert.That(Get(resumed, 1).following, Is.False);
+        }
+
+        [Test]
         public void TheExpeditionLastsThreeMinutes()
         {
             Assert.That(NpcSimulation.ExpeditionTicks, Is.EqualTo(3 * 60 * WorldConstants.TicksPerSecond));

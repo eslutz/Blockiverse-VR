@@ -81,7 +81,7 @@ namespace Blockiverse.Npc
             if (profile.visit.Active) return WaitForVisit(actor);
             int present = 0;
             foreach (var guest in actors)
-                if (guest.kind.Named()) present |= Mask(guest.kind);
+                if (guest.kind.Named() && !guest.following) present |= Mask(guest.kind);
             if ((members & present) != members) return WaitForVisit(actor);
 
             var destination = MeetAt(actor, activity);
@@ -96,8 +96,7 @@ namespace Blockiverse.Npc
                 guest.activity = activity;
                 guest.activityUntil = visit.Until;
                 guest.activityPlayer = visitor;
-                guest.nextDecision = guest.nextMove = now;
-                guest.talkUntil = 0;
+                ChangeDuty(guest, DutyReason.Visit, visit.At);
             }
             return NpcResult.Yes(line, detail: visit.Title + "  " + visit.At);
         }
@@ -129,15 +128,21 @@ namespace Blockiverse.Npc
             };
         }
 
-        void CancelVisit(NpcProfile profile)
+        void EndVisit(NpcActor member, string reason)
+        {
+            member.activityUntil = 0;
+            member.activityPlayer = null;
+            member.activity = default;
+            ChangeDuty(member, reason, member.Home);
+        }
+
+        void CancelVisit(NpcProfile profile, string reason = DutyReason.Cancelled)
         {
             if (!profile.visit.Active) return;
             foreach (var member in actors)
             {
                 if (!profile.visit.Includes(member.kind) || member.activityPlayer != profile.key) continue;
-                member.activityUntil = 0;
-                member.activityPlayer = null;
-                member.nextDecision = member.nextMove = now;
+                EndVisit(member, reason);
             }
             profile.visit = default;
             visitor = null;
@@ -163,7 +168,7 @@ namespace Blockiverse.Npc
             residentNav.MeetingBudget();
             var p = profiles[visitor];
             if (players.Count == 1 && players[0].Key == visitor && players[0].Adult && VisitValid(p)) return;
-            CancelVisit(p);
+            CancelVisit(p, DutyReason.Interrupted);
             ProfileChanged?.Invoke(p.key);
         }
 
@@ -265,14 +270,14 @@ namespace Blockiverse.Npc
                 !EligibleSolo(guest) || !profiles.TryGetValue(guest.Key, out var profile) ||
                 profile.Feelings(member.kind).stage < Courtship.Dating)
             {
-                member.activityPlayer = null;
-                member.activityUntil = 0;
+                EndVisit(member, member.activityUntil <= now ? DutyReason.Completed : DutyReason.Interrupted);
                 return false;
             }
             if (now < member.nextMove) return true;
             // A threat interrupts the moment without cancelling the visit.
             if (Threatened(member))
             {
+                RecordDuty(member, DutyReason.Suspended, member.Feet);
                 member.action = NpcAction.Warn;
                 member.nextMove = now + 8;
                 return true;
@@ -280,6 +285,7 @@ namespace Blockiverse.Npc
             var visit = profile.visit;
             if (visit.Includes(member.kind))
             {
+                RecordDuty(member, DutyReason.Visit, visit.At);
                 if (!near && !NearAny(visit.At, 48) && Distance2(member.Feet, visit.At) > 25)
                     Relocate(member, visit.At, 3);
                 if (!AtTable(member.Feet, visit))

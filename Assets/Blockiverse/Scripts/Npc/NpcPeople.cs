@@ -47,7 +47,8 @@ namespace Blockiverse.Npc
 
         void Routine(NpcActor a, bool near)
         {
-            bool listening = Listening(a);
+            bool committed = a.activityPlayer != null || a.following;
+            bool listening = !committed && Listening(a);
             if (a.id == listener && !listening)
             {
                 StopListening(a.id);
@@ -77,7 +78,7 @@ namespace Blockiverse.Npc
                 a.facing = (byte)Facing(a.Feet, attention, a.facing);
                 return;
             }
-            if (a.action == NpcAction.Talk && HoldConversation(a)) return;
+            if (!committed && a.action == NpcAction.Talk && HoldConversation(a)) return;
             if (VisitRoutine(a, near)) return;
             if (a.kind == NpcKind.Kate && Patrol(a)) return;
             // Look toward a player digging or building nearby, between decisions too.
@@ -289,13 +290,16 @@ namespace Blockiverse.Npc
             }
             bool accompanying = !string.IsNullOrEmpty(a.owner);
             NpcPlayer player = default;
-            if (accompanying && (now >= a.endTrip || !FindPlayer(a.owner, out player)))
+            if (accompanying)
             {
-                a.owner = null;
-                a.following = false;
-                a.restUntil = now + 400;
-                a.action = NpcAction.Rest;
-                return true;
+                bool expired = a.endTrip > 0 && now >= a.endTrip;
+                if (expired || !FindPlayer(a.owner, out player))
+                {
+                    EndEscort(a, expired ? DutyReason.Completed : DutyReason.Interrupted, recover: true);
+                    return true;
+                }
+                if (a.endTrip == 0) a.endTrip = now + ExpeditionTicks;
+                RecordDuty(a, DutyReason.Escort, player.Feet);
             }
             if (a.nextCall <= now)
             {

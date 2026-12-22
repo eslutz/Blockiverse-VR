@@ -210,7 +210,9 @@ namespace Blockiverse.Npc
             noiseExpiry.Remove(key);
             foreach (var a in actors)
             {
-                if (a.owner == key)
+                if (a.owner == key && a.kind == NpcKind.Kate)
+                    EndEscort(a, DutyReason.Interrupted, recover: true);
+                else if (a.owner == key)
                 {
                     a.owner = null;
                     a.following = false;
@@ -226,13 +228,8 @@ namespace Blockiverse.Npc
                     a.target = null;
                     a.warningEnd = 0;
                 }
-                if (a.activityPlayer == key)
-                {
-                    a.activityPlayer = null;
-                    a.activityUntil = 0;
-                    a.activity = default;
-                }
-                if (a.talkingTo == key) a.talkingTo = null;
+                if (a.activityPlayer == key) EndVisit(a, DutyReason.Interrupted);
+                if (a.talkingTo == key) ChangeDuty(a, DutyReason.Interrupted, a.Home);
             }
             foreach (var bed in beds.Values)
                 if (bed.plantedBy == key) bed.plantedBy = null;
