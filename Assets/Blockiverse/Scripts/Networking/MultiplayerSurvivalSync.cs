@@ -474,9 +474,14 @@ namespace Blockiverse.Networking
         Func<double> hostCommandTimeProvider;
         Func<bool> localCrouchStateProvider;
         Transform localTrackedHead;
+        CharacterController localBody;
         internal Transform LocalTrackedHead => localTrackedHead;
 
-        public void ConfigureLocalTrackedHead(Transform head) => localTrackedHead = head;
+        public void ConfigureLocalTrackedHead(Transform head)
+        {
+            localTrackedHead = head;
+            localBody = head != null ? head.GetComponentInParent<CharacterController>() : null;
+        }
         // A hidden menu can still remember its previous request. Keep allocating
         // across reconnects so a new command cannot immediately inherit that ID.
         uint nextCommandRequestId = 1;
@@ -638,7 +643,19 @@ namespace Blockiverse.Networking
         readonly SurvivalCreativeModeSwitch modeSwitch = new();
         public PlayerModeState CurrentMode => modeSwitch.CurrentMode;
         public bool CanUseCreativeMode => worldManager != null &&
-            CreativePermissionPolicy.CanUseCreativeMode(worldManager.GameMode, IsActiveClientOnly());
+            CreativePermissionPolicy.CanUseCreativeMode(worldManager.GameMode) &&
+            (!IsActiveClientOnly() || Capabilities.HasBlockCatalog);
+        public PlayerCapabilities Capabilities
+        {
+            get
+            {
+                bool guest = IsActiveClientOnly();
+                if (guest && (chunkAuthoritySync == null || !chunkAuthoritySync.HasHostGenerationSnapshotForSession))
+                    return default;
+                return new PlayerCapabilities(worldManager?.GameMode ?? WorldGameMode.Survival,
+                    CurrentMode, guest || CanProcessHostRequests(), guest);
+            }
+        }
         public bool CanToggleMode => worldManager != null &&
             CreativePermissionPolicy.CanTogglePlayerMode(worldManager.GameMode, modeSwitch.CurrentMode, IsActiveClientOnly());
 
@@ -653,7 +670,7 @@ namespace Blockiverse.Networking
                 return;
             localCrouchStateProvider = null;
             if (ReferenceEquals(localTrackedHead, head))
-                localTrackedHead = null;
+                ConfigureLocalTrackedHead(null);
         }
 
         public bool ToggleMode()
@@ -664,14 +681,38 @@ namespace Blockiverse.Networking
             if (modeSwitch.CurrentMode == PlayerModeState.Survival && !CanUseCreativeMode)
                 return false;
 
+            ApplyPlayerMode(CurrentMode == PlayerModeState.Survival
+                ? PlayerModeState.Creative : PlayerModeState.Survival);
+            return true;
+        }
+
+        // Called only after the world and the owner's inventory have been adopted.
+        // A guest accepts the server's mode but cannot choose another one.
+        public void AcceptWorldMode()
+        {
+            if (worldManager == null)
+                return;
+            ApplyPlayerMode(worldManager.GameMode == WorldGameMode.Creative
+                ? PlayerModeState.Creative : PlayerModeState.Survival);
+        }
+
+        public void LeaveWorld()
+        {
+            RecipePin.Clear();
+            ApplyPlayerMode(PlayerModeState.Survival);
+        }
+
+        void ApplyPlayerMode(PlayerModeState mode)
+        {
             localCreativeLight = null;
-            if (modeSwitch.CurrentMode == PlayerModeState.Survival)
+            if (IsActiveClientOnly())
+                modeSwitch.AcceptRemoteMode(mode);
+            else if (mode == PlayerModeState.Creative)
                 modeSwitch.SwitchToCreative(LocalInventory);
             else
                 modeSwitch.SwitchToSurvival(LocalInventory);
 
             LocalInventoryChanged?.Invoke();
-            return true;
         }
 
         public void SetMode(PlayerModeState mode)
@@ -893,6 +934,7 @@ namespace Blockiverse.Networking
             PrepareGuestDestination(null);
             session = targetSession;
             chunkAuthoritySync = targetChunkAuthoritySync;
+            if (chunkAuthoritySync != null) chunkAuthoritySync.BindPlayerOccupancy(this);
             var previous = worldManager;
             if (previous != null)
                 previous.ReleaseLootRecipient(this);
@@ -920,6 +962,7 @@ namespace Blockiverse.Networking
             ClearKnownCrouchState();
             ClearStationViews();
             stationModels.Clear();
+            modeSwitch.AcceptRemoteMode(PlayerModeState.Survival);
             localInventory = CreatePlayerInventory();
             sharedCrateInventory = CreateSharedCrateInventory();
             SubscribeNetworkCallbacks();
@@ -1444,6 +1487,10 @@ namespace Blockiverse.Networking
 
             if (slotIndex < 0)
                 slotIndex = SelectedHotbarSlotIndex;
+
+            if (!Capabilities.CanConsume)
+                return CompleteLocalCommand(SurvivalCommandResult.Reject(
+                    SurvivalCommandKind.UseConsumable, SurvivalCommandFailureReason.GameModeRejected, 0));
 
             // Only the consuming peer simulates its vitals. Never judge a remote
             // player's need using the host's health, hunger, thirst or stamina.
@@ -2663,29 +2710,38 @@ namespace Blockiverse.Networking
             return true;
         }
 
+        internal bool AnyPlayerOccupies(BlockPosition position) =>
+            IsBlockOccupiedByPlayer(position, ResolveLocalClientId(), ResolveLocalCrouchActive());
+
         bool IsBlockOccupiedByPlayer(BlockPosition targetPosition, ulong fallbackClientId, bool fallbackCrouching)
         {
-            NetworkManager networkManager = ResolveNetworkManagerOrNull();
-            if (networkManager != null && networkManager.IsListening)
-            {
-                foreach (ulong clientId in networkManager.ConnectedClientsIds)
-                {
-                    bool crouching = clientId == fallbackClientId
-                        ? fallbackCrouching
-                        : TryResolveKnownClientCrouch(clientId, out bool knownCrouching) && knownCrouching;
+            NetworkManager manager = ResolveNetworkManagerOrNull();
+            ulong localId = ResolveLocalClientId();
+            if (manager == null || !manager.IsListening || !manager.IsServer)
+                return LocalOccupies();
 
-                    if (TryResolveClientBlockPosition(clientId, out BlockPosition playerPosition) &&
-                        IsPlayerOccupyingBlock(targetPosition, playerPosition, crouching))
-                    {
-                        return true;
-                    }
+            foreach (ulong clientId in manager.ConnectedClientsIds)
+            {
+                if (clientId == localId)
+                {
+                    if (LocalOccupies()) return true;
+                    continue;
                 }
 
-                return false;
+                if (!manager.ConnectedClients.TryGetValue(clientId, out NetworkClient client) ||
+                    client.PlayerObject == null || !client.PlayerObject.TryGetComponent(out BlockiverseNetworkAvatarRig rig))
+                    continue;
+                bool crouching = clientId == fallbackClientId ? fallbackCrouching :
+                    TryResolveKnownClientCrouch(clientId, out bool knownCrouching) && knownCrouching;
+                if (rig.RemoteBodyOccupies(targetPosition, crouching)) return true;
             }
 
-            return TryResolveClientBlockPosition(fallbackClientId, out BlockPosition fallbackPosition) &&
-                   IsPlayerOccupyingBlock(targetPosition, fallbackPosition, fallbackCrouching);
+            return false;
+
+            bool LocalOccupies() =>
+                TryResolveClientWorldPosition(localId, out Vector3 head) &&
+                BlockiverseNetworkAvatarRig.LocalCapsule(head, localBody, ResolveLocalCrouchActive())
+                    .Intersects(targetPosition);
         }
 
         bool TryResolveKnownClientCrouch(ulong clientId, out bool crouching)
@@ -2758,7 +2814,7 @@ namespace Blockiverse.Networking
         {
             result = default;
 
-            if (!sendResponse || worldManager == null || worldManager.GameMode != WorldGameMode.Creative)
+            if (sendResponse ? worldManager?.GameMode == WorldGameMode.Survival : Capabilities.HasInventory)
                 return false;
 
             result = SurvivalCommandResult.Reject(commandKind, SurvivalCommandFailureReason.GameModeRejected, requestId);
@@ -3338,6 +3394,7 @@ namespace Blockiverse.Networking
 
         void ClearGuestInventory()
         {
+            modeSwitch.AcceptRemoteMode(PlayerModeState.Survival);
             HasHostInventorySnapshotForSession = false;
             selectedHotbarSlotIndex = 0;
             SetLocalToolHand(false, false);
@@ -3401,6 +3458,8 @@ namespace Blockiverse.Networking
 
         void ClearSessionState()
         {
+            localCreativeLight = null;
+            modeSwitch.SwitchToSurvival(LocalInventory);
             RecipePin.Clear();
             inventoriesByClientId.Clear();
             playerIdentityKeysByClientId.Clear();
@@ -3984,15 +4043,6 @@ namespace Blockiverse.Networking
                 targetPosition.Y,
                 targetPosition.Z,
                 BlockiverseInteractionLimits.MaxHostValidatedReachMeters);
-        }
-
-        private static bool IsPlayerOccupyingBlock(BlockPosition targetPosition, BlockPosition playerHeadPosition, bool crouching)
-        {
-            if (targetPosition.X != playerHeadPosition.X || targetPosition.Z != playerHeadPosition.Z)
-                return false;
-
-            int feetY = playerHeadPosition.Y - 1;
-            return targetPosition.Y == feetY || (!crouching && targetPosition.Y == playerHeadPosition.Y);
         }
 
         sealed class ProcessedRequestWindow

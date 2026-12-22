@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Blockiverse.Core;
+using Blockiverse.Persistence;
 using Blockiverse.Voxel;
 using Blockiverse.WorldGen;
 using Unity.Collections;
@@ -98,7 +99,7 @@ namespace Blockiverse.Networking
         const int MutationDeltaMessageBytes = 160;
         const int MutationResultMessageBytes = 128;
         const int ResyncRequestMessageBytes = 16;
-        public const int WorldSnapshotHeaderBytes = 15 * sizeof(int);
+        public const int WorldSnapshotHeaderBytes = 16 * sizeof(int) + EnvironmentSnapshotBytes;
         public const int EnvironmentSnapshotBytes = 20;
         public const float EnvironmentResyncIntervalSeconds = 5.0f;
         const int SnapshotHeaderBytes = WorldSnapshotHeaderBytes;
@@ -111,7 +112,7 @@ namespace Blockiverse.Networking
         // a one-time late-join transfer whose size is already warned about above
         // LateJoinSnapshotWarningBlockCount.
         public const int SnapshotBlockBytes = 20;
-        // snapshotId + batchIndex + batchCount + blockCount.
+        // snapshotId + batchIndex + batchCount + recordCount. Block batches precede simulation batches.
         public const int SnapshotBatchHeaderBytes = 16;
 
         /// <summary>
@@ -119,7 +120,7 @@ namespace Blockiverse.Networking
         /// <c>MaxPayloadSize</c>, so one giant snapshot message is silently undeliverable once a
         /// played world accumulates edits — fluid flow, crop growth and snow settle all count as
         /// changed blocks. Batching keeps every message far below that ceiling regardless of how
-        /// much the world has changed. 200 blocks ≈ 3.2 KB of payload.
+        /// much the world has changed. 200 blocks or 125 growth markers ≈ 4 KB of payload.
         /// </summary>
         public const int SnapshotBatchMaxBlocks = 200;
 
@@ -128,7 +129,7 @@ namespace Blockiverse.Networking
 
         /// <summary>
         /// Batches queued per frame while streaming a late-join snapshot. The transport's send
-        /// queue is bounded (`MaxPacketQueueSize`, 256 by default here) and each ~3.2 KB batch
+        /// queue is bounded (`MaxPacketQueueSize`, 256 by default here) and each ~4 KB batch
         /// fragments into several packets, so a synchronous burst over a large world overflows
         /// the queue and *drops* batches. A dropped batch is invisible to the sender: the client
         /// simply never reaches `batchCount`, stalls, resyncs, and receives the same oversized
@@ -203,6 +204,7 @@ namespace Blockiverse.Networking
         readonly Dictionary<ulong, Coroutine> snapshotSendRoutines = new();
         NetworkManager subscribedNetworkManager;
         BlockMutationAuthority mutationAuthority;
+        MultiplayerSurvivalSync playerOccupancy;
         uint nextMutationRequestId = 1;
         uint nextSnapshotId = 1;
         bool messagesRegistered;
@@ -278,8 +280,12 @@ namespace Blockiverse.Networking
                 int changedBlockCount,
                 uint snapshotId = 0,
                 int batchCount = 0,
-                WorldGameMode gameMode = WorldGameMode.Survival)
+                WorldGameMode gameMode = WorldGameMode.Survival,
+                int markerCount = 0,
+                EnvironmentSnapshotState environment = default)
             {
+                MarkerCount = markerCount;
+                Environment = environment;
                 GameMode = gameMode;
                 GenerationPreset = generationPreset;
                 Width = width;
@@ -296,6 +302,8 @@ namespace Blockiverse.Networking
             }
 
             public WorldGameMode GameMode { get; }
+            public int MarkerCount { get; }
+            public EnvironmentSnapshotState Environment { get; }
             public CreativeWorldGenerationPreset GenerationPreset { get; }
             public int Width { get; }
             public int Height { get; }
@@ -487,12 +495,13 @@ namespace Blockiverse.Networking
                 return LastMutationResult;
             }
 
-            BlockMutationAuthority authority = ResolveMutationAuthority();
             BlockMutationResult result;
             committingPlayerEdit = true;
             try
             {
-                result = authority.TryCommit(request, out appliedCommand);
+                result = submissionKind == BlockMutationSubmissionKind.CreativeDirect
+                    ? CommitCreative(request, out appliedCommand)
+                    : ResolveMutationAuthority().TryCommit(request, out appliedCommand);
                 LastMutationResult = result;
 
                 if (result.Accepted)
@@ -593,7 +602,6 @@ namespace Blockiverse.Networking
                 return;
 
             SendLateJoinSnapshot(clientId);
-            SendEnvironmentSnapshot(clientId);
         }
 
         BlockiverseServerAuthGate authGate;
@@ -640,7 +648,6 @@ namespace Blockiverse.Networking
             }
 
             SendLateJoinSnapshot(clientId);
-            SendEnvironmentSnapshot(clientId);
         }
 
         void HandleServerStopped(bool wasHost)
@@ -780,7 +787,7 @@ namespace Blockiverse.Networking
             BlockMutationResult result;
             try
             {
-                result = ResolveMutationAuthority().TryCommit(request, out _).WithRpcRequestId(requestId);
+                result = CommitCreative(request, out _).WithRpcRequestId(requestId);
                 LastMutationResult = result;
 
                 if (result.Accepted)
@@ -851,14 +858,7 @@ namespace Blockiverse.Networking
                 header.Seed,
                 header.GroundHeight,
                 header.SpawnPosition);
-            StartSnapshotGeneration(
-                header.GenerationPreset,
-                header.GameMode,
-                settings,
-                header.HostDeltaSequence,
-                header.SnapshotId,
-                header.BatchCount,
-                header.ChangedBlockCount);
+            StartSnapshotGeneration(header, settings);
         }
 
         void HandleChunkSnapshotBatchMessage(ulong senderClientId, FastBufferReader reader)
@@ -879,7 +879,7 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out uint snapshotId);
             reader.ReadValueSafe(out int batchIndex);
             reader.ReadValueSafe(out int batchCount);
-            reader.ReadValueSafe(out int blockCount);
+            reader.ReadValueSafe(out int recordCount);
 
             PendingWorldSnapshot snapshot = pendingSnapshot;
 
@@ -891,13 +891,33 @@ namespace Blockiverse.Networking
             // ReliableFragmentedSequenced sends exactly one contiguous run.
             // A duplicate must never advance the completion counter.
             if (batchIndex != snapshot.ReceivedBatchCount || batchIndex >= snapshot.BatchCount ||
-                batchCount != snapshot.BatchCount ||
-                blockCount != Math.Min(SnapshotBatchMaxBlocks, snapshot.ChangedBlockCount - snapshot.Blocks.Count) ||
-                reader.Length - reader.Position != blockCount * SnapshotBlockBytes)
-            {
+                batchCount != snapshot.BatchCount)
                 return;
+
+            int remaining = snapshot.ChangedBlockCount - snapshot.Blocks.Count;
+            if (remaining > 0)
+            {
+                if (recordCount != Math.Min(SnapshotBatchMaxBlocks, remaining) ||
+                    !TryReadBlockBatch(snapshot, ref reader, recordCount))
+                    return;
+            }
+            else
+            {
+                if (recordCount != Math.Min(SimulationSnapshotCodec.MaxRecords, snapshot.RemainingMarkers) ||
+                    !snapshot.Simulation.TryRead(ref reader, snapshot.Settings.Bounds, recordCount))
+                    return;
+                snapshot.RemainingMarkers -= recordCount;
             }
 
+            snapshot.ReceivedBatchCount++;
+            snapshot.WaitingForBatchesSeconds = 0.0f;
+            AppliedSnapshotBatchCount++;
+        }
+
+        static bool TryReadBlockBatch(PendingWorldSnapshot snapshot, ref FastBufferReader reader, int blockCount)
+        {
+            if (reader.Length - reader.Position != blockCount * SnapshotBlockBytes)
+                return false;
             int beforeBatch = snapshot.Blocks.Count;
             for (int index = 0; index < blockCount; index++)
             {
@@ -908,14 +928,11 @@ namespace Blockiverse.Networking
                     blockId < 0 || !BlockRegistry.Default.TryGet(new BlockId(blockId), out _))
                 {
                     snapshot.Blocks.RemoveRange(beforeBatch, snapshot.Blocks.Count - beforeBatch);
-                    return;
+                    return false;
                 }
                 snapshot.Blocks.Add((position, blockId, blockState));
             }
-
-            snapshot.ReceivedBatchCount++;
-            snapshot.WaitingForBatchesSeconds = 0.0f;
-            AppliedSnapshotBatchCount++;
+            return true;
         }
 
         // The in-flight late-join snapshot. Only the newest one matters: a fresh snapshot
@@ -929,12 +946,16 @@ namespace Blockiverse.Networking
             public uint SnapshotId;
             public int BatchCount;
             public int ChangedBlockCount;
+            public int RemainingMarkers;
+            public EnvironmentSnapshotState Environment;
+            public readonly SimulationSnapshotCodec Simulation = new();
             public int ReceivedBatchCount;
             public float WaitingForBatchesSeconds;
             public List<(BlockPosition position, int blockId, int blockState)> Blocks;
             public Task<GeneratedSnapshotWorld> GenerationTask;
 
-            public bool HasAllBatches => ReceivedBatchCount >= BatchCount;
+            public bool HasAllBatches => ReceivedBatchCount == BatchCount &&
+                Blocks.Count == ChangedBlockCount && RemainingMarkers == 0;
         }
 
         sealed class GeneratedSnapshotWorld
@@ -949,32 +970,28 @@ namespace Blockiverse.Networking
         EnvironmentSnapshotState? pendingEnvironment;
         Coroutine snapshotRoutine;
 
-        void StartSnapshotGeneration(
-            CreativeWorldGenerationPreset preset,
-            WorldGameMode gameMode,
-            WorldGenerationSettings settings,
-            uint hostDeltaSequence,
-            uint snapshotId,
-            int batchCount,
-            int changedBlockCount)
+        void StartSnapshotGeneration(WorldSnapshotHeader header, WorldGenerationSettings settings)
         {
             // A newer snapshot supersedes any in-flight generation; observe the abandoned
             // task so a failed run cannot surface later as an UnobservedTaskException.
             ObserveAbandonedSnapshotTask(pendingSnapshot);
 
+            hasHostGenerationSnapshotForSession = false;
+            pendingEnvironment = null;
             pendingSnapshot = new PendingWorldSnapshot
             {
-                Preset = preset,
-                GameMode = gameMode,
+                Preset = header.GenerationPreset,
+                GameMode = header.GameMode,
                 Settings = settings,
-                HostDeltaSequence = hostDeltaSequence,
-                SnapshotId = snapshotId,
-                BatchCount = batchCount,
-                ReceivedBatchCount = 0,
-                ChangedBlockCount = changedBlockCount,
-                Blocks = new List<(BlockPosition position, int blockId, int blockState)>(Math.Min(changedBlockCount, 4096)),
+                HostDeltaSequence = header.HostDeltaSequence,
+                SnapshotId = header.SnapshotId,
+                BatchCount = header.BatchCount,
+                RemainingMarkers = header.MarkerCount,
+                Environment = header.Environment,
+                ChangedBlockCount = header.ChangedBlockCount,
+                Blocks = new List<(BlockPosition position, int blockId, int blockState)>(Math.Min(header.ChangedBlockCount, 4096)),
                 // World generation is pure C# over engine-free types, safe off the main thread.
-                GenerationTask = Task.Run(() => GenerateSnapshotWorld(preset, settings)),
+                GenerationTask = Task.Run(() => GenerateSnapshotWorld(header.GenerationPreset, settings)),
             };
 
             if (snapshotRoutine == null)
@@ -1092,6 +1109,13 @@ namespace Blockiverse.Networking
                 AppliedSnapshotBlockCount++;
             }
 
+            // Replaying blocks raises ordinary harvest and placement events. Replace those
+            // provisional queues (including empty ones) with the exact save-format progress.
+            // Flare fuel is cell state. Restoring the clock also anchors the fluid queue.
+            worldManager.RestoreSimulationState(snapshot.Simulation.ToSaveData(snapshot.Environment));
+            worldManager.RestoreWorldTimeTicks(snapshot.Environment.WorldTimeTicks);
+            AppliedEnvironmentSnapshotCount++;
+
             // The host may have changed the ground under a joining player. Finish that
             // neighbourhood before releasing input, even with many distant edits queued.
             if (snapshot.Blocks.Count > 0 && worldManager.Renderer != null)
@@ -1100,7 +1124,8 @@ namespace Blockiverse.Networking
             LastAppliedChunkDeltaSequence = snapshot.HostDeltaSequence;
             CompleteGenerationSnapshot();
             AppliedGenerationSnapshotCount++;
-            ApplyBufferedChunkDeltas();
+            if (worldManager.SurvivalSession != null)
+                worldManager.SurvivalSession.AcceptWorldMode();
         }
 
         void HandleMutationResultMessage(ulong senderClientId, FastBufferReader reader)
@@ -1119,6 +1144,15 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out bool hasAuthoritativeBlock);
             reader.ReadValueSafe(out int authoritativeBlock);
             reader.ReadValueSafe(out int authoritativeBlockState);
+
+            // A timed-out or superseded request cannot correct a later world, nor
+            // can a duplicate overwrite a delta that was accepted after this reply.
+            if (!hasHostGenerationSnapshotForSession ||
+                !pendingMutationRequests.TryGetValue(requestId, out PendingMutationRequest waiting) ||
+                waiting.Request.Position != position ||
+                hasAuthoritativeBlock && (authoritativeBlock < 0 ||
+                    !worldManager.Registry.TryGet(new BlockId(authoritativeBlock), out _)))
+                return;
 
             ChunkCoordinate chunk = ChunkCoordinate.FromBlockPosition(position, ResolveWorld().ChunkSize);
             LastMutationResult = BlockMutationResult.Reject(
@@ -1159,6 +1193,8 @@ namespace Blockiverse.Networking
                 writer.WriteValueSafe(request.NewBlock.Value);
                 writer.WriteValueSafe(request.HasExpectedCurrentBlock);
                 writer.WriteValueSafe(request.ExpectedCurrentBlock.Value);
+                writer.WriteValueSafe(request.ExpectedState);
+                writer.WriteValueSafe(request.NewState);
                 networkManager.CustomMessagingManager.SendNamedMessage(
                     MutationRequestMessage,
                     NetworkManager.ServerClientId,
@@ -1483,7 +1519,6 @@ namespace Blockiverse.Networking
                 this);
 
             SendLateJoinSnapshot(senderClientId);
-            SendEnvironmentSnapshot(senderClientId);
             ServedResyncRequestCount++;
         }
 
@@ -1510,7 +1545,10 @@ namespace Blockiverse.Networking
             foreach (BlockChange changed in snapshotWorld.SnapshotChanges())
                 blocks.Add((changed, snapshotWorld.GetBlockState(changed.Position)));
             int blockCount = blocks.Count;
-            int batchCount = (blockCount + SnapshotBatchMaxBlocks - 1) / SnapshotBatchMaxBlocks;
+            var simulation = new WorldSaveExtras();
+            worldManager.FillSaveExtras(simulation);
+            int markers = SimulationSnapshotCodec.Count(simulation);
+            int batchCount = BlockBatches(blockCount) + SimulationSnapshotCodec.Batches(markers);
             uint snapshotId = AllocateSnapshotId();
 
             if (blockCount > LateJoinSnapshotWarningBlockCount)
@@ -1527,13 +1565,14 @@ namespace Blockiverse.Networking
 
             try
             {
-                WriteWorldSnapshotHeader(ref headerWriter, blockCount, snapshotId, batchCount);
+                WriteWorldSnapshotHeader(ref headerWriter, blockCount, snapshotId, batchCount, markers);
                 networkManager.CustomMessagingManager.SendNamedMessage(
                     ChunkSnapshotMessage,
                     clientId,
                     headerWriter,
                     NetworkDelivery.ReliableFragmentedSequenced);
                 SentLateJoinSnapshotCount++;
+                SentEnvironmentSnapshotCount++;
             }
             finally
             {
@@ -1545,14 +1584,17 @@ namespace Blockiverse.Networking
             if (batchCount == 0) return;
 
             snapshotSendRoutines[clientId] = StartCoroutine(
-                SendSnapshotBatches(clientId, snapshotId, batchCount, blocks));
+                SendSnapshotBatches(clientId, snapshotId, batchCount, blocks, simulation, worldManager.Registry));
         }
 
         // Paced so a large world cannot overflow the transport's send queue in one frame; see
         // SnapshotBatchesPerFrame for why a dropped batch is worse than a slow one.
         IEnumerator SendSnapshotBatches(
-            ulong clientId, uint snapshotId, int batchCount, List<(BlockChange Change, int State)> blocks)
+            ulong clientId, uint snapshotId, int batchCount, List<(BlockChange Change, int State)> blocks,
+            WorldSaveExtras simulation, BlockRegistry registry)
         {
+            int blockBatches = BlockBatches(blocks.Count);
+            int markerCount = SimulationSnapshotCodec.Count(simulation);
             NetworkManager networkManager = ResolveNetworkManagerOrNull();
             int sentThisFrame = 0;
 
@@ -1568,10 +1610,13 @@ namespace Blockiverse.Networking
                     break;
                 }
 
-                int offset = batchIndex * SnapshotBatchMaxBlocks;
-                int count = Math.Min(SnapshotBatchMaxBlocks, blocks.Count - offset);
+                bool markers = batchIndex >= blockBatches;
+                int capacity = markers ? SimulationSnapshotCodec.MaxRecords : SnapshotBatchMaxBlocks;
+                int recordBytes = markers ? SimulationSnapshotCodec.RecordBytes : SnapshotBlockBytes;
+                int offset = (markers ? batchIndex - blockBatches : batchIndex) * capacity;
+                int count = Math.Min(capacity, (markers ? markerCount : blocks.Count) - offset);
                 var writer = new FastBufferWriter(
-                    SnapshotBatchHeaderBytes + count * SnapshotBlockBytes,
+                    SnapshotBatchHeaderBytes + count * recordBytes,
                     Allocator.Temp);
 
                 try
@@ -1581,11 +1626,16 @@ namespace Blockiverse.Networking
                     writer.WriteValueSafe(batchCount);
                     writer.WriteValueSafe(count);
 
-                    for (int index = offset; index < offset + count; index++)
+                    if (markers)
+                        SimulationSnapshotCodec.Write(ref writer, simulation, registry, offset, count);
+                    else
                     {
-                        WriteBlockPosition(ref writer, blocks[index].Change.Position);
-                        writer.WriteValueSafe(blocks[index].Change.NewBlock.Value);
-                        writer.WriteValueSafe(blocks[index].State);
+                        for (int index = offset; index < offset + count; index++)
+                        {
+                            WriteBlockPosition(ref writer, blocks[index].Change.Position);
+                            writer.WriteValueSafe(blocks[index].Change.NewBlock.Value);
+                            writer.WriteValueSafe(blocks[index].State);
+                        }
                     }
 
                     networkManager.CustomMessagingManager.SendNamedMessage(
@@ -1731,12 +1781,13 @@ namespace Blockiverse.Networking
 
         void CompleteGenerationSnapshot()
         {
-            hasHostGenerationSnapshotForSession = true;
             if (pendingEnvironment is EnvironmentSnapshotState snapshot)
             {
                 pendingEnvironment = null;
                 ApplyEnvironmentSnapshot(snapshot);
             }
+            ApplyBufferedChunkDeltas();
+            hasHostGenerationSnapshotForSession = true;
         }
 
         void ApplyEnvironmentSnapshot(EnvironmentSnapshotState snapshot)
@@ -1782,14 +1833,12 @@ namespace Blockiverse.Networking
             if (liveEdit.HasValue)
                 world.ApplyPlayerEdit(liveEdit.Value, trackChange);
             else
+            {
                 world.SetBlock(position, block, trackChange);
-
-            // After SetBlock, which clears state for the position it writes. Mirroring the host's
-            // state is what keeps the lockstep world simulation running from identical inputs on
-            // every peer: leaf decay reads BlockState.Persistent, and a client that saw only the
-            // block id would delete a hand-built hedge the host keeps, with no delta to repair it.
-            if (blockState != BlockState.Default)
+                // Matching IDs leave the cell untouched. A snapshot or rejection
+                // must clear stale state just as reliably as it sets nonzero state.
                 world.SetBlockState(position, blockState);
+            }
             if (rebuildRenderer && worldManager.Renderer != null)
                 worldManager.Renderer.RebuildDirty();
         }
@@ -1964,6 +2013,27 @@ namespace Blockiverse.Networking
             var current = worldManager;
             return current != null &&
                 mutationAuthority.IsBoundTo(current.World, current.Registry, CurrentBoundary);
+        }
+
+        internal void BindPlayerOccupancy(MultiplayerSurvivalSync players) => playerOccupancy = players;
+
+        // Both host-local edits and guest requests, including undo and redo, must
+        // recheck every cell against the host's latest accepted bodies at commit.
+        BlockMutationResult CommitCreative(BlockMutationRequest request, out SetBlockCommand command)
+        {
+            if (playerOccupancy == null) playerOccupancy = GetComponent<MultiplayerSurvivalSync>();
+            if (playerOccupancy != null && request.NewBlock != BlockRegistry.Air && !Furniture.IsOpen(request.NewBlock) &&
+                (playerOccupancy.AnyPlayerOccupies(request.Position) ||
+                 Furniture.TryPartner(request.Position, request.NewBlock, out var partner, out _) &&
+                 playerOccupancy.AnyPlayerOccupies(partner)))
+            {
+                command = null;
+                return BlockMutationResult.Reject(BlockMutationRejectionReason.PlayerOccupied,
+                    ChunkCoordinate.FromBlockPosition(request.Position, ResolveMutationChunkSize()),
+                    "A player occupies this space.");
+            }
+
+            return ResolveMutationAuthority().TryCommit(request, out command);
         }
 
         BlockMutationAuthority ResolveMutationAuthority()
@@ -2151,6 +2221,7 @@ namespace Blockiverse.Networking
             WriteBlockPosition(ref writer, change.Position);
             writer.WriteValueSafe(change.PreviousBlock.Value);
             writer.WriteValueSafe(change.NewBlock.Value);
+            writer.WriteValueSafe(change.PreviousState);
         }
 
         static uint NextChunkDeltaSequence(uint sequenceId)
@@ -2160,11 +2231,14 @@ namespace Blockiverse.Networking
             return nextSequenceId == 0 ? 1 : nextSequenceId;
         }
 
+        static int BlockBatches(int count) => (count + SnapshotBatchMaxBlocks - 1) / SnapshotBatchMaxBlocks;
+
         void WriteWorldSnapshotHeader(
             ref FastBufferWriter writer,
             int changedBlockCount,
             uint snapshotId,
-            int batchCount)
+            int batchCount,
+            int markerCount)
         {
             VoxelWorld world = ResolveWorld();
             WorldGenerationSettings settings = worldManager.Settings;
@@ -2190,7 +2264,9 @@ namespace Blockiverse.Networking
                     changedBlockCount,
                     snapshotId,
                     batchCount,
-                    worldManager.GameMode));
+                    worldManager.GameMode,
+                    markerCount,
+                    BuildEnvironmentSnapshot()));
         }
 
         public static void WriteWorldSnapshotHeader(ref FastBufferWriter writer, WorldSnapshotHeader header)
@@ -2208,13 +2284,15 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(header.SnapshotId);
             writer.WriteValueSafe(header.BatchCount);
             writer.WriteValueSafe((int)header.GameMode);
+            writer.WriteValueSafe(header.MarkerCount);
+            WriteEnvironmentSnapshot(ref writer, header.Environment);
         }
 
         public static bool TryReadWorldSnapshotHeader(ref FastBufferReader reader, out WorldSnapshotHeader header)
         {
             header = default;
 
-            // Protocol 6 carries an explicit mode independent of the terrain preset.
+            // Protocol 11 binds environment and all marker batches to this same sequence.
             if (reader.Length - reader.Position != WorldSnapshotHeaderBytes)
                 return false;
 
@@ -2231,6 +2309,9 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out uint snapshotId);
             reader.ReadValueSafe(out int batchCount);
             reader.ReadValueSafe(out int gameMode);
+            reader.ReadValueSafe(out int markerCount);
+            if (!TryReadEnvironmentSnapshot(ref reader, out var environment))
+                return false;
 
             if ((gameMode != (int)WorldGameMode.Survival && gameMode != (int)WorldGameMode.Creative) ||
                 generationPreset < 0 ||
@@ -2241,7 +2322,8 @@ namespace Blockiverse.Networking
                 groundHeight >= height ||
                 changedBlockCount < 0 ||
                 changedBlockCount > width * height * depth ||
-                batchCount != (changedBlockCount + SnapshotBatchMaxBlocks - 1) / SnapshotBatchMaxBlocks)
+                markerCount < 0 || markerCount > width * height * depth ||
+                batchCount != BlockBatches(changedBlockCount) + SimulationSnapshotCodec.Batches(markerCount))
             {
                 return false;
             }
@@ -2263,7 +2345,9 @@ namespace Blockiverse.Networking
                 changedBlockCount,
                 snapshotId,
                 batchCount,
-                (WorldGameMode)gameMode);
+                (WorldGameMode)gameMode,
+                markerCount,
+                environment);
             return true;
         }
 
@@ -2330,8 +2414,7 @@ namespace Blockiverse.Networking
             writer.WriteValueSafe(delta.SequenceId);
             WriteChunkCoordinate(ref writer, delta.Chunk);
             WriteBlockChange(ref writer, delta.Change);
-            // Written OUTSIDE WriteBlockChange: state belongs to the world at a position, not to
-            // the change record, and WriteBlockChange is shared with messages that carry no world.
+            // The current state can also come from a simulation update.
             writer.WriteValueSafe(delta.NewBlockState);
         }
 
@@ -2340,8 +2423,7 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out uint sequenceId);
             ChunkCoordinate chunk = ReadChunkCoordinate(ref reader);
             BlockChange change = ReadBlockChange(ref reader);
-            reader.ReadValueSafe(out int newBlockState);
-            return new ChunkDelta(sequenceId, chunk, change, newBlockState);
+            return new ChunkDelta(sequenceId, chunk, change, change.NewState);
         }
 
         static BlockChange ReadBlockChange(ref FastBufferReader reader)
@@ -2349,7 +2431,9 @@ namespace Blockiverse.Networking
             BlockPosition position = ReadBlockPosition(ref reader);
             reader.ReadValueSafe(out int previousBlock);
             reader.ReadValueSafe(out int newBlock);
-            return new BlockChange(position, new BlockId(previousBlock), new BlockId(newBlock));
+            reader.ReadValueSafe(out int previousState);
+            reader.ReadValueSafe(out int newState);
+            return new BlockChange(position, new BlockId(previousBlock), new BlockId(newBlock), previousState, newState);
         }
 
         // Returns false (and a default request) when the payload carries negative block ids —
@@ -2366,13 +2450,19 @@ namespace Blockiverse.Networking
             reader.ReadValueSafe(out bool hasExpectedCurrentBlock);
             reader.ReadValueSafe(out int expectedCurrentBlock);
 
-            if (newBlock < 0 || (hasExpectedCurrentBlock && expectedCurrentBlock < 0))
+            reader.ReadValueSafe(out int expectedState);
+            reader.ReadValueSafe(out int state);
+            if (newBlock < 0 || (hasExpectedCurrentBlock && expectedCurrentBlock < 0) ||
+                expectedState < -1 || (expectedState >= 0 && !hasExpectedCurrentBlock))
             {
                 request = default;
                 return false;
             }
 
-            request = hasExpectedCurrentBlock
+            request = expectedState >= 0
+                ? new BlockMutationRequest(requestingClientId, new BlockChange(position, new BlockId(expectedCurrentBlock),
+                    new BlockId(newBlock), expectedState, state))
+                : hasExpectedCurrentBlock
                 ? new BlockMutationRequest(requestingClientId, position, new BlockId(newBlock), new BlockId(expectedCurrentBlock))
                 : new BlockMutationRequest(requestingClientId, position, new BlockId(newBlock));
             return true;
